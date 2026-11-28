@@ -29,7 +29,7 @@ This brief covers everything the spike **draws**. The record, the writer and the
 
 ## Evidence {#evidence}
 
-Line numbers are as of `b867ae02c`.
+Line numbers are as of `b867ae02c`. The names are the reference: `work-records-fixups` lands before this arc opens ([F13]) and moves lines in the wire types, so a number here is a hint and a name is the address.
 
 **[F01] The two surfaces read a cycle through two projections.** The shade uses `cycleShadeEntries` in `tugdeck/src/components/tugways/cards/session-cycle-shade-model.ts` (:273). The card uses `projectArcsCard` in `tugdeck/src/components/arcs/arcs-projection.ts` (:464), whose cycle half is `entryRow` (:329), `tileOf` (:366), `sketchRows` (:384) and `assetsOf` (:407). **(verified)**
 
@@ -59,6 +59,12 @@ Line numbers are as of `b867ae02c`.
 **[F10] A row's small-cap label is cut when it sits in `TugListRow`'s `title` slot.** The slot clamps its content, so "SKETCH" drew as "SKET…". The spike's rows put their content in the row's children instead, in a column of their own, and only the brief's title gives way. **(verified)** by the user's screenshot and the fix in the spike.
 
 **[F11] The tests that read these files.** Four unit test files: `components/arcs/__tests__/arcs-card.test.ts`, `components/arcs/__tests__/arcs-projection.test.ts`, `components/tugways/__tests__/cycle-map-layout.test.ts`, `components/tugways/cards/__tests__/session-cycle-shade-model.test.ts`, all under `tugdeck/src/`. Thirty-two app-tests declare one of these files in `@covers`. Five are about the cycle surfaces themselves: `at0898-cycle-shade`, `at0899-cycles-arcs-card-section`, `at0900-cycle-tile-steps-stay-inside`, `at0901-cycle-closes-when-its-arc-lands`, `at0902-cycle-shade-sized-by-content`. (Survey.)
+
+**[F12] The wire carries four keeper facts the settled design does not draw.** `CycleEntryWire` has `listed` (false for work that landed on no list) and `listed_as`; `CycleWire` has the keeper's acts and its stale note, and gains the keeper's last run when `work-records-fixups` lands. An earlier section of the spike drew a keeper's acts row and an "On no list" badge. The user had that section deleted: asked what the one design needed from it, the answer was each arc's own name and a map that wraps, and "nothing else in the section is needed", to which the user said "Yep! Do this." (`tug/doting-barb`, turns 26 and 27.) **(verified)** in the transcript and in `changeset-types.ts`.
+
+**[F13] Another arc is changing files this one reads.** `work-records-fixups` (`briefs/work-records-fixups-brief.md`) had seven of eight steps done when this brief was reviewed. On the deck side it changes `tugdeck/src/lib/changeset-types.ts`, `tugdeck/src/lib/changeset-all-store.ts`, `tugdeck/src/lib/arc-statement.ts` and `tugdeck/src/components/tugways/cards/use-arc-statements.ts`. It adds the keeper's last run to the cycle on the wire and draws nothing. **(verified)** from the arc's task list and its worktree's diff against `main`.
+
+**[F14] The arc command already has one writer on the deck.** `arc-statement.ts` exports the function that writes `/arc <name> @<brief>` for a stated arc, "as the brief skill writes it", and the `tugarcs` fence's rows use it for their Copy. On the wire an entry's `name` is the arc name it was queued under and its `label` is the short label a person gave it. **(verified)**
 
 ---
 
@@ -121,7 +127,7 @@ Active is the default. The choice is kept per surface and survives a reload: one
 
 **[B17] Both surfaces have the footer: Now and Next.** Now is what the surface's session runs on this cycle. For the card, that session is the one it follows. Next is the first ready entry, by its own name.
 
-**[B18] Next has a Start button, and it is the only new control.** Start places the arc command for the ready entry in a Session card's prompt and stops; the user sends it ([F06]). It uses the existing path ([F07]). On the shade the card is its own. On the sidebar card it is the followed Session card, and when no card is followed there is no Start. This reverses one of the four deferrals recorded in `tuglaws/cycles.md`, and the other three stay deferred.
+**[B18] Next has a Start button, and it is the only new control.** Start places the arc command for the ready entry in a Session card's prompt and stops; the user sends it ([F06]). It uses the existing path ([F07]), and the command is written by the function the `tugarcs` fence's rows already use ([F14]), from the entry's `name` and its brief's path. An entry queued under no name takes the name `/arc` would derive from the brief's path. On the shade the card is its own. On the sidebar card it is the followed Session card, and when no card is followed there is no Start. This reverses one of the four deferrals recorded in `tuglaws/cycles.md`, and the other three stay deferred.
 
 **[B19] Folding stays each host's own.** A shade lowers through `ArcShadeController`. The card folds its map to the strip of states.
 
@@ -129,7 +135,7 @@ Active is the default. The choice is kept per surface and survives a reload: one
 
 **[B20] The surface is promoted whole, including what it draws of sketch lineage.** That is: a want's colour on its seals, on the wires out of them and as a bar on each arc's tile; the dotted link from a sketch to the one that follows it; `FOLLOWS` and the version count on a sketch row; the proposal and its two buttons; "Written from", "Lineage" and "Earlier versions" on an open sketch row; `FROM` and the line of seals on an arc row. `CycleMap` gains the colour and the link as part of [B09].
 
-**[B21] Until the lineage brief lands, those parts draw from what the wire has, and that is truthful.** The wire today has no link between sketches, no proposal and no versions. So every sketch is a want of its own and has a colour of its own, no row says `FOLLOWS`, no proposal shows, and no version count shows. "Written from" does draw, because sources are on the wire. `CycleRead` carries the lineage fields as optional, and nothing in this brief invents a value for one.
+**[B21] Until the lineage brief lands, those parts draw from what the wire has, and that is truthful.** The wire today has no link between sketches, no proposal and no versions. So every sketch is a want of its own and has a colour of its own, no row says `FOLLOWS`, no proposal shows, and no version count shows. "Written from" does draw, because sources are on the wire. `CycleRead` carries the lineage fields as optional, and nothing in this brief invents a value for one. One real cycle shows the cost: *Sketch, brief and arc records* has a sketch B that should follow A, and until the lineage brief lands it draws as a second want in a second colour. That is what the record says today, and the lineage brief's repair is what changes it.
 
 **[B22] `FROM` on a closed arc row shows only when the line has more than one sketch.** An open arc row always shows it. An arc straight from its want does not earn a line on every closed row.
 
@@ -143,6 +149,12 @@ Active is the default. The choice is kept per surface and survives a reload: one
 
 **[B26] `tuglaws/cycles.md` is brought up to date in the same arc.** The sections on the cycle shade, the Cycles & Arcs card and the map describe the one surface. Start leaves "Drawn and deferred". The stale header in `arcs-card.tsx` (:5–7), which says a cycle of one entry is that entry's row, is corrected.
 
+### Standing on the code as it will be
+
+**[B27] The arc opens after `work-records-fixups` has joined.** That arc changes the wire types and the cycle store this one reads ([F13]), and it is one step from done. Opening on its result costs a short wait and saves a merge through `changeset-types.ts`. The arc reads the tree as it finds it and treats this brief's line numbers as hints.
+
+**[B28] `CycleRead` leaves out the keeper facts, and the wire keeps them.** The read carries no unlisted mark, no keeper acts, no stale note and no last run ([F12]). The projection drops them and nothing is removed from `CycleWire`, so the surface that draws them later has them to read. This is the user's ruling on the spike, kept: the design that ships is the one that was confirmed.
+
 ---
 
 ## Non-goals {#non-goals}
@@ -150,7 +162,8 @@ Active is the default. The choice is kept per surface and survives a reload: one
 - **The record, the writer, the wire and the acts behind lineage.** They are `briefs/sketch-lineage-brief.md`. This brief draws; that one supplies what is drawn.
 - **Start in a new session, New Cycle, Bind.** Still deferred, as `tuglaws/cycles.md` records.
 - **The pace in the header** ("About 1 h an arc · 3 ahead"). Drawn in an earlier section of the spike, dropped when the spike was cut down.
-- **A surface for the keeper's acts.** Belongs to the keeper work.
+- **A surface for what the keeper did.** Its acts, its last run with what it dropped or refused, its stale note and the "On no list" mark are all on the wire and drawn nowhere ([F12], [B28]). The user cut them from this design. They are the next thing to draw in the spike, because a cycle that changes with nothing on screen saying why is what made the second sketch feel "out of control", and a proposal covers a new line of work and nothing else the keeper does.
+- **The `tugarcs` fence's rows.** They read an entry's state for themselves and say "Running" for any running arc. Bringing them onto the one projection is separate work; this brief shares only the command's writer with them ([F14]).
 - **A landed fold that lists every arc's name.** Replaced by [B11].
 - **A sketch from another cycle.** A cycle's surface shows that cycle.
 - **Re-implementing the surface from the spike's picture.** Rejected by [B01].
@@ -159,7 +172,7 @@ Active is the default. The choice is kept per surface and survives a reload: one
 
 ## Exit {#exit}
 
-**An arc.** The order the work has to land in:
+**An arc**, opened after `work-records-fixups` has joined ([B27]). The order the work has to land in:
 
 1. The read and the one projection ([B02], [B04]–[B06]), with the unit tests moved to it ([B25]). Nothing on screen changes yet.
 2. `CycleMap` gains the wrap, the want's colour and the lineage link ([B09], [B20]).

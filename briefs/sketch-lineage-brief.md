@@ -32,7 +32,7 @@ How all of that is **drawn** is `briefs/cycle-one-surface-brief.md`, which lands
 
 ## Evidence {#evidence}
 
-Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they say otherwise.
+Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they say otherwise. The names are the reference: `work-records-fixups` lands before this arc opens ([F10]), changes every file named here, and in its last step splits `keeper.rs` and `statement.rs` and moves the stores' shared helpers into one module. A number here is a hint and a name is the address.
 
 **[F01] A sketch on a cycle has no link to another sketch.** `CycleSketch` in `tugarc-core/src/cycle.rs` (:145) is `letter`, `id`, `brief`, `brief_id`, `added`, `dropped`. **(verified)**
 
@@ -42,17 +42,31 @@ Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they sa
 
 **[F04] This is the failure L40 names.** `tuglaws/tuglaws.md` (:289): "L40. A record's rule is refused by the record's one writer." The rule here is kept by a skill and by no writer. **(verified)**
 
-**[F05] The keeper can add letters by two routes and cannot propose anything.** Its change kinds are `CHANGE_KINDS` in `tugarc-core/src/keeper.rs` (:203): `ground-sketch`, `found-cycle`, `adopt`, `match-entry`, `remove-queued`, `pin`. `found-cycle` gives a held list a new cycle with sketch A. `adopt` maps an adopted entry's sketches onto the target cycle as new letters. `ground-sketch` writes a new version under an existing letter. **(verified)** for the list; what each does is from the survey. A test in `tugcast/src/feeds/keeper_agent.rs` asserts the keeper's prompt lists every change kind.
+**[F05] The keeper can add letters by two routes and cannot propose anything.** Its change kinds are `CHANGE_KINDS` in `tugarc-core/src/keeper.rs` (:203): `ground-sketch`, `found-cycle`, `adopt`, `match-entry`, `remove-queued`, `pin`, and `unpin` once `work-records-fixups` lands. `found-cycle` gives a held list a new cycle with sketch A. `adopt` maps an adopted entry's sketches onto the target cycle as new letters. `ground-sketch` writes a new version under an existing letter. **(verified)** for the list; what each does is from the survey. A test in `tugcast/src/feeds/keeper_agent.rs` asserts the keeper's prompt lists every change kind.
 
 **[F06] `tugtool cycle check` checks the chain and nothing about sketches' standing.** `chain_breaks` (`cycle.rs` :1605) finds an entry with no brief, an entry that names no sketch, and a letter not on the cycle. `check_cycles` (:1632) adds a sketch id missing from the store and an arc carried by two entries. There is a repair precedent: the CLI test `an_old_entry_is_repaired_and_the_check_reads_the_whole_machine` (`tugtool/tests/cycle_cli.rs` :443). (Survey.)
 
-**[F07] The store is JSON files with serde defaults.** A cycle is `<project state dir>/cycles/<id>/cycle.json`; a sketch is `sketches/<id>/sketch.json` beside one `vN.md` per version. There is no schema version and no migration list. A new optional field needs `#[serde(default)]` and nothing else. (Survey.)
+**[F07] The store is JSON files, versioned by `work-records-fixups`.** A cycle is `<project state dir>/cycles/<id>/cycle.json`; a sketch is `sketches/<id>/sketch.json` beside one `vN.md` per version. On `main` at `b867ae02c` there is no version. In that arc's first step (`d9e6ad3f9`), `tugarc-core/src/record_version.rs` gives every record a `version`, read as 1 when absent; a binary reads a record newer than its `RECORD_VERSION` and refuses to save it; and each record struct, `CycleSketch` included, keeps the fields it does not know in an `extra` map across a save. A new optional field still needs only `#[serde(default)]` to be read, and an older binary no longer erases it. **(verified)** in the arc's worktree.
 
 **[F08] A sketch's versions are in the store and not on the wire.** `SketchRecord` (`tugarc-core/src/sketch.rs` :103) holds `versions: Vec<SketchVersion { n, at }>` (:56) and the text of each as `vN.md`. `CycleSketchWire` (`tugcast-core/src/types.rs` :1522) carries `letter`, `id`, `added`, `want`, `text`, `brief_id`, `written`, `sources` and no versions. Its TypeScript twin is `CycleSketchWire` in `tugdeck/src/lib/changeset-types.ts` (:1304). The wire is composed by `cycle_wire` in `tugcast/src/feeds/changeset.rs` (:2149) and pinned by `tugdeck/src/__tests__/fixtures/workspaces-changeset-snapshot.golden.json`. **(verified)** for `SketchVersion`; the rest is from the survey.
 
 **[F09] No surface writes to a cycle record today.** The card's `CycleActions` (`tugdeck/src/components/arcs/arcs-card.tsx` :251) are fold and select. Its arc acts go to tugcast as control frames, `bind_arc` and `unbind_arc`. The control actions are one list in `tugcast-core/src/control.rs` (:55 on), guarded by a drift test; none of them writes a cycle. **(verified)**
 
-**[F10] Another arc is at work in the same files.** `briefs/work-records-fixups-brief.md` (`4b293d5f9`) is being walked now and changes the record's writers in `tugarc-core`. **(verified)** from the log; what it has changed by the time this brief's arc opens is not known here.
+**[F10] Another arc is at work in the same files, and what it changes is known.** `work-records-fixups` (`briefs/work-records-fixups-brief.md`, `4b293d5f9`) had seven of eight steps done when this brief was reviewed. What bears on this brief, read from its task list and its worktree:
+
+- Records are versioned and keep unknown fields ([F07]).
+- Placement decisions are made under the lock that guards the write, and a sketch and its waits are checked before a cycle is created. `add_sketch` is now a locked wrapper over the function that mints the letter.
+- Every rule about a keeper change is checked by the writer in `tugarc-core`, not by the keeper's instructions. `adopt` refuses a move that would leave a sketch on no cycle.
+- A keeper concern is settled only when its change was applied or the model, shown the concern, returned no change for it.
+- The cycle keeps the keeper's last run: when, whether it ran, and each change that was dropped or refused, with the reason. `cycle show` prints it and the wire carries it.
+- A session whose privacy is unknown is treated as private wherever a session would be written into a record.
+- A sketch's text is bounded.
+
+**(verified)** for the steps committed; the last run on the record was uncommitted in the worktree at the time.
+
+**[F11] The case that prompted this brief is on disk, and there is a second.** Cycle `d39ce36d`, *Sketch, brief and arc records*, has sketch B (`afbbead9`), recorded when the fixups brief was written, standing as a want of its own beside A. Liven's cycle `bb8f39b5`, *Hundred more cast members*, has a sketch B for a review round that landed in the middle of the run. Neither carries a reason. **(verified)** with `tugtool cycle show`.
+
+**[F12] An earlier answer to the same complaint was superseded.** Before the spike settled it, the session that explained the second sketch proposed three things: that a new letter be the user's statement alone, with the writer refusing one that lacked the user's own reason; that a following sketch have no letter; and that a sketch following one on another cycle show a chip that opens that cycle. The user's answers in the spike replaced all three ([B01], [B03], and the Non-goals). (`tug/tidal-hare`, turns 45 and 46; `tug/doting-barb`, turn 24.) **(verified)**
 
 ---
 
@@ -78,6 +92,14 @@ Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they sa
 
 **[B08] `tugtool cycle check` turns an unconfirmed want into a follower.** A sketch after the first that follows nothing and carries no confirmation is the old record's shape: every second letter written before this brief. The check reports it, and the repair that already mends old records ([F06]) makes it a follower by [B02]. It keeps its letter. This is the user's "it goes", confirmed when I read it back, and it is why the surface has no drawing of a flagged sketch.
 
+**[B15] A cycle record that holds a lineage field is version 2.** The rule lives in the writer, so a writer that predates the rule must not write a cycle the rule governs. A cycle's version goes to 2 when a sketch on it first gains a follows link, a proposal or a confirmation, and `RECORD_VERSION` goes to 2 with it. An older binary can then read that cycle and is refused when it tries to save it, by the check `work-records-fixups` added ([F07]). A cycle with one sketch stays version 1 and is writable by both. When an older binary adds a second sketch to a version 1 cycle, the result is the old shape, and [B08] repairs it. The cost is that the app's `tugtool` and a debug build of different ages cannot both write a cycle with two sketches until both are rebuilt; that is the trade the versioning was built to make.
+
+**[B16] The repair's two real cases are its acceptance.** After the repair, sketch B of cycle `d39ce36d` follows A and that cycle draws as one line, A then entries 1 to 4. Sketch B of liven's `bb8f39b5` follows A as well ([F11]). A model that judges the liven round to be a want of its own may then propose it, and the user confirms or declines.
+
+**[B17] Each lineage act is one line in the work log.** A proposal, a confirmation and a decline are each appended once, as the other changes to a work object are, and tugcast records each as a fact. The fact kinds are added to the fixed list. None of the three is a wake for the keeper: its wakes stay the four `cycle-keeper` [B03] names.
+
+**[B18] A proposal names its proposer only when that session is public.** The proposer is the brief skill's session or the keeper. A session whose privacy is private or unknown is left off the record, by the rule `work-records-fixups` set ([F10]). A user confirms from a surface, and the confirmation names no session.
+
 ### The acts from the surfaces
 
 **[B09] Confirm and keep-following are two new control actions.** A press on "Give it its own line" or "Keep following A" sends a control frame naming the cycle and the letter; tugcast applies it through the writer in `tugarc-core` under the cycle's lock, and the changed cycle returns on the feed like any other change. They are added to the control action list and its drift test ([F09]). They are the first acts a cycle surface writes, and they fill no prompt and send no turn.
@@ -85,6 +107,8 @@ Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they sa
 ### The keeper and the skill
 
 **[B10] The keeper gains one change kind, propose, and is otherwise bound by the writer.** It may propose that a sketch is a want of its own, with its evidence, under the gates its other changes already pass. It cannot confirm. Its prompt lists the new kind, and `just keeper-eval` is run, since the keeper's instructions and changes are what that eval scores.
+
+The new kind stands on what `work-records-fixups` built ([F10]). Its preconditions are checked by the writer: the sketch is on this cycle, it follows another, it has no proposal pending and none declined, and the reason is one bounded sentence. A proposal the writer refuses, or one dropped for evidence, shows in the keeper's last run. The keeper's concern for a sketch reads the record, so a sketch with a declined proposal is never offered to the model again. A pending proposal settles the concern, since it is the model's answer and the next move is the user's.
 
 **[B11] The brief skill stops deciding.** The "new direction" sentence ([F03]) is replaced: a later brief on the same conversation's direction still records nothing new, and a rewrite still goes under the same id; a sketch for a later conversation is recorded and the writer places it. When the model judges the sketch to be a want of its own, it says so as a proposal ([B07]), and the skill's hand-off states the proposal on a line of its own, with its reason. The matching text in `tugplug/doctrine/arc-work-doctrine.md` changes with it.
 
@@ -100,16 +124,10 @@ Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they sa
 
 ---
 
-## Open Questions {#open-questions}
-
-- **What `work-records-fixups` leaves in `tugarc-core`** ([F10]). It is changing the same writers. The arc opened on this brief reads the tree as it finds it; if that arc has already moved a rule about sketches into a writer, [B06] builds on it and does not repeat it. This cannot be settled until that arc lands.
-
----
-
 ## Non-goals {#non-goals}
 
 - **Sub-letters such as A.1, or a following sketch with no letter.** Both were drawn or proposed and the user chose full letters.
-- **A reason the user types.** An earlier proposal had the writer refuse a new letter without the user's own words. The user chose the model's proposal and the user's confirmation instead.
+- **A reason the user types.** An earlier proposal had the writer refuse a new letter without the user's own words ([F12]). The user chose the model's proposal and the user's confirmation instead.
 - **A flag on an old sketch with no reason.** The user chose that it becomes a follower ([B08]), so nothing is drawn.
 - **A link to a sketch on another cycle.** The user: "not in this view at all". The record gains no cross-cycle field.
 - **A `tugtool` verb that confirms or declines.** Rejected by [B04].
@@ -120,11 +138,11 @@ Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they sa
 
 ## Exit {#exit}
 
-**An arc**, opened after the arc on `briefs/cycle-one-surface-brief.md` has landed. The order the work has to land in:
+**An arc**, opened after `work-records-fixups` has joined ([F10]) and after the arc on `briefs/cycle-one-surface-brief.md` has landed. It reads the tree as it finds it. The order the work has to land in:
 
-1. The record's fields and the writer's rule ([B05], [B06]), with the check and its repair ([B08]).
+1. The record's fields, their version and the writer's rule ([B05], [B06], [B15]), with the check and its repair ([B08]) run against the two real cycles ([B16]).
 2. The propose verb and the proposal on `brief record` ([B07]).
-3. The two control actions ([B09]).
+3. The two control actions ([B09]), and the work-log lines and fact kinds for all three acts ([B17], [B18]).
 4. The keeper's change kind ([B10]) and the skill and doctrine text ([B11]).
 5. The wire and its fixture ([B12]), then the projection and the buttons ([B13]).
 6. The laws ([B14]).
