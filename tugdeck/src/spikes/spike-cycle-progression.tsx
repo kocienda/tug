@@ -29,7 +29,8 @@
  *     subject is the arc draws, shrunk to the tile's room, with the step in
  *     hand breathing, as the shipped map now does.
  *   - **Every kind is named in the header's small caps**: `Sketch`, `Arc`,
- *     and `Arcs` on the landed fold, as the shipped shade now does.
+ *     and `Arcs` on the landed fold. The label comes first, and the letter
+ *     or number it names follows it on the same baseline.
  *   - **An entry is headed by its own part of the brief.** Twelve entries
  *     share one brief, so the brief's title heads all twelve alike. The entry
  *     is headed by what the list called it, with the brief's title beside it.
@@ -584,11 +585,10 @@ function SketchAsset({
     >
       <TugListRow
         selected={selected}
-        leading={<span className="session-cycle-shade-seal">{sketch.letter}</span>}
         title={
           <span className="session-cycle-shade-title">
             <span className="session-cycle-shade-eyebrow">Sketch</span>
-            <span className="session-cycle-shade-sketch-label">{sketch.letter}</span>
+            <span className="session-cycle-shade-seal">{sketch.letter}</span>
           </span>
         }
         description={
@@ -680,10 +680,10 @@ function EntryAsset({
     >
       <TugListRow
         selected={selected}
-        leading={<span className="session-cycle-shade-number">{entry.n}</span>}
         title={
           <span className="session-cycle-shade-title">
             <span className="session-cycle-shade-eyebrow">Arc</span>
+            <span className="sp-prog-n">{entry.n}</span>
             <span className="session-cycle-shade-headline">{item.label}</span>
             <span className="session-cycle-shade-quiet sp-prog-of">{BRIEFS[item.brief].title}</span>
           </span>

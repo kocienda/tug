@@ -146,6 +146,7 @@
 
 .sp-cyc-header-sub {
   padding-inline-start: 32px;
+  padding-block-end: var(--tug-space-xs);
 }
 
 .sp-cyc-header {
@@ -438,6 +439,30 @@
   gap: 4px;
   font-weight: var(--tug-font-weight-regular);
   color: var(--tug7-element-tone-icon-normal-accent-rest);
+}
+
+/* The sketches the shown arcs came from, at the head of the line. */
+.sp-cyc-seals {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: var(--tug-space-xs);
+}
+
+.sp-cyc-seal-press {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sp-cyc-seal-press[data-chosen] {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: 1px;
 }
 
 /* One line for the rows the active view leaves out. */

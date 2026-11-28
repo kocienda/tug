@@ -55,6 +55,14 @@
   overflow: auto;
 }
 
+/* An entry's number, after its `Arc` label and on the label's baseline. */
+.sp-prog-n {
+  flex: none;
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
 /* The brief's title beside an entry's own name. */
 .sp-prog-of {
   margin-inline-start: var(--tug-space-sm);

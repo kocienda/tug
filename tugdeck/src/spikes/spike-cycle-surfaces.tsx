@@ -28,7 +28,7 @@
 
 import "./spike-cycle-surfaces.css";
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Play } from "lucide-react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
@@ -604,46 +604,91 @@ function Footer({ read, host }: { read: CycleRead; host: Host }): React.ReactEle
   );
 }
 
+
+/**
+ * What a surface shows of a cycle. `pending` is everything still to land:
+ * the active entries and the ones that wait behind them. `active` is the
+ * part of that which is moving now.
+ */
+type View = "all" | "pending" | "active";
+
+const VIEW_ITEMS: TugChoiceItem[] = [
+  { value: "all", label: "All" },
+  { value: "pending", label: "Pending" },
+  { value: "active", label: "Active" },
+];
+
 /** An entry that is live: someone is working it, or someone could start it now. */
 const isLive = (e: Entry): boolean => e.state === "running" || e.state === "ready";
 
 /** The entries next up: waiting, and on nothing but arcs that are running now. */
-function nextUp(entries: readonly Entry[]): Entry[] {
+function nextUp(entries: readonly Entry[]): Set<number> {
   const byN = new Map(entries.map((e) => [e.n, e]));
-  return entries.filter((e) => {
-    if (e.state !== "waiting") return false;
-    const open = e.waits.filter((n) => byN.get(n)?.state !== "joined");
-    return open.length > 0 && open.every((n) => byN.get(n)?.state === "running");
-  });
+  return new Set(
+    entries
+      .filter((e) => {
+        if (e.state !== "waiting") return false;
+        const open = e.waits.filter((n) => byN.get(n)?.state !== "joined");
+        return open.length > 0 && open.every((n) => byN.get(n)?.state === "running");
+      })
+      .map((e) => e.n),
+  );
 }
 
-/** What the active view shows: the live entries and the ones next up, in number order. */
-function activeEntries(entries: readonly Entry[]): Entry[] {
-  const next = new Set(nextUp(entries).map((e) => e.n));
+/** The entries a view shows, in number order. */
+function entriesIn(entries: readonly Entry[], view: View): Entry[] {
+  if (view === "all") return [...entries];
+  if (view === "pending") return entries.filter((e) => isLive(e) || e.state === "waiting");
+  const next = nextUp(entries);
   return entries.filter((e) => isLive(e) || next.has(e.n));
 }
 
 /**
- * The active view's map: what has landed as one count, each live entry as a
- * tile wide enough for its arc's track at its own size, and what still waits
- * as one count. A press on either count shows every asset.
+ * The map of the pending and active views, on one line: the sketches the
+ * shown entries came from, what has landed as one count, each shown entry as
+ * a tile, and whatever the view leaves out as one count. A running tile
+ * holds its arc's whole line. A press on either count shows every asset.
  */
-function ActiveStrip({
+function FocusStrip({
   read,
+  shown,
   chosen,
   onPress,
   onAll,
 }: {
   read: CycleRead;
+  shown: readonly Entry[];
   chosen: ReadonlySet<string>;
   onPress: (key: string) => void;
   onAll: () => void;
 }): React.ReactElement {
   const landed = read.entries.filter((e) => e.state === "joined").length;
-  const live = activeEntries(read.entries);
-  const waiting = read.entries.filter((e) => e.state === "waiting").length - live.filter((e) => e.state === "waiting").length;
+  const left = read.entries.filter((e) => e.state === "waiting").length - shown.filter((e) => e.state === "waiting").length;
+  const next = nextUp(read.entries);
+  const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
+  const letters = read.sketches.filter((s) => shown.some((e) => e.from.includes(s.letter)));
   return (
     <div className="sp-cyc-active">
+      {letters.length > 0 ? (
+        <>
+          <span className="sp-cyc-seals">
+            {letters.map((s) => (
+              <TugTooltip key={s.letter} content={s.want}>
+                <button
+                  type="button"
+                  className="sp-cyc-seal-press"
+                  data-chosen={chosen.has(sketchKey(s.letter)) || undefined}
+                  aria-label={`Sketch ${s.letter}`}
+                  onClick={() => onPress(sketchKey(s.letter))}
+                >
+                  <CycleSeal letter={s.letter} />
+                </button>
+              </TugTooltip>
+            ))}
+          </span>
+          <span className="sp-cyc-wire" aria-hidden="true" />
+        </>
+      ) : null}
       {landed > 0 ? (
         <>
           <TugTooltip content={`${landed} landed. Show every asset`}>
@@ -655,9 +700,9 @@ function ActiveStrip({
           <span className="sp-cyc-wire" aria-hidden="true" />
         </>
       ) : null}
-      {live.length > 0 ? (
+      {shown.length > 0 ? (
         <span className="sp-cyc-live">
-          {live.map((e) => (
+          {shown.map((e) => (
             <button
               key={e.n}
               type="button"
@@ -669,13 +714,15 @@ function ActiveStrip({
               <span className="sp-cyc-live-n">{e.n}</span>
               {e.state === "running" ? (
                 <ArcLifecycleLine model={read.track} />
-              ) : e.state === "waiting" ? (
-                <span className="sp-cyc-eyebrow">Next up</span>
-              ) : (
+              ) : e.state === "ready" ? (
                 <span className="sp-cyc-live-ready">
                   <Play size={12} aria-hidden />
                   Ready
                 </span>
+              ) : next.has(e.n) ? (
+                <span className="sp-cyc-eyebrow">Next up</span>
+              ) : (
+                <CycleWaits label="Waits on" items={e.waits.map((n) => ({ n, met: joined.has(n) }))} />
               )}
             </button>
           ))}
@@ -683,12 +730,12 @@ function ActiveStrip({
       ) : (
         <span className="sp-cyc-quiet">Nothing is running or ready</span>
       )}
-      {waiting > 0 ? (
+      {left > 0 ? (
         <>
           <span className="sp-cyc-wire" aria-hidden="true" />
-          <TugTooltip content={`${waiting} waiting. Show every asset`}>
+          <TugTooltip content={`${left} more waiting. Show every asset`}>
             <button type="button" className="sp-cyc-stub" data-state="waiting" onClick={onAll}>
-              +{waiting}
+              +{left}
             </button>
           </TugTooltip>
         </>
@@ -697,7 +744,7 @@ function ActiveStrip({
   );
 }
 
-/** One line standing for the rows the active view leaves out; a press shows them. */
+/** One line standing for the rows a view leaves out; a press shows them. */
 function FoldRow({ text, onAll }: { text: string; onAll: () => void }): React.ReactElement {
   return (
     <button type="button" className="sp-cyc-fold-row" onClick={onAll}>
@@ -711,26 +758,34 @@ function FoldRow({ text, onAll }: { text: string; onAll: () => void }): React.Re
 function CycleSurface({
   read,
   host,
-  all,
+  view,
+  viewId,
   onAll,
 }: {
   read: CycleRead;
   host: Host;
-  /** Whether every asset shows. The host keeps it, so it outlasts the cycle drawn. */
-  all: boolean;
-  onAll: (all: boolean) => void;
+  /** Which assets show. The host keeps it, so it outlasts the cycle drawn. */
+  view: View;
+  /** The sender the view's choice group reports as. */
+  viewId: string;
+  onAll: () => void;
 }): React.ReactElement {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(NO_PICKS);
   const [folded, setFolded] = useState(false);
-  // The proposal: a cycle opens on its active view, and `all` is the way back
-  // to every asset.
-  const active = activeEntries(read.entries);
-  const liveKeys = active.map((e) => entryKey(e.n));
-  const view = cycleListView(all ? read.keys : liveKeys, chosen);
+  // A view holds its own rows, so a change of view closes whatever was open.
+  useEffect(() => setChosen(NO_PICKS), [view]);
+  const all = view === "all";
+  const shown = entriesIn(read.entries, view);
+  // The sketches stay in every view, for the entries the view shows: the work
+  // in hand is read against what it was for.
+  const shownKeys = new Set(shown.map((e) => entryKey(e.n)));
+  for (const e of shown) for (const letter of e.from) shownKeys.add(sketchKey(letter));
+  const list = cycleListView(
+    read.keys.filter((key) => shownKeys.has(key)),
+    chosen,
+  );
   const landed = read.entries.filter((e) => e.state === "joined").length;
-  const waiting =
-    read.entries.filter((e) => e.state === "waiting").length - active.filter((e) => e.state === "waiting").length;
-  const showAll = () => onAll(true);
+  const left = read.entries.filter((e) => e.state === "waiting").length - shown.filter((e) => e.state === "waiting").length;
   const entryByKey = new Map(read.entries.map((e) => [entryKey(e.n), e]));
   const sketchByKey = new Map(read.sketches.map((s) => [sketchKey(s.letter), s]));
   const choose = (key: string) => setChosen((prev) => pressCycleRow(prev, key));
@@ -739,37 +794,23 @@ function CycleSurface({
     <div className="sp-cyc-surface" data-host={host} data-folded={folded || undefined}>
       <div className="sp-cyc-header">
         <div className="sp-cyc-header-row">
-        <TugTooltip content={verb}>
-          <TugPushButton
-            size="xs"
-            subtype="icon"
-            emphasis="ghost"
-            icon={host === "rail" && !folded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            aria-label={verb}
-            onClick={() => (host === "rail" ? setFolded((f) => !f) : undefined)}
-          />
-        </TugTooltip>
-        <span className="sp-cyc-eyebrow">Cycle</span>
-        <span className="sp-cyc-name">{read.name}</span>
+          <TugTooltip content={verb}>
+            <TugPushButton
+              size="xs"
+              subtype="icon"
+              emphasis="ghost"
+              icon={host === "rail" && !folded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              aria-label={verb}
+              onClick={() => (host === "rail" ? setFolded((f) => !f) : undefined)}
+            />
+          </TugTooltip>
+          <span className="sp-cyc-eyebrow">Cycle</span>
+          <span className="sp-cyc-name">{read.name}</span>
         </div>
         <div className="sp-cyc-header-row sp-cyc-header-sub">
-        <span className="sp-cyc-landed">{read.landedText}</span>
-        <span className="sp-cyc-spacer" />
-        {folded ? null : (
-          <TugTooltip content={all ? "Show only what is running or ready" : "Show every asset"}>
-            <TugPushButton
-              size="2xs"
-              subtype="text"
-              emphasis="outlined"
-              onClick={() => {
-                onAll(!all);
-                setChosen(NO_PICKS);
-              }}
-            >
-              {all ? "Active" : "All"}
-            </TugPushButton>
-          </TugTooltip>
-        )}
+          <span className="sp-cyc-landed">{read.landedText}</span>
+          <span className="sp-cyc-spacer" />
+          {folded ? null : <TugChoiceGroup items={VIEW_ITEMS} value={view} senderId={viewId} size="2xs" />}
         </div>
       </div>
       {folded ? (
@@ -791,15 +832,15 @@ function CycleSurface({
                 onClear={() => setChosen(NO_PICKS)}
               />
             ) : (
-              <ActiveStrip read={read} chosen={chosen} onPress={choose} onAll={showAll} />
+              <FocusStrip read={read} shown={shown} chosen={chosen} onPress={choose} onAll={onAll} />
             )}
           </div>
-          {view.narrowed ? (
+          {list.narrowed ? (
             <CycleOnlyBar className="sp-cyc-only" count={chosen.size} onBack={() => setChosen(NO_PICKS)} />
           ) : null}
           <div className="sp-cyc-list">
-            {!all && landed > 0 ? <FoldRow text={`${landed} landed`} onAll={showAll} /> : null}
-            {view.shown.map((key) => {
+            {!all && landed > 0 ? <FoldRow text={`${landed} landed`} onAll={onAll} /> : null}
+            {list.shown.map((key) => {
               const entry = entryByKey.get(key);
               if (entry !== undefined) {
                 return (
@@ -825,7 +866,7 @@ function CycleSurface({
                 />
               ) : null;
             })}
-            {!all && waiting > 0 ? <FoldRow text={`${waiting} waiting`} onAll={showAll} /> : null}
+            {!all && left > 0 ? <FoldRow text={`${left} more waiting`} onAll={onAll} /> : null}
           </div>
           <Footer read={read} host={host} />
         </>
@@ -859,8 +900,10 @@ export function CycleSurfaces(): React.ReactElement {
   const [where, setWhere] = useState<Where>("here");
   // The view is each surface's own, kept apart from the cycle it draws: the
   // sidebar card has one, and each Session card has one.
-  const [allShade, setAllShade] = useState(false);
-  const [allRail, setAllRail] = useState(false);
+  const [viewShade, setViewShade] = useState<View>("active");
+  const [viewRail, setViewRail] = useState<View>("active");
+  const viewShadeId = useId();
+  const viewRailId = useId();
   const fixtureId = useId();
   const momentId = useId();
   const whereId = useId();
@@ -869,6 +912,8 @@ export function CycleSurfaces(): React.ReactElement {
       [fixtureId]: (v) => setFixture(v as Fixture),
       [momentId]: (v) => setMoment(v as Moment),
       [whereId]: (v) => setWhere(v as Where),
+      [viewShadeId]: (v) => setViewShade(v as View),
+      [viewRailId]: (v) => setViewRail(v as View),
     },
   });
   const read = useMemo(() => readCycle(fixture, moment, where), [fixture, moment, where]);
@@ -877,13 +922,15 @@ export function CycleSurfaces(): React.ReactElement {
       <div className="sp-cyc" ref={responderRef as (el: HTMLDivElement | null) => void}>
         <FeatureList />
         <p className="sp-cyc-proposal">
-          <strong>Proposed: the active view.</strong> A cycle opens showing only what is running, what is ready,
-          and what is next up: an arc waiting on nothing but arcs running now. The map becomes one line: a count
-          of what landed, each of those arcs as a tile holding its arc's whole line (track, phase, step count),
-          and a count of what else waits. Sketches are hidden. The list holds the same rows between two one-line
-          folds. The header's All button, either count, or either fold shows every asset; Active goes back.
-          Active is the default, and the choice is kept per surface: one for the sidebar card, one for each
-          Session card. Switch the fixture above and each surface keeps its view.
+          <strong>Proposed: three views.</strong> <em>All</em> is every asset on the full map, as drawn today.{" "}
+          <em>Pending</em> is everything still to land: what is running, what is ready, and everything waiting
+          behind them. <em>Active</em> is the part of that which is moving now: running, ready, and next up (an
+          arc waiting on nothing but arcs running now). In Pending and Active the map becomes one line: the
+          sketches the shown arcs came from, a count of what landed, each shown arc as a tile (a running one
+          holds its arc's whole line: track, phase, step count), and a count of whatever the view leaves out.
+          The list holds those sketches and arcs, with what landed folded to one line. Active is the default,
+          and the choice is kept per surface: one for the sidebar card, one for each Session card. Switch the
+          fixture above and each surface keeps its view.
         </p>
         <div className="sp-cyc-controls">
           <TugChoiceGroup items={FIXTURE_ITEMS} value={fixture} senderId={fixtureId} size="sm" />
@@ -894,14 +941,14 @@ export function CycleSurfaces(): React.ReactElement {
           <figure className="sp-cyc-host sp-cyc-host-shade">
             <figcaption>Session card · the cycle shade</figcaption>
             <div className="sp-cyc-shade-frame">
-              <CycleSurface key={`${fixture}-${moment}-${where}`} read={read} host="shade" all={allShade} onAll={setAllShade} />
+              <CycleSurface key={`${fixture}-${moment}-${where}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} onAll={() => setViewShade("all")} />
             </div>
           </figure>
           <figure className="sp-cyc-host">
             <figcaption>Cycles &amp; Arcs sidebar card</figcaption>
             <div className="sp-cyc-rail-frame">
               <div className="sp-cyc-rail-title">Cycles &amp; Arcs</div>
-              <CycleSurface key={`${fixture}-${moment}-${where}`} read={read} host="rail" all={allRail} onAll={setAllRail} />
+              <CycleSurface key={`${fixture}-${moment}-${where}`} read={read} host="rail" view={viewRail} viewId={viewRailId} onAll={() => setViewRail("all")} />
             </div>
           </figure>
         </div>
