@@ -68,6 +68,14 @@ Line numbers are as of `b867ae02c`. Paths under `tugrust/crates/` unless they sa
 
 **[F12] An earlier answer to the same complaint was superseded.** Before the spike settled it, the session that explained the second sketch proposed three things: that a new letter be the user's statement alone, with the writer refusing one that lacked the user's own reason; that a following sketch have no letter; and that a sketch following one on another cycle show a chip that opens that cycle. The user's answers in the spike replaced all three ([B01], [B03], and the Non-goals). (`tug/tidal-hare`, turns 45 and 46; `tug/doting-barb`, turn 24.) **(verified)**
 
+**[F13] The surface now draws the keeper, and three things it draws are not on the wire.** `briefs/cycle-one-surface-brief.md` promotes the keeper's drawing confirmed in the spike at `b8aa48f29`: a mark and an account on the row a change was made to, the user's corrections on the row they concern, and a change that is new until its row is opened. Read against `tugarc-core`'s keeper types and `CycleActWire`:
+
+- `KeeperAct` holds `at`, `kind`, `what`, `why` and `evidence`. It does not say which sketch or entry it changed; that is only inside the sentence `what`. It has no id.
+- `why` is the model's reason "at most 120 characters". Liven's real act of 2026-11-28 reads "…a fuller tech inventory, " and stops mid-sentence.
+- `KeeperPin` (`at`, `change`, `key`, `evidence`) and `TakenOff` are on the cycle record and are not composed onto the wire.
+
+That brief draws these parts as nothing until the fields exist. **(verified)** in the `work-records-fixups` worktree.
+
 ---
 
 ## Decisions {#decisions}
@@ -118,6 +126,14 @@ The new kind stands on what `work-records-fixups` built ([F10]). Its preconditio
 
 **[B13] The projection reads those fields into the read the surface already takes.** `briefs/cycle-one-surface-brief.md` promotes the surface with its lineage parts drawing nothing while the fields are absent. Here they stop being absent: each sketch's line back to its want and each want's colour come from the wire, and the two proposal buttons send the two control actions ([B09]). No drawing is added by this brief.
 
+**[B19] A keeper act says what it changed and has an id.** `KeeperAct` gains a subject, which is a sketch's letter, an entry's number, or the cycle, and an id that never changes. The writer sets both when it logs the act, from the change it applied, never from the model's text. An act already on a record has neither: it reads with no subject and draws as it does today, on no row. The wire carries both, and the surface hangs a change on its row by the subject and remembers it as seen by the id ([F13]).
+
+**[B20] A keeper's reason is one whole sentence.** The 120-character cut is replaced by the bound the fixups arc gave a proposal's reason and a pin's key: one sentence, refused by the writer when it is longer than the bound, never cut. The keeper's instructions say so, and `just keeper-eval` already runs for [B10].
+
+**[B21] The user's corrections are on the wire.** A pin is composed onto the wire with what it concerns as a subject of the same shape as an act's, the turn it rests on and the words said there when they may be kept, and one sentence, composed in Rust, saying what the keeper will no longer do. A take-off is composed the same way, on the entry or the list it concerns. A private session's words are never carried, as with a sketch's sources.
+
+**[B22] What has been seen is the deck's to keep, and the record does not hold it.** Which changes the user has opened is a preference of the person looking, kept by the deck as `briefs/cycle-one-surface-brief.md` decides. The cycle record gains no field for it, so a keeper run and a second machine's view never write over each other for it.
+
 ### The doctrine
 
 **[B14] The rule is written into the laws.** `tuglaws/cycles.md`, under "Numbers and letters" and "The keeper", says what a letter is, what following is, who proposes and who confirms. `tuglaws/tuglaws.md` gains a law beside L40 and L41: a sketch follows unless the user confirms it as a want of its own.
@@ -144,7 +160,7 @@ The new kind stands on what `work-records-fixups` built ([F10]). Its preconditio
 2. The propose verb and the proposal on `brief record` ([B07]).
 3. The two control actions ([B09]), and the work-log lines and fact kinds for all three acts ([B17], [B18]).
 4. The keeper's change kind ([B10]) and the skill and doctrine text ([B11]).
-5. The wire and its fixture ([B12]), then the projection and the buttons ([B13]).
+5. The keeper act's subject, id and whole reason, and the corrections composed for the wire ([B19]–[B21]). Then the wire and its fixture ([B12]), and the projection and the buttons ([B13]). The keeper's marks, accounts, newness and corrections on the surface draw from here on.
 6. The laws ([B14]).
 
-Steps 1 to 4 change nothing on screen. Step 5 is where a real cycle first shows a sketch following another.
+Steps 1 to 4 change nothing on screen. Step 5 is where a real cycle first shows a sketch following another, and where a keeper change first shows on the row it was made to.
