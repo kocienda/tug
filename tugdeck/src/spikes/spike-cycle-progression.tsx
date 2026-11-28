@@ -40,14 +40,11 @@
  *   - **Landed entries fold.** Above the work in hand they are one row, and a
  *     press on the row or on a landed tile opens them.
  *   - **A ready entry has Start**, as the Cycle Band spike drew it.
- *   - **The footer gains a List line** under Now and Next: the session that
- *     keeps the list, when it last stated it, and whether work has landed
- *     since. That is the review between arcs the user asked for by hand.
  *   - **The header says the pace**: how long an arc has taken and how many
  *     are ahead.
  *
  * The card drawn is the steward's own, so the running arc is in another
- * session. Nothing here sends a frame: Start and Ask fill a prompt and stop.
+ * session. Nothing here sends a frame: Start fills a prompt and stops.
  *
  * The first section comes before all of that, and is where the shipped
  * surfaces are settled: one cycle drawn on both hosts that show one, the
@@ -413,7 +410,6 @@ function span(mins: number): string {
 
 interface Presses {
   start: (item: Item, where: "here" | "new") => void;
-  ask: () => void;
   goTo: (session: string) => void;
   turn: (session: string, turn: number) => void;
 }
@@ -873,21 +869,18 @@ function Footer({
   items,
   cycle,
   moment,
-  captured,
   presses,
 }: {
   reads: readonly CycleShadeEntry[];
   items: ReadonlyMap<number, Item>;
   cycle: CycleWire;
   moment: Moment;
-  captured: boolean;
   presses: Presses;
 }): React.ReactElement {
   const summary = cycleShadeSummary(cycle, reads);
   const done = moment.stepsDone ?? 0;
   const runs = reads.filter((r) => r.entry.state === "running");
   const next = summary.next.kind === "entry" ? items.get(summary.next.entry.entry.n) : undefined;
-  const unseen = moment.landed - moment.seen;
   return (
     <div className="session-cycle-shade-footer">
       <div className="session-cycle-shade-footer-line" data-line="now">
@@ -921,35 +914,6 @@ function Footer({
           </span>
         )}
       </div>
-      {captured ? (
-        <div className="session-cycle-shade-footer-line" data-line="list">
-          <span className="session-cycle-shade-eyebrow session-cycle-shade-footer-word">List</span>
-          <span className="session-cycle-shade-footer-what">
-            <SessionChip session={STEWARD} presses={presses} />
-            <span className="session-cycle-shade-quiet">{`stated it ${moment.stated}`}</span>
-            {unseen > 0 ? (
-              <>
-                <TugBadge size="xs" emphasis="tinted" role="caution">
-                  {`${unseen} landed since`}
-                </TugBadge>
-                <TugPushButton size="xs" subtype="text" emphasis="outlined" onClick={() => presses.ask()}>
-                  Ask to review
-                </TugPushButton>
-              </>
-            ) : moment.revised !== null && moment.seen === moment.landed ? (
-              <>
-                <TugBadge size="xs" emphasis="ghost" role="success">
-                  Up to date
-                </TugBadge>
-                <span className="session-cycle-shade-quiet">briefs ahead revised in</span>
-                <TugCommitAtom sha={moment.revised} />
-              </>
-            ) : (
-              <span className="session-cycle-shade-quiet">{`${unseen === 0 ? "nothing" : unseen} landed since`}</span>
-            )}
-          </span>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -1098,7 +1062,7 @@ function EvolvedShade({
           />
         ) : null}
       </div>
-      <Footer reads={reads} items={items} cycle={cycle} moment={moment} captured={captured} presses={presses} />
+      <Footer reads={reads} items={items} cycle={cycle} moment={moment} presses={presses} />
     </div>
   );
 }
@@ -1156,10 +1120,6 @@ function SpikeCycleProgression(): React.ReactElement {
           where === "here"
             ? `Start ${item.label}: "${commandOf(item)}" is in this card's prompt, unsent`
             : `Start ${item.label}: a new session opens with "${commandOf(item)}" in its prompt, unsent`,
-        ),
-      ask: () =>
-        setLast(
-          "Ask to review: a request naming the arcs landed since the list was stated, and the briefs still ahead, is in this card's prompt, unsent",
         ),
       goTo: (session) => setLast(`Session chip pressed: the card of liven/${TAGS[session] ?? session} comes forward`),
       turn: (session, turn) =>
