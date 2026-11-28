@@ -149,3 +149,75 @@
   overflow: hidden;
 }
 
+/* ---------------------------------------------------------------------------
+   Header treatments: five ways to set a cycle's header apart from its rows,
+   so that one cycle is told from the next when two are stacked. Each is keyed
+   on the spike root's `data-head` and restyles the shipped header only.
+   --------------------------------------------------------------------------- */
+
+.sp-cyc {
+  --sp-cyc-head-accent: var(--tug7-element-tone-border-normal-accent-rest);
+  --sp-cyc-head-tint: color-mix(in srgb, var(--sp-cyc-head-accent) 16%, var(--tug7-surface-global-primary-normal-raised-rest));
+}
+
+/* Tinted band: the header's first row stands on a tint of the accent. */
+.sp-cyc[data-head="band"] .tug-cycle-surface-header {
+  background: var(--sp-cyc-head-tint);
+  border-top: 1px solid color-mix(in srgb, var(--sp-cyc-head-accent) 45%, transparent);
+}
+
+.sp-cyc[data-head="band"] .tug-cycle-surface-name {
+  font-size: var(--tug-font-size-md);
+}
+
+/* Icon tile: a filled tile bearing the cycle's glyph leads the name, in the
+   place of the small-cap label. */
+.sp-cyc[data-head="icon"] .tug-cycle-surface-header-row:first-child > .tug-cycle-surface-eyebrow {
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 6px;
+  background: var(--sp-cyc-head-accent);
+  font-size: 0;
+  position: relative;
+}
+
+.sp-cyc[data-head="icon"] .tug-cycle-surface-header-row:first-child > .tug-cycle-surface-eyebrow::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 15-6.7L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-15 6.7L3 16'/%3E%3Cpath d='M3 21v-5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 15-6.7L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-15 6.7L3 16'/%3E%3Cpath d='M3 21v-5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.sp-cyc[data-head="icon"] .tug-cycle-surface-name {
+  font-size: var(--tug-font-size-md);
+}
+
+/* Rule and side bar: a heavy rule opens each cycle, and a bar in the same
+   colour runs down its whole length, so every row says which cycle it is in. */
+.sp-cyc[data-head="bar"] .tug-cycle-surface {
+  border-inline-start: 3px solid var(--sp-cyc-head-accent);
+}
+
+.sp-cyc[data-head="bar"] .tug-cycle-surface-header {
+  border-top: 2px solid var(--sp-cyc-head-accent);
+}
+
+.sp-cyc[data-head="bar"] .tug-cycle-surface + .tug-cycle-surface {
+  margin-block-start: var(--tug-space-lg);
+}
+
+/* Each cycle a card: a cycle is boxed, with room between one and the next,
+   and its header stands on the tint. */
+.sp-cyc[data-head="card"] .tug-cycle-surface[data-host="rail"] {
+  margin: var(--tug-space-md);
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 8px;
+  overflow: clip;
+}
+
+.sp-cyc[data-head="card"] .tug-cycle-surface-header {
+  background: var(--sp-cyc-head-tint);
+}
+

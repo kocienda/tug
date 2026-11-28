@@ -29,6 +29,7 @@
   --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
   --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
   --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-control-text-filled-accent-rest       | --tug7-surface-control-primary-filled-accent-rest | content
 } */
 
 /**
@@ -57,6 +58,7 @@
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | -flag[data-tone="stale"] > svg on a sketch row (color) |
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -flag[data-tone="stale"] > svg in an arc row (color) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative | a hued `CycleSeal` on a sketch row and at the head of the one-line map (border-color, the seal's own rule) |
+ * | --tug7-element-control-text-filled-accent-rest   | --tug7-surface-control-primary-filled-accent-rest | content       | -kind, the header's "Cycle" pill (color on its own background) |
  *
  * Every class in the Context column is `.tug-cycle-surface` plus the suffix
  * shown. An arc row stands on its host's ground, which both hosts paint as
@@ -140,8 +142,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--tug-font-size-md);
+  font-size: var(--tug-font-size-lg);
   font-weight: var(--tug-font-weight-semibold);
+}
+
+/* The header's label is a filled pill, so a cycle's start is seen at a glance
+   when two are stacked: the one filled mark in the surface. */
+/* @tug-renders-on: --tug7-surface-control-primary-filled-accent-rest */
+.tug-cycle-surface-kind {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--tug7-surface-control-primary-filled-accent-rest);
+  color: var(--tug7-element-control-text-filled-accent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
@@ -674,7 +686,7 @@
 }
 
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-name {
-  font-size: var(--tug-font-size-sm);
+  font-size: var(--tug-font-size-md);
 }
 
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-landed {

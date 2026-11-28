@@ -441,11 +441,11 @@
     "flex-grow": "0",
     "flex-shrink": "1",
     "font-family": "Tug Keys, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Sans Hebrew, IBM Plex Sans Thai, IBM Plex Sans Devanagari, IBM Plex Sans JP, IBM Plex Sans KR, IBM Plex Sans SC, IBM Plex Sans TC, Segoe UI, system-ui, -apple-system, sans-serif",
-    "font-size": "13px",
+    "font-size": "14px",
     "font-weight": "600",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "17px",
+    "height": "18px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -467,6 +467,6 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "79.640625px"
+    "width": "85.765625px"
   }
 }

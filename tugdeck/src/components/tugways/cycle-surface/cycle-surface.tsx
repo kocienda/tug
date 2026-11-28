@@ -1045,7 +1045,7 @@ export function CycleSurface({
               }}
             />
           </TugTooltip>
-          <span className="tug-cycle-surface-eyebrow">Cycle</span>
+          <span className="tug-cycle-surface-eyebrow tug-cycle-surface-kind">Cycle</span>
           <span className="tug-cycle-surface-name" data-slot="cycle-surface-name">{read.name}</span>
         </div>
         <div className="tug-cycle-surface-header-row tug-cycle-surface-header-sub">

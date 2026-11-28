@@ -557,6 +557,16 @@ const LETTERS_ITEMS: TugChoiceItem[] = [
   { value: "own", label: "B confirmed as its own want" },
 ];
 
+// How a cycle's header is set apart from the rows around it. Each is a
+// treatment of the shipped header, drawn by this spike's stylesheet alone.
+const HEAD_ITEMS: TugChoiceItem[] = [
+  { value: "now", label: "As shipped: large name, pill label" },
+  { value: "band", label: "Tinted band" },
+  { value: "icon", label: "Icon tile" },
+  { value: "bar", label: "Rule and side bar" },
+  { value: "card", label: "Each cycle a card" },
+];
+
 export function CycleSurfaces(): React.ReactElement {
   const [fixture, setFixture] = useState<Fixture>("long");
   const [letters, setLetters] = useState<Letters>("follows");
@@ -592,6 +602,12 @@ export function CycleSurfaces(): React.ReactElement {
   const viewRailId = useId();
   const fixtureId = useId();
   const lettersId = useId();
+  // The header treatment, and the second cycle stacked under the first on
+  // the rail, which is where one cycle has to be told from the next.
+  const [head, setHead] = useState("now");
+  const headId = useId();
+  const [viewBelow, setViewBelow] = useState<View>("active");
+  const viewBelowId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     selectValue: {
       [fixtureId]: (v) => setFixture(v as Fixture),
@@ -600,16 +616,22 @@ export function CycleSurfaces(): React.ReactElement {
       [viewRailId]: (v) => afterBeat(holdRail, () => setViewRail(v as View)),
       [beatId]: (v) => setBeat(v as string),
       [moveId]: (v) => setMove(v as string),
+      [headId]: (v) => setHead(v as string),
+      [viewBelowId]: (v) => setViewBelow(v as View),
     },
   });
   // The running arc is mid-plan, in this session.
   const read = useMemo(() => readCycle(fixture, "implementing", "here", letters), [fixture, letters]);
   useEffect(() => seedArcRecords(read, fixture), [read, fixture]);
+  const otherFixture: Fixture = fixture === "long" ? "short" : "long";
+  const readBelow = useMemo(() => readCycle(otherFixture, "implementing", "elsewhere", "follows"), [otherFixture]);
+  useEffect(() => seedArcRecords(readBelow, otherFixture), [readBelow, otherFixture]);
   const resetKey = `${fixture}-${letters}`;
   return (
     <ResponderScope>
       <div
         className="sp-cyc"
+        data-head={head}
         style={{ "--sp-cyc-move": `${move}ms` } as React.CSSProperties}
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
@@ -624,6 +646,9 @@ export function CycleSurfaces(): React.ReactElement {
           <TugChoiceGroup items={BEAT_ITEMS} value={beat} senderId={beatId} size="sm" />
           <TugChoiceGroup items={MOVE_ITEMS} value={move} senderId={moveId} size="sm" />
         </div>
+        <div className="sp-cyc-controls">
+          <TugChoiceGroup items={HEAD_ITEMS} value={head} senderId={headId} size="sm" />
+        </div>
         <div className="sp-cyc-hosts">
           <figure className="sp-cyc-host sp-cyc-host-shade">
             <figcaption>Session card · the cycle shade grows upward into the transcript</figcaption>
@@ -637,7 +662,10 @@ export function CycleSurfaces(): React.ReactElement {
             <figcaption>Sidebar rail · the card takes height from its neighbours</figcaption>
             <RailHost beat={beatMs} move={Number(move)} resetKey={resetKey} holdRef={holdRail}>
               {(adjust) => (
-                <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(holdRail, () => setViewRail("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                <>
+                  <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(holdRail, () => setViewRail("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                  <CycleSurface key={`below-${otherFixture}`} read={readBelow} host="rail" view={viewBelow} viewId={viewBelowId} seen={seen} onSeen={markSeen} onAll={() => setViewBelow("all")} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                </>
               )}
             </RailHost>
           </figure>
