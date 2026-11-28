@@ -1,7 +1,7 @@
 /**
  * at0902-cycle-shade-sized-by-content.test.ts — the cycle shade is as tall as
- * what it holds when it rises, holds no blank space, and holds its height
- * while it is up, so a press on the map never moves the map.
+ * what it holds when it rises and holds no blank space; a press on the map
+ * does not move the map for a beat, and then the shade shows what it opened.
  *
  * The cycle is a cycle of one, made through `tugtool cycle` in a scratch
  * project by the card's own session: one sketch, A, and one ready entry from
@@ -14,15 +14,19 @@
  *      what it holds.
  *   3. Nothing stands under the last row: the list's bottom edge is the last
  *      asset's, and the list has nothing to scroll to.
- *   4. A press on the entry's tile opens it in place, and it is wholly in view
- *      in the list. The shade's height and the map's place on the screen are
- *      what they were before the press: the shade does not hop.
+ *   4. A press on the entry's tile opens it in place. For the frames inside
+ *      150 ms of the press, the shade's height and the map's place on the
+ *      screen are what they were before it. Once the shade has moved, the
+ *      entry stands wholly inside the list and the list has nothing to scroll
+ *      to. This reverses "a press in the shade never moves the map": the map
+ *      holds still for a beat, and then the shade makes one movement.
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.css
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.css
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade-model.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -31,6 +35,14 @@ import { resolve } from "node:path";
 
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
+import {
+  armAdjustRecorder,
+  awaitAdjusted,
+  collectAdjustSamples,
+  expectFrames,
+  expectHeldForBeat,
+  pageBeatMs,
+} from "./cycle-adjust-probe";
 import { restoreSettled } from "./overlay-fixture";
 import {
   mkTempTugbank,
@@ -200,28 +212,21 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
         expect(rest.overflow, "the list has nothing to scroll to").toBeLessThanOrEqual(1);
         expect(rest.tail, "nothing stands under the last row").toBeLessThanOrEqual(1);
 
+        // The press is read frame by frame: the shade holds still for the
+        // beat, then moves once to show what the press opened.
+        await armAdjustRecorder(app.body("A"), { host: SHADE, map: MAP, scroller: LIST });
         await app.body("A").click(TILE_1);
-        // The list scrolls smoothly to bring the opened entry into view, since
-        // the shade holds its height; wait for the scroll to bring it in.
-        await app.body("A").waitForCondition<boolean>(
-          `(() => {
-             const list = document.querySelector(${JSON.stringify(LIST)});
-             const entry = list?.querySelector('[data-asset="e1"][data-open]');
-             if (!list || !entry) return false;
-             const box = list.getBoundingClientRect();
-             const at = entry.getBoundingClientRect();
-             return at.top >= box.top - 1 && at.bottom <= box.bottom + 1;
-           })()`,
-          { timeoutMs: 8_000 },
-        ).catch(() => false);
-        await atRest(app);
+        await awaitAdjusted(app.body("A"), SHADE, await pageBeatMs(app.body("A")));
+        const samples = await collectAdjustSamples(app.body("A"));
+        note("at0902 press frames", JSON.stringify(samples.filter((s) => s.t < 400)));
         const pressed = await read(app);
         note("at0902 tile pressed", JSON.stringify(pressed));
+        expectFrames(samples);
+        expectHeldForBeat(samples, 150, "the shade under the press");
         expect(pressed.opened, "the pressed entry opens in place").toEqual(["e1"]);
-        expect(pressed.entryInView, "and stands wholly in view").toBe(true);
+        expect(pressed.entryInView, "and once the shade has moved it stands wholly in view").toBe(true);
+        expect(pressed.overflow, "with nothing left to scroll to").toBeLessThanOrEqual(1);
         expect(pressed.tail, "still with nothing under the last row").toBeLessThanOrEqual(1);
-        expect(pressed.shadeHeight, "the shade keeps the height it rose to").toBe(rest.shadeHeight);
-        expect(pressed.mapTop, "so the map does not move under the press").toBe(rest.mapTop);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

@@ -310,16 +310,16 @@ export function deckChords(): Promise<void> {
       `before the nudge: shell layout selection ${await app.evalJS<string>("JSON.stringify(window.__tug.getLayoutSelection())")}; shell responder ${await app.evalJS<string>("String(window.__tug.getFirstResponderId())")}; ` +
         `shell focused card ${await app.getFocusedCardId()}; host ${await responders(app)}`,
     );
-    await app.nativeKey("]", ["cmd", "alt", "shift"]);
+    await app.nativeKey("]", ["ctrl", "alt", "cmd"]);
     const nudged = await settleFor(() => slotOf(app, A), (s) => s === 1, SETTLE_MS);
     if (nudged !== 1) {
       note(`the nudge did not move A: slots A ${await slotOf(app, A)} B ${await slotOf(app, B)} T ${await slotOf(app, T)}; host ${await responders(app)}; shell responder ${await app.evalJS<string>("String(window.__tug.getFirstResponderId())")}`);
     }
-    expect(nudged, "⇧⌥⌘] nudges A right").toBe(1);
+    expect(nudged, "⌃⌥⌘] nudges A right").toBe(1);
     await landed(app, A);
-    await app.nativeKey("[", ["cmd", "alt", "shift"]);
+    await app.nativeKey("[", ["ctrl", "alt", "cmd"]);
     const nudgedBack = await settleFor(() => slotOf(app, A), (s) => s === 0, SETTLE_MS);
-    expect(nudgedBack, "⇧⌥⌘[ nudges it back").toBe(0);
+    expect(nudgedBack, "⌃⌥⌘[ nudges it back").toBe(0);
     await landed(app, A);
     note(`deck chords from A: ${await responders(app)}`);
   });

@@ -21,7 +21,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { installJsdom } from "../../__tests__/jsdom-deck";
 import { cardActivate, cardAddSibling, cardClose } from "../../bus/declarations/verbs";
-import type { CardContextValue, CardReservationsValue } from "../../bus/declarations/card";
+import { cardRailAsk, cardRailRoom, type CardContextValue, type CardReservationsValue } from "../../bus/declarations/card";
 import {
   deckActivateCard,
   deckActivateSpace,
@@ -40,7 +40,7 @@ import {
   type ArrangementSpaces,
 } from "../../bus/declarations/arrangement";
 import { paneRevealCard, paneRevealForQuestion } from "../../bus/declarations/pane";
-import { createTestBus, type TestBus } from "../../bus/test-bus";
+import { createTestBus, type TestBus, type TestPage } from "../../bus/test-bus";
 import type { CardDeck, DeckView } from "../../card-deck";
 import { cardArrivingOf, cardFoldedOf } from "../../deck-store-selectors";
 import type { CardStateBag, DeckState, TugPaneState } from "../../layout-tree";
@@ -77,6 +77,8 @@ function context(over: Partial<CardContextValue> = {}): CardContextValue {
 /** What a member's evidence reads: what the shell heard, and what the page wrote. */
 interface Probe {
   deck: BodyCardDeck;
+  /** The shell page, where a card-owned store is read with `getFor` and a shell-owned one set with `setFor`. */
+  shell: TestPage;
   /** Each envelope the shell heard, in order, with the card that sent it. */
   shellHeard: Array<[string, unknown]>;
   /** Each `card.reservations` value the page set. */
@@ -125,6 +127,7 @@ async function bodyPage(componentId = "session"): Promise<Probe> {
     cardId: CARD,
     componentId,
     reserve: (r) => reserved.push(r),
+    railAsk: (height) => cardRailAsk.set(height),
     putCardState: (cardId, bag) => {
       puts.push([cardId, bag]);
       return Promise.resolve(true);
@@ -132,7 +135,7 @@ async function bodyPage(componentId = "session"): Promise<Probe> {
     initialBag: BAG,
   });
   const bus = testBus;
-  return { deck, shellHeard, reserved, puts, flush: () => bus.flush() };
+  return { deck, shell, shellHeard, reserved, puts, flush: () => bus.flush() };
 }
 
 function paneState(id: string, cardIds: string[]): TugPaneState {
@@ -260,6 +263,23 @@ const CARD_DECK_EVIDENCE: { [K in keyof CardDeck]-?: Evidence<CardDeck> } = {
   setOpeningBid: (d, { reserved }) => {
     d.setOpeningBid(CARD, 120);
     expect(reserved).toEqual([{ sheetPx: null, openingBidPx: 120 }]);
+  },
+  // The rail ask goes up as `card.railAsk`, and the room comes down as
+  // `card.railRoom`: a body holds one card, so both are its own.
+  setRailAsk: async (d, { shell, flush }) => {
+    d.setRailAsk(CARD, 420);
+    await flush();
+    expect(cardRailAsk.on(shell.bus).getFor(CARD)).toBe(420);
+    d.setRailAsk(CARD, null);
+    await flush();
+    expect(cardRailAsk.on(shell.bus).getFor(CARD)).toBeNull();
+  },
+  railRoomOf: async (d, { shell, flush }) => {
+    expect(d.railRoomOf(CARD)).toBeNull();
+    const room = { rest: 300, room: 700, now: 450, asked: true };
+    cardRailRoom.on(shell.bus).setFor(CARD, room);
+    await flush();
+    expect(d.railRoomOf(CARD)).toEqual(room);
   },
   handlePaneClosed: async (d, { shellHeard, flush }) => {
     d.handlePaneClosed(bodyPaneId(CARD));

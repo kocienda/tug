@@ -1,0 +1,255 @@
+/**
+ * at0914-cycle-shade-click-then-adjust.test.ts — click, then adjust, in the
+ * Session card's cycle shade.
+ *
+ * A press inside the shade never moves the map for a beat, so the press is
+ * answered under the pointer; then the shade makes one movement to the
+ * height that shows what the press opened, and back to its rest when that
+ * closes. A press never changes the view, and a change of view waits out the
+ * same beat. Every reading is taken frame by frame from a recorder armed in
+ * the card's page before the press (`cycle-adjust-probe.ts`).
+ *
+ * The cycle is made through `tugtool cycle` in a scratch project by the
+ * card's own session: one sketch and two entries, the second waiting on the
+ * first. The shade's grip height is seeded at 0.6 of the pane: an opened
+ * entry does not fit in that rest, while the whole cycle, opened, fits in the
+ * room above it. The rest's list is taller than the 150 px a shade with
+ * nothing open always keeps for its rows, so closing returns it to the rest
+ * rather than to that floor. The view is seeded at All.
+ *
+ *   1. Open: a press on entry 1's tile. For every frame inside the beat the
+ *      shade's height and the map's top are what they were; then the height
+ *      moves in one direction only, and after it the list has nothing to
+ *      scroll to and the opened row stands wholly inside it.
+ *   2. Close: a second press on the same tile. The height holds for the beat,
+ *      then returns to what it was before the open.
+ *   3. The view: in All a tile press leaves the view All. A press on Active
+ *      changes the rows no earlier than the beat, and the height (if it moves
+ *      at all) not before the rows. In Active a strip press leaves it Active.
+ *
+ * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-arc-shade.css
+ * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.css
+ * @covers tugdeck/src/components/tugways/cards/session-cycle-shade-model.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust-model.ts
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { launchTugApp, note, type App } from "./_harness";
+import { sessionCardShape } from "./_harness/shapes";
+import { mkSeededTugbank, rmTempTugbank } from "./_harness/tugbank-helpers";
+import {
+  makeArcScratchRepo,
+  rmArcScratchRepo,
+  rmScratchSession,
+  seedScratchSession,
+  tugtool,
+  type ArcScratchRepo,
+} from "./arc-fixture";
+import {
+  armAdjustRecorder,
+  awaitAdjusted,
+  collectAdjustSamples,
+  expectFrames,
+  expectHeldForBeat,
+  expectOneMovement,
+  lastSample,
+  pageBeatMs,
+  type AdjustSample,
+} from "./cycle-adjust-probe";
+import { restoreSettled } from "./overlay-fixture";
+
+const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
+const TEST_TIMEOUT_MS = 180_000;
+
+const SID = "a7c0d1ea-0000-4000-8000-000000000914";
+const CYCLE_NAME = "at0914 cycle";
+
+const CARD = '[data-card-id="A"]';
+const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
+const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
+const MAP = `${BODY} .tug-cycle-surface-well`;
+const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
+const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
+const TILE_1 = `${BODY} .tug-cycle-map-tile[aria-label^="1,"]`;
+const STRIP_TILE = `${BODY} .tug-cycle-surface-live-tile`;
+const VIEW_ACTIVE = `${BODY} [role="radio"][data-choice-value="active"]`;
+const VIEW_NOW = `${BODY} [role="radio"][data-state="active"]`;
+
+/** This checkout — the build under test. */
+const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
+
+let scratch: ArcScratchRepo | null = null;
+let fixtureDir = "";
+const projectDir = (): string => scratch?.repo ?? "";
+
+const cycle = (...args: string[]): string =>
+  tugtool(["cycle", ...args], {
+    cwd: projectDir(),
+    binaryRoot: scratch?.cli.binaryRoot,
+    env: { ...scratch?.cli.env, TUG_SESSION_ID: SID },
+  }).trim();
+
+const BRIEF = (n: number): string =>
+  `# Brief ${n}\n\nEntry ${n} of a cycle tall enough that an opened entry does not fit at the shade's rest.\n`;
+
+beforeAll(() => {
+  if (!SHOULD_RUN) return;
+  scratch = makeArcScratchRepo({
+    prefix: "at0914",
+    checkout: CHECKOUT,
+    files: Object.fromEntries([1, 2].map((n) => [`briefs/b${n}.md`, BRIEF(n)])),
+  });
+  fixtureDir = seedScratchSession(projectDir(), SID);
+  const id = cycle("create", "--name", CYCLE_NAME);
+  const recorded = tugtool(["sketch", "record"], {
+    cwd: projectDir(),
+    binaryRoot: scratch.cli.binaryRoot,
+    env: scratch.cli.env,
+    stdin: "# Sketch\n\nShow a cycle's opened entry without scrolling.\n",
+  }).trim();
+  cycle("add-sketch", id, recorded.split(/\s+/)[1] ?? "");
+  cycle("add-entry", id, "--brief", "briefs/b1.md", "--from", "A");
+  cycle("add-entry", id, "--brief", "briefs/b2.md", "--wait", "1", "--from", "A");
+});
+
+afterAll(() => {
+  if (!SHOULD_RUN) return;
+  rmArcScratchRepo(scratch);
+  rmScratchSession(fixtureDir);
+});
+
+interface Reading {
+  view: string | null;
+  opened: string[];
+  height: number;
+  overflow: number;
+  /** Whether entry 1's row is wholly inside the list's visible box. */
+  entryInView: boolean;
+}
+
+const read = (app: App): Promise<Reading> =>
+  app.body("A").evalJS<Reading>(
+    `(() => {
+       const shade = document.querySelector(${JSON.stringify(SHADE)});
+       const list = document.querySelector(${JSON.stringify(LIST)});
+       const box = list.getBoundingClientRect();
+       const entry = list.querySelector('[data-asset="e1"]')?.getBoundingClientRect();
+       return {
+         view: document.querySelector(${JSON.stringify(VIEW_NOW)})?.getAttribute("data-choice-value") ?? null,
+         opened: Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"][data-open]')).map((el) => el.getAttribute("data-asset")),
+         height: Math.round(shade.getBoundingClientRect().height * 10) / 10,
+         overflow: list.scrollHeight - list.clientHeight,
+         entryInView: entry !== undefined && entry.top >= box.top - 1 && entry.bottom <= box.bottom + 1,
+       };
+     })()`,
+  );
+
+/** The shade raised and its rise over. */
+const raisedAtRest = (app: App): Promise<boolean> =>
+  app.body("A").waitForCondition<boolean>(
+    `(() => {
+       const shade = document.querySelector(${JSON.stringify(SHADE)});
+       if (shade?.getAttribute("data-raised") !== "true") return false;
+       if (document.querySelector(${JSON.stringify(LIST)}) === null) return false;
+       return shade.getAnimations({ subtree: true }).length === 0 && getComputedStyle(shade).transform === "none";
+     })()`,
+    { timeoutMs: 10_000 },
+  );
+
+/** Press `selector` with the recorder running, and hand back the frames once the movement is over. */
+async function pressAndRecord(app: App, selector: string, beatMs: number, label: string): Promise<AdjustSample[]> {
+  const page = app.body("A");
+  await armAdjustRecorder(page, { host: SHADE, map: MAP, scroller: LIST });
+  await page.click(selector);
+  await awaitAdjusted(page, SHADE, beatMs);
+  const samples = await collectAdjustSamples(page);
+  note(`at0914 ${label}`, JSON.stringify(samples.filter((s) => s.t < beatMs + 450)));
+  expectFrames(samples);
+  return samples;
+}
+
+describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a press", () => {
+  test(
+    "it holds still for the beat, then makes one movement, and a press never changes the view",
+    async () => {
+      const tugbankPath = mkSeededTugbank([
+        { domain: "dev.tugapp.cycle.view", key: "A", type: "string", value: "all" },
+        { domain: "dev.tugapp.dev.shade-height", key: "cycle-shade:A", type: "json", value: "0.6" },
+      ]);
+      const app = await launchTugApp({
+        testName: "at0914-cycle-shade-click-then-adjust",
+        env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
+      });
+      try {
+        await app.seedDeckState({ state: sessionCardShape({ width: 900, height: 1000 }), focusCardId: "A" });
+        await app.waitForCondition<boolean>(
+          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+          { timeoutMs: 30_000 },
+        );
+        await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
+        await app.awaitEngineReady("A", { timeoutMs: 30_000 });
+        await restoreSettled(app, "A");
+        await app.body("A").waitForCondition<boolean>(
+          `(document.querySelector(${JSON.stringify(CELL)})?.querySelector('[data-slot="session-telemetry-cycle-fraction"]')?.textContent ?? "").trim() === "0/2"`,
+          { timeoutMs: 30_000 },
+        );
+        await app.body("A").click(CELL);
+        await raisedAtRest(app);
+        const beatMs = await pageBeatMs(app.body("A"));
+
+        const rest = await read(app);
+        note("at0914 at rest", JSON.stringify(rest));
+        expect(rest.view, "the view starts at All, as seeded").toBe("all");
+
+        // 1. Open.
+        const opening = await pressAndRecord(app, TILE_1, beatMs, "open frames");
+        expectHeldForBeat(opening, beatMs, "open");
+        expectOneMovement(opening, "open");
+        const opened = await read(app);
+        note("at0914 opened", JSON.stringify(opened));
+        expect(opened.opened, "the pressed entry opens").toEqual(["e1"]);
+        expect(opened.height, "the shade rose to show it").toBeGreaterThan(rest.height + 1);
+        expect(lastSample(opening).overflow, "the list has nothing left to scroll to").toBeLessThanOrEqual(1);
+        expect(opened.entryInView, "the opened row stands wholly in the list").toBe(true);
+        expect(opened.view, "a tile press in All leaves the view All").toBe("all");
+
+        // 2. Close.
+        const closing = await pressAndRecord(app, TILE_1, beatMs, "close frames");
+        expectHeldForBeat(closing, beatMs, "close");
+        expectOneMovement(closing, "close");
+        const closed = await read(app);
+        note("at0914 closed", JSON.stringify(closed));
+        expect(closed.opened, "the entry closes").toEqual([]);
+        expect(Math.abs(closed.height - rest.height), "the shade is back at its rest").toBeLessThanOrEqual(1);
+
+        // 3. A change of view waits out the beat; the height never moves before the rows.
+        const viewing = await pressAndRecord(app, VIEW_ACTIVE, beatMs, "view frames");
+        const before = viewing.filter((s) => s.t < 0);
+        const preRows = (before[before.length - 1] ?? viewing[0]!).rows;
+        const preHeight = (before[before.length - 1] ?? viewing[0]!).height;
+        const rowsAt = viewing.find((s) => s.t >= 0 && s.rows !== preRows);
+        expect(rowsAt, "the view's rows changed").toBeDefined();
+        // A frame or so of slack below the beat: the timer and the frame are not the same clock.
+        expect(rowsAt!.t, "no earlier than the beat").toBeGreaterThanOrEqual(beatMs - 20);
+        const heightAt = viewing.find((s) => s.t >= 0 && Math.abs(s.height - preHeight) > 0.5);
+        if (heightAt !== undefined) expect(heightAt.t, "the height moves no earlier than the rows").toBeGreaterThanOrEqual(rowsAt!.t);
+        expect((await read(app)).view, "the view is Active").toBe("active");
+
+        // In Active, a strip press leaves the view Active.
+        await pressAndRecord(app, STRIP_TILE, beatMs, "strip frames");
+        expect((await read(app)).view, "a strip press in Active leaves the view Active").toBe("active");
+      } finally {
+        await app.close();
+        rmTempTugbank(tugbankPath);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+});

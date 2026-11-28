@@ -36,7 +36,7 @@
  */
 
 import { cardActivate, cardAddSibling, cardClose } from "../bus/declarations/verbs";
-import { NO_CARD_CONTEXT, type CardContextValue, type CardReservationsValue } from "../bus/declarations/card";
+import { NO_CARD_CONTEXT, cardRailRoom, type CardContextValue, type CardReservationsValue } from "../bus/declarations/card";
 import {
   deckActivateCard,
   deckAddCard,
@@ -56,7 +56,7 @@ import {
 import { paneRevealCard, paneRevealForQuestion } from "../bus/declarations/pane";
 import type { StoreView } from "../bus/shared-store";
 import type { EngineHooks } from "../deck-manager-store";
-import type { CardDeck, DeckView } from "../card-deck";
+import type { CardDeck, DeckView, RailRoom } from "../card-deck";
 import type { CardStateBag, DeckState, TugPaneState } from "../layout-tree";
 import { NO_SPACES, type SpacesSnapshot } from "../spaces";
 import type { CommitLanding, SaveCallbackSource } from "../deck-trace";
@@ -93,6 +93,8 @@ export interface BodyCardDeckOptions {
   componentId: string;
   /** Say the room the card asks of its pane (`card.reservations`), whole, on every change. */
   reserve?: (reservations: CardReservationsValue) => void;
+  /** Say the rail member height the card asks for (`card.railAsk`), or null when it asks nothing. */
+  railAsk?: (height: number | null) => void;
   /** Write the card's bag durably (`settings-api`'s `putCardState`, guarded in test mode). */
   putCardState: CardStateCacheDeps["putCardState"];
   /** The card's bag as tugbank holds it at boot, if any. */
@@ -118,6 +120,7 @@ export class BodyCardDeck implements CardDeck {
   readonly cardId: string;
   private readonly componentId: string;
   private readonly reserve: (reservations: CardReservationsValue) => void;
+  private readonly railAsk: (height: number | null) => void;
   private reservations: CardReservationsValue = { sheetPx: null, openingBidPx: null };
   private context: CardContextValue = NO_CARD_CONTEXT;
   /** Whether a context from the shell has arrived: the first one sets the geometry baseline. */
@@ -154,6 +157,7 @@ export class BodyCardDeck implements CardDeck {
     this.cardId = options.cardId;
     this.componentId = options.componentId;
     this.reserve = options.reserve ?? (() => {});
+    this.railAsk = options.railAsk ?? (() => {});
     this.cardStates = new CardStateCache(
       { putCardState: options.putCardState },
       options.initialBag === undefined
@@ -470,6 +474,13 @@ export class BodyCardDeck implements CardDeck {
     this.reservations = { ...this.reservations, openingBidPx: height };
     this.reserve(this.reservations);
   };
+  // A body holds one card, so the member and the card are its own: the ask
+  // goes up as `card.railAsk`, and the room is what the shell last said of
+  // this card in `card.railRoom`.
+  setRailAsk = (_memberId: string, height: number | null): void => {
+    this.railAsk(height);
+  };
+  railRoomOf = (_cardId: string): RailRoom | null => cardRailRoom.getSnapshot();
   // An arrangement card raising another card — the Layout miniature's press,
   // a Cards row — names that card to the shell; activating this card itself
   // is the body's own `activate`.

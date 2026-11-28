@@ -12,11 +12,18 @@
  * The card's, set by its body (`body/body-publisher.ts`) and read in the
  * shell with `getFor`: what the card shows the chrome (`card.facts`), what
  * the chrome asks of it synchronously at gesture time (`card.holds`), the
- * room it asks for (`card.reservations`), the surface it raises past its
- * content box, its first painted frame, its cold restore, its content
- * reading, its keyboard-focus paint, and its session inspection. The ones
- * a page holds only while it stands clear when the shell detaches the card;
- * the rest stand until the reloaded page replaces them.
+ * room it asks for (`card.reservations`), the rail height it asks for
+ * (`card.railAsk`), the surface it raises past its content box, its first
+ * painted frame, its cold restore, its content reading, its keyboard-focus
+ * paint, and its session inspection. The ones a page holds only while it
+ * stands clear when the shell detaches the card; the rest stand until the
+ * reloaded page replaces them.
+ *
+ * One pair goes both ways: a rail card's page asks for a member height with
+ * `card.railAsk`, and the shell tells the card its room — its height at
+ * rest, the most it could stand at, its height now, and whether an ask of
+ * its stands — with `card.railRoom`, so the card knows its room before it
+ * asks and nothing is settled in a second pass after the rail has moved.
  *
  * The orders a reader relies on are declared with `after`, not left to
  * declaration order: `card.painted` goes after `card.facts`, so a body that
@@ -32,6 +39,7 @@
  */
 
 import type { CardIdentityFacts } from "../../card-registry";
+import type { RailRoom } from "../../deck-store-selectors";
 import type { CardMastheadPayload } from "../../lib/card-title-store";
 import type { CrossingMirror } from "../../lib/fold-crossing";
 import type { PaneTitleBarItem } from "../../lib/pane-title-bar-items-store";
@@ -380,6 +388,37 @@ export const cardContent = defineSharedStore<{ content: number; shown: number } 
   owner: "card",
   scope: { card: true },
   codec: nullable(obj({ content: num, shown: num })),
+  initial: null,
+});
+
+/**
+ * The member height a seated rail card asks for, in layout px, or null when
+ * it asks nothing and the rail's division stands. The shell holds it beside
+ * the imposition and pays it out of its neighbours' slack when the rail's
+ * shares become heights (`DeckManager.setRailAsk`); it is cleared with the
+ * page when the shell detaches the card.
+ */
+export const cardRailAsk = defineSharedStore<number | null>({
+  key: "card.railAsk",
+  owner: "card",
+  scope: { card: true },
+  clearOnDetach: true,
+  codec: nullable(num),
+  initial: null,
+});
+
+/**
+ * A seated rail member's room, as the shell reads it (`CardDeck.railRoomOf`):
+ * its height at rest, the most it could stand at with every neighbour at its
+ * floor, its height now, and whether an ask of its stands. Null for a card
+ * that is not a seated member of a shared rail. Set beside `card.context`,
+ * on every deck change and at a page's hello.
+ */
+export const cardRailRoom = defineSharedStore<RailRoom | null>({
+  key: "card.railRoom",
+  owner: "shell",
+  scope: { card: true },
+  codec: nullable(obj({ rest: num, room: num, now: num, asked: bool })),
   initial: null,
 });
 

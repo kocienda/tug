@@ -18,6 +18,9 @@
  */
 
 import type { DeckState, CardStateBag } from "./layout-tree";
+import type { RailRoom } from "./deck-store-selectors";
+
+export type { RailRoom } from "./deck-store-selectors";
 import type { SpacesSnapshot } from "./spaces";
 import type { CardLifecycleObserver } from "./lib/card-lifecycle";
 import type { ComponentStatePreservationRegistry } from "./components/tugways/component-state-preservation-registry";
@@ -172,6 +175,29 @@ export interface CardDeck {
    * such measurement ([B02]). Session-only for the reservation's reason.
    */
   setOpeningBid: (memberId: string, height: number | null) => void;
+
+  /**
+   * Ask for `memberId`'s rail height for a while, or drop the ask with `null`.
+   * `memberId` is a rail member's componentId, as `placeMembers` names it.
+   *
+   * The Cycles & Arcs card's door to the rail ([B09], [B18] of
+   * `briefs/cycle-click-then-adjust-brief.md`): the ask is session state
+   * beside the imposition, applied where the rail's shares become heights,
+   * paid out of the neighbours' slack from below first, and never stored. It
+   * is dropped by the card itself when its rows close, and by the shell when
+   * a sash is released on that rail, when Resize Sidebars to Fit runs, and
+   * when the rail's members change. An ask of a member on no shared rail is
+   * a drop.
+   */
+  setRailAsk: (memberId: string, height: number | null) => void;
+
+  /**
+   * What the card of `cardId` can ask its rail for: its height at rest, the
+   * most it could stand at with every neighbour at its floor, its height now,
+   * and whether an ask of its stands — or `null` when the card is not a
+   * seated member of a shared rail of two or more.
+   */
+  railRoomOf: (cardId: string) => RailRoom | null;
 
   /** Stable bound callback: close a pane (and all of its cards). */
   handlePaneClosed: (paneId: string) => void;

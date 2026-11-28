@@ -119,6 +119,7 @@ import {
   cardCrossing,
   cardInspected,
   cardPainted,
+  cardRailAsk,
   cardReservations,
   cardTheme,
   devtoolsInspection,
@@ -812,6 +813,7 @@ async function bindBody(bind: BodyBind): Promise<void> {
     cardId,
     componentId,
     reserve: (reservations) => cardReservations.set(reservations),
+    railAsk: (height) => cardRailAsk.set(height),
     putCardState: putCardStateGuarded,
     // The bag the shell handed over is the freshest there is; without one,
     // the body reads what was last written.

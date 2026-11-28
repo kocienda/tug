@@ -476,10 +476,19 @@
   padding-top: var(--tug-space-2xs);
 }
 
-/* The wrapped map's own scroll, when a run has more rows than the well shows. */
+/* The wrapped map's own scroll, when a run has more rows than the well shows.
+   When its host has no more height to give an open row, the map gives some of
+   its own, down to one line of marks, in the host's one movement. */
 .tug-cycle-surface-map {
   max-block-size: 320px;
   overflow-y: auto;
+  transition: max-block-size var(--tugx-cycle-adjust-move, 350ms) var(--tug-motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tug-cycle-surface-map {
+    transition: none;
+  }
 }
 
 /* An arc's own name: never cut. The brief's title after it gives way. */

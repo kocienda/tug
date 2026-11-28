@@ -103,7 +103,7 @@
   flex-direction: column;
   min-block-size: 0;
   border-top: 1px solid var(--tug7-element-global-border-normal-default-rest);
-  transition: block-size var(--sp-cyc-move, 350ms) var(--tug-motion-easing-standard);
+  transition: block-size var(--tugx-cycle-adjust-move, var(--sp-cyc-move, 350ms)) var(--tug-motion-easing-standard);
 }
 
 .sp-cyc-status {
@@ -120,7 +120,7 @@
   flex-direction: column;
   min-block-size: 0;
   overflow: hidden;
-  transition: block-size var(--sp-cyc-move, 350ms) var(--tug-motion-easing-standard);
+  transition: block-size var(--tugx-cycle-adjust-move, var(--sp-cyc-move, 350ms)) var(--tug-motion-easing-standard);
 }
 
 .sp-cyc-railcard + .sp-cyc-railcard {
@@ -138,7 +138,7 @@
 /* The map gives height to an open row when its host has no more to give. */
 .sp-cyc-card .tug-cycle-map,
 .sp-cyc-rail .tug-cycle-map {
-  transition: max-block-size var(--sp-cyc-move, 350ms) var(--tug-motion-easing-standard);
+  transition: max-block-size var(--tugx-cycle-adjust-move, var(--sp-cyc-move, 350ms)) var(--tug-motion-easing-standard);
 }
 
 .sp-cyc-filler {

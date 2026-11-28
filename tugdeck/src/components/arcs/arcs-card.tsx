@@ -184,6 +184,10 @@ import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
 import { useCycleView, writeCycleView } from "@/lib/cycle-view-pref";
 import { seedCommandInCard } from "@/components/tugways/seed-command-in-card";
 import { sessionLineStore } from "@/lib/session-line-store";
+import { getCardDeck } from "@/lib/deck-store-registry";
+import { layoutPxOf } from "@/lib/page-zoom-store";
+import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
+import { useCycleAdjust, type CycleAdjustHost } from "@/components/tugways/cycle-surface/cycle-adjust";
 
 /** The card's focus group — every stop it offers lives here. */
 const ARCS_FOCUS_GROUP = "arcs-card";
@@ -538,6 +542,18 @@ function ArcsCycle({
 }
 
 /**
+ * The nearest ancestor of `el` that scrolls up and down: on the card, its
+ * root, which is the card's one scroller.
+ */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  let scroller = el.parentElement;
+  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
+    scroller = scroller.parentElement;
+  }
+  return scroller;
+}
+
+/**
  * The card's cycles: one `CycleSurface` each, above the loose arcs. Mounted
  * only while there is a cycle, so a card of loose arcs alone registers no
  * form for a view nothing shows.
@@ -553,15 +569,82 @@ function ArcsCycles({
   dirs: ReadonlyMap<string, string>;
   rows: CycleEntryRows;
 }): React.ReactElement {
+  // Click, then adjust. The card is a member of a rail, and its height is the
+  // rail's division; a beat after a press that changes what is open it asks
+  // the shell for the height that shows what the press opened, and the shell
+  // pays it out of its neighbours' slack, the card below first. The ask is
+  // never stored, and the card is told its room (`railRoomOf`) before it asks,
+  // so the map's give and the scroll start in the frame the rail starts to
+  // move. With no room — the card alone on its rail, or loose — only the map
+  // gives. One port serves every cycle on the card: the subject is the cycle
+  // last pressed, so two presses inside one beat end in one movement.
+  //
+  // The chrome — the member's height less its scroller's — is read at the
+  // first settle from rest and kept while the adjustment stands: a frame
+  // still moving toward `room.now` would misread it. The hand wins: when the
+  // shell no longer holds the ask (a sash drag, Resize Sidebars to Fit, a
+  // change of members) the port forgets its adjustment and settles from the
+  // new rest.
+  const chromeRef = useRef<number | null>(null);
+  const adjustedRef = useRef(false);
+  const adjustHost = useMemo<CycleAdjustHost>(
+    () => ({
+      scroller: scrollerOf,
+      subjectTop: (surface, scroller) =>
+        layoutPxOf(surface.getBoundingClientRect().top - scroller.getBoundingClientRect().top) + scroller.scrollTop,
+      spans: (_surface, scroller) => {
+        const room = getCardDeck()?.railRoomOf(cardId) ?? null;
+        if (room === null) {
+          const height = scroller.clientHeight;
+          return { chrome: 0, rest: height, room: height };
+        }
+        if (!room.asked && adjustedRef.current) {
+          adjustedRef.current = false;
+          chromeRef.current = null;
+        }
+        if (chromeRef.current === null) chromeRef.current = Math.max(0, room.now - scroller.clientHeight);
+        return { chrome: chromeRef.current, rest: room.rest, room: Math.max(room.rest, room.room) };
+      },
+      grant: (height) => {
+        const deck = getCardDeck();
+        if (deck === null) return;
+        if (height === null) {
+          adjustedRef.current = false;
+          chromeRef.current = null;
+          deck.setRailAsk(ARCS_CARD_ID, null);
+          return;
+        }
+        adjustedRef.current = true;
+        deck.setRailAsk(ARCS_CARD_ID, height);
+      },
+    }),
+    [cardId],
+  );
+  const adjust = useCycleAdjust(adjustHost);
+
   // Which rows every cycle on this card shows. It is the card's own, kept
-  // under its id, one choice for all its cycles, and each surface's group
-  // reports as one sender.
+  // under its id, one choice for all its cycles. Each cycle's group reports
+  // as its own sender, so the handler knows which cycle's surface to hold
+  // through the port: a change of view waits out the beat, and the new rows
+  // and the new height reach the screen in one frame.
   const view = useCycleView(cardId);
   const viewId = useId();
+  const cyclesRef = useRef<HTMLDivElement | null>(null);
+  const holdView = useCallback(
+    (cycleId: string, value: CycleView) => {
+      const surface = cyclesRef.current?.querySelector<HTMLElement>(
+        `[data-slot="cycle-surface"][data-cycle="${cycleId}"]`,
+      );
+      adjust.hold(surface ?? null, () => writeCycleView(cardId, value));
+    },
+    [adjust, cardId],
+  );
+  const senderOf = (cycleId: string): string => `${viewId}:${cycleId}`;
   const { ResponderScope, responderRef } = useResponderForm({
-    selectValue: { [viewId]: (value: string) => writeCycleView(cardId, value as CycleView) },
+    selectValue: Object.fromEntries(
+      cycles.map((read) => [senderOf(read.id), (value: string) => holdView(read.id, value as CycleView)]),
+    ),
   });
-  const showAll = useCallback(() => writeCycleView(cardId, "all"), [cardId]);
 
   // Start leaves the ready entry's arc command in the prompt of the Session
   // card this one follows, unsent. With no Session card followed there is
@@ -592,7 +675,6 @@ function ArcsCycles({
   // The cycles stand outside the list, so they mount the layer that services
   // a file atom's press themselves: the brief's atom in an open entry opens
   // the brief.
-  const cyclesRef = useRef<HTMLDivElement | null>(null);
   useAnnotationClicks(cyclesRef, {});
   const setCycles = useCallback(
     (el: HTMLDivElement | null) => {
@@ -610,8 +692,9 @@ function ArcsCycles({
             key={read.id}
             read={read}
             view={view}
-            viewId={viewId}
-            onAll={showAll}
+            viewId={senderOf(read.id)}
+            onAll={() => holdView(read.id, "all")}
+            adjust={adjust}
             verbs={verbsOf}
             onOpenSession={openCitedSession}
             onProposal={(letter, answer) => {

@@ -33,13 +33,14 @@ export interface WindowRail {
   /**
    * Session state that names the rail and rides with it while the deck holding
    * it is shown, none of it serialized: the rail pane that was the deck's
-   * active pane, each side's strip offset, and the sheet floors and opening
-   * bids keyed by a rail member's componentId.
+   * active pane, each side's strip offset, and the sheet floors, opening
+   * bids and rail asks keyed by a rail member's componentId.
    */
   readonly activePaneId?: string;
   readonly railOffsets?: DeckState["railOffsets"];
   readonly sheetReservations?: DeckState["sheetReservations"];
   readonly openingBids?: DeckState["openingBids"];
+  readonly railAsks?: DeckState["railAsks"];
 }
 
 /** A window with no rail at all. */
@@ -96,12 +97,14 @@ export function splitRail(deck: DeckState): { deck: DeckState; rail: WindowRail 
   const { sidebars, rails, ...imposition } = deck.imposition;
   const [railFloors, deckFloors] = partition(deck.sheetReservations, (k) => railComponentIds.has(k));
   const [railBids, deckBids] = partition(deck.openingBids, (k) => railComponentIds.has(k));
+  const [railAsks, deckAsks] = partition(deck.railAsks, (k) => railComponentIds.has(k));
   const activeIsRail = deck.activePaneId !== undefined && railPaneIds.has(deck.activePaneId);
 
   const {
     railOffsets,
     sheetReservations: _floors,
     openingBids: _bids,
+    railAsks: _asks,
     activePaneId: _active,
     ...rest
   } = deck;
@@ -113,6 +116,7 @@ export function splitRail(deck: DeckState): { deck: DeckState; rail: WindowRail 
     imposition: { ...imposition, sidebars: {} },
     ...(deckFloors !== undefined ? { sheetReservations: deckFloors } : {}),
     ...(deckBids !== undefined ? { openingBids: deckBids } : {}),
+    ...(deckAsks !== undefined ? { railAsks: deckAsks } : {}),
   };
   const rail: WindowRail = {
     cards: deck.cards.filter((c) => railCardIds.has(c.id)),
@@ -123,6 +127,7 @@ export function splitRail(deck: DeckState): { deck: DeckState; rail: WindowRail 
     ...(railOffsets !== undefined ? { railOffsets } : {}),
     ...(railFloors !== undefined ? { sheetReservations: railFloors } : {}),
     ...(railBids !== undefined ? { openingBids: railBids } : {}),
+    ...(railAsks !== undefined ? { railAsks } : {}),
   };
   return { deck: split, rail };
 }
@@ -137,6 +142,7 @@ export function joinRail(deck: DeckState, rail: WindowRail): DeckState {
   const { rails: _rails, sidebars: _sidebars, ...imposition } = deck.imposition;
   const sheetReservations = merged(deck.sheetReservations, rail.sheetReservations);
   const openingBids = merged(deck.openingBids, rail.openingBids);
+  const railAsks = merged(deck.railAsks, rail.railAsks);
   const { railOffsets: _offsets, ...rest } = deck;
   const activePaneId = deck.activePaneId ?? rail.activePaneId;
   return {
@@ -152,6 +158,7 @@ export function joinRail(deck: DeckState, rail: WindowRail): DeckState {
     ...(rail.railOffsets !== undefined ? { railOffsets: rail.railOffsets } : {}),
     ...(sheetReservations !== undefined ? { sheetReservations } : {}),
     ...(openingBids !== undefined ? { openingBids } : {}),
+    ...(railAsks !== undefined ? { railAsks } : {}),
   };
 }
 
@@ -171,6 +178,7 @@ export function lastingRail(rail: WindowRail): WindowRail {
     railOffsets: _o,
     sheetReservations: _s,
     openingBids: _b,
+    railAsks: _r,
     ...lasting
   } = rail;
   return lasting;

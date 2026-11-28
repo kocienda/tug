@@ -172,6 +172,8 @@ import {
 } from "../bus/declarations/verbs";
 import {
   cardContext,
+  cardRailAsk,
+  cardRailRoom,
   cardCrossing,
   cardFacts,
   cardGuardAsks,
@@ -762,6 +764,9 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     perCard.get(cardId)?.();
     perCard.delete(cardId);
     reservedUnder.delete(cardId);
+    // A detached body's rail ask goes with it: the rail's division stands.
+    const kind = kindOf(cardId);
+    if (kind !== undefined) deck.setRailAsk(kind, null);
     paintGate.forget(cardId);
     closeRefusalStore.clear(cardId);
     surfaces.remove(cardId);
@@ -934,6 +939,7 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     cardContext.setFor(cardId, contextOf(cardId));
     paneChrome.setFor(cardId, paneChromeOf(deck, cardId));
     cardTheme.setFor(cardId, cardThemeOf(deck, cardId));
+    cardRailRoom.setFor(cardId, deck.railRoomOf(cardId));
     const followed = followedOf.get(cardId);
     if (followed !== undefined) cardFollowed.setFor(cardId, { cardId: followed });
   };
@@ -1066,6 +1072,7 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
       paneChrome.setFor(cardId, paneChromeOf(deck, cardId));
       // A card moved to another workspace restyles here, in its hidden layer.
       cardTheme.setFor(cardId, cardThemeOf(deck, cardId));
+      cardRailRoom.setFor(cardId, deck.railRoomOf(cardId));
     }
   };
   /** Each body card's chrome alone: its tabs' titles move with no deck change. */
@@ -1520,6 +1527,13 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
   });
   watchCardStore(cardHolds, applyHolds);
   watchCardStore(cardReservations, applyReservations);
+  // A rail card's ask is the shell's to hold beside the imposition
+  // (`DeckManager.setRailAsk`); the card's page names the height, and the
+  // shell names the member.
+  watchCardStore(cardRailAsk, (cardId, height: number | null) => {
+    const componentId = kindOf(cardId);
+    if (componentId !== undefined) deck.setRailAsk(componentId, height);
+  });
   watchCardStore(cardSurface, (cardId, surface: CardSurface | null) => surfaces.set(cardId, surface));
 
   /** The body card a verb came from, when it is one this shell holds. */

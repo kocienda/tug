@@ -343,6 +343,14 @@ export interface TugPaneState {
   folded?: true;
 }
 
+/** One rail member's passing ask ({@link DeckState.railAsks}): the height, and
+ *  the rail's members in the rail's order when the ask was made, which is the
+ *  rail it applies to. */
+export interface RailAsk {
+  readonly height: number;
+  readonly members: readonly string[];
+}
+
 /**
  * The deck's full state.
  *
@@ -497,6 +505,30 @@ export interface DeckState {
    * with its last entry, so absence is the one reading of "no bid".
    */
   openingBids?: Readonly<Record<string, number>>;
+  /**
+   * A PASSING ASK for a rail member's height, in pixels, keyed by componentId
+   * the way {@link DeckState.sheetReservations} keys a rail member: the height
+   * the Cycles & Arcs card asks to stand at while it shows what a press opened,
+   * and nothing else about the rail.
+   *
+   * Applied where the rail's shares become heights (`railAllocationOf`), as a
+   * cascade from the members below first and then the members above, so every
+   * reader of the division sees one answer and a render in the middle of an
+   * adjustment cannot put the seams back. It is never written into
+   * `imposition`'s stored shares: the stored division is the user's, and it is
+   * what the rail returns to when the ask is dropped. An ask stands only
+   * while the rail's members are the ones it names, in that order, and the
+   * commit that moves them drops it (`sweptRailAsks`, at every notify), so
+   * the same members coming back in the same order never bring it back.
+   *
+   * Session state only, and never serialized, for the reservation's reason:
+   * an ask answers a press in this session, and a restored one would hold a
+   * neighbour short for rows nobody has open.
+   *
+   * Absent, rather than empty, when nobody is asking: the field goes away with
+   * its last entry, so absence is the one reading of "no ask".
+   */
+  railAsks?: Readonly<Record<string, RailAsk>>;
   /**
    * The ARRIVING mark: the members drawn in their slot but not yet part of
    * its division, keyed by pane id the way {@link DeckState.openingBids} is.

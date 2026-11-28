@@ -31,6 +31,14 @@
  * and a proposal's two buttons do. A host that passes no `onStart` gets no
  * Start button.
  *
+ * Click, then adjust: a host that passes an `adjust` port is told of every
+ * commit a press made that changed what is open (a row, a mark on the map or
+ * the strip, a sketch named from a row, an earlier version, the map's clear,
+ * Back, the fold), so it can hold still for a beat and then take the height
+ * that shows what the press opened. The surface reports and moves nothing
+ * itself; with no port it behaves exactly as before. A press never changes
+ * the view: that is the host's, which holds its own change through the port.
+ *
  * Laws: [L02] reads no store but through hooks, [L06] the open rows and the
  *       fold are structure and are React state, while hover, selection and
  *       tone are `data-*` and CSS, [L16] pairings declared,
@@ -56,6 +64,7 @@ import { CycleMap } from "@/components/tugways/cycle-map";
 import { entryKey, NO_PICKS, sketchKey } from "@/components/tugways/cycle-map-layout";
 import { CycleOnlyBar } from "@/components/tugways/cycle-only-bar";
 import { CycleSeal } from "@/components/tugways/cycle-seal";
+import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import type {
   CycleRead,
   CycleReadEntry,
@@ -529,7 +538,18 @@ function EntryRow({
               ? "Devising its plan. Its steps appear once the plan is written."
               : null;
   return (
-    <div className="tug-cycle-surface-asset" data-slot="cycle-surface-asset" data-asset={key} data-kind="entry" data-state={entry.state} data-chosen={open || undefined} data-open={open || undefined}>
+    <div
+      className="tug-cycle-surface-asset"
+      data-slot="cycle-surface-asset"
+      data-asset={key}
+      data-kind="entry"
+      data-state={entry.state}
+      data-chosen={open || undefined}
+      data-open={open || undefined}
+      // An open row still waiting on a record it asked for: its height is not
+      // yet its own. A row with no arc to name asks for nothing, and waits on nothing.
+      data-awaiting={(open && !hasLive && entry.state !== "running" && arcName !== undefined && record === undefined) || undefined}
+    >
       <TugListRow
         variant="flush"
         density={host === "rail" ? "compact" : undefined}
@@ -842,6 +862,11 @@ export interface CycleSurfaceProps {
   onProposal?: (letter: string, answer: CycleProposalAnswer) => void;
   /** Open the session a chip names. Absent, a chip is not pressable. */
   onOpenSession?: (session: string) => void;
+  /**
+   * Told of every commit a press made that changed what is open, so the host
+   * can adjust its height a beat later. Absent, nothing is told.
+   */
+  adjust?: CycleAdjustPort;
 }
 
 /** One cycle, on either host. Only density and the fold control's verb differ. */
@@ -860,6 +885,7 @@ export function CycleSurface({
   onStart,
   onProposal,
   onOpenSession,
+  adjust,
 }: CycleSurfaceProps): React.ReactElement {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(NO_PICKS);
   const [versionsOpen, setVersionsOpen] = useState<ReadonlySet<string>>(NO_PICKS);
@@ -925,7 +951,12 @@ export function CycleSurface({
   );
   const entryByKey = new Map(read.entries.map((e) => [entryKey(e.n), e]));
   const sketchByKey = new Map(read.sketches.map((s) => [sketchKey(s.letter), s]));
-  const choose = (key: string) => setChosen((prev) => pressCycleRow(prev, key));
+  // A press that changes what is open owes the host a word once it commits.
+  const adjustOwed = useRef(false);
+  const choose = (key: string) => {
+    adjustOwed.current = true;
+    setChosen((prev) => pressCycleRow(prev, key));
+  };
   // A press on the map opens the pressed asset and asks the list to bring it
   // into view, scrolling only as far as that needs. The scroll runs after the
   // commit, since the selection decides which rows the list holds and how
@@ -936,6 +967,7 @@ export function CycleSurface({
   const scrollOwed = useRef(false);
   const pressOnMap = (key: string | null, shift: boolean): void => {
     scrollOwed.current = true;
+    adjustOwed.current = true;
     setChosen((prev) => pressCycleAsset(prev, key, shift));
   };
   const pressOnStrip = (key: string): void => {
@@ -961,15 +993,30 @@ export function CycleSurface({
     const top = cycleRevealTop(el.scrollTop, el.clientHeight, asset.offsetTop, asset.offsetHeight);
     if (top !== el.scrollTop) el.scrollTo({ top });
   });
-  const toggleVersion = (id: string) =>
+  // After the commit the press made, and after the reveal above, tell the host.
+  useLayoutEffect(() => {
+    if (!adjustOwed.current) return;
+    adjustOwed.current = false;
+    adjust?.press(rootRef.current);
+  });
+  const clearChosen = (): void => {
+    adjustOwed.current = true;
+    setChosen(NO_PICKS);
+  };
+  const toggleVersion = (id: string) => {
+    adjustOwed.current = true;
     setVersionsOpen((prev) => {
       const next = new Set(prev);
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  };
   // From an arc, or from a sketch, back along the lineage: the sketch's row
   // opens beside whatever is open.
-  const openSketch = (letter: string) => setChosen((prev) => new Set([...prev, sketchKey(letter)]));
+  const openSketch = (letter: string) => {
+    adjustOwed.current = true;
+    setChosen((prev) => new Set([...prev, sketchKey(letter)]));
+  };
   const verb = host === "shade" ? "Lower the cycle" : folded ? "Show the map" : "Hide the map";
   return (
     <HostPartsContext.Provider value={hostParts}>
@@ -988,7 +1035,14 @@ export function CycleSurface({
               aria-label={verb}
               focusGroup={lowerFocus?.focusGroup}
               focusOrder={lowerFocus?.focusOrder}
-              onClick={() => (host === "rail" ? setFolded((f) => !f) : onLower?.())}
+              onClick={() => {
+                if (host !== "rail") {
+                  onLower?.();
+                  return;
+                }
+                adjustOwed.current = true;
+                setFolded((f) => !f);
+              }}
             />
           </TugTooltip>
           <span className="tug-cycle-surface-eyebrow">Cycle</span>
@@ -1018,14 +1072,14 @@ export function CycleSurface({
                 size={host === "shade" ? "full" : "compact"}
                 chosen={chosen}
                 onPress={pressOnMap}
-                onClear={() => setChosen(NO_PICKS)}
+                onClear={clearChosen}
               />
             ) : (
               <FocusStrip read={read} shown={shown} chosen={chosen} onPress={pressOnStrip} />
             )}
           </div>
           {list.narrowed ? (
-            <CycleOnlyBar className="tug-cycle-surface-only" count={chosen.size} onBack={() => setChosen(NO_PICKS)} />
+            <CycleOnlyBar className="tug-cycle-surface-only" count={chosen.size} onBack={clearChosen} />
           ) : null}
         </>
       )}

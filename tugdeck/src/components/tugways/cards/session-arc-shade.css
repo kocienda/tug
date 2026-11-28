@@ -59,9 +59,10 @@ body {
   transform: none;
 }
 
-/* A cycle's height is set when it rises and held while it is up (see
-   `session-arc-shade.tsx`), so its body fills the held height and does not
-   scroll: the list under the map is the one scroller. */
+/* A cycle's rest is set when it rises (see `session-arc-shade.tsx`), and its
+   body fills the shade's height and does not scroll: the list under the map
+   is the one scroller. A press never moves the map for a beat; then the
+   shade makes one movement to what the press opened, above its rest. */
 .session-arc-shade[data-form="several"] .session-arc-shade-body {
   flex: 1 1 auto;
   overflow: hidden;
@@ -69,6 +70,20 @@ body {
 
 .session-arc-shade[data-form="several"] .session-arc-shade-body > * {
   flex: 1 1 auto;
+}
+
+/* Adjusted: the shade stands above its rest to show what a press opened, as
+   far as leaves the transcript 72 px. The cap comes back once it is at rest. */
+.session-arc-shade[data-adjusted] {
+  max-height: calc(100% - 72px);
+}
+
+/* Adjusting: the one movement a beat after a press, timed by the module that
+   decides it (`cycle-adjust.ts`), beside the rise and the fall. */
+.session-arc-shade[data-adjusting] {
+  transition:
+    transform calc(240ms * var(--tug-timing, 1)) ease-out,
+    height var(--tugx-cycle-adjust-move, 350ms) var(--tug-motion-easing-standard);
 }
 
 /* The grip on a cycle's top edge, which sets the shade's height. It lies over
@@ -107,7 +122,8 @@ body {
 /* Motion off (`body[data-tug-motion="off"]`) is answered by `styles/tug.css`,
    which zeroes every transition's duration; reduced motion is answered here. */
 @media (prefers-reduced-motion: reduce) {
-  .session-arc-shade {
+  .session-arc-shade,
+  .session-arc-shade[data-adjusting] {
     transition: none;
   }
 }

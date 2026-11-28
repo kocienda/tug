@@ -11,7 +11,10 @@
  *     the focus seat the shade's frame keeps for it, since this form has no
  *     Done for the key view to land on;
  *   - it holds a height: the surface fills it and its list is the one
- *     scroller, so a press on the map opens a row without moving the map;
+ *     scroller. A press never moves the map for a beat; then the shade makes
+ *     one movement to the height that shows what the press opened, and a
+ *     change of view waits out the same beat, so the new rows and the new
+ *     height arrive together (the shade's `ArcShadeAdjustContext`);
  *   - it holds this session's arc: that entry's open row is the arc's own
  *     live body, its reading, its ledger and its verbs, so nothing about
  *     stopping or landing an arc is lost by drawing it as an entry.
@@ -38,7 +41,7 @@
 
 import "./session-cycle-shade.css";
 
-import React, { useCallback, useContext, useId, useMemo } from "react";
+import React, { useCallback, useContext, useId, useMemo, useRef } from "react";
 
 import { ArcVerbsHost, CycleEntryVerbs } from "@/components/arcs/arc-row-verbs";
 import { cycleEntryRows } from "@/components/arcs/arcs-projection";
@@ -59,7 +62,7 @@ import { seedCommandInCard } from "@/components/tugways/seed-command-in-card";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { openCitedSession } from "@/lib/session-open";
 
-import { ArcShadeLowerContext } from "./session-arc-shade";
+import { ArcShadeAdjustContext, ArcShadeLowerContext } from "./session-arc-shade";
 
 export interface SessionCycleShadeProps {
   /** The cycle shown: one entry or more. */
@@ -112,10 +115,29 @@ export function SessionCycleShade({
   const viewKey = cardId ?? sessionId ?? "";
   const view = useCycleView(viewKey);
   const viewId = useId();
+  // A change of view waits out the shade's beat, so the view's rows and the
+  // shade's height reach the screen in one frame.
+  const adjust = useContext(ArcShadeAdjustContext);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const setView = useCallback(
+    (v: CycleView) => {
+      const change = (): void => writeCycleView(viewKey, v);
+      if (adjust === null) change();
+      else adjust.hold(rootRef.current?.querySelector<HTMLElement>('[data-slot="cycle-surface"]') ?? null, change);
+    },
+    [adjust, viewKey],
+  );
   const { ResponderScope, responderRef } = useResponderForm({
-    selectValue: { [viewId]: (value: string) => writeCycleView(viewKey, value as CycleView) },
+    selectValue: { [viewId]: (value: string) => setView(value as CycleView) },
   });
-  const showAll = useCallback(() => writeCycleView(viewKey, "all"), [viewKey]);
+  const showAll = useCallback(() => setView("all"), [setView]);
+  const bindRoot = useCallback(
+    (el: HTMLDivElement | null) => {
+      rootRef.current = el;
+      (responderRef as (el: HTMLDivElement | null) => void)(el);
+    },
+    [responderRef],
+  );
 
   // The keeper's changes someone has opened. They are the cycle's, shared
   // with every surface that draws it.
@@ -169,7 +191,7 @@ export function SessionCycleShade({
         className="session-cycle-shade"
         data-slot="session-cycle-shade"
         data-cycle={cycle.id}
-        ref={responderRef as (el: HTMLDivElement | null) => void}
+        ref={bindRoot}
       >
         <CycleSurface
           read={read}
@@ -186,6 +208,7 @@ export function SessionCycleShade({
           onOpenSession={openCitedSession}
           onProposal={answer}
           {...(cardId !== null ? { onStart: start } : {})}
+          {...(adjust !== null ? { adjust } : {})}
         />
       </div>
     </ResponderScope>

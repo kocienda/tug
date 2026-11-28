@@ -285,7 +285,10 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // Deleted and re-added across two commits at 26 (from 24) on 2026-10-22:
     // the base had reached 25, and row 44's switch hand-over pieces are body
     // rows like the rest.
-    "tugdeck/src/lib/body-shell.ts": 26,
+    // Deleted and re-added across two commits at 27 (from 26) on 2026-11-28:
+    // a rail card's ask reaches the deck through the shell's watcher alone,
+    // and `at0915` is the one test that drives it.
+    "tugdeck/src/lib/body-shell.ts": 27,
     // Deleted and re-added across two commits at 28 (from 27) for the rows
     // whose subject is the host's own reading: a body never shown reports
     // not shown, and an eviction whose snapshot never answers goes on at its

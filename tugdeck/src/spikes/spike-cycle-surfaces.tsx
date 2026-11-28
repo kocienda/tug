@@ -40,8 +40,7 @@
 
 import "./spike-cycle-surfaces.css";
 
-import React, { useEffect, useId, useMemo, useState } from "react";
-import { flushSync } from "@/lib/gesture-scope";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { entryKey, headsOf, NO_PICKS, sketchKey } from "@/components/tugways/cycle-map-layout";
 import type {
@@ -60,7 +59,7 @@ import { arcReadStore } from "@/lib/arc-read-store";
 import type { ArcStep } from "@/lib/changeset-types";
 import { sessionNameStore } from "@/lib/session-name-store";
 import { sessionTagStore } from "@/lib/session-tag-store";
-import { BEAT_ITEMS, MOVE_ITEMS, RailHost, ShadeHost } from "@/spikes/spike-click-then-adjust";
+import { BEAT_ITEMS, type HoldChange, MOVE_ITEMS, RailHost, ShadeHost } from "@/spikes/spike-click-then-adjust";
 
 // ---------------------------------------------------------------------------
 // The fixture — the cycle in the screenshots, with a ready and a waiting
@@ -580,15 +579,14 @@ export function CycleSurfaces(): React.ReactElement {
   const moveId = useId();
   const beatMs = beat === "off" ? null : Number(beat);
   // A change of view changes the height of the surface's top, so it waits
-  // out the beat as well: nothing moves until the beat is over, and then the
+  // out the beat as well: each host holds it for its own beat, and then the
   // view and the host's height change in one frame.
-  const afterBeat = React.useCallback(
-    (change: () => void): void => {
-      if (beatMs === null) change();
-      else window.setTimeout(() => flushSync(change), beatMs);
-    },
-    [beatMs],
-  );
+  const holdShade = useRef<HoldChange | null>(null);
+  const holdRail = useRef<HoldChange | null>(null);
+  const afterBeat = React.useCallback((hold: React.RefObject<HoldChange | null>, change: () => void): void => {
+    if (hold.current === null) change();
+    else hold.current(change);
+  }, []);
   // The proposal's two buttons set the control that draws its standing.
   const answer = React.useCallback((_letter: string, to: Letters) => setLetters(to), []);
   const viewRailId = useId();
@@ -598,8 +596,8 @@ export function CycleSurfaces(): React.ReactElement {
     selectValue: {
       [fixtureId]: (v) => setFixture(v as Fixture),
       [lettersId]: (v) => setLetters(v as Letters),
-      [viewShadeId]: (v) => afterBeat(() => setViewShade(v as View)),
-      [viewRailId]: (v) => afterBeat(() => setViewRail(v as View)),
+      [viewShadeId]: (v) => afterBeat(holdShade, () => setViewShade(v as View)),
+      [viewRailId]: (v) => afterBeat(holdRail, () => setViewRail(v as View)),
       [beatId]: (v) => setBeat(v as string),
       [moveId]: (v) => setMove(v as string),
     },
@@ -629,14 +627,18 @@ export function CycleSurfaces(): React.ReactElement {
         <div className="sp-cyc-hosts">
           <figure className="sp-cyc-host sp-cyc-host-shade">
             <figcaption>Session card · the cycle shade grows upward into the transcript</figcaption>
-            <ShadeHost beat={beatMs} resetKey={resetKey}>
-              <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(() => setViewShade("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} />
+            <ShadeHost beat={beatMs} move={Number(move)} resetKey={resetKey} holdRef={holdShade}>
+              {(adjust) => (
+                <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(holdShade, () => setViewShade("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+              )}
             </ShadeHost>
           </figure>
           <figure className="sp-cyc-host">
             <figcaption>Sidebar rail · the card takes height from its neighbours</figcaption>
-            <RailHost beat={beatMs} resetKey={resetKey}>
-              <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(() => setViewRail("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} />
+            <RailHost beat={beatMs} move={Number(move)} resetKey={resetKey} holdRef={holdRail}>
+              {(adjust) => (
+                <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(holdRail, () => setViewRail("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+              )}
             </RailHost>
           </figure>
         </div>
