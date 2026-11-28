@@ -430,6 +430,17 @@ fn compose_sketches(m: &Material<'_>, record: &CycleRecord, shown: &mut Shown, o
             .map(|(_, r)| r)
             .find(|r| r.dir == here.join(&sketch.id));
         let _ = write!(out, "--- sketch {} (id {})", sketch.letter, sketch.id);
+        if let Some(follows) = &sketch.follows {
+            let _ = write!(out, ", follows sketch {follows}");
+        }
+        match (&sketch.confirmed, &sketch.proposal) {
+            (Some(_), _) => out.push_str(", confirmed by the user as a want of its own"),
+            (None, Some(p)) if p.declined.is_some() => {
+                out.push_str(", proposed as a want of its own and declined by the user");
+            }
+            (None, Some(_)) => out.push_str(", proposed as a want of its own, waiting on the user"),
+            (None, None) => {}
+        }
         if let Some(found) = &found {
             let written = match found.written {
                 tugarc_core::sketch::Written::AtTheTime => "at the time",
@@ -571,9 +582,11 @@ fn drop_reason(change: &Change, shown: &Shown, canon: &Canon, private: &Private)
             e.session, e.turn
         ));
     }
+    // A sketch's text and a proposal's reason are both the model's reading
+    // of what was said, so each rests only on turns it read in full.
     let words = matches!(
         change,
-        Change::GroundSketch { .. } | Change::FoundCycle { .. }
+        Change::GroundSketch { .. } | Change::FoundCycle { .. } | Change::Propose { .. }
     );
     if words {
         if let Some(e) = evidence.iter().find(|e| !shown.was_read(canon, e)) {

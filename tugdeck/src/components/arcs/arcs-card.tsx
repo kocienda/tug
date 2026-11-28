@@ -175,6 +175,7 @@ import {
 } from "./arc-row-verbs";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
+import { sendCycleProposal } from "@/lib/cycle-proposal";
 import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
@@ -544,10 +545,12 @@ function ArcsCycle({
 function ArcsCycles({
   cardId,
   cycles,
+  dirs,
   rows,
 }: {
   cardId: string;
   cycles: readonly CycleRead[];
+  dirs: ReadonlyMap<string, string>;
   rows: CycleEntryRows;
 }): React.ReactElement {
   // Which rows every cycle on this card shows. It is the card's own, kept
@@ -611,6 +614,10 @@ function ArcsCycles({
             onAll={showAll}
             verbs={verbsOf}
             onOpenSession={openCitedSession}
+            onProposal={(letter, answer) => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleProposal(dir, read.id, letter, answer);
+            }}
             {...(target !== null ? { onStart: start } : {})}
           />
         ))}
@@ -716,7 +723,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
           data-card-content=""
         >
           {projection.cycles.length > 0 ? (
-            <ArcsCycles cardId={cardId} cycles={projection.cycles} rows={projection.rows} />
+            <ArcsCycles cardId={cardId} cycles={projection.cycles} dirs={projection.dirs} rows={projection.rows} />
           ) : null}
           {listed ? (
             <TugListView<CockpitRowsDataSource>

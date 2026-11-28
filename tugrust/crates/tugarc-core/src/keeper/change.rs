@@ -10,27 +10,25 @@ use tugcore::instance::Paths;
 use tugtool_core::session::now_iso8601;
 
 use crate::cycle::{
-    CycleArc, CycleEntry, CycleRecord, CycleSketch, QueueArc, add_sketch, arc_log_text,
-    create_cycle, cycles, entry_states, hold_cycle, is_carried, letter_for, load, next_number,
-    queue_arc, remove_entry, save, wait_loop,
+    CycleArc, CycleEntry, CycleRecord, PROPOSED_BY_KEEPER, QueueArc, add_sketch, arc_log_text,
+    create_cycle, cycles, entry_states, hold_cycle, is_carried, load, log_lineage, mint_sketch,
+    next_number, one_sentence, propose_held, queue_arc, remove_entry, save, wait_loop,
 };
 use crate::error::ArcError;
 use crate::log::validate_arc_name;
 use crate::record_lock::Held;
 use crate::sketch::{SketchSource, Words, brief_sourced, record_grounded, shape_problems};
 use crate::statement::{ground_statement, read_statement, stated_by};
-use crate::work_log::By;
-
-/// The most of a model's reason an act keeps.
-pub(super) const WHY_LIMIT: usize = 120;
+use crate::work_log::{By, WorkKind};
 
 /// The names of the changes the keeper may ask for.
-pub const CHANGE_KINDS: [&str; 7] = [
+pub const CHANGE_KINDS: [&str; 8] = [
     "ground-sketch",
     "found-cycle",
     "adopt",
     "match-entry",
     "remove-queued",
+    "propose",
     "pin",
     "unpin",
 ];
@@ -103,6 +101,18 @@ pub enum Change {
         #[serde(default)]
         why: Option<String>,
     },
+    /// Propose that a sketch following another is a want of its own. It asks
+    /// the user and moves nothing: only the user's confirmation, made from a
+    /// cycle surface, stops the sketch following.
+    Propose {
+        letter: String,
+        /// Why, in one sentence.
+        reason: String,
+        #[serde(default)]
+        evidence: Vec<Evidence>,
+        #[serde(default)]
+        why: Option<String>,
+    },
     /// Record that a change the user said was wrong is not to be made again.
     Pin {
         pinned: String,
@@ -132,6 +142,7 @@ impl Change {
             Change::Adopt { .. } => "adopt",
             Change::MatchEntry { .. } => "match-entry",
             Change::RemoveQueued { .. } => "remove-queued",
+            Change::Propose { .. } => "propose",
             Change::Pin { .. } => "pin",
             Change::Unpin { .. } => "unpin",
         }
@@ -145,13 +156,18 @@ impl Change {
             | Change::Adopt { evidence, .. }
             | Change::MatchEntry { evidence, .. }
             | Change::RemoveQueued { evidence, .. }
+            | Change::Propose { evidence, .. }
             | Change::Pin { evidence, .. }
             | Change::Unpin { evidence, .. } => evidence,
         }
     }
 
-    /// The model's reason, trimmed and cut to what an act keeps.
-    pub fn why(&self) -> Option<String> {
+    /// The model's reason as an act keeps it: one whole sentence, or none
+    /// when it gave none. One that runs past a line or past
+    /// [`crate::cycle::REASON_LIMIT`] is an error, since a reason is refused
+    /// and never cut. A proposal that gives no other is acted on for the
+    /// reason it proposes.
+    pub fn why(&self) -> Result<Option<String>, String> {
         let why = match self {
             Change::GroundSketch { why, .. }
             | Change::FoundCycle { why, .. }
@@ -160,9 +176,20 @@ impl Change {
             | Change::RemoveQueued { why, .. }
             | Change::Pin { why, .. }
             | Change::Unpin { why, .. } => why.as_deref(),
-        }?
-        .trim();
-        (!why.is_empty()).then(|| why.chars().take(WHY_LIMIT).collect())
+            Change::Propose { why, reason, .. } => why.as_deref().or(Some(reason.as_str())),
+        };
+        match why.map(str::trim).filter(|why| !why.is_empty()) {
+            None => Ok(None),
+            Some(why) => one_sentence("a change", why).map(Some).map_err(refusal),
+        }
+    }
+}
+
+/// The words of a refusal, without the error's own framing.
+fn refusal(e: ArcError) -> String {
+    match e {
+        ArcError::Refused(why) => why,
+        e => e.to_string(),
     }
 }
 
@@ -253,6 +280,8 @@ pub fn apply(
     let mut emptied: BTreeMap<String, CycleRecord> = BTreeMap::new();
     // The sketch versions applied changes write, after the cycle is saved.
     let mut writes: Vec<(usize, Grounding)> = Vec::new();
+    // The letters applied proposals named, logged once the cycle is saved.
+    let mut proposed: Vec<String> = Vec::new();
     for change in changes {
         let outcome =
             on.apply_one(&record, &change, &emptied)
@@ -264,6 +293,9 @@ pub fn apply(
                     }
                     if let Some(grounding) = grounding {
                         writes.push((out.len(), grounding));
+                    }
+                    if let Change::Propose { letter, .. } = &change {
+                        proposed.push(lettered(letter));
                     }
                     act
                 });
@@ -283,6 +315,10 @@ pub fn apply(
                 applied.outcome = Err(reason.clone());
             }
             return out;
+        }
+        for letter in &proposed {
+            let kind = WorkKind::SketchProposed;
+            log_lineage(paths, repo, &record, letter, kind, &By::none());
         }
         for (other, mut source) in emptied {
             if let Err(e) = save(&mut source) {
@@ -341,6 +377,7 @@ impl OnCycle<'_> {
         ),
         String,
     > {
+        let why = change.why()?;
         if let Some(key) = pin_key(record, change) {
             if pinned(record, change.kind(), &key) {
                 return Err("pinned".into());
@@ -370,12 +407,25 @@ impl OnCycle<'_> {
                 queued, carried, ..
             } => match_entry(&mut next, self.log, *queued, *carried)?,
             Change::RemoveQueued { n, .. } => remove_queued(&mut next, self.log, *n)?,
+            Change::Propose { letter, reason, .. } => {
+                let letter = lettered(letter);
+                let by = Some(PROPOSED_BY_KEEPER);
+                match propose_held(&mut next, &letter, reason, by) {
+                    Ok(true) => format!("Proposed sketch {letter} as a want of its own"),
+                    Ok(false) => {
+                        return Err(format!(
+                            "sketch {letter} already has that proposal waiting on the user"
+                        ));
+                    }
+                    Err(e) => return Err(refusal(e)),
+                }
+            }
             Change::Pin {
                 pinned,
                 key,
                 evidence,
                 ..
-            } => pin(&mut next, pinned, key, evidence)?,
+            } => pin(&mut next, pinned, key, evidence, self.words)?,
             Change::Unpin {
                 pinned,
                 key,
@@ -398,12 +448,33 @@ impl OnCycle<'_> {
                 return Err(format!("entry {n} is carried by an arc and is left alone"));
             }
         }
+        let subject = match change {
+            Change::GroundSketch { letter, .. } => ActSubject::Sketch {
+                letter: letter.clone(),
+            },
+            Change::Propose { letter, .. } => ActSubject::Sketch {
+                letter: lettered(letter),
+            },
+            Change::MatchEntry { carried, .. } => ActSubject::Entry { n: *carried },
+            Change::RemoveQueued { n, .. } => ActSubject::Entry { n: *n },
+            // The adopted entry is the one the change just put last.
+            Change::Adopt { .. } => next
+                .entries
+                .last()
+                .map_or(ActSubject::Cycle, |e| ActSubject::Entry { n: e.n }),
+            Change::Pin { key, .. } | Change::Unpin { key, .. } => {
+                subject_of_key(&next, key.trim())
+            }
+            Change::FoundCycle { .. } => ActSubject::Cycle,
+        };
         let act = KeeperAct {
             extra: crate::record_version::Extra::new(),
+            id: Some(act_id()),
+            subject: Some(subject),
             at: now_iso8601(),
             kind: change.kind().to_string(),
             what,
-            why: change.why(),
+            why,
             evidence: change.evidence().to_vec(),
         };
         Ok((next, act, source, grounding))
@@ -448,17 +519,16 @@ impl OnCycle<'_> {
             let mapped = match target.sketches.iter().find(|t| t.id == s.id) {
                 Some(t) => t.letter.clone(),
                 None => {
-                    let mapped = letter_for(target.sketches.len());
-                    target.sketches.push(CycleSketch {
-                        extra: crate::record_version::Extra::new(),
-                        letter: mapped.clone(),
-                        id: s.id.clone(),
-                        brief: s.brief.clone(),
-                        brief_id: s.brief_id.clone(),
-                        added: s.added.clone(),
-                        dropped: None,
-                    });
-                    mapped
+                    // An adopted sketch joins the target as every later
+                    // sketch does: following, by the writer's rule.
+                    mint_sketch(
+                        target,
+                        &s.id,
+                        s.brief.clone(),
+                        s.brief_id.clone(),
+                        s.added.clone(),
+                        None,
+                    )
                 }
             };
             if !letters.contains(&mapped) {
@@ -583,8 +653,13 @@ fn apply_held(
                     evidence,
                     ..
                 } if named == session => {
-                    match found_cycle(paths, repo, session, name, text, evidence, words) {
-                        Ok(id) => match log_act(paths, repo, &id, &change, FOUNDED) {
+                    // The reason is checked before the cycle is made, so a
+                    // refusal leaves none behind.
+                    match change.why().and_then(|why| {
+                        found_cycle(paths, repo, session, name, text, evidence, words)
+                            .map(|id| (id, why))
+                    }) {
+                        Ok((id, why)) => match log_act(paths, repo, &id, &change, FOUNDED, why) {
                             Ok(act) => (Ok(act), Some(id)),
                             Err(e) => (Err(e), Some(id)),
                         },
@@ -705,22 +780,26 @@ fn found_cycle(
     Ok(cycle.id)
 }
 
-/// Push the act of `change` on cycle `id`, with `what` as its sentence.
+/// Push the act of `change` on cycle `id`, with `what` as its sentence and
+/// `why` as its reason. The act is the cycle's own.
 fn log_act(
     paths: &Paths,
     repo: &Path,
     id: &str,
     change: &Change,
     what: &str,
+    why: Option<String>,
 ) -> Result<KeeperAct, String> {
     let _held = hold_cycle(paths, repo, id).map_err(|e| e.to_string())?;
     let mut record = load(paths, repo, id).map_err(|e| e.to_string())?;
     let act = KeeperAct {
         extra: crate::record_version::Extra::new(),
+        id: Some(act_id()),
+        subject: Some(ActSubject::Cycle),
         at: now_iso8601(),
         kind: change.kind().to_string(),
         what: what.to_string(),
-        why: change.why(),
+        why,
         evidence: change.evidence().to_vec(),
     };
     record.acts.push(act.clone());
@@ -735,10 +814,16 @@ fn pin_key(record: &CycleRecord, change: &Change) -> Option<String> {
         Change::MatchEntry { carried, .. } => record.entry(*carried).and_then(arc_name_of),
         Change::RemoveQueued { n, .. } => record.entry(*n).and_then(arc_name_of),
         Change::Adopt { .. }
+        | Change::Propose { .. }
         | Change::FoundCycle { .. }
         | Change::Pin { .. }
         | Change::Unpin { .. } => None,
     }
+}
+
+/// A sketch's letter as the record spells it.
+pub(super) fn lettered(letter: &str) -> String {
+    letter.trim().to_ascii_uppercase()
 }
 
 /// The arc name an entry is known by: its link's, else the name it was
@@ -877,22 +962,30 @@ fn remove_queued(record: &mut CycleRecord, log: &str, n: u32) -> Result<String, 
 /// The kind must be one a pin can hold, the key an arc or a sketch letter on
 /// the record and no longer than [`PIN_KEY_LIMIT`], and the evidence a turn:
 /// the turn the user said it in, or the `ASKED` note that said it.
+/// `words` reads what the user said in that turn, which the pin keeps.
 fn pin(
     record: &mut CycleRecord,
     pinned_kind: &str,
     key: &str,
     evidence: &[Evidence],
+    words: &Words,
 ) -> Result<String, String> {
     let (key, evidence) = pin_terms(record, pinned_kind, key, evidence)?;
     if pinned(record, pinned_kind, key) {
         return Err(format!("{pinned_kind} {key} is already pinned"));
     }
+    // A note with no session of its own has no turn to read.
+    let said = evidence
+        .turn
+        .filter(|_| evidence.session != KEEP_EVIDENCE)
+        .and_then(|turn| words(&evidence.session, turn));
     record.pins.push(KeeperPin {
         extra: crate::record_version::Extra::new(),
         at: now_iso8601(),
         change: pinned_kind.to_string(),
         key: key.to_string(),
         evidence: evidence.clone(),
+        words: said,
     });
     Ok(format!("Will not {pinned_kind} {key} again"))
 }

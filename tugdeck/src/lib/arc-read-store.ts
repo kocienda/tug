@@ -28,7 +28,9 @@
  * @module lib/arc-read-store
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
+
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import type { ArcStep } from "@/lib/changeset-types";
 import { getConnection } from "@/lib/connection-singleton";

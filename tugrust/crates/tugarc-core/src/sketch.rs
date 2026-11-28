@@ -34,7 +34,7 @@ use crate::log::{
 };
 use crate::ops::{documents_dir, record_body};
 use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
-use crate::record_version::{Extra, RECORD_VERSION, refuse_newer, unversioned};
+use crate::record_version::{BASE_VERSION, Extra, refuse_newer, unversioned};
 use crate::work_log::{self, By, Privacy, WorkKind, WorkObject};
 
 /// The record file beside the versions.
@@ -239,7 +239,7 @@ pub(crate) fn record_arc_sketch_in(
     let mut record = match read_record(&dir) {
         Some(record) => record,
         None => SketchRecord {
-            version: RECORD_VERSION,
+            version: BASE_VERSION,
             extra: Extra::new(),
             id: id.clone(),
             created: now_iso8601(),
@@ -330,7 +330,7 @@ pub(crate) fn record_free_sketch_in(
         None => {
             let id = mint_id(paths);
             let record = SketchRecord {
-                version: RECORD_VERSION,
+                version: BASE_VERSION,
                 extra: Extra::new(),
                 dir: root.join(&id),
                 id,
@@ -506,7 +506,7 @@ pub fn record_grounded(
         None => {
             let id = mint_id(paths);
             let record = SketchRecord {
-                version: RECORD_VERSION,
+                version: BASE_VERSION,
                 extra: Extra::new(),
                 dir: root.join(&id),
                 id,
@@ -1442,14 +1442,15 @@ mod tests {
             &sourced("Source: brief briefs/x.md"),
         );
         let json = fs::read_to_string(dir.join(SKETCH_JSON)).unwrap();
+        let newer = crate::record_version::RECORD_VERSION + 1;
         fs::write(
             dir.join(SKETCH_JSON),
-            json.replacen("{\n", "{\n  \"version\": 2,\n", 1),
+            json.replacen("{\n", &format!("{{\n  \"version\": {newer},\n"), 1),
         )
         .unwrap();
         let before = fs::read(dir.join(SKETCH_JSON)).unwrap();
 
-        assert_eq!(find_sketch(&paths, "1357abcd").remove(0).1.version, 2);
+        assert_eq!(find_sketch(&paths, "1357abcd").remove(0).1.version, newer);
         let next = sourced("Source: brief briefs/y.md");
         let err = record_free_sketch(
             &paths,

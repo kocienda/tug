@@ -69,6 +69,68 @@ fn parse_resolve_sketches_payload(payload: &[u8]) -> Result<(String, Vec<String>
     Ok((project_dir, ids))
 }
 
+/// A press on one of a proposal's two buttons: the project, the cycle and the
+/// letter of the sketch proposed.
+struct LineageRequest {
+    project_dir: String,
+    cycle: String,
+    letter: String,
+}
+
+fn parse_lineage_payload(verb: &str, payload: &[u8]) -> Result<LineageRequest, String> {
+    let value: serde_json::Value =
+        serde_json::from_slice(payload).map_err(|_| format!("{verb} payload is not valid JSON"))?;
+    let text = |key: &str| {
+        value
+            .get(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| format!("{verb} payload is missing {key}"))
+    };
+    Ok(LineageRequest {
+        project_dir: text("project_dir")?,
+        cycle: text("cycle")?,
+        letter: text("letter")?,
+    })
+}
+
+/// Apply the user's answer to a proposal through the cycle writer, which
+/// holds the cycle's lock, and say what it left. The changed cycle reaches
+/// the feed by the record's own watcher, so the reply carries no cycle.
+fn settle_want_body(
+    paths: &Paths,
+    action: ControlAction,
+    request: &LineageRequest,
+) -> serde_json::Value {
+    let verb = action.as_str();
+    let repo = Path::new(&request.project_dir);
+    let settled = match action {
+        ControlAction::CycleConfirmWant => {
+            tugarc_core::cycle::confirm_want(paths, repo, &request.cycle, &request.letter)
+        }
+        _ => tugarc_core::cycle::decline_want(paths, repo, &request.cycle, &request.letter),
+    };
+    match settled {
+        Ok(settled) => serde_json::json!({
+            "action": format!("{verb}_ok"),
+            "project_dir": request.project_dir,
+            "cycle": settled.cycle,
+            "letter": settled.letter,
+            "follows": settled.follows,
+            "changed": settled.changed,
+        }),
+        Err(err) => serde_json::json!({
+            "action": format!("{verb}_err"),
+            "project_dir": request.project_dir,
+            "cycle": request.cycle,
+            "letter": request.letter,
+            "message": err.to_string(),
+        }),
+    }
+}
+
 /// A brief's first heading, read from the directory that holds it.
 pub(super) fn brief_title(dir: &Path) -> Option<String> {
     let text = std::fs::read_to_string(dir.join("brief.md")).ok()?;
@@ -487,6 +549,17 @@ impl AgentSupervisor {
                 }
                 Err(message) => Ok(refusal(verb, message, request_id_of(payload).as_deref())),
             },
+            ControlAction::CycleConfirmWant | ControlAction::CycleKeepFollowing => {
+                match parse_lineage_payload(verb, payload) {
+                    Ok(request) => {
+                        tokio::task::spawn_blocking(move || {
+                            settle_want_body(&Paths::from_env(), action, &request)
+                        })
+                        .await
+                    }
+                    Err(message) => Ok(refusal(verb, message, None)),
+                }
+            }
             _ => return ControlOutcome::PassThrough,
         };
         let body = body.unwrap_or_else(|err| {
@@ -659,6 +732,77 @@ mod tests {
         assert_eq!(found[0]["arc"]["name"], "drawn");
         assert_eq!(found[0]["versions"].as_array().unwrap().len(), 1);
         assert_eq!(body["missing"], serde_json::json!(["00ff00ff"]));
+    }
+
+    #[test]
+    fn a_press_confirms_or_declines_through_the_cycle_writer() {
+        use tugarc_core::cycle::{add_sketch, create_cycle, find_cycle, propose_want};
+        let s = scratch();
+        let by = tugarc_core::work_log::By::none();
+        let id = create_cycle(&s.paths, &s.repo, "Cycle", None).unwrap().id;
+        for want in ["first", "second", "third"] {
+            let sketch = sketch::record_free_sketch(
+                &s.paths,
+                &s.repo,
+                &format!("# Sketch\n\nWant the {want}.\n\nSource: session s, turns 1–1\n"),
+                None,
+                &by,
+                sketch::Written::AtTheTime,
+            )
+            .unwrap()
+            .id;
+            add_sketch(&s.paths, &s.repo, &id, &sketch, None).unwrap();
+        }
+        for letter in ["B", "C"] {
+            propose_want(&s.paths, &s.repo, &id, letter, "It stands apart.", &by).unwrap();
+        }
+        let press = |action: ControlAction, letter: &str| {
+            let payload = serde_json::json!({
+                "project_dir": s.project(), "cycle": id, "letter": letter,
+            })
+            .to_string();
+            let request = parse_lineage_payload(action.as_str(), payload.as_bytes()).unwrap();
+            settle_want_body(&s.paths, action, &request)
+        };
+
+        let body = press(ControlAction::CycleConfirmWant, "B");
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "action": "cycle_confirm_want_ok", "project_dir": s.project(),
+                "cycle": id, "letter": "B", "follows": null, "changed": true,
+            })
+        );
+        let body = press(ControlAction::CycleKeepFollowing, "C");
+        assert_eq!(body["action"], "cycle_keep_following_ok");
+        assert_eq!(body["follows"], "A");
+
+        let record = &find_cycle(&s.paths, &id)[0].1;
+        assert!(record.sketches[1].confirmed.is_some());
+        assert_eq!(record.sketches[1].follows, None);
+        assert!(
+            record.sketches[2]
+                .proposal
+                .as_ref()
+                .unwrap()
+                .declined
+                .is_some()
+        );
+
+        // A refusal is the writer's own sentence, and a press names all three.
+        let body = press(ControlAction::CycleConfirmWant, "A");
+        assert_eq!(body["action"], "cycle_confirm_want_err");
+        assert!(
+            body["message"].as_str().unwrap().contains("no proposal"),
+            "{body}"
+        );
+        let err = parse_lineage_payload(
+            "cycle_confirm_want",
+            br#"{"project_dir":"/p","cycle":"3f9a1c2e"}"#,
+        )
+        .err()
+        .unwrap();
+        assert_eq!(err, "cycle_confirm_want payload is missing letter");
     }
 
     #[test]

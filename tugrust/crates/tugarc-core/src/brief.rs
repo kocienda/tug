@@ -39,7 +39,7 @@ use crate::error::ArcError;
 use crate::ops::{first_heading, main_repo_root};
 use crate::record_lock::{LockMode, hold};
 use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
-use crate::record_version::{Extra, RECORD_VERSION, refuse_newer, unversioned};
+use crate::record_version::{BASE_VERSION, Extra, refuse_newer, unversioned};
 #[cfg(test)]
 use crate::work_log::Privacy;
 use crate::work_log::{self, By, WorkKind, WorkObject};
@@ -468,7 +468,7 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
             let id = carried.unwrap_or_else(|| mint_id(paths));
             let now = now_iso8601();
             let record = BriefRecord {
-                version: RECORD_VERSION,
+                version: BASE_VERSION,
                 extra: Extra::new(),
                 id: id.clone(),
                 created: now.clone(),
@@ -853,10 +853,10 @@ mod tests {
     fn a_newer_brief_record_is_read_and_never_saved() {
         let temp = TempDir::new().unwrap();
         let dir = temp.path().join("0000abcd");
-        brief_by_hand(&dir, Some(RECORD_VERSION + 1));
+        brief_by_hand(&dir, Some(crate::record_version::RECORD_VERSION + 1));
         let before = fs::read(dir.join(BRIEF_JSON)).unwrap();
         let record = read_record(&dir).unwrap();
-        assert_eq!(record.version, RECORD_VERSION + 1);
+        assert_eq!(record.version, crate::record_version::RECORD_VERSION + 1);
         let err = write_record(&record).unwrap_err();
         assert!(err.to_string().contains("too old"), "{err}");
         assert_eq!(fs::read(dir.join(BRIEF_JSON)).unwrap(), before);

@@ -44,6 +44,7 @@ import { ArcVerbsHost, CycleEntryVerbs } from "@/components/arcs/arc-row-verbs";
 import { cycleEntryRows } from "@/components/arcs/arcs-projection";
 import { cycleArcLookup, readCycle, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
+import { sendCycleProposal, type CycleProposalAnswer } from "@/lib/cycle-proposal";
 import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
@@ -153,6 +154,13 @@ export function SessionCycleShade({
     [rows],
   );
 
+  // An answer to a proposal is a control action on this cycle. It fills no
+  // prompt, and the record's change comes back on the cycle feed.
+  const answer = useCallback(
+    (letter: string, how: CycleProposalAnswer) => sendCycleProposal(cycle.project_dir, cycle.id, letter, how),
+    [cycle.project_dir, cycle.id],
+  );
+
   return (
     <FollowedCardContext value={cardId}>
     <ArcVerbsHost verbKey={`cycle-shade:${cardId ?? sessionId ?? ""}`}>
@@ -176,6 +184,7 @@ export function SessionCycleShade({
           onLower={onLower}
           lowerFocus={lowerSeat}
           onOpenSession={openCitedSession}
+          onProposal={answer}
           {...(cardId !== null ? { onStart: start } : {})}
         />
       </div>

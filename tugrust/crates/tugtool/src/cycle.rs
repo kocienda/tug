@@ -15,8 +15,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use tugarc_core::cycle::{
-    self, ChainBreak, CycleArc, CycleView, DroppedItem, EntryState, NewEntry, Outcome, PlaceArc,
-    Placed, QueueArc, UnattachedArc,
+    self, ChainBreak, CycleArc, CycleView, DroppedItem, EntryState, LineageRepair, NewEntry,
+    Outcome, PlaceArc, Placed, QueueArc, UnattachedArc,
 };
 use tugarc_core::statement::{self, StatedArc};
 use tugcore::instance::Paths;
@@ -108,10 +108,14 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
         CycleCommands::Keep { id, note } => {
             ("cycle keep", run_keep(&paths, &id, note.as_deref(), json))
         }
+        CycleCommands::Propose { id, letter, reason } => (
+            "cycle propose",
+            run_propose(&paths, &id, &letter, &reason, json),
+        ),
         CycleCommands::Drop { id, item } => ("cycle drop", run_drop(&paths, &id, &item, json)),
         CycleCommands::List { all } => ("cycle list", run_list(&paths, all, json)),
         CycleCommands::Show { id } => return run_show(&paths, &id, json),
-        CycleCommands::Check => return run_check(&paths, json),
+        CycleCommands::Check { repair } => return run_check(&paths, repair, json),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -464,6 +468,29 @@ fn run_add_from(
     Ok(())
 }
 
+/// `cycle propose`: state that a sketch is a want of its own, for the user
+/// to confirm or decline.
+fn run_propose(
+    paths: &Paths,
+    id: &str,
+    letter: &str,
+    reason: &str,
+    json: bool,
+) -> Result<(), AppError> {
+    let repo = repo()?;
+    let by = crate::session_identity::work_by(None);
+    let proposed = cycle::propose_want(paths, &repo, id, letter, reason, &by)?;
+    if json {
+        print_ok("cycle propose", &proposed);
+    } else {
+        println!(
+            "proposed sketch {} as a want of its own; it follows {} until the user confirms",
+            proposed.letter, proposed.follows
+        );
+    }
+    Ok(())
+}
+
 fn run_add_sketch(
     paths: &Paths,
     id: &str,
@@ -700,12 +727,23 @@ struct CheckPayload {
     breaks: Vec<ChainBreak>,
     /// Live arcs no cycle's entry carries.
     unattached: Vec<UnattachedArc>,
+    /// The sketches `--repair` made followers on this run.
+    repaired: Vec<LineageRepair>,
 }
 
 /// `cycle check`: every cycle on the machine that breaks the chain, and every
 /// live arc on no cycle. Exits 1 when there is either, so the verb is a check
-/// a script can branch on.
-fn run_check(paths: &Paths, json: bool) -> ExitCode {
+/// a script can branch on. With `repair`, each sketch that stands alone
+/// unconfirmed is made a follower first, and the check reads what is left.
+fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
+    let repaired = if repair {
+        match cycle::repair_lineage(paths) {
+            Ok(repaired) => repaired,
+            Err(e) => return AppError::from(e).report("cycle check", json),
+        }
+    } else {
+        Vec::new()
+    };
     let breaks = cycle::check_cycles(paths);
     let unattached = cycle::unattached_arcs(paths);
     let clean = breaks.is_empty() && unattached.is_empty();
@@ -716,11 +754,19 @@ fn run_check(paths: &Paths, json: bool) -> ExitCode {
                 clean,
                 breaks,
                 unattached,
+                repaired,
             },
         );
-    } else if clean {
-        println!("every cycle on this machine is whole, and every live arc is on one");
     } else {
+        for r in &repaired {
+            println!(
+                "{}  {}  sketch {} now follows {}",
+                r.id, r.name, r.letter, r.follows
+            );
+        }
+        if clean {
+            println!("every cycle on this machine is whole, and every live arc is on one");
+        }
         for b in &breaks {
             println!("{}  {}  {}", b.id, b.name, b.project_dir);
             for problem in &b.problems {
@@ -760,7 +806,14 @@ fn render(view: &CycleView) -> String {
     );
     for s in &view.sketches {
         let dropped = if s.dropped.is_some() { "  dropped" } else { "" };
-        out.push_str(&format!("  {}  sketch {}{dropped}\n", s.letter, s.id));
+        let follows = match &s.follows {
+            Some(letter) => format!("  follows {letter}"),
+            None => String::new(),
+        };
+        out.push_str(&format!(
+            "  {}  sketch {}{dropped}{follows}\n",
+            s.letter, s.id
+        ));
     }
     for e in &view.entries {
         let mut line = format!(

@@ -403,10 +403,12 @@ describe("the list's order", () => {
 });
 
 describe("lineage, as the wire has it", () => {
+  // The golden's sketch as it was first written: no earlier version.
+  const { versions: _versions, ...FIRST } = GOLDEN.sketches![0]!;
   const two = goldenWith((e) => (e.n === 3 ? { ...e, from: ["B"] } : e), {
     sketches: [
       {
-        ...GOLDEN.sketches![0]!,
+        ...FIRST,
         written: "afterwards",
         sources: [
           { session: WRITER, turn: 4, words: "Every arc is an island." },
@@ -418,14 +420,14 @@ describe("lineage, as the wire has it", () => {
   });
   const read = readCycle(two, ctx());
 
-  test("the wire links no sketch to another, so each is a want of its own, in its own colour", () => {
+  test("a wire that links no sketch to another makes each a want of its own, in its own colour", () => {
     expect(read.chains.get("A")).toEqual(["A"]);
     expect(read.chains.get("B")).toEqual(["B"]);
     expect(read.hues.get("A")).toBe(1);
     expect(read.hues.get("B")).toBe(2);
   });
 
-  test("no row follows, proposes or has versions, since nothing on the wire says so", () => {
+  test("no row follows, proposes or has versions when nothing on the wire says so", () => {
     for (const sketch of read.sketches) {
       expect(sketch.follows).toBeUndefined();
       expect(sketch.proposed).toBeUndefined();
@@ -549,8 +551,11 @@ describe("the header and the footer's facts", () => {
 });
 
 describe("the keeper's parts, from what the wire has", () => {
+  // The golden cycle as the keeper never touched it.
+  const { acts: _acts, corrections: _corrections, ...QUIET } = GOLDEN;
+
   test("a cycle the keeper left alone has nothing to say", () => {
-    expect(readCycle(GOLDEN, ctx()).keeper).toEqual({ acts: [], pins: [] });
+    expect(readCycle(QUIET, ctx()).keeper).toEqual({ acts: [], pins: [] });
   });
 
   test("the stale note names what landed and the entries ahead whose briefs it predates", () => {
@@ -591,12 +596,33 @@ describe("the keeper's parts, from what the wire has", () => {
     ).toEqual({ when: at, rejected: [{ what: "ground", reason: "it cited a turn the keeper was not shown" }] });
   });
 
-  test("an act on the wire names no row and has no id, so the read holds none", () => {
-    const acted = goldenWith((e) => e, {
+  test("an act that names no row and has no id is on none, so the read holds none", () => {
+    const acted: CycleWire = {
+      ...QUIET,
       acts: [{ at: "2026-11-27T10:00:00Z", kind: "ground", what: "Wrote sketch A from the turns that settled it" }],
-    });
+    };
     const keeper = readCycle(acted, ctx()).keeper;
     expect(keeper.acts).toEqual([]);
     expect(keeper.pins).toEqual([]);
+  });
+
+  test("the golden's act with a subject is on its row, and its correction on the sketch it names", () => {
+    const keeper = readCycle(GOLDEN, ctx()).keeper;
+    expect(keeper.acts.map((a) => [a.id, a.on, a.mark])).toEqual([
+      ["5c1e0a9b3d7f2468", entryKey(2), "Matched by the keeper"],
+    ]);
+    expect(keeper.acts[0]!.when).toBe("2026-11-22T13:00:00Z");
+    // The correction on the cycle itself has no row.
+    expect(keeper.pins.map((p) => p.on)).toEqual([sketchKey("A")]);
+  });
+
+  test("a correction that names no turn has no source line", () => {
+    const told: CycleWire = {
+      ...QUIET,
+      corrections: [
+        { kind: "taken-off", subject: { on: "entry", n: 3 }, holds: "Arc x stays off the queue", session: WRITER },
+      ],
+    };
+    expect(readCycle(told, ctx()).keeper.pins).toEqual([{ on: entryKey(3), holds: "Arc x stays off the queue" }]);
   });
 });

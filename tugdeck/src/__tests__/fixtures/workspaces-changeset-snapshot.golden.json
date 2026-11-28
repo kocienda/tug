@@ -216,10 +216,89 @@
               "id": "0a1b2c3d",
               "added": "2026-11-20T10:01:00Z",
               "want": "See every arc of a cycle from the session working one of them.",
-              "text": "See every arc of a cycle from the session working one of them.\n\nThe panel that shows one arc shows the whole run.\n\n- A map draws each arc as a tile and each wait as a line\n- One list under the map holds each arc and each sketch"
+              "text": "See every arc of a cycle from the session working one of them.\n\nThe panel that shows one arc shows the whole run.\n\n- A map draws each arc as a tile and each wait as a line\n- One list under the map holds each arc and each sketch",
+              "versions": [
+                {
+                  "n": 1,
+                  "at": "2026-11-20T10:01:00Z",
+                  "text": "See every arc of a cycle.\n\nOne panel shows the run.\n\n- A map draws each arc as a tile"
+                }
+              ]
             }
           ],
-          "landed": 1
+          "landed": 1,
+          "acts": [
+            {
+              "id": "5c1e0a9b3d7f2468",
+              "at": "2026-11-22T13:00:00Z",
+              "kind": "match-entry",
+              "subject": { "on": "entry", "n": 2 },
+              "what": "Matched arc fix-join to the queued Fix the join",
+              "why": "The arc was opened on the brief the list had queued under another name.",
+              "evidence": [{ "session": "sess-0197a2b4-c8d1-7e02-9f3a-b5c6d7e8f901", "turn": 12 }]
+            },
+            {
+              "at": "2026-11-20T12:00:00Z",
+              "kind": "ground-sketch",
+              "what": "Wrote sketch A from the turns that settled it"
+            }
+          ],
+          "corrections": [
+            {
+              "kind": "pin",
+              "subject": { "on": "sketch", "letter": "A" },
+              "holds": "The keeper will not write sketch A from its turns again",
+              "at": "2026-11-21T08:00:00Z",
+              "session": "sess-0197a2b4-c8d1-7e02-9f3a-b5c6d7e8f901",
+              "turn": 14,
+              "words": "Leave sketch A as I wrote it."
+            },
+            {
+              "kind": "taken-off",
+              "subject": { "on": "cycle" },
+              "holds": "Arc arc-notes stays off the queue when its list is stated again",
+              "session": "sess-0197a2b4-aaaa-7e02-9f3a-b5c6d7e8f901"
+            }
+          ]
+        },
+        {
+          "id": "7d2e4b6a",
+          "name": "Join failures",
+          "created": "2026-11-18T09:00:00Z",
+          "updated": "2026-11-19T09:30:00Z",
+          "project_dir": "/Users/dev/src/tugtool",
+          "entries": [],
+          "sketches": [
+            {
+              "letter": "A",
+              "id": "0b1c2d3e",
+              "added": "2026-11-18T09:00:00Z",
+              "want": "Say why a join failed."
+            },
+            {
+              "letter": "B",
+              "id": "1b2c3d4e",
+              "added": "2026-11-18T10:00:00Z",
+              "want": "Tell the join's failures apart.",
+              "follows": "A",
+              "proposal": {
+                "reason": "Telling failures apart is separate work from reporting one.",
+                "by": "keeper",
+                "at": "2026-11-18T10:05:00Z"
+              }
+            },
+            {
+              "letter": "C",
+              "id": "2c3d4e5f",
+              "added": "2026-11-19T09:00:00Z",
+              "want": "Offer a retry after a failed join.",
+              "confirmed": {
+                "reason": "A retry was asked for on its own, after the reasons were shown.",
+                "at": "2026-11-19T09:30:00Z"
+              }
+            }
+          ],
+          "landed": 0
         }
       ]
     },

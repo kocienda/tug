@@ -47,6 +47,10 @@ export const CONTROL_ACTIONS = [
   "search_sketches",
   "read_arc",
 
+  // Supervisor: a cycle's sketch lineage, written from a cycle surface.
+  "cycle_confirm_want",
+  "cycle_keep_following",
+
   // Supervisor: changesets, landings and joins.
   "changeset_git_init",
   "changeset_commit",

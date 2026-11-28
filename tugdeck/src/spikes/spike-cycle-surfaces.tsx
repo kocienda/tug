@@ -41,7 +41,7 @@
 import "./spike-cycle-surfaces.css";
 
 import React, { useEffect, useId, useMemo, useState } from "react";
-import { flushSync } from "react-dom";
+import { flushSync } from "@/lib/gesture-scope";
 
 import { entryKey, headsOf, NO_PICKS, sketchKey } from "@/components/tugways/cycle-map-layout";
 import type {

@@ -440,6 +440,181 @@ fn a_skill_records_a_free_sketch_finds_its_entry_and_renames_by_hand() {
 }
 
 #[test]
+fn a_second_sketch_that_stands_alone_is_reported_and_repaired_as_a_follower() {
+    let s = Scratch::new();
+    let check = |s: &Scratch, args: &[&str]| {
+        s.tug_in(&s.state)
+            .args(["cycle", "check"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let id = s.ok(&["cycle", "create", "--name", "Records"]);
+    let sketch = |text: &str| {
+        record_on_stdin(&s, &[], text)["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let first = sketch("# Sketch\n\nWant the records.\n");
+    let later = sketch("# Sketch\n\nWant the fixups.\n");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &first]), "A");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &later]), "B");
+    let shown = s.ok(&["cycle", "show", &id]);
+    assert!(
+        shown.contains(&format!("  B  sketch {later}  follows A")),
+        "{shown}"
+    );
+    assert!(check(&s, &[]).status.success(), "a follower breaks nothing");
+
+    // The record as it was written before a later sketch had to follow.
+    let record_path = tugtool_core::paths::project_state_dir_at(&Paths::under(&s.state), &s.root)
+        .join("cycles")
+        .join(&id)
+        .join("cycle.json");
+    let read = || -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(&record_path).unwrap()).unwrap()
+    };
+    let mut record = read();
+    assert_eq!(record["version"], 2);
+    record["version"] = 1.into();
+    record["sketches"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("follows");
+    std::fs::write(&record_path, serde_json::to_string_pretty(&record).unwrap()).unwrap();
+
+    // The plain check reports it and writes nothing.
+    let before = std::fs::read(&record_path).unwrap();
+    let broken = check(&s, &[]);
+    assert_eq!(broken.status.code(), Some(1), "{broken:?}");
+    let text = String::from_utf8_lossy(&broken.stdout);
+    assert!(text.contains(&format!("{id}  Records")), "{text}");
+    assert!(
+        text.contains("  sketch B follows no sketch and was never confirmed as a want of its own"),
+        "{text}"
+    );
+    assert_eq!(std::fs::read(&record_path).unwrap(), before);
+
+    // The repair makes it a follower under its own letter.
+    let mended = check(&s, &["--repair"]);
+    assert!(mended.status.success(), "{mended:?}");
+    let text = String::from_utf8_lossy(&mended.stdout);
+    assert!(
+        text.contains(&format!("{id}  Records  sketch B now follows A")),
+        "{text}"
+    );
+    let record = read();
+    assert_eq!(record["version"], 2);
+    assert_eq!(record["sketches"][1]["letter"], "B");
+    assert_eq!(record["sketches"][1]["follows"], "A");
+
+    let again: serde_json::Value =
+        serde_json::from_slice(&check(&s, &["--repair", "--json"]).stdout).unwrap();
+    assert_eq!(again["data"]["clean"], true);
+    assert_eq!(again["data"]["repaired"], serde_json::json!([]));
+}
+
+#[test]
+fn a_model_proposes_a_want_of_its_own_and_no_verb_confirms_it() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Records"]);
+    let sketch = |text: &str| {
+        record_on_stdin(&s, &[], text)["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let first = sketch("# Sketch\n\nWant the records.\n");
+    let later = sketch("# Sketch\n\nWant the round.\n");
+    let third = sketch("# Sketch\n\nWant the export.\n");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &first]), "A");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &later]), "B");
+
+    let refused = |args: &[&str], why: &str| {
+        let out = s.out(args);
+        assert!(!out.status.success(), "{args:?} is refused: {out:?}");
+        let said = String::from_utf8_lossy(&out.stderr).to_string()
+            + &String::from_utf8_lossy(&out.stdout);
+        assert!(said.contains(why), "{args:?}: {said}");
+    };
+    refused(&["cycle", "propose", &id, "B"], "--reason");
+    refused(
+        &["cycle", "propose", &id, "B", "--reason", " "],
+        "needs its reason",
+    );
+    let long = "r".repeat(241);
+    refused(
+        &["cycle", "propose", &id, "B", "--reason", &long],
+        "at most 240",
+    );
+    refused(
+        &["cycle", "propose", &id, "A", "--reason", "It is first."],
+        "the cycle's first",
+    );
+    refused(
+        &["cycle", "propose", &id, "Q", "--reason", "It is absent."],
+        "has no sketch Q",
+    );
+
+    let proposed = s.json(&[
+        "cycle",
+        "propose",
+        &id,
+        "b",
+        "--reason",
+        "The round is separate work.",
+    ]);
+    assert_eq!(proposed["letter"], "B");
+    assert_eq!(proposed["follows"], "A");
+    assert_eq!(proposed["reason"], "The round is separate work.");
+    let shown = s.json(&["cycle", "show", &id]);
+    let b = &shown["sketches"][1];
+    assert_eq!(b["follows"], "A", "a proposal moves nothing");
+    assert_eq!(b["proposal"]["reason"], "The round is separate work.");
+    assert!(
+        b["proposal"].get("by").is_none(),
+        "a session nobody answered for is left off: {b}"
+    );
+    assert!(b.get("confirmed").is_none());
+    refused(
+        &["cycle", "propose", &id, "B", "--reason", "Another reason."],
+        "already has a proposal",
+    );
+
+    // The brief skill's verb proposes in the call that places the brief.
+    std::fs::create_dir_all(s.root.join("briefs")).unwrap();
+    std::fs::write(s.root.join("briefs/export.md"), "# Export\n").unwrap();
+    let placed = s.json(&[
+        "brief",
+        "record",
+        "briefs/export.md",
+        "--sketch",
+        &third,
+        "--cycle",
+        &id,
+        "--propose",
+        "Export is its own want.",
+    ]);
+    assert_eq!(placed["placed"]["cycle"], id.as_str());
+    let shown = s.json(&["cycle", "show", &id]);
+    let c = &shown["sketches"][2];
+    assert_eq!(c["letter"], "C");
+    assert_eq!(c["follows"], "A");
+    assert_eq!(c["proposal"]["reason"], "Export is its own want.");
+
+    // Nothing in tugtool confirms or declines.
+    for verb in ["confirm", "decline", "keep-following"] {
+        let out = s.out(&["cycle", verb, &id, "B"]);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "cycle {verb} is no verb: {out:?}"
+        );
+    }
+}
+
+#[test]
 fn an_old_entry_is_repaired_and_the_check_reads_the_whole_machine() {
     let s = Scratch::new();
     let check = |s: &Scratch| {

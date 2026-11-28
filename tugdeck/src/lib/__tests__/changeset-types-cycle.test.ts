@@ -114,4 +114,63 @@ describe("isCycleWire", () => {
     ).toBe(false);
     expect(isCycleWire({ ...kept, entries: [{ ...queued, listed_as: 1 }] })).toBe(false);
   });
+
+  const pin = {
+    kind: "pin",
+    subject: { on: "sketch", letter: "A" },
+    holds: "The keeper will not write sketch A from its turns again",
+    at: "2026-11-27T00:00:03.000Z",
+    session: "sess-p",
+    turn: 7,
+    words: "Leave sketch A alone.",
+  };
+  const act = { ...kept.acts[0], id: "5c1e0a9b3d7f2468", subject: { on: "entry", n: 1 } };
+
+  test("reads an act's id and subject, and the corrections, and passes without them", () => {
+    const taken = { kind: "taken-off", subject: { on: "cycle" }, holds: "Arc alpha stays off the queue" };
+    expect(isCycleWire({ ...kept, acts: [act, kept.acts[0]], corrections: [pin, taken] })).toBe(true);
+    expect(isCycleWire(kept)).toBe(true);
+  });
+
+  test("refuses a subject or a correction of the wrong shape", () => {
+    expect(isCycleWire({ ...kept, acts: [{ ...act, id: 7 }] })).toBe(false);
+    expect(isCycleWire({ ...kept, acts: [{ ...act, subject: { on: "entry" } }] })).toBe(false);
+    expect(isCycleWire({ ...kept, acts: [{ ...act, subject: { on: "row" } }] })).toBe(false);
+    expect(isCycleWire({ ...kept, acts: [{ ...act, subject: "A" }] })).toBe(false);
+    expect(isCycleWire({ ...kept, corrections: [{ ...pin, subject: undefined }] })).toBe(false);
+    expect(isCycleWire({ ...kept, corrections: [{ ...pin, holds: 3 }] })).toBe(false);
+    expect(isCycleWire({ ...kept, corrections: [{ ...pin, turn: "7" }] })).toBe(false);
+    expect(isCycleWire({ ...kept, corrections: pin })).toBe(false);
+  });
+
+  const follower = {
+    letter: "B",
+    id: "1b2c3d4e",
+    added: "2026-11-27T00:00:04.000Z",
+    follows: "A",
+    proposal: { reason: "It is separate work.", by: "keeper", at: "2026-11-27T00:00:05.000Z" },
+    versions: [{ n: 1, at: "2026-11-27T00:00:04.000Z", text: "Show the cycle." }],
+  };
+  const own = {
+    letter: "C",
+    id: "2c3d4e5f",
+    added: "2026-11-27T00:00:06.000Z",
+    confirmed: { reason: "It is separate work.", at: "2026-11-27T00:00:07.000Z" },
+  };
+  const withSketch = (sketch: unknown) => ({ ...kept, sketches: [kept.sketches[0], sketch] });
+
+  test("reads a sketch's lineage and earlier versions, and passes without them", () => {
+    expect(isCycleWire({ ...kept, sketches: [kept.sketches[0], follower, own] })).toBe(true);
+    const unnamed = { ...follower, proposal: { reason: "It is separate work.", at: follower.proposal.at } };
+    expect(isCycleWire(withSketch(unnamed))).toBe(true);
+  });
+
+  test("refuses a lineage field of the wrong shape", () => {
+    expect(isCycleWire(withSketch({ ...follower, follows: 1 }))).toBe(false);
+    expect(isCycleWire(withSketch({ ...follower, proposal: "It is separate work." }))).toBe(false);
+    expect(isCycleWire(withSketch({ ...follower, proposal: { reason: "x" } }))).toBe(false);
+    expect(isCycleWire(withSketch({ ...own, confirmed: { at: own.confirmed.at } }))).toBe(false);
+    expect(isCycleWire(withSketch({ ...follower, versions: [{ n: "1", at: "x", text: "y" }] }))).toBe(false);
+    expect(isCycleWire(withSketch({ ...follower, versions: [{ n: 1, at: "x" }] }))).toBe(false);
+  });
 });

@@ -405,6 +405,7 @@ fn act(
                     brief: path,
                     sketch: sketch.as_deref(),
                     from_brief: None,
+                    propose: None,
                     cycle: None,
                     name: name.as_deref(),
                     waits: Vec::new(),

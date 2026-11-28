@@ -242,6 +242,8 @@ export interface ArcsCardSession {
 export interface ArcsCardProjection {
   /** The cycles, in the order the frame sends them: most recently changed first. */
   cycles: readonly CycleRead[];
+  /** The checkout each cycle belongs to, by cycle id: what an answer to a proposal names. */
+  dirs: ReadonlyMap<string, string>;
   /** The rows behind the cycles' running entries, for their verbs. */
   rows: CycleEntryRows;
   /** The arcs no cycle's running entry names, in {@link compareArcRows} order. */
@@ -273,6 +275,7 @@ export function projectArcsCard(
 
   const seen = new Set<string>();
   const cycles: CycleRead[] = [];
+  const dirs = new Map<string, string>();
   // The owner keys cycles draw. Matched on the key and never on the arc's
   // name, which is unique only inside one generation.
   const drawn = new Set<string>();
@@ -281,6 +284,7 @@ export function projectArcsCard(
       if (seen.has(cycle.id)) continue;
       seen.add(cycle.id);
       if (cycle.entries.length === 0) continue;
+      dirs.set(cycle.id, cycle.project_dir);
       cycles.push(
         readCycle(cycle, {
           session: followed.session,
@@ -298,6 +302,7 @@ export function projectArcsCard(
   const plans = allPlans.filter((row) => !drawn.has(row.entry.owner_id));
   return {
     cycles,
+    dirs,
     rows: {
       arcs: new Map(allArcs.map((row) => [row.ownerId, row])),
       plans: new Map(allPlans.map((row) => [row.entry.owner_id, row])),

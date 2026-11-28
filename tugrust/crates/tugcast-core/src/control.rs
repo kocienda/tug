@@ -80,6 +80,10 @@ control_actions! {
     SearchSketches => "search_sketches",
     ReadArc => "read_arc",
 
+    // Supervisor: a cycle's sketch lineage, written from a cycle surface.
+    CycleConfirmWant => "cycle_confirm_want",
+    CycleKeepFollowing => "cycle_keep_following",
+
     // Supervisor: changesets, landings and joins.
     ChangesetGitInit => "changeset_git_init",
     ChangesetCommit => "changeset_commit",

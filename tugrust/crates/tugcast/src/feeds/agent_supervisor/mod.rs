@@ -2371,9 +2371,12 @@ impl AgentSupervisor {
             | A::ArcStop
             | A::UnbindArc
             | A::ResolveArcs => self.handle_arc_control(action, payload).await,
-            A::SearchArcs | A::ResolveSketches | A::SearchSketches | A::ReadArc => {
-                self.handle_records_control(action, payload).await
-            }
+            A::SearchArcs
+            | A::ResolveSketches
+            | A::SearchSketches
+            | A::ReadArc
+            | A::CycleConfirmWant
+            | A::CycleKeepFollowing => self.handle_records_control(action, payload).await,
             A::ChangesetGitInit
             | A::ChangesetCommit
             | A::ChangesetPush

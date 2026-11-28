@@ -28,7 +28,10 @@
  *     and its title is its brief's title, else its brief's file name. Neither
  *     is ever the arc's name.
  *   - **Lineage and the keeper.** Filled only from what the wire carries. A
- *     field the wire lacks is absent from the read, never invented.
+ *     field the wire lacks is absent from the read, never invented. A keeper
+ *     act or a correction is held on the row its subject names; one whose
+ *     subject is the cycle, or a row the cycle no longer holds, or that says
+ *     no subject at all, has no row and is not in the read.
  *
  * @module components/tugways/cycle-surface/cycle-read
  */
@@ -40,9 +43,11 @@ import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-mode
 import type {
   ArcChangesetEntry,
   ArcStep,
+  CycleActWire,
   CycleEntryState,
   CycleEntryWire,
   CycleSketchWire,
+  CycleSubjectWire,
   CycleWire,
   DocumentArcEntry,
   WorkspacesChangesetSnapshot,
@@ -120,7 +125,8 @@ export interface CycleReadVersion {
   text: string;
   /** When it was written, as the surface shows it. */
   when: string;
-  source: CycleReadSource;
+  /** The turn it was written from, when the read knows one. */
+  source?: CycleReadSource;
 }
 
 /** One sketch of a cycle, as its row and its seal read it. */
@@ -167,7 +173,8 @@ export interface CycleReadPin {
   on: string;
   /** What the keeper will no longer do, as a sentence. */
   holds: string;
-  source: CycleReadSource;
+  /** The turn the user said it in, when one is named. */
+  source?: CycleReadSource;
 }
 
 /** Unlisted work that landed since a brief still ahead was last changed. */
@@ -386,12 +393,26 @@ function readEntry(
   };
 }
 
+/** The first paragraph of a sketch's body: what it says is wanted. */
+function wantOf(text: string): string {
+  return text.trim().split(/\n\s*\n/)[0]?.trim() ?? "";
+}
+
 function readSketch(
   letter: string,
   wire: CycleSketchWire | undefined,
   entries: readonly CycleEntryWire[],
   whenOf: (iso: string) => string,
 ): CycleReadSketch {
+  // A proposal waiting on the user, or the one the user confirmed: the row
+  // shows its reason either way, and a confirmation says when.
+  const reason = wire?.proposal?.reason ?? wire?.confirmed?.reason;
+  const versions = (wire?.versions ?? []).map((v) => ({
+    id: `${wire!.id}:v${v.n}`,
+    want: wantOf(v.text),
+    text: v.text,
+    when: whenOf(v.at),
+  }));
   return {
     letter,
     key: sketchKey(letter),
@@ -403,24 +424,82 @@ function readSketch(
     ...(wire?.sources !== undefined && wire.sources.length > 0
       ? { sources: wire.sources.map((s) => ({ session: s.session, turn: s.turn, said: s.words ?? "" })) }
       : {}),
+    ...(versions.length > 0 ? { versions } : {}),
+    ...(wire?.follows !== undefined ? { follows: wire.follows } : {}),
+    ...(reason !== undefined ? { proposed: reason } : {}),
+    ...(wire?.confirmed !== undefined ? { confirmed: whenOf(wire.confirmed.at) } : {}),
   };
 }
 
+/** The words a row's mark wears for one kind of keeper change. */
+function markOf(kind: string): string {
+  switch (kind) {
+    case "ground-sketch":
+      return "Filled in by the keeper";
+    case "adopt":
+      return "Placed by the keeper";
+    case "match-entry":
+      return "Matched by the keeper";
+    case "propose":
+      return "Proposed by the keeper";
+    case "pin":
+      return "Held by the keeper";
+    case "unpin":
+      return "Released by the keeper";
+    default:
+      return "Changed by the keeper";
+  }
+}
+
 /**
- * The keeper's parts, from what the wire carries: the stale note, and the last
- * run when something in it went wrong. An act on the wire does not say which
- * row it changed and has no id, and the user's corrections are not on the
- * wire at all, so the read holds no act and no pin until they are.
+ * The keeper's parts, from what the wire carries: each act and each of the
+ * user's corrections on the row its subject names, the stale note, and the
+ * last run when something in it went wrong. An act logged before acts said
+ * what they changed has no subject and no id, and is on no row.
  */
 function readKeeper(
   cycle: CycleWire,
   entries: readonly CycleReadEntry[],
+  sketches: readonly CycleReadSketch[],
   whenOf: (iso: string) => string,
 ): CycleReadKeeper {
   const keeper: { acts: CycleReadAct[]; pins: CycleReadPin[]; stale?: CycleReadStale; run?: CycleReadRun } = {
     acts: [],
     pins: [],
   };
+  // The key of the row a subject names, when the cycle holds that row.
+  const rowOf = (subject: CycleSubjectWire | undefined): string | undefined => {
+    if (subject?.on === "sketch") return sketches.find((s) => s.letter === subject.letter)?.key;
+    if (subject?.on === "entry") return entries.find((e) => e.n === subject.n)?.key;
+    return undefined;
+  };
+  for (const act of cycle.acts ?? ([] as CycleActWire[])) {
+    const on = rowOf(act.subject);
+    if (act.id === undefined || on === undefined) continue;
+    keeper.acts.push({
+      id: act.id,
+      on,
+      mark: markOf(act.kind),
+      what: act.what,
+      why: act.why ?? "",
+      when: whenOf(act.at),
+      evidence: (act.evidence ?? []).flatMap((e) =>
+        e.turn !== undefined ? [{ session: e.session, turn: e.turn, said: "" }] : [],
+      ),
+    });
+  }
+  for (const correction of cycle.corrections ?? []) {
+    const on = rowOf(correction.subject);
+    if (on === undefined) continue;
+    const { session, turn } = correction;
+    keeper.pins.push({
+      on,
+      holds: correction.holds,
+      ...(session !== undefined && turn !== undefined
+        ? { source: { session, turn, said: correction.words ?? "" } }
+        : {}),
+    });
+  }
   const stale = cycle.stale;
   if (stale !== undefined) {
     const briefs = new Set(stale.briefs);
@@ -539,6 +618,6 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
     elsewhere,
     next: ready[0] ?? null,
     nextMore: Math.max(0, ready.length - 1),
-    keeper: readKeeper(cycle, entries, whenOf),
+    keeper: readKeeper(cycle, entries, sketches, whenOf),
   };
 }

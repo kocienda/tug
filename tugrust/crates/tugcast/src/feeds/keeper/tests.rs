@@ -853,6 +853,37 @@ fn the_session_that_wrote_a_brief_is_shown() {
     assert!(!shown.was_read(&identity, &ev));
 }
 
+#[test]
+fn a_proposal_rests_only_on_a_turn_the_run_read() {
+    let propose = |turn: Option<u32>| Change::Propose {
+        letter: "B".into(),
+        reason: "It is a separate want.".into(),
+        evidence: vec![Evidence {
+            session: S1.into(),
+            turn,
+        }],
+        why: None,
+    };
+    let reason = |shown: &Shown, turn| drop_reason(&propose(turn), shown, &identity, &|_| false);
+    let mut shown = Shown::default();
+    shown.name(&identity, S1, Some(6));
+    let why = reason(&shown, Some(6)).unwrap();
+    assert!(why.contains("was not read from its transcript"), "{why}");
+    shown.mark_read(&identity, S1, 6);
+    assert_eq!(reason(&shown, Some(6)), None);
+    assert!(reason(&shown, Some(7)).unwrap().contains("never shown"));
+    let no_evidence = Change::Propose {
+        letter: "B".into(),
+        reason: "It is a separate want.".into(),
+        evidence: Vec::new(),
+        why: None,
+    };
+    assert_eq!(
+        drop_reason(&no_evidence, &shown, &identity, &|_| false).as_deref(),
+        Some("it names no evidence")
+    );
+}
+
 fn work_line(kind: WorkKind, object: WorkObject, detail: Value) -> WorkLine {
     WorkLine {
         v: tugarc_core::work_log::WORK_LOG_VERSION,

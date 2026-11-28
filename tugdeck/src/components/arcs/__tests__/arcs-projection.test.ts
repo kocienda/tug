@@ -19,6 +19,9 @@ import { describe, expect, test } from "bun:test";
 
 import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
+import { cycleWhenText } from "@/components/tugways/cycle-surface/cycle-read";
+import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { cycleProposalAction, cycleProposalParams } from "@/lib/cycle-proposal";
 import type {
   CycleEntryWire,
   CycleWire,
@@ -84,6 +87,7 @@ describe("projectArcsCard — no cycles", () => {
     const projection = projectArcsCard({ projects: [] }, NOBODY);
     expect(projection).toEqual({
       cycles: [],
+      dirs: new Map(),
       rows: { arcs: new Map(), plans: new Map() },
       arcs: [],
       plans: [],
@@ -189,6 +193,121 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     const none = cycleOf(DATA);
     expect(none.entries[1]!.where).toBe("elsewhere");
     expect(none.now).toBeNull();
+  });
+});
+
+describe("projectArcsCard — lineage and the keeper, from the wire", () => {
+  // The golden cycle, its entries coming from four sketches: B follows A with
+  // a proposal waiting, C was confirmed as a want of its own, D follows C.
+  const at = "2026-11-22T12:00:00Z";
+  const lineage = cycleWith(
+    GOLDEN_CYCLE.entries.map((e) => ({ ...e, from: [["A"], ["B"], ["C"], ["D"]][e.n - 1]! })),
+    {
+      sketches: [
+        GOLDEN_CYCLE.sketches![0]!,
+        {
+          letter: "B",
+          id: "1b2c3d4e",
+          added: at,
+          want: "Tell the join's failures apart.",
+          follows: "A",
+          proposal: { reason: "It is separate work.", by: "keeper", at },
+        },
+        {
+          letter: "C",
+          id: "2c3d4e5f",
+          added: at,
+          want: "Offer a retry.",
+          confirmed: { reason: "A retry was asked for on its own.", at: "2026-11-23T09:00:00Z" },
+        },
+        { letter: "D", id: "3d4e5f60", added: at, want: "Retry twice.", follows: "C" },
+      ],
+      acts: [
+        {
+          id: "00000000000000b1",
+          at,
+          kind: "propose",
+          subject: { on: "sketch", letter: "B" },
+          what: "Proposed sketch B as a want of its own",
+          why: "It is separate work.",
+          evidence: [{ session: BOUND, turn: 6 }, { session: BOUND }],
+        },
+        ...GOLDEN_CYCLE.acts!,
+        { id: "00000000000000b2", at, kind: "stale", subject: { on: "cycle" }, what: "Said the briefs ahead are stale" },
+        { id: "00000000000000b3", at, kind: "remove-queued", subject: { on: "entry", n: 9 }, what: "Took old off the queue" },
+      ],
+    },
+  );
+  const projection = projectArcsCard(withCycles([lineage]), NOBODY);
+  const read = projection.cycles[0]!;
+  const sketch = (letter: string) => read.sketches.find((s) => s.letter === letter)!;
+
+  test("each sketch's line runs back to its want, and takes its want's colour", () => {
+    expect(read.chains.get("B")).toEqual(["A", "B"]);
+    expect(read.chains.get("C")).toEqual(["C"]);
+    expect(read.chains.get("D")).toEqual(["C", "D"]);
+    expect(["A", "B", "C", "D"].map((l) => read.hues.get(l))).toEqual([1, 1, 2, 2]);
+  });
+
+  test("a waiting proposal is the row's reason, and a confirmed one says when", () => {
+    expect(sketch("B").follows).toBe("A");
+    expect(sketch("B").proposed).toBe("It is separate work.");
+    expect(sketch("B").confirmed).toBeUndefined();
+    expect(sketch("C").follows).toBeUndefined();
+    expect(sketch("C").proposed).toBe("A retry was asked for on its own.");
+    expect(sketch("C").confirmed).toBe(cycleWhenText("2026-11-23T09:00:00Z"));
+    // A sketch that only follows has nothing to answer.
+    expect(sketch("D").proposed).toBeUndefined();
+  });
+
+  test("a sketch's earlier versions are whole, newest first, each with its own id", () => {
+    const versions = sketch("A").versions!;
+    expect(versions.map((v) => v.id)).toEqual(["0a1b2c3d:v1"]);
+    expect(versions[0]!.want).toBe("See every arc of a cycle.");
+    expect(versions[0]!.text.startsWith(versions[0]!.want)).toBe(true);
+    expect(versions[0]!.source).toBeUndefined();
+    expect(sketch("B").versions).toBeUndefined();
+  });
+
+  test("an act hangs on the row its subject names, under its own id", () => {
+    const acts = read.keeper.acts;
+    expect(acts.map((a) => [a.id, a.on])).toEqual([
+      ["00000000000000b1", sketchKey("B")],
+      ["5c1e0a9b3d7f2468", entryKey(2)],
+    ]);
+    expect(acts[0]!.mark).toBe("Proposed by the keeper");
+    expect(acts[0]!.why).toBe("It is separate work.");
+    // Evidence that names no turn has no line to draw.
+    expect(acts[0]!.evidence).toEqual([{ session: BOUND, turn: 6, said: "" }]);
+    expect(acts[1]!.mark).toBe("Matched by the keeper");
+  });
+
+  test("an act with no subject, on the cycle, or on a row the cycle lacks is on no row", () => {
+    const ids = read.keeper.acts.map((a) => a.id);
+    expect(ids).not.toContain("00000000000000b2");
+    expect(ids).not.toContain("00000000000000b3");
+    expect(read.keeper.acts.length).toBe(2);
+  });
+
+  test("a correction is held on what it concerns, with the words said there", () => {
+    expect(read.keeper.pins).toEqual([
+      {
+        on: sketchKey("A"),
+        holds: "The keeper will not write sketch A from its turns again",
+        source: { session: BOUND, turn: 14, said: "Leave sketch A as I wrote it." },
+      },
+    ]);
+  });
+
+  test("the card knows each cycle's checkout, which an answer to a proposal names", () => {
+    expect(projection.dirs.get(lineage.id)).toBe("/Users/dev/src/tugtool");
+    expect(cycleProposalAction("own")).toBe("cycle_confirm_want");
+    expect(cycleProposalAction("follows")).toBe("cycle_keep_following");
+    expect(cycleProposalParams(projection.dirs.get(lineage.id)!, lineage.id, "B")).toEqual({
+      project_dir: "/Users/dev/src/tugtool",
+      cycle: "3f9a1c2e",
+      letter: "B",
+    });
   });
 });
 

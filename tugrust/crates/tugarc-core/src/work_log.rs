@@ -59,11 +59,20 @@ pub enum WorkKind {
     ArcsStated,
     #[serde(rename = "cycle.keep")]
     CycleKeep,
+    /// A model proposed that a sketch is a want of its own.
+    #[serde(rename = "sketch.proposed")]
+    SketchProposed,
+    /// The user confirmed a proposed sketch as a want of its own.
+    #[serde(rename = "sketch.confirmed")]
+    SketchConfirmed,
+    /// The user declined a proposal, and the sketch keeps following.
+    #[serde(rename = "sketch.declined")]
+    SketchDeclined,
 }
 
 impl WorkKind {
     /// Every kind, in the order they are documented.
-    pub const ALL: [WorkKind; 10] = [
+    pub const ALL: [WorkKind; 13] = [
         WorkKind::SketchRecorded,
         WorkKind::BriefRecorded,
         WorkKind::BriefCommitted,
@@ -74,6 +83,9 @@ impl WorkKind {
         WorkKind::EntryDropped,
         WorkKind::ArcsStated,
         WorkKind::CycleKeep,
+        WorkKind::SketchProposed,
+        WorkKind::SketchConfirmed,
+        WorkKind::SketchDeclined,
     ];
 
     /// The kind as it is spelled on the line and as a fact kind.
@@ -89,6 +101,9 @@ impl WorkKind {
             WorkKind::EntryDropped => "entry.dropped",
             WorkKind::ArcsStated => "arcs.stated",
             WorkKind::CycleKeep => "cycle.keep",
+            WorkKind::SketchProposed => "sketch.proposed",
+            WorkKind::SketchConfirmed => "sketch.confirmed",
+            WorkKind::SketchDeclined => "sketch.declined",
         }
     }
 }

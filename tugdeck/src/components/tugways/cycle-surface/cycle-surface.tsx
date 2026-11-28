@@ -235,7 +235,7 @@ function KeeperBlocks({ read, on }: { read: CycleRead; on: string }): React.Reac
       {pins.map((pin) => (
         <span key={pin.holds} className="tug-cycle-surface-block">
           <span className="tug-cycle-surface-eyebrow">You told the keeper</span>
-          <SourceLine source={pin.source} />
+          {pin.source !== undefined ? <SourceLine source={pin.source} /> : null}
           <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{pin.holds}</span>
         </span>
       ))}
@@ -290,8 +290,12 @@ function VersionRow({
         {open ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
       </button>
       <span className="tug-cycle-surface-line">
-        <SessionChip session={version.source.session} />
-        <span className="tug-cycle-surface-quiet">{`turn ${version.source.turn}`}</span>
+        {version.source !== undefined ? (
+          <>
+            <SessionChip session={version.source.session} />
+            <span className="tug-cycle-surface-quiet">{`turn ${version.source.turn}`}</span>
+          </>
+        ) : null}
         <span className="tug-cycle-surface-quiet">{version.when}</span>
       </span>
       {open ? <div className="tug-cycle-surface-related-body">{recordBody(version.text)}</div> : null}

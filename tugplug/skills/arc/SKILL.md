@@ -192,7 +192,7 @@ A continuation changes nothing: when the receipt says `resumed`, the arc was put
 tugtool cycle place <name> --brief <path> [--sketch <data.id from sketch record>] --name "<name by the rule>" --json
 ```
 
-`<path>` is the path you were handed (grammar rule 1), never the copy under the arc's directory, since that is the path `/tugplug:brief` recorded; when nothing was handed in, it is the arc's own brief, `.tug/arcs/<name>/brief.md`. Pass `--sketch` whenever `sketch record` gave you an id: the conversation's, or for a handed-in brief with no source, the one written from the brief (step 3). `--name` is used only when no cycle holds the work and the verb starts one, so give it every time.
+`<path>` is the path you were handed (grammar rule 1), never the copy under the arc's directory, since that is the path `/tugplug:brief` recorded; when nothing was handed in, it is the arc's own brief, `.tug/arcs/<name>/brief.md`. Pass `--sketch` whenever `sketch record` gave you an id: the conversation's, or for a handed-in brief with no source, the one written from the brief (step 3). `--name` is used only when no cycle holds the work and the verb starts one, so give it every time. The verb also gives a new sketch its letter and sets the sketch it follows; the door chooses neither, and it never records a sketch in order to start a new letter.
 
 The verb decides which entry the arc fills, and `data.outcome` says what it did:
 

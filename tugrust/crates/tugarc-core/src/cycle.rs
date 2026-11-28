@@ -39,7 +39,7 @@ use crate::log::{
 use crate::ops::main_repo_root;
 use crate::record_lock::{LockMode, hold};
 use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
-use crate::record_version::{Extra, RECORD_VERSION, refuse_newer, unversioned};
+use crate::record_version::{BASE_VERSION, Extra, refuse_newer, unversioned};
 use crate::sketch::find_sketch;
 #[cfg(test)]
 use crate::work_log::Privacy;
@@ -151,7 +151,48 @@ pub struct StatedBy {
     pub extra: Extra,
 }
 
+/// The version a cycle's record takes when one of its sketches first holds a
+/// lineage field ([`CycleSketch::follows`], `proposal` or `confirmed`). The
+/// rule about those fields is kept by this writer, so a binary that predates
+/// the rule reads such a cycle and is refused when it tries to save it.
+pub const LINEAGE_VERSION: u32 = 2;
+
+/// A model's statement that a sketch is a want of its own, for the user to
+/// confirm or decline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SketchProposal {
+    /// Why, in one sentence.
+    pub reason: String,
+    /// The session that proposed it, or the keeper; absent when that session
+    /// is private or its privacy is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    pub at: String,
+    /// When the user declined it. A declined proposal stays on the record so
+    /// the same proposal is never raised again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declined: Option<String>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// The user's confirmation that a sketch is a want of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SketchConfirmation {
+    /// The reason of the proposal that was confirmed.
+    pub reason: String,
+    pub at: String,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
 /// One sketch on a cycle: the sketch store's id under the cycle's letter.
+///
+/// Every sketch after a cycle's first either follows an earlier one or was
+/// confirmed by the user as a want of its own. A sketch's want is the sketch
+/// at the head of the line it follows ([`want_of`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CycleSketch {
     pub letter: String,
@@ -168,6 +209,16 @@ pub struct CycleSketch {
     /// When the sketch was dropped by hand, as one no entry will come from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropped: Option<String>,
+    /// The letter of the earlier sketch this one follows. The writer chooses
+    /// it when the sketch is added; only a confirmation removes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<String>,
+    /// A proposal that this sketch is a want of its own, pending or declined.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<SketchProposal>,
+    /// Set when the user confirmed this sketch as a want of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed: Option<SketchConfirmation>,
     /// Fields this binary does not know, kept across a save.
     #[serde(flatten)]
     pub extra: Extra,
@@ -281,7 +332,7 @@ fn new_cycle(
     let id = mint_id(paths);
     let now = now_iso8601();
     let record = CycleRecord {
-        version: RECORD_VERSION,
+        version: BASE_VERSION,
         extra: Extra::new(),
         dir: cycle_root(paths, repo).join(&id),
         id,
@@ -671,6 +722,9 @@ fn relative_brief(brief: &str) -> Result<String, ArcError> {
 /// `brief` is the brief that wrote the sketch up, when that brief has no arc
 /// of its own. It is added to a sketch that carries none; the brief a sketch
 /// already carries is never replaced, so naming a different one is refused.
+///
+/// A sketch added to a cycle that already has one follows an earlier sketch,
+/// chosen by [`mint_sketch`]. No caller can add one as a want of its own.
 pub fn add_sketch(
     paths: &Paths,
     repo: &Path,
@@ -680,7 +734,7 @@ pub fn add_sketch(
 ) -> Result<String, ArcError> {
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
-    let (letter, changed) = add_sketch_held(paths, repo, &mut record, sketch_id, brief)?;
+    let (letter, changed) = add_sketch_held(paths, repo, &mut record, sketch_id, brief, None)?;
     if changed {
         save(&mut record)?;
     }
@@ -689,12 +743,17 @@ pub fn add_sketch(
 
 /// [`add_sketch`] on a record whose lock the caller holds, without the save.
 /// Returns the sketch's letter and whether the record changed.
+///
+/// `written_from` is the record id of the brief the sketch was written from,
+/// when the caller knows one. It is a fact about the sketch, and
+/// [`mint_sketch`] reads it; it is never a choice of what to follow.
 fn add_sketch_held(
     paths: &Paths,
     repo: &Path,
     record: &mut CycleRecord,
     sketch_id: &str,
     brief: Option<&str>,
+    written_from: Option<&str>,
 ) -> Result<(String, bool), ArcError> {
     let brief = brief.map(relative_brief).transpose()?;
     let brief_id = brief
@@ -725,17 +784,480 @@ fn add_sketch_held(
             "sketch {sketch_id} is not in the sketch store"
         )));
     }
+    let letter = mint_sketch(
+        record,
+        sketch_id,
+        brief,
+        brief_id,
+        now_iso8601(),
+        written_from,
+    );
+    Ok((letter, true))
+}
+
+/// Give sketch `sketch_id` the cycle's next letter: the one place a letter is
+/// minted, and so the one place the rule about a new sketch's standing lives.
+///
+/// A cycle's first sketch is a want of its own. Every later one is added as
+/// following an earlier sketch ([`followed`]), and the record becomes
+/// [`LINEAGE_VERSION`]. Nothing here adds a later sketch as a want of its
+/// own: that takes a proposal the user confirms.
+pub(crate) fn mint_sketch(
+    record: &mut CycleRecord,
+    sketch_id: &str,
+    brief: Option<String>,
+    brief_id: Option<String>,
+    added: String,
+    written_from: Option<&str>,
+) -> String {
     let letter = letter_for(record.sketches.len());
+    let follows = followed(record, written_from);
+    if follows.is_some() {
+        holds_lineage(record);
+    }
     record.sketches.push(CycleSketch {
         extra: Extra::new(),
         letter: letter.clone(),
         id: sketch_id.to_string(),
         brief,
         brief_id,
-        added: now_iso8601(),
+        added,
         dropped: None,
+        follows,
+        proposal: None,
+        confirmed: None,
     });
-    Ok((letter, true))
+    letter
+}
+
+/// Mark `record` as holding a lineage field. Call it wherever a sketch gains
+/// a follows link, a proposal or a confirmation.
+pub(crate) fn holds_lineage(record: &mut CycleRecord) {
+    record.version = record.version.max(LINEAGE_VERSION);
+}
+
+/// Whether the sketch at `index` is a want of its own: the cycle's first, or
+/// one the user confirmed. A later sketch that follows nothing and carries no
+/// confirmation is an old record's shape, and is not one.
+fn is_own_want(sketches: &[CycleSketch], index: usize) -> bool {
+    sketches
+        .get(index)
+        .is_some_and(|s| s.follows.is_none() && (index == 0 || s.confirmed.is_some()))
+}
+
+/// The letters of the sketches on `record` that stand alone with no
+/// confirmation: every sketch after the first that follows nothing and that
+/// the user never confirmed. It is the shape of a second letter written
+/// before a later sketch had to follow, and [`repair_lineage`] mends it.
+pub fn unconfirmed_wants(record: &CycleRecord) -> Vec<String> {
+    record
+        .sketches
+        .iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(_, s)| s.follows.is_none() && s.confirmed.is_none())
+        .map(|(_, s)| s.letter.clone())
+        .collect()
+}
+
+/// One sketch [`repair_lineage`] made a follower.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LineageRepair {
+    pub id: String,
+    pub name: String,
+    pub project_dir: String,
+    pub letter: String,
+    pub follows: String,
+}
+
+/// Make every unconfirmed want on this machine a follower, and return what
+/// was changed.
+///
+/// Each sketch [`unconfirmed_wants`] names is given the link the writer would
+/// have given it when it was added: the most recent sketch before it that is
+/// a want of its own and not dropped. It keeps its letter, and the cycle
+/// becomes [`LINEAGE_VERSION`]. Each cycle is read and written under its own
+/// lock. A record that is whole is not written.
+pub fn repair_lineage(paths: &Paths) -> Result<Vec<LineageRepair>, ArcError> {
+    let mut repaired = Vec::new();
+    for found in all_cycles(paths) {
+        if unconfirmed_wants(&found).is_empty() {
+            continue;
+        }
+        let _held =
+            crate::record_lock::hold(&found.dir, CYCLE_LOCK, crate::record_lock::LockMode::Wait)?;
+        let Some(mut record) = read_record(&found.dir) else {
+            continue;
+        };
+        let mut changed = false;
+        for at in 1..record.sketches.len() {
+            let s = &record.sketches[at];
+            if s.follows.is_some() || s.confirmed.is_some() {
+                continue;
+            }
+            let Some(follows) = recent_want(&record.sketches[..at]) else {
+                continue;
+            };
+            repaired.push(LineageRepair {
+                id: record.id.clone(),
+                name: record.name.clone(),
+                project_dir: record.project_dir.clone(),
+                letter: s.letter.clone(),
+                follows: follows.clone(),
+            });
+            record.sketches[at].follows = Some(follows);
+            changed = true;
+        }
+        if changed {
+            holds_lineage(&mut record);
+            save(&mut record)?;
+        }
+    }
+    Ok(repaired)
+}
+
+/// The letter of the most recent of `sketches` that is a want of its own and
+/// not dropped. When every want has been dropped, the most recent want all
+/// the same; `None` only when there are no sketches.
+fn recent_want(sketches: &[CycleSketch]) -> Option<String> {
+    let first = sketches.first()?;
+    let wants: Vec<&CycleSketch> = sketches
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| is_own_want(sketches, *i))
+        .map(|(_, s)| s)
+        .collect();
+    let want = wants
+        .iter()
+        .rev()
+        .find(|s| s.dropped.is_none())
+        .or(wants.last())
+        .copied()
+        .unwrap_or(first);
+    Some(want.letter.clone())
+}
+
+/// The letter a sketch about to be added to `record` follows; `None` only for
+/// a cycle's first sketch.
+///
+/// It is the sketch of the brief the new one was written from, when that
+/// brief's sketch is on this cycle and not dropped; otherwise the cycle's
+/// most recent sketch that is a want of its own and not dropped. When every
+/// want has been dropped, the most recent want is followed all the same, so a
+/// later sketch never stands alone.
+fn followed(record: &CycleRecord, written_from: Option<&str>) -> Option<String> {
+    record.sketches.first()?;
+    let live = |letter: &str| {
+        record
+            .sketches
+            .iter()
+            .any(|s| s.letter == letter && s.dropped.is_none())
+    };
+    let of_brief = written_from.and_then(|brief_id| {
+        letters_of(record, brief_id)
+            .into_iter()
+            .rev()
+            .find(|l| live(l))
+    });
+    if of_brief.is_some() {
+        return of_brief;
+    }
+    recent_want(&record.sketches)
+}
+
+/// The most characters a reason may hold: a proposal's, and the one a
+/// confirmation keeps. It is one sentence, and a longer one is refused, never
+/// cut.
+pub const REASON_LIMIT: usize = 240;
+
+/// `reason` as a record may hold it: trimmed, on one line, and no longer than
+/// [`REASON_LIMIT`]. `what` names the thing the reason is for.
+pub fn one_sentence(what: &str, reason: &str) -> Result<String, ArcError> {
+    let reason = reason.trim();
+    if reason.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "{what} needs its reason, in one sentence"
+        )));
+    }
+    if reason.contains('\n') {
+        return Err(ArcError::Refused(format!(
+            "{what}'s reason is one sentence, on one line"
+        )));
+    }
+    let length = reason.chars().count();
+    if length > REASON_LIMIT {
+        return Err(ArcError::Refused(format!(
+            "{what}'s reason is one sentence of at most {REASON_LIMIT} characters, and this is {length}"
+        )));
+    }
+    Ok(reason.to_string())
+}
+
+/// Who a proposal the cycle keeper made is by. The keeper is no session, so
+/// its name is kept whatever any session's privacy.
+pub const PROPOSED_BY_KEEPER: &str = "keeper";
+
+/// What [`propose_want`] wrote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Proposed {
+    /// The cycle's id.
+    pub cycle: String,
+    pub letter: String,
+    /// The sketch the proposed one follows until the user confirms.
+    pub follows: String,
+    pub reason: String,
+}
+
+/// Propose that the sketch lettered `letter` on cycle `id` is a want of its
+/// own, for `reason`. It is a model's statement and changes nothing about
+/// what the sketch follows: only the user's confirmation does that, from a
+/// cycle surface.
+///
+/// Refused when the reason is missing or is not one bounded sentence
+/// ([`one_sentence`]); when the cycle has no such sketch; when the sketch is
+/// the cycle's first or already a want of its own; and when it already has a
+/// proposal, waiting or declined. The proposer is named only when `by` is a
+/// public session.
+pub fn propose_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+    reason: &str,
+    by: &By,
+) -> Result<Proposed, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let letter = letter.trim().to_ascii_uppercase();
+    if propose_held(&mut record, &letter, reason, by.public_session())? {
+        save(&mut record)?;
+        log_lineage(paths, repo, &record, &letter, WorkKind::SketchProposed, by);
+    }
+    let sketch = record.sketches.iter().find(|s| s.letter == letter);
+    Ok(Proposed {
+        cycle: record.id.clone(),
+        follows: sketch.and_then(|s| s.follows.clone()).unwrap_or_default(),
+        reason: sketch
+            .and_then(|s| s.proposal.as_ref())
+            .map(|p| p.reason.clone())
+            .unwrap_or_default(),
+        letter,
+    })
+}
+
+/// [`propose_want`] on a record whose lock the caller holds, without the
+/// save. Returns whether the record changed: stating again the proposal a
+/// sketch already has waiting changes nothing and is not refused, so a
+/// placement run twice is the same placement.
+pub(crate) fn propose_held(
+    record: &mut CycleRecord,
+    letter: &str,
+    reason: &str,
+    proposer: Option<&str>,
+) -> Result<bool, ArcError> {
+    let reason = one_sentence("a proposal", reason)?;
+    let refused = |why: String| Err(ArcError::Refused(why));
+    let Some(at) = record.sketches.iter().position(|s| s.letter == letter) else {
+        return refused(format!("cycle {} has no sketch {letter}", record.id));
+    };
+    if at == 0 {
+        return refused(format!(
+            "sketch {letter} is the cycle's first, and a want of its own already"
+        ));
+    }
+    let sketch = &record.sketches[at];
+    if sketch.dropped.is_some() {
+        return refused(format!("sketch {letter} was dropped"));
+    }
+    if sketch.confirmed.is_some() {
+        return refused(format!(
+            "sketch {letter} was confirmed as a want of its own already"
+        ));
+    }
+    if sketch.follows.is_none() {
+        return refused(format!(
+            "sketch {letter} follows no sketch: `tugtool cycle check --repair` makes it a follower first"
+        ));
+    }
+    match &sketch.proposal {
+        Some(p) if p.declined.is_some() => {
+            return refused(format!(
+                "sketch {letter} was proposed as a want of its own and the user declined"
+            ));
+        }
+        Some(p) if p.reason == reason => return Ok(false),
+        Some(_) => {
+            return refused(format!(
+                "sketch {letter} already has a proposal waiting on the user"
+            ));
+        }
+        None => {}
+    }
+    record.sketches[at].proposal = Some(SketchProposal {
+        reason,
+        by: proposer.map(str::to_string),
+        at: now_iso8601(),
+        declined: None,
+        extra: Extra::new(),
+    });
+    holds_lineage(record);
+    Ok(true)
+}
+
+/// What [`confirm_want`] or [`decline_want`] left on the record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Settled {
+    /// The cycle's id.
+    pub cycle: String,
+    pub letter: String,
+    /// The sketch it follows now: none once it is a want of its own.
+    pub follows: Option<String>,
+    /// Whether this call changed the record. Settling again what is already
+    /// settled the same way changes nothing.
+    pub changed: bool,
+}
+
+/// Confirm the proposal on the sketch lettered `letter` of cycle `id`: the
+/// sketch stops following and is a want of its own from here on, with the
+/// proposal's reason and the time kept as its confirmation.
+///
+/// This is the user's act, made from a cycle surface, so it names no session
+/// and no model reaches it. Refused when the cycle has no such sketch, when
+/// the sketch has no proposal, and when its proposal was declined.
+pub fn confirm_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+) -> Result<Settled, ArcError> {
+    settle_want(paths, repo, id, letter, WorkKind::SketchConfirmed)
+}
+
+/// Decline the proposal on the sketch lettered `letter` of cycle `id`: the
+/// sketch keeps following what it follows, and the declined proposal stays on
+/// the record so the same proposal is never raised again.
+///
+/// The user's act, as [`confirm_want`] is. Refused when the cycle has no such
+/// sketch, when the sketch has no proposal, and when it was confirmed.
+pub fn decline_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+) -> Result<Settled, ArcError> {
+    settle_want(paths, repo, id, letter, WorkKind::SketchDeclined)
+}
+
+/// The user's answer to a proposal, `SketchConfirmed` or `SketchDeclined`,
+/// written under the cycle's lock with its one work-log line.
+fn settle_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+    answer: WorkKind,
+) -> Result<Settled, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let letter = letter.trim().to_ascii_uppercase();
+    let refused = |why: String| Err(ArcError::Refused(why));
+    let Some(at) = record.sketches.iter().position(|s| s.letter == letter) else {
+        return refused(format!("cycle {} has no sketch {letter}", record.id));
+    };
+    let confirming = answer == WorkKind::SketchConfirmed;
+    let sketch = &mut record.sketches[at];
+    let declined = sketch.proposal.as_ref().map(|p| p.declined.is_some());
+    let changed = match (sketch.confirmed.is_some(), declined) {
+        (true, _) if confirming => false,
+        (true, _) => {
+            return refused(format!(
+                "sketch {letter} was confirmed as a want of its own already"
+            ));
+        }
+        (false, None) => {
+            return refused(format!(
+                "sketch {letter} has no proposal: a sketch follows until a proposal for it is confirmed"
+            ));
+        }
+        (false, Some(true)) if confirming => {
+            return refused(format!(
+                "the proposal for sketch {letter} was declined, and it keeps following"
+            ));
+        }
+        (false, Some(true)) => false,
+        (false, Some(false)) => {
+            if confirming {
+                sketch.follows = None;
+                sketch.confirmed = sketch.proposal.take().map(|p| SketchConfirmation {
+                    reason: p.reason,
+                    at: now_iso8601(),
+                    extra: Extra::new(),
+                });
+            } else if let Some(p) = sketch.proposal.as_mut() {
+                p.declined = Some(now_iso8601());
+            }
+            true
+        }
+    };
+    if changed {
+        holds_lineage(&mut record);
+        save(&mut record)?;
+        log_lineage(paths, repo, &record, &letter, answer, &By::none());
+    }
+    Ok(Settled {
+        cycle: record.id.clone(),
+        follows: record.sketches[at].follows.clone(),
+        letter,
+        changed,
+    })
+}
+
+/// Append the work-log line for a lineage act on the sketch lettered
+/// `letter`: a proposal, a confirmation or a decline, read from the record
+/// as the act left it.
+pub(crate) fn log_lineage(
+    paths: &Paths,
+    repo: &Path,
+    record: &CycleRecord,
+    letter: &str,
+    kind: WorkKind,
+    by: &By,
+) {
+    let Some(sketch) = record.sketches.iter().find(|s| s.letter == letter) else {
+        return;
+    };
+    let mut detail = serde_json::json!({
+        "cycle": record.id,
+        "letter": letter,
+        "follows": sketch.follows,
+    });
+    // The reason is the proposer's words, so it rides only the proposer's
+    // own line, which the ledger refuses when that session is private. The
+    // user's answer names no session and carries no words of anybody's.
+    if let (WorkKind::SketchProposed, Some(p)) = (kind, &sketch.proposal) {
+        detail["reason"] = serde_json::Value::String(p.reason.clone());
+    }
+    let object = WorkObject::Sketch {
+        sketch: sketch.id.clone(),
+    };
+    log_work(paths, repo, kind, object, detail, by);
+}
+
+/// The want of the sketch lettered `letter`: the sketch at the head of the
+/// line it follows, which is itself when it follows nothing. `None` when the
+/// cycle has no such letter.
+pub fn want_of<'a>(record: &'a CycleRecord, letter: &str) -> Option<&'a CycleSketch> {
+    let named = |l: &str| record.sketches.iter().find(|s| s.letter == l);
+    let mut at = named(letter)?;
+    // A line is at most as long as the cycle has sketches; the bound stops a
+    // record whose links loop.
+    for _ in 0..record.sketches.len() {
+        match at.follows.as_deref().and_then(named) {
+            Some(next) => at = next,
+            None => break,
+        }
+    }
+    Some(at)
 }
 
 /// Tie entry `n` of cycle `id` to arc `arc`'s current generation.
@@ -888,6 +1410,9 @@ pub struct PlaceBrief<'a> {
     pub brief: &'a str,
     pub sketch: Option<&'a str>,
     pub from_brief: Option<&'a str>,
+    /// A proposal that the sketch this placement adds is a want of its own:
+    /// the reason, in one sentence ([`propose_want`]).
+    pub propose: Option<&'a str>,
     pub cycle: Option<&'a str>,
     pub name: Option<&'a str>,
     pub waits: Vec<u32>,
@@ -1064,7 +1589,7 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
         )));
     };
     let mut record = new_cycle(paths, repo, name, creator(req.by))?;
-    let (letter, _) = add_sketch_held(paths, repo, &mut record, sketch, None)?;
+    let (letter, _) = add_sketch_held(paths, repo, &mut record, sketch, None, None)?;
     let n = add_entry_held(
         paths,
         repo,
@@ -1152,13 +1677,27 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
     let cycle_id = record.id.clone();
     let log = arc_log_text(paths, repo);
     let mut changed = false;
+    let mut proposed = false;
     let letter = match req.sketch {
         Some(s) => {
-            let (letter, added) = add_sketch_held(paths, repo, &mut record, s, None)?;
+            let written_from = from_brief.as_ref().map(|f| f.id.as_str());
+            let (letter, added) = add_sketch_held(paths, repo, &mut record, s, None, written_from)?;
             changed |= added;
+            if let Some(reason) = req.propose {
+                proposed = propose_held(&mut record, &letter, reason, req.by.public_session())?;
+                changed |= proposed;
+            }
             Some(letter)
         }
-        None => None,
+        None => {
+            if req.propose.is_some() {
+                return Err(ArcError::Refused(format!(
+                    "brief {} names no sketch to propose as a want of its own",
+                    brief.path
+                )));
+            }
+            None
+        }
     };
 
     let mut linked = false;
@@ -1201,6 +1740,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         if linked || changed {
             save(&mut record)?;
         }
+        log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
         let outcome = if linked {
             Outcome::Linked
         } else {
@@ -1235,6 +1775,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         req.by,
     )?;
     save(&mut record)?;
+    log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
     let outcome = if started {
         Outcome::Started
     } else if linked {
@@ -1243,6 +1784,20 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         Outcome::Added
     };
     Ok(placed(&record, Some(n), outcome))
+}
+
+/// The work-log line for a proposal a placement wrote, once the record that
+/// holds it is saved. `letter` is the proposed sketch, when one was.
+fn log_proposed(
+    paths: &Paths,
+    repo: &Path,
+    record: &CycleRecord,
+    letter: Option<&Option<String>>,
+    by: &By,
+) {
+    if let Some(Some(letter)) = letter {
+        log_lineage(paths, repo, record, letter, WorkKind::SketchProposed, by);
+    }
 }
 
 /// Queue arc `arc` to run brief `brief` on its cycle, as listed work.
@@ -1680,8 +2235,9 @@ pub struct ChainBreak {
 }
 
 /// The links `record` breaks by itself: an entry with no brief, an entry
-/// that names no sketch, an entry whose brief has no record, and a letter
-/// that names no sketch on the cycle.
+/// that names no sketch, an entry whose brief has no record, a letter that
+/// names no sketch on the cycle, and a sketch after the first that follows
+/// nothing and was never confirmed as a want of its own.
 pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
     let mut problems = Vec::new();
     for e in &record.entries {
@@ -1701,6 +2257,11 @@ pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
                 ));
             }
         }
+    }
+    for letter in unconfirmed_wants(record) {
+        problems.push(format!(
+            "sketch {letter} follows no sketch and was never confirmed as a want of its own"
+        ));
     }
     problems
 }
@@ -2114,6 +2675,9 @@ pub struct CycleView {
     /// The keeper's note that work landed since a brief ahead last changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stale: Option<StaleNote>,
+    /// What the user told the keeper, or the queue, not to do again.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub corrections: Vec<crate::keeper::Correction>,
     /// The keeper's most recent run: when, whether it ran, and every change
     /// it dropped or had refused, with the reason.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2182,6 +2746,7 @@ pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
         sketches: record.sketches.clone(),
         acts: record.acts.clone(),
         stale: record.stale.clone(),
+        corrections: crate::keeper::corrections(record),
         last_run: record.last_run.clone(),
     }
 }
@@ -2388,6 +2953,7 @@ fn read_record(dir: &Path) -> Option<CycleRecord> {
 mod tests {
     use super::*;
     use crate::ops::documents_dir;
+    use crate::record_version::RECORD_VERSION;
     use tempfile::TempDir;
 
     fn scratch() -> (TempDir, PathBuf, Paths) {
@@ -2656,6 +3222,647 @@ mod tests {
         assert_eq!(letter_for(26), "AA");
         assert_eq!(letter_for(27), "AB");
         assert_eq!(letter_for(26 + 26 * 26), "AAA");
+    }
+
+    /// Mark the sketch lettered `letter` as a want the user confirmed, as the
+    /// confirming act will.
+    fn confirm_by_hand(paths: &Paths, repo: &Path, id: &str, letter: &str) {
+        let mut record = load(paths, repo, id).unwrap();
+        let s = record
+            .sketches
+            .iter_mut()
+            .find(|s| s.letter == letter)
+            .unwrap();
+        s.follows = None;
+        s.confirmed = Some(SketchConfirmation {
+            reason: "It is a separate want.".into(),
+            at: T0.into(),
+            extra: Extra::new(),
+        });
+        save(&mut record).unwrap();
+    }
+
+    fn follows(paths: &Paths, id: &str) -> Vec<Option<String>> {
+        find_cycle(paths, id)[0]
+            .1
+            .sketches
+            .iter()
+            .map(|s| s.follows.clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_first_sketch_stands_alone_and_the_cycle_stays_version_one() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert_eq!(record.sketches[0].follows, None);
+        assert_eq!(record.version, BASE_VERSION);
+        let raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(record.dir.join(CYCLE_JSON)).unwrap())
+                .unwrap();
+        assert_eq!(raw["version"], 1);
+        let on_disk = raw["sketches"][0].as_object().unwrap();
+        for absent in ["follows", "proposal", "confirmed"] {
+            assert!(
+                !on_disk.contains_key(absent),
+                "{absent} is written only when held"
+            );
+        }
+    }
+
+    #[test]
+    fn a_later_sketch_follows_the_most_recent_want_and_the_cycle_becomes_version_two() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let b = record_sketch(&paths, &repo, "two");
+        let c = record_sketch(&paths, &repo, "three");
+        let d = record_sketch(&paths, &repo, "four");
+
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert_eq!(record.sketches[1].follows.as_deref(), Some("A"));
+        assert_eq!(record.sketches[1].confirmed, None);
+        assert_eq!(record.version, LINEAGE_VERSION);
+
+        // A follower is not a want, so the next sketch passes over it.
+        assert_eq!(add_sketch(&paths, &repo, &id, &c, None).unwrap(), "C");
+        assert_eq!(follows(&paths, &id)[2].as_deref(), Some("A"));
+
+        // A sketch the user confirmed is a want, and the most recent one.
+        confirm_by_hand(&paths, &repo, &id, "B");
+        assert_eq!(add_sketch(&paths, &repo, &id, &d, None).unwrap(), "D");
+        assert_eq!(
+            follows(&paths, &id),
+            vec![None, None, Some("A".into()), Some("B".into())]
+        );
+
+        // Adding a sketch the cycle already has changes nothing about it.
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        assert_eq!(follows(&paths, &id)[1], None);
+    }
+
+    #[test]
+    fn a_dropped_want_is_passed_over_and_an_unconfirmed_one_is_no_want() {
+        let mut record = of(Vec::new());
+        record.sketches = vec![sketch("A", false), sketch("B", true)];
+        record.sketches[1].confirmed = Some(SketchConfirmation {
+            reason: "r".into(),
+            at: T0.into(),
+            extra: Extra::new(),
+        });
+        assert_eq!(followed(&record, None).as_deref(), Some("A"));
+
+        // An old record's second letter, following nothing and unconfirmed.
+        record.sketches = vec![sketch("A", false), sketch("B", false)];
+        assert_eq!(followed(&record, None).as_deref(), Some("A"));
+
+        // Every want dropped: the most recent is followed all the same.
+        record.sketches = vec![sketch("A", true)];
+        assert_eq!(followed(&record, None).as_deref(), Some("A"));
+
+        record.sketches.clear();
+        assert_eq!(followed(&record, None), None);
+
+        let mut record = of(Vec::new());
+        assert_eq!(
+            mint_sketch(&mut record, "0000aaaa", None, None, T0.into(), None),
+            "A"
+        );
+        assert_eq!(record.version, BASE_VERSION);
+        assert_eq!(
+            mint_sketch(&mut record, "0000bbbb", None, None, T0.into(), None),
+            "B"
+        );
+        assert_eq!(record.version, LINEAGE_VERSION);
+        assert_eq!(record.sketches[1].follows.as_deref(), Some("A"));
+    }
+
+    #[test]
+    fn a_sketch_written_from_a_brief_follows_that_briefs_sketch() {
+        let (_t, repo, paths) = scratch();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/up.md"), "# Up\n").unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        fs::write(repo.join("briefs/apart.md"), "# Apart\n").unwrap();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/up.md", &[])).unwrap();
+        let b = record_sketch(&paths, &repo, "two");
+        add_sketch(&paths, &repo, &id, &b, None).unwrap();
+        confirm_by_hand(&paths, &repo, &id, "B");
+
+        let by = By::none();
+        let place = |brief: &'static str, sketch: &str, from: Option<&'static str>| {
+            place_brief(
+                &paths,
+                &repo,
+                PlaceBrief {
+                    brief,
+                    sketch: Some(sketch),
+                    from_brief: from,
+                    propose: None,
+                    cycle: Some(&id),
+                    name: None,
+                    waits: Vec::new(),
+                    note: None,
+                    by: &by,
+                },
+            )
+            .unwrap()
+        };
+        // Written from the brief whose sketch is A: it follows A, though B is
+        // the most recent want.
+        let c = record_sketch(&paths, &repo, "three");
+        place("briefs/next.md", &c, Some("briefs/up.md"));
+        // Written from no brief on the cycle: it follows the most recent want.
+        let d = record_sketch(&paths, &repo, "four");
+        place("briefs/apart.md", &d, None);
+        assert_eq!(
+            follows(&paths, &id),
+            vec![None, None, Some("A".into()), Some("B".into())]
+        );
+    }
+
+    #[test]
+    fn a_sketchs_want_is_the_head_of_the_line_it_follows() {
+        let mut record = of(Vec::new());
+        record.sketches = vec![
+            sketch("A", false),
+            sketch("B", false),
+            sketch("C", false),
+            sketch("D", false),
+        ];
+        record.sketches[1].follows = Some("A".into());
+        record.sketches[2].follows = Some("B".into());
+        let want = |r: &CycleRecord, l: &str| want_of(r, l).map(|s| s.letter.clone());
+        assert_eq!(want(&record, "A").as_deref(), Some("A"));
+        assert_eq!(want(&record, "C").as_deref(), Some("A"));
+        assert_eq!(want(&record, "D").as_deref(), Some("D"));
+        assert_eq!(want(&record, "Q"), None);
+
+        // Links that loop end somewhere, and a link to no sketch ends at the
+        // sketch that holds it.
+        record.sketches[0].follows = Some("C".into());
+        assert!(want(&record, "A").is_some());
+        record.sketches[3].follows = Some("Q".into());
+        assert_eq!(want(&record, "D").as_deref(), Some("D"));
+    }
+
+    #[test]
+    fn an_old_two_sketch_cycle_reads_as_it_did_and_saves_at_its_version() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, None);
+        let path = dir.join(CYCLE_JSON);
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        raw["sketches"] = serde_json::json!([
+            {"letter": "A", "id": "0000aaaa", "added": "2026-11-01T00:00:00Z"},
+            {"letter": "B", "id": "0000bbbb", "added": "2026-11-02T00:00:00Z"},
+        ]);
+        fs::write(&path, raw.to_string()).unwrap();
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        assert_eq!(record.sketches[1].follows, None);
+        assert_eq!(record.sketches[1].proposal, None);
+        save(&mut record).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(after["version"], 1, "reading and saving adds no lineage");
+        assert!(
+            !after["sketches"][1]
+                .as_object()
+                .unwrap()
+                .contains_key("follows")
+        );
+    }
+
+    /// Put cycle `id` back in the shape it had before a later sketch had to
+    /// follow: no sketch holds a lineage field, and the record is version 1.
+    fn written_before_lineage(paths: &Paths, repo: &Path, id: &str) {
+        let mut record = load(paths, repo, id).unwrap();
+        for s in &mut record.sketches {
+            s.follows = None;
+        }
+        record.version = BASE_VERSION;
+        write_record(&record).unwrap();
+    }
+
+    /// A cycle with sketches A and B and one entry per letter in `from`, in
+    /// the old shape.
+    fn old_two_sketch_cycle(paths: &Paths, repo: &Path, name: &str, from: &[&str]) -> String {
+        let id = sketched(paths, repo, name);
+        let b = record_sketch(paths, repo, &format!("later-{id}"));
+        assert_eq!(add_sketch(paths, repo, &id, &b, None).unwrap(), "B");
+        for (i, letter) in from.iter().enumerate() {
+            let mut e = entry(&format!("briefs/{name}-{i}.md"), &[]);
+            e.from = vec![letter.to_string()];
+            add_entry(paths, repo, &id, e).unwrap();
+        }
+        written_before_lineage(paths, repo, &id);
+        id
+    }
+
+    #[test]
+    fn the_check_reports_an_unconfirmed_want_and_the_repair_makes_it_a_follower() {
+        let (_t, repo, paths) = scratch();
+        // A second sketch written with a follow-up brief, after the run.
+        let trailing = old_two_sketch_cycle(&paths, &repo, "records", &["A", "A", "A", "B"]);
+        // A second sketch for a round that landed in the middle of the run.
+        let amid = old_two_sketch_cycle(&paths, &repo, "cast", &["A", "A", "A", "B", "A", "A"]);
+        let whole = sketched(&paths, &repo, "whole");
+
+        let breaks = check_cycles(&paths);
+        assert_eq!(breaks.len(), 2, "{breaks:?}");
+        for id in [&trailing, &amid] {
+            let b = breaks.iter().find(|b| &b.id == id).unwrap();
+            assert_eq!(
+                b.problems,
+                vec![
+                    "sketch B follows no sketch and was never confirmed as a want of its own"
+                        .to_string()
+                ]
+            );
+        }
+
+        let repaired = repair_lineage(&paths).unwrap();
+        let mut changed: Vec<(&str, &str, &str)> = repaired
+            .iter()
+            .map(|r| (r.id.as_str(), r.letter.as_str(), r.follows.as_str()))
+            .collect();
+        changed.sort();
+        let mut expected = vec![(trailing.as_str(), "B", "A"), (amid.as_str(), "B", "A")];
+        expected.sort();
+        assert_eq!(changed, expected);
+
+        for (id, entries) in [(&trailing, 4), (&amid, 6)] {
+            let record = &find_cycle(&paths, id)[0].1;
+            assert_eq!(record.sketches[1].letter, "B", "it keeps its letter");
+            assert_eq!(record.sketches[1].follows.as_deref(), Some("A"));
+            assert_eq!(record.sketches[1].confirmed, None);
+            assert_eq!(record.version, LINEAGE_VERSION);
+            assert_eq!(want_of(record, "B").unwrap().letter, "A");
+            assert_eq!(record.entries.len(), entries);
+            assert_eq!(
+                record.entry(4).unwrap().from,
+                vec!["B"],
+                "entries are untouched"
+            );
+        }
+        assert!(check_cycles(&paths).is_empty());
+
+        // A whole machine is not written again.
+        let before = find_cycle(&paths, &whole)[0].1.updated.clone();
+        let settled = find_cycle(&paths, &trailing)[0].1.updated.clone();
+        assert!(repair_lineage(&paths).unwrap().is_empty());
+        assert_eq!(find_cycle(&paths, &whole)[0].1.updated, before);
+        assert_eq!(find_cycle(&paths, &trailing)[0].1.updated, settled);
+    }
+
+    #[test]
+    fn the_repair_follows_the_most_recent_want_and_leaves_a_confirmed_sketch_alone() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        for arc in ["two", "three", "four"] {
+            let s = record_sketch(&paths, &repo, arc);
+            add_sketch(&paths, &repo, &id, &s, None).unwrap();
+        }
+        written_before_lineage(&paths, &repo, &id);
+        confirm_by_hand(&paths, &repo, &id, "C");
+        assert_eq!(
+            unconfirmed_wants(&find_cycle(&paths, &id)[0].1),
+            vec!["B", "D"]
+        );
+
+        let repaired = repair_lineage(&paths).unwrap();
+        assert_eq!(repaired.len(), 2);
+        assert_eq!(
+            follows(&paths, &id),
+            vec![None, Some("A".into()), None, Some("C".into())],
+            "B follows the first sketch, D the confirmed one before it"
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert!(record.sketches[2].confirmed.is_some());
+        assert!(chain_breaks(record).is_empty());
+    }
+
+    /// A cycle with sketch A and a follower B.
+    fn with_a_follower(paths: &Paths, repo: &Path) -> String {
+        let id = sketched(paths, repo, "C");
+        let b = record_sketch(paths, repo, "two");
+        assert_eq!(add_sketch(paths, repo, &id, &b, None).unwrap(), "B");
+        id
+    }
+
+    /// The work-log lines for proposals, confirmations and declines, in order.
+    fn lineage_lines(paths: &Paths, repo: &Path) -> Vec<work_log::WorkLine> {
+        work_log::read_lines(
+            &fs::read_to_string(work_log::work_log_path(paths, repo)).unwrap_or_default(),
+        )
+        .into_iter()
+        .filter(|l| {
+            matches!(
+                l.kind,
+                WorkKind::SketchProposed | WorkKind::SketchConfirmed | WorkKind::SketchDeclined
+            )
+        })
+        .collect()
+    }
+
+    fn public(session: &str) -> By {
+        By {
+            session: Some(session.into()),
+            turn: None,
+            privacy: Privacy::Public,
+            segments: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_proposal_is_kept_on_the_sketch_and_changes_nothing_it_follows() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        let proposed = propose_want(
+            &paths,
+            &repo,
+            &id,
+            " b ",
+            "  The round is separate work.  ",
+            &public("sess-1"),
+        )
+        .unwrap();
+        assert_eq!(
+            proposed,
+            Proposed {
+                cycle: id.clone(),
+                letter: "B".into(),
+                follows: "A".into(),
+                reason: "The round is separate work.".into(),
+            }
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(
+            b.follows.as_deref(),
+            Some("A"),
+            "only a confirmation moves it"
+        );
+        assert_eq!(b.confirmed, None);
+        let proposal = b.proposal.as_ref().unwrap();
+        assert_eq!(proposal.reason, "The round is separate work.");
+        assert_eq!(proposal.by.as_deref(), Some("sess-1"));
+        assert_eq!(proposal.declined, None);
+        assert_eq!(record.version, LINEAGE_VERSION);
+
+        // The same proposal again is the same proposal; another is refused.
+        let updated = record.updated.clone();
+        propose_want(
+            &paths,
+            &repo,
+            &id,
+            "B",
+            "The round is separate work.",
+            &By::none(),
+        )
+        .unwrap();
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert_eq!(record.updated, updated);
+        assert_eq!(
+            record.sketches[1].proposal.as_ref().unwrap().by.as_deref(),
+            Some("sess-1")
+        );
+        let err =
+            propose_want(&paths, &repo, &id, "B", "Another reason.", &By::none()).unwrap_err();
+        assert!(err.to_string().contains("already has a proposal"), "{err}");
+    }
+
+    #[test]
+    fn a_proposer_is_named_only_when_its_session_is_public() {
+        for privacy in [Privacy::Private, Privacy::Unknown] {
+            let (_t, repo, paths) = scratch();
+            let id = with_a_follower(&paths, &repo);
+            let by = By {
+                privacy,
+                ..public("sess-quiet")
+            };
+            propose_want(&paths, &repo, &id, "B", "It stands apart.", &by).unwrap();
+            let record = &find_cycle(&paths, &id)[0].1;
+            assert_eq!(record.sketches[1].proposal.as_ref().unwrap().by, None);
+            let raw = fs::read_to_string(record.dir.join(CYCLE_JSON)).unwrap();
+            assert!(!raw.contains("sess-quiet"), "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_proposal_is_refused_without_one_bounded_sentence_or_a_sketch_that_can_take_it() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        let refused = |letter: &str, reason: &str| {
+            propose_want(&paths, &repo, &id, letter, reason, &By::none())
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(refused("B", "  ").contains("needs its reason"));
+        assert!(refused("B", "One.\nTwo.").contains("on one line"));
+        let long = "r".repeat(REASON_LIMIT + 1);
+        assert!(refused("B", &long).contains("at most"));
+        assert!(refused("A", "A reason.").contains("the cycle's first"));
+        assert!(refused("Q", "A reason.").contains("has no sketch Q"));
+        assert_eq!(
+            find_cycle(&paths, &id)[0].1.sketches[1].proposal,
+            None,
+            "a refusal writes nothing"
+        );
+        let exact = "r".repeat(REASON_LIMIT);
+        propose_want(&paths, &repo, &id, "B", &exact, &By::none()).unwrap();
+
+        // A proposal the user declined is never raised again.
+        let mut record = load(&paths, &repo, &id).unwrap();
+        record.sketches[1].proposal.as_mut().unwrap().declined = Some(T0.into());
+        save(&mut record).unwrap();
+        assert!(refused("B", &exact).contains("the user declined"));
+        assert!(refused("B", "A new reason.").contains("the user declined"));
+
+        // A sketch that is its own want already takes none.
+        confirm_by_hand(&paths, &repo, &id, "B");
+        assert!(refused("B", "A reason.").contains("confirmed as a want of its own"));
+
+        // An old record's second letter is repaired before it is proposed.
+        let old = old_two_sketch_cycle(&paths, &repo, "old", &["A"]);
+        let err = propose_want(&paths, &repo, &old, "B", "A reason.", &By::none()).unwrap_err();
+        assert!(err.to_string().contains("follows no sketch"), "{err}");
+    }
+
+    #[test]
+    fn the_user_confirms_a_proposal_and_the_sketch_is_a_want_of_its_own() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        propose_want(
+            &paths,
+            &repo,
+            &id,
+            "B",
+            "The round is separate work.",
+            &public("sess-1"),
+        )
+        .unwrap();
+        let settled = confirm_want(&paths, &repo, &id, " b ").unwrap();
+        assert_eq!(
+            settled,
+            Settled {
+                cycle: id.clone(),
+                letter: "B".into(),
+                follows: None,
+                changed: true,
+            }
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(b.follows, None);
+        assert_eq!(b.proposal, None);
+        let confirmed = b.confirmed.as_ref().unwrap();
+        assert_eq!(confirmed.reason, "The round is separate work.");
+        assert!(!confirmed.at.is_empty());
+        assert!(unconfirmed_wants(record).is_empty());
+        assert_eq!(want_of(record, "B").unwrap().letter, "B");
+
+        let lines = lineage_lines(&paths, &repo);
+        let kinds: Vec<WorkKind> = lines.iter().map(|l| l.kind).collect();
+        assert_eq!(kinds, [WorkKind::SketchProposed, WorkKind::SketchConfirmed]);
+        assert_eq!(lines[0].session.as_deref(), Some("sess-1"));
+        assert_eq!(lines[0].detail["reason"], "The round is separate work.");
+        assert_eq!(lines[0].detail["follows"], "A");
+        assert_eq!(lines[1].session, None, "a confirmation names no session");
+        assert_eq!(
+            lines[1].object,
+            WorkObject::Sketch {
+                sketch: b.id.clone()
+            }
+        );
+        assert_eq!(
+            lines[1].detail,
+            serde_json::json!({ "cycle": id, "letter": "B", "follows": null })
+        );
+
+        // Confirming again is the same confirmation, and it is past declining.
+        let again = confirm_want(&paths, &repo, &id, "B").unwrap();
+        assert!(!again.changed);
+        assert_eq!(lineage_lines(&paths, &repo).len(), 2);
+        let err = decline_want(&paths, &repo, &id, "B").unwrap_err();
+        assert!(err.to_string().contains("confirmed as a want"), "{err}");
+    }
+
+    #[test]
+    fn the_user_declines_a_proposal_and_the_sketch_keeps_following() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        propose_want(&paths, &repo, &id, "B", "It stands apart.", &By::none()).unwrap();
+        let settled = decline_want(&paths, &repo, &id, "B").unwrap();
+        assert_eq!(
+            settled,
+            Settled {
+                cycle: id.clone(),
+                letter: "B".into(),
+                follows: Some("A".into()),
+                changed: true,
+            }
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(b.follows.as_deref(), Some("A"));
+        assert_eq!(b.confirmed, None);
+        let proposal = b.proposal.as_ref().unwrap();
+        assert_eq!(proposal.reason, "It stands apart.");
+        assert!(proposal.declined.is_some());
+
+        let lines = lineage_lines(&paths, &repo);
+        let kinds: Vec<WorkKind> = lines.iter().map(|l| l.kind).collect();
+        assert_eq!(kinds, [WorkKind::SketchProposed, WorkKind::SketchDeclined]);
+        assert_eq!(lines[1].session, None);
+        assert_eq!(
+            lines[1].detail,
+            serde_json::json!({ "cycle": id, "letter": "B", "follows": "A" })
+        );
+
+        // Declining again changes nothing; it is never confirmed or raised again.
+        assert!(!decline_want(&paths, &repo, &id, "B").unwrap().changed);
+        assert_eq!(lineage_lines(&paths, &repo).len(), 2);
+        let err = confirm_want(&paths, &repo, &id, "B").unwrap_err();
+        assert!(err.to_string().contains("was declined"), "{err}");
+        let err = propose_want(&paths, &repo, &id, "B", "Again.", &By::none()).unwrap_err();
+        assert!(err.to_string().contains("the user declined"), "{err}");
+    }
+
+    #[test]
+    fn a_sketch_nobody_proposed_is_neither_confirmed_nor_declined() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        let before = find_cycle(&paths, &id)[0].1.clone();
+        for letter in ["A", "B"] {
+            for settle in [confirm_want, decline_want] {
+                let err = settle(&paths, &repo, &id, letter).unwrap_err();
+                assert!(err.to_string().contains("has no proposal"), "{err}");
+            }
+        }
+        let err = confirm_want(&paths, &repo, &id, "Z").unwrap_err();
+        assert!(err.to_string().contains("has no sketch Z"), "{err}");
+        assert_eq!(find_cycle(&paths, &id)[0].1, before);
+        assert!(lineage_lines(&paths, &repo).is_empty());
+    }
+
+    #[test]
+    fn a_brief_is_placed_and_its_sketch_proposed_in_one_write() {
+        let (_t, repo, paths) = scratch();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        fs::write(repo.join("briefs/first.md"), "# First\n").unwrap();
+        let id = sketched(&paths, &repo, "C");
+        let by = public("sess-brief");
+        let place = |brief: &'static str,
+                     sketch: Option<&str>,
+                     cycle: Option<&str>,
+                     name: Option<&'static str>| {
+            place_brief(
+                &paths,
+                &repo,
+                PlaceBrief {
+                    brief,
+                    sketch,
+                    from_brief: None,
+                    propose: Some("It is a separate want."),
+                    cycle,
+                    name,
+                    waits: Vec::new(),
+                    note: None,
+                    by: &by,
+                },
+            )
+        };
+        let later = record_sketch(&paths, &repo, "later");
+        let placed = place("briefs/next.md", Some(&later), Some(&id), None).unwrap();
+        assert_eq!((placed.n, placed.outcome), (Some(1), Outcome::Added));
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(b.follows.as_deref(), Some("A"));
+        let proposal = b.proposal.as_ref().unwrap();
+        assert_eq!(proposal.reason, "It is a separate want.");
+        assert_eq!(proposal.by.as_deref(), Some("sess-brief"));
+
+        // Recording the same brief again is the same placement.
+        let again = place("briefs/next.md", Some(&later), Some(&id), None).unwrap();
+        assert_eq!(again.outcome, Outcome::Already);
+        let lines = lineage_lines(&paths, &repo);
+        assert_eq!(lines.len(), 1, "the proposal is logged once");
+        assert_eq!(lines[0].kind, WorkKind::SketchProposed);
+        assert_eq!(lines[0].session.as_deref(), Some("sess-brief"));
+
+        // A cycle's first sketch takes no proposal, and no cycle is started.
+        let lone = record_sketch(&paths, &repo, "lone");
+        let err = place("briefs/first.md", Some(&lone), None, Some("Lone")).unwrap_err();
+        assert!(err.to_string().contains("the cycle's first"), "{err}");
+        assert_eq!(cycles(&paths, &repo).len(), 1);
+
+        // Nor does a brief that names no sketch.
+        let err = place("briefs/first.md", None, Some(&id), None).unwrap_err();
+        assert!(err.to_string().contains("names no sketch"), "{err}");
     }
 
     #[test]
@@ -3064,6 +4271,9 @@ mod tests {
             brief_id: None,
             added: String::new(),
             dropped: None,
+            follows: None,
+            proposal: None,
+            confirmed: None,
         });
         record.entries[0].from = vec!["A".into()];
         assert!(chain_breaks(&record).is_empty());
@@ -3150,7 +4360,7 @@ mod tests {
 
     fn of(entries: Vec<CycleEntry>) -> CycleRecord {
         CycleRecord {
-            version: RECORD_VERSION,
+            version: BASE_VERSION,
             extra: Extra::new(),
             id: "00000001".into(),
             name: "C".into(),
@@ -3311,6 +4521,9 @@ mod tests {
             brief_id: None,
             added: String::new(),
             dropped: dropped.then(|| T0.to_string()),
+            follows: None,
+            proposal: None,
+            confirmed: None,
         }
     }
 
@@ -3936,6 +5149,7 @@ mod tests {
             brief: "briefs/next.md",
             sketch: Some(&sketch),
             from_brief: Some("briefs/up.md"),
+            propose: None,
             cycle: None,
             name: None,
             waits: Vec::new(),
@@ -3979,6 +5193,7 @@ mod tests {
                 brief: "briefs/next.md",
                 sketch: None,
                 from_brief: Some("briefs/up.md"),
+                propose: None,
                 cycle: None,
                 name: Some("Nowhere"),
                 waits: Vec::new(),
@@ -4092,6 +5307,7 @@ mod tests {
                 brief: "briefs/next.md",
                 sketch: Some(&sketch),
                 from_brief: None,
+                propose: None,
                 cycle: None,
                 name: Some("Next"),
                 waits: vec![1],

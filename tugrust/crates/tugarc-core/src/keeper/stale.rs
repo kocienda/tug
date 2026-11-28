@@ -155,6 +155,8 @@ pub fn tend_stale(paths: &Paths, repo: &Path, cycle_id: &str) -> Result<bool, Ar
         let names: Vec<&str> = gained.iter().map(|(_, name)| name.as_str()).collect();
         record.acts.push(KeeperAct {
             extra: crate::record_version::Extra::new(),
+            id: Some(super::record::act_id()),
+            subject: Some(ActSubject::Cycle),
             at: now_iso8601(),
             kind: STALE.to_string(),
             what: format!(

@@ -793,6 +793,26 @@ pub enum CycleCommands {
         #[arg(long)]
         brief: Option<String>,
     },
+    /// Propose that a sketch is a want of its own, and print the proposal.
+    ///
+    /// A sketch added to a cycle that already has one follows an earlier
+    /// sketch. This states, with a reason in one sentence, that it should
+    /// stand as a want of its own instead. It changes nothing about what the
+    /// sketch follows: the user confirms or declines the proposal on the
+    /// cycle, and no verb does either.
+    ///
+    /// Refused with no reason or one longer than a sentence, for a cycle's
+    /// first sketch, for a sketch that is already a want of its own, and for
+    /// one with a proposal waiting or declined.
+    Propose {
+        /// The cycle's id.
+        id: String,
+        /// The sketch's letter.
+        letter: String,
+        /// Why it is a want of its own, in one sentence.
+        #[arg(long)]
+        reason: String,
+    },
     /// Tie entry `n` to the arc's current generation.
     ///
     /// Refused when the arc log has no such arc, or when the entry is already
@@ -957,13 +977,22 @@ pub enum CycleCommands {
     },
     /// List every cycle on this machine that breaks the chain: an entry
     /// with no brief or no sketch, a letter the cycle does not have, a sketch
-    /// gone from the store, or an arc carried by more than one entry. Beside
-    /// them, every live arc no entry carries, in each checkout that keeps
-    /// cycles: an arc the door opened and never attached.
+    /// gone from the store, an arc carried by more than one entry, or a
+    /// sketch after a cycle's first that follows no sketch and was never
+    /// confirmed as a want of its own. Beside them, every live arc no entry
+    /// carries, in each checkout that keeps cycles: an arc the door opened
+    /// and never attached.
     ///
-    /// Read-only, and needs no repository. Exits 0 when every record is
-    /// whole and every live arc is on a cycle, and 1 otherwise.
-    Check,
+    /// Read-only unless `--repair` is given, and needs no repository. Exits
+    /// 0 when every record is whole and every live arc is on a cycle, and 1
+    /// otherwise.
+    Check {
+        /// Make each sketch that stands alone unconfirmed a follower of the
+        /// most recent want before it, then check. The sketch keeps its
+        /// letter.
+        #[arg(long)]
+        repair: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1327,6 +1356,12 @@ pub enum BriefCommands {
         /// Free text, for a gate that is not an entry.
         #[arg(long)]
         note: Option<String>,
+        /// Propose that the sketch this brief came from is a want of its
+        /// own, not a follower of an earlier sketch: the reason, in one
+        /// sentence. The user confirms or declines it on the cycle. Refused
+        /// for a cycle's first sketch and for a sketch already proposed.
+        #[arg(long, value_name = "REASON")]
+        propose: Option<String>,
     },
     /// Print a brief's record — its path, title, the sketches it came from,
     /// and every commit that changed it — and where it sits on cycles.

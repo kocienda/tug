@@ -423,6 +423,39 @@ mod tests {
                 ),
                 "the keeper was asked to tend cycle 3f9a1c2e",
             ),
+            (
+                line(
+                    WorkKind::SketchProposed,
+                    WorkObject::Sketch {
+                        sketch: "0a1b2c3d".into(),
+                    },
+                    serde_json::json!({
+                        "cycle": "3f9a1c2e", "letter": "B", "follows": "A",
+                        "reason": "It stands apart.",
+                    }),
+                ),
+                "sketch B of cycle 3f9a1c2e proposed as a want of its own",
+            ),
+            (
+                line(
+                    WorkKind::SketchConfirmed,
+                    WorkObject::Sketch {
+                        sketch: "0a1b2c3d".into(),
+                    },
+                    serde_json::json!({ "cycle": "3f9a1c2e", "letter": "B", "follows": null }),
+                ),
+                "sketch B of cycle 3f9a1c2e confirmed as a want of its own",
+            ),
+            (
+                line(
+                    WorkKind::SketchDeclined,
+                    WorkObject::Sketch {
+                        sketch: "0a1b2c3d".into(),
+                    },
+                    serde_json::json!({ "cycle": "3f9a1c2e", "letter": "B", "follows": "A" }),
+                ),
+                "sketch B of cycle 3f9a1c2e keeps following A",
+            ),
         ];
         assert_eq!(cases.len(), WorkKind::ALL.len(), "every kind is covered");
         for (line, text) in &cases {
@@ -439,6 +472,16 @@ mod tests {
             );
         }
         assert_eq!(work_facts(&ledger).len(), cases.len());
+
+        // A lineage act is a fact and never a wake: the keeper's wakes stay
+        // the stated list, the committed brief, the ended arc and the ask.
+        for kind in [
+            WorkKind::SketchProposed,
+            WorkKind::SketchConfirmed,
+            WorkKind::SketchDeclined,
+        ] {
+            assert!(!wakes_keeper(kind), "{} wakes nobody", kind.as_str());
+        }
     }
 
     #[test]

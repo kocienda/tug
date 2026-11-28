@@ -126,10 +126,13 @@ Answer with one JSON object and nothing else: {\"changes\": [...]}, each change 
 - adopt: {\"change\": \"adopt\", \"cycle\": \"<8 hex id of the other cycle>\", \"evidence\": [{\"session\": \"<uuid>\"}]}. Right when an arc alone on a cycle of its own was work done in the middle of this run, changing what this run is building. It moves that arc onto this cycle, marked as on no list. Each such arc is listed under ELSEWHERE with the sessions that worked it, and one of those sessions is the evidence an adopt names; the run's own sessions need not mention the arc by name, since work that landed between this run's arcs and changed what they build is what this change is for.
 - match-entry: {\"change\": \"match-entry\", \"queued\": 7, \"carried\": 12, \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 15}]}. Right when an arc was opened under a name no list used, and it is the queued entry of the same brief. The opened arc takes the queued entry's place.
 - remove-queued: {\"change\": \"remove-queued\", \"n\": 9, \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 21}]}. Right when two sessions stated different lists for this cycle and a queued arc of one of them is no longer meant to run, by what the user said later.
+- propose: {\"change\": \"propose\", \"letter\": \"B\", \"reason\": \"<one sentence>\", \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 6}]}. Right when a sketch listed under SKETCHES as following another is, by turns you read in full with session.transcript in this run, a separate want and not more of the one it follows. It asks the user and moves nothing: the sketch keeps following until the user answers, and no change of yours confirms it. The reason is one sentence on one line of at most 240 characters, written for the user, and a longer one is refused. A sketch whose proposal is waiting or was declined takes no other, and a sketch that follows nothing needs none.
 - pin: {\"change\": \"pin\", \"pinned\": \"adopt\", \"key\": \"<the arc name or letter it is keyed on>\", \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 3}]}. Right only when a turn you were shown has the user saying a change the keeper made was wrong. It keeps that change from being made again. Pin the change by its name, or stale for the stale note, on the key it acts on: a sketch's letter for ground-sketch, the arc's name for adopt, match-entry and remove-queued. A request under ASKED with no session of its own is cited as the session and turn written beside it, and only a pin or an unpin may cite one.
 - unpin: {\"change\": \"unpin\", \"pinned\": \"adopt\", \"key\": \"<the key it was pinned on>\", \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 8}]}. Right only when a turn or a request you were shown has the user saying a pinned change may be made again. It takes back the pin listed under PINS.
 
 {\"changes\": []} is a real answer, and the right one when the records are already true. Make no change you are unsure of.
+
+A change may give a why, the reason for it in one sentence on one line of at most 240 characters. It is kept whole and shown to the user, and a change whose why is longer is refused, never cut.
 
 Every change names the session, and the turn, it rests on. A session or a turn that is not in the material below is discarded with its change, so cite only what you were shown.
 
@@ -276,6 +279,7 @@ mod tests {
   {"change": "adopt", "cycle": "3f9a1c2e", "evidence": [{"session": "u3"}]},
   {"change": "match-entry", "queued": 7, "carried": 12, "evidence": [{"session": "u1", "turn": 15}]},
   {"change": "remove-queued", "n": 9, "evidence": [{"session": "u1", "turn": 21}]},
+  {"change": "propose", "letter": "B", "reason": "It is a separate want.", "evidence": [{"session": "u1", "turn": 6}]},
   {"change": "pin", "pinned": "adopt", "key": "liven-cast-rig-fixes", "evidence": [{"session": "u1", "turn": 3}]},
   {"change": "unpin", "pinned": "adopt", "key": "liven-cast-rig-fixes", "evidence": [{"session": "cycle-keep", "turn": 1}]}
 ]}"##;

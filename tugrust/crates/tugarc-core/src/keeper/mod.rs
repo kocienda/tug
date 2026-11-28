@@ -327,7 +327,9 @@ mod tests {
         let act = out[0].outcome.clone().unwrap();
         assert_eq!(act.what, "Wrote sketch A from the turns that settled it");
         assert_eq!(act.evidence, evidence);
-        assert_eq!(act.why.as_deref().map(str::len), Some(WHY_LIMIT));
+        // The reason is trimmed and kept whole, never cut.
+        assert_eq!(act.why.as_deref().map(str::len), Some(200));
+        assert_eq!(act.subject, Some(ActSubject::Sketch { letter: "A".into() }));
 
         let r = record(&paths, &repo, &id);
         assert_eq!(r.acts, vec![act]);
@@ -638,6 +640,142 @@ mod tests {
         let r = record(&paths, &repo, &id);
         assert_eq!(r.pins.len(), 8);
         assert_eq!(r.acts.len(), 8);
+    }
+
+    /// An act says what it changed and has an id the record keeps. Its
+    /// reason is kept whole, and a reason past one sentence refuses its
+    /// change. An act logged before acts said either reads as it was.
+    #[test]
+    fn an_act_names_what_it_changed_and_its_id_and_keeps_its_reason_whole() {
+        let (_t, repo, paths, id) = project();
+        let list = fence(&[("q-x", "x", None), ("q-y", "y", None)]);
+        state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
+        second_list(&paths, &repo, &id);
+        let whole = "w".repeat(crate::cycle::REASON_LIMIT);
+        let take_off = |why: Option<String>| Change::RemoveQueued {
+            n: 2,
+            evidence: ev(S1, Some(3)),
+            why,
+        };
+        let out = apply_cycle(
+            &paths,
+            &repo,
+            &id,
+            vec![
+                Change::Pin {
+                    pinned: "ground-sketch".into(),
+                    key: "A".into(),
+                    evidence: ev(S1, Some(2)),
+                    why: Some(whole.clone()),
+                },
+                take_off(Some(format!("{whole}w"))),
+                take_off(Some("two\nlines".into())),
+                take_off(Some("   ".into())),
+            ],
+        );
+        let pin = out[0].outcome.clone().unwrap();
+        assert_eq!(pin.subject, Some(ActSubject::Sketch { letter: "A".into() }));
+        assert_eq!(pin.why, Some(whole));
+        assert!(out[1].outcome.clone().unwrap_err().contains("at most"));
+        assert!(out[2].outcome.clone().unwrap_err().contains("one line"));
+        let took = out[3].outcome.clone().unwrap();
+        assert_eq!(took.subject, Some(ActSubject::Entry { n: 2 }));
+        assert_eq!(took.why, None, "an empty reason is no reason");
+        assert!(pin.id.is_some() && took.id.is_some() && pin.id != took.id);
+        // A refused change left no act, and the record holds the ids as made.
+        assert_eq!(record(&paths, &repo, &id).acts, vec![pin, took]);
+
+        let old: KeeperAct = serde_json::from_value(serde_json::json!({
+            "at": "2026-11-01T00:00:00Z", "kind": "adopt", "what": "Put x where it landed",
+        }))
+        .unwrap();
+        assert_eq!((old.id.clone(), old.subject.clone()), (None, None));
+        let kept = serde_json::to_value(&old).unwrap();
+        assert!(kept.get("id").is_none() && kept.get("subject").is_none());
+    }
+
+    /// A pin and an arc taken off are each composed on what they concern,
+    /// with the turn they rest on, the words said there when the reader
+    /// gives them, and a sentence saying what will not be done again.
+    #[test]
+    fn the_users_corrections_are_composed_on_what_they_concern() {
+        let (_t, repo, paths, id) = project();
+        let list = fence(&[("q-x", "x", None), ("q-y", "y", None)]);
+        state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
+        second_list(&paths, &repo, &id);
+        let words = |session: &str, turn: u32| Some(format!("{session} said {turn}"));
+        let out = apply(
+            &paths,
+            &repo,
+            &Subject::Cycle(id.clone()),
+            vec![
+                Change::Pin {
+                    pinned: "ground-sketch".into(),
+                    key: "A".into(),
+                    evidence: ev(S1, Some(2)),
+                    why: None,
+                },
+                Change::Pin {
+                    pinned: "remove-queued".into(),
+                    key: "q-x".into(),
+                    evidence: vec![Evidence {
+                        session: KEEP_EVIDENCE.into(),
+                        turn: Some(1),
+                    }],
+                    why: None,
+                },
+                Change::RemoveQueued {
+                    n: 2,
+                    evidence: ev(S1, Some(3)),
+                    why: None,
+                },
+            ],
+            &words,
+        );
+        assert!(out.iter().all(|a| a.outcome.is_ok()));
+        assert_eq!(
+            out[1].outcome.clone().unwrap().subject,
+            Some(ActSubject::Entry { n: 1 })
+        );
+
+        let r = record(&paths, &repo, &id);
+        let all = corrections(&r);
+        assert_eq!(all.len(), 3);
+        assert_eq!(all[0].kind, CORRECTION_PIN);
+        assert_eq!(all[0].subject, ActSubject::Sketch { letter: "A".into() });
+        assert_eq!(
+            all[0].holds,
+            "The keeper will not write sketch A from its turns again"
+        );
+        assert_eq!(
+            (all[0].session.as_deref(), all[0].turn),
+            (Some(S1), Some(2))
+        );
+        assert_eq!(all[0].words, Some(format!("{S1} said 2")));
+        assert!(all[0].at.is_some());
+
+        // A pin made on a note with no session names none and keeps no words.
+        assert_eq!(all[1].subject, ActSubject::Entry { n: 1 });
+        assert_eq!(
+            all[1].holds,
+            "The keeper will not take arc q-x off the queue again"
+        );
+        assert_eq!(
+            (&all[1].session, all[1].turn, &all[1].words),
+            (&None, None, &None)
+        );
+
+        // The entry taken off is gone, so the mark is on the cycle's list.
+        assert_eq!(all[2].kind, CORRECTION_TAKEN_OFF);
+        assert_eq!(all[2].subject, ActSubject::Cycle);
+        assert_eq!(
+            all[2].holds,
+            "Arc q-y stays off the queue when its list is stated again"
+        );
+        assert_eq!(all[2].session.as_deref(), Some(S1));
+        assert_eq!(all[2].words, None);
+
+        assert_eq!(crate::cycle::view_cycle(&paths, &r).corrections, all);
     }
 
     /// Make entry 1 of cycle `id` S2's, so two lists contend and a queued arc
@@ -1230,6 +1368,40 @@ mod tests {
         keys(paths, repo, &Subject::Cycle(id.into()))
     }
 
+    /// Give cycle `id` a second sketch, B, which follows A. Returns its id.
+    fn follower(paths: &Paths, repo: &Path, id: &str) -> String {
+        let sketch = record_free_sketch(
+            paths,
+            repo,
+            "# Sketch\n\nA later round.\n\nSource: session s, turns 1–1\n",
+            None,
+            &By::none(),
+            Written::AtTheTime,
+        )
+        .unwrap()
+        .id;
+        assert_eq!(add_sketch(paths, repo, id, &sketch, None).unwrap(), "B");
+        sketch
+    }
+
+    fn propose(letter: &str, reason: &str) -> Change {
+        Change::Propose {
+            letter: letter.into(),
+            reason: reason.into(),
+            evidence: ev(S1, Some(3)),
+            why: None,
+        }
+    }
+
+    /// The work-log lines saying a sketch was proposed as a want of its own.
+    fn proposed_lines(paths: &Paths, repo: &Path) -> Vec<crate::work_log::WorkLine> {
+        let path = crate::work_log::work_log_path(paths, repo);
+        crate::work_log::read_lines(&fs::read_to_string(path).unwrap_or_default())
+            .into_iter()
+            .filter(|l| l.kind == crate::work_log::WorkKind::SketchProposed)
+            .collect()
+    }
+
     fn pin_of(change: &str, key: &str) -> Change {
         Change::Pin {
             pinned: change.into(),
@@ -1246,6 +1418,99 @@ mod tests {
         let mut record = load(paths, repo, id).unwrap();
         change(&mut record);
         save(&mut record).unwrap();
+    }
+
+    #[test]
+    fn a_following_sketch_is_a_concern_until_proposed_and_is_never_offered_after_a_decline() {
+        let (_t, repo, paths, id) = project();
+        let b = follower(&paths, &repo, &id);
+        let key = format!("following-sketch:{b}");
+        assert!(cycle_keys(&paths, &repo, &id).contains(&key));
+
+        let out = apply_cycle(
+            &paths,
+            &repo,
+            &id,
+            vec![propose(" b ", "It is a separate want.")],
+        );
+        let act = out[0].outcome.as_ref().unwrap();
+        assert_eq!(act.kind, "propose");
+        assert_eq!(act.what, "Proposed sketch B as a want of its own");
+        assert_eq!(act.why.as_deref(), Some("It is a separate want."));
+        assert_eq!(act.evidence, ev(S1, Some(3)));
+        let after = record(&paths, &repo, &id);
+        let sketch = &after.sketches[1];
+        assert_eq!(
+            sketch.follows.as_deref(),
+            Some("A"),
+            "a proposal moves nothing"
+        );
+        assert_eq!(sketch.confirmed, None, "the keeper cannot confirm");
+        let proposal = sketch.proposal.as_ref().unwrap();
+        assert_eq!(proposal.reason, "It is a separate want.");
+        assert_eq!(proposal.by.as_deref(), Some("keeper"));
+        let lines = proposed_lines(&paths, &repo);
+        assert_eq!(lines.len(), 1, "one line for the one proposal");
+        assert_eq!(lines[0].session, None);
+        assert_eq!(lines[0].detail["letter"], "B");
+
+        // A proposal waiting on the user settles the concern, and a second
+        // one is refused whatever its reason.
+        assert!(!cycle_keys(&paths, &repo, &id).contains(&key));
+        for reason in ["It is a separate want.", "Another reason."] {
+            let out = apply_cycle(&paths, &repo, &id, vec![propose("B", reason)]);
+            let why = out[0].outcome.as_ref().unwrap_err();
+            assert!(why.contains("waiting on the user"), "{why}");
+        }
+
+        // Declined, it is never offered to the model or taken from it again.
+        crate::cycle::decline_want(&paths, &repo, &id, "B").unwrap();
+        assert!(!cycle_keys(&paths, &repo, &id).contains(&key));
+        let out = apply_cycle(&paths, &repo, &id, vec![propose("B", "A new reason.")]);
+        let why = out[0].outcome.as_ref().unwrap_err();
+        assert!(why.contains("the user declined"), "{why}");
+        assert_eq!(proposed_lines(&paths, &repo).len(), 1);
+    }
+
+    #[test]
+    fn a_proposal_the_writer_refuses_writes_nothing_and_leaves_its_concern_open() {
+        let (_t, repo, paths, id) = project();
+        let b = follower(&paths, &repo, &id);
+        let before = bytes(&paths, &repo, &id);
+        let long = "x".repeat(crate::cycle::REASON_LIMIT + 1);
+        let cases = [
+            ("A", "It is a separate want.", "the cycle's first"),
+            ("Z", "It is a separate want.", "has no sketch Z"),
+            ("B", "  ", "reason"),
+            ("B", "Two\nlines.", "reason"),
+            ("B", long.as_str(), "at most 240"),
+        ];
+        let changes: Vec<Change> = cases.iter().map(|(l, r, _)| propose(l, r)).collect();
+        let out = apply_cycle(&paths, &repo, &id, changes);
+        for (applied, (letter, _, expect)) in out.iter().zip(cases) {
+            let why = applied.outcome.as_ref().unwrap_err();
+            assert!(why.contains(expect), "{letter}: {why}");
+        }
+        assert_eq!(bytes(&paths, &repo, &id), before);
+        assert!(proposed_lines(&paths, &repo).is_empty());
+
+        // A refusal is the record's word, so the next wake asks again.
+        let shown: Vec<Concern> = concerns(&paths, &repo, &Subject::Cycle(id.clone()), &same)
+            .into_iter()
+            .filter(|c| c.kind == "following-sketch")
+            .collect();
+        assert_eq!(shown[0].key, format!("following-sketch:{b}"));
+        let refused = [(propose("B", "  "), false)];
+        assert!(answered_keys(&shown, &refused).is_empty());
+        let applied = [(propose("b", "It is a separate want."), true)];
+        assert_eq!(answered_keys(&shown, &applied), [shown[0].key.clone()]);
+
+        // No change of the keeper's confirms or declines.
+        for kind in ["confirm", "decline", "keep-following"] {
+            let envelope = format!(r#"{{"change": "{kind}", "letter": "B"}}"#);
+            assert!(serde_json::from_str::<Change>(&envelope).is_err());
+        }
+        assert!(!CHANGE_KINDS.iter().any(|k| k.contains("confirm")));
     }
 
     #[test]

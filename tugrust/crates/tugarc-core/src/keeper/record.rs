@@ -9,7 +9,7 @@ use tugcore::instance::Paths;
 use tugtool_core::paths::project_state_dir_at;
 use tugtool_core::session::now_iso8601;
 
-use crate::cycle::{hold_cycle, load};
+use crate::cycle::{CycleRecord, hold_cycle, load};
 use crate::error::ArcError;
 use crate::record_lock::{Held, LockMode, hold};
 use crate::record_store::write_atomically;
@@ -24,16 +24,58 @@ pub struct Evidence {
     pub turn: Option<u32>,
 }
 
+/// What a keeper act or one of the user's corrections concerns: a sketch,
+/// by its letter; an entry, by its number; or the cycle itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "on", rename_all = "kebab-case")]
+pub enum ActSubject {
+    Sketch { letter: String },
+    Entry { n: u32 },
+    Cycle,
+}
+
+/// What `key`, the key of a pin, names on `record`: the sketch of that
+/// letter, the entry of that arc, or else the cycle.
+pub fn subject_of_key(record: &CycleRecord, key: &str) -> ActSubject {
+    if let Some(s) = record.sketches.iter().find(|s| s.letter == key) {
+        return ActSubject::Sketch {
+            letter: s.letter.clone(),
+        };
+    }
+    record
+        .entries
+        .iter()
+        .find(|e| {
+            super::arc_name_of(e).as_deref() == Some(key) || e.listed_as.as_deref() == Some(key)
+        })
+        .map_or(ActSubject::Cycle, |e| ActSubject::Entry { n: e.n })
+}
+
+/// An id for an act, which it keeps for as long as the record holds it.
+pub(super) fn act_id() -> String {
+    format!("{:016x}", rand::random::<u64>())
+}
+
 /// One change the keeper made to a cycle, as the cycle's log shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeeperAct {
+    /// The act's id, set by the writer and never changed. Absent on an act
+    /// logged before acts had one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub at: String,
     /// The change's kind: one of the change names, or `stale`.
     pub kind: String,
+    /// What the act changed, set by the writer from the change it applied,
+    /// never from the model's text. Absent on an act logged before acts
+    /// said so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<ActSubject>,
     /// The sentence the log shows, composed by the keeper's Rust, never by
     /// the model.
     pub what: String,
-    /// The model's reason, at most 120 characters, when it gave one.
+    /// The model's reason when it gave one: one whole sentence, which the
+    /// writer refuses when it is too long and never cuts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -132,6 +174,9 @@ pub struct KeeperPin {
     pub change: String,
     pub key: String,
     pub evidence: Evidence,
+    /// What the user said in the turn the pin rests on, when it may be kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
     /// Fields this binary does not know, kept across a save.
     #[serde(flatten)]
     pub extra: Extra,
@@ -150,6 +195,94 @@ pub struct TakenOff {
     /// Fields this binary does not know, kept across a save.
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// The kind of a correction that is a pin.
+pub const CORRECTION_PIN: &str = "pin";
+
+/// The kind of a correction that is an arc taken off the queue.
+pub const CORRECTION_TAKEN_OFF: &str = "taken-off";
+
+/// Something the user told the keeper, or the queue, not to do again, as a
+/// surface shows it on what it concerns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Correction {
+    /// [`CORRECTION_PIN`] or [`CORRECTION_TAKEN_OFF`].
+    pub kind: String,
+    pub subject: ActSubject,
+    /// What will no longer be done, as one sentence.
+    pub holds: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    /// The session, and the turn of it, the correction rests on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn: Option<u32>,
+    /// What the user said there, when it may be kept.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+}
+
+/// The corrections `record` holds: its pins, then its arcs taken off, each
+/// in the order it was made.
+pub fn corrections(record: &CycleRecord) -> Vec<Correction> {
+    let pins = record.pins.iter().map(|pin| {
+        let key = &pin.key;
+        let holds = match pin.change.as_str() {
+            "ground-sketch" => {
+                format!("The keeper will not write sketch {key} from its turns again")
+            }
+            "adopt" => format!("The keeper will not move arc {key} onto this cycle again"),
+            "match-entry" => {
+                format!("The keeper will not match arc {key} to a queued arc again")
+            }
+            "remove-queued" => {
+                format!("The keeper will not take arc {key} off the queue again")
+            }
+            super::STALE => {
+                format!("The keeper will not call the briefs ahead stale because arc {key} landed")
+            }
+            other => format!("The keeper will not make the change {other} on {key} again"),
+        };
+        // A pin made on an `ASKED` note with no session of its own rests on
+        // no session a surface can name.
+        let named = pin.evidence.session != super::KEEP_EVIDENCE;
+        Correction {
+            kind: CORRECTION_PIN.to_string(),
+            subject: subject_of_key(record, key),
+            holds,
+            at: Some(pin.at.clone()),
+            session: named.then(|| pin.evidence.session.clone()),
+            turn: pin.evidence.turn.filter(|_| named),
+            words: pin.words.clone(),
+        }
+    });
+    let taken = record.taken_off.iter().map(|mark| {
+        // The entry the mark was made for, when the record still holds it.
+        let entry = record.entries.iter().find(|e| {
+            e.arc_name.as_deref() == Some(mark.arc_name.as_str())
+                && mark.brief_id.as_ref().is_none_or(|id| *id == e.brief_id)
+                && e.stated_by
+                    .as_ref()
+                    .is_some_and(|by| by.session == mark.session)
+        });
+        Correction {
+            kind: CORRECTION_TAKEN_OFF.to_string(),
+            subject: entry.map_or(ActSubject::Cycle, |e| ActSubject::Entry { n: e.n }),
+            holds: format!(
+                "Arc {} stays off the queue when its list is stated again",
+                mark.arc_name
+            ),
+            at: entry.and_then(|e| e.dropped.clone()),
+            session: Some(mark.session.clone()),
+            turn: entry
+                .and_then(|e| e.stated_by.as_ref())
+                .and_then(|by| by.turn),
+            words: None,
+        }
+    });
+    pins.chain(taken).collect()
 }
 
 /// What one keeper run tends: a cycle, or a stated list held with no cycle.

@@ -18,7 +18,7 @@ use crate::statement::read_statement;
 /// model turn.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Concern {
-    /// One of `ungrounded-sketch`, `held-list`, `two-lists`, `name-mismatch`
+    /// One of `ungrounded-sketch`, `following-sketch`, `held-list`, `two-lists`, `name-mismatch`
     /// or `unlisted-elsewhere`.
     pub kind: &'static str,
     pub key: String,
@@ -39,6 +39,7 @@ fn answering_kind(kind: &str) -> Option<&'static str> {
         "two-lists" => "remove-queued",
         "name-mismatch" => "match-entry",
         "unlisted-elsewhere" => "adopt",
+        "following-sketch" => "propose",
         _ => return None,
     })
 }
@@ -49,6 +50,7 @@ fn change_about(change: &Change) -> Option<String> {
         Change::GroundSketch { letter, .. } => Some(letter.clone()),
         Change::MatchEntry { carried, .. } => Some(carried.to_string()),
         Change::Adopt { cycle, .. } => Some(cycle.clone()),
+        Change::Propose { letter, .. } => Some(lettered(letter)),
         _ => None,
     }
 }
@@ -82,7 +84,8 @@ pub fn answered_keys(shown: &[Concern], answer: &[(Change, bool)]) -> Vec<String
 /// change is pinned on its key is left out. `canon` maps a session id to one
 /// id for its whole line, so two segments of one session are one list.
 ///
-/// A cycle's concerns are a sketch written only from a brief, unopened
+/// A cycle's concerns are a sketch written only from a brief, a sketch that
+/// follows another and has never been proposed as a want of its own, unopened
 /// listed entries stated by two or more sessions, an arc opened under a name
 /// no list used on a brief a queued entry holds, and a cycle of one elsewhere
 /// whose arc started after this run's first listed entry. A held list's
@@ -103,6 +106,7 @@ pub fn concerns(
             let log = arc_log_text(paths, repo);
             let mut out = Vec::new();
             out.extend(ungrounded_sketches(paths, repo, record));
+            out.extend(following_sketches(record));
             out.extend(two_lists(&log, record, canon));
             out.extend(name_mismatches(&log, record));
             out.extend(unlisted_elsewhere(&log, record, &all));
@@ -147,6 +151,28 @@ fn ungrounded_sketches(paths: &Paths, repo: &Path, record: &CycleRecord) -> Vec<
             key: format!("ungrounded-sketch:{}", s.id),
             detail: format!(
                 "sketch {} was written from a brief and names no turn",
+                s.letter
+            ),
+            about: Some(s.letter.clone()),
+        })
+        .collect()
+}
+
+/// A sketch that follows another and that nobody has proposed as a want of
+/// its own. The record is the whole test: a proposal waiting on the user
+/// answers it, a declined one is never offered to the model again, and a
+/// confirmed sketch follows nothing.
+fn following_sketches(record: &CycleRecord) -> Vec<Concern> {
+    record
+        .sketches
+        .iter()
+        .filter(|s| s.dropped.is_none() && s.proposal.is_none())
+        .filter_map(|s| s.follows.as_ref().map(|follows| (s, follows)))
+        .map(|(s, follows)| Concern {
+            kind: "following-sketch",
+            key: format!("following-sketch:{}", s.id),
+            detail: format!(
+                "sketch {} follows sketch {follows}; it may be a want of its own",
                 s.letter
             ),
             about: Some(s.letter.clone()),

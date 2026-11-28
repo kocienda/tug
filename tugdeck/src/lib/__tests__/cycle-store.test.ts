@@ -75,7 +75,8 @@ describe("buildCycleIndex", () => {
       projects: [DATA.projects[0]!, { ...DATA.projects[1]!, cycles: [second] }],
     };
     const index = buildCycleIndex(snapshot, noLines);
-    expect(index.all.map((c) => c.id)).toEqual(["3f9a1c2e", "0000beef"]);
+    // The fixture's own two cycles, then the second project's.
+    expect(index.all.map((c) => c.id)).toEqual(["3f9a1c2e", "7d2e4b6a", "0000beef"]);
     expect(index.byId.get("0000beef")).toBe(second);
   });
 

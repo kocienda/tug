@@ -7,6 +7,11 @@
 //! was written in, and keeps whatever it does not recognise.
 //!
 //! - A record with no version field is version 1, the shape before the field.
+//! - Version 2 is a cycle one of whose sketches holds a lineage field: the
+//!   letter it follows, a proposal, or a confirmation. A record takes a
+//!   newer version only when it first holds what that version added, so a
+//!   cycle with one sketch, a brief and a sketch are all still written as
+//!   version 1, and a binary of either age may save them.
 //! - A binary may read a record newer than it knows, and refuses to save one,
 //!   naming itself as the binary that is too old.
 //! - A field the binary does not know is read into the record's `extra` map
@@ -16,7 +21,11 @@
 use crate::error::ArcError;
 
 /// The newest record version this binary writes.
-pub const RECORD_VERSION: u32 = 1;
+pub const RECORD_VERSION: u32 = 2;
+
+/// The version a new record is written at: it holds nothing a later version
+/// added.
+pub const BASE_VERSION: u32 = 1;
 
 /// The fields of a record this binary does not know, kept as they were read.
 pub type Extra = serde_json::Map<String, serde_json::Value>;
@@ -48,10 +57,12 @@ mod tests {
 
     #[test]
     fn a_known_version_saves_and_a_newer_one_is_refused() {
-        assert!(refuse_newer("cycle", "0000000a", 1).is_ok());
+        assert!(refuse_newer("cycle", "0000000a", BASE_VERSION).is_ok());
+        assert!(refuse_newer("cycle", "0000000a", RECORD_VERSION).is_ok());
         let err = refuse_newer("cycle", "0000000a", RECORD_VERSION + 1).unwrap_err();
         let text = err.to_string();
-        assert!(text.contains("record version 2"), "{text}");
+        let newer = format!("record version {}", RECORD_VERSION + 1);
+        assert!(text.contains(&newer), "{text}");
         assert!(text.contains("too old"), "{text}");
     }
 }

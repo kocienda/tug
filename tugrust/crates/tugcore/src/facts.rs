@@ -45,12 +45,18 @@ pub enum FactKind {
     ArcsStated,
     /// Somebody asked the cycle keeper to tend a cycle.
     CycleKeep,
+    /// A model proposed that a sketch is a want of its own.
+    SketchProposed,
+    /// The user confirmed a proposed sketch as a want of its own.
+    SketchConfirmed,
+    /// The user declined a proposal, and the sketch keeps following.
+    SketchDeclined,
 }
 
 impl FactKind {
     /// Every kind, in the order a reader sees them listed. This is the whole
     /// vocabulary and nothing is held back.
-    pub const ALL: [FactKind; 22] = [
+    pub const ALL: [FactKind; 25] = [
         FactKind::Prompt,
         FactKind::Shell,
         FactKind::TestRun,
@@ -73,6 +79,9 @@ impl FactKind {
         FactKind::EntryDropped,
         FactKind::ArcsStated,
         FactKind::CycleKeep,
+        FactKind::SketchProposed,
+        FactKind::SketchConfirmed,
+        FactKind::SketchDeclined,
     ];
 
     /// The exact inverse of [`FactKind::as_str`] — what turns a stored `kind`
@@ -107,6 +116,9 @@ impl FactKind {
             FactKind::EntryDropped => "entry.dropped",
             FactKind::ArcsStated => "arcs.stated",
             FactKind::CycleKeep => "cycle.keep",
+            FactKind::SketchProposed => "sketch.proposed",
+            FactKind::SketchConfirmed => "sketch.confirmed",
+            FactKind::SketchDeclined => "sketch.declined",
         }
     }
 }

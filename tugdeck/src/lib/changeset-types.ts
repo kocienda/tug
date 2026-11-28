@@ -1318,6 +1318,38 @@ export interface CycleSketchWire {
   written?: "at-the-time" | "afterwards";
   /** The turns the sketch came from. */
   sources?: CycleSourceWire[];
+  /** The letter of the earlier sketch this one follows. Absent, it is a want of its own. */
+  follows?: string;
+  /** A proposal that the sketch is a want of its own, while it waits on the user. */
+  proposal?: CycleProposalWire;
+  /** The user's confirmation that the sketch is a want of its own. */
+  confirmed?: CycleConfirmationWire;
+  /** The sketch's text as it stood before its newest version, newest first. */
+  versions?: CycleSketchVersionWire[];
+}
+
+/** A proposal that a sketch is a want of its own, waiting on the user. */
+export interface CycleProposalWire {
+  /** Why, in one sentence. */
+  reason: string;
+  /** Who proposed it, as the record holds it: a session's id, or `keeper`. */
+  by?: string;
+  at: string;
+}
+
+/** The user's confirmation that a sketch is a want of its own. */
+export interface CycleConfirmationWire {
+  /** The reason of the proposal that was confirmed. */
+  reason: string;
+  at: string;
+}
+
+/** One earlier version of a sketch, whole. */
+export interface CycleSketchVersionWire {
+  n: number;
+  at: string;
+  /** The version's whole body, heading and `Source:` line taken off. */
+  text: string;
 }
 
 /** One turn of a session a sketch came from. The session id travels bare. */
@@ -1335,18 +1367,49 @@ export interface CycleEvidenceWire {
 }
 
 /**
+ * What a keeper act or one of the user's corrections concerns: a sketch, by
+ * its letter; an entry, by its number; or the cycle itself.
+ */
+export type CycleSubjectWire =
+  | { on: "sketch"; letter: string }
+  | { on: "entry"; n: number }
+  | { on: "cycle" };
+
+/**
  * One change the keeper made to a cycle, as its log shows it: what was done
  * and why, and nothing of what it cost.
  */
 export interface CycleActWire {
+  /** The act's id, which never changes. Absent on an act logged before acts had one. */
+  id?: string;
   at: string;
   /** One of the keeper's change names, or `stale`. */
   kind: string;
+  /** What the act changed. Absent on an act logged before acts said so. */
+  subject?: CycleSubjectWire;
   /** The sentence the log shows. */
   what: string;
-  /** The keeper's reason, when it gave one. */
+  /** The keeper's reason, one whole sentence, when it gave one. */
   why?: string;
   evidence?: CycleEvidenceWire[];
+}
+
+/**
+ * Something the user told the keeper, or the queue, not to do again, on what
+ * it concerns.
+ */
+export interface CycleCorrectionWire {
+  /** `pin` for a change the keeper may not make again, `taken-off` for an arc its list may not bring back. */
+  kind: string;
+  subject: CycleSubjectWire;
+  /** What will no longer be done, as one sentence composed on the server. */
+  holds: string;
+  at?: string;
+  /** The session, and the turn of it, the correction rests on. */
+  session?: string;
+  turn?: number;
+  /** What the user said in that turn, when it may be kept. */
+  words?: string;
 }
 
 /** Unlisted work that landed since some brief ahead last changed. */
@@ -1406,6 +1469,8 @@ export interface CycleWire {
   acts?: CycleActWire[];
   /** The keeper's note that work landed ahead of a brief. */
   stale?: CycleStaleWire;
+  /** Each pin, then each arc taken off: what the user said not to do again. */
+  corrections?: CycleCorrectionWire[];
   /** The keeper's most recent run on the cycle. Carried, not drawn. */
   last_run?: CycleRunWire;
 }
@@ -1484,16 +1549,38 @@ function isCycleEvidenceWire(value: unknown): value is CycleEvidenceWire {
   );
 }
 
+function isCycleSubjectWire(value: unknown): value is CycleSubjectWire {
+  if (!isRecord(value)) return false;
+  if (value.on === "sketch") return typeof value.letter === "string";
+  if (value.on === "entry") return typeof value.n === "number";
+  return value.on === "cycle";
+}
+
 function isCycleActWire(value: unknown): value is CycleActWire {
   return (
     isRecord(value) &&
+    isOptionalString(value.id) &&
     typeof value.at === "string" &&
     typeof value.kind === "string" &&
+    (value.subject === undefined || isCycleSubjectWire(value.subject)) &&
     typeof value.what === "string" &&
     isOptionalString(value.why) &&
     (value.evidence === undefined ||
       (Array.isArray(value.evidence) &&
         value.evidence.every(isCycleEvidenceWire)))
+  );
+}
+
+function isCycleCorrectionWire(value: unknown): value is CycleCorrectionWire {
+  return (
+    isRecord(value) &&
+    typeof value.kind === "string" &&
+    isCycleSubjectWire(value.subject) &&
+    typeof value.holds === "string" &&
+    isOptionalString(value.at) &&
+    isOptionalString(value.session) &&
+    (value.turn === undefined || typeof value.turn === "number") &&
+    isOptionalString(value.words)
   );
 }
 
@@ -1531,6 +1618,28 @@ function isCycleRunWire(value: unknown): value is CycleRunWire {
   );
 }
 
+function isCycleProposalWire(value: unknown): value is CycleProposalWire {
+  return (
+    isRecord(value) &&
+    typeof value.reason === "string" &&
+    isOptionalString(value.by) &&
+    typeof value.at === "string"
+  );
+}
+
+function isCycleConfirmationWire(value: unknown): value is CycleConfirmationWire {
+  return isRecord(value) && typeof value.reason === "string" && typeof value.at === "string";
+}
+
+function isCycleSketchVersionWire(value: unknown): value is CycleSketchVersionWire {
+  return (
+    isRecord(value) &&
+    typeof value.n === "number" &&
+    typeof value.at === "string" &&
+    typeof value.text === "string"
+  );
+}
+
 export function isCycleSketchWire(value: unknown): value is CycleSketchWire {
   return (
     isRecord(value) &&
@@ -1544,7 +1653,12 @@ export function isCycleSketchWire(value: unknown): value is CycleSketchWire {
       value.written === "at-the-time" ||
       value.written === "afterwards") &&
     (value.sources === undefined ||
-      (Array.isArray(value.sources) && value.sources.every(isCycleSourceWire)))
+      (Array.isArray(value.sources) && value.sources.every(isCycleSourceWire))) &&
+    isOptionalString(value.follows) &&
+    (value.proposal === undefined || isCycleProposalWire(value.proposal)) &&
+    (value.confirmed === undefined || isCycleConfirmationWire(value.confirmed)) &&
+    (value.versions === undefined ||
+      (Array.isArray(value.versions) && value.versions.every(isCycleSketchVersionWire)))
   );
 }
 
@@ -1568,6 +1682,9 @@ export function isCycleWire(value: unknown): value is CycleWire {
     (value.acts === undefined ||
       (Array.isArray(value.acts) && value.acts.every(isCycleActWire))) &&
     (value.stale === undefined || isCycleStaleWire(value.stale)) &&
+    (value.corrections === undefined ||
+      (Array.isArray(value.corrections) &&
+        value.corrections.every(isCycleCorrectionWire))) &&
     (value.last_run === undefined || isCycleRunWire(value.last_run))
   );
 }
