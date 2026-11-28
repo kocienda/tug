@@ -223,7 +223,7 @@
   align-self: flex-start;
 }
 
-/* The number follows its label on the label's own baseline. */
+/* The number follows its label, the label centred on it. */
 .sp-cyc-number {
   flex: none;
   font-size: var(--tug-font-size-lg);
@@ -246,7 +246,7 @@
 
 .sp-cyc-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
   max-inline-size: 100%;
@@ -325,7 +325,7 @@
 
 .sp-cyc-footer-line {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
 }

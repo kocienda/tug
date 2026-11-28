@@ -55,7 +55,13 @@
   overflow: auto;
 }
 
-/* An entry's number, after its `Arc` label and on the label's baseline. */
+/* A row's small-cap label is centred on what it labels; the words after it
+   keep their shared baseline. */
+.sp-prog .session-cycle-shade-title > .session-cycle-shade-eyebrow {
+  align-self: center;
+}
+
+/* An entry's number, after its `Arc` label. */
 .sp-prog-n {
   flex: none;
   font-size: var(--tug-font-size-lg);
