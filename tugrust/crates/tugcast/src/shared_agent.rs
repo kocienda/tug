@@ -80,6 +80,12 @@ fn idle_reap(class: JobClass) -> Duration {
 /// for, so the lane never became warm and every classify was a cold classify.
 const COLD_START_BUDGET: Duration = Duration::from_secs(4);
 
+/// Whether a caller of `job` waits for a freshly spawned worker rather than
+/// degrading at once: true when its ceiling is at least [`COLD_START_BUDGET`].
+pub(crate) fn waits_for_cold(job: &JobSpec) -> bool {
+    job.timeout >= COLD_START_BUDGET
+}
+
 /// Ceiling on a warmup turn — the throwaway first turn that makes a freshly
 /// spawned worker warm. Nobody is waiting on it, so it is generous; it exists
 /// only so a worker that never answers is retired rather than held forever.
@@ -389,7 +395,7 @@ impl SharedAgentPool {
         // is warm for the next question.
         let worker = match acquired {
             Acquired::Warm(worker) => worker,
-            Acquired::Cold { worker, fresh } if spec.timeout < COLD_START_BUDGET => {
+            Acquired::Cold { worker, fresh } if !waits_for_cold(spec) => {
                 if fresh {
                     self.warm(worker, turn);
                 }

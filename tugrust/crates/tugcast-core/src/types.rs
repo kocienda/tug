@@ -1355,6 +1355,52 @@ pub struct CycleWire {
     /// How many listed entries there are that were not dropped.
     #[serde(default)]
     pub run_total: u32,
+    /// The keeper's log, newest first, at most fifty acts. It carries what
+    /// was done and why, and nothing about what the doing cost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<CycleActWire>,
+    /// The keeper's note that unlisted work landed since a brief still ahead
+    /// last changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale: Option<CycleStaleWire>,
+}
+
+/// One change the keeper made to a cycle, as its log shows it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleActWire {
+    pub at: String,
+    /// The change's kind: one of the keeper's change names, or `stale`.
+    pub kind: String,
+    /// The sentence the log shows.
+    pub what: String,
+    /// The keeper's reason, when it gave one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// The sessions, and turns of them, the change rests on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<CycleEvidenceWire>,
+}
+
+/// A session, and the turn of it, an act rests on. The session id travels
+/// bare; the deck's session identity stores resolve it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleEvidenceWire {
+    pub session: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<u32>,
+}
+
+/// Unlisted work that landed since some brief ahead last changed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleStaleWire {
+    pub at: String,
+    /// The numbers of the unlisted entries that landed.
+    #[serde(default)]
+    pub landed: Vec<u32>,
+    /// The briefs ahead that are older than one of those landings, as paths
+    /// relative to the project root.
+    #[serde(default)]
+    pub briefs: Vec<String>,
 }
 
 /// One entry of a cycle: a brief, the arc it is tied to, and its state.
@@ -1424,6 +1470,12 @@ pub struct CycleEntryWire {
     /// or when the ledger has not named the line yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bound_callsign: Option<String>,
+    /// The name the arc was listed under, when it opened under another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listed_as: Option<String>,
+    /// The cycle the entry was adopted from, by id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adopted_from: Option<String>,
 }
 
 /// An entry written before the mark existed was planned work.
@@ -1482,6 +1534,24 @@ pub struct CycleSketchWire {
     /// led to further briefs and has no arc of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_id: Option<String>,
+    /// `at-the-time` or `afterwards`: whether the sketch was written while
+    /// its conversation went on or filled in from what was left of it.
+    /// Absent when no sketch record answers for the id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written: Option<String>,
+    /// The turns the sketch came from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<CycleSourceWire>,
+}
+
+/// One turn of a session a sketch came from, with the words the user said
+/// in it when they may be kept.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleSourceWire {
+    pub session: String,
+    pub turn: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
 }
 
 /// One project's slice of the account-global aggregate changeset snapshot.

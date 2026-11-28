@@ -391,7 +391,7 @@ An empty refs list is fine. Answer only from the material below.";
 /// The model never gets shell or file access: it names verbs and tugcast runs
 /// them read-only. That keeps the job table the whole audit surface and makes
 /// read-only-ness structural rather than promised.
-const OPERATOR_RETRIEVE_INSTRUCTIONS: &str = "\
+pub(crate) const OPERATOR_RETRIEVE_INSTRUCTIONS: &str = "\
 You are the Operator for the Overview. Someone has asked a question, and your job right now is ONLY to decide what to look up.
 
 The Overview answers two kinds of question. Most are about the WORK — what happened in the person's coding sessions, their commits, their files. Some are about TUG ITSELF — how the app works, what a word it uses means, which chord does what, where a control lives. A question about Tug is answered from Tug's own help documents through the help verbs, NEVER from what you believe about the app: you have no knowledge of Tug beyond those documents, and an answer from memory is a guess dressed as a fact. A question can be both (\"why did my arc stop as card closed?\"), and then ask for both kinds of verb in the same round.

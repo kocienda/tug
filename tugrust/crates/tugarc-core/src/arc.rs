@@ -607,6 +607,34 @@ impl ArcRecord {
     }
 }
 
+/// The stage rotations of the generation of `arc` that started at
+/// `started_at`, oldest first, whether that generation is open or has ended;
+/// `None` reads the newest generation. [`read_arc_in`] forgets a generation
+/// at its terminal line, so a joined arc's sessions are read here.
+pub fn generation_stages(text: &str, arc: &str, started_at: Option<&str>) -> Vec<ArcStageLine> {
+    let generations = crate::log::arc_generations(text, arc);
+    let generation = match started_at {
+        Some(start) => generations.iter().find(|g| g.started_at == start),
+        None => generations.last(),
+    };
+    let Some(generation) = generation else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter_map(split_log_line)
+        .filter(|(timestamp, name, marker, _)| {
+            *name == arc
+                && *marker == "arc-stage"
+                && *timestamp >= generation.started_at.as_str()
+                && generation
+                    .ended_at
+                    .as_deref()
+                    .is_none_or(|end| *timestamp <= end)
+        })
+        .filter_map(|(timestamp, _, _, note)| read_stage_line(note, timestamp))
+        .collect()
+}
+
 /// Read the arc record for `arc`, or `None` when this arc has no arc — which
 /// is every arc created by hand.
 ///

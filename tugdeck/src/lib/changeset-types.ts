@@ -1290,6 +1290,10 @@ export interface CycleEntryWire {
   bound_session?: string;
   /** That session's callsign, absent when the ledger has not named it. */
   bound_callsign?: string;
+  /** The name the arc was listed under, when it opened under another. */
+  listed_as?: string;
+  /** The cycle the entry was adopted from, by id. */
+  adopted_from?: string;
 }
 
 /**
@@ -1307,6 +1311,51 @@ export interface CycleSketchWire {
   text?: string;
   /** The record id of the brief that wrote the sketch up, when one did. */
   brief_id?: string;
+  /**
+   * Whether the sketch was written while its conversation went on or filled
+   * in afterwards; absent when no sketch record answers for the id.
+   */
+  written?: "at-the-time" | "afterwards";
+  /** The turns the sketch came from. */
+  sources?: CycleSourceWire[];
+}
+
+/** One turn of a session a sketch came from. The session id travels bare. */
+export interface CycleSourceWire {
+  session: string;
+  turn: number;
+  /** What the user said in that turn, when it may be kept. */
+  words?: string;
+}
+
+/** A session, and the turn of it, a keeper act rests on. */
+export interface CycleEvidenceWire {
+  session: string;
+  turn?: number;
+}
+
+/**
+ * One change the keeper made to a cycle, as its log shows it: what was done
+ * and why, and nothing of what it cost.
+ */
+export interface CycleActWire {
+  at: string;
+  /** One of the keeper's change names, or `stale`. */
+  kind: string;
+  /** The sentence the log shows. */
+  what: string;
+  /** The keeper's reason, when it gave one. */
+  why?: string;
+  evidence?: CycleEvidenceWire[];
+}
+
+/** Unlisted work that landed since some brief ahead last changed. */
+export interface CycleStaleWire {
+  at: string;
+  /** The numbers of the unlisted entries that landed. */
+  landed: number[];
+  /** The briefs ahead that are older than a landing, relative to the project. */
+  briefs: string[];
 }
 
 /**
@@ -1331,6 +1380,10 @@ export interface CycleWire {
   run_landed?: number;
   /** How many listed entries there are that were not dropped. */
   run_total?: number;
+  /** The keeper's log, newest first, at most fifty acts. */
+  acts?: CycleActWire[];
+  /** The keeper's note that work landed ahead of a brief. */
+  stale?: CycleStaleWire;
 }
 
 const CYCLE_ENTRY_STATES: ReadonlySet<string> = new Set([
@@ -1384,7 +1437,50 @@ export function isCycleEntryWire(value: unknown): value is CycleEntryWire {
       (Array.isArray(value.stages) && value.stages.every(isCycleStageWire))) &&
     isOptionalString(value.owner_id) &&
     isOptionalString(value.bound_session) &&
-    isOptionalString(value.bound_callsign)
+    isOptionalString(value.bound_callsign) &&
+    isOptionalString(value.listed_as) &&
+    isOptionalString(value.adopted_from)
+  );
+}
+
+function isCycleSourceWire(value: unknown): value is CycleSourceWire {
+  return (
+    isRecord(value) &&
+    typeof value.session === "string" &&
+    typeof value.turn === "number" &&
+    isOptionalString(value.words)
+  );
+}
+
+function isCycleEvidenceWire(value: unknown): value is CycleEvidenceWire {
+  return (
+    isRecord(value) &&
+    typeof value.session === "string" &&
+    (value.turn === undefined || typeof value.turn === "number")
+  );
+}
+
+function isCycleActWire(value: unknown): value is CycleActWire {
+  return (
+    isRecord(value) &&
+    typeof value.at === "string" &&
+    typeof value.kind === "string" &&
+    typeof value.what === "string" &&
+    isOptionalString(value.why) &&
+    (value.evidence === undefined ||
+      (Array.isArray(value.evidence) &&
+        value.evidence.every(isCycleEvidenceWire)))
+  );
+}
+
+function isCycleStaleWire(value: unknown): value is CycleStaleWire {
+  return (
+    isRecord(value) &&
+    typeof value.at === "string" &&
+    Array.isArray(value.landed) &&
+    value.landed.every((n) => typeof n === "number") &&
+    Array.isArray(value.briefs) &&
+    value.briefs.every((b) => typeof b === "string")
   );
 }
 
@@ -1396,7 +1492,12 @@ export function isCycleSketchWire(value: unknown): value is CycleSketchWire {
     typeof value.added === "string" &&
     isOptionalString(value.text) &&
     isOptionalString(value.want) &&
-    isOptionalString(value.brief_id)
+    isOptionalString(value.brief_id) &&
+    (value.written === undefined ||
+      value.written === "at-the-time" ||
+      value.written === "afterwards") &&
+    (value.sources === undefined ||
+      (Array.isArray(value.sources) && value.sources.every(isCycleSourceWire)))
   );
 }
 
@@ -1416,7 +1517,10 @@ export function isCycleWire(value: unknown): value is CycleWire {
         value.sketches.every(isCycleSketchWire))) &&
     typeof value.landed === "number" &&
     (value.run_landed === undefined || typeof value.run_landed === "number") &&
-    (value.run_total === undefined || typeof value.run_total === "number")
+    (value.run_total === undefined || typeof value.run_total === "number") &&
+    (value.acts === undefined ||
+      (Array.isArray(value.acts) && value.acts.every(isCycleActWire))) &&
+    (value.stale === undefined || isCycleStaleWire(value.stale))
   );
 }
 

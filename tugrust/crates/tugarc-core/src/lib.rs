@@ -19,6 +19,10 @@ pub mod sketch;
 /// The cycle record: a container of related arcs, briefs and sketches.
 pub mod cycle;
 
+/// The cycle keeper's records: its log on a cycle, its pins, and the
+/// concerns it has already settled.
+pub mod keeper;
+
 /// The brief record: a brief's own id, every path it has had, and the
 /// commits that changed it.
 pub mod brief;

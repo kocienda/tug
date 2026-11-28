@@ -1,0 +1,135 @@
+use super::*;
+use crate::shared_agent::test_support::FakeSpawner;
+use crate::shared_agent::{AgentSpec, AgentWorkerSpawner};
+use tempfile::TempDir;
+
+use super::super::keeper_agent::KEEPER_AGENT_JOBS;
+
+fn pool(fake: &Arc<FakeSpawner>) -> Arc<SharedAgentPool> {
+    SharedAgentPool::new(
+        AgentSpec {
+            name: "keeper",
+            model: Arc::new(|| "sonnet".to_string()),
+            jobs: KEEPER_AGENT_JOBS,
+            max_workers: 1,
+        },
+        Arc::clone(fake) as Arc<dyn AgentWorkerSpawner>,
+    )
+}
+
+/// A project of one brief, and a scratch directory beside it.
+fn fixture() -> (TempDir, PathBuf, PathBuf) {
+    let t = TempDir::new().unwrap();
+    let project = t.path().join("source");
+    fs::create_dir_all(project.join("briefs")).unwrap();
+    fs::write(project.join("briefs/a.md"), "# The first brief\n\nBody.\n").unwrap();
+    let scratch = t.path().join("scratch");
+    fs::create_dir_all(&scratch).unwrap();
+    (t, project, scratch)
+}
+
+async fn play(script: &Script, scratch: &Path, fake: &Arc<FakeSpawner>) -> (i32, Vec<String>) {
+    let mut out = Vec::new();
+    let code = replay(
+        script,
+        scratch,
+        pool(fake),
+        ClaudeHome::at(scratch.join("claude")),
+        scratch.join("session_index.db"),
+        false,
+        &mut out,
+    )
+    .await;
+    let text = String::from_utf8(out).unwrap();
+    (code, text.lines().map(str::to_owned).collect())
+}
+
+/// The moments run in order, a line the keeper wakes on reaches `tend`, and
+/// the verdict counts an expectation that held and one that missed.
+#[tokio::test]
+async fn the_moments_run_in_order_and_the_verdict_counts_what_held() {
+    let (_t, project, scratch) = fixture();
+    let script: Script = serde_json::from_value(serde_json::json!({
+        "project": project,
+        "moments": [
+            {"do": "brief", "path": "briefs/a.md", "sketch": "from-brief", "name": "One brief"},
+            {"do": "open", "arc": "aa", "brief": "briefs/a.md"},
+            {"do": "keep", "cycle": "run", "note": "look again"}
+        ],
+        "expect": {
+            "must": [
+                {"queue": []},
+                {"sketch": "A", "written": "afterwards"}
+            ],
+            "reading": [{"stale_names": ["aa"]}]
+        }
+    }))
+    .unwrap();
+    let fake = FakeSpawner::always(Ok(r#"{"changes": []}"#.to_string()));
+    let (code, lines) = play(&script, &scratch, &fake).await;
+
+    let moments: Vec<&str> = lines
+        .iter()
+        .filter(|l| l.starts_with("ok ") && l.contains('-') && !l.contains(':'))
+        .map(|l| l.split(' ').nth(1).unwrap())
+        .collect();
+    assert_eq!(moments, ["1-brief", "2-open", "3-keep"], "{lines:#?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("  tended cycle ") && l.contains("ran:")),
+        "the request to keep reached tend: {lines:#?}"
+    );
+    assert!(!fake.turns_seen().is_empty(), "a model turn ran");
+    assert!(lines.contains(&"ok must:queue".to_owned()), "{lines:#?}");
+    assert!(
+        lines.contains(&"fail must:sketch-A-grounded".to_owned()),
+        "{lines:#?}"
+    );
+    assert!(
+        lines.contains(&"skip reading:stale-names".to_owned()),
+        "{lines:#?}"
+    );
+    assert_eq!(lines.last().unwrap(), "VERDICT: 1/2 must, 0/1 reading");
+    assert_eq!(code, 1, "a missed must fails the run");
+    assert!(
+        !project.join(".tug").exists(),
+        "nothing is written in the project the script names"
+    );
+}
+
+/// A day whose project is not on this machine is said in one line, and is
+/// not a failure.
+#[tokio::test]
+async fn a_project_not_on_this_machine_is_one_line_and_no_failure() {
+    let (_t, project, scratch) = fixture();
+    let script = Script {
+        project: project.join("gone"),
+        moments: vec![Moment::Join { arc: "aa".into() }],
+        expect: Expect::default(),
+    };
+    let fake = FakeSpawner::always(Ok(r#"{"changes": []}"#.to_string()));
+    let (code, lines) = play(&script, &scratch, &fake).await;
+    assert_eq!(lines, [NOT_HERE]);
+    assert_eq!(code, 0);
+}
+
+/// The shipped day reads as a script, and every moment in it is one the
+/// replay acts out.
+#[test]
+fn the_shipped_liven_day_is_a_script_the_replay_knows() {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/keeper-eval/liven-day.json");
+    let text = fs::read_to_string(&path).unwrap();
+    let script: Script = serde_json::from_str(&text).expect("the shipped script parses");
+    assert!(!script.moments.is_empty());
+    let verbs: Vec<&str> = script.moments.iter().map(Moment::verb).collect();
+    assert!(
+        verbs
+            .iter()
+            .all(|v| ["brief", "state", "open", "join", "keep"].contains(v))
+    );
+    assert_eq!(script.expect.must.len(), 3);
+    assert!(script.expect.must.iter().all(|e| e.label() != "empty"));
+    assert!(script.expect.reading.iter().all(|e| e.label() != "empty"));
+}

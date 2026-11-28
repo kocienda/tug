@@ -165,6 +165,10 @@ unit  = "phase"
 match = "just operator-eval"
 unit  = "question"
 
+[[tugtool.report.runner]]
+match = "just keeper-eval"
+unit  = "moment"
+
 # The surfaces this project is made of. `tugtool arc verify <arc>` resolves
 # every path an arc would land to the surface declaring the longest matching
 # path, refuses — naming them — when one resolves to no surface, and runs what
@@ -221,6 +225,7 @@ inputs = [
   # harness constants the quiesce mirror pins.
   "tests/model-eval/",
   "tests/operator-eval/",
+  "tests/keeper-eval/",
   "tests/app-test/_harness/",
   # The quiesce mirror, and the tugembed helper the embedder tests compile.
   "tugapp/Sources/InstanceConfig.swift",

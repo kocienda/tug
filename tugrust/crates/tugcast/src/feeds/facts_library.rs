@@ -220,7 +220,8 @@ pub fn render_text(kind: FactKind, payload: &serde_json::Value) -> String {
         | FactKind::ArcJoined
         | FactKind::ArcDiscarded
         | FactKind::EntryDropped
-        | FactKind::ArcsStated => render_work(kind, payload),
+        | FactKind::ArcsStated
+        | FactKind::CycleKeep => render_work(kind, payload),
     };
     truncate(rendered.as_str(), TEXT_CAP)
 }
@@ -290,6 +291,7 @@ fn render_work(kind: FactKind, payload: &serde_json::Value) -> String {
                 format!("{count} arcs stated")
             }
         }
+        FactKind::CycleKeep => format!("the keeper was asked to tend cycle {cycle}"),
         _ => String::new(),
     }
 }
@@ -385,7 +387,8 @@ pub fn render_detail(kind: FactKind, payload: &serde_json::Value) -> Option<serd
         | FactKind::ArcJoined
         | FactKind::ArcDiscarded
         | FactKind::EntryDropped
-        | FactKind::ArcsStated => {
+        | FactKind::ArcsStated
+        | FactKind::CycleKeep => {
             copy("object");
             copy("detail");
         }
@@ -707,6 +710,7 @@ pub fn work_fact(line: &tugarc_core::work_log::WorkLine, session: Option<&str>) 
         WorkKind::ArcDiscarded => FactKind::ArcDiscarded,
         WorkKind::EntryDropped => FactKind::EntryDropped,
         WorkKind::ArcsStated => FactKind::ArcsStated,
+        WorkKind::CycleKeep => FactKind::CycleKeep,
     };
     let subject = match &line.object {
         WorkObject::Sketch { sketch } => sketch.clone(),

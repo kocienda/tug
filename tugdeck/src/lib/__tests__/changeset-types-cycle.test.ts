@@ -55,4 +55,45 @@ describe("isCycleWire", () => {
     expect(isCycleWire({ ...cycle, run_landed: 0, run_total: 1 })).toBe(true);
     expect(isCycleWire({ ...cycle, run_total: "1" })).toBe(false);
   });
+
+  const kept = {
+    ...cycle,
+    entries: [{ ...queued, listed_as: "alpha-listed", adopted_from: "0123abcd" }],
+    sketches: [
+      {
+        letter: "A",
+        id: "9e8d7c6b",
+        added: "2026-11-27T00:00:00.000Z",
+        written: "afterwards",
+        sources: [{ session: "sess-s", turn: 4, words: "Show the cycle." }],
+      },
+    ],
+    acts: [
+      {
+        at: "2026-11-27T00:00:01.000Z",
+        kind: "match-entry",
+        what: "Matched the listed arc to the one that opened.",
+        why: "the names agree",
+        evidence: [{ session: "sess-k", turn: 2 }, { session: "sess-j" }],
+      },
+    ],
+    stale: { at: "2026-11-27T00:00:02.000Z", landed: [2], briefs: ["briefs/one.md"] },
+  };
+
+  test("accepts a cycle with every keeper field, and one with none", () => {
+    expect(isCycleWire(kept)).toBe(true);
+    expect(isCycleWire(cycle)).toBe(true);
+  });
+
+  test("refuses a keeper field of the wrong shape", () => {
+    expect(isCycleWire({ ...kept, acts: "the log" })).toBe(false);
+    expect(isCycleWire({ ...kept, stale: { ...kept.stale, landed: ["2"] } })).toBe(false);
+    expect(
+      isCycleWire({
+        ...kept,
+        sketches: [{ ...kept.sketches[0], sources: [{ session: "sess-s" }] }],
+      }),
+    ).toBe(false);
+    expect(isCycleWire({ ...kept, entries: [{ ...queued, listed_as: 1 }] })).toBe(false);
+  });
 });

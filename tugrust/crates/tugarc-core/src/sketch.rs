@@ -355,6 +355,31 @@ fn keep_version(
     text: &str,
     keep: &Keep,
 ) -> Result<(u32, bool), ArcError> {
+    append_version(record, text, keep.paths, keep.repo, keep.by, |record| {
+        let parsed = parse_source_line(text);
+        record.sources = Some(sources_of(&parsed, keep.by, keep.words));
+        record.written = keep.written;
+        record.from_brief = parsed.brief.as_deref().and_then(|path| {
+            crate::brief::ensure(keep.paths, keep.repo, path, keep.by)
+                .map_err(|e| eprintln!("could not record the sketch's brief {path}: {e}"))
+                .ok()
+                .map(|o| o.id)
+        });
+    })
+}
+
+/// The tail every writer of a version shares: under the sketch's lock, read
+/// the record again, append `text` unless it is byte-identical to the latest,
+/// let `settle` set what the version says about where it came from, write the
+/// record, and append `sketch.recorded`.
+fn append_version(
+    record: &mut SketchRecord,
+    text: &str,
+    paths: &Paths,
+    repo: &Path,
+    by: &By,
+    settle: impl FnOnce(&mut SketchRecord),
+) -> Result<(u32, bool), ArcError> {
     let dir = record.dir.clone();
     fs::create_dir_all(&dir).map_err(|e| ArcError::io("could not create the sketch", &dir, e))?;
     let _held = crate::record_lock::hold(&dir, SKETCH_LOCK, crate::record_lock::LockMode::Wait)?;
@@ -371,15 +396,7 @@ fn keep_version(
         n,
         at: now_iso8601(),
     });
-    let parsed = parse_source_line(text);
-    record.sources = Some(sources_of(&parsed, keep.by, keep.words));
-    record.written = keep.written;
-    record.from_brief = parsed.brief.as_deref().and_then(|path| {
-        crate::brief::ensure(keep.paths, keep.repo, path, keep.by)
-            .map_err(|e| eprintln!("could not record the sketch's brief {path}: {e}"))
-            .ok()
-            .map(|o| o.id)
-    });
+    settle(record);
     let json = serde_json::to_string_pretty(&*record)
         .map_err(|e| ArcError::Refused(format!("could not serialize {SKETCH_JSON}: {e}")))?;
     write_atomically(&dir.join(SKETCH_JSON), (json + "\n").as_bytes(), "sketch")?;
@@ -390,22 +407,270 @@ fn keep_version(
     let object = WorkObject::Sketch {
         sketch: record.id.clone(),
     };
-    if let Err(e) = work_log::append(
-        keep.paths,
-        keep.repo,
-        WorkKind::SketchRecorded,
-        object,
-        detail,
-        keep.by,
-    ) {
+    if let Err(e) = work_log::append(paths, repo, WorkKind::SketchRecorded, object, detail, by) {
         eprintln!("could not append sketch.recorded to the work log: {e}");
     }
     Ok((n, true))
 }
 
+/// Keep `body` as the newest version of sketch `id`, filled in afterwards
+/// from the turns in `sources`.
+///
+/// The id stays the sketch's, because the cycle's letter and the brief record
+/// both name it. The text kept is `body`, then a `Source:` line naming the
+/// first source's session and the span of its turns; the record's `sources`
+/// is the whole list, which is what holds a second session. `written` becomes
+/// [`Written::Afterwards`] and `from_brief` is left as the memory of what the
+/// sketch was first written from.
+///
+/// When the sketch's arc generation is still open, the same text is written
+/// to the arc's working copy first, so a later stage's `sketch record` keeps
+/// it rather than the text it replaced. A body that fails [`shape_problems`]
+/// is refused, as is an empty list of sources.
+///
+/// With no `id`, a fresh id is minted for a sketch tied to no arc, which is
+/// how a held list that never had a sketch is given one.
+pub fn record_grounded(
+    paths: &Paths,
+    repo: &Path,
+    id: Option<&str>,
+    body: &str,
+    sources: Vec<SketchSource>,
+    by: &By,
+) -> Result<RecordOutcome, ArcError> {
+    let problems = shape_problems(body);
+    if !problems.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "the sketch is not in its shape: {}",
+            problems.join("; ")
+        )));
+    }
+    let Some(first) = sources.first() else {
+        return Err(ArcError::Refused(
+            "a sketch filled in afterwards needs the turns it came from".into(),
+        ));
+    };
+    let session = first.session.clone();
+    let turns: Vec<u32> = sources
+        .iter()
+        .filter(|s| s.session == session)
+        .map(|s| s.turn)
+        .collect();
+    let (lo, hi) = (
+        turns.iter().copied().min().unwrap_or(first.turn),
+        turns.iter().copied().max().unwrap_or(first.turn),
+    );
+    let line = if lo == hi {
+        format!("Source: session {session}, turn {lo}")
+    } else {
+        format!("Source: session {session}, turns {lo}–{hi}")
+    };
+    let text = format!("{}\n\n{line}\n", body.trim_end());
+
+    crate::log::refuse_unredirected_temp_repo(paths, repo);
+    let root = sketch_root(paths, repo);
+    let (mut record, minted) = match id {
+        Some(id) => (
+            valid_id(id)
+                .then(|| read_record(&root.join(id)))
+                .flatten()
+                .ok_or_else(|| {
+                    ArcError::Refused(format!("sketch {id} is not in this checkout's store"))
+                })?,
+            false,
+        ),
+        None => {
+            let id = mint_id(paths);
+            let record = SketchRecord {
+                dir: root.join(&id),
+                id,
+                created: now_iso8601(),
+                project_dir: project_dir_of(repo),
+                arc: None,
+                versions: Vec::new(),
+                sources: None,
+                from_brief: None,
+                written: Written::Afterwards,
+            };
+            (record, true)
+        }
+    };
+
+    if let Some(arc) = &record.arc {
+        let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
+        let log = fs::read_to_string(&log_path).unwrap_or_default();
+        let open = arc.created.is_some()
+            && generation_started_at(&log, &arc.name) == arc.created
+            && !arc_has_ended(paths, repo, &arc.name);
+        if open {
+            let dir = documents_dir(repo, &arc.name);
+            fs::create_dir_all(&dir)
+                .map_err(|e| ArcError::io("could not create the arc's documents", &dir, e))?;
+            write_atomically(&dir.join("sketch.md"), text.as_bytes(), "sketch")?;
+        }
+    }
+
+    let (version, appended) = append_version(&mut record, &text, paths, repo, by, |record| {
+        record.sources = Some(sources);
+        record.written = Written::Afterwards;
+    })?;
+    Ok(RecordOutcome {
+        id: record.id,
+        version,
+        minted,
+        appended,
+    })
+}
+
+/// The most words the want may run to.
+const WANT_WORDS: usize = 40;
+
+/// The most words a bullet may run to. The doctrine says fifteen, and its own
+/// worked example has a bullet of sixteen; the check passes the example the
+/// keeper is shown, so it allows the one word.
+const BULLET_WORDS: usize = 16;
+
+/// What keeps `text` from being a sketch in the doctrine's shape, with no
+/// `Source:` line (the writer adds that): the heading `# Sketch`; the want,
+/// one paragraph of one or two sentences and at most 40 words; the approach,
+/// one paragraph of one sentence; then three to six `- ` bullets, each short.
+/// A backtick, a decision label such as `[B03]`, and a path with a file
+/// extension are each a problem too, since the sketch is in the user's words.
+/// An empty list means the text is in shape.
+pub fn shape_problems(text: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut blocks: Vec<Vec<&str>> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for line in text.lines().map(str::trim_end) {
+        if line.trim().is_empty() {
+            if !current.is_empty() {
+                blocks.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(line);
+        }
+    }
+    if !current.is_empty() {
+        blocks.push(current);
+    }
+
+    let mut blocks = blocks.into_iter();
+    match blocks.next() {
+        Some(heading) if heading == ["# Sketch"] => {}
+        _ => problems.push("it does not open with the heading `# Sketch`".into()),
+    }
+    match blocks.next() {
+        Some(want) if !is_bullets(&want) => {
+            let want = want.join(" ");
+            let sentences = sentence_count(&want);
+            if !(1..=2).contains(&sentences) {
+                problems.push(format!("the want is {sentences} sentences, not one or two"));
+            }
+            let words = want.split_whitespace().count();
+            if words > WANT_WORDS {
+                problems.push(format!("the want is {words} words, more than {WANT_WORDS}"));
+            }
+        }
+        _ => problems.push("it has no want after the heading".into()),
+    }
+    match blocks.next() {
+        Some(approach) if !is_bullets(&approach) => {
+            let sentences = sentence_count(&approach.join(" "));
+            if sentences != 1 {
+                problems.push(format!("the approach is {sentences} sentences, not one"));
+            }
+        }
+        _ => problems.push("it has no approach after the want".into()),
+    }
+    match blocks.next() {
+        Some(bullets) if is_bullets(&bullets) => {
+            if !(3..=6).contains(&bullets.len()) {
+                problems.push(format!(
+                    "it has {} bullets, not three to six",
+                    bullets.len()
+                ));
+            }
+            for bullet in &bullets {
+                let words = bullet.trim_start()[2..].split_whitespace().count();
+                if words > BULLET_WORDS {
+                    problems.push(format!(
+                        "a bullet is {words} words, more than {BULLET_WORDS}"
+                    ));
+                }
+            }
+        }
+        _ => problems.push("it has no bullets after the approach".into()),
+    }
+    if blocks.next().is_some() {
+        problems.push("it goes on after the bullets".into());
+    }
+
+    if text.contains('`') {
+        problems.push("it holds a backtick".into());
+    }
+    if has_label(text) {
+        problems.push("it holds a label such as [B01]".into());
+    }
+    if let Some(path) = text.split_whitespace().find(|t| is_path_token(t)) {
+        problems.push(format!("it names a file: {path}"));
+    }
+    problems
+}
+
+/// Whether every line of a block is a `- ` bullet.
+fn is_bullets(block: &[&str]) -> bool {
+    block.iter().all(|l| l.trim_start().starts_with("- "))
+}
+
+/// How many sentences `text` holds: each `.`, `!` or `?` at the end of a word
+/// ends one, and text after the last of them is one more.
+fn sentence_count(text: &str) -> usize {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let ends = |w: &str| {
+        w.trim_end_matches(['"', '\'', ')', '’', '”'])
+            .ends_with(['.', '!', '?'])
+    };
+    let ended = words.iter().filter(|w| ends(w)).count();
+    let trailing = words.last().is_some_and(|w| !ends(w));
+    ended + usize::from(trailing)
+}
+
+/// Whether `text` holds a label in the documents' form: `[`, one capital
+/// letter, two or more digits, `]`.
+fn has_label(text: &str) -> bool {
+    text.match_indices('[').any(|(i, _)| {
+        let rest = &text[i + 1..];
+        let mut chars = rest.chars();
+        let Some(letter) = chars.next() else {
+            return false;
+        };
+        let digits: String = chars.clone().take_while(char::is_ascii_digit).collect();
+        letter.is_ascii_uppercase()
+            && digits.len() >= 2
+            && rest[1 + digits.len()..].starts_with(']')
+    })
+}
+
+/// Whether a token is a path with a file extension, such as `src/app.ts`.
+fn is_path_token(token: &str) -> bool {
+    let token = token.trim_matches(|c: char| {
+        !c.is_alphanumeric() && c != '/' && c != '.' && c != '_' && c != '-'
+    });
+    let token = token.trim_end_matches('.');
+    let Some(slash) = token.rfind('/') else {
+        return false;
+    };
+    let name = &token[slash + 1..];
+    let Some(dot) = name.rfind('.') else {
+        return false;
+    };
+    let ext = &name[dot + 1..];
+    dot > 0 && (1..=6).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
 /// Reads the words a session said in one turn: `(session, turn)` to the
 /// user's text, or `None` when it cannot be read.
-pub(crate) type Words = dyn Fn(&str, u32) -> Option<String>;
+pub type Words = dyn Fn(&str, u32) -> Option<String>;
 
 /// What a version is kept with: where, by whom, how, and how words are read.
 struct Keep<'a> {
@@ -1203,6 +1468,216 @@ mod tests {
         assert_eq!(
             turn_words("0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90", 1, &env),
             None
+        );
+    }
+
+    /// The arc doctrine's worked example, without its `Source:` line.
+    const EXAMPLE: &str = "# Sketch\n\n\
+        Let a drawing take on a chosen look, and let any moment of it be saved as a picture.\n\n\
+        A look is a file the drawing points at, and a picture is one moment of the drawing, saved.\n\n\
+        - A menu chooses the look, and the drawing redraws in it at once\n\
+        - An editor changes colours, shadows, timing and typeface, and saves the result as a new look\n\
+        - A drawing with no motion is a still, and shows no timeline\n\
+        - Any moment can be given a name and returned to\n\
+        - A picture is saved at a chosen size, with or without its background\n";
+
+    fn with_bullets(bullets: &[&str]) -> String {
+        let list: String = bullets.iter().map(|b| format!("- {b}\n")).collect();
+        format!("# Sketch\n\nWant a look.\n\nA look is a file.\n\n{list}")
+    }
+
+    #[test]
+    fn the_shape_check_passes_the_doctrine_example_and_names_each_fault() {
+        assert_eq!(shape_problems(EXAMPLE), Vec::<String>::new());
+        let has = |text: &str, needle: &str| {
+            let problems = shape_problems(text);
+            assert!(
+                problems.iter().any(|p| p.contains(needle)),
+                "{needle:?} not in {problems:?}"
+            );
+        };
+        has(&EXAMPLE.replacen("# Sketch\n\n", "", 1), "heading");
+        has(&with_bullets(&["one", "two"]), "2 bullets");
+        has(
+            &with_bullets(&["a", "b", "c", "d", "e", "f", "g"]),
+            "7 bullets",
+        );
+        let long = vec!["word"; 17].join(" ");
+        has(&with_bullets(&["a", "b", &long]), "17 words");
+        has(&with_bullets(&["a", "b", "the `look` file"]), "backtick");
+        has(&with_bullets(&["a", "b", "as [B03] says"]), "label");
+        has(
+            &with_bullets(&["a", "b", "the src/app.ts file"]),
+            "names a file",
+        );
+        has(
+            &EXAMPLE.replace("saved as a picture.", "saved. As a picture. Or not."),
+            "3 sentences",
+        );
+        has(
+            &format!("{EXAMPLE}\nSource: brief briefs/x.md\n"),
+            "goes on",
+        );
+        assert!(shape_problems(&with_bullets(&["a", "b", "and/or so"])).is_empty());
+    }
+
+    fn source(session: &str, turn: u32) -> SketchSource {
+        SketchSource {
+            session: session.into(),
+            turn,
+            words: Some(format!("said {turn}")),
+            read_at: "2026-11-27T00:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn a_brief_sourced_sketch_is_filled_in_under_its_own_id() {
+        let (_t, repo, paths) = scratch();
+        let first = record_free_sketch(
+            &paths,
+            &repo,
+            &sourced("Source: brief briefs/x.md"),
+            None,
+            &By::none(),
+            Written::AtTheTime,
+        )
+        .unwrap();
+        let before = find_sketch(&paths, &first.id).remove(0).1;
+        assert!(brief_sourced(&before));
+
+        let sources = vec![
+            source(UUID, 3),
+            source(UUID, 1),
+            source("0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90", 2),
+        ];
+        let out = record_grounded(
+            &paths,
+            &repo,
+            Some(&first.id),
+            EXAMPLE,
+            sources.clone(),
+            &By::none(),
+        )
+        .unwrap();
+        assert_eq!(out.id, first.id);
+        assert!(out.appended && !out.minted);
+
+        let after = find_sketch(&paths, &first.id).remove(0).1;
+        assert_eq!(after.versions.len(), before.versions.len() + 1);
+        assert_eq!(after.sources, Some(sources));
+        assert_eq!(after.written, Written::Afterwards);
+        assert_eq!(after.from_brief, before.from_brief);
+        assert!(after.from_brief.is_some());
+        assert!(!brief_sourced(&after));
+        let text = read_version(&after, None).unwrap();
+        assert!(text.starts_with(EXAMPLE.trim_end()));
+        assert!(
+            text.ends_with(&format!("\n\nSource: session {UUID}, turns 1–3\n")),
+            "{text}"
+        );
+
+        let one = record_grounded(
+            &paths,
+            &repo,
+            Some(&first.id),
+            EXAMPLE,
+            vec![source(UUID, 4)],
+            &By::none(),
+        )
+        .unwrap();
+        let text = read_version(&find_sketch(&paths, &one.id).remove(0).1, None).unwrap();
+        assert!(
+            text.ends_with(&format!("Source: session {UUID}, turn 4\n")),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_grounded_sketch_refuses_a_bad_shape_no_source_and_an_unknown_id() {
+        let (_t, repo, paths) = scratch();
+        let first =
+            record_free_sketch(&paths, &repo, V1, None, &By::none(), Written::AtTheTime).unwrap();
+        let dir = find_sketch(&paths, &first.id).remove(0).1.dir;
+        let before = fs::read(dir.join(SKETCH_JSON)).unwrap();
+        for result in [
+            record_grounded(
+                &paths,
+                &repo,
+                Some(&first.id),
+                "# Sketch\n\nWant.\n",
+                vec![source(UUID, 1)],
+                &By::none(),
+            ),
+            record_grounded(
+                &paths,
+                &repo,
+                Some(&first.id),
+                EXAMPLE,
+                Vec::new(),
+                &By::none(),
+            ),
+            record_grounded(
+                &paths,
+                &repo,
+                Some("0000beef"),
+                EXAMPLE,
+                vec![source(UUID, 1)],
+                &By::none(),
+            ),
+        ] {
+            assert!(matches!(result, Err(ArcError::Refused(_))), "{result:?}");
+        }
+        assert_eq!(fs::read(dir.join(SKETCH_JSON)).unwrap(), before);
+    }
+
+    #[test]
+    fn the_working_copy_is_written_only_while_the_arc_is_open() {
+        let (_t, repo, paths) = scratch();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  sk  arc-start  brief.md",
+        );
+        let brief_text = sourced("Source: brief briefs/x.md");
+        write_sketch(&repo, "sk", &brief_text);
+        let made = record_arc_sketch(&paths, &repo, "sk", &By::none(), Written::AtTheTime).unwrap();
+        let working = documents_dir(&repo, "sk").join("sketch.md");
+
+        let out = record_grounded(
+            &paths,
+            &repo,
+            Some(&made.id),
+            EXAMPLE,
+            vec![source(UUID, 1)],
+            &By::none(),
+        )
+        .unwrap();
+        let kept = read_version(&find_sketch(&paths, &out.id).remove(0).1, None).unwrap();
+        assert_eq!(
+            fs::read_to_string(&working).unwrap(),
+            kept,
+            "the open arc's copy is the new text"
+        );
+
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T01:00:00Z  sk  302d43b5d1  joined",
+        );
+        fs::write(&working, &brief_text).unwrap();
+        record_grounded(
+            &paths,
+            &repo,
+            Some(&made.id),
+            EXAMPLE,
+            vec![source(UUID, 2)],
+            &By::none(),
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(&working).unwrap(),
+            brief_text,
+            "a joined arc's copy is left alone"
         );
     }
 

@@ -1,4 +1,4 @@
-//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|drop|find|list|show|check`:
+//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|keep|drop|find|list|show|check`:
 //! a cycle's record written in a scratch checkout, and every entry's state
 //! read back from the arc log; and an arc-less sketch recorded on stdin, the
 //! way a skill with no arc records one; and an arc statement checked
@@ -812,4 +812,73 @@ fn stated_lists_a_held_statement() {
     assert_eq!(records[0]["turn"], 3);
     assert_eq!(records[0]["arcs"][1]["name"], "beta");
     assert!(records[0]["arcs"][1].get("cycle").is_none(), "{records}");
+}
+
+fn keep_lines(s: &Scratch) -> Vec<serde_json::Value> {
+    let log = tugarc_core::work_log::work_log_path(&Paths::under(&s.state), &s.root);
+    std::fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter(|l| l["kind"] == "cycle.keep")
+        .collect()
+}
+
+#[test]
+fn keep_asks_for_an_open_cycle_and_refuses_a_closed_or_unknown_one() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Kept"]);
+    let sketch = s.root.join(".tug/arcs/kept/sketch.md");
+    std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+    std::fs::write(&sketch, "# Sketch\n\nWant it kept.\n").unwrap();
+    let recorded = s.ok(&["sketch", "record", "kept"]);
+    let sketch_id = recorded.split_whitespace().nth(1).unwrap().to_string();
+    s.ok(&["cycle", "add-sketch", &id, &sketch_id]);
+    s.ok(&[
+        "cycle",
+        "add-entry",
+        &id,
+        "--brief",
+        "briefs/one.md",
+        "--from",
+        "A",
+    ]);
+
+    assert_eq!(
+        s.ok(&[
+            "cycle",
+            "keep",
+            &id,
+            "--note",
+            "that arc is not part of this run"
+        ]),
+        format!("asked the keeper to tend cycle {id}")
+    );
+    let lines = keep_lines(&s);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["object"]["cycle"], id.as_str());
+    assert_eq!(lines[0]["object"]["n"], 0);
+    assert_eq!(
+        lines[0]["detail"]["note"],
+        "that arc is not part of this run"
+    );
+    assert_eq!(lines[0]["session"], "sess-writer");
+
+    let unknown = s.out(&["cycle", "keep", "0000beef"]);
+    assert!(!unknown.status.success());
+
+    // Every entry landed and the sketch used: closed, and left alone.
+    s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  briefs/one.md");
+    s.ok(&["cycle", "attach", &id, "1", "alpha"]);
+    s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    let closed = s.out(&["cycle", "keep", &id]);
+    assert!(!closed.status.success());
+    assert!(
+        String::from_utf8_lossy(&closed.stderr).contains(&format!(
+            "cycle {id} is closed: the keeper leaves finished work alone"
+        )),
+        "{}",
+        String::from_utf8_lossy(&closed.stderr)
+    );
+    assert_eq!(keep_lines(&s).len(), 1, "a refused keep appends nothing");
 }

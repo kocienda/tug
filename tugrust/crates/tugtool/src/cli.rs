@@ -905,6 +905,20 @@ pub enum CycleCommands {
         /// The spec's file, or `-` for stdin.
         source: String,
     },
+    /// Ask the cycle keeper to tend a cycle of this checkout.
+    ///
+    /// Appends one `cycle.keep` line to the work log, which wakes the keeper
+    /// even when everything it has seen is settled. The note is what the
+    /// user said, such as a correction of something the keeper did. A
+    /// closed cycle is refused: the keeper leaves finished work alone. It
+    /// writes no record and runs no model turn itself.
+    Keep {
+        /// The cycle's id.
+        id: String,
+        /// What the user said, for the keeper to read as evidence.
+        #[arg(long)]
+        note: Option<String>,
+    },
     /// List this checkout's statement records: per session, the turn that
     /// stated its latest list and each arc's cycle and entry, or `held`
     /// when the arc is on no cycle yet.

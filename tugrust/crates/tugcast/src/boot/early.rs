@@ -80,6 +80,7 @@ pub(crate) async fn early(log_guard: tuglog::LogGuard) -> Early {
                 feeds::overview_replay::run(&args.jsonl, &opts).await
             }
             cli::Command::OperatorAsk(args) => feeds::operator_ask::run(args).await,
+            cli::Command::KeeperReplay(args) => feeds::keeper_replay::run(args).await,
         };
         // `process::exit` runs no destructors, and the log writer is
         // non-blocking — without this drop every line a subcommand logged is

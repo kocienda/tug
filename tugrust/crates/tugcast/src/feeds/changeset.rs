@@ -2155,7 +2155,8 @@ fn cycle_wire(
 ) -> CycleWire {
     use tugarc_core::cycle::EntryState;
     use tugcast_core::types::{
-        CycleArcWire, CycleEntryWire, CycleSketchWire, CycleStageWire, CycleStatedByWire,
+        CycleActWire, CycleArcWire, CycleEntryWire, CycleEvidenceWire, CycleSketchWire,
+        CycleSourceWire, CycleStageWire, CycleStaleWire, CycleStatedByWire,
     };
     let project = PathBuf::from(&view.project_dir);
     let entries = view
@@ -2224,9 +2225,43 @@ fn cycle_wire(
                 owner_id,
                 bound_session,
                 bound_callsign,
+                listed_as: entry.entry.listed_as,
+                adopted_from: entry.entry.adopted_from,
             }
         })
         .collect();
+    // The log is kept oldest first; the wire shows the newest fifty.
+    let acts = view
+        .acts
+        .into_iter()
+        .rev()
+        .take(MAX_WIRE_ACTS)
+        .map(|act| CycleActWire {
+            at: act.at,
+            kind: act.kind,
+            what: act.what,
+            why: act.why,
+            evidence: act
+                .evidence
+                .into_iter()
+                .map(|e| CycleEvidenceWire {
+                    session: e.session,
+                    turn: e.turn,
+                })
+                .collect(),
+        })
+        .collect();
+    // A brief id no record answers for any more is left out of the note.
+    let stale = view.stale.map(|note| CycleStaleWire {
+        at: note.at,
+        landed: note.landed,
+        briefs: note
+            .briefs
+            .iter()
+            .filter_map(|id| brief_of(paths, &view.project_dir, id))
+            .collect(),
+    });
+    let project_dir = view.project_dir.clone();
     CycleWire {
         id: view.id,
         name: view.name,
@@ -2240,9 +2275,21 @@ fn cycle_wire(
             .into_iter()
             .map(|s| {
                 let stored = tugarc_core::sketch::latest_text(paths, root, &s.id);
+                let record = sketch_of(paths, &project_dir, &s.id);
                 CycleSketchWire {
                     want: stored.as_deref().and_then(tugarc_core::sketch::want_of),
                     text: stored.as_deref().and_then(tugarc_core::ops::record_text),
+                    written: record.as_ref().map(|r| written_name(r.written).to_owned()),
+                    sources: record
+                        .and_then(|r| r.sources)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|src| CycleSourceWire {
+                            session: src.session,
+                            turn: src.turn,
+                            words: src.words,
+                        })
+                        .collect(),
                     letter: s.letter,
                     id: s.id,
                     added: s.added,
@@ -2253,6 +2300,34 @@ fn cycle_wire(
         landed: view.landed as u32,
         run_landed: view.run_landed as u32,
         run_total: view.run_total as u32,
+        acts,
+        stale,
+    }
+}
+
+/// The most of a cycle's log the wire carries.
+const MAX_WIRE_ACTS: usize = 50;
+
+/// Sketch record `id`: the one in `project_dir` when there is one, else the
+/// first that answers.
+fn sketch_of(
+    paths: &Paths,
+    project_dir: &str,
+    id: &str,
+) -> Option<tugarc_core::sketch::SketchRecord> {
+    let mut found = tugarc_core::sketch::find_sketch(paths, id);
+    let at = found
+        .iter()
+        .position(|(_, r)| r.project_dir == project_dir)
+        .unwrap_or(0);
+    (!found.is_empty()).then(|| found.swap_remove(at).1)
+}
+
+/// The wire's name for how a sketch was written.
+fn written_name(written: tugarc_core::sketch::Written) -> &'static str {
+    match written {
+        tugarc_core::sketch::Written::AtTheTime => "at-the-time",
+        tugarc_core::sketch::Written::Afterwards => "afterwards",
     }
 }
 
@@ -6000,6 +6075,125 @@ Some context.
         let wire = &cycles[0].sketches[0];
         assert_eq!(wire.letter, "A");
         assert!(wire.want.is_none() && wire.text.is_none());
+    }
+
+    /// The keeper's log travels newest first and is cut at fifty; the stale
+    /// note names its briefs by path and leaves out one no record answers
+    /// for; an entry carries the names the keeper gave it; and a sketch filled
+    /// in afterwards carries that mark and its sources. A cycle with none of
+    /// it carries none of the keys.
+    #[test]
+    fn a_cycle_carries_the_keepers_log_its_stale_note_and_its_sketch_sources() {
+        use tugarc_core::keeper::{Evidence, KeeperAct, StaleNote};
+        use tugarc_core::sketch::{SKETCH_JSON, SketchSource, find_sketch};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        scratch_cycle(&paths, &root);
+        let none = HashMap::new();
+
+        // The bare cycle first: no keeper key on it or its entries. (Its
+        // sketch names a source turn, so its sources travel already.)
+        let bare = serde_json::to_value(&cycle_entries_in(&paths, &root, &none, &none)[0]).unwrap();
+        assert!(bare.get("acts").is_none() && bare.get("stale").is_none());
+        for entry in bare["entries"].as_array().unwrap() {
+            assert!(entry.get("listed_as").is_none() && entry.get("adopted_from").is_none());
+        }
+
+        let brief = tugarc_core::brief::record(
+            &paths,
+            &root,
+            "briefs/a.md",
+            &[],
+            &tugarc_core::work_log::By::none(),
+        )
+        .unwrap()
+        .id;
+        let record = tugarc_core::cycle::cycles(&paths, &root).remove(0);
+        let sketch_id = record.sketches[0].id.clone();
+        let (_, mut sketch) = find_sketch(&paths, &sketch_id).remove(0);
+        sketch.written = tugarc_core::sketch::Written::Afterwards;
+        sketch.sources = Some(vec![SketchSource {
+            session: "sess-s".into(),
+            turn: 4,
+            words: Some("Show the cycle.".into()),
+            read_at: "2026-11-01T00:00:00Z".into(),
+        }]);
+        std::fs::write(
+            sketch.dir.join(SKETCH_JSON),
+            serde_json::to_string(&sketch).unwrap(),
+        )
+        .unwrap();
+
+        let mut view = tugarc_core::cycle::view_cycle(&paths, &record);
+        view.acts = (0..60)
+            .map(|i| KeeperAct {
+                at: format!("2026-11-01T00:00:{i:02}Z"),
+                kind: "match-entry".into(),
+                what: format!("act {i}"),
+                why: (i == 59).then(|| "the list named it".to_owned()),
+                evidence: vec![Evidence {
+                    session: "sess-k".into(),
+                    turn: Some(i),
+                }],
+            })
+            .collect();
+        view.stale = Some(StaleNote {
+            at: "2026-11-02T00:00:00Z".into(),
+            landed: vec![1],
+            briefs: vec![brief, "deadbeef".into()],
+        });
+        view.entries[1].entry.listed_as = Some("bb-listed".into());
+        view.entries[2].entry.adopted_from = Some("0123abcd".into());
+
+        let wire = cycle_wire(&paths, &root, view, &none, &none);
+        assert_eq!(wire.acts.len(), 50);
+        assert_eq!(wire.acts[0].what, "act 59");
+        assert_eq!(wire.acts[0].why.as_deref(), Some("the list named it"));
+        assert_eq!(wire.acts[0].evidence[0].turn, Some(59));
+        assert_eq!(wire.acts[49].what, "act 10");
+        let stale = wire.stale.as_ref().expect("the stale note");
+        assert_eq!(stale.landed, [1]);
+        assert_eq!(stale.briefs, ["briefs/a.md"]);
+        assert_eq!(wire.entries[1].listed_as.as_deref(), Some("bb-listed"));
+        assert_eq!(wire.entries[2].adopted_from.as_deref(), Some("0123abcd"));
+        let sketch = &wire.sketches[0];
+        assert_eq!(sketch.written.as_deref(), Some("afterwards"));
+        assert_eq!(sketch.sources.len(), 1);
+        assert_eq!(
+            (sketch.sources[0].session.as_str(), sketch.sources[0].turn),
+            ("sess-s", 4)
+        );
+        assert_eq!(sketch.sources[0].words.as_deref(), Some("Show the cycle."));
+        assert_eq!(
+            serde_json::from_value::<CycleWire>(serde_json::to_value(&wire).unwrap()).unwrap(),
+            wire
+        );
+    }
+
+    /// An act on the wire says what was done and why, and nothing of what it
+    /// cost: no tokens, no model, no duration.
+    #[test]
+    fn a_cycle_act_on_the_wire_has_no_cost_field() {
+        let act = tugcast_core::types::CycleActWire {
+            at: "2026-11-01T00:00:00Z".into(),
+            kind: "stale".into(),
+            what: "Work landed ahead of a brief.".into(),
+            why: Some("joined".into()),
+            evidence: vec![tugcast_core::types::CycleEvidenceWire {
+                session: "sess".into(),
+                turn: None,
+            }],
+        };
+        let json = serde_json::to_value(&act).unwrap();
+        let mut keys: Vec<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["at", "evidence", "kind", "what", "why"]);
     }
 
     /// A checkout with no cycles composes none, and an app-test instance hides

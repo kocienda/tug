@@ -1,4 +1,4 @@
-//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|drop|find|list|show|check` —
+//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|keep|drop|find|list|show|check` —
 //! a cycle's record, written and read back, and the arc statements that
 //! queue its arcs: checked before they are written, and listed after.
 //!
@@ -105,6 +105,9 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
             ("cycle statement", run_statement(&paths, &source, json))
         }
         CycleCommands::Stated => ("cycle stated", run_stated(&paths, json)),
+        CycleCommands::Keep { id, note } => {
+            ("cycle keep", run_keep(&paths, &id, note.as_deref(), json))
+        }
         CycleCommands::Drop { id, item } => ("cycle drop", run_drop(&paths, &id, &item, json)),
         CycleCommands::List { all } => ("cycle list", run_list(&paths, all, json)),
         CycleCommands::Show { id } => return run_show(&paths, &id, json),
@@ -305,6 +308,64 @@ fn run_queue(paths: &Paths, req: QueueRequest, json: bool) -> Result<(), AppErro
         },
     )?;
     print_placed("cycle queue", placed, json);
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct KeepPayload {
+    id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
+}
+
+/// `cycle keep`: one `cycle.keep` line naming a cycle of this checkout that
+/// is not closed, by the calling session.
+fn run_keep(paths: &Paths, id: &str, note: Option<&str>, json: bool) -> Result<(), AppError> {
+    use tugarc_core::work_log::{self, WorkKind, WorkObject};
+    let repo = repo()?;
+    let record = cycle::cycles(paths, &repo)
+        .into_iter()
+        .find(|r| r.id == id)
+        .ok_or_else(|| {
+            AppError::Exit1("cycle_absent", format!("this checkout has no cycle {id}"))
+        })?;
+    if cycle::view_cycle(paths, &record).closed {
+        return Err(AppError::Exit1(
+            "cycle_closed",
+            format!("cycle {id} is closed: the keeper leaves finished work alone"),
+        ));
+    }
+    let note = note
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(String::from);
+    let detail = match &note {
+        Some(note) => serde_json::json!({ "note": note }),
+        None => serde_json::json!({}),
+    };
+    let by = crate::session_identity::work_by(None);
+    work_log::append(
+        paths,
+        &repo,
+        WorkKind::CycleKeep,
+        WorkObject::Cycle {
+            cycle: record.id.clone(),
+            n: 0,
+        },
+        detail,
+        &by,
+    )?;
+    if json {
+        print_ok(
+            "cycle keep",
+            &KeepPayload {
+                id: record.id,
+                note,
+            },
+        );
+    } else {
+        println!("asked the keeper to tend cycle {}", record.id);
+    }
     Ok(())
 }
 
@@ -730,6 +791,18 @@ fn render(view: &CycleView) -> String {
                 stage.session_id
             ));
         }
+    }
+    if let Some(stale) = &view.stale {
+        let landed: Vec<String> = stale.landed.iter().map(u32::to_string).collect();
+        out.push_str(&format!(
+            "  stale: {} landed since the briefs ahead last changed\n",
+            landed.join(",")
+        ));
+    }
+    let from = view.acts.len().saturating_sub(5);
+    for act in &view.acts[from..] {
+        let date = act.at.get(..10).unwrap_or(&act.at);
+        out.push_str(&format!("  {date}  {}\n", act.what));
     }
     out
 }

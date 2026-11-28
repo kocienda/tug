@@ -32,6 +32,7 @@ use tugtool_core::session::now_iso8601;
 
 use crate::arc::{ArcStageLine, read_arc_in};
 use crate::error::ArcError;
+use crate::keeper::{KeeperAct, KeeperPin, StaleNote, TakenOff};
 use crate::log::{
     ArcFate, arc_fates, generation_started_at, is_terminal, split_log_line, validate_arc_name,
 };
@@ -89,6 +90,14 @@ pub struct CycleEntry {
     /// knows it; an arc that is open or joined outranks it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropped: Option<String>,
+    /// The name a stated list used for this entry's arc, when the arc opened
+    /// under another name and the keeper matched the two.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listed_as: Option<String>,
+    /// The cycle this entry was moved from, when the keeper adopted it onto
+    /// the run its arc landed in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adopted_from: Option<String>,
 }
 
 /// Every entry written before the mark existed was planned work.
@@ -112,6 +121,8 @@ impl Default for CycleEntry {
             note: None,
             added: String::new(),
             dropped: None,
+            listed_as: None,
+            adopted_from: None,
         }
     }
 }
@@ -169,6 +180,24 @@ pub struct CycleRecord {
     /// given again, so this runs past every number the record has held.
     #[serde(default)]
     pub next_n: u32,
+    /// The keeper's log of what it changed on this cycle, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<KeeperAct>,
+    /// Set while unlisted work has landed since a brief still ahead last
+    /// changed; cleared when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale: Option<StaleNote>,
+    /// Changes the user said the keeper must not make again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pins: Vec<KeeperPin>,
+    /// Queued arcs the keeper took off, so an identical restatement of the
+    /// list that named them does not bring them back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken_off: Vec<TakenOff>,
+    /// The cycle this record's one entry was adopted by. A record with this
+    /// set and no entries is closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_to: Option<String>,
     /// The record's directory. Read from where it was found, never stored.
     #[serde(skip)]
     pub dir: PathBuf,
@@ -228,6 +257,11 @@ pub fn create_cycle(
         entries: Vec::new(),
         sketches: Vec::new(),
         next_n: 1,
+        acts: Vec::new(),
+        stale: None,
+        pins: Vec::new(),
+        taken_off: Vec::new(),
+        moved_to: None,
     };
     write_record(&record)?;
     Ok(record)
@@ -430,6 +464,8 @@ pub(crate) fn add_entry_held(
             .filter(|s| !s.is_empty()),
         added: now_iso8601(),
         dropped: None,
+        listed_as: None,
+        adopted_from: None,
     });
     if let Some(at) = wait_loop(&entries) {
         return Err(ArcError::Refused(format!(
@@ -445,6 +481,20 @@ pub(crate) fn add_entry_held(
     record.next_n = n + 1;
     undrop_sketches(record, n);
     Ok(n)
+}
+
+/// Remove entry `n` from `record`: the entry dropped, every wait on it
+/// scrubbed, and `next_n` kept past it so its number is never given again.
+/// A number the record does not hold changes nothing.
+pub(crate) fn remove_entry(record: &mut CycleRecord, n: u32) {
+    if record.entry(n).is_none() {
+        return;
+    }
+    record.entries.retain(|e| e.n != n);
+    for e in &mut record.entries {
+        e.waits.retain(|&w| w != n);
+    }
+    record.next_n = record.next_n.max(n + 1);
 }
 
 /// The number a new entry of `record` is given: past every number it holds
@@ -1933,7 +1983,13 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
 /// rule counts entries, never arcs, so a cycle with one entry landed and the
 /// next not started stays open; and a cycle with no entries yet is open, or
 /// it would close between its creation and its first entry.
+///
+/// A record whose one entry the keeper moved to another cycle is closed: it
+/// names where its work went and holds nothing.
 pub fn cycle_closed(record: &CycleRecord, states: &[(u32, EntryState)]) -> bool {
+    if record.moved_to.is_some() && record.entries.is_empty() {
+        return true;
+    }
     !states.is_empty()
         && states.iter().all(|(_, state)| state.is_settled())
         && pending_sketches(record).is_empty()
@@ -1972,6 +2028,12 @@ pub struct CycleView {
     pub run_total: usize,
     /// Whether the cycle's work is finished ([`cycle_closed`]).
     pub closed: bool,
+    /// The keeper's log, oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<KeeperAct>,
+    /// The keeper's note that work landed since a brief ahead last changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stale: Option<StaleNote>,
 }
 
 /// Read `record` against its own checkout's arc log.
@@ -2034,6 +2096,8 @@ pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
         closed,
         entries,
         sketches: record.sketches.clone(),
+        acts: record.acts.clone(),
+        stale: record.stale.clone(),
     }
 }
 
@@ -2904,6 +2968,11 @@ mod tests {
             entries,
             sketches: Vec::new(),
             next_n: 0,
+            acts: Vec::new(),
+            stale: None,
+            pins: Vec::new(),
+            taken_off: Vec::new(),
+            moved_to: None,
             dir: PathBuf::new(),
         }
     }
@@ -3729,5 +3798,63 @@ mod tests {
         }]);
         record.sketches.push(sketch("A", false));
         assert_eq!(chain_breaks(&record), vec!["entry 1 has no brief record"]);
+    }
+
+    /// A record as it was written before the keeper's fields existed.
+    const OLD_RECORD: &str = r#"{
+  "id": "0000abcd",
+  "name": "C",
+  "created": "2026-11-01T00:00:00Z",
+  "updated": "2026-11-01T00:00:00Z",
+  "project_dir": "/x",
+  "entries": [
+    {
+      "n": 1,
+      "brief": "briefs/a.md",
+      "brief_id": "0000beef",
+      "listed": true,
+      "waits": [],
+      "from": [
+        "A"
+      ],
+      "added": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "sketches": [
+    {
+      "letter": "A",
+      "id": "1234abcd",
+      "added": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "next_n": 2
+}"#;
+
+    #[test]
+    fn a_record_from_before_the_keeper_reads_and_writes_back_unchanged() {
+        let record: CycleRecord = serde_json::from_str(OLD_RECORD).unwrap();
+        assert!(record.acts.is_empty() && record.pins.is_empty() && record.taken_off.is_empty());
+        assert_eq!(
+            (record.stale.clone(), record.moved_to.clone()),
+            (None, None)
+        );
+        assert_eq!(record.entries[0].listed_as, None);
+        assert_eq!(record.entries[0].adopted_from, None);
+        assert_eq!(serde_json::to_string_pretty(&record).unwrap(), OLD_RECORD);
+    }
+
+    #[test]
+    fn a_record_whose_entry_moved_away_is_closed() {
+        let mut moved = of(Vec::new());
+        moved.moved_to = Some("00000002".into());
+        assert!(cycle_closed(&moved, &entry_states("", &moved)));
+        assert!(
+            !cycle_closed(&of(Vec::new()), &[]),
+            "an empty cycle is still open"
+        );
+
+        let mut holding = of(vec![linked(1, &[], None)]);
+        holding.moved_to = Some("00000002".into());
+        assert!(!cycle_closed(&holding, &entry_states("", &holding)));
     }
 }

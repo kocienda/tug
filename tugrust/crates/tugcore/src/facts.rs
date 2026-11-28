@@ -43,12 +43,14 @@ pub enum FactKind {
     EntryDropped,
     /// A session stated the run of arcs it means to open.
     ArcsStated,
+    /// Somebody asked the cycle keeper to tend a cycle.
+    CycleKeep,
 }
 
 impl FactKind {
     /// Every kind, in the order a reader sees them listed. This is the whole
     /// vocabulary and nothing is held back.
-    pub const ALL: [FactKind; 21] = [
+    pub const ALL: [FactKind; 22] = [
         FactKind::Prompt,
         FactKind::Shell,
         FactKind::TestRun,
@@ -70,6 +72,7 @@ impl FactKind {
         FactKind::ArcDiscarded,
         FactKind::EntryDropped,
         FactKind::ArcsStated,
+        FactKind::CycleKeep,
     ];
 
     /// The exact inverse of [`FactKind::as_str`] — what turns a stored `kind`
@@ -103,6 +106,7 @@ impl FactKind {
             FactKind::ArcDiscarded => "arc.discarded",
             FactKind::EntryDropped => "entry.dropped",
             FactKind::ArcsStated => "arcs.stated",
+            FactKind::CycleKeep => "cycle.keep",
         }
     }
 }

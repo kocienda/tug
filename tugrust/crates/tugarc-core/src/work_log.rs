@@ -57,11 +57,13 @@ pub enum WorkKind {
     EntryDropped,
     #[serde(rename = "arcs.stated")]
     ArcsStated,
+    #[serde(rename = "cycle.keep")]
+    CycleKeep,
 }
 
 impl WorkKind {
     /// Every kind, in the order they are documented.
-    pub const ALL: [WorkKind; 9] = [
+    pub const ALL: [WorkKind; 10] = [
         WorkKind::SketchRecorded,
         WorkKind::BriefRecorded,
         WorkKind::BriefCommitted,
@@ -71,6 +73,7 @@ impl WorkKind {
         WorkKind::ArcDiscarded,
         WorkKind::EntryDropped,
         WorkKind::ArcsStated,
+        WorkKind::CycleKeep,
     ];
 
     /// The kind as it is spelled on the line and as a fact kind.
@@ -85,6 +88,7 @@ impl WorkKind {
             WorkKind::ArcDiscarded => "arc.discarded",
             WorkKind::EntryDropped => "entry.dropped",
             WorkKind::ArcsStated => "arcs.stated",
+            WorkKind::CycleKeep => "cycle.keep",
         }
     }
 }

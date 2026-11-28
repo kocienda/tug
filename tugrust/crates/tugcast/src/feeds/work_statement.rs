@@ -20,7 +20,7 @@
 //! instance never writes the user's records. Nothing is sent to the card:
 //! the cycle's file watch redraws it when the record moves.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::sync::mpsc;
@@ -109,7 +109,7 @@ fn state_session(ledger: &SessionLedger, paths: &Paths, roots: &[PathBuf], sessi
         return Read::Unknown;
     };
     let project_dir = PathBuf::from(&row.project_dir);
-    if !is_open(paths, roots, &project_dir) {
+    if !super::work_log::is_open(paths, roots, &project_dir) {
         return Read::NotOpen;
     }
     let path =
@@ -144,16 +144,6 @@ fn state_session(ledger: &SessionLedger, paths: &Paths, roots: &[PathBuf], sessi
         Ok(stated) => Read::Stated(stated),
         Err(err) => Read::Failed(err.to_string()),
     }
-}
-
-/// Whether `project_dir` is one of the projects this instance holds open.
-/// Compared by the state dir each keeps its records in, so a worktree of an
-/// open checkout counts as that checkout.
-fn is_open(paths: &Paths, roots: &[PathBuf], project_dir: &Path) -> bool {
-    let state = tugtool_core::paths::project_state_dir_at(paths, project_dir);
-    roots
-        .iter()
-        .any(|root| tugtool_core::paths::project_state_dir_at(paths, root) == state)
 }
 
 /// The last turn's number and its assistant text, every block of it joined

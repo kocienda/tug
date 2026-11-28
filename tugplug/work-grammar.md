@@ -34,8 +34,10 @@ Each kind is read and written by `tugtool`, with the same four verbs where a kin
 | brief | `brief record` | `brief show`, `brief find`, `brief list` |
 | queued arc | `cycle queue`, or stated in a `tugarcs` fence | `cycle show`, `cycle find --arc` |
 | arc | `arc run`, placed on its cycle by `cycle place` | `arc show`, `arc list` |
-| cycle | started by the verbs above when no cycle holds the work | `cycle show`, `cycle find`, `cycle list` |
+| cycle | started by the verbs above when no cycle holds the work; `cycle keep` asks the keeper to look at it again | `cycle show`, `cycle find`, `cycle list` |
 
 **A skill states its intent with one verb.** To put work on a cycle, run the one verb that says what you mean (`brief record` for a brief just written, `cycle place` for an arc just opened, `cycle queue` for an arc stated before it opens) and read what it did from its answer. Never chain cycle writes on a reading of a verb's JSON: the verb decides which cycle and which entry, and a second write to adjust its choice is the guess it exists to remove.
 
 **A brief's first line is its id line**, `<!-- tug-brief: <id> -->`, written by `brief record`. It renders as nothing and is how the brief is found after a rename. Leave it in place, and keep it when you edit or copy the brief.
+
+**The keeper tends a cycle on its own, and logs what it did on the cycle.** It fills in a sketch from the conversation the work came from, moves work that landed on a cycle of its own onto the run it belongs to, and keeps a cycle's queue true to the lists its sessions stated. When the user says something the keeper did is wrong, or asks for a cycle to be looked at again, run `tugtool cycle keep <id> --note "<what the user said>"` and read what it did from its answer. Never edit a cycle's record by hand to undo the keeper: the note reaches it, and it records what it must not do again.

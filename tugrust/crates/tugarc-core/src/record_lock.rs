@@ -9,9 +9,11 @@
 //! on the old one would guard nothing.
 //!
 //! Locks are taken in one order and never the reverse: a cycle record's lock,
-//! then the brief store's minting lock, then one brief record's lock, then
-//! the work log's. A function that needs an earlier lock after a later one
-//! releases the later first.
+//! then one sketch record's lock, then the brief store's minting lock, then
+//! one brief record's lock, then the work log's. The keeper writes a sketch
+//! while it holds the cycle the sketch is on, and a sketch's version reaches
+//! the brief store and the work log under the sketch's lock. A function that
+//! needs an earlier lock after a later one releases the later first.
 
 use std::fs;
 use std::os::fd::AsRawFd;

@@ -595,17 +595,38 @@ pub fn ground_statements(paths: &Paths, repo: &Path, arc: &str) -> Result<Vec<St
         if record.held().next().is_none() || !record.arcs.iter().any(|a| a.name == arc) {
             continue;
         }
-        // A private session's statement is never stored, so this one is
-        // public.
-        let by = By {
-            session: Some(record.session.clone()),
-            turn: record.turn,
-            privacy: Privacy::Public,
-            segments: Vec::new(),
-        };
-        out.push(apply(paths, repo, &record.statement(), &by, true)?);
+        out.push(reapply(paths, repo, &record)?);
     }
     Ok(out)
+}
+
+/// Re-apply the stored statement of `session` when it holds an arc: a cycle
+/// has just been given to one of its arcs, so the rest of its list joins it.
+/// `None` when the session has no stored statement or it holds nothing.
+pub fn ground_statement(
+    paths: &Paths,
+    repo: &Path,
+    session: &str,
+) -> Result<Option<Stated>, ArcError> {
+    match read_statement(paths, repo, session) {
+        Some(record) if record.held().next().is_some() => reapply(paths, repo, &record).map(Some),
+        _ => Ok(None),
+    }
+}
+
+/// The session who stated `record`, as the apply that re-applies it.
+pub fn stated_by(record: &StatementRecord) -> By {
+    // A private session's statement is never stored, so this one is public.
+    By {
+        session: Some(record.session.clone()),
+        turn: record.turn,
+        privacy: Privacy::Public,
+        segments: Vec::new(),
+    }
+}
+
+fn reapply(paths: &Paths, repo: &Path, record: &StatementRecord) -> Result<Stated, ArcError> {
+    apply(paths, repo, &record.statement(), &stated_by(record), true)
 }
 
 /// One stated arc on its way through an apply.
@@ -619,6 +640,9 @@ struct Plan {
     /// Its entry on that cycle.
     n: Option<u32>,
     skip: Option<String>,
+    /// Taken off its cycle by the keeper, and stated again word for word:
+    /// kept in the statement record and placed on no entry.
+    taken: bool,
 }
 
 impl Plan {
@@ -631,6 +655,7 @@ impl Plan {
             cycle: None,
             n: None,
             skip: Some(reason),
+            taken: false,
         }
     }
 
@@ -639,7 +664,7 @@ impl Plan {
     }
 
     fn moves(&self) -> bool {
-        self.live() && matches!(self.class, Class::Mine | Class::New)
+        self.live() && !self.taken && matches!(self.class, Class::Mine | Class::New)
     }
 }
 
@@ -679,6 +704,9 @@ fn apply(
         .map_err(|e| ArcError::io("could not create the state dir", &state_dir, e))?;
     let _statements = hold(&state_dir, STATEMENTS_LOCK, LockMode::Wait)?;
     let stored = read_statement(paths, repo, &session);
+    // Whether this is the stored statement word for word, compared before
+    // the cycle pass moves any placement.
+    let restated = stored.as_ref().map(StatementRecord::statement).as_ref() == Some(statement);
     let root = main_repo_root(repo);
 
     // Every arc that can be applied has a valid name and a brief on disk,
@@ -702,6 +730,7 @@ fn apply(
                 cycle: None,
                 n: None,
                 skip: None,
+                taken: false,
             }),
             Err(e) => plans.push(Plan::skipped(arc, e.to_string())),
         }
@@ -746,7 +775,8 @@ fn apply(
         for (ri, r) in records.iter().enumerate() {
             for e in &r.entries {
                 let named = e.arc_name.as_deref() == Some(name)
-                    || e.arc.as_ref().is_some_and(|l| l.name == name);
+                    || e.arc.as_ref().is_some_and(|l| l.name == name)
+                    || e.listed_as.as_deref() == Some(name);
                 if !named {
                     continue;
                 }
@@ -789,6 +819,22 @@ fn apply(
         for p in plans.iter_mut().filter(|p| p.live() && p.cycle.is_none()) {
             p.cycle = Some(anchor);
         }
+        // An arc the keeper took off stays off while the session states the
+        // same list; a different list is a fresh decision, and clears the
+        // session's marks on every cycle it touches.
+        for p in plans
+            .iter_mut()
+            .filter(|p| p.live() && p.class == Class::New)
+        {
+            let Some(ri) = p.cycle else { continue };
+            let marked = records[ri]
+                .taken_off
+                .iter()
+                .any(|t| t.arc_name == p.arc.name && by.is_own(&t.session));
+            if marked && restated {
+                p.taken = true;
+            }
+        }
         touched = plans
             .iter()
             .filter(|p| p.live())
@@ -811,6 +857,7 @@ fn apply(
                 names: &names,
                 fence: statement.source == Source::Fence,
                 replaces,
+                clears_taken: !restated,
                 ri,
             };
             let (saved, removed, mut named) =
@@ -853,7 +900,9 @@ fn apply(
             brief_id: p.brief_id.clone(),
             label: p.arc.label.clone(),
             after: p.arc.after.clone(),
-            cycle: p.n.and(p.cycle).map(|ri| cycle_ids[ri].clone()),
+            // A taken-off arc keeps its cycle and no entry, so it does not
+            // read as held.
+            cycle: if p.taken { p.cycle } else { p.n.and(p.cycle) }.map(|ri| cycle_ids[ri].clone()),
             n: p.cycle.and(p.n),
         })
         .collect();
@@ -918,6 +967,9 @@ fn results(plans: &[Plan], cycle_ids: &[String]) -> Vec<ArcResult> {
         .iter()
         .map(|p| {
             let outcome = match (&p.skip, p.cycle, p.n) {
+                (None, _, _) if p.taken => ArcOutcome::Skipped {
+                    reason: "taken off by the keeper".into(),
+                },
                 (Some(reason), _, _) => ArcOutcome::Skipped {
                     reason: reason.clone(),
                 },
@@ -952,6 +1004,9 @@ struct CyclePass<'a> {
     names: &'a BTreeSet<&'a str>,
     fence: bool,
     replaces: bool,
+    /// Whether the statement differs from the stored one, so the keeper's
+    /// marks of this session's taken-off arcs are cleared.
+    clears_taken: bool,
     /// The cycle's index among the loaded records.
     ri: usize,
 }
@@ -988,6 +1043,10 @@ impl CyclePass<'_> {
     ) -> Result<(bool, Vec<String>, Vec<Queued>), ArcError> {
         let before = record.entries.clone();
         let before_next = record.next_n;
+        let before_taken = record.taken_off.clone();
+        if self.clears_taken {
+            record.taken_off.retain(|t| !self.by.is_own(&t.session));
+        }
         let own_set: BTreeSet<u32> = record
             .entries
             .iter()
@@ -1063,6 +1122,9 @@ impl CyclePass<'_> {
         let mut named: Vec<Queued> = Vec::new();
         for pi in 0..plans.len() {
             if !(here(&plans[pi], self.ri) && plans[pi].class == Class::New) {
+                continue;
+            }
+            if plans[pi].taken {
                 continue;
             }
             let label = clean_label(plans[pi].arc.label.as_deref());
@@ -1220,6 +1282,7 @@ impl CyclePass<'_> {
             ));
             record.entries = before;
             record.next_n = before_next;
+            record.taken_off = before_taken;
             for p in plans.iter_mut().filter(|p| here(p, self.ri) && p.moves()) {
                 p.skip = Some(format!("the waits would close a loop through entry {at}"));
             }
@@ -1228,7 +1291,9 @@ impl CyclePass<'_> {
 
         let past_before = before.iter().map(|e| e.n).max().unwrap_or(0) + 1;
         record.next_n = next_number(record).max(past_before);
-        let saved = record.entries != before || record.next_n != before_next;
+        let saved = record.entries != before
+            || record.next_n != before_next
+            || record.taken_off != before_taken;
         if saved {
             save(record)?;
         }
@@ -1255,6 +1320,12 @@ fn entry_named(
         .entries
         .iter()
         .filter(|e| e.arc_name.as_deref() == Some(name))
+        .chain(
+            record
+                .entries
+                .iter()
+                .filter(|e| e.listed_as.as_deref() == Some(name)),
+        )
         .collect();
     named
         .iter()
