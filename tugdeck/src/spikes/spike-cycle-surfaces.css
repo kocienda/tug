@@ -342,6 +342,136 @@
   min-width: 0;
 }
 
+/* Sketch lineage: what stands behind a letter, shown on the open row. */
+.sp-cyc-count {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cyc-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  padding-top: var(--tug-space-sm);
+}
+
+.sp-cyc-said {
+  min-width: 0;
+  font-style: italic;
+}
+
+.sp-cyc-related {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  align-self: stretch;
+  padding: var(--tug-space-xs) var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-sm, 4px);
+}
+
+.sp-cyc-related-press {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sp-cyc-related-want {
+  min-width: 0;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.sp-cyc-related-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  padding-top: var(--tug-space-2xs);
+}
+
+/* The map's rows, one under another, when a run is longer than the host is wide. */
+.sp-cyc-map-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  max-block-size: 320px;
+  overflow: auto;
+}
+
+/* An arc's own name: never cut. The brief's title after it gives way. */
+.sp-cyc-label {
+  flex: none;
+  font-weight: var(--tug-font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* A want's colour, set as `--tugx-sp-cyc-hue` on whatever wears it. */
+.sp-cyc-hued.tug-cycle-seal,
+.sp-cyc-hued.tug-cycle-map-seal {
+  border-color: var(--tugx-sp-cyc-hue, var(--tug7-element-tone-border-normal-data-rest));
+}
+
+.sp-cyc-hued.tug-cycle-map-seal[data-chosen] {
+  outline-color: var(--tugx-sp-cyc-hue, var(--tug7-element-tone-border-normal-data-rest));
+}
+
+/* The wires out of a seal carry its colour. */
+.sp-cyc-map .tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-line {
+  stroke: var(--tugx-sp-cyc-hue, var(--tug7-element-tone-border-normal-data-rest));
+}
+
+.sp-cyc-map .tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-head {
+  fill: var(--tugx-sp-cyc-hue, var(--tug7-element-tone-border-normal-data-rest));
+}
+
+/* The link from a sketch to the one that follows it: dotted, so it never
+   reads as work waiting on work. */
+.sp-cyc-map .tug-cycle-map-wire[data-lineage] > .tug-cycle-map-wire-line {
+  stroke-dasharray: 1.5 3.5;
+  stroke-linecap: round;
+}
+
+/* A bar of each want an arc came from, along the tile's foot. */
+.sp-cyc-map-hues {
+  position: absolute;
+  inset-inline: 5px;
+  inset-block-end: 2px;
+  display: flex;
+  gap: 2px;
+  block-size: 2px;
+  pointer-events: none;
+}
+
+.sp-cyc-map-hues > span {
+  flex: 1 1 0;
+  border-radius: 1px;
+  background: var(--tugx-sp-cyc-hue, transparent);
+}
+
+/* An arc row's line of sketches, want first. */
+.sp-cyc-chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cyc-seal-link {
+  display: inline-flex;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
 /* The proposal's note. */
 .sp-cyc-proposal {
   margin: 0;
@@ -447,6 +577,14 @@
   flex-direction: column;
   flex: none;
   gap: var(--tug-space-xs);
+  /* Larger than a row's seal: here the seal is a mark on the map. */
+  --tugx-cycle-seal-size: 28px;
+  --tugx-cycle-seal-font-size: 12px;
+}
+
+.sp-cyc-surface[data-host="rail"] .sp-cyc-seals {
+  --tugx-cycle-seal-size: 26px;
+  --tugx-cycle-seal-font-size: 11px;
 }
 
 .sp-cyc-seal-press {
