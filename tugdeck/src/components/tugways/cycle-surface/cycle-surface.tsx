@@ -347,12 +347,6 @@ function SketchRow({
         variant="flush"
         density={host === "rail" ? "compact" : undefined}
         selected={open}
-        trailing={
-          heads.length > 0 ? (
-            <CycleWaits label="Heads" items={heads.map((n) => ({ n, met: true }))} checks={false} />
-          ) : undefined
-        }
-        trailingReveal="always"
         onClick={() => onChoose(key)}
       >
         <span className="tug-cycle-surface-content">
@@ -366,6 +360,11 @@ function SketchRow({
               </>
             ) : null}
             {versions.length > 0 ? <span className="tug-cycle-surface-count">{`${versions.length + 1} versions`}</span> : null}
+            {heads.length > 0 ? (
+              <span className="tug-cycle-surface-title-end">
+                <CycleWaits label="Heads" items={heads.map((n) => ({ n, met: true }))} checks={false} />
+              </span>
+            ) : null}
           </span>
           {open ? null : <span className="tug-cycle-surface-want">{sketch.want}</span>}
           <SketchFlags read={read} sketchKey={key} proposed={proposed} written={sketch.written} />
@@ -510,6 +509,14 @@ function EntryRow({
           ))}
         </span>
       ))}
+      {open ? (
+        entry.briefPath !== undefined ? (
+          <TugAtomRef entity={{ kind: "file", path: entry.briefPath }} />
+        ) : (
+          // A brief no longer on disk is named, and is not a link.
+          <span className="tug-cycle-surface-quiet">{entry.brief}</span>
+        )
+      ) : null}
     </span>
   );
   const facts =
@@ -554,8 +561,6 @@ function EntryRow({
         variant="flush"
         density={host === "rail" ? "compact" : undefined}
         selected={open}
-        trailing={<CycleEntryMark state={entry.state} size="row" model={entry.track} name={entry.arc ?? entry.title} />}
-        trailingReveal="always"
         // A press on a file atom opens the file and leaves the row as it is:
         // one press, one act.
         onClick={(event) => {
@@ -575,10 +580,13 @@ function EntryRow({
                 </span>
               </>
             ) : (
-              <span className="tug-cycle-surface-label" data-slot="cycle-surface-headline">
+              <span className="tug-cycle-surface-headline" data-slot="cycle-surface-headline">
                 {entry.title}
               </span>
             )}
+            <span className="tug-cycle-surface-title-end">
+              <CycleEntryMark state={entry.state} size="row" model={entry.track} name={entry.arc ?? entry.title} />
+            </span>
           </span>
           {facts !== null || waits !== null || marks !== null || through || open ? (
             <span className="tug-cycle-surface-facts">
@@ -602,14 +610,6 @@ function EntryRow({
                         : "This arc kept no step list."}
                     </span>
                   ) : null}
-                  <span className="tug-cycle-surface-line">
-                    {entry.briefPath !== undefined ? (
-                      <TugAtomRef entity={{ kind: "file", path: entry.briefPath }} />
-                    ) : (
-                      // A brief no longer on disk is named, and is not a link.
-                      <span className="tug-cycle-surface-quiet">{entry.brief}</span>
-                    )}
-                  </span>
                   {entry.note !== undefined ? <span className="tug-cycle-surface-line tug-cycle-surface-note">{entry.note}</span> : null}
                   {stale !== undefined ? (
                     <span className="tug-cycle-surface-line tug-cycle-surface-note">

@@ -128,8 +128,8 @@
 .tug-cycle-surface-header {
   display: flex;
   flex-direction: column;
-  gap: var(--tug-space-2xs);
-  padding-block: var(--tug-space-xs);
+  gap: var(--tug-space-xs);
+  padding-block: var(--tug-space-sm);
   padding-inline: var(--tug-space-sm) var(--tug-space-md);
   background: var(--tug7-surface-global-primary-normal-raised-rest);
   border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
@@ -140,7 +140,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--tug-font-size-lg);
+  font-size: var(--tug-font-size-md);
   font-weight: var(--tug-font-weight-semibold);
 }
 
@@ -153,7 +153,7 @@
 }
 
 .tug-cycle-surface-well {
-  padding: var(--tug-space-sm) var(--tug-space-md);
+  padding: var(--tug-space-md) var(--tug-space-lg);
   background: var(--tug7-surface-card-primary-normal-well-rest);
   border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
   overflow: hidden;
@@ -202,10 +202,12 @@
   align-self: flex-start;
 }
 
-/* The number follows its label, the label centred on it. */
+/* The number follows its label, the label centred on it. A row's title is the
+   row's reading size, set apart by its weight: the cycle's name is the one
+   line a step larger. */
 .tug-cycle-surface-number {
   flex: none;
-  font-size: var(--tug-font-size-lg);
+  font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
@@ -217,7 +219,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--tug-space-2xs);
+  gap: var(--tug-space-sm);
   flex: 1 1 auto;
   min-width: 0;
   padding-block: var(--tug-space-xs);
@@ -231,11 +233,23 @@
   max-inline-size: 100%;
 }
 
+/* What closes a title line: the arc's state, or the arcs a sketch heads. It
+   stands on the title's own line, so it has that line's centre. */
+.tug-cycle-surface-title-end {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--tug-space-sm);
+  font-size: var(--tug-font-size-sm);
+}
+
 .tug-cycle-surface-headline {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-semibold);
 }
 
@@ -251,7 +265,7 @@
 }
 
 .tug-cycle-surface-sketch-body {
-  padding: 0 var(--tug-space-md) var(--tug-space-sm) calc(var(--tug-space-lg) + 2.5em);
+  padding: 0 var(--tug-space-md) var(--tug-space-lg) calc(var(--tug-space-lg) + 2.5em);
   font-size: var(--tug-font-size-sm);
   line-height: 1.5;
 }
@@ -260,8 +274,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--tug-space-2xs);
-  padding-top: var(--tug-space-2xs);
+  gap: var(--tug-space-sm);
   font-size: var(--tug-font-size-sm);
 }
 
@@ -277,6 +290,7 @@
   display: flex;
   flex-direction: column;
   align-self: stretch;
+  padding-block: var(--tug-space-xs);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
@@ -299,8 +313,8 @@
 .tug-cycle-surface-footer {
   display: flex;
   flex-direction: column;
-  gap: var(--tug-space-xs);
-  padding: var(--tug-space-sm) var(--tug-space-md);
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-md) var(--tug-space-lg);
   background: var(--tug7-surface-global-primary-normal-raised-rest);
   font-size: var(--tug-font-size-sm);
 }
@@ -494,6 +508,7 @@
 /* An arc's own name: never cut. The brief's title after it gives way. */
 .tug-cycle-surface-label {
   flex: none;
+  font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-semibold);
   white-space: nowrap;
 }
@@ -670,15 +685,8 @@
   padding: var(--tug-space-xs) var(--tug-space-sm);
 }
 
-.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-number {
-  font-size: var(--tug-font-size-sm);
-}
-
-.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-headline {
-  font-size: var(--tug-font-size-sm);
-}
-
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-facts,
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-title-end,
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-want,
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-sketch-body,
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
@@ -713,6 +721,12 @@
   flex: none;
 }
 
+/* The shade's grip lies over the header's top strip, so the name stands clear
+   of it. */
+.tug-cycle-surface[data-host="shade"] .tug-cycle-surface-header {
+  padding-block-start: calc(var(--tug-space-lg) + var(--tug-space-xs));
+}
+
 .tug-cycle-surface[data-host="shade"] .tug-cycle-surface-list {
   position: relative;
   flex: 1 1 auto;
@@ -741,7 +755,7 @@ body[data-tug-motion="off"] .tug-cycle-surface-list {
   flex-direction: column;
   gap: var(--tug-space-sm);
   padding-inline: calc(var(--tug-space-lg) + 1.5em) var(--tug-space-md);
-  padding-bottom: var(--tug-space-sm);
+  padding-block: var(--tug-space-xs) var(--tug-space-lg);
 }
 
 /* An open sketch's record, as `recordBody` writes it: its want in the text's
