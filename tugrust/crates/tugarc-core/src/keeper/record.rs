@@ -12,8 +12,8 @@ use tugtool_core::session::now_iso8601;
 use crate::cycle::{hold_cycle, load};
 use crate::error::ArcError;
 use crate::record_lock::{Held, LockMode, hold};
-use crate::record_version::Extra;
 use crate::record_store::write_atomically;
+use crate::record_version::Extra;
 
 /// A session, and the turn of it, a change rests on. An event with no turn,
 /// such as a join, names its session alone.

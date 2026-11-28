@@ -70,9 +70,9 @@ const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const SLOT = `${CARD} .session-view-slot`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
-const LIST = `${BODY} [data-slot="session-cycle-shade-list"]`;
-const SKETCH_ROW = `${LIST} [data-asset="sA"] .session-cycle-shade-sketch-label`;
-const BRIEF_ATOM = `${ARC_ENTRY} .session-cycle-shade-facts [data-slot="tug-atom-ref"]`;
+const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
+const SKETCH_ROW = `${LIST} [data-asset="sA"] .tug-cycle-seal`;
+const BRIEF_ATOM = `${ARC_ENTRY} .tug-cycle-surface-facts [data-slot="tug-atom-ref"]`;
 const arcVerb = (kind: string): string => `${ARC_ENTRY_POPOVER} [data-slot="arc-verb"][data-verb="${kind}"]`;
 const CONFIRM = '[data-slot="tug-confirm-popover"]';
 const CHANGES_SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
@@ -150,17 +150,17 @@ const readRest = (app: App): Promise<RestReading> =>
        const shade = document.querySelector(${JSON.stringify(SHADE)});
        const map = document.querySelector(${JSON.stringify(MAP)});
        const list = document.querySelector(${JSON.stringify(LIST)});
-       const assets = Array.from(list?.querySelectorAll('[data-slot="session-cycle-shade-asset"]') ?? []);
+       const assets = Array.from(list?.querySelectorAll('[data-slot="cycle-surface-asset"]') ?? []);
        const entry = list?.querySelector('[data-asset="e1"]');
        return {
          form: shade.getAttribute("data-form"),
-         name: text(document.querySelector(${JSON.stringify(`${BODY} [data-slot="session-cycle-shade-name"]`)})),
+         name: text(document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface-name"]`)})),
          seals: Array.from(map?.querySelectorAll(".tug-cycle-map-seal") ?? []).map(text),
          tiles: Array.from(map?.querySelectorAll(".tug-cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
-         headline: text(entry?.querySelector('[data-slot="session-cycle-shade-headline"]')),
-         arcChip: text(entry?.querySelector(".session-cycle-shade-facts .tug-arc-atom")),
+         headline: text(entry?.querySelector('[data-slot="cycle-surface-headline"]')),
+         arcChip: text(entry?.querySelector(".tug-cycle-surface-facts .tug-arc-atom")),
        };
      })()`,
   );
@@ -191,11 +191,18 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         });
         // The stand-in is drawn once the frame carries the arc's brief title.
         await app.body("A").waitForCondition<boolean>(
-          `(document.querySelector(${JSON.stringify(`${BODY} [data-slot="session-cycle-shade-name"]`)})?.textContent ?? "").includes(${JSON.stringify(BRIEF_TITLE)})`,
+          `(document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface-name"]`)})?.textContent ?? "").includes(${JSON.stringify(BRIEF_TITLE)})`,
           { timeoutMs: 30_000 },
         );
         await app.dispatchControlAction("toggle-arc-shade");
         await shadeRaised(app);
+
+        // The shade rises in its Active view; the whole map, with a tile named
+        // for each entry, is the All view's.
+        await app.body("A").click(`${BODY} [data-slot="tug-choice-group"] [data-choice-value="all"]`);
+        await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(MAP)}) !== null`, {
+          timeoutMs: 8_000,
+        });
 
         // ── The cycle body, named by the brief, reading A to 1 ────────────
         const rest = await readRest(app);

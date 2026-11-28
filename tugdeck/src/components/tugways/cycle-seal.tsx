@@ -20,14 +20,16 @@ import { cn } from "@/lib/utils";
 export interface CycleSealProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /** The sketch's letter on its cycle. */
   letter: string;
+  /** The series tone, 1 to 8, of the want the sketch belongs to. Absent, the ring is the seal's own tone. */
+  hue?: number;
 }
 
 export const CycleSeal = React.forwardRef<HTMLSpanElement, CycleSealProps>(function CycleSeal(
-  { letter, className, ...rest },
+  { letter, hue, className, ...rest },
   ref,
 ) {
   return (
-    <span ref={ref} data-slot="tug-cycle-seal" className={cn("tug-cycle-seal", className)} {...rest}>
+    <span ref={ref} data-slot="tug-cycle-seal" data-hue={hue} className={cn("tug-cycle-seal", className)} {...rest}>
       {letter}
     </span>
   );

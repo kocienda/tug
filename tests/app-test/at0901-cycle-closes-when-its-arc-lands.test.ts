@@ -61,7 +61,7 @@ const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const RAIL = ".arcs-section";
-const PIN = `${RAIL} [data-slot="arcs-cycle-pin"]`;
+const PIN = `${RAIL} [data-slot="cycle-surface-pin"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -130,8 +130,8 @@ interface RailReading {
 
 const readRail = `(() => ({
   pins: document.querySelectorAll(${JSON.stringify(PIN)}).length,
-  names: Array.from(document.querySelectorAll(${JSON.stringify(`${PIN} [data-slot="arcs-cycle-name"]`)})).map((el) => (el.textContent ?? "").trim()),
-  entries: document.querySelectorAll(${JSON.stringify(`${RAIL} [data-slot="arcs-cycle-entry"]`)}).length,
+  names: Array.from(document.querySelectorAll(${JSON.stringify(`${PIN} [data-slot="cycle-surface-name"]`)})).map((el) => (el.textContent ?? "").trim()),
+  entries: document.querySelectorAll(${JSON.stringify(`${RAIL} [data-slot="cycle-surface-asset"][data-kind="entry"]`)}).length,
   text: (document.querySelector(${JSON.stringify(RAIL)})?.textContent ?? "").replace(/\\s+/g, " ").trim(),
 }))()`;
 

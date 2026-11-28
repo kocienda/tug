@@ -55,7 +55,7 @@ const LONG = "at0900-long";
 const SHORT = "at0900-short";
 
 const CARD = ".arcs-section";
-const MAP = `${CARD} [data-slot="arcs-cycle-pin"] .tug-cycle-map`;
+const MAP = `${CARD} [data-slot="cycle-surface"] .tug-cycle-map`;
 const TILES = `${MAP} .tug-cycle-map-tile`;
 /** A tile by its entry's number: the map names a tile "<n>, <where it stands>". */
 const tile = (n: number): string => `${TILES}[aria-label^="${n}, "]`;
@@ -168,6 +168,13 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () =
 
         await app.dispatchControlAction("toggle-arcs");
         const card = kindBody(app, "dashes");
+        // The card's cycles rise in the Active view; the map is All's.
+        const viewAll = `${CARD} [data-slot="cycle-surface"] [data-slot="tug-choice-group"] [data-choice-value="all"]`;
+        await card.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(viewAll)}) !== null`,
+          { timeoutMs: 30000 },
+        );
+        await card.click(viewAll);
 
         // Both tiles running and drawing their tracks' ticks.
         await card

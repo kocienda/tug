@@ -7,8 +7,9 @@
  * was drawn in. The rest pin the guarantees every host relies on: implied
  * waits are not drawn, a wire never runs through a tile it does not join, a
  * sketch's seal stands beside the entries it heads, bad input never hangs,
- * the two sizes come out at their measures, and the selection rule is the
- * one both hosts apply.
+ * the two sizes come out at their measures, a long run wraps into rows that
+ * each open with the tile they continue from, a sketch that follows another
+ * is linked to it, and the selection rule is the one both hosts apply.
  */
 
 import { describe, expect, it } from "bun:test";
@@ -17,13 +18,16 @@ import {
   CYCLE_MAP_MEASURES,
   NO_PICKS,
   cycleMapGeometry,
+  cycleMapPerRow,
   entryKey,
   headsOf,
   layoutCycleMap,
   pickOnMap,
   reducedWaits,
+  rowSketches,
   sealCycleMap,
   sketchKey,
+  wrapCycleMap,
   type CycleMapEntry,
   type CycleMapLayout,
   type CycleMapSeat,
@@ -413,5 +417,136 @@ describe("cycle-map-layout — selection", () => {
     pickOnMap(chosen, "e2", true);
     pickOnMap(chosen, "e1", true);
     expect([...chosen]).toEqual(["e1"]);
+  });
+});
+
+/** A run of ten, each waiting on the one before it; the fourth came from sketch B. */
+const CHAIN: readonly CycleMapSource[] = Array.from({ length: 10 }, (_, i) => ({
+  n: i + 1,
+  waits: i === 0 ? [] : [i],
+  from: [i === 3 ? "B" : "A"],
+}));
+
+describe("cycle-map-layout — rows", () => {
+  it("a row holds what the host's width fits, less a column for its seal, and never fewer than two", () => {
+    const full = CYCLE_MAP_MEASURES.full;
+    expect(cycleMapPerRow(full.pad * 2 + full.colW * 6, "full")).toBe(5);
+    expect(cycleMapPerRow(full.pad * 2 + full.colW * 6 - 1, "full")).toBe(4);
+    expect(cycleMapPerRow(0, "full")).toBe(2);
+    const compact = CYCLE_MAP_MEASURES.compact;
+    expect(cycleMapPerRow(compact.pad * 2 + compact.colW * 4, "compact")).toBe(3);
+  });
+
+  it("a run that fits is one row, unchanged", () => {
+    expect(wrapCycleMap(CHAIN, 10)).toEqual([[...CHAIN]]);
+    expect(wrapCycleMap(CHAIN, 40)).toEqual([[...CHAIN]]);
+    expect(wrapCycleMap([], 4)).toEqual([]);
+  });
+
+  it("a later row opens with the tile its run continues from, drawn again with no waits and no sketches", () => {
+    const rows = wrapCycleMap(CHAIN, 4);
+    expect(rows.map((row) => row.map((s) => s.n))).toEqual([
+      [1, 2, 3, 4],
+      [4, 5, 6, 7, 8],
+      [8, 9, 10],
+    ]);
+    expect(rows[1]![0]).toEqual({ n: 4, waits: [], from: [] });
+    expect(rows[2]![0]).toEqual({ n: 8, waits: [], from: [] });
+    // The wire into the row is the real one: 5 still waits on 4.
+    expect(rows[1]![1]!.waits).toEqual([4]);
+    const layout = layoutCycleMap(sealCycleMap(rows[1]!).entries);
+    expect(waitsOf(layout, 5)).toEqual([4]);
+  });
+
+  it("an entry that continues a run drops a sketch already sealed above, and the first row keeps every sketch", () => {
+    const rows = wrapCycleMap(CHAIN, 4);
+    expect(rows[0]!.map((s) => s.from)).toEqual([["A"], ["A"], ["A"], ["B"]]);
+    expect(rows[1]!.slice(1).every((s) => s.from.length === 0)).toBe(true);
+    // No seal stands on a row whose every entry only continues the run.
+    expect([...sealCycleMap(rows[1]!).letters.values()]).toEqual([]);
+  });
+
+  it("a sketch first met on a later row is sealed there", () => {
+    // Cut at three, the fourth entry opens the second row and is the first from B.
+    const rows = wrapCycleMap(CHAIN, 3);
+    expect(rows[1]!.map((s) => [s.n, s.from])).toEqual([
+      [3, []],
+      [4, ["B"]],
+      [5, []],
+      [6, []],
+    ]);
+    expect([...sealCycleMap(rows[1]!).letters.values()]).toEqual(["B"]);
+  });
+
+  it("an entry on a later row that waits on nothing keeps its sketches, so its seal is drawn beside it", () => {
+    const loose: CycleMapSource[] = [
+      { n: 1, waits: [], from: ["A"] },
+      { n: 2, waits: [1], from: ["A"] },
+      { n: 3, waits: [], from: ["A"] },
+    ];
+    expect(wrapCycleMap(loose, 2)[1]).toEqual([{ n: 3, waits: [], from: ["A"] }]);
+  });
+
+  it("a row carries each entry it waits on from above once, and none it holds itself", () => {
+    const fan: CycleMapSource[] = [
+      { n: 1, waits: [], from: [] },
+      { n: 2, waits: [], from: [] },
+      { n: 3, waits: [1, 2], from: [] },
+      { n: 4, waits: [1, 3], from: [] },
+    ];
+    expect(wrapCycleMap(fan, 2)[1]!.map((s) => s.n)).toEqual([1, 2, 3, 4]);
+    // A wait on a number the cycle does not hold carries nothing.
+    expect(wrapCycleMap([{ n: 1, waits: [9], from: [] }], 2)).toEqual([[{ n: 1, waits: [9], from: [] }]]);
+  });
+
+  it("each row seals the sketches its entries came from, and the first those no entry came from", () => {
+    const rows = wrapCycleMap(CHAIN, 3);
+    const sketches = ["A", "B", "C"];
+    expect(rowSketches(rows[0]!, true, CHAIN, sketches)).toEqual(["A", "C"]);
+    expect(rowSketches(rows[1]!, false, CHAIN, sketches)).toEqual(["B"]);
+    expect(rowSketches(rows[2]!, false, CHAIN, sketches)).toEqual([]);
+  });
+});
+
+describe("cycle-map-layout — the lineage link", () => {
+  const two: CycleMapSource[] = [
+    { n: 1, waits: [], from: ["A"] },
+    { n: 2, waits: [1], from: ["B"] },
+  ];
+
+  it("a sketch that follows another waits on its seal, and is seated after it", () => {
+    const sealed = sealCycleMap(two, ["A", "B"], new Map([["B", "A"]]));
+    const sealOf = new Map([...sealed.letters].map(([n, letter]) => [letter, n]));
+    const a = sealOf.get("A")!;
+    const b = sealOf.get("B")!;
+    expect(sealed.entries.find((e) => e.n === b)?.waits).toEqual([a]);
+    expect(sealed.entries.find((e) => e.n === a)?.waits).toEqual([]);
+    const layout = layoutCycleMap(sealed.entries);
+    expect(waitsOf(layout, b)).toEqual([a]);
+    expect(seatOf(layout, b).col).toBeGreaterThan(seatOf(layout, a).col);
+  });
+
+  it("with nothing followed the seals are as they were, and a sketch following one off the map or itself is a want of its own", () => {
+    const plain = sealCycleMap(two, ["A", "B"]);
+    expect(sealCycleMap(two, ["A", "B"], new Map())).toEqual(plain);
+    expect(sealCycleMap(two, ["A", "B"], new Map([["B", "Z"]]))).toEqual(plain);
+    expect(sealCycleMap(two, ["A", "B"], new Map([["B", "B"]]))).toEqual(plain);
+  });
+
+  it("the link runs on to the seal it joins, which stands at its column's far side", () => {
+    const sealed = sealCycleMap(two, ["A", "B"], new Map([["B", "A"]]));
+    const b = [...sealed.letters].find(([, letter]) => letter === "B")![0];
+    for (const size of ["full", "compact"] as const) {
+      const g = cycleMapGeometry(layoutCycleMap(sealed.entries), size);
+      const box = g.boxes.find((x) => x.n === b)!;
+      const link = g.strokes.find((s) => s.to === b)!;
+      const y = box.top + box.height / 2;
+      expect(link.path.endsWith(` L ${box.left - 5} ${y}`)).toBe(true);
+      expect(link.head.startsWith(`M ${box.left} ${y} `)).toBe(true);
+      // A wire into a tile still ends at its column's edge.
+      const tile = g.boxes.find((x) => x.n === 2)!;
+      const wire = g.strokes.find((s) => s.to === 2 && s.from === 1)!;
+      expect(wire.head.startsWith(`M ${tile.left} `)).toBe(true);
+    }
   });
 });

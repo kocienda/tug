@@ -13,6 +13,8 @@
  * reads anything — so the fresh scratch this file builds needs no extra step.
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.css
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/tugways/cards/session-changes/arc-row-menu.tsx
  * @covers tugdeck/src/components/tugways/cards/arc-replay-notice-controller.tsx

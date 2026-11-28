@@ -1,0 +1,45 @@
+/**
+ * @tug-pairings {
+ *   --tug7-element-global-text-normal-subtle-rest | --tug7-surface-global-primary-normal-default-rest | informational
+ * }
+ */
+
+/* arc-row-verbs.css — a cycle entry's verbs, under its open row.
+
+   The verb row, the join register and the wait are `ArcVerbRow`'s,
+   `ArcJoinRegisterView`'s and one sentence; what is here is the column they
+   stand in. The row above is already at the reading's inset, so the loose
+   row's inset is taken back.
+
+   @tug-pairings
+   | Element                                      | Surface                                          | Role          | Context          |
+   |----------------------------------------------|--------------------------------------------------|---------------|------------------|
+   | --tug7-element-global-text-normal-subtle-rest | --tug7-surface-global-primary-normal-default-rest | informational | what a wheel waits on |
+
+   Laws: [L06] appearance via CSS, [L16] pairings declared, [L19] component
+   authoring guide. */
+
+.arc-cycle-verbs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-width: 0;
+  align-self: stretch;
+}
+
+.arc-cycle-verbs > .arcs-verb-row,
+.arc-cycle-verbs > .arcs-register {
+  display: block;
+  min-width: 0;
+  padding-inline-start: 0;
+}
+
+.arc-cycle-verbs > :empty {
+  display: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.arc-cycle-verbs-waiting {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}

@@ -232,9 +232,37 @@ function statementLoop(arcs: StatedArc[]): number | null {
   return null;
 }
 
+/** The slash command that opens an arc, without its slash. */
+export const ARC_COMMAND = "arc";
+
+/** What follows the command's name when it opens a stated arc: the arc's name, then its brief. */
+export function arcCommandArgs(arc: Pick<StatedArc, "name" | "brief">): string {
+  return `${arc.name} @${arc.brief}`;
+}
+
 /** The command that opens a stated arc, as the brief skill writes it. */
 export function arcCommandText(arc: Pick<StatedArc, "name" | "brief">): string {
-  return `/arc ${arc.name} @${arc.brief}`;
+  return `/${ARC_COMMAND} ${arcCommandArgs(arc)}`;
+}
+
+/**
+ * The name `/arc` gives an arc handed a brief and no name: the brief's file
+ * stem, with a trailing `-brief` removed. `briefs/one-door-brief.md` is
+ * `one-door`.
+ */
+export function arcNameFromBrief(brief: string): string {
+  const file = brief.slice(brief.lastIndexOf("/") + 1);
+  const stem = file.endsWith(".md") ? file.slice(0, -3) : file;
+  return stem.endsWith("-brief") && stem.length > "-brief".length ? stem.slice(0, -"-brief".length) : stem;
+}
+
+/**
+ * The arc a cycle's entry opens as: the name it was queued under, else the
+ * one `/arc` would derive from its brief.
+ */
+export function entryStatedArc(entry: { name?: string; brief: string }): Pick<StatedArc, "name" | "brief"> {
+  const brief = normalBrief(entry.brief);
+  return { name: entry.name !== undefined && entry.name !== "" ? entry.name : arcNameFromBrief(brief), brief };
 }
 
 /** Where a stated arc stands. */

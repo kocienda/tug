@@ -3,33 +3,34 @@
  *
  * The golden frame holds one cycle of four entries, one in each state, with a
  * sketch; a live arc its running entry names; and two branchless arcs no
- * entry names. The rules pinned here: an arc is drawn once, a cycle of one is
- * a section like any other, every sketch has a row, and a frame with no
- * cycles projects exactly the rows the card drew before it knew of cycles.
+ * entry names. The rules pinned here are the card's own: an arc is drawn
+ * once, a cycle of one is a cycle like any other, the followed session is
+ * every cycle's session, and a frame with no cycles projects exactly the rows
+ * the card drew before it knew of cycles.
+ *
+ * What a cycle's rows, tiles, sketches and sentences are is `readCycle`'s,
+ * and is pinned in `cycle-read.test.ts`. Which rows a press opens, and what
+ * several open rows do to the list, is the surface's, pinned in
+ * `session-cycle-shade-model.test.ts`: the card no longer holds a fold or a
+ * selection of its own.
  */
 
 import { describe, expect, test } from "bun:test";
 
 import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
-import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
+import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import type {
-  ArcChangesetEntry,
   CycleEntryWire,
   CycleWire,
   WorkspacesChangesetSnapshot,
 } from "@/lib/changeset-types";
 import {
   arcRowsFromSnapshot,
-  cycleChosen,
-  cycleIsFolded,
+  cycleEntryRows,
   documentArcRowsFromSnapshot,
-  foldCycle,
   listArcsCard,
-  NO_CYCLE_VIEW,
-  pressCycleMap,
-  pressCycleRow,
   projectArcsCard,
-  type CycleSection,
+  type ArcsCardSession,
 } from "../arcs-projection";
 
 const DATA = golden as WorkspacesChangesetSnapshot;
@@ -38,6 +39,12 @@ const GOLDEN_CYCLE = DATA.projects[0]!.cycles![0]!;
 const BOUND = "sess-0197a2b4-c8d1-7e02-9f3a-b5c6d7e8f901";
 /** The owner key the running entry and the live arc row share. */
 const RUNNING_KEY = "tugarc/fix-join#1723500000000-a1b2c3";
+
+/** A card following `session`, with no line store behind it. */
+function following(session: string | null): ArcsCardSession {
+  return { session, lineOf: () => null };
+}
+const NOBODY = following(null);
 
 /** The golden frame with its first project's cycles replaced. */
 function withCycles(cycles: CycleWire[]): WorkspacesChangesetSnapshot {
@@ -55,10 +62,8 @@ function cycleWith(
   return { ...GOLDEN_CYCLE, entries, ...rest };
 }
 
-function sectionOf(snapshot: WorkspacesChangesetSnapshot, followed: string | null = null): CycleSection {
-  const item = projectArcsCard(snapshot, followed).cycles[0]!;
-  if (item.kind !== "section") throw new Error("expected a section");
-  return item;
+function cycleOf(snapshot: WorkspacesChangesetSnapshot, followed: string | null = null): CycleRead {
+  return projectArcsCard(snapshot, following(followed)).cycles[0]!;
 }
 
 describe("projectArcsCard — no cycles", () => {
@@ -67,7 +72,7 @@ describe("projectArcsCard — no cycles", () => {
       ...DATA,
       projects: DATA.projects.map(({ cycles: _cycles, ...rest }) => rest),
     };
-    const projection = projectArcsCard(bare, null);
+    const projection = projectArcsCard(bare, NOBODY);
     expect(projection.cycles).toEqual([]);
     expect(projection.arcs).toEqual(arcRowsFromSnapshot(bare));
     expect(projection.plans).toEqual(documentArcRowsFromSnapshot(bare));
@@ -76,24 +81,31 @@ describe("projectArcsCard — no cycles", () => {
   });
 
   test("an empty frame is empty", () => {
-    const projection = projectArcsCard({ projects: [] }, null);
-    expect(projection).toEqual({ cycles: [], arcs: [], plans: [], empty: true });
+    const projection = projectArcsCard({ projects: [] }, NOBODY);
+    expect(projection).toEqual({
+      cycles: [],
+      rows: { arcs: new Map(), plans: new Map() },
+      arcs: [],
+      plans: [],
+      empty: true,
+    });
   });
 });
 
 describe("projectArcsCard — an arc is drawn once", () => {
   test("a live arc a running entry names is in its cycle and not in the loose list", () => {
-    const projection = projectArcsCard(DATA, null);
+    const projection = projectArcsCard(DATA, NOBODY);
     expect(arcRowsFromSnapshot(DATA).map((r) => r.ownerId)).toContain(RUNNING_KEY);
     expect(projection.arcs.map((r) => r.ownerId)).not.toContain(RUNNING_KEY);
 
-    const section = sectionOf(DATA);
-    const running = section.assets.find((a) => a.key === entryKey(2));
-    expect(running?.kind === "entry" && running.row.arc?.ownerId).toBe(RUNNING_KEY);
+    const running = cycleOf(DATA).entries.find((e) => e.n === 2);
+    expect(running?.arcEntry?.owner_id).toBe(RUNNING_KEY);
+    // The row behind it is still found, for the entry's verbs.
+    expect(projection.rows.arcs.get(running!.ownerId!)?.ownerId).toBe(RUNNING_KEY);
   });
 
   test("the loose arcs keep their order, less the one drawn", () => {
-    const projection = projectArcsCard(DATA, null);
+    const projection = projectArcsCard(DATA, NOBODY);
     expect(projection.arcs).toEqual(
       arcRowsFromSnapshot(DATA).filter((r) => r.ownerId !== RUNNING_KEY),
     );
@@ -108,10 +120,10 @@ describe("projectArcsCard — an arc is drawn once", () => {
         e.n === 2 ? { ...e, owner_id: "tugarc/fix-join#999-ffffff" } : e,
       ),
     );
-    const projection = projectArcsCard(withCycles([other]), null);
+    const projection = projectArcsCard(withCycles([other]), NOBODY);
     expect(projection.arcs.map((r) => r.ownerId)).toContain(RUNNING_KEY);
-    const running = sectionOf(withCycles([other])).assets.find((a) => a.key === entryKey(2));
-    expect(running?.kind === "entry" && running.row.arc).toBeNull();
+    const running = cycleOf(withCycles([other])).entries.find((e) => e.n === 2);
+    expect(running?.arcEntry).toBeNull();
   });
 
   test("a branchless arc a running entry names leaves the paperwork list", () => {
@@ -122,18 +134,20 @@ describe("projectArcsCard — an arc is drawn once", () => {
       ),
     );
     const snapshot = withCycles([cycle]);
-    const projection = projectArcsCard(snapshot, null);
+    const projection = projectArcsCard(snapshot, NOBODY);
     expect(projection.plans.map((r) => r.entry.owner_id)).not.toContain(planKey);
     expect(projection.plans.length).toBe(documentArcRowsFromSnapshot(snapshot).length - 1);
 
-    const running = sectionOf(snapshot).assets.find((a) => a.key === entryKey(2));
-    if (running?.kind !== "entry") throw new Error("expected the entry");
-    expect(running.row.plan?.entry.owner_id).toBe(planKey);
+    const running = cycleOf(snapshot).entries.find((e) => e.n === 2);
+    if (running === undefined) throw new Error("expected the entry");
+    expect(running.planEntry?.owner_id).toBe(planKey);
     // Its track comes from the paperwork's counters.
-    expect(running.row.track?.steps).toMatchObject({ done: 1, total: 5 });
+    expect(running.track?.steps).toMatchObject({ done: 1, total: 5 });
+    // And its paperwork row is found, for the entry's verbs.
+    expect(projection.rows.plans.get(planKey)?.entry.owner_id).toBe(planKey);
   });
 
-  test("a cycle carried by two projects is one section", () => {
+  test("a cycle carried by two projects is one cycle", () => {
     const twice: WorkspacesChangesetSnapshot = {
       ...DATA,
       projects: [
@@ -141,254 +155,106 @@ describe("projectArcsCard — an arc is drawn once", () => {
         { ...DATA.projects[1]!, cycles: [GOLDEN_CYCLE] },
       ],
     };
-    expect(projectArcsCard(twice, null).cycles.length).toBe(1);
+    expect(projectArcsCard(twice, NOBODY).cycles.length).toBe(1);
   });
 });
 
-describe("projectArcsCard — a section", () => {
-  test("carries the header text and the strip, and counts a dropped entry as not landed", () => {
-    const section = sectionOf(DATA);
-    expect(section.id).toBe("3f9a1c2e");
-    expect(section.name).toBe("Arc hardening");
-    expect(section.landedText).toBe("1 of 4 landed");
-    expect(section.strip).toEqual(["joined", "running", "ready", "waiting"]);
-
-    // An entry given up stays in its place, in the strip, on the map and in
-    // the total, and is never one of the landed.
-    const dropped = cycleWith(
-      GOLDEN_CYCLE.entries.map((e) => (e.n === 3 ? { ...e, state: "dropped" as const } : e)),
-    );
-    const given = sectionOf(withCycles([dropped]));
-    expect(given.landedText).toBe("1 of 4 landed");
-    expect(given.strip).toEqual(["joined", "running", "dropped", "waiting"]);
-    expect(given.tiles.map((t) => t.state)).toEqual(["joined", "running", "dropped", "waiting"]);
-    const third = given.assets.find((a) => a.key === entryKey(3));
-    expect(third?.kind === "entry" && third.row.sentence).toBe("Dropped");
+describe("projectArcsCard — a cycle is the one reading of it", () => {
+  test("carries the cycle's id, its name and how much has landed", () => {
+    const read = cycleOf(DATA);
+    expect(read.id).toBe("3f9a1c2e");
+    expect(read.name).toBe("Arc hardening");
+    expect(read.landedText).toBe("1 of 4 landed");
+    expect(read.entries.map((e) => e.state)).toEqual(["joined", "running", "ready", "waiting"]);
   });
 
-  test("lists the sketch before the entries that came from it, then every entry", () => {
-    const section = sectionOf(DATA);
-    expect(section.assets.map((a) => a.key)).toEqual([
-      sketchKey("A"),
-      entryKey(1),
-      entryKey(2),
-      entryKey(3),
-      entryKey(4),
-    ]);
-    const sketch = section.assets[0]!;
-    if (sketch.kind !== "sketch") throw new Error("expected the sketch");
-    expect(sketch.sketch.entries).toEqual([1]);
-    expect(sketch.sketch.want.length).toBeGreaterThan(0);
-    expect(sketch.sketch.text.startsWith(sketch.sketch.want)).toBe(true);
-    expect(section.sketches).toEqual([{ letter: "A", want: sketch.sketch.want }]);
+  test("the followed session is the cycle's session: its running entry is here", () => {
+    const followed = cycleOf(DATA, BOUND);
+    expect(followed.entries[1]!.where).toBe("here");
+    expect(followed.now?.n).toBe(2);
+    expect(followed.tiles[1]!.elsewhere).toBeUndefined();
   });
 
-  test("a sketch no entry came from is listed after the entries", () => {
-    const cycle = cycleWith(GOLDEN_CYCLE.entries, {
-      sketches: [
-        ...GOLDEN_CYCLE.sketches!,
-        { letter: "B", id: "0b0b0b0b", added: "2026-11-22T10:00:00Z" },
-      ],
-    });
-    const section = sectionOf(withCycles([cycle]));
-    expect(section.assets.map((a) => a.key)).toEqual([
-      sketchKey("A"),
-      entryKey(1),
-      entryKey(2),
-      entryKey(3),
-      entryKey(4),
-      sketchKey("B"),
-    ]);
-    const last = section.assets[section.assets.length - 1]!;
-    // The store holds no text for it: the row has a letter and no words.
-    expect(last.kind === "sketch" && last.sketch).toMatchObject({
-      letter: "B",
-      want: "",
-      text: "",
-      entries: [],
-    });
-    expect(section.sketches.map((s) => s.letter)).toEqual(["A", "B"]);
+  test("a running entry bound to any other session is elsewhere", () => {
+    const other = cycleOf(DATA, "sess-other");
+    expect(other.entries[1]!.where).toBe("elsewhere");
+    expect(other.now).toBeNull();
+    expect(other.tiles.filter((t) => t.elsewhere).length).toBe(1);
   });
 
-  test("a later sketch stands before the first entry that came from it", () => {
-    const cycle = cycleWith(
-      GOLDEN_CYCLE.entries.map((e) => (e.n === 3 ? { ...e, from: ["B", "A"] } : e)),
-      {
-        sketches: [
-          ...GOLDEN_CYCLE.sketches!,
-          { letter: "B", id: "0b0b0b0b", added: "2026-11-22T10:00:00Z" },
-        ],
-      },
-    );
-    expect(sectionOf(withCycles([cycle])).assets.map((a) => a.key)).toEqual([
-      sketchKey("A"),
-      entryKey(1),
-      entryKey(2),
-      sketchKey("B"),
-      entryKey(3),
-      entryKey(4),
-    ]);
-  });
-
-  test("a letter an entry names that the cycle does not record still has a row and a seal", () => {
-    const cycle = cycleWith(
-      GOLDEN_CYCLE.entries.map((e) => (e.n === 4 ? { ...e, from: ["C"] } : e)),
-    );
-    const section = sectionOf(withCycles([cycle]));
-    expect(section.sketches.map((s) => s.letter)).toEqual(["A", "C"]);
-    expect(section.assets.map((a) => a.key)).toContain(sketchKey("C"));
-  });
-});
-
-describe("projectArcsCard — rows and tiles", () => {
-  test("a row is called by its brief's title, else its file, never its arc", () => {
-    const rows = sectionOf(DATA).assets.flatMap((a) => (a.kind === "entry" ? [a.row] : []));
-    // The first two carry arcs and are still headed by their briefs' titles.
-    expect(rows.map((r) => r.title)).toEqual([
-      "The arc cockpit",
-      "Fix the join",
-      "arc-hardening-brief.md",
-      "arc-polish-brief.md",
-    ]);
-    const titled = cycleWith(
-      GOLDEN_CYCLE.entries.map((e) =>
-        e.n === 3 ? { ...e, brief_title: "Harden the arc" } : e,
-      ),
-    );
-    const third = sectionOf(withCycles([titled])).assets.find((a) => a.key === entryKey(3));
-    expect(third?.kind === "entry" && third.row.title).toBe("Harden the arc");
-  });
-
-  test("each tile names its entry, then says where it stands", () => {
-    const tiles = sectionOf(DATA, BOUND).tiles;
-    expect(tiles.map((t) => t.label)).toEqual([
-      "The arc cockpit · Joined",
-      "Fix the join · Running in this session",
-      "arc-hardening-brief.md · after the release",
-      "arc-polish-brief.md · Waits on 2, 3",
-    ]);
-    expect(tiles.map((t) => t.state)).toEqual(["joined", "running", "ready", "waiting"]);
-    expect(tiles[0]!.from).toEqual(["A"]);
-    expect(tiles[3]!.waits).toEqual([2, 3]);
-  });
-
-  test("a wait already joined is not one the sentence names", () => {
-    const cycle = cycleWith(
-      GOLDEN_CYCLE.entries.map((e) =>
-        e.n === 4 ? { ...e, waits: [1, 3, 9] } : e,
-      ),
-    );
-    const fourth = sectionOf(withCycles([cycle])).assets.find((a) => a.key === entryKey(4));
-    if (fourth?.kind !== "entry") throw new Error("expected the entry");
-    // 1 has joined, and 9 is not in the cycle.
-    expect(fourth.row.openWaits).toEqual([3]);
-    expect(fourth.row.sentence).toBe("Waits on 3");
-  });
-
-  test("a running tile is elsewhere only when a followed session is not its own", () => {
-    const running = (followed: string | null) => sectionOf(DATA, followed).tiles[1]!;
-    expect(running(BOUND).elsewhere).toBeUndefined();
-    expect(running("sess-other").elsewhere).toBe(true);
-    expect(running("sess-other").label).toBe("Fix the join · Running in another session");
-    // With nothing followed, no tile draws the dot.
-    expect(running(null).elsewhere).toBeUndefined();
-    expect(sectionOf(DATA, "sess-other").tiles.filter((t) => t.elsewhere).length).toBe(1);
-  });
-
-  test("a running tile's track is its arc row's", () => {
-    // The golden arc carries no ledger: its tile draws the track's phases
-    // with no ticks.
-    expect(sectionOf(DATA).tiles[1]!.track?.steps).toBeNull();
-
-    const stepped: WorkspacesChangesetSnapshot = {
-      ...DATA,
-      projects: [
-        {
-          ...DATA.projects[0]!,
-          changesets: DATA.projects[0]!.changesets.map((entry) =>
-            entry.kind === "arc" && entry.owner_id === RUNNING_KEY
-              ? ({
-                  ...entry,
-                  steps: [
-                    { title: "One", status: "done" },
-                    { title: "Two", status: "withdrawn" },
-                    { title: "Three", status: "in progress" },
-                    { title: "Four", status: "pending" },
-                  ],
-                } satisfies ArcChangesetEntry)
-              : entry,
-          ),
-        },
-        ...DATA.projects.slice(1),
-      ],
-    };
-    const tiles = sectionOf(stepped).tiles;
-    // The track's own reading of the ledger: a withdrawn row is a tick of its own.
-    expect(tiles[1]!.track?.steps).toMatchObject({ done: 2, total: 4 });
-    // Only a running entry draws a track.
-    expect(tiles.filter((t) => t.track !== undefined).length).toBe(1);
+  // [B06] A card that follows no session used to read a bound running entry as
+  // plain "Running". The one projection has one answer for every surface: an
+  // entry bound to a session that is not the surface's is elsewhere.
+  test("with no session followed, a bound running entry is elsewhere and nothing runs now", () => {
+    const none = cycleOf(DATA);
+    expect(none.entries[1]!.where).toBe("elsewhere");
+    expect(none.now).toBeNull();
   });
 });
 
 describe("projectArcsCard — a cycle of one", () => {
-  test("is a section like any other: its name, its map and its sketch", () => {
+  test("is a cycle like any other: its name, its map and its sketch", () => {
     const solo = cycleWith([GOLDEN_CYCLE.entries[1]!]);
-    const section = sectionOf(withCycles([solo]));
-    expect(section.id).toBe(GOLDEN_CYCLE.id);
-    expect(section.name).toBe(GOLDEN_CYCLE.name);
-    expect(section.landedText).toBe("0 of 1 landed");
-    expect(section.tiles.map((t) => t.n)).toEqual([GOLDEN_CYCLE.entries[1]!.n]);
-    expect(section.sketches.length).toBe(GOLDEN_CYCLE.sketches?.length ?? 0);
-    expect(section.assets.filter((a) => a.kind === "sketch").length).toBe(section.sketches.length);
-    const entry = section.assets.find((a) => a.kind === "entry");
-    expect(entry?.kind === "entry" && entry.row.title).toBe("Fix the join");
-    expect(entry?.kind === "entry" && entry.row.arc?.ownerId).toBe(RUNNING_KEY);
+    const read = cycleOf(withCycles([solo]));
+    expect(read.id).toBe(GOLDEN_CYCLE.id);
+    expect(read.name).toBe(GOLDEN_CYCLE.name);
+    expect(read.landedText).toBe("0 of 1 landed");
+    expect(read.tiles.map((t) => t.n)).toEqual([GOLDEN_CYCLE.entries[1]!.n]);
+    expect(read.sketches.length).toBe(GOLDEN_CYCLE.sketches?.length ?? 0);
+    expect(read.seals.length).toBe(read.sketches.length);
+    expect(read.entries[0]!.title).toBe("Fix the join");
+    expect(read.entries[0]!.arcEntry?.owner_id).toBe(RUNNING_KEY);
     // Its arc is still drawn once.
     expect(
-      projectArcsCard(withCycles([solo]), null).arcs.map((r) => r.ownerId),
+      projectArcsCard(withCycles([solo]), NOBODY).arcs.map((r) => r.ownerId),
     ).not.toContain(RUNNING_KEY);
   });
 
   test("a second entry makes it a cycle of two, in the same shape", () => {
     const two = cycleWith(GOLDEN_CYCLE.entries.slice(0, 2));
-    expect(sectionOf(withCycles([two])).landedText).toBe("1 of 2 landed");
+    expect(cycleOf(withCycles([two])).landedText).toBe("1 of 2 landed");
   });
 
   test("a cycle with no entry draws nothing", () => {
-    const projection = projectArcsCard(withCycles([cycleWith([])]), null);
+    const projection = projectArcsCard(withCycles([cycleWith([])]), NOBODY);
     expect(projection.cycles).toEqual([]);
   });
 
   test("cycles keep the frame's order", () => {
     const first = cycleWith([GOLDEN_CYCLE.entries[0]!], { id: "aaaaaaaa" });
-    const projection = projectArcsCard(withCycles([first, GOLDEN_CYCLE]), null);
-    expect(projection.cycles.map((c) => [c.kind, c.id])).toEqual([
-      ["section", "aaaaaaaa"],
-      ["section", "3f9a1c2e"],
-    ]);
+    const projection = projectArcsCard(withCycles([first, GOLDEN_CYCLE]), NOBODY);
+    expect(projection.cycles.map((c) => c.id)).toEqual(["aaaaaaaa", "3f9a1c2e"]);
+  });
+});
+
+describe("cycleEntryRows", () => {
+  test("holds every arc row and every paperwork row by owner key", () => {
+    const rows = cycleEntryRows(DATA);
+    expect([...rows.arcs.keys()].sort()).toEqual(
+      arcRowsFromSnapshot(DATA).map((r) => r.ownerId).sort(),
+    );
+    expect([...rows.plans.keys()].sort()).toEqual(
+      documentArcRowsFromSnapshot(DATA).map((r) => r.entry.owner_id).sort(),
+    );
+    expect(rows.arcs.get(RUNNING_KEY)?.projectDir).toBe(DATA.projects[0]!.project_dir);
   });
 });
 
 describe("listArcsCard — the rows the arrows walk", () => {
-  const projection = projectArcsCard(DATA, null);
-  const section = sectionOf(DATA);
-  const kinds = (view = NO_CYCLE_VIEW): string[] =>
-    listArcsCard(projection, view).map((item) => item.kind);
+  const projection = projectArcsCard(DATA, NOBODY);
 
-  test("a cycle's pin leads its assets, then the loose arcs, then the paperwork", () => {
-    const items = listArcsCard(projection, NO_CYCLE_VIEW);
-    expect(items[0]!.kind).toBe("cycle-pin");
-    expect(items.filter((i) => i.kind === "cycle-asset")).toHaveLength(section.assets.length);
-    expect(items.filter((i) => i.kind === "arc")).toHaveLength(projection.arcs.length);
-    expect(items.filter((i) => i.kind === "plan")).toHaveLength(projection.plans.length);
-    // Kinds never interleave: the card's order is the list's order.
-    const order = ["cycle-pin", "cycle-asset", "arc", "plan"];
-    const ranks = kinds().map((k) => order.indexOf(k));
-    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  test("the loose arcs lead the paperwork, and a cycle is no row of the list", () => {
+    const items = listArcsCard(projection);
+    expect(items.map((i): string => i.kind)).toEqual([
+      ...projection.arcs.map(() => "arc"),
+      ...projection.plans.map(() => "plan"),
+    ]);
+    // The arc a cycle draws is not walked a second time.
+    expect(items.some((i) => i.kind === "arc" && i.row.ownerId === RUNNING_KEY)).toBe(false);
   });
 
   test("every row has an id of its own, and an arc row keeps its bare owner key", () => {
-    const items = listArcsCard(projection, NO_CYCLE_VIEW);
+    const items = listArcsCard(projection);
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
     for (const item of items) {
       if (item.kind === "arc") expect(item.id).toBe(item.row.ownerId);
@@ -396,87 +262,11 @@ describe("listArcsCard — the rows the arrows walk", () => {
   });
 
   test("with no cycles the list is the arcs and the paperwork, from index 0", () => {
-    const bare = projectArcsCard(withCycles([]), null);
-    const items = listArcsCard(bare, NO_CYCLE_VIEW);
+    const bare = projectArcsCard(withCycles([]), NOBODY);
+    const items = listArcsCard(bare);
     expect(items.map((i): string => i.kind)).toEqual([
       ...bare.arcs.map(() => "arc"),
       ...bare.plans.map(() => "plan"),
     ]);
-  });
-
-  test("a folded cycle lists its pin and no assets", () => {
-    const view = foldCycle(NO_CYCLE_VIEW, section);
-    expect(cycleIsFolded(view, section)).toBe(true);
-    expect(kinds(view).filter((k) => k === "cycle-asset")).toEqual([]);
-    expect(kinds(view)[0]).toBe("cycle-pin");
-    // Flipping it again brings them back.
-    expect(cycleIsFolded(foldCycle(view, section), section)).toBe(false);
-  });
-
-  test("every cycle starts open, and the reader's fold holds", () => {
-    expect(cycleIsFolded(NO_CYCLE_VIEW, section)).toBe(false);
-    expect(cycleIsFolded(foldCycle(NO_CYCLE_VIEW, section), section)).toBe(true);
-  });
-
-  test("a press on the map selects one asset and opens its row", () => {
-    const key = entryKey(2);
-    const view = pressCycleMap(NO_CYCLE_VIEW, section.id, key, false);
-    const assets = listArcsCard(projection, view).filter((i) => i.kind === "cycle-asset");
-    // One selected: every asset still shows, and only the selected one is open.
-    expect(assets).toHaveLength(section.assets.length);
-    expect(assets.filter((a) => a.open).map((a) => a.asset.key)).toEqual([key]);
-  });
-
-  test("two selected narrow the list to those two, both open", () => {
-    let view = pressCycleMap(NO_CYCLE_VIEW, section.id, entryKey(1), false);
-    view = pressCycleMap(view, section.id, entryKey(3), true);
-    const assets = listArcsCard(projection, view).filter((i) => i.kind === "cycle-asset");
-    expect(assets.map((a) => a.asset.key)).toEqual([entryKey(1), entryKey(3)]);
-    expect(assets.every((a) => a.open)).toBe(true);
-    // A shift-press on one of them takes it back out.
-    view = pressCycleMap(view, section.id, entryKey(3), true);
-    expect([...cycleChosen(view, section.id)]).toEqual([entryKey(1)]);
-  });
-
-  test("a press on the map's ground clears the selection", () => {
-    const view = pressCycleMap(
-      pressCycleMap(NO_CYCLE_VIEW, section.id, entryKey(1), false),
-      section.id,
-      null,
-      false,
-    );
-    expect(cycleChosen(view, section.id).size).toBe(0);
-    expect(view.chosen.size).toBe(0);
-  });
-
-  test("a press on a row selects it alone, and changes nothing while narrowed", () => {
-    const one = pressCycleRow(NO_CYCLE_VIEW, section.id, sketchKey("A"));
-    expect([...cycleChosen(one, section.id)]).toEqual([sketchKey("A")]);
-    const moved = pressCycleRow(one, section.id, entryKey(2));
-    expect([...cycleChosen(moved, section.id)]).toEqual([entryKey(2)]);
-    const narrowed = pressCycleMap(moved, section.id, entryKey(3), true);
-    expect(pressCycleRow(narrowed, section.id, entryKey(1))).toBe(narrowed);
-  });
-
-  test("each cycle holds its own selection", () => {
-    const other = cycleWith(GOLDEN_CYCLE.entries, { id: "bbbbbbbb" });
-    const two = projectArcsCard(withCycles([GOLDEN_CYCLE, other]), null);
-    const view = pressCycleMap(NO_CYCLE_VIEW, "bbbbbbbb", entryKey(1), false);
-    const open = listArcsCard(two, view).filter((i) => i.kind === "cycle-asset" && i.open);
-    expect(open.map((i) => i.id)).toEqual([`cycle:bbbbbbbb:${entryKey(1)}`]);
-  });
-
-  test("a cycle of one lists its pin and its assets, and a press opens its entry", () => {
-    const solo = withCycles([cycleWith([GOLDEN_CYCLE.entries[0]!])]);
-    const soloProjection = projectArcsCard(solo, null);
-    const id = GOLDEN_CYCLE.id;
-    // A cycle at rest starts folded, as any cycle does; unfold it to list its assets.
-    const unfolded = { ...NO_CYCLE_VIEW, folded: new Map([[id, false]]) };
-    const rows = listArcsCard(soloProjection, unfolded);
-    expect(rows[0]!.kind).toBe("cycle-pin");
-    const key = entryKey(GOLDEN_CYCLE.entries[0]!.n);
-    const opened = pressCycleRow(unfolded, id, key);
-    const entry = listArcsCard(soloProjection, opened).find((i) => i.kind === "cycle-asset" && i.asset.key === key);
-    expect(entry?.kind === "cycle-asset" && entry.open).toBe(true);
   });
 });

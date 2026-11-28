@@ -15,10 +15,10 @@ import type { App } from "./_harness";
 export const RAISED_SHADE = '[data-slot="session-arc-shade"][data-raised="true"]';
 
 /** Entry 1's asset in the raised shade: a bound arc on no cycle is that entry. */
-export const ARC_ENTRY = `${RAISED_SHADE} [data-slot="session-cycle-shade-asset"][data-asset="e1"]`;
+export const ARC_ENTRY = `${RAISED_SHADE} [data-slot="cycle-surface-asset"][data-asset="e1"]`;
 
 /** The entry's headline, which a press opens and closes it by. */
-export const ARC_ENTRY_HEADLINE = `${ARC_ENTRY} [data-slot="session-cycle-shade-headline"]`;
+export const ARC_ENTRY_HEADLINE = `${ARC_ENTRY} [data-slot="cycle-surface-headline"]`;
 
 /** The arc's own reading in its open entry. */
 export const ARC_ENTRY_BODY = `${ARC_ENTRY} [data-slot="session-cycle-shade-here"] [data-slot="session-arc-popover-body"]`;

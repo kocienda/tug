@@ -52,6 +52,8 @@
  * be an assertion about whatever was devised that week.
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.css
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/lib/document-arc-entry.ts
  * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
@@ -773,7 +775,7 @@ describe.skipIf(!SHOULD_RUN)(
           }>(
             `(() => {
                const reading = document.querySelector(${JSON.stringify(ARC_PLACARD)});
-               const body = reading.closest('[data-slot="session-cycle-shade-list"]');
+               const body = reading.closest('[data-slot="cycle-surface-list"]');
                const rows = Array.from(reading.querySelectorAll('[data-slot="arc-step"]'));
                const active = rows[15];
                const bodyRect = body.getBoundingClientRect();

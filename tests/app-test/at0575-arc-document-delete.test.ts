@@ -28,6 +28,8 @@
  * the checkout somebody is working in.
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.css
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
  * @covers tugdeck/src/lib/arc-verbs.ts
@@ -56,6 +58,7 @@ import {
   type ArcScratchRepo,
 } from "./arc-fixture";
 import { kindBody } from "./_harness/card-reach";
+import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -188,6 +191,9 @@ describe.skipIf(!SHOULD_RUN)("AT0575: deleting a paperwork row's documents", () 
         expect(controls.label).toBe(`Discard arc ${ARC_NAME}`);
 
         // ── The press arms the confirm; it does not delete ────────────────
+        // The resumed card's restore gate claims every press until it has
+        // settled, the Arcs card's included, so the press waits for it.
+        await restoreSettled(app, "A");
         await kindBody(app, "dashes").nativeClickAtElement(DELETE);
         await kindBody(app, "dashes").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(CONFIRM)}) !== null`,

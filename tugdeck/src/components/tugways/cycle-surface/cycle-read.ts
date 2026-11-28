@@ -1,0 +1,538 @@
+/**
+ * cycle-read — the one reading of a cycle that every cycle surface draws, and
+ * the one function that makes it from a cycle on the wire.
+ *
+ * `CycleRead` is the seam between a cycle surface and whatever feeds it: the
+ * product builds one from a `CycleWire` with {@link readCycle}, and a fixture
+ * builds one by hand. A surface that took the wire type could not be fed a
+ * fixture, and one fed a fixture-only type could not be mounted.
+ *
+ * Pure: no React, no DOM, and no store read but the line store's default
+ * `lineOf`, which the context replaces in a test.
+ *
+ * The rules held here, each with one answer for every surface:
+ *
+ *   - **Here and elsewhere.** A running entry is the surface's session's when
+ *     its arc is the one that session is bound to, or when its bound session
+ *     is that session's segment or line. Bound to any other it is elsewhere;
+ *     bound to none it is running with nobody to name. A Session card's
+ *     session is its own; the sidebar card's is the one it follows.
+ *   - **The arc behind a running entry.** Found by the owner key both wear in
+ *     one frame, among arcs with a branch and then among arcs that are still
+ *     documents, so a devising arc has its track like any other.
+ *   - **Waits.** A wait on an entry that has joined is met, and a wait on a
+ *     number the cycle does not hold is not something to wait for.
+ *   - **Sketches.** Every letter has a row and a seal: the ones the record
+ *     names, then any an entry names that the record lacks.
+ *   - **The headline.** An entry's own name is the label a person gave it,
+ *     and its title is its brief's title, else its brief's file name. Neither
+ *     is ever the arc's name.
+ *   - **Lineage and the keeper.** Filled only from what the wire carries. A
+ *     field the wire lacks is absent from the read, never invented.
+ *
+ * @module components/tugways/cycle-surface/cycle-read
+ */
+
+import { cycleLandedText, sameSession } from "@/components/tugways/cards/session-cycle-shade-model";
+import type { CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-map";
+import { entryKey, headsOf, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-model";
+import type {
+  ArcChangesetEntry,
+  ArcStep,
+  CycleEntryState,
+  CycleEntryWire,
+  CycleSketchWire,
+  CycleWire,
+  DocumentArcEntry,
+  WorkspacesChangesetSnapshot,
+} from "@/lib/changeset-types";
+import { documentArcTrackModel } from "@/lib/document-arc-entry";
+
+// ---------------------------------------------------------------------------
+// The read
+// ---------------------------------------------------------------------------
+
+/** Where a running entry runs, as the surface's session sees it. */
+export type CycleReadWhere = "here" | "elsewhere" | "unbound";
+
+/** One entry of a cycle, as its row, its tile and the footer read it. */
+export interface CycleReadEntry {
+  n: number;
+  /** The key its tile and its row share: `entryKey(n)`. */
+  key: string;
+  /** The arc's own name, as the list that stated it called it. Absent when nobody gave one. */
+  label?: string;
+  /** Its brief's title, else its brief's file name. */
+  title: string;
+  /** The name of the arc that carries the entry, once one does. */
+  arc?: string;
+  /** The name the entry was queued under, or its arc's: what an arc command names. */
+  name?: string;
+  /** Its brief's path, relative to the project. */
+  brief: string;
+  /** Its brief's absolute path, present only while the file is on disk: what a file link opens. */
+  briefPath?: string;
+  /** Every entry it waits on, by number, as the record holds them. */
+  waits: readonly number[];
+  /** The waits still open: on an entry the cycle holds that has not joined. */
+  openWaits: readonly number[];
+  /** The letters of the sketches it came from. */
+  from: readonly string[];
+  state: CycleEntryState;
+  /** Where it runs; null when it is not running. */
+  where: CycleReadWhere | null;
+  /** The session bound to its running arc. */
+  session?: string;
+  /** That session's callsign, when the ledger has named it. */
+  callsign?: string;
+  note?: string;
+  /** True for work that landed in the run without any list having named it. */
+  unlisted?: boolean;
+  /** How the entry stands, in one sentence. A tile's label ends with it. */
+  sentence: string;
+  /** The owner key of its arc, present only while the arc runs. */
+  ownerId?: string;
+  /** Its arc's row in the same frame, when the arc has a branch. */
+  arcEntry: ArcChangesetEntry | null;
+  /** Its arc's paperwork row, when the arc is documents and no branch. */
+  planEntry: DocumentArcEntry | null;
+  /** A running entry's track: its arc row's, else its paperwork's. */
+  track: ArcTrackModel | null;
+  /** A running entry's steps, from its arc row. Empty without a ledger. */
+  steps: readonly ArcStep[];
+}
+
+/** One place something was written from: a turn of a session, and what was said there. */
+export interface CycleReadSource {
+  session: string;
+  turn: number;
+  /** The words said in that turn; empty when they were not kept. */
+  said: string;
+}
+
+/** A sketch's own text as it stood earlier. */
+export interface CycleReadVersion {
+  id: string;
+  want: string;
+  text: string;
+  /** When it was written, as the surface shows it. */
+  when: string;
+  source: CycleReadSource;
+}
+
+/** One sketch of a cycle, as its row and its seal read it. */
+export interface CycleReadSketch {
+  letter: string;
+  /** The key its seal and its row share: `sketchKey(letter)`. */
+  key: string;
+  /** What the sketch wants, on one line's worth; empty when the store holds no text. */
+  want: string;
+  /** The whole sketch; empty when the store holds no text. */
+  text: string;
+  /** The numbers of the entries that came from it. */
+  entries: readonly number[];
+  /** When it was put on the cycle, as the surface shows it. */
+  when?: string;
+  /** Whether it was written while its conversation went on or filled in afterwards. */
+  written?: "at-the-time" | "afterwards";
+  sources?: readonly CycleReadSource[];
+  /** Its text as it stood before, newest first. */
+  versions?: readonly CycleReadVersion[];
+  /** The letter of the sketch this one follows. Absent, it is a want of its own. */
+  follows?: string;
+  /** The model's reason for proposing it as a want of its own. */
+  proposed?: string;
+  /** When the user confirmed that proposal. */
+  confirmed?: string;
+}
+
+/** One change the keeper made, and the sketch or arc it made it to. */
+export interface CycleReadAct {
+  id: string;
+  /** The key of the row it changed: a sketch's or an entry's. */
+  on: string;
+  /** The words the row's mark wears. */
+  mark: string;
+  what: string;
+  why: string;
+  when: string;
+  evidence: readonly CycleReadSource[];
+}
+
+/** Something the user told the keeper not to do again, kept on what it concerns. */
+export interface CycleReadPin {
+  on: string;
+  /** What the keeper will no longer do, as a sentence. */
+  holds: string;
+  source: CycleReadSource;
+}
+
+/** Unlisted work that landed since a brief still ahead was last changed. */
+export interface CycleReadStale {
+  /** The numbers of the unlisted entries that landed. */
+  landed: readonly number[];
+  /** The entries ahead whose briefs are older than that. */
+  ahead: readonly number[];
+}
+
+/** The keeper's last run, when something in it went wrong. */
+export interface CycleReadRun {
+  /** When it ran, as the surface shows it. */
+  when: string;
+  /** Why the whole run failed, when it did. */
+  failed?: string;
+  /** Each change it returned that was dropped or refused. */
+  rejected: readonly { what: string; reason: string }[];
+}
+
+/** What the keeper did to a cycle, and what it could not do. */
+export interface CycleReadKeeper {
+  acts: readonly CycleReadAct[];
+  pins: readonly CycleReadPin[];
+  stale?: CycleReadStale;
+  run?: CycleReadRun;
+}
+
+/** The one reading every cycle surface draws: the rows, the tiles and the seals. */
+export interface CycleRead {
+  /** The cycle's id: the key a surface holds its view of the cycle under. */
+  id: string;
+  name: string;
+  /** How many entries have joined. */
+  landed: number;
+  /** How many entries there are. A dropped entry is one of them and never landed. */
+  total: number;
+  /** "2 of 5 landed". */
+  landedText: string;
+  /** Every entry is settled: joined or dropped. */
+  atRest: boolean;
+  /** Every entry, in number order. */
+  entries: readonly CycleReadEntry[];
+  /** Every sketch: the ones the record names, then any letter an entry names that it lacks. */
+  sketches: readonly CycleReadSketch[];
+  /** The map's tiles: one per entry. */
+  tiles: readonly CycleMapTile[];
+  /** The map's seals: one per sketch. */
+  seals: readonly CycleMapSketch[];
+  /**
+   * The list's rows in order, by key: each entry in number order, with every
+   * sketch on its line before it the first time that sketch is met, then any
+   * sketch no entry came from.
+   */
+  keys: readonly string[];
+  /** The entries each sketch heads, by letter. */
+  heads: ReadonlyMap<string, readonly number[]>;
+  /** Each sketch's colour, by letter: its own, or that of the want it follows. */
+  hues: ReadonlyMap<string, number>;
+  /** Each sketch's line back to its want, the want first and itself last. */
+  chains: ReadonlyMap<string, readonly string[]>;
+  /** What the surface's session runs on this cycle, or null. */
+  now: CycleReadEntry | null;
+  /** The sessions other entries run in, each once, in entry order. */
+  elsewhere: readonly { id: string; tag: string | null }[];
+  /** The first ready entry, or null. */
+  next: CycleReadEntry | null;
+  /** How many ready entries there are after the first. */
+  nextMore: number;
+  /** What the keeper did to this cycle, and what it could not do. */
+  keeper: CycleReadKeeper;
+}
+
+// ---------------------------------------------------------------------------
+// What the projection reads beside the cycle
+// ---------------------------------------------------------------------------
+
+/** A frame's arcs by owner key: those with a branch, and those still documents. */
+export interface CycleArcLookup {
+  arcs: ReadonlyMap<string, ArcChangesetEntry>;
+  plans: ReadonlyMap<string, DocumentArcEntry>;
+}
+
+/** A lookup that holds no arc. */
+export const NO_CYCLE_ARCS: CycleArcLookup = { arcs: new Map(), plans: new Map() };
+
+/**
+ * Every arc in a frame by its owner key, the key a running entry wears. Two
+ * projects opening one repository both carry its arcs; the first in snapshot
+ * order wins.
+ */
+export function cycleArcLookup(snapshot: WorkspacesChangesetSnapshot): CycleArcLookup {
+  const arcs = new Map<string, ArcChangesetEntry>();
+  const plans = new Map<string, DocumentArcEntry>();
+  for (const project of snapshot.projects) {
+    for (const entry of project.changesets) {
+      if (entry.kind === "arc" && !arcs.has(entry.owner_id)) arcs.set(entry.owner_id, entry);
+    }
+    for (const entry of project.document_arcs ?? []) {
+      if (!plans.has(entry.owner_id)) plans.set(entry.owner_id, entry);
+    }
+  }
+  return { arcs, plans };
+}
+
+/** What a surface knows of the session it draws a cycle for. */
+export interface CycleReadContext {
+  /** The surface's session: a Session card's own, the sidebar card's followed one, or null. */
+  session: string | null;
+  /** The owner key of the arc that session is bound to, when the surface knows it. */
+  boundOwnerId?: string | null;
+  /** The frame's arcs; see {@link cycleArcLookup}. */
+  lookup: CycleArcLookup;
+  /** A segment's line. Defaults to the deck's line store. */
+  lineOf?: (sessionId: string) => string | null;
+  /** How an instant on the wire is shown. Defaults to {@link cycleWhenText}. */
+  whenOf?: (iso: string) => string;
+}
+
+// ---------------------------------------------------------------------------
+// The projection
+// ---------------------------------------------------------------------------
+
+/**
+ * An instant on the wire as a cycle surface shows it: the month and the day,
+ * as "Nov 26". Text that is not an instant is shown as it is.
+ */
+export function cycleWhenText(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  return at.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** An entry's brief's title, else its brief's file name. Never its arc's name. */
+function titleOf(entry: CycleEntryWire): string {
+  if (entry.brief_title !== undefined && entry.brief_title !== "") return entry.brief_title;
+  const cut = entry.brief.lastIndexOf("/");
+  return cut === -1 ? entry.brief : entry.brief.slice(cut + 1);
+}
+
+function whereOf(entry: CycleEntryWire, ctx: CycleReadContext): CycleReadWhere | null {
+  if (entry.state !== "running") return null;
+  const bound = ctx.boundOwnerId ?? null;
+  if (bound !== null && entry.owner_id === bound) return "here";
+  if (entry.bound_session === undefined) return "unbound";
+  if (ctx.session !== null && sameSession(entry.bound_session, ctx.session, ctx.lineOf)) return "here";
+  return "elsewhere";
+}
+
+function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWaits: readonly number[]): string {
+  switch (entry.state) {
+    case "joined":
+      return "Joined";
+    case "running":
+      if (where === "here") return "Running in this session";
+      return where === "elsewhere" ? "Running in another session" : "Running";
+    case "dropped":
+      return "Dropped";
+    case "ready":
+      return entry.note ?? "Ready to start";
+    case "waiting":
+      return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Waiting");
+  }
+}
+
+/** What an entry is called on a tile: its own name when it has one, then its brief's title. */
+function calledOf(entry: CycleReadEntry): string {
+  return entry.label !== undefined ? `${entry.label} · ${entry.title}` : entry.title;
+}
+
+function readEntry(
+  entry: CycleEntryWire,
+  present: ReadonlySet<number>,
+  joined: ReadonlySet<number>,
+  ctx: CycleReadContext,
+): CycleReadEntry {
+  const where = whereOf(entry, ctx);
+  const openWaits = entry.waits.filter((n) => present.has(n) && !joined.has(n));
+  const running = entry.state === "running";
+  const arcEntry = entry.owner_id !== undefined ? (ctx.lookup.arcs.get(entry.owner_id) ?? null) : null;
+  const planEntry = entry.owner_id !== undefined ? (ctx.lookup.plans.get(entry.owner_id) ?? null) : null;
+  const name = entry.name ?? entry.arc?.name;
+  return {
+    n: entry.n,
+    key: entryKey(entry.n),
+    ...(entry.label !== undefined && entry.label !== "" ? { label: entry.label } : {}),
+    title: titleOf(entry),
+    ...(entry.arc !== undefined ? { arc: entry.arc.name } : {}),
+    ...(name !== undefined ? { name } : {}),
+    brief: entry.brief,
+    ...(entry.brief_path !== undefined ? { briefPath: entry.brief_path } : {}),
+    waits: entry.waits,
+    openWaits,
+    from: entry.from ?? [],
+    state: entry.state,
+    where,
+    ...(entry.bound_session !== undefined ? { session: entry.bound_session } : {}),
+    ...(entry.bound_callsign !== undefined ? { callsign: entry.bound_callsign } : {}),
+    ...(entry.note !== undefined ? { note: entry.note } : {}),
+    ...(entry.listed === false ? { unlisted: true } : {}),
+    sentence: sentenceOf(entry, where, openWaits),
+    ...(entry.owner_id !== undefined ? { ownerId: entry.owner_id } : {}),
+    arcEntry,
+    planEntry,
+    track: !running
+      ? null
+      : arcEntry !== null
+        ? arcTrackModelFromEntry(arcEntry)
+        : planEntry !== null
+          ? documentArcTrackModel(planEntry)
+          : null,
+    steps: running ? (arcEntry?.steps ?? []) : [],
+  };
+}
+
+function readSketch(
+  letter: string,
+  wire: CycleSketchWire | undefined,
+  entries: readonly CycleEntryWire[],
+  whenOf: (iso: string) => string,
+): CycleReadSketch {
+  return {
+    letter,
+    key: sketchKey(letter),
+    want: wire?.want ?? "",
+    text: wire?.text ?? "",
+    entries: entries.filter((e) => (e.from ?? []).includes(letter)).map((e) => e.n),
+    ...(wire !== undefined && wire.added !== "" ? { when: whenOf(wire.added) } : {}),
+    ...(wire?.written !== undefined ? { written: wire.written } : {}),
+    ...(wire?.sources !== undefined && wire.sources.length > 0
+      ? { sources: wire.sources.map((s) => ({ session: s.session, turn: s.turn, said: s.words ?? "" })) }
+      : {}),
+  };
+}
+
+/**
+ * The keeper's parts, from what the wire carries: the stale note, and the last
+ * run when something in it went wrong. An act on the wire does not say which
+ * row it changed and has no id, and the user's corrections are not on the
+ * wire at all, so the read holds no act and no pin until they are.
+ */
+function readKeeper(
+  cycle: CycleWire,
+  entries: readonly CycleReadEntry[],
+  whenOf: (iso: string) => string,
+): CycleReadKeeper {
+  const keeper: { acts: CycleReadAct[]; pins: CycleReadPin[]; stale?: CycleReadStale; run?: CycleReadRun } = {
+    acts: [],
+    pins: [],
+  };
+  const stale = cycle.stale;
+  if (stale !== undefined) {
+    const briefs = new Set(stale.briefs);
+    const ahead = entries
+      .filter((e) => e.state !== "joined" && e.state !== "dropped" && briefs.has(e.brief))
+      .map((e) => e.n);
+    if (ahead.length > 0) keeper.stale = { landed: stale.landed, ahead };
+  }
+  const run = cycle.last_run;
+  if (run !== undefined) {
+    const rejected = (run.rejected ?? []).map((r) => ({ what: r.change, reason: r.reason }));
+    if (run.outcome === "failed") {
+      keeper.run = { when: whenOf(run.at), failed: run.error ?? "no reason was recorded", rejected };
+    } else if (rejected.length > 0) {
+      keeper.run = { when: whenOf(run.at), rejected };
+    }
+  }
+  return keeper;
+}
+
+/**
+ * Read a cycle on the wire for a surface.
+ *
+ * The one projection of a cycle: the Session card's cycle shade and the
+ * Cycles & Arcs card both draw what this returns, so a rule changed here
+ * changes on both.
+ */
+export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
+  const whenOf = ctx.whenOf ?? cycleWhenText;
+  const wires = [...cycle.entries].sort((a, b) => a.n - b.n);
+  const present = new Set(wires.map((e) => e.n));
+  const joined = new Set(wires.filter((e) => e.state === "joined").map((e) => e.n));
+  const entries = wires.map((e) => readEntry(e, present, joined, ctx));
+
+  // The sketches the record names, in its order, then any letter an entry
+  // names that the record lacks, in the order the entries name them.
+  const named = new Map((cycle.sketches ?? []).map((s) => [s.letter, s]));
+  const letters: string[] = [];
+  for (const letter of [...named.keys(), ...wires.flatMap((e) => e.from ?? [])]) {
+    if (!letters.includes(letter)) letters.push(letter);
+  }
+  const sketches = letters.map((letter) => readSketch(letter, named.get(letter), wires, whenOf));
+
+  // Each sketch's line back to its want. A sketch that follows nothing, or
+  // follows a letter the cycle does not hold, is a want of its own.
+  const byLetter = new Map(sketches.map((s) => [s.letter, s]));
+  const chains = new Map<string, readonly string[]>();
+  const chainOf = (letter: string): readonly string[] => {
+    const known = chains.get(letter);
+    if (known !== undefined) return known;
+    chains.set(letter, [letter]);
+    const parent = byLetter.get(letter)?.follows;
+    const chain = parent !== undefined && byLetter.has(parent) ? [...chainOf(parent), letter] : [letter];
+    chains.set(letter, chain);
+    return chain;
+  };
+  const hues = new Map<string, number>();
+  let wants = 0;
+  for (const s of sketches) {
+    const want = chainOf(s.letter)[0]!;
+    if (!hues.has(want)) {
+      hues.set(want, (wants % 8) + 1);
+      wants += 1;
+    }
+    hues.set(s.letter, hues.get(want)!);
+  }
+
+  const keys: string[] = [];
+  const placed = new Set<string>();
+  const place = (letter: string): void => {
+    if (placed.has(letter)) return;
+    placed.add(letter);
+    keys.push(sketchKey(letter));
+  };
+  for (const e of entries) {
+    for (const letter of e.from.flatMap(chainOf)) place(letter);
+    keys.push(e.key);
+  }
+  for (const letter of letters) place(letter);
+
+  const sources = entries.map((e) => ({ n: e.n, waits: e.waits, from: e.from }));
+  const landed = joined.size;
+  const total = entries.length;
+  const ready = entries.filter((e) => e.state === "ready");
+  const elsewhere: { id: string; tag: string | null }[] = [];
+  for (const e of entries) {
+    if (e.where !== "elsewhere" || e.session === undefined || elsewhere.some((s) => s.id === e.session)) continue;
+    elsewhere.push({ id: e.session, tag: e.callsign ?? null });
+  }
+
+  return {
+    id: cycle.id,
+    name: cycle.name,
+    landed,
+    total,
+    landedText: cycleLandedText(landed, total),
+    atRest: total > 0 && entries.every((e) => e.state === "joined" || e.state === "dropped"),
+    entries,
+    sketches,
+    tiles: entries.map((e) => ({
+      n: e.n,
+      waits: e.waits,
+      from: e.from,
+      state: e.state,
+      ...(e.where === "elsewhere" ? { elsewhere: true } : {}),
+      ...(e.track !== null ? { track: e.track } : {}),
+      label: `${calledOf(e)} · ${e.sentence}`,
+    })),
+    seals: sketches.map((s) => ({ letter: s.letter, want: s.want !== "" ? s.want : `Sketch ${s.letter}` })),
+    keys,
+    heads: new Map(sketches.map((s) => [s.letter, headsOf(s.letter, sources)])),
+    hues,
+    chains,
+    now: entries.find((e) => e.where === "here") ?? null,
+    elsewhere,
+    next: ready[0] ?? null,
+    nextMore: Math.max(0, ready.length - 1),
+    keeper: readKeeper(cycle, entries, whenOf),
+  };
+}

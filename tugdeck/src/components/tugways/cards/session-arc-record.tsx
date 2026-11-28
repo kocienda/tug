@@ -3,7 +3,7 @@
  * where the work came from, as written — what is wanted, then the shape the
  * work will take.
  *
- * Styled by the cycle shade's sheet (`.session-arc-record-text`); this module
+ * Styled by the cycle surface's sheet (`.session-arc-record-text`); this module
  * adds none.
  *
  * Laws: [L19] component authoring guide, [L20] composes `TugEmptyLine`, which

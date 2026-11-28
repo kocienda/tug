@@ -70,7 +70,7 @@ const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const SLOT = `${CARD} .session-view-slot`;
 const TRANSCRIPT_PANE = `${CARD} .session-view-pane[data-view="transcript"]`;
 const STATUS_ROW = `${CARD} [data-slot="session-telemetry-status-row"]`;
-const LOWER_BUTTON = `${SHADE} [data-slot="session-cycle-shade-header"] button[aria-label="Lower the cycle"]`;
+const LOWER_BUTTON = `${SHADE} [data-slot="cycle-surface-header"] button[aria-label="Lower the cycle"]`;
 const COMPOSER = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const ARC_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const STATE_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="state"]`;
@@ -139,7 +139,7 @@ const read = (app: App): Promise<ShadeReading> =>
          bodyScroll: (() => {
            // The hint's frame body, or the cycle body's list, which is the
            // one part of it that scrolls.
-           const body = shade.querySelector('[data-slot="session-cycle-shade-list"]')
+           const body = shade.querySelector('[data-slot="cycle-surface-list"]')
              ?? shade.querySelector('[data-slot="session-arc-shade-body"]');
            return body === null ? 0 : body.scrollHeight - body.clientHeight;
          })(),

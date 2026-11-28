@@ -1,0 +1,810 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest       | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-text-normal-default-rest       | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-card-primary-normal-well-rest      | informational
+  --tug7-element-global-text-normal-caution-rest       | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-text-normal-caution-rest       | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-border-normal-default-rest     | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-global-border-normal-default-rest     | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-border-normal-accent-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-tone-border-normal-accent-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-border-normal-active-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-tone-border-normal-success-rest       | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-tone-fill-normal-active-rest          | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-fill-normal-success-rest         | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-icon-normal-accent-rest          | --tug7-surface-global-primary-normal-raised-rest  | informational
+  --tug7-element-tone-icon-normal-agent-rest           | --tug7-surface-global-primary-normal-raised-rest  | informational
+  --tug7-element-tone-icon-normal-agent-rest           | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-icon-normal-caution-rest         | --tug7-surface-global-primary-normal-raised-rest  | informational
+  --tug7-element-tone-icon-normal-caution-rest         | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-chart-fill-normal-series1-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series2-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series3-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series4-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series5-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | the header's name, a sketch row, the footer, a one-line map tile (color, inherited) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | an arc row and the fold rows (color, inherited) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | content       | -eyebrow, -landed, -want, -quiet, -count, -stub (color); -stub, -live-tile (border-color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content       | -eyebrow, -quiet, -chain, -flag[data-tone="quiet"] in an arc row (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-well-rest      | informational | -quiet in the well, when nothing is running or ready (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | -note in the footer, -flag[data-tone="stale"] on a sketch row (color); -dot[data-kind="stale"] (background) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -note, -flag[data-tone="stale"] in an arc row (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -header, -well, -asset[data-kind="sketch"], -related (border) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -asset, -only, -fold-row, -related (border) |
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-card-primary-normal-well-rest      | decorative    | -wire (background) |
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > span (background) |
+ * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="ready"] (border-color), [data-chosen] (outline) |
+ * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="ready"] (background) |
+ * | --tug7-element-tone-border-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="running"] (border-color) |
+ * | --tug7-element-tone-border-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -stub[data-state="joined"] (border-color) |
+ * | --tug7-element-tone-fill-normal-active-rest      | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="running"] (background) |
+ * | --tug7-element-tone-fill-normal-success-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="joined"] (background) |
+ * | --tug7-element-tone-icon-normal-accent-rest      | --tug7-surface-global-primary-normal-raised-rest  | informational | -live-ready (color) |
+ * | --tug7-element-tone-icon-normal-agent-rest       | --tug7-surface-global-primary-normal-raised-rest  | informational | -flag[data-tone="fresh"] > svg, -flag-new on a sketch row (color); -dot[data-kind="fresh"] (background) |
+ * | --tug7-element-tone-icon-normal-agent-rest       | --tug7-surface-global-primary-normal-content-rest | informational | -flag[data-tone="fresh"] > svg, -flag-new in an arc row (color) |
+ * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | -flag[data-tone="stale"] > svg on a sketch row (color) |
+ * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -flag[data-tone="stale"] > svg in an arc row (color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative | a hued `CycleSeal` on a sketch row and at the head of the one-line map (border-color, the seal's own rule) |
+ *
+ * Every class in the Context column is `.tug-cycle-surface` plus the suffix
+ * shown. An arc row stands on its host's ground, which both hosts paint as
+ * the content surface; the header, a sketch row, the footer and the one-line
+ * map's tiles paint the raised surface themselves. The strip and the tile
+ * outlines repeat a state each row spells out, a dot repeats a flag its row
+ * spells out, and a want's colour only tells one line of sketches from
+ * another: every seal still wears its letter.
+ */
+
+/* cycle-surface.css — one cycle, on either host.
+
+   Every rule is shared. The host rules are under `[data-host]`: the rail's
+   change density and pin the header and map to the top of the card's own
+   scroller, and the shade's make the list the scroller of the height it
+   holds.
+
+   Laws: [L06] hover, selection and tone are `data-*` attributes and CSS;
+   [L16] pairings declared; [L19] component authoring guide; [L20] the
+   surface sets `--tugx-cycle-seal-*` where a seal is a mark on its map and
+   `--tugx-arc-track-*` on the rail's one-line tile, the sizes those
+   components offer their hosts, and no colour of any child. */
+
+/* The surface. */
+.tug-cycle-surface {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* What stays put while the rows move: the header, and the map or the strip. */
+.tug-cycle-surface-pin {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tug-cycle-surface-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The one small-cap label every kind is named with. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-eyebrow {
+  flex: none;
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* Two rows: the cycle's name has the first to itself, and how much has
+   landed and the view's button share the second. */
+.tug-cycle-surface-header-row {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.tug-cycle-surface-header-sub {
+  padding-inline-start: 32px;
+  padding-block-end: var(--tug-space-xs);
+}
+
+.tug-cycle-surface-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  padding-block: var(--tug-space-xs);
+  padding-inline: var(--tug-space-sm) var(--tug-space-md);
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.tug-cycle-surface-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-landed {
+  flex: none;
+  font-size: var(--tug-font-size-sm);
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.tug-cycle-surface-well {
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  overflow: hidden;
+}
+
+.tug-cycle-surface-strip {
+  display: flex;
+  gap: 2px;
+  block-size: 4px;
+  margin: var(--tug-space-sm) var(--tug-space-md);
+}
+
+.tug-cycle-surface-strip > span {
+  flex: 1 1 0;
+  border-radius: 2px;
+  background-color: var(--tug7-element-global-border-normal-default-rest);
+}
+
+.tug-cycle-surface-strip > [data-state="joined"] {
+  background-color: var(--tug7-element-tone-fill-normal-success-rest);
+}
+
+.tug-cycle-surface-strip > [data-state="running"] {
+  background-color: var(--tug7-element-tone-fill-normal-active-rest);
+}
+
+.tug-cycle-surface-strip > [data-state="ready"] {
+  background-color: var(--tug7-element-tone-border-normal-accent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-only {
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-asset {
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.tug-cycle-surface-asset[data-kind="sketch"] {
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.tug-cycle-surface-asset .tug-list-row-leading {
+  align-self: flex-start;
+}
+
+/* The number follows its label, the label centred on it. */
+.tug-cycle-surface-number {
+  flex: none;
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The row's own content column: the list row's title slot would clamp the
+   whole heading, label and all, to one ellipsized line. Here only the
+   headline gives way; the small-cap label is never cut. */
+.tug-cycle-surface-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tug-space-2xs);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--tug-space-xs);
+}
+
+.tug-cycle-surface-title {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+  max-inline-size: 100%;
+}
+
+.tug-cycle-surface-headline {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-want {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.tug-cycle-surface-sketch-body {
+  padding: 0 var(--tug-space-md) var(--tug-space-sm) calc(var(--tug-space-lg) + 2.5em);
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+}
+
+.tug-cycle-surface-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  padding-top: var(--tug-space-2xs);
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-surface-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  max-inline-size: 100%;
+}
+
+.tug-cycle-surface-steps {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-quiet {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-note {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+.tug-cycle-surface-verbs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--tug-space-xs);
+  padding-top: var(--tug-space-2xs);
+}
+
+.tug-cycle-surface-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-surface-footer-line {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.tug-cycle-surface-footer-word {
+  flex: none;
+  inline-size: 4.6em;
+}
+
+.tug-cycle-surface-footer-what {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A row's flags: an icon and a few words at the row's own reading size, on a
+   line of their own with room above it, so they never crowd the chips. The
+   icon carries the tone; the words stay ink, except a stale brief's, which
+   is the one that asks for a look. */
+.tug-cycle-surface-flags {
+  padding-top: var(--tug-space-2xs);
+  row-gap: var(--tug-space-xs);
+  column-gap: var(--tug-space-md);
+}
+
+.tug-cycle-surface-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-flag > svg {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-flag[data-tone="fresh"] > svg {
+  color: var(--tug7-element-tone-icon-normal-agent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-flag[data-tone="stale"] {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-flag[data-tone="stale"] > svg {
+  color: var(--tug7-element-tone-icon-normal-caution-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-flag[data-tone="quiet"] {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* "New" on a keeper change nobody has opened: the one word in the agent tone. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-flag-new {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-tone-icon-normal-agent-rest);
+}
+
+/* The keeper: what it told is one footer line that gives way before its
+   Show button does, and a corner dot marks a map tile or seal it changed
+   (new, in the agent tone the row's flag wears) or whose brief has gone stale (in the caution tone).
+   A dot with no kind draws nothing. */
+.tug-cycle-surface-footer-told {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tug-cycle-surface-live-tile,
+.tug-cycle-surface-seal-press {
+  position: relative;
+}
+
+.tug-cycle-surface-dot {
+  display: none;
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.tug-cycle-surface-dot[data-kind] {
+  display: block;
+}
+
+.tug-cycle-surface-dot[data-kind="fresh"] {
+  background: var(--tug7-element-tone-icon-normal-agent-rest);
+}
+
+.tug-cycle-surface-dot[data-kind="stale"] {
+  background: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* Sketch lineage: what stands behind a letter, shown on the open row. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-count {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.tug-cycle-surface-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  padding-top: var(--tug-space-sm);
+}
+
+.tug-cycle-surface-said {
+  min-width: 0;
+  font-style: italic;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-related {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  align-self: stretch;
+  padding: var(--tug-space-xs) var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-sm, 4px);
+}
+
+.tug-cycle-surface-related-press {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tug-cycle-surface-related-want {
+  min-width: 0;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.tug-cycle-surface-related-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  padding-top: var(--tug-space-2xs);
+}
+
+/* The wrapped map's own scroll, when a run has more rows than the well shows. */
+.tug-cycle-surface-map {
+  max-block-size: 320px;
+  overflow-y: auto;
+}
+
+/* An arc's own name: never cut. The brief's title after it gives way. */
+.tug-cycle-surface-label {
+  flex: none;
+  font-weight: var(--tug-font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* An arc row's line of sketches, want first. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.tug-cycle-surface-seal-link {
+  display: inline-flex;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* The active view's map: landed count, live tiles, waiting count, on one line. */
+.tug-cycle-surface-active {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-surface-stub,
+.tug-cycle-surface-live-tile {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: inherit;
+  font: inherit;
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-stub {
+  flex: none;
+  gap: 3px;
+  block-size: 28px;
+  padding-inline: 8px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-stub[data-state="joined"] {
+  border-color: var(--tug7-element-tone-border-normal-success-rest);
+}
+
+.tug-cycle-surface-wire {
+  flex: 0 1 20px;
+  min-inline-size: 8px;
+  block-size: 1.5px;
+  background: var(--tug7-element-global-border-normal-default-rest);
+}
+
+.tug-cycle-surface-live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.tug-cycle-surface-live-tile {
+  gap: var(--tug-space-sm);
+  min-block-size: 34px;
+  min-width: 0;
+  padding-inline: 10px;
+  font-weight: var(--tug-font-weight-regular);
+}
+
+.tug-cycle-surface-live-tile .tug-cycle-surface-live-n {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* Next up: not yet startable, so the tile is drawn in a dashed outline. */
+.tug-cycle-surface-live-tile[data-state="waiting"] {
+  border-style: dashed;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-live-tile[data-state="running"] {
+  border-color: var(--tug7-element-tone-border-normal-active-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-live-tile[data-state="ready"] {
+  border-color: var(--tug7-element-tone-border-normal-accent-rest);
+}
+
+.tug-cycle-surface-live-tile[data-chosen] {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: 1px;
+}
+
+.tug-cycle-surface-live-n {
+  font-size: var(--tug-font-size-md);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-surface-live-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-tone-icon-normal-accent-rest);
+}
+
+/* The sketches the shown arcs came from, at the head of the line. */
+.tug-cycle-surface-seals {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: var(--tug-space-xs);
+  /* Larger than a row's seal: here the seal is a mark on the map. */
+  --tugx-cycle-seal-size: 28px;
+  --tugx-cycle-seal-font-size: 12px;
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-seals {
+  --tugx-cycle-seal-size: 26px;
+  --tugx-cycle-seal-font-size: 11px;
+}
+
+.tug-cycle-surface-seal-press {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tug-cycle-surface-seal-press[data-chosen] {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: 1px;
+}
+
+/* One line for the rows the active view leaves out. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-fold-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: var(--tug-space-xs) var(--tug-space-md);
+  border: 0;
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--tug-font-size-sm);
+  cursor: pointer;
+}
+
+/* The rail's live tile draws the same track at a narrower cell, so the whole
+   line holds inside the sidebar's width. */
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-live-tile {
+  --tugx-arc-track-cell-w: 12px;
+  --tugx-arc-track-steps-w: 48px;
+  min-block-size: 28px;
+  padding-inline: 8px;
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-stub {
+  block-size: 24px;
+  padding-inline: 6px;
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-fold-row {
+  padding-inline: var(--tug-space-sm);
+  font-size: var(--tug-font-size-xs);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-active {
+  font-size: var(--tug-font-size-xs);
+}
+
+/* The rail: the same rows, denser. */
+
+/* The card is one scroller for everything it draws, so a cycle's header and
+   map hold the top of it while that cycle's rows pass under. The sticky box
+   is bounded by the surface, so the hold ends where the cycle does. Opaque,
+   on the ground its host publishes, because the rows pass under it; above
+   them, because a row is positioned and a later one would paint over it. */
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-pin {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--tugx-ambient-surface);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-header {
+  min-height: 32px;
+  padding-inline: var(--tug-space-xs) var(--tug-space-sm);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-name {
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-landed {
+  font-size: var(--tug-font-size-2xs);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well {
+  padding: var(--tug-space-xs) var(--tug-space-sm);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-number {
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-headline {
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-facts,
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-want,
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-sketch-body,
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  font-size: var(--tug-font-size-xs);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  padding: var(--tug-space-xs) var(--tug-space-sm);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer-line {
+  flex-wrap: wrap;
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer-what {
+  flex-wrap: wrap;
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-sketch-body {
+  padding-inline: var(--tug-space-sm);
+}
+
+/* The shade holds a height, so there the surface fills it and the list is the
+   one scroller: the header, the map and the footer keep their size. */
+.tug-cycle-surface[data-host="shade"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tug-cycle-surface[data-host="shade"] > :not(.tug-cycle-surface-list) {
+  flex: none;
+}
+
+.tug-cycle-surface[data-host="shade"] .tug-cycle-surface-list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* A press on the map changes what is above a row; the scroller must not
+     answer that by moving of its own accord. */
+  overflow-anchor: none;
+  scroll-behavior: smooth;
+}
+
+/* Motion off and reduced motion: the list goes to the pressed row at once. */
+body[data-tug-motion="off"] .tug-cycle-surface-list {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tug-cycle-surface-list {
+    scroll-behavior: auto;
+  }
+}
+
+/* A host's own live body, under the open row it belongs to. */
+.tug-cycle-surface-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  padding-inline: calc(var(--tug-space-lg) + 1.5em) var(--tug-space-md);
+  padding-bottom: var(--tug-space-sm);
+}
+
+/* An open sketch's record, as `recordBody` writes it: its want in the text's
+   full ink, and the approach and its parts under it quieter, so the want is
+   what the eye takes first. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.session-arc-record-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.session-arc-record-text > p {
+  margin: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.session-arc-record-text > :not(:first-child) {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.session-arc-record-text > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  margin: 0;
+  padding-inline-start: 1.2em;
+}

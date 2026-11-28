@@ -226,6 +226,18 @@ export function annotationEntryFor(
 }
 
 /**
+ * Place a slash command in `target`'s prompt as a draft, unsent: bring the
+ * card forward, then park the draft. False when the target has no commands
+ * to run.
+ */
+export function seedSlashCommand(target: PromptInsertTarget | undefined, name: string, args: string): boolean {
+  if (target === undefined || target.insertCommand === undefined) return false;
+  target.raise();
+  target.insertCommand(name, args);
+  return true;
+}
+
+/**
  * Seed a command into the prompt as a ready-to-run draft: bring the
  * card forward, then park the draft. A slash command seeds itself; a
  * shell command seeds into the Code route as a one-shot `/shell <cmd>`.
@@ -238,15 +250,12 @@ function seedCommand(
   // commands to run — so a target that does not offer `insertCommand` is one
   // this click has nothing to do on.
   const target = ctx.insertTarget;
-  if (target === undefined || target.insertCommand === undefined) return;
   if (payload.kind === "slash-command") {
-    target.raise();
-    target.insertCommand(payload.name, payload.args);
+    seedSlashCommand(target, payload.name, payload.args);
     return;
   }
   if (payload.kind === "shell-command") {
-    target.raise();
-    target.insertCommand("shell", payload.command);
+    seedSlashCommand(target, "shell", payload.command);
   }
 }
 

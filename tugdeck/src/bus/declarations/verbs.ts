@@ -237,6 +237,16 @@ export const cardContentAction = defineAction({
   codec: obj({ action: str }),
 });
 
+/**
+ * A slash command for the card's prompt, placed as a draft and not sent: the
+ * card comes forward and its composer holds the command for the user to send.
+ */
+export const cardSeedCommand = defineAction({
+  id: "card.seedCommand",
+  owner: "card",
+  codec: obj({ name: str, args: str }),
+});
+
 function isColumns(value: unknown): value is [number, number] {
   return Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === "number");
 }

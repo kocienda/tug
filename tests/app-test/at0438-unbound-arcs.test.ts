@@ -31,6 +31,8 @@
  * the checkout somebody is working in.
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.css
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/arcs/arcs-card-registration.tsx
  * @covers tugdeck/src/components/tugways/followed-card.ts

@@ -23,7 +23,8 @@
  *
  * Everything here is pure. `layoutCycleMap` works in whole-number columns and
  * rows, `cycleMapGeometry` turns those into pixels at one of the two sizes,
- * and `pickOnMap` is the selection rule every host applies.
+ * `wrapCycleMap` cuts a long run into rows a host's width can hold, and
+ * `pickOnMap` is the selection rule every host applies.
  */
 
 // ---------------------------------------------------------------------------
@@ -240,8 +241,16 @@ export function headsOf(letter: string, sources: readonly CycleMapSource[]): num
  * entry names that was not, in the order the entries name them. Seals come
  * before entries in the result, as they did in the map the layout was
  * reviewed on.
+ *
+ * `follows` says which sketch each sketch follows, by letter. A sketch that
+ * follows another on the map waits on that one's seal, so it is seated after
+ * it and a wire runs between the two: the lineage link.
  */
-export function sealCycleMap(sources: readonly CycleMapSource[], sketches: readonly string[] = []): CycleMapSealed {
+export function sealCycleMap(
+  sources: readonly CycleMapSource[],
+  sketches: readonly string[] = [],
+  follows: ReadonlyMap<string, string> = new Map(),
+): CycleMapSealed {
   const order: string[] = [];
   for (const letter of [...sketches, ...sources.flatMap((s) => s.from)]) {
     if (!order.includes(letter)) order.push(letter);
@@ -253,11 +262,78 @@ export function sealCycleMap(sources: readonly CycleMapSource[], sketches: reado
   }
   return {
     entries: [
-      ...order.map((letter) => ({ n: sealOf.get(letter)!, waits: [], late: true })),
+      ...order.map((letter) => {
+        const parent = follows.get(letter);
+        const seal = parent !== undefined && parent !== letter ? sealOf.get(parent) : undefined;
+        return { n: sealOf.get(letter)!, waits: seal !== undefined ? [seal] : [], late: true };
+      }),
       ...sources.map((s) => ({ n: s.n, waits: [...s.waits, ...(headed.get(s.n) ?? [])] })),
     ],
     letters: new Map(order.map((letter) => [sealOf.get(letter)!, letter])),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Rows
+// ---------------------------------------------------------------------------
+
+/**
+ * How many entries a row of the map holds in a host `width` px wide. One
+ * column is kept for the row's seal or the tile it continues from, and a row
+ * never holds fewer than two.
+ */
+export function cycleMapPerRow(width: number, size: CycleMapSize): number {
+  const d = CYCLE_MAP_MEASURES[size];
+  return Math.max(2, Math.floor((width - d.pad * 2) / d.colW) - 1);
+}
+
+/**
+ * A cycle's entries cut into rows of `perRow`, in the order given.
+ *
+ * A row after the first opens with each entry its own wait on from an
+ * earlier row, drawn again with no waits and no sketches, so the wire into
+ * the row is the real one. An entry on a later row that waits on something
+ * drops each sketch whose seal already stands on an earlier row: it keeps
+ * its place in the run and the seal is not drawn twice. A sketch first met
+ * on a later row is sealed there.
+ */
+export function wrapCycleMap<T extends CycleMapSource>(sources: readonly T[], perRow: number): T[][] {
+  const per = Math.max(1, Math.floor(perRow));
+  const byN = new Map(sources.map((s) => [s.n, s]));
+  const sealed = new Set<string>();
+  const rows: T[][] = [];
+  for (let i = 0; i < sources.length; i += per) {
+    const slice = sources.slice(i, i + per);
+    const here = new Set(slice.map((s) => s.n));
+    const carried = [...new Set(slice.flatMap((s) => s.waits).filter((w) => !here.has(w)))]
+      .map((w) => byN.get(w))
+      .filter((s): s is T => s !== undefined)
+      .map((s) => ({ ...s, waits: [], from: [] }));
+    rows.push([
+      ...carried,
+      ...slice.map((s) =>
+        i === 0 || s.waits.length === 0 ? s : { ...s, from: s.from.filter((letter) => !sealed.has(letter)) },
+      ),
+    ]);
+    for (const s of slice) for (const letter of s.from) sealed.add(letter);
+  }
+  return rows;
+}
+
+/**
+ * The sketches a row of a wrapped map seals: those an entry on the row came
+ * from, and on the first row those no entry came from at all, so every
+ * sketch has a seal somewhere.
+ */
+export function rowSketches(
+  row: readonly CycleMapSource[],
+  first: boolean,
+  all: readonly CycleMapSource[],
+  sketches: readonly string[],
+): string[] {
+  const here = new Set(row.flatMap((s) => s.from));
+  const named = new Set(all.flatMap((s) => s.from));
+  return sketches.filter((letter) => here.has(letter) || (first && !named.has(letter)));
 }
 
 // ---------------------------------------------------------------------------
@@ -312,8 +388,15 @@ export interface CycleMapGeometry {
 const xOf = (d: CycleMapMeasures, seat: CycleMapSeat): number => d.pad + seat.col * d.colW;
 const yOf = (d: CycleMapMeasures, seat: CycleMapSeat): number => d.pad + seat.row * d.rowH + d.tileH / 2;
 
+/**
+ * How far past its column's left edge a wire's end stands. A wire into a
+ * tile ends at the column's edge; a seal stands at its column's far side, so
+ * a wire into one runs on to it.
+ */
+const endInset = (d: CycleMapMeasures, toSeal: boolean): number => (toSeal ? d.tileW - d.tileH : 0);
+
 /** A wire's path: a curve across each gap, and a straight run across a held seat. */
-function wirePath(d: CycleMapMeasures, seats: readonly CycleMapSeat[]): string {
+function wirePath(d: CycleMapMeasures, seats: readonly CycleMapSeat[], toSeal: boolean): string {
   const first = seats[0]!;
   let x = xOf(d, first) + d.tileW;
   let y = yOf(d, first);
@@ -332,12 +415,13 @@ function wirePath(d: CycleMapMeasures, seats: readonly CycleMapSeat[]): string {
       path += ` L ${x} ${y}`;
     }
   }
+  if (toSeal) path += ` L ${x + endInset(d, true)} ${y}`;
   return path;
 }
 
-function wireHead(d: CycleMapMeasures, seats: readonly CycleMapSeat[]): string {
+function wireHead(d: CycleMapMeasures, seats: readonly CycleMapSeat[], toSeal: boolean): string {
   const end = seats[seats.length - 1]!;
-  const x = xOf(d, end);
+  const x = xOf(d, end) + endInset(d, toSeal);
   const y = yOf(d, end);
   return `M ${x} ${y} L ${x - 6} ${y - 3.5} L ${x - 6} ${y + 3.5} Z`;
 }
@@ -363,8 +447,8 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapSize): Cy
     strokes: layout.wires.map((wire) => ({
       from: wire.from,
       to: wire.to,
-      path: wirePath(d, wire.seats),
-      head: wireHead(d, wire.seats),
+      path: wirePath(d, wire.seats, wire.to < 0),
+      head: wireHead(d, wire.seats, wire.to < 0),
     })),
   };
 }

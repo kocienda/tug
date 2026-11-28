@@ -25,12 +25,14 @@
  *      with it.
  *   4. A shift-press on a second tile narrows the list to the two chosen
  *      entries under a Back bar, and Back makes the list whole again.
- *   5. Nothing in the shade starts anything: it holds no Start control.
+ *   5. No entry of this cycle is ready, so the shade holds no Start control:
+ *      Start stands only on a ready entry's Next line (`at0913`).
  *   6. The list is the shade's one vertical scroller: a running entry's steps,
  *      once it is open, are laid out in full inside it, so every popup list
  *      set into an asset scrolls nothing of its own.
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
+ * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.css
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade-model.ts
  * @covers tugdeck/src/components/tugways/cards/use-session-cycle.ts
@@ -76,8 +78,11 @@ const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
-const LIST = `${BODY} [data-slot="session-cycle-shade-list"]`;
-const BACK = `${BODY} [data-slot="session-cycle-shade-back"]`;
+/** The view's choice group, and its All segment: the view that draws the whole map and every row. */
+const VIEW = `${BODY} [data-slot="tug-choice-group"]`;
+const VIEW_ALL = `${VIEW} [data-choice-value="all"]`;
+const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
+const BACK = `${BODY} [data-slot="tug-cycle-only-bar"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const tile = (n: number): string => `${MAP} .tug-cycle-map-tile[aria-label^="${n},"]`;
 
@@ -184,15 +189,15 @@ const read = (app: App): Promise<ShadeReading> =>
        const text = (el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim();
        const round = (n) => Math.round(n * 10) / 10;
        const listTop = list.getBoundingClientRect().top;
-       const assets = Array.from(list.querySelectorAll('[data-slot="session-cycle-shade-asset"]'));
+       const assets = Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"]'));
        const keyView = document.querySelector("[data-key-view]");
        return {
          raised: shade.getAttribute("data-raised"),
          form: shade.getAttribute("data-form"),
          frameHead: shade.querySelector('[data-slot="session-arc-shade-head"]') !== null,
          frameFoot: shade.querySelector('[data-slot="session-arc-shade-foot"]') !== null,
-         name: text(body.querySelector('[data-slot="session-cycle-shade-name"]')),
-         landed: text(body.querySelector('[data-slot="session-cycle-shade-landed"]')),
+         name: text(body.querySelector('[data-slot="cycle-surface-name"]')),
+         landed: text(body.querySelector('[data-slot="cycle-surface-landed"]')),
          mapTop: round(map.getBoundingClientRect().top),
          mapHeight: round(map.getBoundingClientRect().height),
          listTop: round(listTop),
@@ -203,10 +208,10 @@ const read = (app: App): Promise<ShadeReading> =>
          chosenTiles: Array.from(map.querySelectorAll(".tug-cycle-map-tile[data-chosen]")).map(
            (el) => (el.getAttribute("aria-label") ?? "").split(",")[0],
          ),
-         back: body.querySelector('[data-slot="session-cycle-shade-back"]') !== null,
-         narrowed: body.hasAttribute("data-narrowed"),
+         back: body.querySelector('[data-slot="tug-cycle-only-bar"]') !== null,
+         narrowed: body.querySelector('[data-slot="cycle-surface"]')?.hasAttribute("data-narrowed") === true,
          footerLines: Array.from(
-           body.querySelectorAll('[data-slot="session-cycle-shade-footer"] [data-line]'),
+           body.querySelectorAll('[data-slot="cycle-surface-footer"] [data-line]'),
          ).map((el) => el.getAttribute("data-line")),
          buttons: Array.from(shade.querySelectorAll("button")).map(
            (el) => (text(el) + " " + (el.getAttribute("aria-label") ?? "")).trim(),
@@ -217,20 +222,20 @@ const read = (app: App): Promise<ShadeReading> =>
          keyViewLabel: keyView !== null && shade.contains(keyView) ? keyView.getAttribute("aria-label") : null,
           opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
           hereShown: body.querySelector('[data-slot="session-cycle-shade-here"]') !== null,
-          sketchBody: body.querySelector('[data-slot="session-cycle-shade-sketch-body"]') !== null,
+          sketchBody: body.querySelector('[data-slot="cycle-surface-sketch-body"]') !== null,
           headlines: Object.fromEntries(
             assets
               .filter((el) => el.getAttribute("data-kind") === "entry")
-              .map((el) => [el.getAttribute("data-asset"), text(el.querySelector('[data-slot="session-cycle-shade-headline"]'))]),
+              .map((el) => [el.getAttribute("data-asset"), text(el.querySelector('[data-slot="cycle-surface-headline"]'))]),
           ),
           arcChips: Object.fromEntries(
             assets
               .filter((el) => el.getAttribute("data-kind") === "entry")
-              .map((el) => [el.getAttribute("data-asset"), el.querySelectorAll(".session-cycle-shade-facts .tug-arc-atom").length]),
+              .map((el) => [el.getAttribute("data-asset"), el.querySelectorAll(".tug-cycle-surface-facts .tug-arc-atom").length]),
           ),
           tileNames: Array.from(map.querySelectorAll(".tug-cycle-map-tile")).map((el) => el.getAttribute("aria-label") ?? ""),
           footerText: Object.fromEntries(
-            Array.from(body.querySelectorAll('[data-slot="session-cycle-shade-footer"] [data-line]')).map((el) => [
+            Array.from(body.querySelectorAll('[data-slot="cycle-surface-footer"] [data-line]')).map((el) => [
               el.getAttribute("data-line"),
               text(el),
             ]),
@@ -334,6 +339,16 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
            })()`,
           { timeoutMs: 10_000 },
         );
+        // The shade rises in its Active view. The whole map and one row per
+        // entry are the All view's, so everything below is read there.
+        const risenView = await app.body("A").evalJS<string | null>(
+          `document.querySelector(${JSON.stringify(`${VIEW} [data-state="active"]`)})?.getAttribute("data-choice-value") ?? null`,
+        );
+        expect(risenView, "the shade rises showing what is moving now").toBe("active");
+        await app.body("A").click(VIEW_ALL);
+        await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(MAP)}) !== null`, {
+          timeoutMs: 8_000,
+        });
         const rest = await read(app);
         note("at0898 shade at rest", JSON.stringify(rest));
         expect(rest.form, "the shade is in its several-entry form").toBe("several");
@@ -366,11 +381,11 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(rest.keyViewLabel, "the key view is on the lowering control").toBe("Lower the cycle");
         expect(
           rest.shadeButtons.filter((b) => /start/i.test(b)),
-          "the shade holds no Start control",
+          "with no entry ready, the shade holds no Start control",
         ).toEqual([]);
 
         // ── A press on a row opens it in place ────────────────────────────
-        const HEADLINE_E1 = `${LIST} [data-asset="e1"] [data-slot="session-cycle-shade-headline"]`;
+        const HEADLINE_E1 = `${LIST} [data-asset="e1"] [data-slot="cycle-surface-headline"]`;
         const HERE = `${BODY} [data-slot="session-cycle-shade-here"]`;
         await app.body("A").click(HEADLINE_E1);
         await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(HERE)}) !== null`, {

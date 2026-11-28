@@ -55,10 +55,11 @@ const CYCLE_NAME = "at0902 cycle";
 const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
-const LIST = `${BODY} [data-slot="session-cycle-shade-list"]`;
+// The shade rises in its Active view, whose map is the one line in the well.
+const MAP = `${BODY} .tug-cycle-surface-well`;
+const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
-const TILE_1 = `${MAP} .tug-cycle-map-tile[aria-label^="1,"]`;
+const TILE_1 = ` .tug-cycle-surface-live-tile`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -129,7 +130,7 @@ const read = (app: App): Promise<SizeReading> =>
     `(() => {
        const shade = document.querySelector(${JSON.stringify(SHADE)});
        const list = document.querySelector(${JSON.stringify(LIST)});
-       const assets = Array.from(list.querySelectorAll('[data-slot="session-cycle-shade-asset"]'));
+       const assets = Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"]'));
        const last = assets[assets.length - 1];
        const box = list.getBoundingClientRect();
        const entry = list.querySelector('[data-asset="e1"]')?.getBoundingClientRect();

@@ -9,6 +9,21 @@
  * and draws. It reads no store and derives no state. A wire is met when the
  * tile it leaves has joined.
  *
+ * A host may ask for more, and a map asked for none of it draws as it always
+ * has:
+ *
+ *   - **Wrap.** The run is cut into rows the host's measured width can hold.
+ *     A row after the first opens with the tile its run continues from, drawn
+ *     again, so the wire into the row is the real one.
+ *   - **A want's colour.** A sketch given a `hue` wears it on its seal, on the
+ *     wires out of it, and as a bar along the foot of each tile that came
+ *     from it.
+ *   - **The lineage link.** A sketch that `follows` another is seated after
+ *     it, joined by a dotted wire.
+ *   - **The corner dot.** A tile or a seal given a `dot` wears one: `fresh`
+ *     for a change nobody has opened, `stale` for a brief that may need
+ *     another look.
+ *
  * The map owns its horizontal overflow and its ground; the host owns the
  * chrome around it (padding, well, hairline, radius) through its own class.
  * Selection is the host's: the map reports a press on a tile or seal, with
@@ -16,26 +31,31 @@
  * a host applies to those reports.
  *
  * Laws: [L06] hover lights wires by writing `data-hot` on the DOM, never
- *       through React state; state, size and selection are `data-*` the CSS
- *       paints; [L19] component authoring guide; [L20] composes `TugTooltip`
- *       and `TugArcTrack`, sets the track's knobs, and owns `--tugx-cycle-map-*`
+ *       through React state; state, size, selection, hue and dot are `data-*`
+ *       the CSS paints; [L19] component authoring guide; [L20] composes
+ *       `TugTooltip` and `TugArcTrack`, sets the track's knobs, and owns
+ *       `--tugx-cycle-map-*`; [L24] how many entries a wrapped row holds is
+ *       local data, held in `useState` and set from the host's measured width
  *
  * @module components/tugways/cycle-map
  */
 
 import "./cycle-map.css";
 
-import React, { useLayoutEffect, useMemo, useRef } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Play, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 import {
   cycleMapGeometry,
+  cycleMapPerRow,
   entryKey,
   layoutCycleMap,
+  rowSketches,
   sealCycleMap,
   sketchKey,
+  wrapCycleMap,
   type CycleMapSize,
 } from "./cycle-map-layout";
 import { TugArcTrack, type ArcTrackModel } from "./tug-arc-track";
@@ -43,6 +63,12 @@ import { TugTooltip } from "./tug-tooltip";
 
 /** How an entry stands: the cycle record's five words. */
 export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting";
+
+/**
+ * The corner dot a tile or a seal wears: `fresh` for a change to it nobody
+ * has opened, `stale` for a brief that work landed ahead of.
+ */
+export type CycleMapDot = "fresh" | "stale";
 
 /** One entry of the cycle, as the map draws it. */
 export interface CycleMapTile {
@@ -69,6 +95,11 @@ export interface CycleMapTile {
    * title, then ` · `, then the sentence saying where the entry stands.
    */
   label: string;
+  /**
+   * The tile's corner dot.
+   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale"]
+   */
+  dot?: CycleMapDot;
 }
 
 /** One sketch the cycle came from. */
@@ -76,6 +107,19 @@ export interface CycleMapSketch {
   letter: string;
   /** What the sketch wants: the seal's tooltip. */
   want: string;
+  /**
+   * Its want's colour, one of the eight chart series, from 1. Absent, the
+   * seal and its wires wear the sketch tone and no tile wears a bar for it.
+   * @selector [data-hue="1" | … | "8"]
+   */
+  hue?: number;
+  /** The letter of the sketch this one follows: a dotted wire joins the two. */
+  follows?: string;
+  /**
+   * The seal's corner dot.
+   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale"]
+   */
+  dot?: CycleMapDot;
 }
 
 export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "onClick"> {
@@ -88,6 +132,13 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    */
   size?: CycleMapSize;
   /**
+   * Cut the run into rows the host's width can hold, in place of one plane
+   * that scrolls sideways.
+   * @selector .tug-cycle-map[data-wrap]
+   * @default false
+   */
+  wrap?: boolean;
+  /**
    * The selected assets' keys (`entryKey`, `sketchKey`). With more than one,
    * the rest of the map draws back.
    * @selector .tug-cycle-map-tile[data-chosen] | .tug-cycle-map-seal[data-chosen] | .tug-cycle-map-plane[data-filtering]
@@ -99,35 +150,70 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
   onClear: () => void;
 }
 
+/** A hue the stylesheet has a series tone for, or undefined. */
+function seriesOf(hue: number | undefined): number | undefined {
+  return hue !== undefined && Number.isInteger(hue) && hue >= 1 && hue <= 8 ? hue : undefined;
+}
+
 export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function CycleMap(
-  { tiles, sketches, size = "full", chosen, onPress, onClear, className, ...rest },
+  { tiles, sketches, size = "full", wrap = false, chosen, onPress, onClear, className, ...rest },
   ref,
 ) {
-  const { layout, letters } = useMemo(() => {
-    const sealed = sealCycleMap(
-      tiles,
-      sketches.map((s) => s.letter),
-    );
-    return { layout: layoutCycleMap(sealed.entries), letters: sealed.letters };
-  }, [tiles, sketches]);
-  const geometry = useMemo(() => cycleMapGeometry(layout, size), [layout, size]);
-  const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
-  const wantOf = useMemo(() => new Map(sketches.map((s) => [s.letter, s.want])), [sketches]);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // How many entries a row holds, from the host's measured width. Null until
+  // measured, and always null on a map that does not wrap.
+  const [perRow, setPerRow] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!wrap || el === null) {
+      setPerRow(null);
+      return;
+    }
+    const fit = (): void => setPerRow(cycleMapPerRow(el.clientWidth, size));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [wrap, size]);
+
+  const rows = useMemo(() => {
+    if (perRow === null) return [{ tiles, sketches }];
+    const letters = sketches.map((s) => s.letter);
+    return wrapCycleMap(tiles, perRow).map((row, i) => {
+      const here = new Set(rowSketches(row, i === 0, tiles, letters));
+      return { tiles: row, sketches: sketches.filter((s) => here.has(s.letter)) };
+    });
+  }, [tiles, sketches, perRow]);
+
+  // The bar along a tile's foot: each want the entry came from, once. It is
+  // read off the whole cycle's record of the entry, since a row drops the
+  // seal of a tile that only continues a run and never its colour.
+  const hueOf = useMemo(() => new Map(sketches.map((s) => [s.letter, seriesOf(s.hue)])), [sketches]);
+  const barsOf = useMemo(
+    () =>
+      new Map(
+        tiles.map((t) => [
+          t.n,
+          [...new Set(t.from.map((letter) => hueOf.get(letter)))].filter((h): h is number => h !== undefined),
+        ]),
+      ),
+    [tiles, hueOf],
+  );
 
   // The wires into one tile are lit: the tile under the pointer, or else the
   // single chosen tile. Which tile the pointer is on is appearance, so it
   // lives in a ref and reaches the wires as a DOM write.
-  const planeRef = useRef<HTMLDivElement>(null);
   const pointedRef = useRef<number | null>(null);
   const chosenTile = chosen.size === 1 ? (tiles.find((t) => chosen.has(entryKey(t.n)))?.n ?? null) : null;
   const chosenRef = useRef(chosenTile);
   chosenRef.current = chosenTile;
 
   const light = (): void => {
-    const plane = planeRef.current;
-    if (plane === null) return;
+    const root = rootRef.current;
+    if (root === null) return;
     const hot = pointedRef.current ?? chosenRef.current;
-    for (const wire of plane.querySelectorAll<SVGGElement>(".tug-cycle-map-wire")) {
+    for (const wire of root.querySelectorAll<SVGGElement>(".tug-cycle-map-wire")) {
       if (hot !== null && wire.dataset.to === String(hot)) wire.setAttribute("data-hot", "");
       else wire.removeAttribute("data-hot");
     }
@@ -137,92 +223,168 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   // before paint.
   useLayoutEffect(light);
 
+  const point = (n: number | null): void => {
+    pointedRef.current = n;
+    light();
+  };
+
   return (
     <div
-      ref={ref}
+      ref={(el) => {
+        rootRef.current = el;
+        if (typeof ref === "function") ref(el);
+        else if (ref !== null) ref.current = el;
+      }}
       data-slot="tug-cycle-map"
       className={cn("tug-cycle-map", className)}
       {...rest}
       data-size={size}
+      data-wrap={wrap || undefined}
       onClick={(e) => {
         // The ground only: a press on a tile or a seal has its own meaning.
         if (!(e.target as Element).closest("button")) onClear();
       }}
     >
-      <div
-        ref={planeRef}
-        className="tug-cycle-map-plane"
-        data-filtering={chosen.size > 1 || undefined}
-        style={{ width: geometry.width, height: geometry.height }}
-      >
-        <svg className="tug-cycle-map-wires" width={geometry.width} height={geometry.height} aria-hidden>
-          {geometry.strokes.map((stroke) => (
-            <g
-              key={`${stroke.from}-${stroke.to}`}
-              className="tug-cycle-map-wire"
-              data-to={stroke.to}
-              data-sketch={stroke.from < 0 || undefined}
-              data-met={byN.get(stroke.from)?.state === "joined" || undefined}
-            >
-              <path className="tug-cycle-map-wire-line" d={stroke.path} />
-              <path className="tug-cycle-map-wire-head" d={stroke.head} />
-            </g>
-          ))}
-        </svg>
-        {geometry.boxes.map((box) => {
-          const place = { left: box.left, top: box.top, width: box.width, height: box.height };
-          if (box.seal) {
-            const letter = letters.get(box.n)!;
-            const key = sketchKey(letter);
-            return (
-              <TugTooltip key={box.n} content={wantOf.get(letter) ?? `Sketch ${letter}`}>
-                <button
-                  type="button"
-                  className="tug-cycle-map-seal"
-                  data-chosen={chosen.has(key) || undefined}
-                  aria-label={`Sketch ${letter}`}
-                  style={place}
-                  onClick={(e) => onPress(key, e.shiftKey)}
-                >
-                  {letter}
-                </button>
-              </TugTooltip>
-            );
-          }
-          const tile = byN.get(box.n)!;
-          const key = entryKey(tile.n);
-          return (
-            <TugTooltip key={box.n} content={tile.label}>
-              <button
-                type="button"
-                className="tug-cycle-map-tile"
-                data-state={tile.state}
-                data-chosen={chosen.has(key) || undefined}
-                data-elsewhere={tile.elsewhere === true || undefined}
-                aria-label={`${tile.n}, ${tile.label}`}
-                style={place}
-                onClick={(e) => onPress(key, e.shiftKey)}
-                onPointerEnter={() => {
-                  pointedRef.current = tile.n;
-                  light();
-                }}
-                onPointerLeave={() => {
-                  pointedRef.current = null;
-                  light();
-                }}
-              >
-                <span className="tug-cycle-map-tile-number">{tile.n}</span>
-                <span className="tug-cycle-map-tile-mark">
-                  <TileMark tile={tile} />
-                </span>
-              </button>
-            </TugTooltip>
-          );
-        })}
-      </div>
+      {rows.map((row, i) => (
+        <CycleMapPlane
+          key={i}
+          tiles={row.tiles}
+          sketches={row.sketches}
+          size={size}
+          chosen={chosen}
+          barsOf={barsOf}
+          onPress={onPress}
+          onPoint={point}
+        />
+      ))}
     </div>
   );
 });
+
+/* ---------------------------------------------------------------------------
+ * CycleMapPlane
+ * ---------------------------------------------------------------------------*/
+
+/** One plane of the map: the whole of an unwrapped map, or one row of a wrapped one. */
+function CycleMapPlane({
+  tiles,
+  sketches,
+  size,
+  chosen,
+  barsOf,
+  onPress,
+  onPoint,
+}: {
+  tiles: readonly CycleMapTile[];
+  sketches: readonly CycleMapSketch[];
+  size: CycleMapSize;
+  chosen: ReadonlySet<string>;
+  /** Each entry's wants' colours, by its number. */
+  barsOf: ReadonlyMap<number, readonly number[]>;
+  onPress: (key: string, shift: boolean) => void;
+  /** The tile the pointer is on, or null once it leaves. */
+  onPoint: (n: number | null) => void;
+}): React.ReactElement {
+  const { layout, letters } = useMemo(() => {
+    const follows = new Map(
+      sketches.flatMap((s): [string, string][] => (s.follows !== undefined ? [[s.letter, s.follows]] : [])),
+    );
+    const sealed = sealCycleMap(
+      tiles,
+      sketches.map((s) => s.letter),
+      follows,
+    );
+    return { layout: layoutCycleMap(sealed.entries), letters: sealed.letters };
+  }, [tiles, sketches]);
+  const geometry = useMemo(() => cycleMapGeometry(layout, size), [layout, size]);
+  const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
+  const byLetter = useMemo(() => new Map(sketches.map((s) => [s.letter, s])), [sketches]);
+
+  return (
+    <div
+      className="tug-cycle-map-plane"
+      data-filtering={chosen.size > 1 || undefined}
+      style={{ width: geometry.width, height: geometry.height }}
+    >
+      <svg className="tug-cycle-map-wires" width={geometry.width} height={geometry.height} aria-hidden>
+        {geometry.strokes.map((stroke) => (
+          <g
+            key={`${stroke.from}-${stroke.to}`}
+            className="tug-cycle-map-wire"
+            data-to={stroke.to}
+            data-sketch={stroke.from < 0 || undefined}
+            data-lineage={stroke.to < 0 || undefined}
+            data-met={byN.get(stroke.from)?.state === "joined" || undefined}
+            data-hue={stroke.from < 0 ? seriesOf(byLetter.get(letters.get(stroke.from)!)?.hue) : undefined}
+          >
+            <path className="tug-cycle-map-wire-line" d={stroke.path} />
+            <path className="tug-cycle-map-wire-head" d={stroke.head} />
+          </g>
+        ))}
+      </svg>
+      {geometry.boxes.map((box) => {
+        const place = { left: box.left, top: box.top, width: box.width, height: box.height };
+        if (box.seal) {
+          const letter = letters.get(box.n)!;
+          const sketch = byLetter.get(letter);
+          const key = sketchKey(letter);
+          return (
+            <TugTooltip key={box.n} content={sketch?.want ?? `Sketch ${letter}`}>
+              <button
+                type="button"
+                className="tug-cycle-map-seal"
+                data-chosen={chosen.has(key) || undefined}
+                data-hue={seriesOf(sketch?.hue)}
+                aria-label={`Sketch ${letter}`}
+                style={place}
+                onClick={(e) => onPress(key, e.shiftKey)}
+              >
+                {letter}
+                {sketch?.dot !== undefined ? (
+                  <span className="tug-cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />
+                ) : null}
+              </button>
+            </TugTooltip>
+          );
+        }
+        const tile = byN.get(box.n)!;
+        const key = entryKey(tile.n);
+        const bars = barsOf.get(tile.n) ?? [];
+        return (
+          <TugTooltip key={box.n} content={tile.label}>
+            <button
+              type="button"
+              className="tug-cycle-map-tile"
+              data-state={tile.state}
+              data-chosen={chosen.has(key) || undefined}
+              data-elsewhere={tile.elsewhere === true || undefined}
+              aria-label={`${tile.n}, ${tile.label}`}
+              style={place}
+              onClick={(e) => onPress(key, e.shiftKey)}
+              onPointerEnter={() => onPoint(tile.n)}
+              onPointerLeave={() => onPoint(null)}
+            >
+              <span className="tug-cycle-map-tile-number">{tile.n}</span>
+              <span className="tug-cycle-map-tile-mark">
+                <TileMark tile={tile} />
+              </span>
+              {bars.length > 0 ? (
+                <span className="tug-cycle-map-tile-wants" aria-hidden="true">
+                  {bars.map((hue) => (
+                    <span key={hue} data-hue={hue} />
+                  ))}
+                </span>
+              ) : null}
+              {tile.dot !== undefined ? (
+                <span className="tug-cycle-map-dot" data-kind={tile.dot} aria-hidden="true" />
+              ) : null}
+            </button>
+          </TugTooltip>
+        );
+      })}
+    </div>
+  );
+}
 
 /* ---------------------------------------------------------------------------
  * TileMark

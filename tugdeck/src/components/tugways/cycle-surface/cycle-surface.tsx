@@ -1,0 +1,1096 @@
+/**
+ * CycleSurface — one cycle, drawn the same way wherever a cycle is shown: the
+ * Session card's cycle shade and the Cycles & Arcs sidebar card.
+ *
+ * It draws a {@link CycleRead} and nothing else, so the product feeds it a
+ * read made from the wire and a fixture feeds it one made by hand. The host
+ * changes only the density (the map's size, the row's padding and type) and
+ * what the header's chevron does: a shade lowers, the card folds its map to
+ * a strip of states. Where each scrolls is the host's too. The shade holds a
+ * height, so the list is its scroller; the card is one scroller for all it
+ * draws, so there the header and the map hold the top of it while the
+ * cycle's rows pass under, and a press on the map reveals its row below them.
+ *
+ * The header is the cycle's name, how much has landed and the view. In All
+ * the map is `CycleMap`, wrapped to the host's width; in Pending and Active
+ * it is one line and the list folds what the view leaves out. Every row is
+ * label first. A sketch row opens to its text, where it was written from and
+ * its lineage; an arc row opens to its steps, what it is from, its brief and
+ * its note. The footer says what the surface's session runs now and what is
+ * ready next.
+ *
+ * The keeper has no row of its own. What it did is a flag on the row it
+ * changed and a dot on that row's map mark, new until the row is opened; the
+ * open row gives its account; and a run that failed, or changes nobody has
+ * opened, are footer lines.
+ *
+ * What is the host's: the view and where it is kept, which keeper changes
+ * have been seen, an open arc row's verbs, and what Start, a session chip
+ * and a proposal's two buttons do. A host that passes no `onStart` gets no
+ * Start button.
+ *
+ * Laws: [L02] reads no store but through hooks, [L06] the open rows and the
+ *       fold are structure and are React state, while hover, selection and
+ *       tone are `data-*` and CSS, [L16] pairings declared,
+ *       [L19] component authoring guide, [L20] owns `--tugx-cycle-surface-*`
+ *       and sets the seal's size and the track's cell where it hosts them
+ *
+ * @module components/tugways/cycle-surface/cycle-surface
+ */
+
+import "./cycle-surface.css";
+
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Bot, Check, ChevronDown, ChevronRight, ChevronUp, ListX, Play, TriangleAlert } from "lucide-react";
+
+import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
+import { ArcLifecycleMark } from "@/components/tugways/arc-lifecycle-mark";
+import { ArcStepItems } from "@/components/tugways/arc-step-list";
+import { recordBody } from "@/components/tugways/cards/session-arc-record";
+import { cycleListView, cycleRevealTop, pressCycleAsset, pressCycleRow } from "@/components/tugways/cards/session-cycle-shade-model";
+import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
+import { CycleEntryMark } from "@/components/tugways/cycle-entry-mark";
+import { CycleMap } from "@/components/tugways/cycle-map";
+import { entryKey, NO_PICKS, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { CycleOnlyBar } from "@/components/tugways/cycle-only-bar";
+import { CycleSeal } from "@/components/tugways/cycle-seal";
+import type {
+  CycleRead,
+  CycleReadEntry,
+  CycleReadSketch,
+  CycleReadSource,
+  CycleReadVersion,
+} from "@/components/tugways/cycle-surface/cycle-read";
+import {
+  cycleDotOf,
+  cycleNextUp,
+  cycleStaleWord,
+  cycleViewEntries,
+  type CycleView,
+} from "@/components/tugways/cycle-surface/cycle-surface-view";
+import { CycleWaits } from "@/components/tugways/cycle-waits";
+import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
+import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
+import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugListRow } from "@/components/tugways/tug-list-row";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { annotationClaimsClick } from "@/components/tugways/use-annotation-clicks";
+import { useSessionIdentity } from "@/lib/session-identity";
+
+type Entry = CycleReadEntry;
+type Source = CycleReadSource;
+type Version = CycleReadVersion;
+type Sketch = CycleReadSketch;
+
+/** Which surface is drawing: the Session card's shade, or the sidebar card. */
+export type CycleSurfaceHost = "shade" | "rail";
+type Host = CycleSurfaceHost;
+
+/** What a user answers a proposal with: a want of its own, or keep following. */
+export type CycleProposalAnswer = "own" | "follows";
+
+/** What the rows take from the surface's host. */
+interface HostParts {
+  verbs?: (entry: Entry) => React.ReactNode;
+  body?: (entry: Entry) => React.ReactNode;
+  onOpenSession?: (session: string) => void;
+  onProposal?: (letter: string, answer: CycleProposalAnswer) => void;
+}
+
+const HostPartsContext = React.createContext<HostParts>({});
+
+function SessionChip({ session }: { session: string }): React.ReactElement {
+  const identity = useSessionIdentity(session);
+  const { onOpenSession } = React.useContext(HostPartsContext);
+  return (
+    <SessionIdentityView
+      identity={identity}
+      tier="chip"
+      arc={false}
+      tooltip={false}
+      {...(onOpenSession !== undefined ? { onOpen: () => onOpenSession(session) } : {})}
+    />
+  );
+}
+
+/** One source of a sketch: who, which turn, and the words said there. */
+function SourceLine({ source }: { source: Source }): React.ReactElement {
+  return (
+    <span className="tug-cycle-surface-line">
+      <SessionChip session={source.session} />
+      <span className="tug-cycle-surface-quiet">{`turn ${source.turn}`}</span>
+      {source.said !== "" ? <span className="tug-cycle-surface-said">{`“${source.said}”`}</span> : null}
+    </span>
+  );
+}
+
+/**
+ * What a row needs to know to mark the keeper's work: which of its changes
+ * have been opened, and whether the view is the full one. In the pending and
+ * active views a change already seen draws no mark; a new one always does.
+ */
+const KeeperSight = React.createContext<{ seen: ReadonlySet<string>; all: boolean }>({ seen: NO_PICKS, all: true });
+
+/**
+ * One flag on a row: an icon and a few words, at the row's own reading size,
+ * in a tone that says what kind of thing it is. `fresh` is a keeper change
+ * nobody has opened; `stale` is a brief that may need another look; `quiet`
+ * is a plain fact.
+ */
+function Flag({
+  tone,
+  icon,
+  children,
+}: {
+  tone: "fresh" | "stale" | "quiet";
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <span className="tug-cycle-surface-flag" data-tone={tone}>
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+/** The closed row's mark for the keeper's changes to the row at `on`. */
+function KeeperMark({ read, on }: { read: CycleRead; on: string }): React.ReactElement | null {
+  const { seen, all } = React.useContext(KeeperSight);
+  const acts = read.keeper.acts.filter((a) => a.on === on);
+  const fresh = acts.some((a) => !seen.has(a.id));
+  if (acts.length === 0 || (!fresh && !all)) return null;
+  return (
+    <Flag tone={fresh ? "fresh" : "quiet"} icon={<Bot size={14} aria-hidden />}>
+      {fresh ? <span className="tug-cycle-surface-flag-new">New</span> : null}
+      {acts[0]!.mark}
+    </Flag>
+  );
+}
+
+
+/** A sketch row's flags, on a line of their own under its want: a proposal waiting on you, and the keeper's mark. */
+function SketchFlags({
+  read,
+  sketchKey: key,
+  proposed,
+  written,
+}: {
+  read: CycleRead;
+  sketchKey: string;
+  proposed: boolean;
+  /** How the sketch was written, where no change of the keeper's says. */
+  written: Sketch["written"];
+}): React.ReactElement | null {
+  const mark = <KeeperMark read={read} on={key} />;
+  const { seen, all } = React.useContext(KeeperSight);
+  const acts = read.keeper.acts.filter((a) => a.on === key);
+  const marked = acts.length > 0 && (all || acts.some((a) => !seen.has(a.id)));
+  // A sketch the keeper filled in afterwards says so even when no change of
+  // the keeper's is on record for it. With no change there is nothing to be
+  // new, so it draws as a change already seen does: in the full view.
+  const filled = acts.length === 0 && written === "afterwards" && all;
+  if (!proposed && !marked && !filled) return null;
+  return (
+    <span className="tug-cycle-surface-line tug-cycle-surface-flags">
+      {proposed ? (
+        <Flag tone="stale" icon={<TriangleAlert size={14} aria-hidden />}>
+          Own line proposed
+        </Flag>
+      ) : null}
+      {mark}
+      {filled ? (
+        <Flag tone="quiet" icon={<Bot size={14} aria-hidden />}>
+          Filled in by the keeper
+        </Flag>
+      ) : null}
+    </span>
+  );
+}
+
+/** The open row's account of the keeper: what it did here and why, and what it was told. */
+function KeeperBlocks({ read, on }: { read: CycleRead; on: string }): React.ReactElement | null {
+  const acts = read.keeper.acts.filter((a) => a.on === on);
+  const pins = read.keeper.pins.filter((p) => p.on === on);
+  if (acts.length === 0 && pins.length === 0) return null;
+  return (
+    <>
+      {acts.map((act) => (
+        <span key={act.id} className="tug-cycle-surface-block">
+          <span className="tug-cycle-surface-eyebrow">Keeper</span>
+          <span className="tug-cycle-surface-line">
+            {act.what}
+            <span className="tug-cycle-surface-quiet">{act.when}</span>
+          </span>
+          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{act.why}</span>
+          {act.evidence.map((source) => (
+            <SourceLine key={`${source.session}-${source.turn}`} source={source} />
+          ))}
+        </span>
+      ))}
+      {pins.map((pin) => (
+        <span key={pin.holds} className="tug-cycle-surface-block">
+          <span className="tug-cycle-surface-eyebrow">You told the keeper</span>
+          <SourceLine source={pin.source} />
+          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{pin.holds}</span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+
+/** A sketch's seal, ringed in its want's colour. */
+function Seal({ letter, read }: { letter: string; read: CycleRead }): React.ReactElement {
+  return <CycleSeal letter={letter} hue={read.hues.get(letter)} />;
+}
+
+/** A sketch named from another's open row. A press opens its own row. */
+function SketchLink({
+  word,
+  sketch,
+  read,
+  onSketch,
+}: {
+  word: string;
+  sketch: Sketch;
+  read: CycleRead;
+  onSketch: (letter: string) => void;
+}): React.ReactElement {
+  return (
+    <button type="button" className="tug-cycle-surface-related-press" onClick={() => onSketch(sketch.letter)}>
+      <span className="tug-cycle-surface-eyebrow">{word}</span>
+      <Seal letter={sketch.letter} read={read} />
+      <span className="tug-cycle-surface-related-want">{sketch.want}</span>
+    </button>
+  );
+}
+
+/** One earlier version of a sketch's text. A press opens it whole, in place. */
+function VersionRow({
+  version,
+  n,
+  open,
+  onToggle,
+}: {
+  version: Version;
+  n: number;
+  open: boolean;
+  onToggle: () => void;
+}): React.ReactElement {
+  return (
+    <div className="tug-cycle-surface-related" data-open={open || undefined}>
+      <button type="button" className="tug-cycle-surface-related-press" aria-expanded={open} onClick={onToggle}>
+        <span className="tug-cycle-surface-eyebrow">{`Version ${n}`}</span>
+        <span className="tug-cycle-surface-related-want">{version.want}</span>
+        {open ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
+      </button>
+      <span className="tug-cycle-surface-line">
+        <SessionChip session={version.source.session} />
+        <span className="tug-cycle-surface-quiet">{`turn ${version.source.turn}`}</span>
+        <span className="tug-cycle-surface-quiet">{version.when}</span>
+      </span>
+      {open ? <div className="tug-cycle-surface-related-body">{recordBody(version.text)}</div> : null}
+    </div>
+  );
+}
+
+function SketchRow({
+  sketch,
+  read,
+  heads,
+  open,
+  host,
+  versionsOpen,
+  onVersion,
+  onSketch,
+  onChoose,
+}: {
+  sketch: Sketch;
+  read: CycleRead;
+  heads: readonly number[];
+  open: boolean;
+  host: Host;
+  /** The earlier versions opened whole. */
+  versionsOpen: ReadonlySet<string>;
+  onVersion: (id: string) => void;
+  /** Open another sketch's row. */
+  onSketch: (letter: string) => void;
+  onChoose: (key: string) => void;
+}): React.ReactElement {
+  const key = sketchKey(sketch.letter);
+  const versions = sketch.versions ?? [];
+  const { onProposal } = React.useContext(HostPartsContext);
+  const parent = read.sketches.find((s) => s.letter === sketch.follows);
+  const followers = read.sketches.filter((s) => s.follows === sketch.letter);
+  const proposed = parent !== undefined && sketch.proposed !== undefined;
+  return (
+    <div className="tug-cycle-surface-asset" data-slot="cycle-surface-asset" data-asset={key} data-kind="sketch" data-chosen={open || undefined} data-open={open || undefined}>
+      <TugListRow
+        variant="flush"
+        density={host === "rail" ? "compact" : undefined}
+        selected={open}
+        trailing={
+          heads.length > 0 ? (
+            <CycleWaits label="Heads" items={heads.map((n) => ({ n, met: true }))} checks={false} />
+          ) : undefined
+        }
+        trailingReveal="always"
+        onClick={() => onChoose(key)}
+      >
+        <span className="tug-cycle-surface-content">
+          <span className="tug-cycle-surface-title">
+            <span className="tug-cycle-surface-eyebrow">Sketch</span>
+            <Seal letter={sketch.letter} read={read} />
+            {parent !== undefined ? (
+              <>
+                <span className="tug-cycle-surface-eyebrow">Follows</span>
+                <Seal letter={parent.letter} read={read} />
+              </>
+            ) : null}
+            {versions.length > 0 ? <span className="tug-cycle-surface-count">{`${versions.length + 1} versions`}</span> : null}
+          </span>
+          {open ? null : <span className="tug-cycle-surface-want">{sketch.want}</span>}
+          <SketchFlags read={read} sketchKey={key} proposed={proposed} written={sketch.written} />
+        </span>
+      </TugListRow>
+      {open ? (
+        <div className="tug-cycle-surface-sketch-body" data-slot="cycle-surface-sketch-body">
+          {recordBody(sketch.text)}
+          {proposed && parent !== undefined ? (
+            <div className="tug-cycle-surface-block">
+              <span className="tug-cycle-surface-eyebrow">Proposed as a want of its own</span>
+              <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{sketch.proposed}</span>
+              <span className="tug-cycle-surface-line">
+                <TugPushButton size="2xs" subtype="text" emphasis="outlined" onClick={() => onProposal?.(sketch.letter, "own")}>
+                  Give it its own line
+                </TugPushButton>
+                <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onProposal?.(sketch.letter, "follows")}>
+                  {`Keep following ${parent.letter}`}
+                </TugPushButton>
+              </span>
+            </div>
+          ) : sketch.confirmed !== undefined && sketch.proposed !== undefined ? (
+            <div className="tug-cycle-surface-block">
+              <span className="tug-cycle-surface-eyebrow">A want of its own because</span>
+              <span className="tug-cycle-surface-line">{sketch.proposed}</span>
+              <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{`Proposed by the model. You confirmed it, ${sketch.confirmed}.`}</span>
+            </div>
+          ) : null}
+          {sketch.sources !== undefined && sketch.sources.length > 0 ? (
+            <div className="tug-cycle-surface-block">
+              <span className="tug-cycle-surface-eyebrow">Written from</span>
+              {sketch.sources.map((source) => (
+                <SourceLine key={`${source.session}-${source.turn}`} source={source} />
+              ))}
+            </div>
+          ) : null}
+          <KeeperBlocks read={read} on={key} />
+          {parent !== undefined || followers.length > 0 ? (
+            <div className="tug-cycle-surface-block">
+              <span className="tug-cycle-surface-eyebrow">Lineage</span>
+              {parent !== undefined ? <SketchLink word="Follows" sketch={parent} read={read} onSketch={onSketch} /> : null}
+              {followers.map((s) => (
+                <SketchLink key={s.letter} word="Followed by" sketch={s} read={read} onSketch={onSketch} />
+              ))}
+            </div>
+          ) : null}
+          {versions.length > 0 ? (
+            <div className="tug-cycle-surface-block">
+              <span className="tug-cycle-surface-eyebrow">Earlier versions</span>
+              {versions.map((version, i) => (
+                <VersionRow
+                  key={version.id}
+                  version={version}
+                  n={versions.length - i}
+                  open={versionsOpen.has(version.id)}
+                  onToggle={() => onVersion(version.id)}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function EntryRow({
+  entry,
+  read,
+  open,
+  host,
+  onSketch,
+  onChoose,
+}: {
+  entry: Entry;
+  read: CycleRead;
+  open: boolean;
+  host: Host;
+  /** Open the row of a sketch this entry came from. */
+  onSketch: (letter: string) => void;
+  onChoose: (key: string) => void;
+}): React.ReactElement {
+  const key = entryKey(entry.n);
+  const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
+  const carried = entry.arc !== undefined && (entry.state === "running" || entry.state === "joined");
+  // The sketches it came from, each as its line back to its want. A closed
+  // row says so only when that line has more than one sketch in it.
+  const chains = entry.from.map((letter) => read.chains.get(letter) ?? [letter]);
+  const through = chains.some((chain) => chain.length > 1);
+  const { seen, all } = React.useContext(KeeperSight);
+  const { verbs, body } = React.useContext(HostPartsContext);
+  // A host's own live body for the entry stands under the open row, and then
+  // the row draws neither its steps nor its verbs: the body holds both.
+  const live = open ? body?.(entry) : null;
+  const hasLive = live !== null && live !== undefined && live !== false;
+  const verbRow = open && !hasLive ? verbs?.(entry) : null;
+  const stale = read.keeper.stale?.ahead.includes(entry.n) ? read.keeper.stale : undefined;
+  const marked = all || read.keeper.acts.some((a) => a.on === key && !seen.has(a.id));
+  // What the keeper found or did here: always shown when it needs a look,
+  // and in the full view otherwise.
+  const marks =
+    stale !== undefined || entry.unlisted === true || (marked && read.keeper.acts.some((a) => a.on === key)) ? (
+      <span className="tug-cycle-surface-line tug-cycle-surface-flags">
+        {stale !== undefined ? (
+          <Flag tone="stale" icon={<TriangleAlert size={14} aria-hidden />}>
+            {cycleStaleWord(stale)}
+          </Flag>
+        ) : null}
+        {entry.unlisted === true ? (
+          <Flag tone="quiet" icon={<ListX size={14} aria-hidden />}>
+            On no list
+          </Flag>
+        ) : null}
+        <KeeperMark read={read} on={key} />
+      </span>
+    ) : null;
+  const from = (
+    <span className="tug-cycle-surface-line">
+      <span className="tug-cycle-surface-eyebrow">From</span>
+      {chains.map((chain) => (
+        <span key={chain.join("")} className="tug-cycle-surface-chain">
+          {chain.map((letter, i) => (
+            <React.Fragment key={letter}>
+              {i > 0 ? <ChevronRight size={12} aria-hidden /> : null}
+              <span
+                role="link"
+                tabIndex={0}
+                className="tug-cycle-surface-seal-link"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSketch(letter);
+                }}
+              >
+                <Seal letter={letter} read={read} />
+              </span>
+            </React.Fragment>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+  const facts =
+    carried || entry.session !== undefined ? (
+      <span className="tug-cycle-surface-line">
+        {carried ? <TugArcAtom name={entry.arc!} /> : null}
+        {entry.state === "running" && entry.session !== undefined ? <SessionChip session={entry.session} /> : null}
+      </span>
+    ) : null;
+  const waits =
+    entry.state === "waiting" && entry.waits.length > 0 ? (
+      <span className="tug-cycle-surface-line">
+        <CycleWaits label="Waits on" items={entry.waits.map((n) => ({ n, met: joined.has(n) }))} />
+      </span>
+    ) : null;
+  const sentence =
+    entry.state === "joined"
+      ? "Landed. Its rounds and commit stay on record."
+      : entry.state === "dropped"
+        ? "Dropped. Starting its brief again brings it back."
+        : entry.state === "ready"
+          ? "Ready to start: everything it waits on has landed."
+          : entry.state === "waiting"
+            ? "Waiting on the entries above."
+            : entry.steps.length === 0
+              ? "Devising its plan. Its steps appear once the plan is written."
+              : null;
+  return (
+    <div className="tug-cycle-surface-asset" data-slot="cycle-surface-asset" data-asset={key} data-kind="entry" data-state={entry.state} data-chosen={open || undefined} data-open={open || undefined}>
+      <TugListRow
+        variant="flush"
+        density={host === "rail" ? "compact" : undefined}
+        selected={open}
+        trailing={<CycleEntryMark state={entry.state} size="row" model={entry.track} name={entry.arc ?? entry.title} />}
+        trailingReveal="always"
+        // A press on a file atom opens the file and leaves the row as it is:
+        // one press, one act.
+        onClick={(event) => {
+          if (annotationClaimsClick(event.nativeEvent)) return;
+          onChoose(key);
+        }}
+      >
+        <span className="tug-cycle-surface-content">
+          <span className="tug-cycle-surface-title">
+            <span className="tug-cycle-surface-eyebrow">Arc</span>
+            <span className="tug-cycle-surface-number">{entry.n}</span>
+            {entry.label !== undefined ? (
+              <>
+                <span className="tug-cycle-surface-label">{entry.label}</span>
+                <span className="tug-cycle-surface-headline tug-cycle-surface-quiet" data-slot="cycle-surface-headline">
+                  {entry.title}
+                </span>
+              </>
+            ) : (
+              <span className="tug-cycle-surface-label" data-slot="cycle-surface-headline">
+                {entry.title}
+              </span>
+            )}
+          </span>
+          {facts !== null || waits !== null || marks !== null || through || open ? (
+            <span className="tug-cycle-surface-facts">
+              {facts}
+              {waits}
+              {marks}
+              {through || open ? from : null}
+              {open ? (
+                <>
+                  {hasLive ? null : entry.state === "running" && entry.steps.length > 0 ? (
+                    <span className="tug-cycle-surface-steps">
+                      <ArcStepItems steps={entry.steps} live />
+                    </span>
+                  ) : sentence !== null ? (
+                    <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{sentence}</span>
+                  ) : null}
+                  <span className="tug-cycle-surface-line">
+                    {entry.briefPath !== undefined ? (
+                      <TugAtomRef entity={{ kind: "file", path: entry.briefPath }} />
+                    ) : (
+                      // A brief no longer on disk is named, and is not a link.
+                      <span className="tug-cycle-surface-quiet">{entry.brief}</span>
+                    )}
+                  </span>
+                  {entry.note !== undefined ? <span className="tug-cycle-surface-line tug-cycle-surface-note">{entry.note}</span> : null}
+                  {stale !== undefined ? (
+                    <span className="tug-cycle-surface-line tug-cycle-surface-note">
+                      {`Arc ${stale.landed.join(", ")} landed on no list after this brief was last changed. The brief may need another look.`}
+                    </span>
+                  ) : null}
+                  {entry.unlisted === true ? (
+                    <span className="tug-cycle-surface-line tug-cycle-surface-quiet">No list named this arc. It is not counted in the run.</span>
+                  ) : null}
+                  <KeeperBlocks read={read} on={key} />
+                  {verbRow !== null && verbRow !== undefined && verbRow !== false ? (
+                    // The verbs are the host's own controls. A press on one is
+                    // not a press on the row.
+                    <span className="tug-cycle-surface-verbs" onClick={(e) => e.stopPropagation()}>
+                      {verbRow}
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
+            </span>
+          ) : null}
+        </span>
+      </TugListRow>
+      {hasLive ? (
+        <div className="tug-cycle-surface-body" data-slot="cycle-surface-body">
+          {live}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Footer({
+  read,
+  host,
+  onShow,
+  onStart,
+}: {
+  read: CycleRead;
+  host: Host;
+  /** Open the rows the keeper changed and nobody has looked at. */
+  onShow: (keys: readonly string[]) => void;
+  onStart: ((entry: Entry) => void) | undefined;
+}): React.ReactElement {
+  const running = read.now;
+  const ready = read.next;
+  const { seen } = React.useContext(KeeperSight);
+  const fresh = read.keeper.acts.filter((a) => !seen.has(a.id));
+  const run = read.keeper.run;
+  // The keeper speaks here only when something went wrong or something is
+  // new. A cycle it tended cleanly, all of it seen, has no line.
+  const trouble =
+    run?.failed !== undefined
+      ? `Its last run failed: ${run.failed}`
+      : run !== undefined && run.rejected.length > 0
+        ? `Could not make ${run.rejected.length === 1 ? "a change" : `${run.rejected.length} changes`}. ${run.rejected[0]!.what}: ${run.rejected[0]!.reason}.`
+        : undefined;
+  return (
+    <div className="tug-cycle-surface-footer" data-slot="cycle-surface-footer" data-host={host}>
+      <div className="tug-cycle-surface-footer-line" data-line="now">
+        <span className="tug-cycle-surface-eyebrow tug-cycle-surface-footer-word">Now</span>
+        {running !== null ? (
+          <span className="tug-cycle-surface-footer-what">
+            <span className="tug-cycle-surface-label">{running.label ?? running.title}</span>
+            {running.track !== null ? (
+              <ArcLifecycleMark model={running.track} name={running.arc ?? ""} size="row" showWord />
+            ) : null}
+          </span>
+        ) : (
+          <span className="tug-cycle-surface-quiet">
+            {host === "rail" ? "The followed session runs nothing here" : "This session runs nothing here"}
+          </span>
+        )}
+      </div>
+      <div className="tug-cycle-surface-footer-line" data-line="next">
+        <span className="tug-cycle-surface-eyebrow tug-cycle-surface-footer-word">Next</span>
+        {ready !== null ? (
+          <span className="tug-cycle-surface-footer-what">
+            <span className="tug-cycle-surface-label">{ready.label ?? ready.title}</span>
+            {onStart !== undefined ? (
+              <TugPushButton
+                size="2xs"
+                subtype="text"
+                emphasis="outlined"
+                icon={<Play size={12} />}
+                onClick={() => onStart(ready)}
+              >
+                Start
+              </TugPushButton>
+            ) : null}
+          </span>
+        ) : (
+          <span className="tug-cycle-surface-quiet">Nothing is ready until an arc lands</span>
+        )}
+      </div>
+      {trouble !== undefined ? (
+        <div className="tug-cycle-surface-footer-line">
+          <span className="tug-cycle-surface-eyebrow tug-cycle-surface-footer-word">Keeper</span>
+          <span className="tug-cycle-surface-footer-what tug-cycle-surface-note">{trouble}</span>
+        </div>
+      ) : null}
+      {fresh.length > 0 ? (
+        <div className="tug-cycle-surface-footer-line">
+          <span className="tug-cycle-surface-eyebrow tug-cycle-surface-footer-word">{trouble === undefined ? "Keeper" : ""}</span>
+          <span className="tug-cycle-surface-footer-what">
+            <span className="tug-cycle-surface-footer-told">
+              {fresh.length === 1 ? fresh[0]!.what : `${fresh[0]!.what}, and ${fresh.length - 1} more`}
+            </span>
+            <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onShow(fresh.map((a) => a.on))}>
+              Show
+            </TugPushButton>
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const VIEW_ITEMS: TugChoiceItem[] = [
+  { value: "all", label: "All" },
+  { value: "pending", label: "Pending" },
+  { value: "active", label: "Active" },
+];
+
+/**
+ * The map of the pending and active views, on one line: the sketches the
+ * shown entries came from, what has landed as one count, each shown entry as
+ * a tile, and whatever the view leaves out as one count. A running tile
+ * holds its arc's whole line. A press on either count shows every asset.
+ */
+function FocusStrip({
+  read,
+  shown,
+  chosen,
+  onPress,
+  onAll,
+}: {
+  read: CycleRead;
+  shown: readonly Entry[];
+  chosen: ReadonlySet<string>;
+  onPress: (key: string) => void;
+  onAll: () => void;
+}): React.ReactElement {
+  const landed = read.entries.filter((e) => e.state === "joined").length;
+  const left = read.entries.filter((e) => e.state === "waiting").length - shown.filter((e) => e.state === "waiting").length;
+  const next = cycleNextUp(read.entries);
+  const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
+  const letters = read.sketches.filter((s) =>
+    shown.some((e) => e.from.some((letter) => read.chains.get(letter)?.includes(s.letter))),
+  );
+  const { seen } = React.useContext(KeeperSight);
+  return (
+    <div className="tug-cycle-surface-active">
+      {letters.length > 0 ? (
+        <>
+          <span className="tug-cycle-surface-seals">
+            {letters.map((s) => (
+              <TugTooltip key={s.letter} content={s.want}>
+                <button
+                  type="button"
+                  className="tug-cycle-surface-seal-press"
+                  data-chosen={chosen.has(sketchKey(s.letter)) || undefined}
+                  aria-label={`Sketch ${s.letter}`}
+                  onClick={() => onPress(sketchKey(s.letter))}
+                >
+                  <Seal letter={s.letter} read={read} />
+                  <span className="tug-cycle-surface-dot" data-kind={cycleDotOf(read, seen, sketchKey(s.letter))} aria-hidden="true" />
+                </button>
+              </TugTooltip>
+            ))}
+          </span>
+          <span className="tug-cycle-surface-wire" aria-hidden="true" />
+        </>
+      ) : null}
+      {landed > 0 ? (
+        <>
+          <TugTooltip content={`${landed} landed. Show every asset`}>
+            <button type="button" className="tug-cycle-surface-stub" data-state="joined" onClick={onAll}>
+              <Check size={12} aria-hidden />
+              {landed}
+            </button>
+          </TugTooltip>
+          <span className="tug-cycle-surface-wire" aria-hidden="true" />
+        </>
+      ) : null}
+      {shown.length > 0 ? (
+        <span className="tug-cycle-surface-live">
+          {shown.map((e) => (
+            <button
+              key={e.n}
+              type="button"
+              className="tug-cycle-surface-live-tile"
+              data-state={e.state}
+              data-chosen={chosen.has(entryKey(e.n)) || undefined}
+              onClick={() => onPress(entryKey(e.n))}
+            >
+              <span className="tug-cycle-surface-live-n">{e.n}</span>
+              {e.state === "running" ? (
+                e.track !== null ? <ArcLifecycleLine model={e.track} /> : null
+              ) : e.state === "ready" ? (
+                <span className="tug-cycle-surface-live-ready">
+                  <Play size={12} aria-hidden />
+                  Ready
+                </span>
+              ) : next.has(e.n) ? (
+                <span className="tug-cycle-surface-eyebrow">Next up</span>
+              ) : (
+                <CycleWaits label="Waits on" items={e.waits.map((n) => ({ n, met: joined.has(n) }))} />
+              )}
+              <span className="tug-cycle-surface-dot" data-kind={cycleDotOf(read, seen, entryKey(e.n), e.n)} aria-hidden="true" />
+            </button>
+          ))}
+        </span>
+      ) : (
+        <span className="tug-cycle-surface-quiet">Nothing is running or ready</span>
+      )}
+      {left > 0 ? (
+        <>
+          <span className="tug-cycle-surface-wire" aria-hidden="true" />
+          <TugTooltip content={`${left} more waiting. Show every asset`}>
+            <button type="button" className="tug-cycle-surface-stub" data-state="waiting" onClick={onAll}>
+              +{left}
+            </button>
+          </TugTooltip>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** One line standing for the rows a view leaves out; a press shows them. */
+function FoldRow({ text, onAll }: { text: string; onAll: () => void }): React.ReactElement {
+  return (
+    <button type="button" className="tug-cycle-surface-fold-row" onClick={onAll}>
+      <span className="tug-cycle-surface-quiet">{text}</span>
+      <span className="tug-cycle-surface-eyebrow">Show all</span>
+    </button>
+  );
+}
+
+/**
+ * Reveal one row of a surface that is not its own scroller, in the scroller
+ * around it, below the surface's pinned header and map. It scrolls only as
+ * far as the row needs, by the rule the shade's list follows.
+ */
+function revealUnderPin(surface: HTMLElement, asset: HTMLElement): void {
+  let scroller = surface.parentElement;
+  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
+    scroller = scroller.parentElement;
+  }
+  if (scroller === null) return;
+  const pin = surface.querySelector<HTMLElement>('[data-slot="cycle-surface-pin"]');
+  const held = pin?.offsetHeight ?? 0;
+  const rect = asset.getBoundingClientRect();
+  const offsetTop = rect.top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  const top =
+    cycleRevealTop(scroller.scrollTop + held, scroller.clientHeight - held, offsetTop, rect.height) - held;
+  if (Math.abs(top - scroller.scrollTop) > 0.5) scroller.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
+
+export interface CycleSurfaceProps {
+  read: CycleRead;
+  host: Host;
+  /** The keeper's changes someone has opened. It is the cycle's, so both hosts share it. */
+  seen: ReadonlySet<string>;
+  onSeen: (ids: readonly string[]) => void;
+  /** Which assets show. The host keeps it, so it outlasts the cycle drawn. */
+  view: CycleView;
+  /** The sender the view's choice group reports as. */
+  viewId: string;
+  onAll: () => void;
+  /** An open arc row's verbs. They are the host's, and the row only places them. */
+  verbs?: (entry: CycleReadEntry) => React.ReactNode;
+  /**
+   * A host's own live body for an entry, standing under its open row in place
+   * of the row's steps and verbs. The shade passes the arc its session holds.
+   */
+  body?: (entry: CycleReadEntry) => React.ReactNode;
+  /** Lower the shade. The rail folds its own map and takes none. */
+  onLower?: () => void;
+  /** The focus seat of the header's chevron, where its host's frame gives it one. */
+  lowerFocus?: { focusGroup?: string; focusOrder?: number } | null;
+  /** Start the ready entry on the Next line. Absent, the line has no Start. */
+  onStart?: (entry: CycleReadEntry) => void;
+  /** Answer a sketch's proposal as a want of its own. */
+  onProposal?: (letter: string, answer: CycleProposalAnswer) => void;
+  /** Open the session a chip names. Absent, a chip is not pressable. */
+  onOpenSession?: (session: string) => void;
+}
+
+/** One cycle, on either host. Only density and the fold control's verb differ. */
+export function CycleSurface({
+  read,
+  host,
+  view,
+  viewId,
+  seen,
+  onSeen,
+  onAll,
+  verbs,
+  body,
+  onLower,
+  lowerFocus,
+  onStart,
+  onProposal,
+  onOpenSession,
+}: CycleSurfaceProps): React.ReactElement {
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(NO_PICKS);
+  const [versionsOpen, setVersionsOpen] = useState<ReadonlySet<string>>(NO_PICKS);
+  const [folded, setFolded] = useState(false);
+  // A view holds its own rows, so a change of view closes whatever was open,
+  // unless the change of view was made to open some.
+  const opening = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    setChosen(opening.current ?? NO_PICKS);
+    opening.current = null;
+  }, [view]);
+  const all = view === "all";
+  // A change of the keeper's is new until its row has been opened.
+  useEffect(() => {
+    const ids = read.keeper.acts.filter((a) => chosen.has(a.on) && !seen.has(a.id)).map((a) => a.id);
+    if (ids.length > 0) onSeen(ids);
+  }, [chosen, read, seen, onSeen]);
+  const sight = useMemo(() => ({ seen, all }), [seen, all]);
+  const hostParts = useMemo<HostParts>(
+    () => ({
+      ...(verbs !== undefined ? { verbs } : {}),
+      ...(body !== undefined ? { body } : {}),
+      ...(onOpenSession !== undefined ? { onOpenSession } : {}),
+      ...(onProposal !== undefined ? { onProposal } : {}),
+    }),
+    [verbs, body, onOpenSession, onProposal],
+  );
+  // The map's marks: each want's colour, the sketch each follows, and the
+  // corner dot for a change nobody has opened or a brief gone stale.
+  const mapTiles = useMemo(
+    () => read.tiles.map((t) => ({ ...t, dot: cycleDotOf(read, seen, entryKey(t.n), t.n) })),
+    [read, seen],
+  );
+  const mapSketches = useMemo(
+    () =>
+      read.sketches.map((s) => ({
+        letter: s.letter,
+        want: s.want,
+        hue: read.hues.get(s.letter),
+        follows: s.follows,
+        dot: cycleDotOf(read, seen, s.key),
+      })),
+    [read, seen],
+  );
+  const showChanged = (keys: readonly string[]): void => {
+    const next = new Set(keys);
+    if (all) setChosen(next);
+    else {
+      opening.current = next;
+      onAll();
+    }
+  };
+  const shown = cycleViewEntries(read.entries, view);
+  // The sketches stay in every view, for the entries the view shows: the work
+  // in hand is read against what it was for.
+  const shownKeys = new Set(shown.map((e) => entryKey(e.n)));
+  for (const e of shown) {
+    for (const letter of e.from.flatMap((l) => read.chains.get(l) ?? [l])) shownKeys.add(sketchKey(letter));
+  }
+  const list = cycleListView(
+    read.keys.filter((key) => shownKeys.has(key)),
+    chosen,
+  );
+  const landed = read.entries.filter((e) => e.state === "joined").length;
+  const left = read.entries.filter((e) => e.state === "waiting").length - shown.filter((e) => e.state === "waiting").length;
+  const entryByKey = new Map(read.entries.map((e) => [entryKey(e.n), e]));
+  const sketchByKey = new Map(read.sketches.map((s) => [sketchKey(s.letter), s]));
+  const choose = (key: string) => setChosen((prev) => pressCycleRow(prev, key));
+  // A press on the map opens the pressed asset and asks the list to bring it
+  // into view, scrolling only as far as that needs. The scroll runs after the
+  // commit, since the selection decides which rows the list holds and how
+  // tall the opened one is. On the rail the scroller is the card's, around
+  // the surface.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const scrollOwed = useRef(false);
+  const pressOnMap = (key: string | null, shift: boolean): void => {
+    scrollOwed.current = true;
+    setChosen((prev) => pressCycleAsset(prev, key, shift));
+  };
+  const pressOnStrip = (key: string): void => {
+    scrollOwed.current = true;
+    choose(key);
+  };
+  useLayoutEffect(() => {
+    if (!scrollOwed.current) return;
+    scrollOwed.current = false;
+    const el = listRef.current;
+    if (el === null) return;
+    if (host === "rail") {
+      const row = list.top !== null ? el.querySelector<HTMLElement>(`[data-asset="${list.top}"]`) : null;
+      if (rootRef.current !== null && row !== null) revealUnderPin(rootRef.current, row);
+      return;
+    }
+    if (list.narrowed) {
+      el.scrollTo({ top: 0 });
+      return;
+    }
+    const asset = list.top !== null ? el.querySelector<HTMLElement>(`[data-asset="${list.top}"]`) : null;
+    if (asset === null) return;
+    const top = cycleRevealTop(el.scrollTop, el.clientHeight, asset.offsetTop, asset.offsetHeight);
+    if (top !== el.scrollTop) el.scrollTo({ top });
+  });
+  const toggleVersion = (id: string) =>
+    setVersionsOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  // From an arc, or from a sketch, back along the lineage: the sketch's row
+  // opens beside whatever is open.
+  const openSketch = (letter: string) => setChosen((prev) => new Set([...prev, sketchKey(letter)]));
+  const verb = host === "shade" ? "Lower the cycle" : folded ? "Show the map" : "Hide the map";
+  return (
+    <HostPartsContext.Provider value={hostParts}>
+    <KeeperSight.Provider value={sight}>
+    <div className="tug-cycle-surface" data-slot="cycle-surface" data-cycle={read.id} data-host={host} data-folded={folded || undefined} data-narrowed={list.narrowed || undefined} ref={rootRef}>
+      {/* What stays put while the rows move: the header, and the map or the strip. */}
+      <div className="tug-cycle-surface-pin" data-slot="cycle-surface-pin">
+      <div className="tug-cycle-surface-header" data-slot="cycle-surface-header">
+        <div className="tug-cycle-surface-header-row">
+          <TugTooltip content={verb}>
+            <TugPushButton
+              size="xs"
+              subtype="icon"
+              emphasis="ghost"
+              icon={host === "rail" && !folded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              aria-label={verb}
+              focusGroup={lowerFocus?.focusGroup}
+              focusOrder={lowerFocus?.focusOrder}
+              onClick={() => (host === "rail" ? setFolded((f) => !f) : onLower?.())}
+            />
+          </TugTooltip>
+          <span className="tug-cycle-surface-eyebrow">Cycle</span>
+          <span className="tug-cycle-surface-name" data-slot="cycle-surface-name">{read.name}</span>
+        </div>
+        <div className="tug-cycle-surface-header-row tug-cycle-surface-header-sub">
+          <span className="tug-cycle-surface-landed" data-slot="cycle-surface-landed">{read.landedText}</span>
+          <span className="tug-cycle-surface-spacer" />
+          {folded ? null : <TugChoiceGroup items={VIEW_ITEMS} value={view} senderId={viewId} size="2xs" />}
+        </div>
+      </div>
+      {folded ? (
+        <div className="tug-cycle-surface-strip" data-slot="cycle-surface-strip" aria-hidden="true">
+          {read.entries.map((e) => (
+            <span key={e.n} data-state={e.state} />
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="tug-cycle-surface-well">
+            {all ? (
+              <CycleMap
+                className="tug-cycle-surface-map"
+                tiles={mapTiles}
+                sketches={mapSketches}
+                wrap
+                size={host === "shade" ? "full" : "compact"}
+                chosen={chosen}
+                onPress={pressOnMap}
+                onClear={() => setChosen(NO_PICKS)}
+              />
+            ) : (
+              <FocusStrip read={read} shown={shown} chosen={chosen} onPress={pressOnStrip} onAll={onAll} />
+            )}
+          </div>
+          {list.narrowed ? (
+            <CycleOnlyBar className="tug-cycle-surface-only" count={chosen.size} onBack={() => setChosen(NO_PICKS)} />
+          ) : null}
+        </>
+      )}
+      </div>
+      {folded ? null : (
+        <>
+          <div className="tug-cycle-surface-list" data-slot="cycle-surface-list" ref={listRef}>
+            {!all && landed > 0 ? <FoldRow text={`${landed} landed`} onAll={onAll} /> : null}
+            {list.shown.map((key) => {
+              const entry = entryByKey.get(key);
+              if (entry !== undefined) {
+                return (
+                  <EntryRow
+                    key={key}
+                    entry={entry}
+                    read={read}
+                    open={chosen.has(key)}
+                    host={host}
+                    onSketch={openSketch}
+                    onChoose={choose}
+                  />
+                );
+              }
+              const sketch = sketchByKey.get(key);
+              return sketch !== undefined ? (
+                <SketchRow
+                  key={key}
+                  sketch={sketch}
+                  read={read}
+                  heads={read.heads.get(sketch.letter) ?? []}
+                  open={chosen.has(key)}
+                  host={host}
+                  versionsOpen={versionsOpen}
+                  onVersion={toggleVersion}
+                  onSketch={openSketch}
+                  onChoose={choose}
+                />
+              ) : null;
+            })}
+            {!all && left > 0 ? <FoldRow text={`${left} more waiting`} onAll={onAll} /> : null}
+          </div>
+          <Footer read={read} host={host} onShow={showChanged} onStart={onStart} />
+        </>
+      )}
+    </div>
+    </KeeperSight.Provider>
+    </HostPartsContext.Provider>
+  );
+}
