@@ -19,7 +19,7 @@
  *
  * Every piece is a shipped component: `CycleMap` (with `TugArcTrack fit` on
  * the running tile), `CycleSeal`, `CycleWaits`, `CycleOnlyBar`,
- * `CycleEntryMark`, `TugListRow`, `TugArcAtom`, `TugAtomRef`,
+ * `TugListRow`, `TugArcAtom`, `TugAtomRef`,
  * `ArcStepItems`, `ArcLifecycleMark` and the session chip. The verb row is a
  * stand-in for `ArcVerbRow`. Nothing here sends a frame.
  *
@@ -30,13 +30,20 @@
  * colour runs down the wires to the arcs. `LineageMap` stands in for
  * `CycleMap` with those two additions. The "second sketch" control draws
  * one sketch in each standing it can have.
+ *
+ * And it draws what the cycle keeper did, on the thing it changed. An act
+ * hangs on its sketch or its arc as a mark, with the reason and the turns it
+ * rests on in the open row; a change nobody has opened yet is new, and the
+ * footer says so. Work that landed on no list says that, a brief older than
+ * work that landed since is flagged, and a run that failed or a change that
+ * was refused is one footer line. The keeper has no row of its own.
  */
 
 import "./spike-cycle-surfaces.css";
 import "@/components/tugways/cycle-map.css";
 
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, ChevronUp, Play, X } from "lucide-react";
+import { Bot, Check, ChevronDown, ChevronRight, ChevronUp, ListX, Play, TriangleAlert, X } from "lucide-react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
 import { ArcLifecycleMark } from "@/components/tugways/arc-lifecycle-mark";
@@ -44,7 +51,6 @@ import { ArcStepItems } from "@/components/tugways/arc-step-list";
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { cycleListView, pressCycleAsset, pressCycleRow } from "@/components/tugways/cards/session-cycle-shade-model";
 import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
-import { CycleEntryMark } from "@/components/tugways/cycle-entry-mark";
 import type { CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-map";
 import {
   CYCLE_MAP_MEASURES,
@@ -63,7 +69,6 @@ import { CycleWaits } from "@/components/tugways/cycle-waits";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { arcTrackModel, TugArcTrack, type ArcTrackModel } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
-import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -89,6 +94,14 @@ sessionTagStore.setTag(KEEPER, "rosy-petal");
 sessionTagStore.setTag(OTHER, "mighty-cabin");
 sessionTagStore.setTag(AUDIT, "brisk-lantern");
 
+/** The session that laid out the long run, and one that ran a round on no list. */
+const STEWARD = "81acbce8-0000-4000-8000-00000c5c0e04";
+const ROUND = "42690f8d-0000-4000-8000-00000c5c0e05";
+sessionNameStore.setName(STEWARD, "cast steward");
+sessionNameStore.setName(ROUND, "people and animals");
+sessionTagStore.setTag(STEWARD, "rotund-plaid");
+sessionTagStore.setTag(ROUND, "cozy-lawn");
+
 type EntryState = "joined" | "running" | "ready" | "waiting" | "dropped";
 
 interface Entry {
@@ -104,6 +117,8 @@ interface Entry {
   state: EntryState;
   session?: string;
   note?: string;
+  /** True for work that landed in the run without any list having named it. */
+  unlisted?: boolean;
 }
 
 /** One place a sketch was written from: a turn of a session, and what was said there. */
@@ -137,6 +152,50 @@ interface Sketch {
   proposed?: string;
   /** When the user confirmed that proposal. */
   confirmed?: string;
+}
+
+/** One change the keeper made, and the sketch or arc it made it to. */
+interface Act {
+  id: string;
+  /** The key of the row it changed: a sketch's or an entry's. */
+  on: string;
+  /** The words the row's mark wears. */
+  mark: string;
+  what: string;
+  why: string;
+  when: string;
+  evidence: readonly Source[];
+}
+
+/** Something the user told the keeper not to do again, kept on what it concerns. */
+interface Pin {
+  on: string;
+  /** What the keeper will no longer do, as a sentence. */
+  holds: string;
+  source: Source;
+}
+
+/** Unlisted work that landed since a brief still ahead was last changed. */
+interface Stale {
+  landed: readonly number[];
+  /** The entries ahead whose briefs are older than that. */
+  ahead: readonly number[];
+}
+
+/** The keeper's last run, when something in it went wrong. */
+interface Run {
+  when: string;
+  /** Why the whole run failed, when it did. */
+  failed?: string;
+  /** Each change it returned that was dropped or refused. */
+  rejected: readonly { what: string; reason: string }[];
+}
+
+interface Keeper {
+  acts: readonly Act[];
+  pins: readonly Pin[];
+  stale?: Stale;
+  run?: Run;
 }
 
 const SKETCHES: readonly Sketch[] = [
@@ -257,6 +316,7 @@ function longEntries(where: Where): Entry[] {
       // The run is a chain: each arc waits on the one before it.
       waits: n === 1 ? [] : [n - 1],
       from: [fromB ? "B" : "A"],
+      ...(fromB ? { unlisted: true } : {}),
       state: n === 10 ? "running" : "joined",
       ...(n === 10 ? { session: where === "here" ? KEEPER : OTHER } : {}),
     } satisfies Entry;
@@ -328,6 +388,67 @@ function entriesAt(fixture: Fixture, where: Where): Entry[] {
   ];
 }
 
+/**
+ * What the keeper did to each fixture. The long run's are the real ones from
+ * the cycle it is drawn from: the sketch written afterwards from the
+ * steward's turns, and the round that landed on no list.
+ */
+function keeperAt(fixture: Fixture): Keeper {
+  if (fixture === "long") {
+    return {
+      acts: [
+        {
+          id: "long-ground-a",
+          on: sketchKey("A"),
+          mark: "Filled in by the keeper",
+          what: "Wrote sketch A from the turns that settled it",
+          why: "The sketch had been written from the brief alone, so it led back to no conversation.",
+          when: "Nov 27",
+          evidence: [
+            { session: STEWARD, turn: 9, said: "When do all the 100 cast members get done? What brief is that?" },
+            { session: STEWARD, turn: 10, said: "Redo and update that brief. If you need to parcel it out, feel free." },
+          ],
+        },
+        {
+          id: "long-adopt-4",
+          on: entryKey(4),
+          mark: "Placed by the keeper",
+          what: "Put arc liven-cast-redraw on this cycle, where it landed",
+          why: "It ran in another session while the run was under way, and no list had named it.",
+          when: "Nov 27",
+          evidence: [{ session: ROUND, turn: 3, said: "The people and the animals look like two artists drew them." }],
+        },
+      ],
+      pins: [],
+      stale: { landed: [4], ahead: [10] },
+    };
+  }
+  return {
+    acts: [
+      {
+        id: "short-match-3",
+        on: entryKey(3),
+        mark: "Matched by the keeper",
+        what: "Tied arc cycle-keeper to this entry, which the list had named keeper-pass",
+        why: "The arc was opened on this entry's brief under a name no list used.",
+        when: "Nov 27",
+        evidence: [{ session: OTHER, turn: 14, said: "Open the keeper one next. Call it cycle-keeper." }],
+      },
+    ],
+    pins: [
+      {
+        on: entryKey(5),
+        holds: "The keeper will not take this arc off the queue.",
+        source: { session: OTHER, turn: 22, said: "Leave Arc door queued. It is still wanted." },
+      },
+    ],
+    run: {
+      when: "Nov 28",
+      rejected: [{ what: "A sketch for Fixups", reason: "it cited a turn the keeper was not shown" }],
+    },
+  };
+}
+
 function stepsAt(moment: Moment, fixture: Fixture): ArcStep[] {
   if (moment === "devising") return [];
   const done = fixture === "long" ? 6 : 3;
@@ -373,6 +494,8 @@ interface CycleRead {
   hues: ReadonlyMap<string, number>;
   /** Each sketch's line back to its want, the want first and itself last. */
   chains: ReadonlyMap<string, readonly string[]>;
+  /** What the keeper did to this cycle, and what it could not do. */
+  keeper: Keeper;
 }
 
 /**
@@ -442,6 +565,7 @@ function readCycle(fixture: Fixture, moment: Moment, where: Where, letters: Lett
     heads: new Map(sketches.map((s) => [s.letter, headsOf(s.letter, sources)])),
     hues,
     chains,
+    keeper: keeperAt(fixture),
   };
 }
 
@@ -492,6 +616,138 @@ function SourceLine({ source }: { source: Source }): React.ReactElement {
     </span>
   );
 }
+
+/**
+ * What a row needs to know to mark the keeper's work: which of its changes
+ * have been opened, and whether the view is the full one. In the pending and
+ * active views a change already seen draws no mark; a new one always does.
+ */
+const KeeperSight = React.createContext<{ seen: ReadonlySet<string>; all: boolean }>({ seen: NO_PICKS, all: true });
+
+/**
+ * One flag on a row: an icon and a few words, at the row's own reading size,
+ * in a tone that says what kind of thing it is. `fresh` is a keeper change
+ * nobody has opened; `stale` is a brief that may need another look; `quiet`
+ * is a plain fact.
+ */
+function Flag({
+  tone,
+  icon,
+  children,
+}: {
+  tone: "fresh" | "stale" | "quiet";
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <span className="sp-cyc-flag" data-tone={tone}>
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+/** The closed row's mark for the keeper's changes to the row at `on`. */
+function KeeperMark({ read, on }: { read: CycleRead; on: string }): React.ReactElement | null {
+  const { seen, all } = React.useContext(KeeperSight);
+  const acts = read.keeper.acts.filter((a) => a.on === on);
+  const fresh = acts.some((a) => !seen.has(a.id));
+  if (acts.length === 0 || (!fresh && !all)) return null;
+  return (
+    <Flag tone={fresh ? "fresh" : "quiet"} icon={<Bot size={14} aria-hidden />}>
+      {fresh ? <span className="sp-cyc-flag-new">New</span> : null}
+      {acts[0]!.mark}
+    </Flag>
+  );
+}
+
+/**
+ * How an entry stands, at the trailing edge: the arc's lifecycle mark at the
+ * reading size while it runs, and a word otherwise. The shipped
+ * `CycleEntryMark` draws these at the strip's size, which is too small to
+ * read on a row; the promoted surface draws them at this size.
+ */
+function StateMark({ entry, read }: { entry: Entry; read: CycleRead }): React.ReactElement | null {
+  if (entry.state === "waiting") return null;
+  if (entry.state === "running") {
+    return <ArcLifecycleMark model={read.track} name={entry.arc ?? entry.title} size="read" showWord />;
+  }
+  const word = entry.state === "joined" ? "Joined" : entry.state === "ready" ? "Ready" : "Dropped";
+  return (
+    <span className="sp-cyc-state" data-state={entry.state}>
+      {entry.state === "ready" ? <Play size={13} aria-hidden /> : entry.state === "joined" ? <Check size={14} aria-hidden /> : null}
+      {word}
+    </span>
+  );
+}
+
+/** A sketch row's flags, on a line of their own under its want: a proposal waiting on you, and the keeper's mark. */
+function SketchFlags({
+  read,
+  sketchKey: key,
+  proposed,
+}: {
+  read: CycleRead;
+  sketchKey: string;
+  proposed: boolean;
+}): React.ReactElement | null {
+  const mark = <KeeperMark read={read} on={key} />;
+  const { seen, all } = React.useContext(KeeperSight);
+  const acts = read.keeper.acts.filter((a) => a.on === key);
+  const marked = acts.length > 0 && (all || acts.some((a) => !seen.has(a.id)));
+  if (!proposed && !marked) return null;
+  return (
+    <span className="sp-cyc-line sp-cyc-flags">
+      {proposed ? (
+        <Flag tone="stale" icon={<TriangleAlert size={14} aria-hidden />}>
+          Own line proposed
+        </Flag>
+      ) : null}
+      {mark}
+    </span>
+  );
+}
+
+/** The open row's account of the keeper: what it did here and why, and what it was told. */
+function KeeperBlocks({ read, on }: { read: CycleRead; on: string }): React.ReactElement | null {
+  const acts = read.keeper.acts.filter((a) => a.on === on);
+  const pins = read.keeper.pins.filter((p) => p.on === on);
+  if (acts.length === 0 && pins.length === 0) return null;
+  return (
+    <>
+      {acts.map((act) => (
+        <span key={act.id} className="sp-cyc-block">
+          <span className="sp-cyc-eyebrow">Keeper</span>
+          <span className="sp-cyc-line">
+            {act.what}
+            <span className="sp-cyc-quiet">{act.when}</span>
+          </span>
+          <span className="sp-cyc-line sp-cyc-quiet">{act.why}</span>
+          {act.evidence.map((source) => (
+            <SourceLine key={`${source.session}-${source.turn}`} source={source} />
+          ))}
+        </span>
+      ))}
+      {pins.map((pin) => (
+        <span key={pin.holds} className="sp-cyc-block">
+          <span className="sp-cyc-eyebrow">You told the keeper</span>
+          <SourceLine source={pin.source} />
+          <span className="sp-cyc-line sp-cyc-quiet">{pin.holds}</span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** The corner dot a map mark wears: a keeper change not yet opened, or a brief gone stale. */
+function dotOf(read: CycleRead, seen: ReadonlySet<string>, key: string, n?: number): "fresh" | "stale" | undefined {
+  if (read.keeper.acts.some((a) => a.on === key && !seen.has(a.id))) return "fresh";
+  return n !== undefined && read.keeper.stale?.ahead.includes(n) ? "stale" : undefined;
+}
+
+/** What a stale brief's flag says: the unlisted arcs that landed since it was last changed. */
+const staleWord = (stale: Stale): string =>
+  `Brief predates ${stale.landed.length === 1 ? "arc" : "arcs"} ${stale.landed.join(", ")}`;
 
 /** A sketch's colour: the series tone of the want it belongs to. */
 const hueStyle = (hue: number | undefined): React.CSSProperties =>
@@ -609,13 +865,9 @@ function SketchRow({
               </>
             ) : null}
             {versions.length > 0 ? <span className="sp-cyc-count">{`${versions.length + 1} versions`}</span> : null}
-            {proposed ? (
-              <TugBadge size="xs" emphasis="tinted" role="caution">
-                Own line proposed
-              </TugBadge>
-            ) : null}
           </span>
           {open ? null : <span className="sp-cyc-want">{sketch.want}</span>}
+          <SketchFlags read={read} sketchKey={key} proposed={proposed} />
         </span>
       </TugListRow>
       {open ? (
@@ -649,6 +901,7 @@ function SketchRow({
               ))}
             </div>
           ) : null}
+          <KeeperBlocks read={read} on={key} />
           {parent !== undefined || followers.length > 0 ? (
             <div className="sp-cyc-block">
               <span className="sp-cyc-eyebrow">Lineage</span>
@@ -720,6 +973,7 @@ function LineageMapRow({
     return { geometry: cycleMapGeometry(layoutCycleMap(entries), size), letters: sealed.letters };
   }, [read, tiles, size]);
   const byN = new Map(tiles.map((t) => [t.n, t]));
+  const { seen } = React.useContext(KeeperSight);
   // A tile's colour comes from the whole cycle's record of it: a row drops
   // the seal of a tile that only continues a run, never its colour.
   const fromOf = new Map(read.tiles.map((t) => [t.n, t.from]));
@@ -800,6 +1054,7 @@ function LineageMapRow({
                   onClick={(e) => onPress(key, e.shiftKey)}
                 >
                   {letter}
+                  <span className="sp-cyc-dot" data-kind={dotOf(read, seen, key)} aria-hidden="true" />
                 </button>
               </TugTooltip>
             );
@@ -844,6 +1099,7 @@ function LineageMapRow({
                     <span key={hue ?? 0} style={hueStyle(hue)} />
                   ))}
                 </span>
+                <span className="sp-cyc-dot" data-kind={dotOf(read, seen, key, tile.n)} aria-hidden="true" />
               </button>
             </TugTooltip>
           );
@@ -922,11 +1178,31 @@ function EntryRow({
   const key = entryKey(entry.n);
   const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
   const carried = entry.arc !== undefined && (entry.state === "running" || entry.state === "joined");
-  const model = entry.state === "running" ? read.track : null;
   // The sketches it came from, each as its line back to its want. A closed
   // row says so only when that line has more than one sketch in it.
   const chains = entry.from.map((letter) => read.chains.get(letter) ?? [letter]);
   const through = chains.some((chain) => chain.length > 1);
+  const { seen, all } = React.useContext(KeeperSight);
+  const stale = read.keeper.stale?.ahead.includes(entry.n) ? read.keeper.stale : undefined;
+  const marked = all || read.keeper.acts.some((a) => a.on === key && !seen.has(a.id));
+  // What the keeper found or did here: always shown when it needs a look,
+  // and in the full view otherwise.
+  const marks =
+    stale !== undefined || entry.unlisted === true || (marked && read.keeper.acts.some((a) => a.on === key)) ? (
+      <span className="sp-cyc-line sp-cyc-flags">
+        {stale !== undefined ? (
+          <Flag tone="stale" icon={<TriangleAlert size={14} aria-hidden />}>
+            {staleWord(stale)}
+          </Flag>
+        ) : null}
+        {entry.unlisted === true ? (
+          <Flag tone="quiet" icon={<ListX size={14} aria-hidden />}>
+            On no list
+          </Flag>
+        ) : null}
+        <KeeperMark read={read} on={key} />
+      </span>
+    ) : null;
   const from = (
     <span className="sp-cyc-line">
       <span className="sp-cyc-eyebrow">From</span>
@@ -983,7 +1259,7 @@ function EntryRow({
         variant="flush"
         density={host === "rail" ? "compact" : undefined}
         selected={open}
-        trailing={<CycleEntryMark state={entry.state} model={model} name={entry.arc ?? entry.title} />}
+        trailing={<StateMark entry={entry} read={read} />}
         trailingReveal="always"
         onClick={() => onChoose(key)}
       >
@@ -994,10 +1270,11 @@ function EntryRow({
             <span className="sp-cyc-label">{entry.label}</span>
             <span className="sp-cyc-headline sp-cyc-quiet">{entry.title}</span>
           </span>
-          {facts !== null || waits !== null || through || open ? (
+          {facts !== null || waits !== null || marks !== null || through || open ? (
             <span className="sp-cyc-facts">
               {facts}
               {waits}
+              {marks}
               {through || open ? from : null}
               {open ? (
                 <>
@@ -1012,6 +1289,15 @@ function EntryRow({
                     <TugAtomRef entity={{ kind: "file", path: entry.brief }} />
                   </span>
                   {entry.note !== undefined ? <span className="sp-cyc-line sp-cyc-note">{entry.note}</span> : null}
+                  {stale !== undefined ? (
+                    <span className="sp-cyc-line sp-cyc-note">
+                      {`Arc ${stale.landed.join(", ")} landed on no list after this brief was last changed. The brief may need another look.`}
+                    </span>
+                  ) : null}
+                  {entry.unlisted === true ? (
+                    <span className="sp-cyc-line sp-cyc-quiet">No list named this arc. It is not counted in the run.</span>
+                  ) : null}
+                  <KeeperBlocks read={read} on={key} />
                   <Verbs entry={entry} />
                 </>
               ) : null}
@@ -1023,10 +1309,30 @@ function EntryRow({
   );
 }
 
-function Footer({ read, host }: { read: CycleRead; host: Host }): React.ReactElement {
+function Footer({
+  read,
+  host,
+  onShow,
+}: {
+  read: CycleRead;
+  host: Host;
+  /** Open the rows the keeper changed and nobody has looked at. */
+  onShow: (keys: readonly string[]) => void;
+}): React.ReactElement {
   const running = read.entries.find((e) => e.state === "running");
   const ready = read.entries.find((e) => e.state === "ready");
   const here = running !== undefined && running.session === KEEPER;
+  const { seen } = React.useContext(KeeperSight);
+  const fresh = read.keeper.acts.filter((a) => !seen.has(a.id));
+  const run = read.keeper.run;
+  // The keeper speaks here only when something went wrong or something is
+  // new. A cycle it tended cleanly, all of it seen, has no line.
+  const trouble =
+    run?.failed !== undefined
+      ? `Its last run failed: ${run.failed}`
+      : run !== undefined && run.rejected.length > 0
+        ? `Could not make ${run.rejected.length === 1 ? "a change" : `${run.rejected.length} changes`}. ${run.rejected[0]!.what}: ${run.rejected[0]!.reason}.`
+        : undefined;
   return (
     <div className="sp-cyc-footer" data-host={host}>
       <div className="sp-cyc-footer-line">
@@ -1034,7 +1340,7 @@ function Footer({ read, host }: { read: CycleRead; host: Host }): React.ReactEle
         {here && running !== undefined ? (
           <span className="sp-cyc-footer-what">
             <span className="sp-cyc-label">{running.label}</span>
-            <ArcLifecycleMark model={read.track} name={running.arc ?? ""} size="rail" showWord />
+            <ArcLifecycleMark model={read.track} name={running.arc ?? ""} size="read" showWord />
           </span>
         ) : (
           <span className="sp-cyc-quiet">
@@ -1055,6 +1361,25 @@ function Footer({ read, host }: { read: CycleRead; host: Host }): React.ReactEle
           <span className="sp-cyc-quiet">Nothing is ready until an arc lands</span>
         )}
       </div>
+      {trouble !== undefined ? (
+        <div className="sp-cyc-footer-line">
+          <span className="sp-cyc-eyebrow sp-cyc-footer-word">Keeper</span>
+          <span className="sp-cyc-footer-what sp-cyc-note">{trouble}</span>
+        </div>
+      ) : null}
+      {fresh.length > 0 ? (
+        <div className="sp-cyc-footer-line">
+          <span className="sp-cyc-eyebrow sp-cyc-footer-word">{trouble === undefined ? "Keeper" : ""}</span>
+          <span className="sp-cyc-footer-what">
+            <span className="sp-cyc-footer-told">
+              {fresh.length === 1 ? fresh[0]!.what : `${fresh[0]!.what}, and ${fresh.length - 1} more`}
+            </span>
+            <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onShow(fresh.map((a) => a.on))}>
+              Show
+            </TugPushButton>
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1124,6 +1449,7 @@ function FocusStrip({
   const letters = read.sketches.filter((s) =>
     shown.some((e) => e.from.some((letter) => read.chains.get(letter)?.includes(s.letter))),
   );
+  const { seen } = React.useContext(KeeperSight);
   return (
     <div className="sp-cyc-active">
       {letters.length > 0 ? (
@@ -1139,6 +1465,7 @@ function FocusStrip({
                   onClick={() => onPress(sketchKey(s.letter))}
                 >
                   <Seal letter={s.letter} read={read} />
+                  <span className="sp-cyc-dot" data-kind={dotOf(read, seen, sketchKey(s.letter))} aria-hidden="true" />
                 </button>
               </TugTooltip>
             ))}
@@ -1181,6 +1508,7 @@ function FocusStrip({
               ) : (
                 <CycleWaits label="Waits on" items={e.waits.map((n) => ({ n, met: joined.has(n) }))} />
               )}
+              <span className="sp-cyc-dot" data-kind={dotOf(read, seen, entryKey(e.n), e.n)} aria-hidden="true" />
             </button>
           ))}
         </span>
@@ -1217,11 +1545,16 @@ function CycleSurface({
   host,
   view,
   viewId,
+  seen,
+  onSeen,
   onAll,
   onLetters,
 }: {
   read: CycleRead;
   host: Host;
+  /** The keeper's changes someone has opened. It is the cycle's, so both hosts share it. */
+  seen: ReadonlySet<string>;
+  onSeen: (ids: readonly string[]) => void;
   /** Which assets show. The host keeps it, so it outlasts the cycle drawn. */
   view: View;
   /** The sender the view's choice group reports as. */
@@ -1232,9 +1565,28 @@ function CycleSurface({
   const [chosen, setChosen] = useState<ReadonlySet<string>>(NO_PICKS);
   const [versionsOpen, setVersionsOpen] = useState<ReadonlySet<string>>(NO_PICKS);
   const [folded, setFolded] = useState(false);
-  // A view holds its own rows, so a change of view closes whatever was open.
-  useEffect(() => setChosen(NO_PICKS), [view]);
+  // A view holds its own rows, so a change of view closes whatever was open,
+  // unless the change of view was made to open some.
+  const opening = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    setChosen(opening.current ?? NO_PICKS);
+    opening.current = null;
+  }, [view]);
   const all = view === "all";
+  // A change of the keeper's is new until its row has been opened.
+  useEffect(() => {
+    const ids = read.keeper.acts.filter((a) => chosen.has(a.on) && !seen.has(a.id)).map((a) => a.id);
+    if (ids.length > 0) onSeen(ids);
+  }, [chosen, read, seen, onSeen]);
+  const sight = useMemo(() => ({ seen, all }), [seen, all]);
+  const showChanged = (keys: readonly string[]): void => {
+    const next = new Set(keys);
+    if (all) setChosen(next);
+    else {
+      opening.current = next;
+      onAll();
+    }
+  };
   const shown = entriesIn(read.entries, view);
   // The sketches stay in every view, for the entries the view shows: the work
   // in hand is read against what it was for.
@@ -1262,6 +1614,7 @@ function CycleSurface({
   const openSketch = (letter: string) => setChosen((prev) => new Set([...prev, sketchKey(letter)]));
   const verb = host === "shade" ? "Lower the cycle" : folded ? "Show the map" : "Hide the map";
   return (
+    <KeeperSight.Provider value={sight}>
     <div className="sp-cyc-surface" data-host={host} data-folded={folded || undefined}>
       <div className="sp-cyc-header">
         <div className="sp-cyc-header-row">
@@ -1344,10 +1697,11 @@ function CycleSurface({
             })}
             {!all && left > 0 ? <FoldRow text={`${left} more waiting`} onAll={onAll} /> : null}
           </div>
-          <Footer read={read} host={host} />
+          <Footer read={read} host={host} onShow={showChanged} />
         </>
       )}
     </div>
+    </KeeperSight.Provider>
   );
 }
 
@@ -1374,6 +1728,13 @@ export function CycleSurfaces(): React.ReactElement {
   // sidebar card has one, and each Session card has one.
   const [viewShade, setViewShade] = useState<View>("active");
   const [viewRail, setViewRail] = useState<View>("active");
+  // Which of the keeper's changes have been opened. It belongs to the cycle,
+  // so opening a row on one surface clears its mark on the other.
+  const [seen, setSeen] = useState<ReadonlySet<string>>(NO_PICKS);
+  const markSeen = React.useCallback(
+    (ids: readonly string[]) => setSeen((prev) => new Set([...prev, ...ids])),
+    [],
+  );
   const viewShadeId = useId();
   const viewRailId = useId();
   const fixtureId = useId();
@@ -1394,19 +1755,22 @@ export function CycleSurfaces(): React.ReactElement {
         <div className="sp-cyc-controls">
           <TugChoiceGroup items={FIXTURE_ITEMS} value={fixture} senderId={fixtureId} size="sm" />
           <TugChoiceGroup items={LETTERS_ITEMS} value={letters} senderId={lettersId} size="sm" />
+          <TugPushButton size="sm" subtype="text" emphasis="ghost" onClick={() => setSeen(NO_PICKS)}>
+            Make the keeper's changes new again
+          </TugPushButton>
         </div>
         <div className="sp-cyc-hosts">
           <figure className="sp-cyc-host sp-cyc-host-shade">
             <figcaption>Session card · the cycle shade</figcaption>
             <div className="sp-cyc-shade-frame">
-              <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} onAll={() => setViewShade("all")} onLetters={setLetters} />
+              <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} seen={seen} onSeen={markSeen} onAll={() => setViewShade("all")} onLetters={setLetters} />
             </div>
           </figure>
           <figure className="sp-cyc-host">
             <figcaption>Cycles &amp; Arcs sidebar card</figcaption>
             <div className="sp-cyc-rail-frame">
               <div className="sp-cyc-rail-title">Cycles &amp; Arcs</div>
-              <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} onAll={() => setViewRail("all")} onLetters={setLetters} />
+              <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => setViewRail("all")} onLetters={setLetters} />
             </div>
           </figure>
         </div>
