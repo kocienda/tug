@@ -1,6 +1,8 @@
 //! The record family of CONTROL actions: `search_arcs`, `resolve_sketches`
 //! and `search_sketches` — the reads behind an `@`-completion of an arc or a
-//! sketch, and behind a cited sketch's chip.
+//! sketch, and behind a cited sketch's chip — and `read_arc`, one arc's whole
+//! record, which is how a surface that draws an arc opens it to its steps
+//! whether the arc is running or ended long ago.
 //!
 //! Each body is a pure function over the data root, the project's checkout
 //! and the request, so the tests read it without a supervisor. The handlers
@@ -316,6 +318,83 @@ pub(super) fn search_sketches_body(
     })
 }
 
+/// A `read_arc` request: the project, the arc's name, the generation's start
+/// when the asker knows it, and the asker's id for the ask.
+struct ReadArcRequest {
+    project_dir: String,
+    name: String,
+    created: Option<String>,
+    request_id: Option<String>,
+}
+
+fn parse_read_arc_payload(payload: &[u8]) -> Result<ReadArcRequest, String> {
+    let value: serde_json::Value = serde_json::from_slice(payload)
+        .map_err(|_| "read_arc payload is not valid JSON".to_owned())?;
+    let text = |key: &str| value.get(key).and_then(|v| v.as_str()).map(str::to_owned);
+    let project_dir = text("project_dir")
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "read_arc payload is missing project_dir".to_owned())?;
+    let name = text("name")
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "read_arc payload is missing name".to_owned())?;
+    Ok(ReadArcRequest {
+        project_dir,
+        name,
+        created: text("created").filter(|s| !s.is_empty()),
+        request_id: text("request_id"),
+    })
+}
+
+/// The `read_arc_ok` body: one arc's record, with its steps.
+///
+/// It is [`tugarc_core::show_record_in`]'s answer, the one `tugtool arc show`
+/// prints, so the card and the command line read an arc the same way. `name`
+/// and `created` are echoed as asked, since they are the asker's key. The
+/// `status` is `live` for the generation still open, the record's own word
+/// (`joined`, `discarded`, `abandoned`, `paperwork`) for one that ended, and
+/// `absent` when nothing on this machine answers for the arc: an answer, so
+/// the asker settles rather than waits.
+pub(super) fn read_arc_body(
+    paths: &Paths,
+    repo: &Path,
+    project_dir: &str,
+    name: &str,
+    created: Option<&str>,
+    request_id: Option<&str>,
+) -> serde_json::Value {
+    let mut body = serde_json::json!({
+        "action": "read_arc_ok",
+        "request_id": request_id,
+        "project_dir": project_dir,
+        "name": name,
+        "created": created,
+        "status": "absent",
+        "steps": [],
+        "documents": [],
+    });
+    let Ok(record) = tugarc_core::show_record_in(paths, repo, name, created) else {
+        return body;
+    };
+    let log = read_arc_log(paths, repo);
+    let open = arc_generations(&log, name).into_iter().any(|g| {
+        matches!(g.end, GenerationEnd::Open)
+            && record
+                .created
+                .as_deref()
+                .is_some_and(|c| archive::compact_stamp(c) == archive::compact_stamp(&g.started_at))
+    });
+    body["status"] = serde_json::json!(if open { "live" } else { record.status.as_str() });
+    body["record_created"] = serde_json::json!(record.created);
+    body["ended_at"] = serde_json::json!(record.ended_at);
+    body["join_sha"] = serde_json::json!(record.join_sha);
+    body["sketch_id"] = serde_json::json!(record.sketch_id);
+    body["documents_kept"] = serde_json::json!(record.documents_kept);
+    body["documents"] = serde_json::json!(record.documents);
+    body["steps_from"] = serde_json::json!(record.steps_from);
+    body["steps"] = serde_json::json!(record.steps);
+    body
+}
+
 /// The `<verb>_err` frame a malformed ask is answered with, so the deck can
 /// settle what it held pending rather than wait on a reply that never comes.
 fn refusal(verb: &str, message: String, request_id: Option<&str>) -> serde_json::Value {
@@ -385,6 +464,22 @@ impl AgentSupervisor {
                             Path::new(&request.project_dir),
                             &request.project_dir,
                             &request.query,
+                            request.request_id.as_deref(),
+                        )
+                    })
+                    .await
+                }
+                Err(message) => Ok(refusal(verb, message, request_id_of(payload).as_deref())),
+            },
+            ControlAction::ReadArc => match parse_read_arc_payload(payload) {
+                Ok(request) => {
+                    tokio::task::spawn_blocking(move || {
+                        read_arc_body(
+                            &Paths::from_env(),
+                            Path::new(&request.project_dir),
+                            &request.project_dir,
+                            &request.name,
+                            request.created.as_deref(),
                             request.request_id.as_deref(),
                         )
                     })
@@ -598,5 +693,123 @@ mod tests {
 
         let all = search_sketches_body(&s.paths, &s.repo, s.project(), "", None);
         assert_eq!(all["sketches"].as_array().unwrap().len(), 2);
+    }
+
+    /// A ledger document of `rows`, each a title and a status.
+    fn ledger_doc(rows: &[(&str, &str)]) -> String {
+        let mut ledger = String::new();
+        let mut steps = String::new();
+        for (i, (title, status)) in rows.iter().enumerate() {
+            let n = i + 1;
+            ledger.push_str(&format!("| #step-{n} | {title} | {status} | — |\n"));
+            steps.push_str(&format!(
+                "#### Step {n}: {title} {{#step-{n}}}\n\nDo it.\n\n"
+            ));
+        }
+        format!(
+            "# The list {{#tasks}}\n\n\
+             ### Execution Steps {{#execution-steps}}\n\n\
+             #### Step Status Ledger {{#step-status-ledger}}\n\n\
+             | Step | Title | Status | Commit |\n|---|---|---|---|\n{ledger}\n{steps}"
+        )
+    }
+
+    fn steps_of(body: &serde_json::Value) -> Vec<(String, String)> {
+        body["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                (
+                    s["title"].as_str().unwrap().to_owned(),
+                    s["status"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    }
+
+    /// The gap this verb closes: an arc that landed still opens to its steps.
+    #[test]
+    fn read_arc_answers_a_landed_arc_with_its_steps() {
+        let s = scratch();
+        s.log("done", "arc-start", "");
+        let tasks = ledger_doc(&[("The calendar", "done"), ("The coin", "done")]);
+        s.write_doc("done", "brief.md", "# Done\n");
+        s.write_doc("done", "tasks.md", &tasks);
+        archive::archive_documents(
+            &s.paths,
+            &s.repo,
+            "done",
+            ArchiveFate::Joined,
+            Some("a34061901aa"),
+            Some("main"),
+        )
+        .unwrap();
+        std::fs::remove_dir_all(documents_dir(&s.repo, "done")).unwrap();
+        s.log("done", "a34061901aa", "joined");
+
+        let body = read_arc_body(&s.paths, &s.repo, s.project(), "done", None, Some("r1"));
+        assert_eq!(body["action"], "read_arc_ok");
+        assert_eq!(body["request_id"], "r1");
+        assert_eq!(body["name"], "done");
+        assert_eq!(body["status"], "joined");
+        assert_eq!(body["join_sha"], "a34061901aa");
+        assert_eq!(body["steps_from"], "tasks");
+        assert_eq!(
+            steps_of(&body),
+            [
+                ("The calendar".to_owned(), "done".to_owned()),
+                ("The coin".to_owned(), "done".to_owned())
+            ]
+        );
+    }
+
+    /// An arc still open answers `live`, with its ledger as it stands.
+    #[test]
+    fn read_arc_answers_an_open_arc_as_live() {
+        let s = scratch();
+        s.log("going", "arc-start", "");
+        let tasks = ledger_doc(&[("First", "done"), ("Second", "in progress")]);
+        s.write_doc("going", "tasks.md", &tasks);
+
+        let body = read_arc_body(&s.paths, &s.repo, s.project(), "going", None, None);
+        assert_eq!(body["status"], "live");
+        assert_eq!(
+            steps_of(&body),
+            [
+                ("First".to_owned(), "done".to_owned()),
+                ("Second".to_owned(), "in progress".to_owned())
+            ]
+        );
+    }
+
+    /// Nothing answering is still an answer, so the asker settles.
+    #[test]
+    fn read_arc_answers_absent_for_an_arc_nothing_records() {
+        let s = scratch();
+        let body = read_arc_body(
+            &s.paths,
+            &s.repo,
+            s.project(),
+            "never-was",
+            Some("2026-11-01T00:00:00Z"),
+            Some("r2"),
+        );
+        assert_eq!(body["action"], "read_arc_ok");
+        assert_eq!(body["status"], "absent");
+        assert_eq!(body["created"], "2026-11-01T00:00:00Z");
+        assert_eq!(body["request_id"], "r2");
+        assert!(steps_of(&body).is_empty());
+    }
+
+    #[test]
+    fn read_arc_refuses_a_payload_with_no_name() {
+        let err = parse_read_arc_payload(br#"{"project_dir":"/p"}"#)
+            .err()
+            .unwrap();
+        assert!(err.contains("missing name"), "{err}");
+        let ok =
+            parse_read_arc_payload(br#"{"project_dir":"/p","name":"a","created":""}"#).unwrap();
+        assert_eq!(ok.created, None, "an empty created is no created");
     }
 }

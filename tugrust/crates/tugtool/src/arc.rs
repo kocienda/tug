@@ -3223,6 +3223,7 @@ fn run_show(paths: &Paths, args: &ShowArgs, json: bool, quiet: bool) -> Result<(
                 println!("    {}", round.summary);
             }
         }
+        print_steps(&data.steps);
     }
     Ok(())
 }
@@ -3269,6 +3270,18 @@ fn print_record(record: &tugarc_core::RecordShowOutcome) {
     println!("Documents:");
     for doc in &record.documents {
         println!("  {}  {}", doc.kind, doc.path);
+    }
+    print_steps(&record.steps);
+}
+
+/// An arc's steps, one line each, under a count. Nothing for an arc with none.
+fn print_steps(steps: &[tugarc_core::RecordStep]) {
+    if steps.is_empty() {
+        return;
+    }
+    println!("\nSteps ({}):", steps.len());
+    for (i, step) in steps.iter().enumerate() {
+        println!("  {}. [{}] {}", i + 1, step.status, step.title);
     }
 }
 

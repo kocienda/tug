@@ -123,11 +123,12 @@ pub use ops::{
     ArcDetail, ArcDetailFile, ArcDocuments, ArcDraftKey, ArcListItem, ArcStatus, BaseDirtPath,
     CommitOutcome, CreateOutcome, DeleteDocumentsOutcome, DiscardOutcome, DocumentArgument,
     JoinBlocker, JoinOptions, JoinOutcome, JoinStrategy, MarkOutcome, OpenOutcome, RecordDocument,
-    RecordShowOutcome, RoundItem, ShowOutcome, StepOutcome, arc_detail_entries_in, arc_draft_key,
-    brief_file, commit_in, create_in, delete_documents_in, derive_stage, discard_in, document_arcs,
-    documents_dir, ensure_tug_excluded, join_in, join_in_flight, join_in_with_progress,
-    join_preflight_in, ledger_file, list_in, mark_in, open_arc, plan_file, show_in, show_record_in,
-    sketch_file, status_in, step_done_in, step_start_in, tasks_file, worktree_path,
+    RecordShowOutcome, RecordStep, RoundItem, ShowOutcome, StepOutcome, arc_detail_entries_in,
+    arc_draft_key, brief_file, commit_in, create_in, delete_documents_in, derive_stage, discard_in,
+    document_arcs, documents_dir, ensure_tug_excluded, join_in, join_in_flight,
+    join_in_with_progress, join_preflight_in, ledger_file, ledger_steps, list_in, mark_in,
+    open_arc, plan_file, show_in, show_record_in, sketch_file, status_in, step_done_in,
+    step_start_in, tasks_file, worktree_path,
 };
 pub use replay::{REPLAY_PHASES, ReplayOutcome, ReplayedRounds, replay_onto, replay_watched};
 pub use residue::{forget_join_residue, sweep_join_residue};

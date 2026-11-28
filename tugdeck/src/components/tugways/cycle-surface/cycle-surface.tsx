@@ -13,7 +13,9 @@
  *
  * The header is the cycle's name, how much has landed and the view. In All
  * the map is `CycleMap`, wrapped to the host's width; in Pending and Active
- * it is one line and the list folds what the view leaves out. Every row is
+ * it is one line of the view's own arcs. Every mark on either is one sketch
+ * or one arc, never a count standing for several, and a press on a mark
+ * never changes the view, which is the user's alone to set. Every row is
  * label first. A sketch row opens to its text, where it was written from and
  * its lineage; an arc row opens to its steps, what it is from, its brief and
  * its note. The footer says what the surface's session runs now and what is
@@ -41,7 +43,7 @@
 import "./cycle-surface.css";
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Bot, Check, ChevronDown, ChevronRight, ChevronUp, ListX, Play, TriangleAlert } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, ChevronUp, ListX, Play, TriangleAlert } from "lucide-react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
 import { ArcLifecycleMark } from "@/components/tugways/arc-lifecycle-mark";
@@ -76,6 +78,7 @@ import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { annotationClaimsClick } from "@/components/tugways/use-annotation-clicks";
+import { useArcRead } from "@/lib/arc-read-store";
 import { useSessionIdentity } from "@/lib/session-identity";
 
 type Entry = CycleReadEntry;
@@ -446,6 +449,11 @@ function EntryRow({
   const live = open ? body?.(entry) : null;
   const hasLive = live !== null && live !== undefined && live !== false;
   const verbRow = open && !hasLive ? verbs?.(entry) : null;
+  // Every arc opens to its steps. A running one has them on the frame; any
+  // other asks for its record, which for an ended arc is its archive.
+  const arcName = entry.arc ?? entry.name;
+  const record = useArcRead(read.projectDir, arcName, entry.arcCreated, open && !hasLive && entry.state !== "running");
+  const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   const stale = read.keeper.stale?.ahead.includes(entry.n) ? read.keeper.stale : undefined;
   const marked = all || read.keeper.acts.some((a) => a.on === key && !seen.has(a.id));
   // What the keeper found or did here: always shown when it needs a look,
@@ -513,7 +521,7 @@ function EntryRow({
           ? "Ready to start: everything it waits on has landed."
           : entry.state === "waiting"
             ? "Waiting on the entries above."
-            : entry.steps.length === 0
+            : steps.length === 0
               ? "Devising its plan. Its steps appear once the plan is written."
               : null;
   return (
@@ -556,12 +564,19 @@ function EntryRow({
               {through || open ? from : null}
               {open ? (
                 <>
-                  {hasLive ? null : entry.state === "running" && entry.steps.length > 0 ? (
-                    <span className="tug-cycle-surface-steps">
-                      <ArcStepItems steps={entry.steps} live />
-                    </span>
-                  ) : sentence !== null ? (
+                  {!hasLive && sentence !== null ? (
                     <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{sentence}</span>
+                  ) : null}
+                  {hasLive ? null : steps.length > 0 ? (
+                    <span className="tug-cycle-surface-steps" data-slot="cycle-surface-steps">
+                      <ArcStepItems steps={steps} live={entry.state === "running"} />
+                    </span>
+                  ) : entry.state === "joined" && record !== undefined ? (
+                    <span className="tug-cycle-surface-line tug-cycle-surface-quiet">
+                      {record.status === "absent" || record.documents.length === 0
+                        ? "No documents were kept for this arc, so its steps cannot be shown."
+                        : "This arc kept no step list."}
+                    </span>
                   ) : null}
                   <span className="tug-cycle-surface-line">
                     {entry.briefPath !== undefined ? (
@@ -697,25 +712,20 @@ const VIEW_ITEMS: TugChoiceItem[] = [
 
 /**
  * The map of the pending and active views, on one line: the sketches the
- * shown entries came from, what has landed as one count, each shown entry as
- * a tile, and whatever the view leaves out as one count. A running tile
- * holds its arc's whole line. A press on either count shows every asset.
+ * shown entries came from, then each shown entry as a tile. A running tile
+ * holds its arc's whole line. What the view leaves out has no mark here.
  */
 function FocusStrip({
   read,
   shown,
   chosen,
   onPress,
-  onAll,
 }: {
   read: CycleRead;
   shown: readonly Entry[];
   chosen: ReadonlySet<string>;
   onPress: (key: string) => void;
-  onAll: () => void;
 }): React.ReactElement {
-  const landed = read.entries.filter((e) => e.state === "joined").length;
-  const left = read.entries.filter((e) => e.state === "waiting").length - shown.filter((e) => e.state === "waiting").length;
   const next = cycleNextUp(read.entries);
   const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
   const letters = read.sketches.filter((s) =>
@@ -742,17 +752,6 @@ function FocusStrip({
               </TugTooltip>
             ))}
           </span>
-          <span className="tug-cycle-surface-wire" aria-hidden="true" />
-        </>
-      ) : null}
-      {landed > 0 ? (
-        <>
-          <TugTooltip content={`${landed} landed. Show every asset`}>
-            <button type="button" className="tug-cycle-surface-stub" data-state="joined" onClick={onAll}>
-              <Check size={12} aria-hidden />
-              {landed}
-            </button>
-          </TugTooltip>
           <span className="tug-cycle-surface-wire" aria-hidden="true" />
         </>
       ) : null}
@@ -787,27 +786,7 @@ function FocusStrip({
       ) : (
         <span className="tug-cycle-surface-quiet">Nothing is running or ready</span>
       )}
-      {left > 0 ? (
-        <>
-          <span className="tug-cycle-surface-wire" aria-hidden="true" />
-          <TugTooltip content={`${left} more waiting. Show every asset`}>
-            <button type="button" className="tug-cycle-surface-stub" data-state="waiting" onClick={onAll}>
-              +{left}
-            </button>
-          </TugTooltip>
-        </>
-      ) : null}
     </div>
-  );
-}
-
-/** One line standing for the rows a view leaves out; a press shows them. */
-function FoldRow({ text, onAll }: { text: string; onAll: () => void }): React.ReactElement {
-  return (
-    <button type="button" className="tug-cycle-surface-fold-row" onClick={onAll}>
-      <span className="tug-cycle-surface-quiet">{text}</span>
-      <span className="tug-cycle-surface-eyebrow">Show all</span>
-    </button>
   );
 }
 
@@ -940,8 +919,6 @@ export function CycleSurface({
     read.keys.filter((key) => shownKeys.has(key)),
     chosen,
   );
-  const landed = read.entries.filter((e) => e.state === "joined").length;
-  const left = read.entries.filter((e) => e.state === "waiting").length - shown.filter((e) => e.state === "waiting").length;
   const entryByKey = new Map(read.entries.map((e) => [entryKey(e.n), e]));
   const sketchByKey = new Map(read.sketches.map((s) => [sketchKey(s.letter), s]));
   const choose = (key: string) => setChosen((prev) => pressCycleRow(prev, key));
@@ -1040,7 +1017,7 @@ export function CycleSurface({
                 onClear={() => setChosen(NO_PICKS)}
               />
             ) : (
-              <FocusStrip read={read} shown={shown} chosen={chosen} onPress={pressOnStrip} onAll={onAll} />
+              <FocusStrip read={read} shown={shown} chosen={chosen} onPress={pressOnStrip} />
             )}
           </div>
           {list.narrowed ? (
@@ -1052,7 +1029,6 @@ export function CycleSurface({
       {folded ? null : (
         <>
           <div className="tug-cycle-surface-list" data-slot="cycle-surface-list" ref={listRef}>
-            {!all && landed > 0 ? <FoldRow text={`${landed} landed`} onAll={onAll} /> : null}
             {list.shown.map((key) => {
               const entry = entryByKey.get(key);
               if (entry !== undefined) {
@@ -1084,7 +1060,6 @@ export function CycleSurface({
                 />
               ) : null;
             })}
-            {!all && left > 0 ? <FoldRow text={`${left} more waiting`} onAll={onAll} /> : null}
           </div>
           <Footer read={read} host={host} onShow={showChanged} onStart={onStart} />
         </>

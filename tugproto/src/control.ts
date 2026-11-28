@@ -45,6 +45,7 @@ export const CONTROL_ACTIONS = [
   "search_arcs",
   "resolve_sketches",
   "search_sketches",
+  "read_arc",
 
   // Supervisor: changesets, landings and joins.
   "changeset_git_init",

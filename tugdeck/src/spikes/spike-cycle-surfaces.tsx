@@ -32,11 +32,16 @@
  * footer says so. Work that landed on no list says that, a brief older than
  * work that landed since is flagged, and a run that failed or a change that
  * was refused is one footer line. The keeper has no row of its own.
+ *
+ * And it tries out click, then adjust: a press that opens a row leaves its
+ * host still for a beat, then the host changes its height to show what the
+ * press opened. The two hosts and the rule are in `spike-click-then-adjust`.
  */
 
 import "./spike-cycle-surfaces.css";
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { entryKey, headsOf, NO_PICKS, sketchKey } from "@/components/tugways/cycle-map-layout";
 import type {
@@ -51,9 +56,11 @@ import { arcTrackModel, type ArcTrackModel } from "@/components/tugways/tug-arc-
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { arcReadStore } from "@/lib/arc-read-store";
 import type { ArcStep } from "@/lib/changeset-types";
 import { sessionNameStore } from "@/lib/session-name-store";
 import { sessionTagStore } from "@/lib/session-tag-store";
+import { BEAT_ITEMS, MOVE_ITEMS, RailHost, ShadeHost } from "@/spikes/spike-click-then-adjust";
 
 // ---------------------------------------------------------------------------
 // The fixture — the cycle in the screenshots, with a ready and a waiting
@@ -403,6 +410,32 @@ function lineageAt(base: readonly SketchFixture[], letters: Letters): readonly S
   return [a, { ...b, follows: a.letter, proposed: letters === "proposed" ? b.proposed : undefined }];
 }
 
+/** The checkout the fixture's cycle says it belongs to. No server knows it. */
+const SPIKE_PROJECT = "/spike/cycle-surfaces";
+
+/**
+ * Give the arc record store what a server would answer for the fixture's
+ * arcs that are not running, so each opens to its steps as a real one does:
+ * a landed arc to the steps it closed, a queued one to none yet.
+ */
+function seedArcRecords(read: CycleRead, fixture: Fixture): void {
+  const titles = fixture === "long" ? LONG_STEP_TITLES : STEP_TITLES;
+  for (const entry of read.entries) {
+    const name = entry.arc ?? entry.name;
+    if (name === undefined || entry.state === "running") continue;
+    const landed = entry.state === "joined";
+    arcReadStore.seed(SPIKE_PROJECT, name, entry.arcCreated, {
+      status: landed ? "joined" : "absent",
+      // Each landed arc keeps a list of its own length, so the rows differ.
+      steps: landed ? titles.slice(0, 3 + (entry.n % (titles.length - 2))).map((title) => ({ title, status: "done" })) : [],
+      stepsFrom: landed ? "tasks" : null,
+      joinSha: null,
+      endedAt: null,
+      documents: landed ? [{ kind: "tasks", path: `${SPIKE_PROJECT}/tasks.md` }] : [],
+    });
+  }
+}
+
 function readCycle(fixture: Fixture, moment: Moment, where: Where, letters: Letters): CycleRead {
   const track = trackAt(moment, fixture);
   const steps = stepsAt(moment, fixture);
@@ -458,6 +491,7 @@ function readCycle(fixture: Fixture, moment: Moment, where: Where, letters: Lett
   return {
     id: fixture,
     name: fixture === "long" ? "Hundred more cast members" : "Sketch, brief and arc records",
+    projectDir: SPIKE_PROJECT,
     landed: joined.size,
     total: entries.length,
     landedText: `${joined.size} of ${entries.length} landed`,
@@ -539,6 +573,22 @@ export function CycleSurfaces(): React.ReactElement {
     [],
   );
   const viewShadeId = useId();
+  // Click, then adjust: how long the host holds still, and how long it moves.
+  const [beat, setBeat] = useState("300");
+  const [move, setMove] = useState("350");
+  const beatId = useId();
+  const moveId = useId();
+  const beatMs = beat === "off" ? null : Number(beat);
+  // A change of view changes the height of the surface's top, so it waits
+  // out the beat as well: nothing moves until the beat is over, and then the
+  // view and the host's height change in one frame.
+  const afterBeat = React.useCallback(
+    (change: () => void): void => {
+      if (beatMs === null) change();
+      else window.setTimeout(() => flushSync(change), beatMs);
+    },
+    [beatMs],
+  );
   // The proposal's two buttons set the control that draws its standing.
   const answer = React.useCallback((_letter: string, to: Letters) => setLetters(to), []);
   const viewRailId = useId();
@@ -548,15 +598,23 @@ export function CycleSurfaces(): React.ReactElement {
     selectValue: {
       [fixtureId]: (v) => setFixture(v as Fixture),
       [lettersId]: (v) => setLetters(v as Letters),
-      [viewShadeId]: (v) => setViewShade(v as View),
-      [viewRailId]: (v) => setViewRail(v as View),
+      [viewShadeId]: (v) => afterBeat(() => setViewShade(v as View)),
+      [viewRailId]: (v) => afterBeat(() => setViewRail(v as View)),
+      [beatId]: (v) => setBeat(v as string),
+      [moveId]: (v) => setMove(v as string),
     },
   });
   // The running arc is mid-plan, in this session.
   const read = useMemo(() => readCycle(fixture, "implementing", "here", letters), [fixture, letters]);
+  useEffect(() => seedArcRecords(read, fixture), [read, fixture]);
+  const resetKey = `${fixture}-${letters}`;
   return (
     <ResponderScope>
-      <div className="sp-cyc" ref={responderRef as (el: HTMLDivElement | null) => void}>
+      <div
+        className="sp-cyc"
+        style={{ "--sp-cyc-move": `${move}ms` } as React.CSSProperties}
+        ref={responderRef as (el: HTMLDivElement | null) => void}
+      >
         <div className="sp-cyc-controls">
           <TugChoiceGroup items={FIXTURE_ITEMS} value={fixture} senderId={fixtureId} size="sm" />
           <TugChoiceGroup items={LETTERS_ITEMS} value={letters} senderId={lettersId} size="sm" />
@@ -564,19 +622,22 @@ export function CycleSurfaces(): React.ReactElement {
             Make the keeper's changes new again
           </TugPushButton>
         </div>
+        <div className="sp-cyc-controls">
+          <TugChoiceGroup items={BEAT_ITEMS} value={beat} senderId={beatId} size="sm" />
+          <TugChoiceGroup items={MOVE_ITEMS} value={move} senderId={moveId} size="sm" />
+        </div>
         <div className="sp-cyc-hosts">
           <figure className="sp-cyc-host sp-cyc-host-shade">
-            <figcaption>Session card · the cycle shade</figcaption>
-            <div className="sp-cyc-shade-frame">
-              <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} seen={seen} onSeen={markSeen} onAll={() => setViewShade("all")} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} />
-            </div>
+            <figcaption>Session card · the cycle shade grows upward into the transcript</figcaption>
+            <ShadeHost beat={beatMs} resetKey={resetKey}>
+              <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(() => setViewShade("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} />
+            </ShadeHost>
           </figure>
           <figure className="sp-cyc-host">
-            <figcaption>Cycles &amp; Arcs sidebar card</figcaption>
-            <div className="sp-cyc-rail-frame">
-              <div className="sp-cyc-rail-title">Cycles &amp; Arcs</div>
-              <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => setViewRail("all")} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} />
-            </div>
+            <figcaption>Sidebar rail · the card takes height from its neighbours</figcaption>
+            <RailHost beat={beatMs} resetKey={resetKey}>
+              <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(() => setViewRail("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} />
+            </RailHost>
           </figure>
         </div>
       </div>

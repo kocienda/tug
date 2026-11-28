@@ -145,10 +145,11 @@ fn a_joined_arc_answers_from_the_archive_and_prints_its_brief() {
             "name",
             "rounds",
             "status",
+            "steps",
             "uncommitted_changes",
             "worktree",
         ],
-        "a live arc's answer keeps every field it had"
+        "a live arc's answer keeps every field it had, and names its steps"
     );
     assert_eq!(live["status"], "active");
 

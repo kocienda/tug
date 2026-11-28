@@ -43,13 +43,12 @@
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | -note in the footer, -flag[data-tone="stale"] on a sketch row (color); -dot[data-kind="stale"] (background) |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -note, -flag[data-tone="stale"] in an arc row (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -header, -well, -asset[data-kind="sketch"], -related (border) |
- * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -asset, -only, -fold-row, -related (border) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -asset, -only, -related (border) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-card-primary-normal-well-rest      | decorative    | -wire (background) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > span (background) |
  * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="ready"] (border-color), [data-chosen] (outline) |
  * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="ready"] (background) |
  * | --tug7-element-tone-border-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="running"] (border-color) |
- * | --tug7-element-tone-border-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -stub[data-state="joined"] (border-color) |
  * | --tug7-element-tone-fill-normal-active-rest      | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="running"] (background) |
  * | --tug7-element-tone-fill-normal-success-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="joined"] (background) |
  * | --tug7-element-tone-icon-normal-accent-rest      | --tug7-surface-global-primary-normal-raised-rest  | informational | -live-ready (color) |
@@ -505,7 +504,7 @@
   cursor: pointer;
 }
 
-/* The active view's map: landed count, live tiles, waiting count, on one line. */
+/* The pending and active views' map: the view's own arcs as tiles, on one line. */
 .tug-cycle-surface-active {
   display: flex;
   align-items: center;
@@ -513,7 +512,6 @@
   font-size: var(--tug-font-size-sm);
 }
 
-.tug-cycle-surface-stub,
 .tug-cycle-surface-live-tile {
   display: inline-flex;
   align-items: center;
@@ -526,20 +524,6 @@
   font-weight: var(--tug-font-weight-semibold);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-surface-stub {
-  flex: none;
-  gap: 3px;
-  block-size: 28px;
-  padding-inline: 8px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-surface-stub[data-state="joined"] {
-  border-color: var(--tug7-element-tone-border-normal-success-rest);
 }
 
 .tug-cycle-surface-wire {
@@ -633,24 +617,6 @@
   outline-offset: 1px;
 }
 
-/* One line for the rows the active view leaves out. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-surface-fold-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  inline-size: 100%;
-  box-sizing: border-box;
-  padding: var(--tug-space-xs) var(--tug-space-md);
-  border: 0;
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--tug-font-size-sm);
-  cursor: pointer;
-}
-
 /* The rail's live tile draws the same track at a narrower cell, so the whole
    line holds inside the sidebar's width. */
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-live-tile {
@@ -658,16 +624,6 @@
   --tugx-arc-track-steps-w: 48px;
   min-block-size: 28px;
   padding-inline: 8px;
-}
-
-.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-stub {
-  block-size: 24px;
-  padding-inline: 6px;
-}
-
-.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-fold-row {
-  padding-inline: var(--tug-space-sm);
-  font-size: var(--tug-font-size-xs);
 }
 
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-active {

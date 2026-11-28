@@ -78,6 +78,9 @@ pub struct ShowOutcome {
     pub status: String,
     pub rounds: Vec<RoundItem>,
     pub uncommitted_changes: Option<bool>,
+    /// The arc's steps as its ledger has them now: its plan's when it has a
+    /// plan, its task list's otherwise.
+    pub steps: Vec<RecordStep>,
 }
 
 /// One round (commit ahead of base) in the [`show_in`] outcome.
@@ -264,6 +267,10 @@ pub fn show_in(paths: &Paths, repo_root: &Path, name: &str) -> Result<ShowOutcom
         None
     };
 
+    let steps = super::documents::ledger_file(repo_root, name)
+        .map(|path| ledger_steps(&path))
+        .unwrap_or_default();
+
     Ok(ShowOutcome {
         name: name.to_string(),
         id: Some(arc_owner_key(repo_root, name)),
@@ -274,7 +281,59 @@ pub fn show_in(paths: &Paths, repo_root: &Path, name: &str) -> Result<ShowOutcom
         status: "active".to_string(),
         rounds,
         uncommitted_changes,
+        steps,
     })
+}
+
+/// One step of an arc's ledger: its title and how it stood when read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RecordStep {
+    pub title: String,
+    /// The status cell, lowercased: `pending`, `in progress`, `done` or
+    /// `withdrawn`.
+    pub status: String,
+    /// The commit the step closed in, when the ledger names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+}
+
+/// The steps of the ledger document at `path`, in order. A document that
+/// cannot be read or is no ledger has none, which is a normal state.
+///
+/// This is the one reading of an arc's steps from a document on disk: the
+/// live arc, an ended arc's archive and its left paperwork all answer
+/// through it, for `tugtool arc show` and for the card's `read_arc` alike.
+pub fn ledger_steps(path: &Path) -> Vec<RecordStep> {
+    let Ok(source) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let Ok(doc) = tugtool_core::plan::parse(&source) else {
+        return Vec::new();
+    };
+    doc.ledger_rows
+        .into_iter()
+        .map(|row| RecordStep {
+            title: row.title,
+            status: row.status,
+            commit: row.commit,
+        })
+        .collect()
+}
+
+/// The steps a record's documents hold, and the kind of document they came
+/// from: the plan when there is one, else the task list, the same precedence
+/// [`super::documents::ledger_file`] applies to a live arc.
+fn steps_of(documents: &[RecordDocument]) -> (Option<String>, Vec<RecordStep>) {
+    let Some(ledger) = ["plan", "tasks"]
+        .iter()
+        .find_map(|kind| documents.iter().find(|d| d.kind == *kind))
+    else {
+        return (None, Vec::new());
+    };
+    (
+        Some(ledger.kind.clone()),
+        ledger_steps(Path::new(&ledger.path)),
+    )
 }
 
 /// One document an arc's record holds: its kind (`brief`, `plan`, `tasks`,
@@ -304,6 +363,11 @@ pub struct RecordShowOutcome {
     pub documents: Vec<RecordDocument>,
     /// The archive entry's directory, when the archive answered.
     pub archive: Option<String>,
+    /// The document the steps were read from, `plan` or `tasks`. `None` when
+    /// the record holds neither.
+    pub steps_from: Option<String>,
+    /// The arc's steps as its ledger had them when the record was kept.
+    pub steps: Vec<RecordStep>,
 }
 
 impl RecordShowOutcome {
@@ -404,6 +468,7 @@ fn documents_in(dir: &Path, names: impl IntoIterator<Item = String>) -> Vec<Reco
 
 fn from_archive(entry: ArchiveEntry, generation: Option<&ArcGeneration>) -> RecordShowOutcome {
     let documents = documents_in(&entry.dir, entry.files.clone());
+    let (steps_from, steps) = steps_of(&documents);
     RecordShowOutcome {
         status: entry.fate.as_str().to_string(),
         ended_at: generation
@@ -417,6 +482,8 @@ fn from_archive(entry: ArchiveEntry, generation: Option<&ArcGeneration>) -> Reco
         sketch_id: entry.sketch_id,
         documents_kept: true,
         documents,
+        steps_from,
+        steps,
     }
 }
 
@@ -435,6 +502,7 @@ fn from_paperwork(
     if documents.is_empty() {
         return None;
     }
+    let (steps_from, steps) = steps_of(&documents);
     Some(RecordShowOutcome {
         name: name.to_string(),
         status: "paperwork".to_string(),
@@ -446,6 +514,8 @@ fn from_paperwork(
         documents_kept: true,
         documents,
         archive: None,
+        steps_from,
+        steps,
     })
 }
 
@@ -468,6 +538,8 @@ fn from_log(name: &str, generation: &ArcGeneration) -> Option<RecordShowOutcome>
         documents_kept: false,
         documents: Vec::new(),
         archive: None,
+        steps_from: None,
+        steps: Vec::new(),
     })
 }
 
@@ -3052,6 +3124,97 @@ mod tests {
             assert_eq!(kinds, vec!["brief", "plan"]);
             let brief = out.document("brief").unwrap();
             assert_eq!(fs::read_to_string(&brief.path).unwrap(), "# Done\n");
+        }
+
+        /// A ledger document of `rows`, each a title and a status.
+        fn ledger_doc(rows: &[(&str, &str)]) -> String {
+            let mut ledger = String::new();
+            let mut steps = String::new();
+            for (i, (title, status)) in rows.iter().enumerate() {
+                let n = i + 1;
+                ledger.push_str(&format!("| #step-{n} | {title} | {status} | — |\n"));
+                steps.push_str(&format!(
+                    "#### Step {n}: {title} {{#step-{n}}}\n\nDo it.\n\n"
+                ));
+            }
+            format!(
+                "# The list {{#tasks}}\n\n\
+                 ### Execution Steps {{#execution-steps}}\n\n\
+                 #### Step Status Ledger {{#step-status-ledger}}\n\n\
+                 | Step | Title | Status | Commit |\n|---|---|---|---|\n{ledger}\n{steps}"
+            )
+        }
+
+        /// A landed arc still answers for its steps: the archive keeps the
+        /// ledger, and the record reads it as it stood at the join.
+        #[test]
+        fn show_record_reads_a_joined_arcs_steps_from_its_archived_ledger() {
+            let (_t, repo, paths) = scratch();
+            write_log(
+                &paths,
+                &repo,
+                "2026-11-01T00:00:00Z  done  arc-start  brief\n\
+                 2026-11-01T01:00:00Z  done  a34061901aa  joined\n",
+            );
+            let tasks = ledger_doc(&[("The calendar", "done"), ("The coin", "withdrawn")]);
+            write_docs(
+                &repo,
+                "done",
+                &[("brief.md", "# Done\n"), ("tasks.md", &tasks)],
+            );
+            archive_and_clear(&paths, &repo, "done", ArchiveFate::Joined);
+
+            let out = show_record_in(&paths, &repo, "done", None).unwrap();
+            assert_eq!(out.steps_from.as_deref(), Some("tasks"));
+            let read: Vec<(&str, &str)> = out
+                .steps
+                .iter()
+                .map(|s| (s.title.as_str(), s.status.as_str()))
+                .collect();
+            assert_eq!(
+                read,
+                vec![("The calendar", "done"), ("The coin", "withdrawn")]
+            );
+        }
+
+        /// A plan outranks a task list in a record, as it does for a live arc.
+        #[test]
+        fn show_record_reads_the_plans_steps_when_both_ledgers_were_kept() {
+            let (_t, repo, paths) = scratch();
+            write_log(
+                &paths,
+                &repo,
+                "2026-11-01T00:00:00Z  done  arc-start  brief\n\
+                 2026-11-01T01:00:00Z  done  a34061901aa  joined\n",
+            );
+            let tasks = ledger_doc(&[("From the list", "done")]);
+            let plan = ledger_doc(&[("From the plan", "done"), ("And its second", "done")]);
+            write_docs(&repo, "done", &[("plan.md", &plan), ("tasks.md", &tasks)]);
+            archive_and_clear(&paths, &repo, "done", ArchiveFate::Joined);
+
+            let out = show_record_in(&paths, &repo, "done", None).unwrap();
+            assert_eq!(out.steps_from.as_deref(), Some("plan"));
+            assert_eq!(out.steps.len(), 2);
+            assert_eq!(out.steps[0].title, "From the plan");
+        }
+
+        /// A record with no ledger, or one that is no ledger, has no steps
+        /// and says so by naming no document.
+        #[test]
+        fn show_record_has_no_steps_without_a_ledger() {
+            let (_t, repo, paths) = scratch();
+            write_log(
+                &paths,
+                &repo,
+                "2026-11-01T00:00:00Z  done  arc-start  brief\n\
+                 2026-11-01T01:00:00Z  done  a34061901aa  joined\n",
+            );
+            write_docs(&repo, "done", &[("brief.md", "# Done\n")]);
+            archive_and_clear(&paths, &repo, "done", ArchiveFate::Joined);
+
+            let out = show_record_in(&paths, &repo, "done", None).unwrap();
+            assert_eq!(out.steps_from, None);
+            assert!(out.steps.is_empty());
         }
 
         #[test]

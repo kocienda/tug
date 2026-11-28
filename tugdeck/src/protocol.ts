@@ -836,6 +836,27 @@ export function encodeSearchArcs(opts: {
 }
 
 /**
+ * Build a `read_arc` CONTROL request frame — "give me this arc's whole
+ * record, steps included." `created` is the generation's start when the
+ * asker knows it, which is what tells one use of a name from the next. The
+ * response is `read_arc_ok`, for an arc that is running and for one that
+ * ended long ago alike; an arc nothing records answers with status `absent`.
+ */
+export function encodeReadArc(
+  projectDir: string,
+  name: string,
+  created: string | undefined,
+  requestId: string,
+): Frame {
+  return controlFrame("read_arc", {
+    project_dir: projectDir,
+    name,
+    ...(created !== undefined ? { created } : {}),
+    request_id: requestId,
+  });
+}
+
+/**
  * Build a `resolve_sketches` CONTROL request frame — "which of these sketch
  * ids does this machine hold, and where?" An id is looked for under every
  * checkout, so a sketch cited from another project still resolves. The
@@ -2010,6 +2031,76 @@ export function decodeSearchArcsOk(payload: unknown): SearchArcsOk | null {
     requestId: typeof obj.request_id === "string" ? obj.request_id : null,
     projectDir: obj.project_dir,
     arcs,
+  };
+}
+
+/** The decoded `read_arc_ok` CONTROL response: one arc's record, keyed as asked. */
+export interface ReadArcOk {
+  projectDir: string;
+  name: string;
+  /** The generation's start as the asker gave it, or null when it gave none. */
+  created: string | null;
+  record: {
+    status: "live" | "joined" | "discarded" | "abandoned" | "paperwork" | "absent";
+    steps: readonly { title: string; status: string }[];
+    stepsFrom: "plan" | "tasks" | null;
+    joinSha: string | null;
+    endedAt: string | null;
+    documents: readonly { kind: string; path: string }[];
+  };
+}
+
+const ARC_RECORD_STATUSES: ReadonlySet<string> = new Set([
+  "live",
+  "joined",
+  "discarded",
+  "abandoned",
+  "paperwork",
+  "absent",
+]);
+
+/**
+ * Type guard + decoder for `read_arc_ok`. A frame with no project, no name or
+ * a status this build does not know is refused; a malformed step or document
+ * is dropped, since neither can be drawn.
+ */
+export function decodeReadArcOk(payload: unknown): ReadArcOk | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const obj = payload as Record<string, unknown>;
+  if (obj.action !== "read_arc_ok") return null;
+  if (typeof obj.project_dir !== "string" || obj.project_dir.length === 0) return null;
+  if (typeof obj.name !== "string" || obj.name.length === 0) return null;
+  if (typeof obj.status !== "string" || !ARC_RECORD_STATUSES.has(obj.status)) return null;
+  const steps: { title: string; status: string }[] = [];
+  if (Array.isArray(obj.steps)) {
+    for (const step of obj.steps) {
+      if (typeof step !== "object" || step === null) continue;
+      const s = step as Record<string, unknown>;
+      if (typeof s.title !== "string" || typeof s.status !== "string") continue;
+      steps.push({ title: s.title, status: s.status });
+    }
+  }
+  const documents: { kind: string; path: string }[] = [];
+  if (Array.isArray(obj.documents)) {
+    for (const doc of obj.documents) {
+      if (typeof doc !== "object" || doc === null) continue;
+      const d = doc as Record<string, unknown>;
+      if (typeof d.kind !== "string" || typeof d.path !== "string") continue;
+      documents.push({ kind: d.kind, path: d.path });
+    }
+  }
+  return {
+    projectDir: obj.project_dir,
+    name: obj.name,
+    created: typeof obj.created === "string" && obj.created.length > 0 ? obj.created : null,
+    record: {
+      status: obj.status as ReadArcOk["record"]["status"],
+      steps,
+      stepsFrom: obj.steps_from === "plan" || obj.steps_from === "tasks" ? obj.steps_from : null,
+      joinSha: typeof obj.join_sha === "string" ? obj.join_sha : null,
+      endedAt: typeof obj.ended_at === "string" ? obj.ended_at : null,
+      documents,
+    },
   };
 }
 

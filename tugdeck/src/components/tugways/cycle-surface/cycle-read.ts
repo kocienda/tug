@@ -67,6 +67,8 @@ export interface CycleReadEntry {
   title: string;
   /** The name of the arc that carries the entry, once one does. */
   arc?: string;
+  /** When that arc's generation started: with its name, what its record is asked for by. */
+  arcCreated?: string;
   /** The name the entry was queued under, or its arc's: what an arc command names. */
   name?: string;
   /** Its brief's path, relative to the project. */
@@ -199,6 +201,8 @@ export interface CycleRead {
   /** The cycle's id: the key a surface holds its view of the cycle under. */
   id: string;
   name: string;
+  /** The checkout the cycle belongs to: where a row asks for its arc's record. */
+  projectDir: string;
   /** How many entries have joined. */
   landed: number;
   /** How many entries there are. A dropped entry is one of them and never landed. */
@@ -354,6 +358,7 @@ function readEntry(
     ...(entry.label !== undefined && entry.label !== "" ? { label: entry.label } : {}),
     title: titleOf(entry),
     ...(entry.arc !== undefined ? { arc: entry.arc.name } : {}),
+    ...(entry.arc?.created !== undefined ? { arcCreated: entry.arc.created } : {}),
     ...(name !== undefined ? { name } : {}),
     brief: entry.brief,
     ...(entry.brief_path !== undefined ? { briefPath: entry.brief_path } : {}),
@@ -509,6 +514,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
   return {
     id: cycle.id,
     name: cycle.name,
+    projectDir: cycle.project_dir,
     landed,
     total,
     landedText: cycleLandedText(landed, total),

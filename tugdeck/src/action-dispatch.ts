@@ -90,6 +90,7 @@ import { deliverSessionSearchAnswer } from "./lib/session-search-answers";
 import { deliverArcSearchAnswer } from "./lib/arc-search-answers";
 import { deliverSketchSearchAnswer } from "./lib/sketch-search-answers";
 import { sketchCitationStore } from "./lib/sketch-citation-store";
+import { arcReadStore } from "./lib/arc-read-store";
 import { deliverScrubShareAnswer } from "./lib/share-scrub";
 import {
   applyAuthResultPayload,
@@ -124,6 +125,7 @@ import {
   decodeResolveSessionsOk,
   decodeResolveArcsOk,
   decodeResolveSketchesOk,
+  decodeReadArcOk,
   decodeScrubShareTextErr,
   decodeScrubShareTextOk,
   decodeSearchArcsOk,
@@ -1926,6 +1928,21 @@ export function registerStoreTailActions(): void {
   });
   registerAction("search_sketches_err", (payload) => {
     console.warn("search_sketches_err", payload.message);
+  });
+
+  // read_arc_ok / _err: one arc's whole record, steps included — the read
+  // behind an open arc row, for an arc that is running or long ended.
+  registerAction("read_arc_ok", (payload) => {
+    const decoded = decodeReadArcOk(payload);
+    if (decoded === null) {
+      console.warn("read_arc_ok: undecodable payload", payload);
+      return;
+    }
+    arcReadStore.applyRead(decoded);
+  });
+  registerAction("read_arc_err", (payload) => {
+    console.warn("read_arc_err", payload.message);
+    arcReadStore.applyFailed(typeof payload.request_id === "string" ? payload.request_id : null);
   });
 
   // resolve_sketches_ok / _err: the machine's answer to "which of these cited

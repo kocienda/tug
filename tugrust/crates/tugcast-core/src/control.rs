@@ -78,6 +78,7 @@ control_actions! {
     SearchArcs => "search_arcs",
     ResolveSketches => "resolve_sketches",
     SearchSketches => "search_sketches",
+    ReadArc => "read_arc",
 
     // Supervisor: changesets, landings and joins.
     ChangesetGitInit => "changeset_git_init",
