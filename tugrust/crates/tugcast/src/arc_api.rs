@@ -320,7 +320,8 @@ pub(crate) fn arc_run(
         Err(outcome) => return *outcome,
     };
     if tugarc_core::arc::read_arc(&Paths::from_env(), project_dir, arc).is_none() {
-        if let Err(e) = tugarc_core::ops::open_arc(&Paths::from_env(), project_dir, arc) {
+        let by = tugarc_core::log::acting(Some(tug_session_id.as_str()));
+        if let Err(e) = tugarc_core::ops::open_arc_by(&Paths::from_env(), project_dir, arc, &by) {
             return ArcApiOutcome::Error(e.to_string());
         }
     }

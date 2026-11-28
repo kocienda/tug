@@ -2539,8 +2539,9 @@ impl AgentSupervisor {
 
         let dir_owned = dir.to_path_buf();
         let arc = request.arc.clone();
+        let by = tugarc_core::log::acting(request.session_id.as_deref());
         let result = tokio::task::spawn_blocking(move || {
-            tugarc_core::discard_in(&Paths::from_env(), &dir_owned, &arc, Some("card"))
+            tugarc_core::ops::discard_in_by(&Paths::from_env(), &dir_owned, &arc, Some("card"), &by)
         })
         .await;
 

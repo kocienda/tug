@@ -24,13 +24,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::Value;
-use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 use tugarc_core::cycle::{CycleRecord, cycles, view_cycle};
 use tugarc_core::keeper::{
-    self, Change, Concern, Evidence, Subject, add_settled, concerns, hold_tend, read_settled,
-    tend_stale,
+    self, Change, Concern, Evidence, KEEP_EVIDENCE, Subject, add_settled, answered_keys, concerns,
+    hold_tend, mark_answered, read_settled, tend_stale, unanswered_keeps,
 };
 use tugarc_core::sketch::{find_sketch, latest_text, read_version, sketch_root, want_of};
 use tugarc_core::statement::{StatementRecord, statements};
@@ -190,7 +189,9 @@ pub struct Material<'a> {
     pub paths: &'a Paths,
     pub repo: &'a Path,
     pub subject: &'a Subject,
-    pub asked: Option<&'a Asked>,
+    /// Every request to keep this run answers, oldest first; empty when
+    /// nobody asked.
+    pub asked: &'a [Asked],
     /// The concerns to show: the unsettled ones, or all of them when asked.
     pub concerns: &'a [(Concern, bool)],
     pub private: &'a Private,
@@ -226,10 +227,15 @@ pub fn compose_input(m: &Material<'_>, shown: &mut Shown) -> String {
         }
     }
 
-    if let Some(asked) = m.asked {
+    if !m.asked.is_empty() {
         out.push_str("\nASKED:\n");
+    }
+    for (k, asked) in m.asked.iter().enumerate() {
+        // A note with no public session behind it is cited by its place in
+        // this list, so a pin it asks for has evidence the model was shown.
+        let place = u32::try_from(k + 1).unwrap_or(u32::MAX);
         let note = asked.note.as_deref().unwrap_or("(no note)");
-        let _ = write!(out, "{note}");
+        let _ = write!(out, "- {note}");
         if let Some(session) = asked.session.as_deref().filter(|s| public(s)) {
             let _ = write!(out, " (session {session}");
             if let Some(turn) = asked.turn {
@@ -237,6 +243,9 @@ pub fn compose_input(m: &Material<'_>, shown: &mut Shown) -> String {
             }
             out.push(')');
             shown.name(m.canon, session, asked.turn);
+        } else {
+            let _ = write!(out, " (cite as session {KEEP_EVIDENCE} turn {place})");
+            shown.name(m.canon, KEEP_EVIDENCE, Some(place));
         }
         out.push('\n');
     }
@@ -541,8 +550,17 @@ fn drop_reason(change: &Change, shown: &Shown, canon: &Canon, private: &Private)
     if evidence.is_empty() {
         return Some("it names no evidence".into());
     }
+    // A request to keep cited by its place in the ASKED list is Rust's own
+    // citation, not a session, so only a pin or an unpin may rest on it.
+    let cites_keep = |e: &Evidence| e.session == KEEP_EVIDENCE;
+    if evidence.iter().any(cites_keep)
+        && !matches!(change, Change::Pin { .. } | Change::Unpin { .. })
+    {
+        return Some(format!("only a pin may cite {KEEP_EVIDENCE}"));
+    }
     if let Some(e) = evidence
         .iter()
+        .filter(|e| !cites_keep(e))
         .find(|e| private(&e.session) || private(&canon(&e.session)))
     {
         return Some(format!("it names private session {}", e.session));
@@ -568,9 +586,13 @@ fn drop_reason(change: &Change, shown: &Shown, canon: &Canon, private: &Private)
     None
 }
 
-/// What the gates found: the concerns with whether each was settled, or the
-/// gate that ended the run.
-type Gates = Result<Vec<(Concern, bool)>, Tended>;
+/// How long a run waits for another instance's run of the same subject.
+const TEND_LOCK_DEADLINE: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// What the gates found: the concerns with whether each was settled, the
+/// requests to keep the run answers and the work-line id of the latest of
+/// them; or the gate that ended the run.
+type Gates = Result<(Vec<(Concern, bool)>, Vec<Asked>, Option<String>), Tended>;
 
 impl KeeperPipeline {
     /// Hand one line to the rounds sink, when there is one.
@@ -617,18 +639,80 @@ impl KeeperPipeline {
     /// Tend `subject` of the project at `root` once. `asked` is a request to
     /// keep, which spends a turn even when every concern is settled.
     pub async fn tend(&self, root: &Path, subject: &Subject, asked: Option<&Asked>) -> Tended {
+        let mut rejected = Vec::new();
+        let tended = self.tend_once(root, subject, asked, &mut rejected).await;
+        self.keep_run(root, subject, &tended, rejected).await;
+        tended
+    }
+
+    /// Keep the outcome of a run that was attempted on its cycle: one that
+    /// ran, one that failed, or one the switch turned off. A gate that needed
+    /// no run, and a subject that is not a cycle, keep nothing.
+    async fn keep_run(
+        &self,
+        root: &Path,
+        subject: &Subject,
+        tended: &Tended,
+        rejected: Vec<keeper::RejectedChange>,
+    ) {
+        let Subject::Cycle(id) = subject else {
+            return;
+        };
+        let (outcome, error, returned, applied) = match tended {
+            Tended::Ran {
+                returned, applied, ..
+            } => ("ran", None, *returned, *applied),
+            Tended::Failed(e) => ("failed", Some(e.clone()), 0, 0),
+            Tended::Off => ("off", None, 0, 0),
+            Tended::Absent | Tended::Closed | Tended::Settled => return,
+        };
+        let run = keeper::KeeperRun {
+            extra: Default::default(),
+            at: tugtool_core::session::now_iso8601(),
+            outcome: outcome.to_string(),
+            error,
+            returned,
+            applied,
+            rejected,
+        };
+        let (paths, repo, id) = (Arc::clone(&self.paths), root.to_path_buf(), id.clone());
+        match tokio::task::spawn_blocking(move || keeper::record_run(&paths, &repo, &id, run)).await
+        {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => warn!(error = %e, "cycle keeper: could not keep the run's outcome"),
+            Err(e) => warn!(error = %e, "cycle keeper: the run-outcome task failed"),
+        }
+    }
+
+    async fn tend_once(
+        &self,
+        root: &Path,
+        subject: &Subject,
+        asked: Option<&Asked>,
+        rejected: &mut Vec<keeper::RejectedChange>,
+    ) -> Tended {
         let stem = subject.file_stem();
         let (paths, repo, held_subject) =
             (Arc::clone(&self.paths), root.to_path_buf(), subject.clone());
-        // Held until this function returns, across every await below.
-        let _tend = match tokio::task::spawn_blocking(move || {
-            hold_tend(&paths, &repo, &held_subject)
-        })
+        // Held until this function returns, across every await below. A run
+        // in another instance that holds it past the deadline fails this
+        // one, and the request it carried stays open in the work log; the
+        // waiting thread takes the lock when it frees and lets it go at once.
+        let _tend = match tokio::time::timeout(
+            TEND_LOCK_DEADLINE,
+            tokio::task::spawn_blocking(move || hold_tend(&paths, &repo, &held_subject)),
+        )
         .await
         {
-            Ok(Ok(held)) => held,
-            Ok(Err(e)) => return Tended::Failed(format!("could not hold {stem}: {e}")),
-            Err(e) => return Tended::Failed(format!("the tend lock task failed: {e}")),
+            Ok(Ok(Ok(held))) => held,
+            Ok(Ok(Err(e))) => return Tended::Failed(format!("could not hold {stem}: {e}")),
+            Ok(Err(e)) => return Tended::Failed(format!("the tend lock task failed: {e}")),
+            Err(_) => {
+                return Tended::Failed(format!(
+                    "{stem} was held by another run for more than {}s",
+                    TEND_LOCK_DEADLINE.as_secs()
+                ));
+            }
         };
         let canon = self.canon();
         let private = self.private();
@@ -640,7 +724,7 @@ impl KeeperPipeline {
                 subject.clone(),
                 Arc::clone(&canon),
             );
-            let asked = asked.is_some();
+            let wake = asked.cloned();
             let enabled = Arc::clone(&self.enabled);
             tokio::task::spawn_blocking(move || -> Gates {
                 if let Subject::Cycle(id) = &subject {
@@ -657,6 +741,23 @@ impl KeeperPipeline {
                 }
                 let found = concerns(&paths, &repo, &subject, &*canon);
                 let settled = read_settled(&paths, &repo, &subject);
+                // Every request no completed run answered, read from the work
+                // log; a wake's own request stands in only where the log holds
+                // none, as a replay's does.
+                let keeps = unanswered_keeps(&paths, &repo, &subject);
+                let last = keeps.last().map(|k| k.id.clone());
+                let asked: Vec<Asked> = if keeps.is_empty() {
+                    wake.into_iter().collect()
+                } else {
+                    keeps
+                        .into_iter()
+                        .map(|k| Asked {
+                            note: k.note,
+                            session: k.session,
+                            turn: k.turn,
+                        })
+                        .collect()
+                };
                 let with: Vec<(Concern, bool)> = found
                     .into_iter()
                     .map(|c| {
@@ -664,18 +765,18 @@ impl KeeperPipeline {
                         (c, was)
                     })
                     .collect();
-                if !asked && with.iter().all(|(_, was)| *was) {
+                if asked.is_empty() && with.iter().all(|(_, was)| *was) {
                     return Err(Tended::Settled);
                 }
                 if !enabled() {
                     return Err(Tended::Off);
                 }
-                Ok(with)
+                Ok((with, asked, last))
             })
             .await
         };
-        let all = match gates {
-            Ok(Ok(all)) => all,
+        let (all, asked, last_keep) = match gates {
+            Ok(Ok(open)) => open,
             Ok(Err(gate)) => return gate,
             Err(e) => return Tended::Failed(format!("the gates task failed: {e}")),
         };
@@ -683,15 +784,14 @@ impl KeeperPipeline {
         // settled marked as such.
         let shown_concerns: Vec<(Concern, bool)> = all
             .into_iter()
-            .filter(|(_, was)| asked.is_some() || !was)
+            .filter(|(_, was)| !asked.is_empty() || !was)
             .collect();
-        let keys: Vec<String> = shown_concerns.iter().map(|(c, _)| c.key.clone()).collect();
 
         let composed = {
             let (paths, repo, subject) =
                 (Arc::clone(&self.paths), root.to_path_buf(), subject.clone());
             let (canon, private) = (Arc::clone(&canon), Arc::clone(&private));
-            let asked = asked.cloned();
+            let asked = asked.clone();
             let concerns = shown_concerns.clone();
             tokio::task::spawn_blocking(move || {
                 let mut shown = Shown::default();
@@ -700,7 +800,7 @@ impl KeeperPipeline {
                         paths: &paths,
                         repo: &repo,
                         subject: &subject,
-                        asked: asked.as_ref(),
+                        asked: &asked,
                         concerns: &concerns,
                         private: &*private,
                         canon: &*canon,
@@ -729,6 +829,9 @@ impl KeeperPipeline {
         let mut results: Vec<(VerbRequest, Result<Value, String>)> = Vec::new();
         let mut changes = Vec::new();
         let mut unknown = 0;
+        // Whether the model gave an answer: a run that asked for more after
+        // its last round answered nothing, and settles nothing.
+        let mut answered = false;
         for round in 1..=MAX_RETRIEVAL_ROUNDS {
             requests.truncate(MAX_VERBS_PER_ROUND);
             for request in requests {
@@ -761,6 +864,7 @@ impl KeeperPipeline {
                 }) => {
                     changes = named;
                     unknown = dropped;
+                    answered = true;
                     break;
                 }
                 Some(Decision::More(more)) if round < MAX_RETRIEVAL_ROUNDS => requests = more,
@@ -782,12 +886,27 @@ impl KeeperPipeline {
         let returned = changes.len() + unknown;
         let mut survivors = Vec::new();
         let mut dropped = unknown;
+        for _ in 0..unknown {
+            rejected.push(keeper::RejectedChange::new(
+                "unknown",
+                "dropped",
+                "not a change the keeper makes",
+            ));
+        }
+        // Each change returned, with whether it was applied, for settling.
+        let mut answer: Vec<(Change, bool)> = Vec::new();
         for change in changes {
             match drop_reason(&change, &shown, &*canon, &*private) {
                 Some(reason) => {
                     warn!(subject = %stem, change = change.kind(), reason = %reason, "cycle keeper: change dropped");
                     self.round(&format!("dropped {}: {reason}", change.kind()));
+                    rejected.push(keeper::RejectedChange::new(
+                        change.kind(),
+                        "dropped",
+                        &reason,
+                    ));
                     dropped += 1;
+                    answer.push((change, false));
                 }
                 None => survivors.push(change),
             }
@@ -825,6 +944,7 @@ impl KeeperPipeline {
         let mut count = 0;
         let mut founded: Vec<String> = Vec::new();
         for a in &applied {
+            answer.push((a.change.clone(), a.outcome.is_ok()));
             match &a.outcome {
                 Ok(_) => {
                     count += 1;
@@ -833,6 +953,11 @@ impl KeeperPipeline {
                 Err(reason) => {
                     warn!(subject = %stem, change = a.change.kind(), reason = %reason, "cycle keeper: change refused");
                     self.round(&format!("refused {}: {reason}", a.change.kind()));
+                    rejected.push(keeper::RejectedChange::new(
+                        a.change.kind(),
+                        "refused",
+                        reason,
+                    ));
                     dropped += 1;
                 }
             }
@@ -842,6 +967,7 @@ impl KeeperPipeline {
             (Arc::clone(&self.paths), root.to_path_buf(), subject.clone());
         let settle_canon = Arc::clone(&canon);
         let restale = count > 0;
+        let shown_only: Vec<Concern> = shown_concerns.iter().map(|(c, _)| c.clone()).collect();
         let settled = tokio::task::spawn_blocking(move || {
             // A change that landed can change what the stale note says, an
             // adopt above all, and the next wake may be a long way off.
@@ -851,7 +977,18 @@ impl KeeperPipeline {
             {
                 warn!(cycle = %id, error = %e, "cycle keeper: the stale pass failed");
             }
-            add_settled(&paths, &repo, &subject_owned, &keys)?;
+            if !answered {
+                return Ok(());
+            }
+            add_settled(
+                &paths,
+                &repo,
+                &subject_owned,
+                &answered_keys(&shown_only, &answer),
+            )?;
+            if let Some(id) = &last_keep {
+                mark_answered(&paths, &repo, &subject_owned, id)?;
+            }
             for id in founded {
                 let cycle = Subject::Cycle(id);
                 let keys: Vec<String> = concerns(&paths, &repo, &cycle, &*settle_canon)
@@ -1001,9 +1138,54 @@ impl Pending {
     fn take(&mut self) -> Option<((PathBuf, Subject), Option<Asked>)> {
         (!self.order.is_empty()).then(|| self.order.remove(0))
     }
+}
 
-    fn is_empty(&self) -> bool {
-        self.order.is_empty()
+/// The keeper's queue: every subject waiting to be tended, each once, shared
+/// by the follower that adds to it and the worker that drains it.
+///
+/// It replaces a bounded channel of wakes, which dropped a wake when it was
+/// full; a wake's fact is already recorded by then, so nothing would ever
+/// send it again. Wakes are coalesced by subject here, on the sending side,
+/// so the queue holds at most one slot per distinct subject and nothing is
+/// ever turned away.
+#[derive(Default)]
+pub struct KeeperQueue {
+    pending: parking_lot::Mutex<Pending>,
+    closed: std::sync::atomic::AtomicBool,
+    ready: tokio::sync::Notify,
+}
+
+impl KeeperQueue {
+    /// Add the subjects `wake`'s line names. Reads the records, so it is
+    /// called off the async runtime, as the follower's sweep is.
+    pub fn wake(&self, paths: &Paths, wake: &KeeperWake) {
+        let subjects = subjects_for(paths, &wake.root, &wake.line);
+        if subjects.is_empty() {
+            return;
+        }
+        {
+            let mut pending = self.pending.lock();
+            for (subject, asked) in subjects {
+                pending.add((wake.root.clone(), subject), asked);
+            }
+        }
+        self.ready.notify_one();
+    }
+
+    /// No more wakes will come: the worker returns once the queue is empty.
+    /// The feed's worker ends on shutdown instead; a test ends it here.
+    #[cfg(test)]
+    pub fn close(&self) {
+        self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.ready.notify_one();
+    }
+
+    fn take(&self) -> Option<((PathBuf, Subject), Option<Asked>)> {
+        self.pending.lock().take()
+    }
+
+    fn is_closed(&self) -> bool {
+        self.closed.load(std::sync::atomic::Ordering::SeqCst)
     }
 }
 
@@ -1015,57 +1197,28 @@ pub struct KeeperContext {
     pub cancel: CancellationToken,
 }
 
-impl KeeperContext {
-    /// Map a wake to its subjects and add each to `pending`, dropping a wake
-    /// for a project this instance does not hold open.
-    async fn admit(&self, pending: &mut Pending, wake: KeeperWake) {
-        let roots = (self.open_roots)();
-        if !super::work_log::is_open(&self.pipeline.paths, &roots, &wake.root) {
-            debug!(root = %wake.root.display(), "cycle keeper: a wake for a project not open here");
-            return;
-        }
-        let paths = Arc::clone(&self.pipeline.paths);
-        let root = wake.root.clone();
-        let subjects = match tokio::task::spawn_blocking(move || {
-            subjects_for(&paths, &root, &wake.line)
-        })
-        .await
-        {
-            Ok(subjects) => subjects,
-            Err(e) => {
-                warn!(error = %e, "cycle keeper: the subjects task failed");
+/// The keeper's one worker: tend the oldest subject waiting, and repeat; with
+/// nothing waiting, wait for the next wake. A wake for a subject already
+/// waiting adds nothing, so a burst of wakes while one run is in flight is one
+/// run after it. A subject of a project this instance does not hold open is
+/// passed over. It never sleeps and holds no interval.
+pub async fn run_keeper(ctx: KeeperContext, queue: Arc<KeeperQueue>) {
+    loop {
+        let Some(((root, subject), asked)) = queue.take() else {
+            if queue.is_closed() {
                 return;
             }
-        };
-        for (subject, asked) in subjects {
-            pending.add((wake.root.clone(), subject), asked);
-        }
-    }
-}
-
-/// The keeper's one worker: take every wake that is ready, tend the oldest
-/// subject waiting, and repeat; with nothing waiting, wait for the next wake.
-/// A wake for a subject already waiting adds nothing, so a burst of wakes
-/// while one run is in flight is one run after it. It never sleeps and holds
-/// no interval.
-pub async fn run_keeper(ctx: KeeperContext, mut wakes: mpsc::Receiver<KeeperWake>) {
-    let mut pending = Pending::default();
-    loop {
-        if pending.is_empty() {
             tokio::select! {
                 _ = ctx.cancel.cancelled() => return,
-                wake = wakes.recv() => match wake {
-                    Some(wake) => ctx.admit(&mut pending, wake).await,
-                    None => return,
-                },
+                _ = queue.ready.notified() => {}
             }
-        }
-        while let Ok(wake) = wakes.try_recv() {
-            ctx.admit(&mut pending, wake).await;
-        }
-        let Some(((root, subject), asked)) = pending.take() else {
             continue;
         };
+        let roots = (ctx.open_roots)();
+        if !super::work_log::is_open(&ctx.pipeline.paths, &roots, &root) {
+            debug!(root = %root.display(), "cycle keeper: a wake for a project not open here");
+            continue;
+        }
         tokio::select! {
             _ = ctx.cancel.cancelled() => return,
             tended = ctx.pipeline.tend(&root, &subject, asked.as_ref()) => {

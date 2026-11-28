@@ -18,8 +18,10 @@
 //! open in two instances at once, each with its own ledger; recording the
 //! other instance's line here would turn its private session into a public
 //! fact in this one. The instance that owns the session records it. An arc
-//! line names no session, so the session bound to the arc here fills it, and
-//! an arc bound to none here records with no session, as an app-scoped fact.
+//! line names the session that opened, joined or discarded the arc when its
+//! writer knew one, and the session bound to the arc here otherwise; an arc
+//! line tied to no public session leaves no fact at all, since an app-scoped
+//! one would make a private session's arc public.
 //!
 //! Only registry-open projects are read, so an `apptest-` instance, which
 //! opens scratch projects, never ingests the user's real work. A watch that
@@ -35,7 +37,7 @@ use tracing::{debug, error, info, warn};
 use tugarc_core::work_log::{WorkKind, WorkLine, WorkObject};
 use tugcore::instance::Paths;
 
-use super::keeper::{KeeperWake, wakes_keeper};
+use super::keeper::{KeeperQueue, KeeperWake, wakes_keeper};
 use super::workspace_registry::WorkspaceRegistry;
 use crate::session_ledger::SessionLedger;
 
@@ -55,9 +57,9 @@ pub struct WorkLogContext {
     pub registry: Arc<WorkspaceRegistry>,
     pub sessions: Arc<SessionLedger>,
     pub cancel: CancellationToken,
-    /// Where each fresh line of a kind that wakes the keeper is sent. `None`
-    /// where the keeper does not run.
-    pub keeper: Option<tokio::sync::mpsc::Sender<KeeperWake>>,
+    /// The keeper's queue, where each fresh line of a kind that wakes it adds
+    /// its subjects. `None` where the keeper does not run.
+    pub keeper: Option<Arc<KeeperQueue>>,
 }
 
 /// Whether `project_dir` is one of the open `roots`, compared by the state
@@ -79,6 +81,9 @@ fn moves_a_log(path: &Path) -> bool {
 pub async fn run_work_log_follower(ctx: WorkLogContext) {
     let root = logs_root();
     let (wake_tx, mut wake_rx) = tokio::sync::mpsc::channel::<()>(1);
+    // A project opened after boot is read at once, not when its log next
+    // changes: the registry wakes the same sweep.
+    ctx.registry.set_work_log_open_signal(wake_tx.clone());
     // The callback runs on notify's own thread and must not block. `try_send`
     // on a depth-1 channel coalesces a burst into one pending wake.
     let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
@@ -135,30 +140,24 @@ async fn sweep_off_thread(
         .collect();
     let ledger = Arc::clone(&ctx.sessions);
     let fallback = cursors.clone();
+    let keeper = ctx.keeper.clone();
     let swept = tokio::task::spawn_blocking(move || {
         let mut cursors = cursors;
         let mut wakes = Vec::new();
-        sweep(
-            &ledger,
-            &Paths::from_env(),
-            &roots,
-            &mut cursors,
-            &mut wakes,
-        );
-        (cursors, wakes)
+        let paths = Paths::from_env();
+        sweep(&ledger, &paths, &roots, &mut cursors, &mut wakes);
+        // The subjects are read here, off the runtime, and added to the
+        // queue each once; the queue turns nothing away.
+        if let Some(keeper) = &keeper {
+            for wake in &wakes {
+                keeper.wake(&paths, wake);
+            }
+        }
+        cursors
     })
     .await;
     match swept {
-        Ok((cursors, wakes)) => {
-            if let Some(keeper) = &ctx.keeper {
-                for wake in wakes {
-                    if let Err(err) = keeper.try_send(wake) {
-                        warn!(error = %err, "the cycle keeper's wake queue is full; a wake is dropped");
-                    }
-                }
-            }
-            cursors
-        }
+        Ok(cursors) => cursors,
         Err(err) => {
             warn!(error = %err, "work-log sweep failed");
             fallback
@@ -214,24 +213,28 @@ fn sweep(
 
 /// The session a line's fact is recorded under: `Some(None)` for an
 /// app-scoped fact, `None` for a line to skip because its session belongs to
-/// another instance's ledger.
+/// another instance's ledger, or, for an arc line, because no public session
+/// here can be tied to it.
 fn session_for(
     ledger: &SessionLedger,
     root: &Path,
     line: &WorkLine,
     bound: &HashMap<String, String>,
 ) -> Option<Option<String>> {
+    let arc_line = is_arc_kind(line.kind) && matches!(line.object, WorkObject::Arc { .. });
     let session = match (&line.session, &line.object) {
         (Some(session), _) => Some(session.clone()),
-        (None, WorkObject::Arc { arc, .. }) if is_arc_kind(line.kind) => {
+        (None, WorkObject::Arc { arc, .. }) if arc_line => {
             let key = tugarc_core::ops::arc_owner_key(root, arc);
             bound.get(&key).cloned()
         }
         (None, _) => None,
     };
     match session {
+        None if arc_line => None,
         None => Some(None),
         Some(session) => match ledger.get(&session) {
+            Ok(Some(row)) if arc_line && row.private => None,
             Ok(Some(_)) => Some(Some(session)),
             _ => None,
         },
@@ -541,27 +544,48 @@ mod tests {
             0
         );
 
-        // An arc line names no session: an arc bound to none here records
-        // app-scoped.
-        tugarc_core::work_log::append(
-            &paths,
-            &root,
-            WorkKind::ArcOpened,
-            WorkObject::Arc {
-                arc: "alpha".into(),
-                created: None,
-            },
-            serde_json::json!({}),
-            &By::none(),
-        )
-        .unwrap();
+        // Reversed, 2026-11-28: an arc line tied to no session once recorded
+        // as an app-scoped fact. It leaves none now, since a private
+        // session's arc would otherwise read as public.
+        let arc_line = |arc: &str, session: Option<&str>| {
+            tugarc_core::work_log::append(
+                &paths,
+                &root,
+                WorkKind::ArcOpened,
+                WorkObject::Arc {
+                    arc: arc.into(),
+                    created: None,
+                },
+                serde_json::json!({}),
+                &tugarc_core::log::acting(session),
+            )
+            .unwrap();
+        };
+        arc_line("alpha", None);
+        assert_eq!(
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
+            0,
+            "an arc line tied to no session leaves no fact"
+        );
+        ledger
+            .record_spawn("sess-p", "ws", "/proj", "card-p", 1_000, "line-p", None)
+            .unwrap();
+        ledger.set_session_private("sess-p", true).unwrap();
+        arc_line("beta", Some("sess-p"));
+        assert_eq!(
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
+            0,
+            "a private session's arc leaves no fact"
+        );
+        arc_line("gamma", Some("sess-a"));
         assert_eq!(
             sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
             1
         );
         let facts = work_facts(&ledger);
-        let opened = facts.iter().find(|f| f.kind == "arc.opened").unwrap();
-        assert_eq!(opened.session_id, None);
+        let opened: Vec<_> = facts.iter().filter(|f| f.kind == "arc.opened").collect();
+        assert_eq!(opened.len(), 1);
+        assert_eq!(opened[0].session_id.as_deref(), Some("sess-a"));
     }
 
     #[test]

@@ -804,5 +804,77 @@ fn render(view: &CycleView) -> String {
         let date = act.at.get(..10).unwrap_or(&act.at);
         out.push_str(&format!("  {date}  {}\n", act.what));
     }
+    if let Some(run) = &view.last_run {
+        let at = run.at.get(..16).unwrap_or(&run.at).replace('T', " ");
+        let said = match run.outcome.as_str() {
+            "ran" => format!("ran, {} of {} changes applied", run.applied, run.returned),
+            "failed" => format!(
+                "failed: {}",
+                run.error.as_deref().unwrap_or("no reason was given")
+            ),
+            "off" => "did not run: the keeper is off".to_string(),
+            other => other.to_string(),
+        };
+        out.push_str(&format!("  last keeper run {at}: {said}\n"));
+        for r in &run.rejected {
+            out.push_str(&format!("    {} {}: {}\n", r.how, r.change, r.reason));
+        }
+    }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn show_prints_the_last_keeper_run_and_every_change_it_turned_away() {
+        let record: tugarc_core::cycle::CycleRecord = serde_json::from_value(serde_json::json!({
+            "id": "3f9a1c2e",
+            "name": "Run",
+            "created": "2026-11-28T00:00:00Z",
+            "updated": "2026-11-28T00:00:00Z",
+            "project_dir": "/p",
+            "last_run": {
+                "at": "2026-11-28T10:15:30Z",
+                "outcome": "ran",
+                "returned": 3,
+                "applied": 1,
+                "rejected": [
+                    {"change": "pin", "how": "dropped", "reason": "cites a turn it was not shown"},
+                    {"change": "adopt", "how": "refused", "reason": "entry 2 was stated by a list"}
+                ]
+            }
+        }))
+        .unwrap();
+        let text = render(&tugarc_core::cycle::view_cycle_in("", &record));
+        assert!(
+            text.contains("  last keeper run 2026-11-28 10:15: ran, 1 of 3 changes applied\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("    dropped pin: cites a turn it was not shown\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("    refused adopt: entry 2 was stated by a list\n"),
+            "{text}"
+        );
+
+        let mut failed = record.clone();
+        failed.last_run = Some(tugarc_core::keeper::KeeperRun {
+            extra: Default::default(),
+            at: "2026-11-28T11:00:00Z".into(),
+            outcome: "failed".into(),
+            error: Some("the model could not be asked".into()),
+            returned: 0,
+            applied: 0,
+            rejected: Vec::new(),
+        });
+        let text = render(&tugarc_core::cycle::view_cycle_in("", &failed));
+        assert!(
+            text.contains("failed: the model could not be asked"),
+            "{text}"
+        );
+    }
 }

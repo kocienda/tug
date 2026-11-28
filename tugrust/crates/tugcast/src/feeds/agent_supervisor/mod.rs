@@ -551,8 +551,10 @@ pub struct AgentSupervisor {
     /// The turn end once more, for the arc statement follower: an answer
     /// that ended may have stated a run of arcs. Sent only where a turn
     /// ends, and never for a cancelled turn or one that ended on an API
-    /// error, which state nothing.
-    pub statement_tick_tx: Option<mpsc::Sender<String>>,
+    /// error, which state nothing. Each tick names the turn that ended, by
+    /// when it ended, and the channel is unbounded: every tick is a turn of
+    /// its own, so none may be coalesced or dropped.
+    pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
     /// The wheel itself, for the stoppers that live here rather than in the
     /// arc engine ([P03]).
     ///
@@ -582,7 +584,7 @@ pub struct SupervisorDeps {
     pub arc_tick_tx: Option<mpsc::Sender<String>>,
     pub wheel_tick_tx: Option<mpsc::Sender<String>>,
     pub semantic_tick_tx: Option<mpsc::Sender<String>>,
-    pub statement_tick_tx: Option<mpsc::Sender<String>>,
+    pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
     pub wheel: Option<Arc<crate::wheel::WheelState>>,
     /// The process's page registry. A fresh, empty one by default.
     pub(crate) pages: Arc<crate::pages::PageRegistry>,
@@ -4940,7 +4942,10 @@ impl AgentSupervisor {
                                 if turn_may_state
                                     && let Some(tx) = self.statement_tick_tx.as_ref()
                                 {
-                                    let _ = tx.try_send(id.to_string());
+                                    let _ = tx.send(crate::feeds::work_statement::TurnEnded {
+                                        session: id.to_string(),
+                                        ended_at_ms: tugcore::session_index::now_ms(),
+                                    });
                                 }
                             }
                         }
@@ -9206,11 +9211,11 @@ mod tests {
         Arc<AgentSupervisor>,
         Arc<Mutex<LedgerEntry>>,
         mpsc::Sender<Frame>,
-        mpsc::Receiver<String>,
+        mpsc::UnboundedReceiver<crate::feeds::work_statement::TurnEnded>,
         CancellationToken,
         tokio::task::JoinHandle<()>,
     ) {
-        let (statement_tick_tx, statement_tick_rx) = mpsc::channel(8);
+        let (statement_tick_tx, statement_tick_rx) = mpsc::unbounded_channel();
         let ((sup, _state_rx, _meta_rx, _control_rx), register_rx) =
             make_supervisor_with_spawner_config(
                 stall_spawner_factory(),
@@ -9237,11 +9242,15 @@ mod tests {
             .unwrap();
     }
 
-    async fn next_tick(rx: &mut mpsc::Receiver<String>) -> String {
-        tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
+    async fn next_tick(
+        rx: &mut mpsc::UnboundedReceiver<crate::feeds::work_statement::TurnEnded>,
+    ) -> String {
+        let tick = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
             .await
             .expect("a statement tick")
-            .expect("the channel is open")
+            .expect("the channel is open");
+        assert!(tick.ended_at_ms > 0, "a tick names when its turn ended");
+        tick.session
     }
 
     /// A turn that ends asks the statement follower to read its answer, once.

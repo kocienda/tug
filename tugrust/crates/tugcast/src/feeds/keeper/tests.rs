@@ -159,8 +159,17 @@ fn record(f: &Fixture, id: &str) -> CycleRecord {
         .unwrap()
 }
 
+/// The cycle's record as stored, less the keeper's note of its own last run:
+/// what a change would have to touch. The run is kept on the record on
+/// purpose, so a run that changed nothing still writes that note, and the
+/// guarantee that a dropped change writes nothing is held on the rest.
 fn bytes(f: &Fixture) -> Vec<u8> {
-    fs::read(record(f, &f.cycle).dir.join(CYCLE_JSON)).unwrap()
+    let text = fs::read(record(f, &f.cycle).dir.join(CYCLE_JSON)).unwrap();
+    let mut value: serde_json::Value = serde_json::from_slice(&text).unwrap();
+    if let Some(object) = value.as_object_mut() {
+        object.remove("last_run");
+    }
+    serde_json::to_vec(&value).unwrap()
 }
 
 /// Rewrite a cycle's record on disk.
@@ -503,6 +512,7 @@ async fn a_private_session_is_never_shown_and_its_evidence_is_dropped() {
     f.ledger.set_session_private(S2, true).unwrap();
     rewrite(&f, &f.cycle, |r| {
         r.entries[0].stated_by = Some(StatedBy {
+            extra: Default::default(),
             session: S2.into(),
             turn: Some(4),
             added: false,
@@ -573,6 +583,139 @@ async fn no_changes_settles_and_only_a_request_runs_again() {
     assert!(
         turns[2].contains("(looked at before)"),
         "asked, the settled are shown"
+    );
+}
+
+#[tokio::test]
+async fn a_dropped_change_leaves_its_concern_open() {
+    let f = fixture();
+    // A ground-sketch resting on a turn the run never showed is dropped.
+    let fake = FakeSpawner::new(vec![no_verbs(), ground(S1, 2), no_verbs(), no_changes()]);
+    let p = pipeline(&f, &fake, true);
+    assert_eq!(
+        p.tend(&f.repo, &subject(&f), None).await,
+        Tended::Ran {
+            returned: 1,
+            applied: 0,
+            dropped: 1
+        }
+    );
+    assert!(
+        read_settled(&f.paths, &f.repo, &subject(&f)).is_empty(),
+        "a refusal is not an answer"
+    );
+    // The run and the change it dropped are on the cycle's record.
+    let run = record(&f, &f.cycle).last_run.expect("the run is kept");
+    assert_eq!(
+        (run.outcome.as_str(), run.returned, run.applied),
+        ("ran", 1, 0)
+    );
+    assert_eq!(run.rejected.len(), 1, "{run:?}");
+    assert_eq!(
+        (
+            run.rejected[0].change.as_str(),
+            run.rejected[0].how.as_str()
+        ),
+        ("ground-sketch", "dropped")
+    );
+    assert!(!run.rejected[0].reason.is_empty());
+    assert!(
+        matches!(
+            p.tend(&f.repo, &subject(&f), None).await,
+            Tended::Ran { .. }
+        ),
+        "the next wake asks again"
+    );
+    assert_eq!(
+        read_settled(&f.paths, &f.repo, &subject(&f)),
+        concern_keys(&f),
+        "no change for it is an answer"
+    );
+    let run = record(&f, &f.cycle).last_run.expect("the run is kept");
+    assert!(run.rejected.is_empty(), "only the most recent run is kept");
+}
+
+#[tokio::test]
+async fn a_failed_run_is_kept_on_the_cycle_and_a_gate_keeps_nothing() {
+    let f = fixture();
+    let p = pipeline(&f, &FakeSpawner::failing(), true);
+    let updated = record(&f, &f.cycle).updated;
+    assert!(matches!(
+        p.tend(&f.repo, &subject(&f), None).await,
+        Tended::Failed(_)
+    ));
+    let run = record(&f, &f.cycle).last_run.expect("a failed run is kept");
+    assert_eq!(run.outcome, "failed");
+    assert!(run.error.as_deref().is_some_and(|e| !e.is_empty()));
+    assert_eq!(
+        record(&f, &f.cycle).updated,
+        updated,
+        "keeping a run is not a change to the cycle's work"
+    );
+
+    // A cycle every concern of which is settled needs no run, and its record
+    // keeps the one before.
+    add_settled(&f.paths, &f.repo, &subject(&f), &concern_keys(&f)).unwrap();
+    assert_eq!(p.tend(&f.repo, &subject(&f), None).await, Tended::Settled);
+    assert_eq!(record(&f, &f.cycle).last_run, Some(run));
+}
+
+#[tokio::test]
+async fn a_terminal_note_survives_a_failed_run_and_can_become_a_pin() {
+    let f = fixture();
+    tugarc_core::work_log::append(
+        &f.paths,
+        &f.repo,
+        WorkKind::CycleKeep,
+        WorkObject::Cycle {
+            cycle: f.cycle.clone(),
+            n: 0,
+        },
+        json!({ "note": "do not ground sketch A" }),
+        &By::none(),
+    )
+    .unwrap();
+    let failing = FakeSpawner::new(vec![Err("boom".into())]);
+    let p = pipeline(&f, &failing, true);
+    assert!(matches!(
+        p.tend(&f.repo, &subject(&f), None).await,
+        Tended::Failed(_)
+    ));
+    assert_eq!(
+        tugarc_core::keeper::unanswered_keeps(&f.paths, &f.repo, &subject(&f)).len(),
+        1,
+        "a failed run answers nothing"
+    );
+
+    let pin = ok(json!({"changes": [{
+        "change": "pin",
+        "pinned": "ground-sketch",
+        "key": "A",
+        "evidence": [{"session": KEEP_EVIDENCE, "turn": 1}],
+    }]}));
+    let fake = FakeSpawner::new(vec![no_verbs(), pin]);
+    let p = pipeline(&f, &fake, true);
+    assert_eq!(
+        p.tend(&f.repo, &subject(&f), None).await,
+        Tended::Ran {
+            returned: 1,
+            applied: 1,
+            dropped: 0
+        }
+    );
+    let input = &fake.turns_seen()[0];
+    assert!(
+        input.contains("- do not ground sketch A (cite as session cycle-keep turn 1)"),
+        "{input}"
+    );
+    assert!(tugarc_core::keeper::pinned(
+        &record(&f, &f.cycle),
+        "ground-sketch",
+        "A"
+    ));
+    assert!(
+        tugarc_core::keeper::unanswered_keeps(&f.paths, &f.repo, &subject(&f)).is_empty(),
+        "a completed run answers it"
     );
 }
 
@@ -691,14 +834,17 @@ fn the_session_that_wrote_a_brief_is_shown() {
             paths: &f.paths,
             repo: &f.repo,
             subject: &subject(&f),
-            asked: None,
+            asked: &[],
             concerns: &[],
             private: &|_| false,
             canon: &identity,
         },
         &mut shown,
     );
-    assert!(input.contains(&format!("written by session {S1}")), "{input}");
+    assert!(
+        input.contains(&format!("written by session {S1}")),
+        "{input}"
+    );
     let ev = Evidence {
         session: S1.into(),
         turn: None,
@@ -823,18 +969,32 @@ async fn wakes_that_arrive_during_a_run_are_one_run_after_it() {
         "KEEPING:",
         std::time::Duration::from_millis(300),
     );
-    let (tx, rx) = mpsc::channel(64);
-    tx.send(keep_wake(&f)).await.unwrap();
-    let worker = tokio::spawn(run_keeper(keeper(&f, &fake, true), rx));
+    let queue = Arc::new(KeeperQueue::default());
+    queue.wake(&f.paths, &keep_wake(&f));
+    let worker = tokio::spawn(run_keeper(keeper(&f, &fake, true), Arc::clone(&queue)));
     // The first run is in flight once its worker is spawned.
     while fake.spawn_count() == 0 {
         tokio::task::yield_now().await;
     }
-    tx.send(keep_wake(&f)).await.unwrap();
-    tx.send(keep_wake(&f)).await.unwrap();
-    drop(tx);
+    queue.wake(&f.paths, &keep_wake(&f));
+    queue.wake(&f.paths, &keep_wake(&f));
+    queue.close();
     worker.await.unwrap();
     assert_eq!(fake.turns_seen().len(), 4, "two runs of two turns each");
+}
+
+/// A queue holds one slot per subject however many wakes name it, so a
+/// burst never fills it and no wake is turned away.
+#[test]
+fn wakes_coalesce_by_subject_on_the_sending_side() {
+    let f = fixture();
+    let queue = KeeperQueue::default();
+    for _ in 0..200 {
+        queue.wake(&f.paths, &keep_wake(&f));
+    }
+    let (key, _) = queue.take().expect("one subject waits");
+    assert_eq!(key, (f.repo.clone(), subject(&f)));
+    assert!(queue.take().is_none(), "and only one");
 }
 
 #[tokio::test]
@@ -842,10 +1002,10 @@ async fn a_request_to_keep_runs_a_turn_on_a_settled_cycle() {
     let f = fixture();
     add_settled(&f.paths, &f.repo, &subject(&f), &concern_keys(&f)).unwrap();
     let fake = FakeSpawner::new(vec![no_verbs(), no_changes()]);
-    let (tx, rx) = mpsc::channel(64);
-    tx.send(keep_wake(&f)).await.unwrap();
-    drop(tx);
-    run_keeper(keeper(&f, &fake, true), rx).await;
+    let queue = Arc::new(KeeperQueue::default());
+    queue.wake(&f.paths, &keep_wake(&f));
+    queue.close();
+    run_keeper(keeper(&f, &fake, true), queue).await;
     assert_eq!(fake.turns_seen().len(), 2);
 }
 
@@ -853,9 +1013,9 @@ async fn a_request_to_keep_runs_a_turn_on_a_settled_cycle() {
 async fn a_wake_for_a_project_not_open_tends_nothing() {
     let f = fixture();
     let fake = FakeSpawner::failing();
-    let (tx, rx) = mpsc::channel(64);
-    tx.send(keep_wake(&f)).await.unwrap();
-    drop(tx);
-    run_keeper(keeper(&f, &fake, false), rx).await;
+    let queue = Arc::new(KeeperQueue::default());
+    queue.wake(&f.paths, &keep_wake(&f));
+    queue.close();
+    run_keeper(keeper(&f, &fake, false), queue).await;
     assert_eq!(fake.spawn_count(), 0);
 }

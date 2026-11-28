@@ -32,7 +32,9 @@ use crate::error::ArcError;
 use crate::log::{
     append_arc_log, arc_has_ended, generation_sketch_id, generation_started_at, validate_arc_name,
 };
-use crate::ops::{documents_dir, main_repo_root, record_body};
+use crate::ops::{documents_dir, record_body};
+use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
+use crate::record_version::{Extra, RECORD_VERSION, refuse_newer, unversioned};
 use crate::work_log::{self, By, Privacy, WorkKind, WorkObject};
 
 /// The record file beside the versions.
@@ -40,6 +42,9 @@ pub const SKETCH_JSON: &str = "sketch.json";
 
 /// The file a writer of one sketch's record locks.
 const SKETCH_LOCK: &str = "sketch.json.lock";
+
+/// The file in the store's root an arc sketch's id is minted under.
+const MINT_LOCK: &str = "mint.lock";
 
 /// The arc a sketch was recorded for: its name and its generation's start.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,6 +106,9 @@ const WORDS_LIMIT: usize = 500;
 /// A sketch's record: its `sketch.json`, and where it lies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SketchRecord {
+    /// The record's version ([`crate::record_version`]); 1 when absent.
+    #[serde(default = "unversioned")]
+    pub version: u32,
     pub id: String,
     pub created: String,
     /// The checkout the sketch belongs to. Stored because a state dir's name
@@ -120,6 +128,9 @@ pub struct SketchRecord {
     pub from_brief: Option<String>,
     #[serde(default, skip_serializing_if = "Written::is_at_the_time")]
     pub written: Written,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
     /// The record's directory. Read from where it was found, never stored.
     #[serde(skip)]
     pub dir: PathBuf,
@@ -198,10 +209,16 @@ pub(crate) fn record_arc_sketch_in(
     })?;
     crate::log::refuse_unredirected_temp_repo(paths, repo);
 
+    // Two sessions recording the same arc's sketch at once would each find
+    // no id and each mint one, so the id is decided, minted and written under
+    // the store's minting lock, held until the record is on disk.
+    let root = sketch_root(paths, repo);
+    fs::create_dir_all(&root)
+        .map_err(|e| ArcError::io("could not create the sketches", &root, e))?;
+    let _minting = crate::record_lock::hold(&root, MINT_LOCK, crate::record_lock::LockMode::Wait)?;
     let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
     let log = fs::read_to_string(&log_path).unwrap_or_default();
     let start = generation_started_at(&log, arc);
-    let root = sketch_root(paths, repo);
     let link = SketchArc {
         name: arc.to_string(),
         created: start.clone(),
@@ -222,6 +239,8 @@ pub(crate) fn record_arc_sketch_in(
     let mut record = match read_record(&dir) {
         Some(record) => record,
         None => SketchRecord {
+            version: RECORD_VERSION,
+            extra: Extra::new(),
             id: id.clone(),
             created: now_iso8601(),
             project_dir: project_dir_of(repo),
@@ -311,6 +330,8 @@ pub(crate) fn record_free_sketch_in(
         None => {
             let id = mint_id(paths);
             let record = SketchRecord {
+                version: RECORD_VERSION,
+                extra: Extra::new(),
                 dir: root.join(&id),
                 id,
                 created: now_iso8601(),
@@ -386,6 +407,9 @@ fn append_version(
     if let Some(current) = read_record(&dir) {
         *record = current;
     }
+    // Refused before the version's text is written, so a binary too old to
+    // save the record leaves no orphaned version behind.
+    refuse_newer("sketch", &record.id, record.version)?;
     let latest = record.latest();
     if latest > 0 && read_version(record, Some(latest)).is_ok_and(|t| t == text) {
         return Ok((latest, false));
@@ -482,6 +506,8 @@ pub fn record_grounded(
         None => {
             let id = mint_id(paths);
             let record = SketchRecord {
+                version: RECORD_VERSION,
+                extra: Extra::new(),
                 dir: root.join(&id),
                 id,
                 created: now_iso8601(),
@@ -719,17 +745,30 @@ pub fn turn_words(
 }
 
 /// The sources a parsed `Source:` line yields for a writer `by`: none for a
-/// private session; each named turn otherwise, with its words only when the
-/// turn is in the writer's own session and that session is public, since a
-/// writer can know only its own session's privacy.
+/// writer not known to be public, private or unanswered alike; each named
+/// turn otherwise, with its words only when the turn is in the writer's own
+/// session, since a writer can know only its own session's privacy.
 fn sources_of(parsed: &ParsedSource, by: &By, words: &Words) -> Vec<SketchSource> {
-    if by.privacy == Privacy::Private {
+    if by.privacy != Privacy::Public {
         return Vec::new();
     }
+    turns_named(parsed, &|session, turn| {
+        if by.is_own(session) {
+            words(session, turn)
+        } else {
+            None
+        }
+    })
+}
+
+/// Each turn a parsed `Source:` line names, with the words `words` gives.
+fn turns_named(
+    parsed: &ParsedSource,
+    words: &dyn Fn(&str, u32) -> Option<String>,
+) -> Vec<SketchSource> {
     let Some(session) = &parsed.session else {
         return Vec::new();
     };
-    let own = by.privacy == Privacy::Public && by.is_own(session);
     let read_at = now_iso8601();
     parsed
         .turns
@@ -737,7 +776,7 @@ fn sources_of(parsed: &ParsedSource, by: &By, words: &Words) -> Vec<SketchSource
         .map(|&turn| SketchSource {
             session: session.clone(),
             turn,
-            words: if own { words(session, turn) } else { None },
+            words: words(session, turn),
             read_at: read_at.clone(),
         })
         .collect()
@@ -813,23 +852,7 @@ pub fn brief_sourced(record: &SketchRecord) -> bool {
 /// Every record of `id` under the data root, each with the project state dir
 /// it was found in. More than one is an ambiguity the caller reports.
 pub fn find_sketch(paths: &Paths, id: &str) -> Vec<(PathBuf, SketchRecord)> {
-    if !valid_id(id) {
-        return Vec::new();
-    }
-    let projects = paths.base_data_dir.join("projects");
-    let Ok(read) = fs::read_dir(&projects) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(PathBuf, SketchRecord)> = read
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter_map(|state| {
-            let record = read_record(&state.join("sketches").join(id))?;
-            Some((state, record))
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    record_store::find_in_projects(paths, "sketches", id, read_record)
 }
 
 /// One version's text, verbatim; `None` reads the latest.
@@ -873,33 +896,9 @@ pub fn want_of(text: &str) -> Option<String> {
     (!first.is_empty()).then(|| first.to_string())
 }
 
-/// An id is eight lowercase hex characters, which also keeps it from naming
-/// anything but a directory under `sketches/`.
-pub(crate) fn valid_id(id: &str) -> bool {
-    id.len() == 8 && id.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
-}
-
 /// A fresh id no checkout's store under the data root already holds.
 fn mint_id(paths: &Paths) -> String {
-    loop {
-        let id = format!("{:08x}", rand::random::<u32>());
-        if find_sketch(paths, &id).is_empty() {
-            return id;
-        }
-    }
-}
-
-fn project_dir_of(repo: &Path) -> String {
-    // [L29]: a persisted and compared path goes through the gateway, never a
-    // bare `canonicalize`, whose firmlink-expanded `/System/Volumes/Data/…`
-    // form matches no workspace key the deck holds.
-    canonical_dir(&main_repo_root(repo))
-}
-
-fn canonical_dir(dir: &Path) -> String {
-    tugcore::pathform::resolve_to_claude_form(dir)
-        .to_string_lossy()
-        .into_owned()
+    record_store::mint_id(|id| !find_sketch(paths, id).is_empty())
 }
 
 fn read_record(dir: &Path) -> Option<SketchRecord> {
@@ -911,38 +910,20 @@ fn read_record(dir: &Path) -> Option<SketchRecord> {
     record.project_dir = canonical_dir(Path::new(&record.project_dir));
     // A record written before sources were kept has them derived from its
     // newest text, in memory only: no words, no git, no brief resolved. The
-    // next version persists what that write reads.
+    // next version persists what that write reads. No writer is involved, so
+    // this names only what the stored text already names.
     if record.sources.is_none() {
         let parsed = read_version(&record, None)
             .map(|t| parse_source_line(&t))
             .unwrap_or_default();
         let no_words: &Words = &|_, _| None;
-        record.sources = Some(sources_of(&parsed, &By::none(), no_words));
+        record.sources = Some(turns_named(&parsed, no_words));
     }
     Some(record)
 }
 
 fn records_in(root: &Path) -> Vec<SketchRecord> {
-    let Ok(read) = fs::read_dir(root) else {
-        return Vec::new();
-    };
-    read.filter_map(|e| e.ok())
-        .filter(|e| valid_id(&e.file_name().to_string_lossy()))
-        .filter_map(|e| read_record(&e.path()))
-        .collect()
-}
-
-/// Write through a dot-named sibling and rename it into place, so a reader
-/// never sees half a file. `what` names the thing written, for the error.
-pub(crate) fn write_atomically(path: &Path, bytes: &[u8], what: &str) -> Result<(), ArcError> {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.tmp-{}", std::process::id()));
-    let lead = format!("could not write the {what}");
-    fs::write(&tmp, bytes).map_err(|e| ArcError::io(&lead, &tmp, e))?;
-    fs::rename(&tmp, path).map_err(|e| ArcError::io(&lead, path, e))
+    record_store::records_in(root, read_record)
 }
 
 #[cfg(test)]
@@ -987,6 +968,34 @@ mod tests {
     const V1: &str = "# Sketch\n\nWant the archive.\n\nSource: session abc, turns 1–3\n";
     const V2: &str =
         "# Sketch\n\nWant the archive, and the atoms.\n\nSource: session abc, turns 1–5\n";
+
+    #[test]
+    fn two_sessions_recording_one_arcs_sketch_at_once_mint_one_id() {
+        let (_t, repo, paths) = scratch();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  race  arc-start  brief.md",
+        );
+        write_sketch(&repo, "race", V1);
+        let start = std::sync::Barrier::new(2);
+        let ids: Vec<String> = std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..2)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        record_arc_sketch(&paths, &repo, "race", &By::none(), Written::AtTheTime)
+                            .unwrap()
+                            .id
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        assert_eq!(ids[0], ids[1], "one id for the arc's sketch");
+        assert_eq!(sketch_lines(&paths, &repo), 1, "one arc-sketch line");
+        assert_eq!(records_in(&sketch_root(&paths, &repo)).len(), 1);
+    }
 
     #[test]
     fn record_arc_sketch_mints_once_then_appends_only_changed_text() {
@@ -1310,10 +1319,11 @@ mod tests {
             "the line names the session"
         );
 
+        // Reversed, 2026-11-28: a writer whose privacy nobody answered for
+        // once kept its turns without their words. Unknown is now private,
+        // so it keeps nothing, as a private writer does.
         let unknown = record_by(&by(UUID, Privacy::Unknown));
-        let sources = unknown.sources.unwrap();
-        assert_eq!(sources.len(), 2);
-        assert!(sources.iter().all(|s| s.words.is_none()));
+        assert_eq!(unknown.sources, Some(Vec::new()));
 
         let other = record_by(&by("another-session", Privacy::Public));
         let sources = other.sources.unwrap();
@@ -1388,6 +1398,73 @@ mod tests {
         assert!(
             after.contains("\"sources\"") && after.contains("\"afterwards\""),
             "{after}"
+        );
+    }
+
+    #[test]
+    fn a_field_this_binary_does_not_know_survives_a_new_version() {
+        let (_t, repo, paths) = scratch();
+        let dir = old_record(
+            &paths,
+            &repo,
+            "2468abcd",
+            &sourced("Source: brief briefs/x.md"),
+        );
+        let json = fs::read_to_string(dir.join(SKETCH_JSON)).unwrap();
+        let json = json.replacen("{\n", "{\n  \"later\": {\"kept\": true},\n", 1);
+        fs::write(dir.join(SKETCH_JSON), json).unwrap();
+
+        let record = find_sketch(&paths, "2468abcd").remove(0).1;
+        assert_eq!(record.version, 1, "a record with no version is version 1");
+        let next = sourced("Source: brief briefs/y.md");
+        record_free_sketch(
+            &paths,
+            &repo,
+            &next,
+            Some("2468abcd"),
+            &By::none(),
+            Written::AtTheTime,
+        )
+        .unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(SKETCH_JSON)).unwrap()).unwrap();
+        assert_eq!(after["later"], serde_json::json!({"kept": true}));
+        assert_eq!(after["version"], 1);
+    }
+
+    #[test]
+    fn a_newer_record_is_read_and_never_saved() {
+        let (_t, repo, paths) = scratch();
+        let dir = old_record(
+            &paths,
+            &repo,
+            "1357abcd",
+            &sourced("Source: brief briefs/x.md"),
+        );
+        let json = fs::read_to_string(dir.join(SKETCH_JSON)).unwrap();
+        fs::write(
+            dir.join(SKETCH_JSON),
+            json.replacen("{\n", "{\n  \"version\": 2,\n", 1),
+        )
+        .unwrap();
+        let before = fs::read(dir.join(SKETCH_JSON)).unwrap();
+
+        assert_eq!(find_sketch(&paths, "1357abcd").remove(0).1.version, 2);
+        let next = sourced("Source: brief briefs/y.md");
+        let err = record_free_sketch(
+            &paths,
+            &repo,
+            &next,
+            Some("1357abcd"),
+            &By::none(),
+            Written::AtTheTime,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("too old"), "{err}");
+        assert_eq!(fs::read(dir.join(SKETCH_JSON)).unwrap(), before);
+        assert!(
+            !dir.join("v2.md").exists(),
+            "no version's text is left behind"
         );
     }
 

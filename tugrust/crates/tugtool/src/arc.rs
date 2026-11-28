@@ -645,7 +645,8 @@ fn run_discard(paths: &Paths, name: &str, json: bool, quiet: bool) -> Result<(),
     // Captured before the teardown, for the reason `capture_owner_key` states.
     let repo = arc_repo_root()?;
     let owner_key = capture_owner_key(&repo, name);
-    let data = ops::discard_in(paths, &repo, name, Some("cli"))?;
+    let by = crate::session_identity::work_by(None);
+    let data = ops::discard_in_by(paths, &repo, name, Some("cli"), &by)?;
     broadcast_arc_gone(&repo, &owner_key, ArcGone::Discarded);
     if json {
         print_ok("arc discard", &data);
@@ -1872,7 +1873,7 @@ fn run_arc_run(
         resumed,
         reaudit,
         record: arc,
-    } = tugarc_core::ops::open_arc(paths, &root, name)?;
+    } = tugarc_core::ops::open_arc_by(paths, &root, name, &crate::session_identity::work_by(None))?;
 
     // The record is written before the kick, so a tugcast that never hears
     // about the arc still has one to find on its next pass.

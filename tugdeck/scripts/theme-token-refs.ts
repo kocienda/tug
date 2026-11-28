@@ -17,8 +17,9 @@
  *
  *  1. **Defined somewhere.** A full name is checked wherever it appears — a
  *     `var()`, a `@tug-renders-on` annotation, a `@tug-pairings` row, a string
- *     in TypeScript, a doc comment. A name ending in `-` is a family prefix
- *     (`--tug7-field-*`, a template string's head) and is not a token.
+ *     in TypeScript, a doc comment. A name ending in `-`, or running straight
+ *     into a template's `${`, is a family prefix (`--tug7-field-*`, a
+ *     template string's head) and is not a token.
  *  2. **Defined everywhere, or read with a fallback.** A token only some
  *     themes define is legitimate (a light boat can carry a slot the dark
  *     ships do not need), but then every `var()` of it must carry a fallback,
@@ -88,6 +89,9 @@ export function findThemeTokenProblems(
         const start = m.index ?? 0;
         const before = lineText.slice(Math.max(0, start - 4), start);
         const after = lineText.slice(start + token.length);
+        // A template head that runs straight into its interpolation, as in
+        // `series${n}-rest`, is a family prefix too, cut mid-segment.
+        if (after.startsWith("${")) continue;
         if (!anywhere.has(token)) {
           problems.push({ file: file.path, line: index + 1, token, kind: "undefined" });
           continue;

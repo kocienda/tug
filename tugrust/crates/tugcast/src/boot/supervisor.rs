@@ -196,7 +196,7 @@ pub(crate) async fn supervisor(
     let (semantic_tick_tx, semantic_tick_rx) = mpsc::channel::<String>(64);
     // And the turn end alone, for the arc statement follower: an answer that
     // ended may have stated a run of arcs.
-    let (statement_tick_tx, statement_tick_rx) = mpsc::channel::<String>(64);
+    let (statement_tick_tx, statement_tick_rx) = mpsc::unbounded_channel();
     // An instance that lives for one test has no history worth walking.
     let catch_up =
         !tugcore::instance::instance_id().is_some_and(|instance| instance.starts_with("apptest-"));
@@ -960,7 +960,7 @@ pub(crate) async fn supervisor(
                 }
             })
         };
-        let (tx, rx) = mpsc::channel::<feeds::keeper::KeeperWake>(64);
+        let queue = Arc::new(feeds::keeper::KeeperQueue::default());
         let keeper_registry = Arc::clone(&registry);
         tokio::spawn(feeds::keeper::run_keeper(
             feeds::keeper::KeeperContext {
@@ -981,9 +981,9 @@ pub(crate) async fn supervisor(
                 }),
                 cancel: cancel.clone(),
             },
-            rx,
+            Arc::clone(&queue),
         ));
-        Some(tx)
+        Some(queue)
     };
 
     // Every work-record change as a fact. The record writers run out of

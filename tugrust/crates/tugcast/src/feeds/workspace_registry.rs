@@ -363,6 +363,11 @@ pub struct WorkspaceRegistry {
     /// becoming a project. A full channel means a look at the open projects is already
     /// queued, which covers this one too.
     semantic_open_tx: OnceLock<mpsc::Sender<String>>,
+    /// The same signal for the work-log follower, which sweeps only the open
+    /// projects and would otherwise not read a project opened after boot
+    /// until its log next changed. Its depth-1 channel coalesces: a sweep
+    /// already queued reads every open project, this one included.
+    work_log_open_tx: OnceLock<mpsc::Sender<()>>,
 }
 
 impl WorkspaceRegistry {
@@ -387,6 +392,7 @@ impl WorkspaceRegistry {
             fs_event_tx,
             workspace_open_tx: OnceLock::new(),
             semantic_open_tx: OnceLock::new(),
+            work_log_open_tx: OnceLock::new(),
         }
     }
 
@@ -399,6 +405,18 @@ impl WorkspaceRegistry {
     /// Wire the semantic index's "a project just opened" signal.
     pub fn set_semantic_open_signal(&self, tx: mpsc::Sender<String>) {
         let _ = self.semantic_open_tx.set(tx);
+    }
+
+    /// Wire the work-log follower's "a project just opened" signal.
+    pub fn set_work_log_open_signal(&self, tx: mpsc::Sender<()>) {
+        let _ = self.work_log_open_tx.set(tx);
+    }
+
+    /// Tell the work-log follower the open-project set grew.
+    fn signal_work_log(&self) {
+        if let Some(tx) = self.work_log_open_tx.get() {
+            let _ = tx.try_send(());
+        }
     }
 
     /// The process-global aggregate-changeset recompute signal, cloned for
@@ -518,6 +536,7 @@ impl WorkspaceRegistry {
                 if let Some(tx) = self.semantic_open_tx.get() {
                     let _ = tx.try_send(workspace_key.as_ref().to_string());
                 }
+                self.signal_work_log();
             }
             return Ok(entry);
         }
@@ -549,6 +568,7 @@ impl WorkspaceRegistry {
             if let Some(tx) = self.semantic_open_tx.get() {
                 let _ = tx.try_send(workspace_key.as_ref().to_string());
             }
+            self.signal_work_log();
         }
         Ok(entry)
     }
@@ -778,6 +798,24 @@ mod tests {
         })
         .await;
         drop(registry);
+    }
+
+    #[tokio::test]
+    async fn opening_a_project_signals_the_work_log_follower() {
+        let dir = TempDir::new().expect("create tempdir");
+        let cancel = CancellationToken::new();
+        let registry = WorkspaceRegistry::new_for_test();
+        let (tx, mut rx) = mpsc::channel(1);
+        registry.set_work_log_open_signal(tx);
+        let _entry = registry.get_or_create(dir.path(), cancel.clone()).unwrap();
+        assert_eq!(
+            rx.try_recv(),
+            Ok(()),
+            "a project opened after boot is swept"
+        );
+        let _again = registry.get_or_create(dir.path(), cancel.clone()).unwrap();
+        assert!(rx.try_recv().is_err(), "a second hold opens nothing new");
+        cancel.cancel();
     }
 
     #[tokio::test]

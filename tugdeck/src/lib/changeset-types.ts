@@ -1358,6 +1358,28 @@ export interface CycleStaleWire {
   briefs: string[];
 }
 
+/** A change the keeper did not make, and why. */
+export interface CycleRejectedWire {
+  /** The change's kind, or `unknown`. */
+  change: string;
+  /** `dropped` or `refused`. */
+  how: string;
+  reason: string;
+}
+
+/** The keeper's most recent run on a cycle. */
+export interface CycleRunWire {
+  at: string;
+  /** `ran`, `failed` or `off`. */
+  outcome: string;
+  /** Why the run failed, for `failed`. */
+  error?: string;
+  returned?: number;
+  applied?: number;
+  /** Every change dropped before apply or refused at it. */
+  rejected?: CycleRejectedWire[];
+}
+
 /**
  * A cycle: a set of briefs the user means to land together, each tied to the
  * arc that carries it. Everything here is composed on the server ([D138]).
@@ -1384,6 +1406,8 @@ export interface CycleWire {
   acts?: CycleActWire[];
   /** The keeper's note that work landed ahead of a brief. */
   stale?: CycleStaleWire;
+  /** The keeper's most recent run on the cycle. Carried, not drawn. */
+  last_run?: CycleRunWire;
 }
 
 const CYCLE_ENTRY_STATES: ReadonlySet<string> = new Set([
@@ -1484,6 +1508,29 @@ function isCycleStaleWire(value: unknown): value is CycleStaleWire {
   );
 }
 
+function isCycleRejectedWire(value: unknown): value is CycleRejectedWire {
+  return (
+    isRecord(value) &&
+    typeof value.change === "string" &&
+    typeof value.how === "string" &&
+    typeof value.reason === "string"
+  );
+}
+
+function isCycleRunWire(value: unknown): value is CycleRunWire {
+  return (
+    isRecord(value) &&
+    typeof value.at === "string" &&
+    typeof value.outcome === "string" &&
+    isOptionalString(value.error) &&
+    (value.returned === undefined || typeof value.returned === "number") &&
+    (value.applied === undefined || typeof value.applied === "number") &&
+    (value.rejected === undefined ||
+      (Array.isArray(value.rejected) &&
+        value.rejected.every(isCycleRejectedWire)))
+  );
+}
+
 export function isCycleSketchWire(value: unknown): value is CycleSketchWire {
   return (
     isRecord(value) &&
@@ -1520,7 +1567,8 @@ export function isCycleWire(value: unknown): value is CycleWire {
     (value.run_total === undefined || typeof value.run_total === "number") &&
     (value.acts === undefined ||
       (Array.isArray(value.acts) && value.acts.every(isCycleActWire))) &&
-    (value.stale === undefined || isCycleStaleWire(value.stale))
+    (value.stale === undefined || isCycleStaleWire(value.stale)) &&
+    (value.last_run === undefined || isCycleRunWire(value.last_run))
   );
 }
 

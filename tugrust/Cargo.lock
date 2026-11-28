@@ -3074,6 +3074,7 @@ version = "0.9.6"
 dependencies = [
  "chrono",
  "libc",
+ "parking_lot",
  "rand 0.10.0",
  "rusqlite",
  "serde",

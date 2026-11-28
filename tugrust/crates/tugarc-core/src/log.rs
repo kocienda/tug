@@ -184,6 +184,28 @@ pub fn append_arc_log(
     marker: &str,
     note: &str,
 ) -> Result<(), TugError> {
+    append_arc_log_by(
+        paths,
+        repo_root,
+        arc,
+        marker,
+        note,
+        &crate::work_log::By::none(),
+    )
+}
+
+/// [`append_arc_log`], naming `by` as the session that acted on the work-log
+/// line an opening or an ending leaves. The follower records that line only
+/// under a session it can tie to a public one, so an arc a private session
+/// opened leaves no public fact.
+pub fn append_arc_log_by(
+    paths: &Paths,
+    repo_root: &Path,
+    arc: &str,
+    marker: &str,
+    note: &str,
+    by: &crate::work_log::By,
+) -> Result<(), TugError> {
     let terminal = is_terminal(marker, note);
     let started = if terminal {
         let log = fs::read_to_string(tugtool_core::paths::arc_log_path_at(paths, repo_root))
@@ -221,12 +243,20 @@ pub fn append_arc_log(
             arc: arc.to_string(),
             created,
         };
-        let by = crate::work_log::By::none();
-        if let Err(e) = crate::work_log::append(paths, repo_root, kind, object, detail, &by) {
+        if let Err(e) = crate::work_log::append(paths, repo_root, kind, object, detail, by) {
             eprintln!("could not append {} to the work log: {e}", kind.as_str());
         }
     }
     Ok(())
+}
+
+/// The session a caller says acted, as the `By` an arc's work-log line
+/// carries. Its privacy is the follower's to read from its own ledger.
+pub fn acting(session: Option<&str>) -> crate::work_log::By {
+    crate::work_log::By {
+        session: session.filter(|s| !s.is_empty()).map(str::to_owned),
+        ..crate::work_log::By::none()
+    }
 }
 
 /// Open the project's arc log for appending, creating the file and its

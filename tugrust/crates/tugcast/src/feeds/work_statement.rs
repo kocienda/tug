@@ -41,20 +41,34 @@ pub struct StatementContext {
     pub cancel: CancellationToken,
 }
 
+/// A turn that ended: the session it is in and when it ended, which is how
+/// the follower reads that turn rather than whatever turn the transcript
+/// ends on by the time the tick is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnEnded {
+    pub session: String,
+    /// Milliseconds since the epoch.
+    pub ended_at_ms: i64,
+}
+
 /// Read each session whose turn ended, as the merger names them, and state
 /// the arcs its answer declares.
-pub async fn run_statement_follower(ctx: StatementContext, mut ticks: mpsc::Receiver<String>) {
+pub async fn run_statement_follower(
+    ctx: StatementContext,
+    mut ticks: mpsc::UnboundedReceiver<TurnEnded>,
+) {
     loop {
-        let session = tokio::select! {
+        let tick = tokio::select! {
             _ = ctx.cancel.cancelled() => {
                 debug!("statement follower shutting down");
                 return;
             }
             received = ticks.recv() => match received {
-                Some(session) => session,
+                Some(tick) => tick,
                 None => return,
             },
         };
+        let session = tick.session.clone();
         let roots: Vec<PathBuf> = ctx
             .registry
             .project_dirs()
@@ -62,9 +76,14 @@ pub async fn run_statement_follower(ctx: StatementContext, mut ticks: mpsc::Rece
             .map(|(root, _)| root)
             .collect();
         let ledger = Arc::clone(&ctx.sessions);
-        let id = session.clone();
         match tokio::task::spawn_blocking(move || {
-            state_session(&ledger, &Paths::from_env(), &roots, &id)
+            state_session(
+                &ledger,
+                &Paths::from_env(),
+                &roots,
+                &tick.session,
+                Some(tick.ended_at_ms),
+            )
         })
         .await
         {
@@ -99,9 +118,16 @@ enum Read {
     Failed(String),
 }
 
-/// Read session `session`'s last turn and apply the statement it makes, in
-/// a project among `roots`.
-fn state_session(ledger: &SessionLedger, paths: &Paths, roots: &[PathBuf], session: &str) -> Read {
+/// Read the turn of session `session` that ended at `ended_at_ms`, or its
+/// last turn when no time is given, and apply the statement it makes, in a
+/// project among `roots`.
+fn state_session(
+    ledger: &SessionLedger,
+    paths: &Paths,
+    roots: &[PathBuf],
+    session: &str,
+    ended_at_ms: Option<i64>,
+) -> Read {
     if ledger.is_session_private(session).unwrap_or(true) {
         return Read::Private;
     }
@@ -117,7 +143,7 @@ fn state_session(ledger: &SessionLedger, paths: &Paths, roots: &[PathBuf], sessi
     if !path.is_file() {
         return Read::NoTranscript;
     }
-    let Some((turn, text)) = last_turn_text(&session_transcript::read(&path)) else {
+    let Some((turn, text)) = ended_turn_text(&session_transcript::read(&path), ended_at_ms) else {
         return Read::NoTranscript;
     };
     // The cheap test first: most answers name no arc at all.
@@ -146,10 +172,24 @@ fn state_session(ledger: &SessionLedger, paths: &Paths, roots: &[PathBuf], sessi
     }
 }
 
-/// The last turn's number and its assistant text, every block of it joined
-/// by a blank line, or `None` for a transcript with no turn.
-fn last_turn_text(transcript: &Transcript) -> Option<(u32, String)> {
-    let turn = transcript.turns.last()?;
+/// The number and assistant text, every block of it joined by a blank line,
+/// of the turn that ended at `ended_at_ms`: the last turn opened before it.
+/// A turn opened after it is a later turn the tick does not name. With no
+/// time, or no turn that carries one, it is the last turn. `None` for a
+/// transcript with no such turn.
+fn ended_turn_text(transcript: &Transcript, ended_at_ms: Option<i64>) -> Option<(u32, String)> {
+    let opened_by_then = |turn: &&session_transcript::Turn| {
+        let opened = turn
+            .opened_at
+            .as_deref()
+            .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+            .map(|t| t.timestamp_millis());
+        match (ended_at_ms, opened) {
+            (Some(end), Some(opened)) => opened <= end,
+            _ => true,
+        }
+    };
+    let turn = transcript.turns.iter().rev().find(opened_by_then)?;
     let number = u32::try_from(turn.number).ok()?;
     Some((number, turn.assistant.join("\n\n")))
 }
@@ -254,6 +294,7 @@ mod tests {
                 &self.paths,
                 std::slice::from_ref(&self.repo),
                 SESSION,
+                None,
             )
         }
 
@@ -353,6 +394,36 @@ mod tests {
     }
 
     #[test]
+    fn the_turn_the_tick_names_is_read_not_a_later_one() {
+        let s = scratch();
+        let at = |text: &str, stamp: &str| {
+            let mut record = user(text);
+            record["timestamp"] = serde_json::json!(stamp);
+            record
+        };
+        s.transcript(&[
+            at("lay out the run", "2026-11-28T10:00:00.000Z"),
+            says(FENCE),
+            at("thanks", "2026-11-28T10:05:00.000Z"),
+        ]);
+        // The tick for the first turn is read after the user has already
+        // typed the next prompt.
+        let ended = chrono::DateTime::parse_from_rfc3339("2026-11-28T10:01:00.000Z")
+            .unwrap()
+            .timestamp_millis();
+        let read = state_session(
+            &s.ledger,
+            &s.paths,
+            std::slice::from_ref(&s.repo),
+            SESSION,
+            Some(ended),
+        );
+        assert!(matches!(read, Read::Stated(_)), "{read:?}");
+        assert_eq!(s.named(), ["alpha", "beta"]);
+        assert_eq!(s.stated_lines()[0].turn, Some(1));
+    }
+
+    #[test]
     fn a_private_sessions_fence_writes_nothing() {
         let s = scratch();
         s.ledger.set_session_private(SESSION, true).unwrap();
@@ -385,7 +456,7 @@ mod tests {
         let elsewhere = s.repo.parent().unwrap().join("other");
         fs::create_dir_all(&elsewhere).unwrap();
         assert!(matches!(
-            state_session(&s.ledger, &s.paths, &[elsewhere], SESSION),
+            state_session(&s.ledger, &s.paths, &[elsewhere], SESSION, None),
             Read::NotOpen
         ));
         assert!(s.named().is_empty());

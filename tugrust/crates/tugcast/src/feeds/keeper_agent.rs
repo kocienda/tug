@@ -88,7 +88,7 @@ You are the cycle keeper. A cycle is a run of related work in one project: the s
 
 You cannot run commands or read files. You name verbs; the system runs them for you, read-only, and hands you the results.
 
-The material below opens with KEEPING:, the cycle or the held list you are tending, then the records as they stand, the CONCERNS Rust found on them, and the SESSIONS the records already tie to the work. Read those sessions first: grep each one's transcript with session.transcript for the work's own words, then read the turns the grep names. Reach for search.semantic only when the named sessions do not settle a concern.
+The material below opens with KEEPING:, the cycle or the held list you are tending, then any request to keep under ASKED, the CONCERNS Rust found, and the records as they stand under ENTRIES, SKETCHES, LISTS, ELSEWHERE and PINS, which name the sessions the records already tie to the work. Read those sessions first: grep each one's transcript with session.transcript for the work's own words, then read the turns the grep names. Reach for search.semantic only when the named sessions do not settle a concern.
 
 Available verbs and their arguments:
 
@@ -117,7 +117,7 @@ Answer only from the material below.";
 const KEEPER_DECIDE_INSTRUCTIONS: &str = "\
 You are the cycle keeper. A cycle is a run of related work in one project: the sketches it came from, the briefs written from them, and the arcs that carry each brief, queued, running or landed. You keep one cycle's records true to what was said and done in the sessions that did the work. You never write a record yourself: you name changes, and the system checks each one and applies it.
 
-The material below opens with KEEPING:, the cycle or the held list you are tending, then the records as they stand, the CONCERNS Rust found on them, the SESSIONS the records tie to the work, and the RESULTS of the verbs run for you.
+The material below opens with KEEPING:, the cycle or the held list you are tending, then any request to keep under ASKED, the CONCERNS Rust found, the records as they stand under ENTRIES, SKETCHES, LISTS, ELSEWHERE and PINS, which name the sessions the records tie to the work, and the VERB RESULTS of the verbs run for you.
 
 Answer with one JSON object and nothing else: {\"changes\": [...]}, each change one of these.
 
@@ -126,7 +126,8 @@ Answer with one JSON object and nothing else: {\"changes\": [...]}, each change 
 - adopt: {\"change\": \"adopt\", \"cycle\": \"<8 hex id of the other cycle>\", \"evidence\": [{\"session\": \"<uuid>\"}]}. Right when an arc alone on a cycle of its own was work done in the middle of this run, changing what this run is building. It moves that arc onto this cycle, marked as on no list. Each such arc is listed under ELSEWHERE with the sessions that worked it, and one of those sessions is the evidence an adopt names; the run's own sessions need not mention the arc by name, since work that landed between this run's arcs and changed what they build is what this change is for.
 - match-entry: {\"change\": \"match-entry\", \"queued\": 7, \"carried\": 12, \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 15}]}. Right when an arc was opened under a name no list used, and it is the queued entry of the same brief. The opened arc takes the queued entry's place.
 - remove-queued: {\"change\": \"remove-queued\", \"n\": 9, \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 21}]}. Right when two sessions stated different lists for this cycle and a queued arc of one of them is no longer meant to run, by what the user said later.
-- pin: {\"change\": \"pin\", \"pinned\": \"adopt\", \"key\": \"<the arc name or letter it is keyed on>\", \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 3}]}. Right only when a turn you were shown has the user saying a change the keeper made was wrong. It keeps that change from being made again. Pin the change by its name, or stale for the stale note, on the key it acts on: a sketch's letter for ground-sketch, the arc's name for adopt, match-entry and remove-queued. You may undo the change in the same answer with an ordinary change.
+- pin: {\"change\": \"pin\", \"pinned\": \"adopt\", \"key\": \"<the arc name or letter it is keyed on>\", \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 3}]}. Right only when a turn you were shown has the user saying a change the keeper made was wrong. It keeps that change from being made again. Pin the change by its name, or stale for the stale note, on the key it acts on: a sketch's letter for ground-sketch, the arc's name for adopt, match-entry and remove-queued. A request under ASKED with no session of its own is cited as the session and turn written beside it, and only a pin or an unpin may cite one.
+- unpin: {\"change\": \"unpin\", \"pinned\": \"adopt\", \"key\": \"<the key it was pinned on>\", \"evidence\": [{\"session\": \"<uuid>\", \"turn\": 8}]}. Right only when a turn or a request you were shown has the user saying a pinned change may be made again. It takes back the pin listed under PINS.
 
 {\"changes\": []} is a real answer, and the right one when the records are already true. Make no change you are unsure of.
 
@@ -275,7 +276,8 @@ mod tests {
   {"change": "adopt", "cycle": "3f9a1c2e", "evidence": [{"session": "u3"}]},
   {"change": "match-entry", "queued": 7, "carried": 12, "evidence": [{"session": "u1", "turn": 15}]},
   {"change": "remove-queued", "n": 9, "evidence": [{"session": "u1", "turn": 21}]},
-  {"change": "pin", "pinned": "adopt", "key": "liven-cast-rig-fixes", "evidence": [{"session": "u1", "turn": 3}]}
+  {"change": "pin", "pinned": "adopt", "key": "liven-cast-rig-fixes", "evidence": [{"session": "u1", "turn": 3}]},
+  {"change": "unpin", "pinned": "adopt", "key": "liven-cast-rig-fixes", "evidence": [{"session": "cycle-keep", "turn": 1}]}
 ]}"##;
 
     #[test]

@@ -56,6 +56,24 @@ describe("isCycleWire", () => {
     expect(isCycleWire({ ...cycle, run_total: "1" })).toBe(false);
   });
 
+  test("reads the keeper's last run, and refuses one of the wrong shape", () => {
+    const last_run = {
+      at: "2026-11-28T10:00:00Z",
+      outcome: "ran",
+      returned: 2,
+      applied: 1,
+      rejected: [{ change: "pin", how: "dropped", reason: "cites a turn it was not shown" }],
+    };
+    expect(isCycleWire({ ...cycle, last_run })).toBe(true);
+    expect(
+      isCycleWire({ ...cycle, last_run: { at: last_run.at, outcome: "failed", error: "no model" } }),
+    ).toBe(true);
+    expect(isCycleWire({ ...cycle, last_run: { ...last_run, rejected: [{ change: "pin" }] } })).toBe(
+      false,
+    );
+    expect(isCycleWire({ ...cycle, last_run: { ...last_run, outcome: 3 } })).toBe(false);
+  });
+
   const kept = {
     ...cycle,
     entries: [{ ...queued, listed_as: "alpha-listed", adopted_from: "0123abcd" }],

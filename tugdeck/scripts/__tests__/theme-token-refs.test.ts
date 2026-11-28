@@ -64,6 +64,10 @@ describe("findThemeTokenProblems", () => {
     ).toEqual([]);
   });
 
+  test("a template head that runs into its interpolation mid-segment is a family", () => {
+    expect(check("const hue = `var(--tug7-element-chart-fill-normal-series${n}-rest)`;")).toEqual([]);
+  });
+
   test("a token only some themes define needs a fallback where it is read", () => {
     expect(
       check(

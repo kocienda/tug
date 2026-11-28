@@ -32,14 +32,18 @@ use tugtool_core::session::now_iso8601;
 
 use crate::arc::{ArcStageLine, read_arc_in};
 use crate::error::ArcError;
-use crate::keeper::{KeeperAct, KeeperPin, StaleNote, TakenOff};
+use crate::keeper::{KeeperAct, KeeperPin, KeeperRun, StaleNote, TakenOff};
 use crate::log::{
     ArcFate, arc_fates, generation_started_at, is_terminal, split_log_line, validate_arc_name,
 };
 use crate::ops::main_repo_root;
 use crate::record_lock::{LockMode, hold};
-use crate::sketch::{find_sketch, valid_id, write_atomically};
-use crate::work_log::{self, By, Privacy, WorkKind, WorkObject};
+use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
+use crate::record_version::{Extra, RECORD_VERSION, refuse_newer, unversioned};
+use crate::sketch::find_sketch;
+#[cfg(test)]
+use crate::work_log::Privacy;
+use crate::work_log::{self, By, WorkKind, WorkObject};
 
 /// The record file in a cycle's directory.
 pub const CYCLE_JSON: &str = "cycle.json";
@@ -98,6 +102,9 @@ pub struct CycleEntry {
     /// the run its arc landed in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adopted_from: Option<String>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// Every entry written before the mark existed was planned work.
@@ -123,6 +130,7 @@ impl Default for CycleEntry {
             dropped: None,
             listed_as: None,
             adopted_from: None,
+            extra: Extra::new(),
         }
     }
 }
@@ -138,6 +146,9 @@ pub struct StatedBy {
     /// removes an entry it added and returns one it named to what it was.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub added: bool,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// One sketch on a cycle: the sketch store's id under the cycle's letter.
@@ -157,11 +168,17 @@ pub struct CycleSketch {
     /// When the sketch was dropped by hand, as one no entry will come from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropped: Option<String>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// A cycle's record: its `cycle.json`, and where it lies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CycleRecord {
+    /// The record's version ([`crate::record_version`]); 1 when absent.
+    #[serde(default = "unversioned")]
+    pub version: u32,
     pub id: String,
     pub name: String,
     pub created: String,
@@ -198,6 +215,12 @@ pub struct CycleRecord {
     /// set and no entries is closed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved_to: Option<String>,
+    /// The outcome of the keeper's most recent run on this cycle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<KeeperRun>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
     /// The record's directory. Read from where it was found, never stored.
     #[serde(skip)]
     pub dir: PathBuf,
@@ -237,6 +260,20 @@ pub fn create_cycle(
     name: &str,
     created_by: Option<&str>,
 ) -> Result<CycleRecord, ArcError> {
+    let record = new_cycle(paths, repo, name, created_by)?;
+    write_record(&record)?;
+    Ok(record)
+}
+
+/// A cycle named `name` for this checkout, minted and built but not yet
+/// written. A placement that starts a cycle builds the whole record first
+/// and writes it once, so a refusal on the way leaves no empty cycle.
+fn new_cycle(
+    paths: &Paths,
+    repo: &Path,
+    name: &str,
+    created_by: Option<&str>,
+) -> Result<CycleRecord, ArcError> {
     let name = name.trim();
     if name.is_empty() {
         return Err(ArcError::Refused("a cycle needs a name".into()));
@@ -244,6 +281,8 @@ pub fn create_cycle(
     let id = mint_id(paths);
     let now = now_iso8601();
     let record = CycleRecord {
+        version: RECORD_VERSION,
+        extra: Extra::new(),
         dir: cycle_root(paths, repo).join(&id),
         id,
         name: name.to_string(),
@@ -262,8 +301,8 @@ pub fn create_cycle(
         pins: Vec::new(),
         taken_off: Vec::new(),
         moved_to: None,
+        last_run: None,
     };
-    write_record(&record)?;
     Ok(record)
 }
 
@@ -371,6 +410,14 @@ pub(crate) fn is_carried(log: &str, entry: &CycleEntry) -> bool {
     })
 }
 
+/// Whether `entry`'s arc link is a generation that ended in a discard.
+fn is_discarded(log: &str, entry: &CycleEntry) -> bool {
+    entry
+        .arc
+        .as_ref()
+        .is_some_and(|link| link_status(log, link) == LinkStatus::Discarded)
+}
+
 /// The cycle in this checkout that holds sketch `sketch_id`, with the
 /// letter it holds it under, the most recently changed cycle first. This is
 /// how a brief finds its cycle from the sketch it comes from, never from the
@@ -445,6 +492,7 @@ pub(crate) fn add_entry_held(
     }
     let mut entries = record.entries.clone();
     entries.push(CycleEntry {
+        extra: Extra::new(),
         n,
         brief: brief.to_string(),
         brief_id: String::new(),
@@ -632,6 +680,22 @@ pub fn add_sketch(
 ) -> Result<String, ArcError> {
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
+    let (letter, changed) = add_sketch_held(paths, repo, &mut record, sketch_id, brief)?;
+    if changed {
+        save(&mut record)?;
+    }
+    Ok(letter)
+}
+
+/// [`add_sketch`] on a record whose lock the caller holds, without the save.
+/// Returns the sketch's letter and whether the record changed.
+fn add_sketch_held(
+    paths: &Paths,
+    repo: &Path,
+    record: &mut CycleRecord,
+    sketch_id: &str,
+    brief: Option<&str>,
+) -> Result<(String, bool), ArcError> {
     let brief = brief.map(relative_brief).transpose()?;
     let brief_id = brief
         .as_deref()
@@ -641,21 +705,20 @@ pub fn add_sketch(
     if let Some(at) = record.sketches.iter().position(|s| s.id == sketch_id) {
         let letter = record.sketches[at].letter.clone();
         let held_id = record.sketches[at].brief_id.clone();
-        match (&record.sketches[at].brief, brief) {
-            (_, None) => {}
-            (Some(held), Some(given)) if *held == given || held_id == brief_id => {}
-            (Some(held), Some(_)) => {
-                return Err(ArcError::Refused(format!(
-                    "sketch {letter} already carries the brief {held}"
-                )));
+        return match (&record.sketches[at].brief, brief) {
+            (_, None) => Ok((letter, false)),
+            (Some(held), Some(given)) if *held == given || held_id == brief_id => {
+                Ok((letter, false))
             }
+            (Some(held), Some(_)) => Err(ArcError::Refused(format!(
+                "sketch {letter} already carries the brief {held}"
+            ))),
             (None, Some(given)) => {
                 record.sketches[at].brief = Some(given);
                 record.sketches[at].brief_id = brief_id;
-                save(&mut record)?;
+                Ok((letter, true))
             }
-        }
-        return Ok(letter);
+        };
     }
     if find_sketch(paths, sketch_id).is_empty() {
         return Err(ArcError::Refused(format!(
@@ -664,6 +727,7 @@ pub fn add_sketch(
     }
     let letter = letter_for(record.sketches.len());
     record.sketches.push(CycleSketch {
+        extra: Extra::new(),
         letter: letter.clone(),
         id: sketch_id.to_string(),
         brief,
@@ -671,8 +735,7 @@ pub fn add_sketch(
         added: now_iso8601(),
         dropped: None,
     });
-    save(&mut record)?;
-    Ok(letter)
+    Ok((letter, true))
 }
 
 /// Tie entry `n` of cycle `id` to arc `arc`'s current generation.
@@ -694,6 +757,7 @@ pub fn attach(
     arc: &str,
 ) -> Result<CycleArc, ArcError> {
     validate_arc_name(arc).map_err(ArcError::InvalidName)?;
+    let _placing = hold_placement(paths, repo)?;
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
     let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
@@ -854,6 +918,8 @@ pub struct QueueArc<'a> {
 /// 2. An entry is queued under the arc's name and nothing carries it: the arc
 ///    fills it. The name is the match, never the brief, and an entry queued
 ///    for this name with another brief is refused rather than guessed past.
+///    An entry that was dropped, or whose arc was a generation since
+///    discarded, holds the name no longer, so a reused name is free.
 /// 3. The brief is on a cycle: a free entry nobody queued takes the arc; a
 ///    sketch the brief wrote up, or the latest entry holding it, gives the
 ///    letters of a new entry. An entry queued under another name is never
@@ -886,6 +952,10 @@ pub fn place_arc(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, Ar
 /// returns.
 fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
+    // Every placement decides under the checkout's placement lock and writes
+    // before it lets go, so two doors placing at once cannot both read a
+    // cycle as free and both write to it.
+    let _placing = hold_placement(paths, repo)?;
     let log = arc_log_text(paths, repo);
     let Some(start) = generation_started_at(&log, req.arc) else {
         return Err(ArcError::Refused(format!(
@@ -911,11 +981,15 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
     refresh_brief(paths, repo, &brief.id);
 
+    // An entry dropped, or whose arc was a generation since discarded, is
+    // history: the name it was queued under is free for any brief.
     for record in &all {
-        let queued = record
-            .entries
-            .iter()
-            .find(|e| e.arc_name.as_deref() == Some(req.arc) && !is_carried(&log, e));
+        let queued = record.entries.iter().find(|e| {
+            e.arc_name.as_deref() == Some(req.arc)
+                && e.dropped.is_none()
+                && !is_carried(&log, e)
+                && !is_discarded(&log, e)
+        });
         if let Some(e) = queued {
             if e.brief_id != brief.id {
                 return Err(ArcError::Refused(format!(
@@ -989,20 +1063,24 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
             req.arc
         )));
     };
-    let record = create_cycle(paths, repo, name, creator(req.by))?;
-    let letter = add_sketch(paths, repo, &record.id, sketch, None)?;
-    let mut out = add_carried(
+    let mut record = new_cycle(paths, repo, name, creator(req.by))?;
+    let (letter, _) = add_sketch_held(paths, repo, &mut record, sketch, None)?;
+    let n = add_entry_held(
         paths,
         repo,
-        &record.id,
-        &brief.path,
-        vec![letter],
-        req.arc,
-        true,
-        &log,
+        &mut record,
+        NewEntry {
+            brief: brief.path.clone(),
+            from: vec![letter],
+            arc_name: Some(req.arc.to_string()),
+            listed: Some(true),
+            ..NewEntry::default()
+        },
+        &By::none(),
     )?;
-    out.outcome = Outcome::Started;
-    Ok(out)
+    attach_held(paths, repo, &mut record, n, req.arc, &log)?;
+    save(&mut record)?;
+    Ok(placed(&record, Some(n), Outcome::Started))
 }
 
 /// Record a brief the brief skill wrote, and put it on its cycle as listed
@@ -1016,6 +1094,7 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
 /// then gets an entry from the sketch's letter, or from `from_brief`'s,
 /// unless a free entry already holds it.
 pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed, ArcError> {
+    let _placing = hold_placement(paths, repo)?;
     let sketches: Vec<String> = req.sketch.map(str::to_string).into_iter().collect();
     let brief = crate::brief::record(paths, repo, req.brief, &sketches, req.by)?;
     let from_brief = req
@@ -1037,11 +1116,11 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
 
     let mut started = false;
     let cycle_id = if let Some(id) = req.cycle {
-        load(paths, repo, id)?.id
+        Some(load(paths, repo, id)?.id)
     } else if let Some(found) = req.sketch.and_then(|s| find_by_sketch(paths, repo, s)) {
-        found.id
+        Some(found.id)
     } else if let Some(id) = &from_placed {
-        id.clone()
+        Some(id.clone())
     } else {
         // A new cycle's entry comes from its sketch, and only `sketch` can
         // be one, so a cycle with nothing to come from is never started.
@@ -1051,23 +1130,36 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
                 brief.path
             )));
         }
-        let Some(name) = req.name else {
+        if req.name.is_none() {
             return Err(ArcError::Refused(format!(
                 "brief {} is on no cycle: name the cycle to start for it",
                 brief.path
             )));
-        };
+        }
         started = true;
-        create_cycle(paths, repo, name, creator(req.by))?.id
+        None
     };
-    let letter = req
-        .sketch
-        .map(|s| add_sketch(paths, repo, &cycle_id, s, None))
-        .transpose()?;
-
-    let _held = hold_cycle(paths, repo, &cycle_id)?;
-    let mut record = load(paths, repo, &cycle_id)?;
+    // A new cycle is built in memory and written once, at the end, so a
+    // refusal on the way leaves no cycle behind; a cycle already there is
+    // held for the whole read, change and write.
+    let (_held, mut record) = match &cycle_id {
+        Some(id) => (hold_cycle(paths, repo, id)?, load(paths, repo, id)?),
+        None => {
+            let name = req.name.unwrap_or_default();
+            (None, new_cycle(paths, repo, name, creator(req.by))?)
+        }
+    };
+    let cycle_id = record.id.clone();
     let log = arc_log_text(paths, repo);
+    let mut changed = false;
+    let letter = match req.sketch {
+        Some(s) => {
+            let (letter, added) = add_sketch_held(paths, repo, &mut record, s, None)?;
+            changed |= added;
+            Some(letter)
+        }
+        None => None,
+    };
 
     let mut linked = false;
     if let Some(f) = &from_brief {
@@ -1106,7 +1198,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         .find(|e| e.brief_id == brief.id && e.arc_name.is_none() && !is_carried(&log, e))
         .map(|e| e.n);
     if let Some(n) = free {
-        if linked {
+        if linked || changed {
             save(&mut record)?;
         }
         let outcome = if linked {
@@ -1164,6 +1256,9 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
 /// already came from.
 pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
+    // The already-queued check reads every cycle, so it is made under the
+    // placement lock and holds until the entry is written.
+    let _placing = hold_placement(paths, repo)?;
     let log = arc_log_text(paths, repo);
     let all = cycles(paths, repo);
     for record in &all {
@@ -1209,14 +1304,12 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
             waits.push(e.n);
         }
     }
-    let stated_by = match req.by.privacy {
-        Privacy::Private => None,
-        _ => req.by.session.clone().map(|session| StatedBy {
-            session,
-            turn: req.by.turn,
-            added: false,
-        }),
-    };
+    let stated_by = req.by.public_session().map(|session| StatedBy {
+        extra: Extra::new(),
+        session: session.to_owned(),
+        turn: req.by.turn,
+        added: false,
+    });
     let label = req
         .label
         .map(|s| s.trim().to_string())
@@ -1397,12 +1490,9 @@ fn placed(record: &CycleRecord, n: Option<u32>, outcome: Outcome) -> Placed {
     }
 }
 
-/// Who a new cycle is created by: the caller's session, unless it is private.
+/// Who a new cycle is created by: the caller's session, when it is public.
 fn creator(by: &By) -> Option<&str> {
-    match by.privacy {
-        Privacy::Private => None,
-        _ => by.session.as_deref(),
-    }
+    by.public_session()
 }
 
 /// Add every commit that changed brief `id` and its record does not hold.
@@ -1419,21 +1509,16 @@ fn refresh_brief(paths: &Paths, repo: &Path, id: &str) {
     }
 }
 
-/// Whether some arc in `log` was opened on the brief at `path`.
+/// Whether some arc in `log` was opened on the brief at `path`, the note's
+/// path read through the path gateway as a record's is ([L29]).
 fn is_arcs_brief(repo: &Path, log: &str, path: &str) -> bool {
-    let root = main_repo_root(repo);
     log.lines()
         .filter_map(split_log_line)
         .any(|(_, _, marker, note)| {
             if marker != "arc-start" {
                 return false;
             }
-            let note = normal_brief(note);
-            let rel = Path::new(note)
-                .strip_prefix(&root)
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_else(|_| note.to_string());
-            rel == path
+            crate::brief::relative_path(repo, note).is_ok_and(|rel| rel == path)
         })
 }
 
@@ -1494,6 +1579,26 @@ pub fn drop_item(
         }
         if record.entries[at].dropped.is_none() {
             record.entries[at].dropped = Some(now_iso8601());
+            // An entry a session's list put there is remembered as taken off
+            // for that arc and brief, so stating the list again does not
+            // bring it back.
+            let e = &record.entries[at];
+            let mark = match (&e.stated_by, &e.arc_name) {
+                (Some(stated), Some(arc_name)) => Some(TakenOff {
+                    extra: Extra::new(),
+                    arc_name: arc_name.clone(),
+                    session: stated.session.clone(),
+                    brief_id: Some(e.brief_id.clone()),
+                }),
+                _ => None,
+            };
+            if let Some(mark) = mark.filter(|m| {
+                !record.taken_off.iter().any(|t| {
+                    (&t.arc_name, &t.session, &t.brief_id) == (&m.arc_name, &m.session, &m.brief_id)
+                })
+            }) {
+                record.taken_off.push(mark);
+            }
             save(&mut record)?;
             let detail = serde_json::json!({ "brief": record.entries[at].brief_id });
             log_work(
@@ -1532,36 +1637,13 @@ pub fn drop_item(
 /// Every record of `id` under the data root, each with the project state dir
 /// it was found in. More than one is an ambiguity the caller reports.
 pub fn find_cycle(paths: &Paths, id: &str) -> Vec<(PathBuf, CycleRecord)> {
-    if !valid_id(id) {
-        return Vec::new();
-    }
-    let projects = paths.base_data_dir.join("projects");
-    let Ok(read) = fs::read_dir(&projects) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(PathBuf, CycleRecord)> = read
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter_map(|state| {
-            let record = read_current(paths, &state.join("cycles").join(id))?;
-            Some((state, record))
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    record_store::find_in_projects(paths, "cycles", id, |dir| read_current(paths, dir))
 }
 
 /// This checkout's cycles, the most recently changed first.
 pub fn cycles(paths: &Paths, repo: &Path) -> Vec<CycleRecord> {
-    let root = cycle_root(paths, repo);
-    let Ok(read) = fs::read_dir(&root) else {
-        return Vec::new();
-    };
-    let mut all: Vec<CycleRecord> = read
-        .filter_map(|e| e.ok())
-        .filter(|e| valid_id(&e.file_name().to_string_lossy()))
-        .filter_map(|e| read_current(paths, &e.path()))
-        .collect();
+    let mut all =
+        record_store::records_in(&cycle_root(paths, repo), |dir| read_current(paths, dir));
     all.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id)));
     all
 }
@@ -1575,11 +1657,9 @@ pub fn all_cycles(paths: &Paths) -> Vec<CycleRecord> {
     };
     let mut all: Vec<CycleRecord> = read
         .filter_map(|e| e.ok())
-        .map(|e| e.path().join("cycles"))
-        .filter_map(|root| fs::read_dir(root).ok())
-        .flat_map(|dirs| dirs.filter_map(|e| e.ok()))
-        .filter(|e| valid_id(&e.file_name().to_string_lossy()))
-        .filter_map(|e| read_current(paths, &e.path()))
+        .flat_map(|e| {
+            record_store::records_in(&e.path().join("cycles"), |dir| read_current(paths, dir))
+        })
         .collect();
     all.sort_by(|a, b| {
         a.project_dir
@@ -2034,6 +2114,10 @@ pub struct CycleView {
     /// The keeper's note that work landed since a brief ahead last changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stale: Option<StaleNote>,
+    /// The keeper's most recent run: when, whether it ran, and every change
+    /// it dropped or had refused, with the reason.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<KeeperRun>,
 }
 
 /// Read `record` against its own checkout's arc log.
@@ -2098,6 +2182,7 @@ pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
         sketches: record.sketches.clone(),
         acts: record.acts.clone(),
         stale: record.stale.clone(),
+        last_run: record.last_run.clone(),
     }
 }
 
@@ -2123,6 +2208,27 @@ pub(crate) fn hold_cycle(
         return Ok(None);
     }
     crate::record_lock::hold(&dir, CYCLE_LOCK, crate::record_lock::LockMode::Wait)
+}
+
+/// The file every placement holds while it decides and writes.
+const PLACEMENT_LOCK: &str = "placement.lock";
+
+/// Hold this checkout's cycles against every other placement until the
+/// returned file drops.
+///
+/// A placement decides from more than the cycle it writes: whether an arc is
+/// queued or carried anywhere in the checkout, which cycle holds a brief.
+/// Those reads and the write are made under this one lock, so two doors
+/// placing at once cannot both decide from the same state. It is taken
+/// before any cycle's own lock and never while one is held.
+pub(crate) fn hold_placement(
+    paths: &Paths,
+    repo: &Path,
+) -> Result<crate::record_lock::Held, ArcError> {
+    let root = cycle_root(paths, repo);
+    fs::create_dir_all(&root).map_err(|e| ArcError::io("could not create the cycles", &root, e))?;
+    crate::record_lock::hold(&root, PLACEMENT_LOCK, crate::record_lock::LockMode::Wait)?
+        .ok_or_else(|| ArcError::Refused("the placement lock was not granted".into()))
 }
 
 /// This checkout's cycle `id`; refused when it is not here.
@@ -2161,12 +2267,22 @@ fn needs_bring_forward(record: &CycleRecord) -> bool {
 /// record's current path. Returns whether anything changed.
 fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
     let repo = PathBuf::from(&record.project_dir);
+    let root = main_repo_root(&repo);
+    // A brief renamed before it had a record is found where it went, over
+    // all of history: a record minted at the old path would only look for
+    // renames after its own minting, and never relink.
+    let current = |brief: &str| -> String {
+        if root.join(normal_brief(brief)).exists() {
+            return brief.to_string();
+        }
+        crate::brief::follow_rename(&root, normal_brief(brief)).unwrap_or_else(|| brief.to_string())
+    };
     let mut changed = false;
     for e in &mut record.entries {
         if !e.brief_id.is_empty() || e.brief.trim().is_empty() {
             continue;
         }
-        match crate::brief::ensure(paths, &repo, &e.brief, &By::none()) {
+        match crate::brief::ensure(paths, &repo, &current(&e.brief), &By::none()) {
             Ok(found) => {
                 e.brief = found.path;
                 e.brief_id = found.id;
@@ -2179,7 +2295,7 @@ fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
         let (Some(brief), None) = (&s.brief, &s.brief_id) else {
             continue;
         };
-        match crate::brief::ensure(paths, &repo, brief, &By::none()) {
+        match crate::brief::ensure(paths, &repo, &current(brief), &By::none()) {
             Ok(found) => {
                 s.brief = Some(found.path);
                 s.brief_id = Some(found.id);
@@ -2236,7 +2352,14 @@ pub(crate) fn save(record: &mut CycleRecord) -> Result<(), ArcError> {
     write_record(record)
 }
 
+/// Write `record` without moving its `updated` time: for what the keeper
+/// notes about its own run, which changes nothing about the cycle's work.
+pub(crate) fn save_unmoved(record: &CycleRecord) -> Result<(), ArcError> {
+    write_record(record)
+}
+
 fn write_record(record: &CycleRecord) -> Result<(), ArcError> {
+    refuse_newer("cycle", &record.id, record.version)?;
     fs::create_dir_all(&record.dir)
         .map_err(|e| ArcError::io("could not create the cycle", &record.dir, e))?;
     let json = serde_json::to_string_pretty(record)
@@ -2250,23 +2373,7 @@ fn write_record(record: &CycleRecord) -> Result<(), ArcError> {
 
 /// A fresh id no checkout's cycles under the data root already hold.
 fn mint_id(paths: &Paths) -> String {
-    loop {
-        let id = format!("{:08x}", rand::random::<u32>());
-        if find_cycle(paths, &id).is_empty() {
-            return id;
-        }
-    }
-}
-
-fn project_dir_of(repo: &Path) -> String {
-    // [L29]: a persisted and compared path goes through the gateway.
-    canonical_dir(&main_repo_root(repo))
-}
-
-fn canonical_dir(dir: &Path) -> String {
-    tugcore::pathform::resolve_to_claude_form(dir)
-        .to_string_lossy()
-        .into_owned()
+    record_store::mint_id(|id| !find_cycle(paths, id).is_empty())
 }
 
 fn read_record(dir: &Path) -> Option<CycleRecord> {
@@ -2297,7 +2404,90 @@ mod tests {
         let mut text = fs::read_to_string(&log).unwrap_or_default();
         text.push_str(line);
         text.push('\n');
-        fs::write(log, text).unwrap();
+        fs::write(&log, text).unwrap();
+    }
+
+    /// A cycle written by hand: no version field, a field at the top and one
+    /// on the entry that this binary does not know.
+    fn written_by_hand(paths: &Paths, repo: &Path, version: Option<u32>) -> PathBuf {
+        let dir = cycle_root(paths, repo).join("0000abcd");
+        fs::create_dir_all(&dir).unwrap();
+        let mut record = serde_json::json!({
+            "id": "0000abcd",
+            "name": "by hand",
+            "created": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z",
+            "project_dir": repo.display().to_string(),
+            "entries": [{
+                "n": 1, "brief": "", "added": "2026-11-01T00:00:00Z",
+                "later_entry_field": [1, 2]
+            }],
+            "next_n": 2,
+            "later_field": {"kept": true},
+        });
+        if let Some(v) = version {
+            record["version"] = v.into();
+        }
+        fs::write(dir.join(CYCLE_JSON), record.to_string()).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_cycle_keeps_the_fields_this_binary_does_not_know() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, None);
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        assert_eq!(record.version, 1, "a record with no version is version 1");
+        record.name = "renamed".into();
+        save(&mut record).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(CYCLE_JSON)).unwrap()).unwrap();
+        assert_eq!(after["name"], "renamed");
+        assert_eq!(after["version"], 1);
+        assert_eq!(after["later_field"], serde_json::json!({"kept": true}));
+        assert_eq!(
+            after["entries"][0]["later_entry_field"],
+            serde_json::json!([1, 2])
+        );
+    }
+
+    #[test]
+    fn the_keepers_nested_records_keep_fields_this_binary_does_not_know() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, None);
+        let path = dir.join(CYCLE_JSON);
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        raw["acts"] = serde_json::json!([{
+            "at": "2026-11-01T00:00:00Z", "kind": "pin", "what": "w",
+            "later_act_field": "kept"
+        }]);
+        raw["taken_off"] = serde_json::json!([{
+            "arc_name": "a", "session": "s", "later_mark_field": 3
+        }]);
+        raw["last_run"] = serde_json::json!({
+            "at": "2026-11-01T00:00:00Z", "outcome": "ran", "later_run_field": true
+        });
+        fs::write(&path, raw.to_string()).unwrap();
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        save(&mut record).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(after["acts"][0]["later_act_field"], "kept");
+        assert_eq!(after["taken_off"][0]["later_mark_field"], 3);
+        assert_eq!(after["last_run"]["later_run_field"], true);
+    }
+
+    #[test]
+    fn a_newer_cycle_is_read_and_never_saved() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, Some(RECORD_VERSION + 1));
+        let before = fs::read(dir.join(CYCLE_JSON)).unwrap();
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        assert_eq!(record.version, RECORD_VERSION + 1);
+        let err = save(&mut record).unwrap_err();
+        assert!(err.to_string().contains("too old"), "{err}");
+        assert_eq!(fs::read(dir.join(CYCLE_JSON)).unwrap(), before);
     }
 
     fn entry(brief: &str, waits: &[u32]) -> NewEntry {
@@ -2867,6 +3057,7 @@ mod tests {
         let mut record = of(vec![linked(1, &[], None)]);
         assert_eq!(chain_breaks(&record), vec!["entry 1 names no sketch"]);
         record.sketches.push(CycleSketch {
+            extra: Extra::new(),
             letter: "A".into(),
             id: "0000aaaa".into(),
             brief: None,
@@ -2959,6 +3150,8 @@ mod tests {
 
     fn of(entries: Vec<CycleEntry>) -> CycleRecord {
         CycleRecord {
+            version: RECORD_VERSION,
+            extra: Extra::new(),
             id: "00000001".into(),
             name: "C".into(),
             created: String::new(),
@@ -2973,6 +3166,7 @@ mod tests {
             pins: Vec::new(),
             taken_off: Vec::new(),
             moved_to: None,
+            last_run: None,
             dir: PathBuf::new(),
         }
     }
@@ -3110,6 +3304,7 @@ mod tests {
 
     fn sketch(letter: &str, dropped: bool) -> CycleSketch {
         CycleSketch {
+            extra: Extra::new(),
             letter: letter.into(),
             id: "0000aaaa".into(),
             brief: None,
@@ -3478,6 +3673,40 @@ mod tests {
     }
 
     #[test]
+    fn a_brief_renamed_before_it_had_a_record_relinks_where_it_went() {
+        use crate::ops::test_support::{commit_all, git, init_git_repo};
+        let (_t, repo, paths) = scratch();
+        init_git_repo(&repo);
+        let body = "# B\n\nLine one.\nLine two.\nLine three.\nLine four.\nLine five.\n";
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/b.md"), body).unwrap();
+        commit_all(&repo, "Add the brief");
+        git(&repo, &["mv", "briefs/b.md", "briefs/b-renamed.md"]);
+        commit_all(&repo, "Rename the brief");
+
+        let sketch = record_sketch(&paths, &repo, "renamed-sketch");
+        old_cycle(&paths, &repo, "0ddc0de3", &sketch);
+        let record = cycles(&paths, &repo).remove(0);
+        let two = record.entry(2).unwrap();
+        assert_eq!(two.brief, "briefs/b-renamed.md");
+        let found = crate::brief::resolve(&paths, &repo, "briefs/b-renamed.md").unwrap();
+        assert_eq!(found.id, two.brief_id);
+    }
+
+    #[test]
+    fn an_arc_log_note_in_another_spelling_of_the_root_names_the_brief() {
+        let (t, repo, _paths) = scratch();
+        let alias = t.path().join("alias");
+        std::os::unix::fs::symlink(&repo, &alias).unwrap();
+        let note = alias.join("briefs/a.md");
+        let log = format!("2026-11-01T00:00:00Z  aa  arc-start  {}\n", note.display());
+        assert!(is_arcs_brief(&repo, &log, "briefs/a.md"));
+        assert!(!is_arcs_brief(&repo, &log, "briefs/b.md"));
+        let plain = "2026-11-01T00:00:00Z  aa  arc-start  ./briefs/a.md\n";
+        assert!(is_arcs_brief(&repo, plain, "briefs/a.md"));
+    }
+
+    #[test]
     fn a_record_another_holds_is_brought_forward_in_memory_only() {
         let (_t, repo, paths) = scratch();
         let sketch = record_sketch(&paths, &repo, "held-sketch");
@@ -3552,6 +3781,7 @@ mod tests {
         assert_eq!(
             e.stated_by,
             Some(StatedBy {
+                extra: Extra::new(),
                 session: "sess-q".into(),
                 turn: Some(4),
                 added: true,
@@ -3764,6 +3994,164 @@ mod tests {
     }
 
     #[test]
+    fn a_reused_name_is_free_once_its_entry_was_discarded_or_dropped() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        for brief in ["briefs/a.md", "briefs/b.md", "briefs/c.md", "briefs/d.md"] {
+            add_entry(&paths, &repo, &id, entry(brief, &[])).unwrap();
+        }
+        let by = By::none();
+        let queue = |arc: &'static str, brief: &'static str| {
+            queue_arc(
+                &paths,
+                &repo,
+                QueueArc {
+                    arc,
+                    brief,
+                    cycle: Some(&id),
+                    label: None,
+                    waits: Vec::new(),
+                    after: None,
+                    from: Vec::new(),
+                    by: &by,
+                },
+            )
+            .unwrap()
+        };
+
+        queue("reused", "briefs/b.md");
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  reused  arc-start  briefs/b.md",
+        );
+        let first = place_arc(&paths, &repo, place("reused", "briefs/b.md", &by)).unwrap();
+        assert_eq!((first.n, first.outcome), (Some(2), Outcome::Filled));
+        log_append(&paths, &repo, "2026-11-01T01:00:00Z  reused  discarded");
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-02T00:00:00Z  reused  arc-start  briefs/a.md",
+        );
+        let again = place_arc(&paths, &repo, place("reused", "briefs/a.md", &by)).unwrap();
+        assert_eq!(
+            (again.n, again.outcome),
+            (Some(1), Outcome::Filled),
+            "the discarded generation's entry no longer holds the name"
+        );
+
+        queue("gone", "briefs/c.md");
+        drop_item(&paths, &repo, &id, "3").unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-03T00:00:00Z  gone  arc-start  briefs/d.md",
+        );
+        let placed = place_arc(&paths, &repo, place("gone", "briefs/d.md", &by)).unwrap();
+        assert_eq!(
+            (placed.n, placed.outcome),
+            (Some(4), Outcome::Filled),
+            "a dropped entry no longer holds the name"
+        );
+    }
+
+    #[test]
+    fn a_refused_placement_writes_no_cycle() {
+        let (_t, repo, paths) = scratch();
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  lone  arc-start  briefs/lone.md",
+        );
+        let missing = place_arc(
+            &paths,
+            &repo,
+            PlaceArc {
+                sketch: Some("0badc0de"),
+                name: Some("Lone"),
+                ..place("lone", "briefs/lone.md", &by)
+            },
+        );
+        assert!(
+            matches!(&missing, Err(ArcError::Refused(m)) if m.contains("sketch store")),
+            "{missing:?}"
+        );
+        assert!(
+            cycles(&paths, &repo).is_empty(),
+            "no cycle for a sketch not in the store"
+        );
+
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        let sketch = record_sketch(&paths, &repo, "unplaced");
+        let waits = place_brief(
+            &paths,
+            &repo,
+            PlaceBrief {
+                brief: "briefs/next.md",
+                sketch: Some(&sketch),
+                from_brief: None,
+                cycle: None,
+                name: Some("Next"),
+                waits: vec![1],
+                note: None,
+                by: &by,
+            },
+        );
+        assert!(
+            matches!(&waits, Err(ArcError::Refused(m)) if m.contains("wait")),
+            "{waits:?}"
+        );
+        assert!(cycles(&paths, &repo).is_empty(), "no cycle for a bad wait");
+    }
+
+    #[test]
+    fn two_doors_queueing_one_name_at_once_queue_it_once() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let by = By::none();
+        let start = std::sync::Barrier::new(2);
+        let results: Vec<Result<Placed, ArcError>> = std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..2)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        queue_arc(
+                            &paths,
+                            &repo,
+                            QueueArc {
+                                arc: "once",
+                                brief: "briefs/a.md",
+                                cycle: None,
+                                label: None,
+                                waits: Vec::new(),
+                                after: None,
+                                from: Vec::new(),
+                                by: &by,
+                            },
+                        )
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        assert_eq!(
+            results.iter().filter(|r| r.is_ok()).count(),
+            1,
+            "{results:?}"
+        );
+        let record = cycles(&paths, &repo).remove(0);
+        let named = record
+            .entries
+            .iter()
+            .filter(|e| e.arc_name.as_deref() == Some("once"))
+            .count();
+        assert_eq!(named, 1);
+    }
+
+    #[test]
     fn opening_and_joining_an_arc_each_leave_one_work_line() {
         let (_t, repo, paths) = scratch();
         crate::log::append_arc_log(&paths, &repo, "wl", "arc-start", "briefs/a.md").unwrap();
@@ -3840,7 +4228,13 @@ mod tests {
         );
         assert_eq!(record.entries[0].listed_as, None);
         assert_eq!(record.entries[0].adopted_from, None);
-        assert_eq!(serde_json::to_string_pretty(&record).unwrap(), OLD_RECORD);
+        // Written back, it gains the version every record now carries and
+        // nothing else: no keeper field appears on a record that had none.
+        assert_eq!(record.version, 1);
+        assert_eq!(
+            serde_json::to_string_pretty(&record).unwrap(),
+            OLD_RECORD.replacen("{\n", "{\n  \"version\": 1,\n", 1)
+        );
     }
 
     #[test]

@@ -32,6 +32,10 @@ pub struct Turn {
     /// The assistant's rendered lines: its prose, and one `→ Tool(…)` line
     /// per tool call.
     pub assistant: Vec<String>,
+    /// The `timestamp` of the user record that opened the turn, verbatim,
+    /// when it carried one: how a reader told that a turn ended at a given
+    /// time finds that turn rather than a later one.
+    pub opened_at: Option<String>,
 }
 
 impl Turn {
@@ -202,6 +206,10 @@ fn absorb_user(out: &mut Transcript, record: &serde_json::Value) {
         number,
         user: text,
         assistant: Vec::new(),
+        opened_at: record
+            .get("timestamp")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned),
     });
 }
 
@@ -444,6 +452,11 @@ mod tests {
         );
         assert_eq!(t.turns[1].user, "second question");
         assert_eq!(
+            t.turns[1].opened_at.as_deref(),
+            Some("2026-09-21T10:00:00.000Z"),
+            "a turn keeps the time its user record was written"
+        );
+        assert_eq!(
             t.last_timestamp.as_deref(),
             Some("2026-09-21T10:01:00.000Z")
         );
@@ -610,6 +623,7 @@ mod tests {
                 number,
                 user: format!("question {number}"),
                 assistant: vec![format!("answer {number}")],
+                opened_at: None,
             })
             .collect()
     }

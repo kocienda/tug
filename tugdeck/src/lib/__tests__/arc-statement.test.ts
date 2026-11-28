@@ -13,17 +13,21 @@ import { isCycleOfProject } from "@/components/tugways/cards/use-arc-statements"
 
 interface FixtureCase {
   name: string;
-  spec: string;
+  /** A fence body; absent on a whole-answer case, which only the core reads. */
+  spec?: string;
+  answer?: string;
   arcs?: StatedArc[];
   error?: string;
   warnings?: number;
 }
 
 describe("parseArcStatement", () => {
-  const cases = fixture as FixtureCase[];
+  const all = fixture as FixtureCase[];
+  const cases = all.filter((c): c is FixtureCase & { spec: string } => c.spec !== undefined);
 
   test("the shared fixture covers every rule", () => {
     expect(cases.length).toBeGreaterThanOrEqual(20);
+    expect(all.some((c) => c.answer !== undefined)).toBe(true);
   });
 
   for (const c of cases) {

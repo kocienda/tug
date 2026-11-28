@@ -2302,6 +2302,22 @@ fn cycle_wire(
         run_total: view.run_total as u32,
         acts,
         stale,
+        last_run: view.last_run.map(|run| tugcast_core::types::CycleRunWire {
+            at: run.at,
+            outcome: run.outcome,
+            error: run.error,
+            returned: run.returned as u32,
+            applied: run.applied as u32,
+            rejected: run
+                .rejected
+                .into_iter()
+                .map(|r| tugcast_core::types::CycleRejectedWire {
+                    change: r.change,
+                    how: r.how,
+                    reason: r.reason,
+                })
+                .collect(),
+        }),
     }
 }
 
@@ -6128,6 +6144,7 @@ Some context.
         let mut view = tugarc_core::cycle::view_cycle(&paths, &record);
         view.acts = (0..60)
             .map(|i| KeeperAct {
+                extra: Default::default(),
                 at: format!("2026-11-01T00:00:{i:02}Z"),
                 kind: "match-entry".into(),
                 what: format!("act {i}"),
@@ -6139,12 +6156,26 @@ Some context.
             })
             .collect();
         view.stale = Some(StaleNote {
+            extra: Default::default(),
             at: "2026-11-02T00:00:00Z".into(),
             landed: vec![1],
             briefs: vec![brief, "deadbeef".into()],
         });
         view.entries[1].entry.listed_as = Some("bb-listed".into());
         view.entries[2].entry.adopted_from = Some("0123abcd".into());
+        view.last_run = Some(tugarc_core::keeper::KeeperRun {
+            extra: Default::default(),
+            at: "2026-11-02T01:00:00Z".into(),
+            outcome: "ran".into(),
+            error: None,
+            returned: 2,
+            applied: 1,
+            rejected: vec![tugarc_core::keeper::RejectedChange::new(
+                "pin",
+                "dropped",
+                "cites a turn it was not shown",
+            )],
+        });
 
         let wire = cycle_wire(&paths, &root, view, &none, &none);
         assert_eq!(wire.acts.len(), 50);
@@ -6157,6 +6188,12 @@ Some context.
         assert_eq!(stale.briefs, ["briefs/a.md"]);
         assert_eq!(wire.entries[1].listed_as.as_deref(), Some("bb-listed"));
         assert_eq!(wire.entries[2].adopted_from.as_deref(), Some("0123abcd"));
+        let run = wire.last_run.as_ref().expect("the keeper's last run");
+        assert_eq!(
+            (run.outcome.as_str(), run.returned, run.applied),
+            ("ran", 2, 1)
+        );
+        assert_eq!(run.rejected[0].reason, "cites a turn it was not shown");
         let sketch = &wire.sketches[0];
         assert_eq!(sketch.written.as_deref(), Some("afterwards"));
         assert_eq!(sketch.sources.len(), 1);

@@ -1,18 +1,10 @@
-//! The arc statement: a session's declared run of arcs.
-//!
-//! A session that lays out a run of arcs writes one `tugarcs` fence, a JSON
-//! spec naming each arc, its brief, an optional label and an optional `after`
-//! list; failing a fence, each line of its answer that is exactly an arc
-//! command (`/arc <name> @<path>`) is read, in order, as the same thing with
-//! no labels. This module reads both and checks a statement against the
-//! disk, and applies one: [`state_arcs`] makes a session's queued arcs on
-//! each cycle match the run it stated.
+//! Applying a statement: making a session's queued arcs on each cycle
+//! match the run it stated, as one unit per cycle.
 
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tugcore::instance::Paths;
 use tugtool_core::paths::project_state_dir_at;
 use tugtool_core::session::now_iso8601;
@@ -26,552 +18,19 @@ use crate::error::ArcError;
 use crate::log::validate_arc_name;
 use crate::ops::main_repo_root;
 use crate::record_lock::{LockMode, hold};
-use crate::sketch::write_atomically;
+use crate::record_store::write_atomically;
 use crate::work_log::{By, Privacy, WorkKind, WorkObject};
 
-/// The fence language a statement is written under.
-pub const FENCE_LANG: &str = "tugarcs";
-
-/// The most arcs a statement holds; arcs past it are left out.
-pub const MAX_ARCS: usize = 40;
-
-/// The longest label a statement's arc should carry, in characters.
-pub const MAX_LABEL: usize = 60;
-
-/// Where a statement was read from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Source {
-    /// A `tugarcs` fence.
-    Fence,
-    /// Whole command lines of the answer's prose.
-    Prose,
-}
-
-/// One arc of a statement.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StatedArc {
-    /// The arc's name.
-    pub name: String,
-    /// The brief's path, relative to the project root.
-    pub brief: String,
-    /// A short label for the arc's entry; absent, the brief's title heads it.
-    #[serde(default)]
-    pub label: Option<String>,
-    /// The arcs this one waits on. `None` waits on the arc before it in the
-    /// statement; an empty list waits on nothing.
-    #[serde(default)]
-    pub after: Option<Vec<String>>,
-}
-
-/// A session's declared run of arcs, in the order they are meant to run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Statement {
-    pub arcs: Vec<StatedArc>,
-    pub source: Source,
-}
-
-/// Parse a `tugarcs` fence's body.
-///
-/// The error is `<path>: <reason>`, the path naming the field at fault
-/// (`$` for the whole spec, `arcs[2].name` for one field). Everything the
-/// spec can be repaired from is repaired, and each repair is one warning.
-pub fn parse_fence(body: &str) -> Result<(Statement, Vec<String>), String> {
-    let value: Value = serde_json::from_str(body).map_err(|e| format!("$: not JSON: {e}"))?;
-    let Value::Object(root) = value else {
-        return Err("$: not an object".into());
-    };
-    let mut warnings = Vec::new();
-    match root.get("tugarcs") {
-        None => return Err("tugarcs: missing".into()),
-        Some(v) if v.as_u64() == Some(1) => {}
-        Some(_) => return Err("tugarcs: must be 1".into()),
-    }
-    let arcs = match root.get("arcs") {
-        None => return Err("arcs: missing".into()),
-        Some(Value::Array(a)) => a,
-        Some(_) => return Err("arcs: not an array".into()),
-    };
-    if arcs.is_empty() {
-        return Err("arcs: empty".into());
-    }
-    for key in root.keys() {
-        if key != "tugarcs" && key != "arcs" {
-            warnings.push(format!("{key}: unknown key, ignored"));
-        }
-    }
-
-    // Every arc is checked for drawability before any is repaired, so a
-    // spec with an undrawable arc past the fortieth is still refused.
-    for (i, arc) in arcs.iter().enumerate() {
-        let Value::Object(obj) = arc else {
-            return Err(format!("arcs[{i}]: not an object"));
-        };
-        for field in ["name", "brief"] {
-            match obj.get(field) {
-                None => return Err(format!("arcs[{i}].{field}: missing")),
-                Some(Value::String(_)) => {}
-                Some(_) => return Err(format!("arcs[{i}].{field}: not a string")),
-            }
-        }
-    }
-    if arcs.len() > MAX_ARCS {
-        warnings.push(format!(
-            "arcs: {} arcs, only the first {MAX_ARCS} are read",
-            arcs.len()
-        ));
-    }
-
-    let mut out: Vec<StatedArc> = Vec::new();
-    let mut seen = BTreeSet::new();
-    for (i, arc) in arcs.iter().take(MAX_ARCS).enumerate() {
-        let obj = arc.as_object().expect("checked above");
-        let name = obj["name"].as_str().expect("checked above").to_string();
-        let brief = obj["brief"].as_str().expect("checked above").to_string();
-        for key in obj.keys() {
-            if !matches!(key.as_str(), "name" | "brief" | "label" | "after") {
-                warnings.push(format!("arcs[{i}].{key}: unknown key, ignored"));
-            }
-        }
-        if !seen.insert(name.clone()) {
-            warnings.push(format!("arcs[{i}].name: {name} is given twice, left out"));
-            continue;
-        }
-        let label = match obj.get("label") {
-            None | Some(Value::Null) => None,
-            Some(Value::String(s)) => {
-                if s.chars().count() > MAX_LABEL {
-                    warnings.push(format!(
-                        "arcs[{i}].label: longer than {MAX_LABEL} characters"
-                    ));
-                }
-                Some(s.clone())
-            }
-            Some(_) => {
-                warnings.push(format!("arcs[{i}].label: not a string, left out"));
-                None
-            }
-        };
-        let after = match obj.get("after") {
-            None | Some(Value::Null) => None,
-            Some(Value::Array(items)) => {
-                let mut names = Vec::new();
-                for (j, item) in items.iter().enumerate() {
-                    match item.as_str() {
-                        None => {
-                            warnings.push(format!("arcs[{i}].after[{j}]: not a string, left out"))
-                        }
-                        Some(n) if n == name => warnings.push(format!(
-                            "arcs[{i}].after[{j}]: {name} waits on itself, left out"
-                        )),
-                        Some(n) if names.iter().any(|m| m == n) => warnings.push(format!(
-                            "arcs[{i}].after[{j}]: {n} is given twice, left out"
-                        )),
-                        Some(n) => names.push(n.to_string()),
-                    }
-                }
-                Some(names)
-            }
-            Some(_) => {
-                warnings.push(format!("arcs[{i}].after: not an array, left out"));
-                None
-            }
-        };
-        out.push(StatedArc {
-            name,
-            brief,
-            label,
-            after,
-        });
-    }
-
-    // An `after` naming no arc of the statement may name one already on the
-    // cycle, which only the apply can say; it is kept and warned of.
-    let names: BTreeSet<&str> = out.iter().map(|a| a.name.as_str()).collect();
-    for (i, arc) in out.iter().enumerate() {
-        for n in arc.after.iter().flatten() {
-            if !names.contains(n.as_str()) {
-                warnings.push(format!(
-                    "arcs[{i}].after: {n} is not in this statement, so it must already be on the cycle"
-                ));
-            }
-        }
-    }
-
-    Ok((
-        Statement {
-            arcs: out,
-            source: Source::Fence,
-        },
-        warnings,
-    ))
-}
-
-/// A fenced code block found in an answer: its info string's first word, its
-/// body, and the lines it spans, fences included.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Block {
-    lang: String,
-    body: String,
-    first: usize,
-    last: usize,
-}
-
-/// An opening or closing fence line: the fence character, its run length,
-/// and what follows the run.
-fn fence_line(line: &str) -> Option<(char, usize, &str)> {
-    let indent = line.len() - line.trim_start_matches(' ').len();
-    if indent > 3 {
-        return None;
-    }
-    let rest = &line[indent..];
-    let ch = rest.chars().next()?;
-    if ch != '`' && ch != '~' {
-        return None;
-    }
-    let run = rest.len() - rest.trim_start_matches(ch).len();
-    if run < 3 {
-        return None;
-    }
-    Some((ch, run, &rest[run..]))
-}
-
-/// Every closed fenced code block of `text`, in order. An unclosed fence is
-/// not a block, and its lines are ordinary lines.
-fn blocks(text: &str) -> Vec<Block> {
-    let lines: Vec<&str> = text.lines().collect();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < lines.len() {
-        let Some((ch, run, info)) = fence_line(lines[i]) else {
-            i += 1;
-            continue;
-        };
-        if ch == '`' && info.contains('`') {
-            i += 1;
-            continue;
-        }
-        let close = (i + 1..lines.len()).find(|&j| {
-            fence_line(lines[j])
-                .is_some_and(|(c, r, after)| c == ch && r >= run && after.trim().is_empty())
-        });
-        let Some(close) = close else {
-            i += 1;
-            continue;
-        };
-        out.push(Block {
-            lang: info.split_whitespace().next().unwrap_or("").to_string(),
-            body: lines[i + 1..close].join("\n"),
-            first: i,
-            last: close,
-        });
-        i = close + 1;
-    }
-    out
-}
-
-/// The arc command a line is, by the prose line rule: leading whitespace,
-/// blockquote markers and one list marker removed, then one pair of
-/// backticks around the whole remainder, what is left must be exactly
-/// `/arc <name> @<path>`, the path optionally in backticks of its own.
-fn command_line(line: &str) -> Option<(String, String)> {
-    let mut rest = line.trim_start();
-    while let Some(after) = rest.strip_prefix('>') {
-        rest = after.trim_start_matches(' ');
-    }
-    rest = strip_list_marker(rest);
-    let mut rest = rest.trim_end();
-    if rest.len() >= 2 && rest.starts_with('`') && rest.ends_with('`') {
-        rest = &rest[1..rest.len() - 1];
-    }
-    let tokens: Vec<&str> = rest.split_whitespace().collect();
-    let [cmd, name, path] = tokens.as_slice() else {
-        return None;
-    };
-    if *cmd != "/arc" || validate_arc_name(name).is_err() {
-        return None;
-    }
-    let path = path
-        .strip_prefix('`')
-        .and_then(|p| p.strip_suffix('`'))
-        .unwrap_or(path);
-    let path = path.strip_prefix('@')?;
-    if path.is_empty() || path.contains('`') {
-        return None;
-    }
-    Some((name.to_string(), path.to_string()))
-}
-
-/// `rest` past one list marker and the spaces after it, or `rest` itself.
-fn strip_list_marker(rest: &str) -> &str {
-    let marker_end = if rest.starts_with(['-', '*', '+']) {
-        Some(1)
-    } else {
-        let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        (digits > 0 && rest[digits..].starts_with(['.', ')'])).then_some(digits + 1)
-    };
-    match marker_end {
-        Some(end) if rest[end..].starts_with(' ') => rest[end..].trim_start_matches(' '),
-        _ => rest,
-    }
-}
-
-/// The spec a check was handed: the body of the fenced block `text` opens
-/// with, when it is one whole fence, else `text` itself.
-pub fn spec_text(text: &str) -> String {
-    let trimmed = text.trim();
-    if fence_line(trimmed.lines().next().unwrap_or("")).is_some()
-        && let Some(block) = blocks(trimmed).into_iter().next()
-    {
-        return block.body;
-    }
-    text.to_string()
-}
-
-/// The statement an answer makes: the last `tugarcs` fence that parses,
-/// else its whole command lines in order, else none.
-///
-/// A fence that does not parse is skipped. When any fence parsed, no prose
-/// line is read; lines inside any fenced block are never read.
-pub fn read_answer(text: &str) -> Option<(Statement, Vec<String>)> {
-    let found = blocks(text);
-    if let Some(parsed) = found
-        .iter()
-        .rev()
-        .filter(|b| b.lang.eq_ignore_ascii_case(FENCE_LANG))
-        .find_map(|b| parse_fence(&b.body).ok())
-    {
-        return Some(parsed);
-    }
-    let mut arcs: Vec<StatedArc> = Vec::new();
-    let mut warnings = Vec::new();
-    for (i, line) in text.lines().enumerate() {
-        if found.iter().any(|b| b.first <= i && i <= b.last) {
-            continue;
-        }
-        let Some((name, brief)) = command_line(line) else {
-            continue;
-        };
-        if arcs.iter().any(|a| a.name == name) {
-            warnings.push(format!("{name} is given twice, left out"));
-            continue;
-        }
-        arcs.push(StatedArc {
-            name,
-            brief,
-            label: None,
-            after: None,
-        });
-    }
-    if arcs.len() > MAX_ARCS {
-        warnings.push(format!(
-            "{} arcs, only the first {MAX_ARCS} are read",
-            arcs.len()
-        ));
-        arcs.truncate(MAX_ARCS);
-    }
-    (!arcs.is_empty()).then_some((
-        Statement {
-            arcs,
-            source: Source::Prose,
-        },
-        warnings,
-    ))
-}
-
-/// What the disk says about a statement: a warning for each arc whose name
-/// is not a valid arc name and each whose brief is not a file in the
-/// checkout.
-pub fn check(_paths: &Paths, repo: &Path, statement: &Statement) -> Vec<String> {
-    let root = main_repo_root(repo);
-    let mut warnings = Vec::new();
-    for arc in &statement.arcs {
-        if let Err(e) = validate_arc_name(&arc.name) {
-            warnings.push(format!("{}: not a valid arc name: {e}", arc.name));
-        }
-        if !root.join(&arc.brief).is_file() {
-            warnings.push(format!("{}: no brief at {}", arc.name, arc.brief));
-        }
-    }
-    warnings
-}
-
-/// The statement record's format version.
-pub const STATEMENT_VERSION: u32 = 1;
-
-/// The directory of statement records in the project state dir.
-const STATEMENTS_DIR: &str = "statements";
-
-/// The lock every apply of a statement holds for its whole length.
-const STATEMENTS_LOCK: &str = "statements.lock";
-
-/// One arc of a statement record: the arc as stated, its brief's record id,
-/// and where it went. `cycle` and `n` are absent on a held arc.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RecordedArc {
-    pub name: String,
-    pub brief: String,
-    pub brief_id: String,
-    #[serde(default)]
-    pub label: Option<String>,
-    #[serde(default)]
-    pub after: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cycle: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub n: Option<u32>,
-}
-
-impl RecordedArc {
-    /// Whether the arc is held: stated, and placed on no cycle.
-    pub fn is_held(&self) -> bool {
-        self.cycle.is_none()
-    }
-}
-
-/// A session's latest statement, as `<project_state_dir>/statements/<session>.json`
-/// keeps it. A held arc is held here and nowhere else.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StatementRecord {
-    pub v: u32,
-    pub session: String,
-    #[serde(default)]
-    pub turn: Option<u32>,
-    pub at: String,
-    pub source: Source,
-    pub arcs: Vec<RecordedArc>,
-}
-
-impl StatementRecord {
-    /// The arcs of the record that are held.
-    pub fn held(&self) -> impl Iterator<Item = &RecordedArc> {
-        self.arcs.iter().filter(|a| a.is_held())
-    }
-
-    /// The record read back as the statement it keeps.
-    pub fn statement(&self) -> Statement {
-        Statement {
-            arcs: self
-                .arcs
-                .iter()
-                .map(|a| StatedArc {
-                    name: a.name.clone(),
-                    brief: a.brief.clone(),
-                    label: a.label.clone(),
-                    after: a.after.clone(),
-                })
-                .collect(),
-            source: self.source,
-        }
-    }
-}
-
-/// How a stated arc stood against the cycles when the statement was applied.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Class {
-    /// An arc that is open or has joined carries its entry.
-    Carried,
-    /// Its entry was stated by another session, or queued by hand.
-    Foreign,
-    /// Its entry was stated by this session.
-    Mine,
-    /// No entry is named for it.
-    New,
-}
-
-/// Where one stated arc went.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "outcome", rename_all = "lowercase")]
-pub enum ArcOutcome {
-    /// Queued as entry `n` of the cycle: named, added, or already there.
-    Queued { cycle: String, n: u32 },
-    /// Left exactly as it was: an entry the statement may not move.
-    Untouched { cycle: String, n: u32 },
-    /// Placed nowhere: none of the statement's arcs is on a cycle.
-    Held,
-    /// Not applied, for the reason given.
-    Skipped { reason: String },
-}
-
-/// One stated arc's class and outcome.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ArcResult {
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub class: Option<Class>,
-    #[serde(flatten)]
-    pub outcome: ArcOutcome,
-}
-
-/// What an apply did as a whole.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum StatedStatus {
-    /// Nothing was recorded: a private session, no session, or no arc left.
-    Unrecorded,
-    /// The statement is the one stored and moved nothing.
-    Unchanged,
-    /// The statement was recorded, with its work-log line.
-    Stated,
-}
-
-/// What [`state_arcs`] did: per arc its class and outcome, and per cycle the
-/// names it removed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Stated {
-    pub status: StatedStatus,
-    pub arcs: Vec<ArcResult>,
-    pub removed: BTreeMap<String, Vec<String>>,
-    pub warnings: Vec<String>,
-}
-
-/// `<project_state_dir>/statements`.
-pub fn statements_dir(paths: &Paths, repo: &Path) -> PathBuf {
-    project_state_dir_at(paths, repo).join(STATEMENTS_DIR)
-}
-
-/// Whether `session` can name a statement record: a uuid's characters,
-/// lowercase hex and hyphens, at most 36 of them.
-fn valid_session_id(session: &str) -> bool {
-    !session.is_empty()
-        && session.len() <= 36
-        && session
-            .chars()
-            .all(|c| matches!(c, '0'..='9' | 'a'..='f' | '-'))
-}
-
-/// The stored statement of `session`, when there is one.
-pub fn read_statement(paths: &Paths, repo: &Path, session: &str) -> Option<StatementRecord> {
-    if !valid_session_id(session) {
-        return None;
-    }
-    let text =
-        fs::read_to_string(statements_dir(paths, repo).join(format!("{session}.json"))).ok()?;
-    serde_json::from_str(&text).ok()
-}
-
-/// Every statement record of this checkout, by session.
-pub fn statements(paths: &Paths, repo: &Path) -> Vec<StatementRecord> {
-    let Ok(read) = fs::read_dir(statements_dir(paths, repo)) else {
-        return Vec::new();
-    };
-    let mut all: Vec<StatementRecord> = read
-        .filter_map(|e| e.ok())
-        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
-        .filter_map(|e| fs::read_to_string(e.path()).ok())
-        .filter_map(|text| serde_json::from_str(&text).ok())
-        .collect();
-    all.sort_by(|a, b| a.session.cmp(&b.session));
-    all
-}
+use super::parse::*;
+use super::store::*;
 
 /// Make the session's queued arcs match `statement`, as one unit per cycle.
 ///
-/// A fence is the whole of the session's run on each cycle it touches; a
-/// prose statement of two or more arcs replaces only when it names an arc
-/// the session already stated there, and a prose statement of one arc never
-/// replaces. Every replaced arc's entry is removed when the statement added
+/// A fence is the whole of the session's run on each cycle it touches. A
+/// prose statement only ever adds: each command line queues its arc or names
+/// it as next and removes nothing, however many lines there are, since a
+/// recap is the commonest thing a model writes. On a fence, every replaced
+/// arc's entry is removed when the statement added
 /// it and returned to what it was when it only named it; an entry whose arc
 /// is open or joined, one another session stated, and one queued by hand are
 /// never touched. A statement none of whose arcs is on a cycle is held, in
@@ -614,15 +73,43 @@ pub fn ground_statement(
     }
 }
 
-/// The session who stated `record`, as the apply that re-applies it.
+/// The session who stated `record`, as the apply that re-applies it: its
+/// latest segment, wearing every other id of the line it stated under.
 pub fn stated_by(record: &StatementRecord) -> By {
     // A private session's statement is never stored, so this one is public.
+    let mut segments: Vec<String> = Vec::new();
+    for id in std::iter::once(record.key()).chain(record.stated_by.iter().map(String::as_str)) {
+        if id != record.session && !segments.iter().any(|s| s == id) {
+            segments.push(id.to_string());
+        }
+    }
     By {
         session: Some(record.session.clone()),
         turn: record.turn,
         privacy: Privacy::Public,
-        segments: Vec::new(),
+        segments,
     }
+}
+
+/// What a list means, compared across two statements of it: each live arc's
+/// name, its brief in one spelling, and the arcs it waits on, the one before
+/// it when it names none.
+fn meaning<'a>(
+    arcs: impl Iterator<Item = (&'a str, &'a str, Option<&'a Vec<String>>)>,
+) -> BTreeSet<(String, String, Vec<String>)> {
+    let mut previous: Option<&str> = None;
+    let mut out = BTreeSet::new();
+    for (name, brief, after) in arcs {
+        let mut waits: Vec<String> = match after {
+            Some(after) => after.clone(),
+            None => previous.map(String::from).into_iter().collect(),
+        };
+        waits.sort();
+        waits.dedup();
+        out.insert((name.to_string(), normal_brief(brief).to_string(), waits));
+        previous = Some(name);
+    }
+    out
 }
 
 fn reapply(paths: &Paths, repo: &Path, record: &StatementRecord) -> Result<Stated, ArcError> {
@@ -640,7 +127,8 @@ struct Plan {
     /// Its entry on that cycle.
     n: Option<u32>,
     skip: Option<String>,
-    /// Taken off its cycle by the keeper, and stated again word for word:
+    /// Taken off its cycle by the keeper or by hand, and stated again as the
+    /// same list:
     /// kept in the statement record and placed on no entry.
     taken: bool,
 }
@@ -690,10 +178,26 @@ fn apply(
         removed: BTreeMap::new(),
         warnings: Vec::new(),
     };
-    let session = match (&by.session, by.privacy) {
-        (_, Privacy::Private) | (None, _) => return Ok(out),
-        (Some(s), _) => s.clone(),
+    let session = match by.public_session() {
+        None => return Ok(out),
+        Some(s) => s.to_owned(),
     };
+    // The rule the check and the reader hold a statement to, held here too,
+    // so a stored statement re-applied keeps to it as well.
+    let vetted = match vet(statement.arcs.clone()) {
+        Ok((arcs, warnings)) => {
+            out.warnings.extend(warnings);
+            Statement {
+                arcs,
+                source: statement.source,
+            }
+        }
+        Err(e) => {
+            out.warnings.push(e);
+            return Ok(out);
+        }
+    };
+    let statement = &vetted;
     if !valid_session_id(&session) {
         return Err(ArcError::Refused(format!(
             "{session} is not a session id a statement can be kept under"
@@ -703,10 +207,11 @@ fn apply(
     fs::create_dir_all(&state_dir)
         .map_err(|e| ArcError::io("could not create the state dir", &state_dir, e))?;
     let _statements = hold(&state_dir, STATEMENTS_LOCK, LockMode::Wait)?;
-    let stored = read_statement(paths, repo, &session);
-    // Whether this is the stored statement word for word, compared before
-    // the cycle pass moves any placement.
-    let restated = stored.as_ref().map(StatementRecord::statement).as_ref() == Some(statement);
+    // The line's record, found under any segment the session has worn.
+    let ids: Vec<&str> = std::iter::once(session.as_str())
+        .chain(by.segments.iter().map(String::as_str))
+        .collect();
+    let stored = line_record(paths, repo, &ids);
     let root = main_repo_root(repo);
 
     // Every arc that can be applied has a valid name and a brief on disk,
@@ -746,6 +251,21 @@ fn apply(
         out.arcs = results(&plans, &[]);
         return Ok(out);
     }
+    // Whether this is the stored list again: the same live arcs, briefs and
+    // waits, however the briefs were spelled and whichever arcs were skipped.
+    let restated = stored.as_ref().is_some_and(|s| {
+        meaning(
+            s.arcs
+                .iter()
+                .map(|a| (a.name.as_str(), a.brief.as_str(), a.after.as_ref())),
+        ) == meaning(plans.iter().filter(|p| p.live()).map(|p| {
+            (
+                p.arc.name.as_str(),
+                p.brief_path.as_str(),
+                p.arc.after.as_ref(),
+            )
+        }))
+    });
 
     // Every cycle of the checkout, held in ascending id order and loaded
     // under its lock, the most recently changed first.
@@ -806,31 +326,30 @@ fn apply(
     let anchor = plans.iter().filter(|p| p.live()).find_map(|p| p.cycle);
 
     let names: BTreeSet<&str> = statement.arcs.iter().map(|a| a.name.as_str()).collect();
-    let stored_held: BTreeSet<String> = stored
-        .iter()
-        .flat_map(|s| s.held().map(|a| a.name.clone()))
-        .collect();
     let mut queued: Vec<Queued> = Vec::new();
     let mut touched: BTreeSet<usize> = BTreeSet::new();
     let mut changed = false;
-    let mut restates = statement.arcs.iter().any(|a| stored_held.contains(&a.name));
+    // A fence replaces the line's held list whether or not a name overlaps;
+    // a prose list only adds to it.
+    let restates = statement.source == Source::Fence;
 
     if let Some(anchor) = anchor {
         for p in plans.iter_mut().filter(|p| p.live() && p.cycle.is_none()) {
             p.cycle = Some(anchor);
         }
-        // An arc the keeper took off stays off while the session states the
-        // same list; a different list is a fresh decision, and clears the
-        // session's marks on every cycle it touches.
+        // An arc the keeper or the user took off stays off while the session
+        // states the same list; a different list is a fresh decision, and
+        // clears the session's marks on every cycle it touches.
         for p in plans
             .iter_mut()
             .filter(|p| p.live() && p.class == Class::New)
         {
             let Some(ri) = p.cycle else { continue };
-            let marked = records[ri]
-                .taken_off
-                .iter()
-                .any(|t| t.arc_name == p.arc.name && by.is_own(&t.session));
+            let marked = records[ri].taken_off.iter().any(|t| {
+                t.arc_name == p.arc.name
+                    && by.is_own(&t.session)
+                    && t.brief_id.as_ref().is_none_or(|b| *b == p.brief_id)
+            });
             if marked && restated {
                 p.taken = true;
             }
@@ -841,12 +360,7 @@ fn apply(
             .filter_map(|p| p.cycle)
             .collect();
         for &ri in &touched {
-            let replaces = statement.source == Source::Fence
-                || (statement.arcs.len() >= 2
-                    && records[ri].entries.iter().any(|e| {
-                        own(e) && e.arc_name.as_deref().is_some_and(|n| names.contains(n))
-                    }));
-            restates |= replaces;
+            let replaces = statement.source == Source::Fence;
             let pass = CyclePass {
                 paths,
                 repo,
@@ -914,7 +428,28 @@ fn apply(
             }
         }
     }
-    if !changed && queued.is_empty() && stored.as_ref().is_some_and(|s| s.arcs == arcs) {
+    // The line keeps one record, filed under its first stating segment, and
+    // names every segment that has stated into it.
+    let key = stored
+        .as_ref()
+        .map_or_else(|| session.clone(), |s| s.key().to_string());
+    let mut segments: Vec<String> = stored
+        .as_ref()
+        .map(|s| {
+            let mut ids = s.stated_by.clone();
+            if !ids.contains(&s.session) {
+                ids.push(s.session.clone());
+            }
+            ids
+        })
+        .unwrap_or_default();
+    let new_segment = !segments.contains(&session);
+    if new_segment {
+        segments.push(session.clone());
+    }
+    let unchanged =
+        !changed && queued.is_empty() && stored.as_ref().is_some_and(|s| s.arcs == arcs);
+    if unchanged && !new_segment {
         out.status = StatedStatus::Unchanged;
         return Ok(out);
     }
@@ -922,6 +457,8 @@ fn apply(
     let record = StatementRecord {
         v: STATEMENT_VERSION,
         session: session.clone(),
+        line: Some(key.clone()),
+        stated_by: segments,
         turn: by.turn,
         at: now_iso8601(),
         source: statement.source,
@@ -933,10 +470,16 @@ fn apply(
     let json = serde_json::to_string_pretty(&record)
         .map_err(|e| ArcError::Refused(format!("could not serialize the statement: {e}")))?;
     write_atomically(
-        &dir.join(format!("{session}.json")),
+        &dir.join(format!("{key}.json")),
         (json + "\n").as_bytes(),
         "statement",
     )?;
+    if unchanged {
+        // A new segment of the line stated the same list: the record now
+        // names it, and nothing moved, so no line is appended.
+        out.status = StatedStatus::Unchanged;
+        return Ok(out);
+    }
 
     let mut detail = serde_json::json!({
         "arcs": statement.arcs.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(),
@@ -1026,6 +569,7 @@ impl CyclePass<'_> {
 
     fn stated_by(&self, added: bool) -> StatedBy {
         StatedBy {
+            extra: crate::record_version::Extra::new(),
             session: self.session.to_string(),
             turn: self.by.turn,
             added,
@@ -1335,198 +879,13 @@ fn entry_named(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-    use tempfile::TempDir;
-
-    fn arc(name: &str, brief: &str) -> StatedArc {
-        StatedArc {
-            name: name.into(),
-            brief: brief.into(),
-            label: None,
-            after: None,
-        }
-    }
-
-    #[test]
-    fn every_fixture_case_parses_as_recorded() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../tugdeck/src/lib/__tests__/fixtures/arc-statements.json");
-        let text = fs::read_to_string(&path).unwrap();
-        let cases: Vec<Value> = serde_json::from_str(&text).unwrap();
-        assert!(cases.len() >= 20, "the fixture covers every rule");
-        for case in cases {
-            let name = case["name"].as_str().unwrap();
-            let spec = case["spec"].as_str().unwrap();
-            let result = parse_fence(spec);
-            if let Some(error) = case.get("error") {
-                let err = result.expect_err(name);
-                let path = err.split(": ").next().unwrap();
-                assert_eq!(path, error.as_str().unwrap(), "{name}: {err}");
-                continue;
-            }
-            let (statement, warnings) = result.unwrap_or_else(|e| panic!("{name}: {e}"));
-            let want: Vec<StatedArc> = serde_json::from_value(case["arcs"].clone()).unwrap();
-            assert_eq!(statement.arcs, want, "{name}");
-            assert_eq!(statement.source, Source::Fence);
-            assert_eq!(
-                warnings.len() as u64,
-                case["warnings"].as_u64().unwrap(),
-                "{name}: {warnings:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_liven_line_shapes_are_read() {
-        let text = "Here is the run:\n\n\
-            1. `/arc liven-tooled-ground @briefs/liven-tooled-one-look-brief.md`\n\
-            2. /arc liven-cast-beasts @briefs/liven-cast-animals-brief.md\n\
-            > `/arc one-door @briefs/one-door-brief.md`\n\
-            /arc cast-files `@briefs/x.md`\n";
-        let (statement, warnings) = read_answer(text).unwrap();
-        assert!(warnings.is_empty());
-        assert_eq!(statement.source, Source::Prose);
-        assert_eq!(
-            statement.arcs,
-            vec![
-                arc(
-                    "liven-tooled-ground",
-                    "briefs/liven-tooled-one-look-brief.md"
-                ),
-                arc("liven-cast-beasts", "briefs/liven-cast-animals-brief.md"),
-                arc("one-door", "briefs/one-door-brief.md"),
-                arc("cast-files", "briefs/x.md"),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_command_inside_a_sentence_is_not_a_statement() {
-        for text in [
-            "Arc 3 is ready to open: `/arc liven-figures-default @briefs/liven-figures-brief.md`",
-            "/arc make the ring pulse",
-            "/arc name",
-            "- /arc name @",
-            "/arc Bad-Name @briefs/x.md",
-        ] {
-            assert_eq!(read_answer(text), None, "{text}");
-        }
-    }
-
-    #[test]
-    fn a_line_inside_a_code_fence_is_not_read() {
-        let text = "```bash\n/arc one @briefs/a.md\n```\n/arc two @briefs/b.md\n";
-        let (statement, _) = read_answer(text).unwrap();
-        assert_eq!(statement.arcs, vec![arc("two", "briefs/b.md")]);
-        assert_eq!(read_answer("~~~\n/arc one @briefs/a.md\n~~~\n"), None);
-    }
-
-    #[test]
-    fn a_fence_wins_over_lines() {
-        let text = "/arc one @briefs/a.md\n\n```tugarcs\n\
-            {\"tugarcs\": 1, \"arcs\": [{\"name\": \"two\", \"brief\": \"briefs/b.md\"}]}\n```\n";
-        let (statement, _) = read_answer(text).unwrap();
-        assert_eq!(statement.source, Source::Fence);
-        assert_eq!(statement.arcs, vec![arc("two", "briefs/b.md")]);
-    }
-
-    #[test]
-    fn the_last_fence_is_the_statement() {
-        let text = "```tugarcs\n\
-            {\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\"}]}\n```\n\
-            ````TugArcs title\n\
-            {\"tugarcs\": 1, \"arcs\": [{\"name\": \"two\", \"brief\": \"briefs/b.md\"}]}\n````\n\
-            ```tugarcs\nnot json\n```\n";
-        let (statement, _) = read_answer(text).unwrap();
-        assert_eq!(statement.arcs, vec![arc("two", "briefs/b.md")]);
-        // A fence that never parses leaves the lines to be read.
-        let text = "```tugarcs\nnot json\n```\n/arc three @briefs/c.md\n";
-        let (statement, _) = read_answer(text).unwrap();
-        assert_eq!(statement.source, Source::Prose);
-        assert_eq!(statement.arcs, vec![arc("three", "briefs/c.md")]);
-    }
-
-    #[test]
-    fn an_unclosed_fence_is_not_read() {
-        let text = "```tugarcs\n\
-            {\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\"}]}\n";
-        assert_eq!(read_answer(text), None);
-        // A close shorter than the open closes nothing.
-        let text = "````tugarcs\n\
-            {\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\"}]}\n```\n";
-        assert_eq!(read_answer(text), None);
-    }
-
-    /// The contract every session's prompt carries teaches the fence by
-    /// example, so each example has to be one the parser reads clean: every
-    /// `tugarcs` fence in it, and the spec its check example pipes in.
-    #[test]
-    fn every_example_in_the_contract_compiles_clean() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tugplug/arc-statements.md");
-        let text = fs::read_to_string(&path).unwrap();
-        let mut specs: Vec<String> = blocks(&text)
-            .into_iter()
-            .filter(|b| b.lang == FENCE_LANG)
-            .map(|b| b.body)
-            .collect();
-        assert!(!specs.is_empty(), "the contract shows a fence");
-        for block in blocks(&text).into_iter().filter(|b| b.lang == "bash") {
-            if let Some((_, rest)) = block.body.split_once("<<'SPEC'\n")
-                && let Some((spec, _)) = rest.split_once("\nSPEC")
-            {
-                specs.push(spec.to_string());
-            }
-        }
-        assert!(specs.len() >= 2, "and a check over a spec: {specs:?}");
-        for spec in &specs {
-            let (statement, warnings) = parse_fence(spec).unwrap_or_else(|e| panic!("{e}\n{spec}"));
-            assert!(warnings.is_empty(), "{warnings:?}\n{spec}");
-            assert!(!statement.arcs.is_empty());
-        }
-    }
-
-    #[test]
-    fn a_whole_fence_handed_to_the_check_is_read_as_its_body() {
-        let spec = "{\"tugarcs\": 1, \"arcs\": []}";
-        assert_eq!(spec_text(spec), spec);
-        assert_eq!(spec_text(&format!("\n```tugarcs\n{spec}\n```\n")), spec);
-        assert_eq!(spec_text(&format!("~~~\n{spec}\n~~~")), spec);
-        // An open fence is not a block, so the text is handed on whole.
-        let open = format!("```tugarcs\n{spec}\n");
-        assert_eq!(spec_text(&open), open);
-    }
-
-    #[test]
-    fn check_warns_of_a_brief_not_on_disk() {
-        let temp = TempDir::new().unwrap();
-        let repo = temp.path().join("repo");
-        fs::create_dir_all(repo.join("briefs")).unwrap();
-        fs::write(repo.join("briefs/here.md"), "# Here\n").unwrap();
-        let paths = Paths::under(&temp.path().join("state"));
-        let statement = Statement {
-            arcs: vec![
-                arc("here", "briefs/here.md"),
-                arc("gone", "briefs/gone.md"),
-                arc("Bad", "briefs/here.md"),
-            ],
-            source: Source::Fence,
-        };
-        let warnings = check(&paths, &repo, &statement);
-        assert_eq!(warnings.len(), 2, "{warnings:?}");
-        assert!(warnings[0].contains("briefs/gone.md"));
-        assert!(warnings[1].starts_with("Bad: not a valid arc name"));
-    }
-}
-
-#[cfg(test)]
 mod apply_tests {
     use super::*;
     use crate::cycle::{
         PlaceArc, QueueArc, add_entry, add_sketch, create_cycle, place_arc, queue_arc,
     };
     use crate::work_log::work_log_path;
+    use std::path::PathBuf;
     use tempfile::TempDir;
 
     const S1: &str = "0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90";
@@ -1786,7 +1145,10 @@ mod apply_tests {
     }
 
     #[test]
-    fn the_liven_sequence_leaves_the_last_list() {
+    fn the_liven_sequence_in_prose_removes_nothing() {
+        // The liven lists were written as prose, and a prose list only adds:
+        // an arc once queued stays queued under its number through every
+        // later list, recaps and shorter lists included.
         let (_t, repo, paths, id) = liven_project();
         let mut ever: BTreeMap<u32, String> = BTreeMap::new();
         for (turn, arcs) in liven() {
@@ -1794,6 +1156,35 @@ mod apply_tests {
                 &paths,
                 &repo,
                 &statement(Source::Prose, &arcs),
+                &by(S1, turn),
+            )
+            .unwrap();
+            let entries = queued(&paths, &repo, &id);
+            for (n, name) in &ever {
+                let e = entries.iter().find(|e| e.n == *n).unwrap_or_else(|| {
+                    panic!("turn {turn}: entry {n} ({name}) was removed: {stated:?}")
+                });
+                assert_eq!(e.arc_name.as_deref(), Some(name.as_str()), "turn {turn}");
+            }
+            assert!(stated.removed.is_empty(), "turn {turn}: {stated:?}");
+            for e in &entries {
+                ever.entry(e.n)
+                    .or_insert_with(|| e.arc_name.clone().unwrap());
+            }
+        }
+        let record = record(&paths, &repo, &id);
+        assert!(record.entries.iter().all(|e| e.dropped.is_none()));
+    }
+
+    #[test]
+    fn the_liven_sequence_as_fences_leaves_the_last_list() {
+        let (_t, repo, paths, id) = liven_project();
+        let mut ever: BTreeMap<u32, String> = BTreeMap::new();
+        for (turn, arcs) in liven() {
+            let stated = state_arcs(
+                &paths,
+                &repo,
+                &statement(Source::Fence, &arcs),
                 &by(S1, turn),
             )
             .unwrap();
@@ -1817,22 +1208,17 @@ mod apply_tests {
             let chain = names_of(&arcs);
             let chain: Vec<&str> = chain.iter().map(String::as_str).collect();
             match turn {
-                2 => {
-                    assert_eq!(entries.len(), 8);
-                    assert!(held(&paths, &repo, S1).is_empty());
-                }
+                // A list none of whose briefs is on a cycle is held, and
+                // leaves the cycle as the list before it left it.
                 4 => {
                     assert_eq!(entries.len(), 8);
                     assert_eq!(held(&paths, &repo, S1).len(), 4);
                 }
-                10 => {
-                    assert_eq!(entries.len(), 20);
-                    assert_eq!(held(&paths, &repo, S1).len(), 4);
-                }
                 11 => {
-                    assert_eq!(entries.len(), 20);
-                    assert_eq!(held(&paths, &repo, S1).len(), 6);
+                    assert_eq!(entries.len(), 12);
+                    assert_eq!(held(&paths, &repo, S1).len(), 2);
                 }
+                // Every other fence is the whole of what remains.
                 _ => {
                     assert_chain(&paths, &repo, &id, &chain);
                     assert!(held(&paths, &repo, S1).is_empty(), "turn {turn}");
@@ -1867,7 +1253,7 @@ mod apply_tests {
             state_arcs(
                 &paths,
                 &repo,
-                &statement(Source::Prose, &arcs),
+                &statement(Source::Fence, &arcs),
                 &by(S1, turn),
             )
             .unwrap();
@@ -1877,8 +1263,8 @@ mod apply_tests {
                 assert_eq!(entry.arc, e.arc, "turn {turn}: entry {}", e.n);
                 assert_eq!(entry.arc_name, e.arc_name);
             }
-            if turn == 10 {
-                // Two of turn 2's arcs open before the list that drops them.
+            if turn == 2 {
+                // Two of turn 2's arcs open before the lists that drop them.
                 open(
                     &paths,
                     &repo,
@@ -2334,18 +1720,21 @@ mod apply_tests {
         let id = cycle_with(&paths, &repo, "p");
         let before = record(&paths, &repo, &id);
         let lines = work_lines(&paths, &repo).len();
-        let private = By {
-            privacy: Privacy::Private,
-            ..by(S1, 1)
-        };
-        let stated = state_arcs(
-            &paths,
-            &repo,
-            &statement(Source::Fence, &[("aa", "p")]),
-            &private,
-        )
-        .unwrap();
-        assert_eq!(stated.status, StatedStatus::Unrecorded);
+        // Unknown is private: a session nobody answered for states nothing.
+        for privacy in [Privacy::Private, Privacy::Unknown] {
+            let private = By {
+                privacy,
+                ..by(S1, 1)
+            };
+            let stated = state_arcs(
+                &paths,
+                &repo,
+                &statement(Source::Fence, &[("aa", "p")]),
+                &private,
+            )
+            .unwrap();
+            assert_eq!(stated.status, StatedStatus::Unrecorded, "{privacy:?}");
+        }
         assert_eq!(record(&paths, &repo, &id), before);
         assert_eq!(work_lines(&paths, &repo).len(), lines);
         assert!(!statements_dir(&paths, &repo).exists());
@@ -2373,5 +1762,198 @@ mod apply_tests {
         let ns: BTreeSet<u32> = entries.iter().map(|e| e.n).collect();
         assert_eq!(ns.len(), 24);
         assert_eq!(statements(&paths, &repo).len(), 8);
+    }
+
+    /// `session`, wearing the earlier segments of its line.
+    fn rotated(session: &str, turn: u32, earlier: &[&str]) -> By {
+        By {
+            segments: earlier.iter().map(|s| s.to_string()).collect(),
+            ..by(session, turn)
+        }
+    }
+
+    #[test]
+    fn a_rotated_segment_states_into_its_lines_record() {
+        let (_t, repo, paths) = scratch();
+        brief(&repo, "x");
+        let list = statement(Source::Fence, &[("x-one", "x"), ("x-two", "x")]);
+        state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
+        assert_eq!(held(&paths, &repo, S1).len(), 2);
+
+        // The rotation states a different list: it replaces the line's held
+        // list, sharing no name with it, and leaves no second record.
+        let other = statement(Source::Fence, &[("x-three", "x")]);
+        state_arcs(&paths, &repo, &other, &rotated(S2, 1, &[S1])).unwrap();
+        let all = statements(&paths, &repo);
+        assert_eq!(all.len(), 1, "one record for the line");
+        let record = &all[0];
+        assert_eq!(record.key(), S1);
+        assert_eq!(record.session, S2);
+        assert_eq!(record.stated_by, vec![S1.to_string(), S2.to_string()]);
+        let only: BTreeSet<String> = ["x-three".to_string()].into();
+        assert_eq!(held(&paths, &repo, S2), only);
+        assert_eq!(held(&paths, &repo, S1), only, "found under either segment");
+
+        // Re-applied, the record answers as the line's latest segment.
+        let again = stated_by(record);
+        assert_eq!(again.session.as_deref(), Some(S2));
+        assert!(again.is_own(S1));
+    }
+
+    #[test]
+    fn a_fence_replaces_a_held_list_it_shares_no_name_with() {
+        let (_t, repo, paths) = scratch();
+        brief(&repo, "x");
+        state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &[("x-one", "x")]),
+            &by(S1, 2),
+        )
+        .unwrap();
+        state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &[("x-two", "x")]),
+            &by(S1, 3),
+        )
+        .unwrap();
+        assert_eq!(held(&paths, &repo, S1), ["x-two".to_string()].into());
+
+        // A prose line only adds to it.
+        state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Prose, &[("x-two", "x"), ("x-six", "x")]),
+            &by(S1, 4),
+        )
+        .unwrap();
+        state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Prose, &[("x-nine", "x")]),
+            &by(S1, 5),
+        )
+        .unwrap();
+        assert_eq!(
+            held(&paths, &repo, S1),
+            ["x-two", "x-six", "x-nine"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect()
+        );
+    }
+
+    #[test]
+    fn the_same_list_is_the_same_whatever_its_spelling() {
+        let (_t, repo, paths) = scratch();
+        brief(&repo, "x");
+        let list = statement(Source::Fence, &[("x-one", "x"), ("x-two", "x")]);
+        state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
+        let lines = work_lines(&paths, &repo).len();
+
+        // The same arcs, a brief spelled with `./`, an arc whose brief is
+        // not on disk, and a label changed: the same list.
+        let mut again = list.clone();
+        again.arcs[1].brief = format!("./{}", again.arcs[1].brief);
+        again.arcs[0].label = Some("First".into());
+        again.arcs.push(StatedArc {
+            name: "x-ghost".into(),
+            brief: "briefs/ghost-brief.md".into(),
+            label: None,
+            after: None,
+        });
+        let stored = read_statement(&paths, &repo, S1).unwrap();
+        let restated = meaning(
+            stored
+                .arcs
+                .iter()
+                .map(|a| (a.name.as_str(), a.brief.as_str(), a.after.as_ref())),
+        ) == meaning(
+            again.arcs[..2]
+                .iter()
+                .map(|a| (a.name.as_str(), a.brief.as_str(), a.after.as_ref())),
+        );
+        assert!(restated, "the briefs compare in one spelling");
+        // An explicit wait on the arc before is the default wait.
+        assert_eq!(
+            meaning([("a", "b.md", None), ("c", "b.md", None)].into_iter()),
+            meaning(
+                [
+                    ("a", "b.md", None),
+                    ("c", "./b.md", Some(&vec!["a".to_string()]))
+                ]
+                .into_iter()
+            )
+        );
+        state_arcs(&paths, &repo, &again, &by(S1, 3)).unwrap();
+        let stored = read_statement(&paths, &repo, S1).unwrap();
+        assert_eq!(stored.held().count(), 2);
+        assert!(work_lines(&paths, &repo).len() > lines, "the label is news");
+    }
+
+    #[test]
+    fn a_keeper_take_off_sticks_when_the_list_is_restated_in_another_spelling() {
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p")]);
+        state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
+        let two = queued(&paths, &repo, &id)
+            .into_iter()
+            .find(|e| e.arc_name.as_deref() == Some("p-two"))
+            .unwrap();
+        {
+            let _held = hold_cycle(&paths, &repo, &id).unwrap();
+            let mut r = load(&paths, &repo, &id).unwrap();
+            r.entries.retain(|e| e.n != two.n);
+            r.taken_off.push(crate::keeper::TakenOff {
+                extra: crate::record_version::Extra::new(),
+                arc_name: "p-two".into(),
+                session: S1.into(),
+                brief_id: Some(two.brief_id.clone()),
+            });
+            save(&mut r).unwrap();
+        }
+        let mut again = list.clone();
+        again.arcs[1].brief = format!("./{}", again.arcs[1].brief);
+        state_arcs(&paths, &repo, &again, &rotated(S2, 1, &[S1])).unwrap();
+        assert_eq!(
+            names(&queued(&paths, &repo, &id)),
+            ["p-one".to_string()].into()
+        );
+    }
+
+    #[test]
+    fn an_entry_dropped_by_hand_is_not_added_back_by_the_same_list() {
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p")]);
+        state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
+        let two = queued(&paths, &repo, &id)
+            .into_iter()
+            .find(|e| e.arc_name.as_deref() == Some("p-two"))
+            .unwrap();
+        crate::cycle::drop_item(&paths, &repo, &id, &two.n.to_string()).unwrap();
+        let marks = record(&paths, &repo, &id).taken_off;
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].brief_id.as_deref(), Some(two.brief_id.as_str()));
+
+        let live = |paths: &Paths, repo: &Path| -> BTreeSet<String> {
+            let entries: Vec<CycleEntry> = queued(paths, repo, &id)
+                .into_iter()
+                .filter(|e| e.dropped.is_none())
+                .collect();
+            names(&entries)
+        };
+        state_arcs(&paths, &repo, &list, &by(S1, 3)).unwrap();
+        assert_eq!(live(&paths, &repo), ["p-one".to_string()].into());
+
+        // A different list is a fresh decision, and queues it again.
+        let other = statement(
+            Source::Fence,
+            &[("p-one", "p"), ("p-two", "p"), ("p-six", "p")],
+        );
+        state_arcs(&paths, &repo, &other, &by(S1, 4)).unwrap();
+        assert!(live(&paths, &repo).contains("p-two"));
     }
 }

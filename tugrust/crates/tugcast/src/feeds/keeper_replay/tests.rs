@@ -29,13 +29,25 @@ fn fixture() -> (TempDir, PathBuf, PathBuf) {
 }
 
 async fn play(script: &Script, scratch: &Path, fake: &Arc<FakeSpawner>) -> (i32, Vec<String>) {
+    play_with(script, scratch, fake, &|_| Some(false)).await
+}
+
+async fn play_with(
+    script: &Script,
+    scratch: &Path,
+    fake: &Arc<FakeSpawner>,
+    private: &(dyn Fn(&str) -> Option<bool> + Sync),
+) -> (i32, Vec<String>) {
     let mut out = Vec::new();
     let code = replay(
         script,
         scratch,
         pool(fake),
         ClaudeHome::at(scratch.join("claude")),
-        scratch.join("session_index.db"),
+        ReplaySessions {
+            index: scratch.join("session_index.db"),
+            private,
+        },
         false,
         &mut out,
     )
@@ -112,6 +124,38 @@ async fn a_project_not_on_this_machine_is_one_line_and_no_failure() {
     let (code, lines) = play(&script, &scratch, &fake).await;
     assert_eq!(lines, [NOT_HERE]);
     assert_eq!(code, 0);
+}
+
+/// A session the real ledger marks private, or one no ledger answers for,
+/// refuses the run before anything is acted out.
+#[tokio::test]
+async fn a_private_or_unanswered_session_refuses_the_replay() {
+    let (_t, project, scratch) = fixture();
+    let script: Script = serde_json::from_value(serde_json::json!({
+        "project": project,
+        "moments": [
+            {"do": "brief", "path": "briefs/a.md", "session": "sess-public"},
+            {"do": "state", "session": "sess-secret", "turn": 3}
+        ]
+    }))
+    .unwrap();
+    let fake = FakeSpawner::always(Ok(r#"{"changes": []}"#.to_string()));
+    let private = |s: &str| match s {
+        "sess-public" => Some(false),
+        "sess-secret" => Some(true),
+        _ => None,
+    };
+    let (code, lines) = play_with(&script, &scratch, &fake, &private).await;
+    assert_eq!(code, 1);
+    assert_eq!(lines.len(), 1, "{lines:#?}");
+    assert!(lines[0].contains("sess-secret is private"), "{lines:#?}");
+    assert!(!scratch.join("project").exists(), "nothing was acted out");
+    assert!(fake.turns_seen().is_empty(), "no model turn ran");
+
+    let unanswered = |s: &str| (s == "sess-public").then_some(false);
+    let (code, lines) = play_with(&script, &scratch, &fake, &unanswered).await;
+    assert_eq!(code, 1);
+    assert!(lines[0].contains("no ledger on this machine"), "{lines:#?}");
 }
 
 /// The shipped day reads as a script, and every moment in it is one the

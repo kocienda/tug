@@ -860,6 +860,17 @@ pub fn append_arc_start(
     append_arc_log(paths, repo_root, arc, "arc-start", document)
 }
 
+/// [`append_arc_start`], naming the session that opened the arc.
+pub fn append_arc_start_by(
+    paths: &Paths,
+    repo_root: &Path,
+    arc: &str,
+    document: &str,
+    by: &crate::work_log::By,
+) -> Result<(), TugError> {
+    crate::log::append_arc_log_by(paths, repo_root, arc, "arc-start", document, by)
+}
+
 /// Append `arc-kind` — which kind of arc this is.
 ///
 /// A line of its own rather than a second field on `arc-start`, because

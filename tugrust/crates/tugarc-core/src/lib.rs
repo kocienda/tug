@@ -30,6 +30,14 @@ pub mod brief;
 /// The one lock every work record is written under.
 pub mod record_lock;
 
+/// What the cycle, brief and sketch stores share: ids, finding, listing and
+/// the one spelling of a checkout a record persists.
+pub(crate) mod record_store;
+
+/// The version every work record carries, and the fields a binary does not
+/// know, kept across a save.
+pub mod record_version;
+
 /// The work log: one JSON line per change to a sketch, a brief, a queued arc
 /// or an arc, which tugcast reads into facts.
 pub mod work_log;

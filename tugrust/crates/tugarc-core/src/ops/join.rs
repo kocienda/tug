@@ -16,8 +16,8 @@ use super::{
 };
 use crate::error::ArcError;
 use crate::log::{
-    ArcDeclaration, ArcDeclarations, AuditStaleness, AuditedPair, FitFact, append_arc_log,
-    read_declarations,
+    ArcDeclaration, ArcDeclarations, AuditStaleness, AuditedPair, FitFact, acting,
+    append_arc_log_by, read_declarations,
 };
 
 /// How [`join_in`] integrates an arc into its base branch ([P14]).
@@ -1927,6 +1927,7 @@ pub fn join_in_with_progress(
                 branch: &branch,
                 worktree: &worktree,
                 origin: opts.origin.as_deref(),
+                session: opts.session_id.as_deref(),
             },
             op.seq,
             progress,
@@ -2232,6 +2233,7 @@ pub fn join_in_with_progress(
             branch: &branch,
             worktree: &worktree,
             origin: opts.origin.as_deref(),
+            session: opts.session_id.as_deref(),
         },
         op_seq,
         progress,
@@ -2609,6 +2611,8 @@ struct TeardownTarget<'a> {
     branch: &'a str,
     worktree: &'a Path,
     origin: Option<&'a str>,
+    /// The session that asked for the join, named on its work-log line.
+    session: Option<&'a str>,
 }
 
 /// The resumable teardown half of a join: remove the worktree, delete the
@@ -2634,6 +2638,7 @@ fn finish_join_teardown(
         branch,
         worktree,
         origin,
+        session,
     } = target;
     // Captured while the branch still exists and the arc log has not had its
     // terminal line written: both are gone by the time the outcome is read,
@@ -2705,7 +2710,7 @@ fn finish_join_teardown(
         Some(origin) => format!("joined via {origin}"),
         None => "joined".to_string(),
     };
-    append_arc_log(paths, repo_root, name, &short, &note)
+    append_arc_log_by(paths, repo_root, name, &short, &note, &acting(session))
         .map_err(|e| ArcError::arc_log(paths, repo_root, e))?;
 
     let base_branch = base_branch_of(paths, repo_root, op_seq, name);

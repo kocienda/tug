@@ -12,7 +12,10 @@
 //!
 //! Nothing outside `--scratch` is written. The briefs are copied in, the
 //! transcripts are read where they lie, and the machine's session index is
-//! opened read-only, as every reader of it does.
+//! opened read-only, as every reader of it does. Every session a moment
+//! names is looked up in the ledger of the instance that recorded it, read-only,
+//! before anything is acted out: a private session, or one no ledger here
+//! answers for, refuses the run, since nothing of a private session is replayed.
 
 use std::fs;
 use std::io::Write;
@@ -74,6 +77,24 @@ pub enum Moment {
     Join { arc: String },
     /// A request that the keeper look at a cycle again.
     Keep { cycle: String, note: Option<String> },
+}
+
+impl Script {
+    /// Every session a moment names, each once, in the order first named.
+    fn sessions(&self) -> Vec<&str> {
+        let mut out: Vec<&str> = Vec::new();
+        for moment in &self.moments {
+            let session = match moment {
+                Moment::Brief { session, .. } | Moment::Open { session, .. } => session.as_deref(),
+                Moment::State { session, .. } => Some(session.as_str()),
+                Moment::Join { .. } | Moment::Keep { .. } => None,
+            };
+            if let Some(s) = session.filter(|s| !out.contains(s)) {
+                out.push(s);
+            }
+        }
+        out
+    }
 }
 
 impl Moment {
@@ -166,11 +187,28 @@ pub async fn run(args: &KeeperReplayArgs) -> i32 {
         &args.scratch,
         pool,
         ClaudeHome::from_env(),
-        tugcore::instance::session_index_db_path(),
+        ReplaySessions {
+            index: tugcore::instance::session_index_db_path(),
+            private: &|session: &str| {
+                tugcore::session_finder::session_private(
+                    session,
+                    &tugcore::instance::session_index_db_path(),
+                    &tugcore::instance::base_data_dir(),
+                )
+            },
+        },
         args.show_rounds,
         &mut out,
     )
     .await
+}
+
+/// Where the replay reads about sessions: the machine's session index, and
+/// whether a session is private, which the real ledger that recorded it says.
+pub struct ReplaySessions<'a> {
+    pub index: PathBuf,
+    /// `Some(true)` private, `Some(false)` public, `None` unanswered.
+    pub private: &'a (dyn Fn(&str) -> Option<bool> + Sync),
 }
 
 /// Act the script out under `scratch` and print the run and its verdict to
@@ -180,10 +218,14 @@ pub async fn replay(
     scratch: &Path,
     pool: Arc<SharedAgentPool>,
     claude_home: ClaudeHome,
-    session_index: PathBuf,
+    sessions: ReplaySessions<'_>,
     show_rounds: bool,
     out: &mut dyn Write,
 ) -> i32 {
+    let ReplaySessions {
+        index: session_index,
+        private,
+    } = sessions;
     let mut say = |line: &str| {
         let _ = writeln!(out, "{line}");
     };
@@ -193,6 +235,23 @@ pub async fn replay(
     }
     let project = scratch.join("project");
     let paths = Paths::under(&scratch.join("state"));
+    for session in script.sessions() {
+        match private(session) {
+            Some(false) => {}
+            Some(true) => {
+                say(&format!(
+                    "error setup: session {session} is private, and a private session is never replayed"
+                ));
+                return 1;
+            }
+            None => {
+                say(&format!(
+                    "error setup: no ledger on this machine says whether session {session} is private, so it is not replayed"
+                ));
+                return 1;
+            }
+        }
+    }
     if let Err(e) = copy_briefs(&script.project, &project) {
         say(&format!("error setup: the briefs could not be copied: {e}"));
         return 1;

@@ -1363,6 +1363,10 @@ pub struct CycleWire {
     /// last changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stale: Option<CycleStaleWire>,
+    /// The keeper's most recent run on the cycle: when, whether it ran, and
+    /// each change it dropped or had refused. Carried, not drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<CycleRunWire>,
 }
 
 /// One change the keeper made to a cycle, as its log shows it.
@@ -1401,6 +1405,34 @@ pub struct CycleStaleWire {
     /// relative to the project root.
     #[serde(default)]
     pub briefs: Vec<String>,
+}
+
+/// The keeper's most recent run on a cycle.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleRunWire {
+    pub at: String,
+    /// `ran`, `failed` or `off`.
+    pub outcome: String,
+    /// Why the run failed, for `failed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub returned: u32,
+    #[serde(default)]
+    pub applied: u32,
+    /// Every change dropped before apply or refused at it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rejected: Vec<CycleRejectedWire>,
+}
+
+/// A change the keeper did not make, and why.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleRejectedWire {
+    /// The change's kind, or `unknown`.
+    pub change: String,
+    /// `dropped` or `refused`.
+    pub how: String,
+    pub reason: String,
 }
 
 /// One entry of a cycle: a brief, the arc it is tied to, and its state.
