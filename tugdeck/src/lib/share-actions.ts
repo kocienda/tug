@@ -199,7 +199,10 @@ async function currentArtifact(ctx: ShareActionContext): Promise<ShareArtifact |
   return makeArtifact(ctx);
 }
 
-/** Show the selected entries, in the shade's format, in the host's preview sheet. */
+/**
+ * Show the selected entries, in the shade's format, in the host's preview
+ * sheet. A preview is a look before sending, so it never completes a share.
+ */
 export async function previewShare(ctx: ShareActionContext): Promise<void> {
   const artifact = await currentArtifact(ctx);
   if (artifact === null) return;
@@ -217,28 +220,33 @@ export async function previewShare(ctx: ShareActionContext): Promise<void> {
  * the rendered file itself, with the Markdown beside it as the plain-text
  * flavour. What pastes is the rendering as it was drawn — a PDF is not
  * re-expressed as HTML, which a mail client lays out its own way.
+ * Resolves `true` when the copy was made, which completes the share.
  */
-export async function copyShare(ctx: ShareActionContext): Promise<void> {
+export async function copyShare(ctx: ShareActionContext): Promise<boolean> {
   const artifact = await currentArtifact(ctx);
-  if (artifact === null) return;
+  if (artifact === null) return false;
   if (artifact.format !== "markdown") {
     const result = await shareCopyFile(artifact.path, artifact.markdown);
     if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
     else if (result !== "done") ctx.notify()?.caution("Couldn't copy the rendering");
     else ctx.notify()?.success("Copied");
-    return;
+    return result === "done";
   }
   if (!writeClipboardViaNative(artifact.markdown, "", "")) {
     ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
-    return;
+    return false;
   }
   ctx.notify()?.success("Copied");
+  return true;
 }
 
-/** Save the artifact through the host's save panel. */
-export async function saveShare(ctx: ShareActionContext): Promise<void> {
+/**
+ * Save the artifact through the host's save panel. Resolves `true` when the
+ * file was saved, which completes the share; a cancelled panel does not.
+ */
+export async function saveShare(ctx: ShareActionContext): Promise<boolean> {
   const artifact = await currentArtifact(ctx);
-  if (artifact === null) return;
+  if (artifact === null) return false;
   const result = await shareSave({
     format: artifact.format,
     text: artifact.format === "markdown" ? artifact.markdown : "",
@@ -249,18 +257,20 @@ export async function saveShare(ctx: ShareActionContext): Promise<void> {
   else if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
   else if (result === "failed") ctx.notify()?.caution("Couldn't save the turns");
   // "canceled" → no bulletin.
+  return result === "done";
 }
 
 /**
  * Share the artifact through the system share picker, anchored at the rect
  * `anchor` reads — the Share… button's, in this page's viewport, read once
- * the artifact is made.
+ * the artifact is made. Resolves `true` when the picker was shown, which
+ * completes the share: what is picked there is the picker's own.
  */
-export async function pickShare(ctx: ShareActionContext, anchor: () => ShareAnchor | null): Promise<void> {
+export async function pickShare(ctx: ShareActionContext, anchor: () => ShareAnchor | null): Promise<boolean> {
   const artifact = await currentArtifact(ctx);
-  if (artifact === null) return;
+  if (artifact === null) return false;
   const rect = anchor();
-  if (rect === null) return;
+  if (rect === null) return false;
   const result = await sharePick(
     {
       format: artifact.format,
@@ -272,4 +282,5 @@ export async function pickShare(ctx: ShareActionContext, anchor: () => ShareAnch
   if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
   else if (result === "failed") ctx.notify()?.caution("Couldn't show the share picker");
   // "shown" → the picker speaks for itself.
+  return result === "shown";
 }

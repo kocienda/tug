@@ -75,17 +75,22 @@ export function shareEntryKeyForRow(row: SessionRowDescriptor): string | null {
 
 /**
  * The mark for a cell's row: a {@link ShareTurnMark} while share mode is on
- * and the row has an entry key ({@link shareEntryKeyForRow}), otherwise
- * `undefined` (the row draws no check).
+ * at its first step, picking turns, and the row has an entry key
+ * ({@link shareEntryKeyForRow}), otherwise `undefined` (the row draws no
+ * check). The second step, format and send, hides the checks: Change Turns
+ * is the way back to the selection.
  */
 export function useShareTurnMark(row: SessionRowDescriptor): React.ReactNode {
   const context = React.useContext(ShareTurnsContext);
-  const active = useSyncExternalStore(
+  const picking = useSyncExternalStore(
     context?.store.subscribe ?? noopSubscribe,
-    () => context?.store.getSnapshot().active ?? false,
+    () => {
+      const snapshot = context?.store.getSnapshot();
+      return snapshot !== undefined && snapshot.active && snapshot.step === "pick";
+    },
   );
   const entryKey = shareEntryKeyForRow(row);
-  if (context === null || !active || entryKey === null || row.turn === undefined) return undefined;
+  if (context === null || !picking || entryKey === null || row.turn === undefined) return undefined;
   return <ShareTurnMark entryKey={entryKey} turnKey={row.turn.turnKey} context={context} />;
 }
 

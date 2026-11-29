@@ -66,8 +66,20 @@ body {
    (`session-arc-shade.tsx`), and so follows an adjustment and a drag of the
    grip in the frame they happen. What the rise and the fall move is the share
    of it given up, a registered number on the shade's own curve and duration,
-   so the pane's edge and the shade's travel together. */
+   so the pane's edge and the shade's travel together.
+
+   The Share Turns shade pushes the same pane by the same mechanism, its
+   height written by the card (`session-card.tsx`) as `--tugx-share-shade-push`
+   and its rise set by `data-share-shade-pushed`. The two shades exclude each
+   other, so one term is zero whenever the other is not; they share the one
+   rule because the pane has one bottom margin. */
 @property --tugx-arc-shade-rise {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --tugx-share-shade-rise {
   syntax: "<number>";
   inherits: false;
   initial-value: 0;
@@ -75,12 +87,22 @@ body {
 
 .session-view-pane[data-view="transcript"] {
   --tugx-arc-shade-rise: 0;
-  margin-block-end: calc(var(--tugx-arc-shade-push, 0px) * var(--tugx-arc-shade-rise));
-  transition: --tugx-arc-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out;
+  --tugx-share-shade-rise: 0;
+  margin-block-end: calc(
+    var(--tugx-arc-shade-push, 0px) * var(--tugx-arc-shade-rise)
+    + var(--tugx-share-shade-push, 0px) * var(--tugx-share-shade-rise)
+  );
+  transition:
+    --tugx-arc-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out,
+    --tugx-share-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out;
 }
 
 .session-view-pane[data-view="transcript"][data-arc-shade-pushed] {
   --tugx-arc-shade-rise: 1;
+}
+
+.session-view-pane[data-view="transcript"][data-share-shade-pushed] {
+  --tugx-share-shade-rise: 1;
 }
 
 /* A cycle's rest is set when it rises (see `session-arc-shade.tsx`), and its

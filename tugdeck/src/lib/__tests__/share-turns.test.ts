@@ -15,6 +15,7 @@ import type {
   TurnEntry,
 } from "@/lib/code-session-store/types";
 import type { SessionIdentity } from "@/lib/session-identity";
+import type { TaggedValue } from "@/lib/tugbank-client";
 import {
   applyOfferRunStrings,
   applyShareStrings,
@@ -36,6 +37,8 @@ import {
   shareOfferRuns,
   shareSignature,
   shareTurnNumbers,
+  shareEntryAddresses,
+  shareSelectionLine,
   toggleTurn,
   toolCallSummaryLine,
   type ShareHeader,
@@ -45,6 +48,7 @@ import { transcriptToMarkdown } from "@/lib/transcript-export";
 import { turnEntryToMarkdown } from "@/lib/turn-entry-markdown";
 import { hashCommand, runOfferKey, type RunOfferRun } from "@/lib/run-offer-store";
 import { ShareTurnsStore, type ShareArtifact } from "@/lib/share-turns-store";
+import { DEFAULT_SHARE_SETTINGS, memoryShareSettings, parseShareSettings } from "@/lib/share-settings";
 import { seedPathsFor } from "@/lib/code-session-store";
 
 // ---------------------------------------------------------------------------
@@ -344,10 +348,62 @@ describe("buildShareSlice", () => {
   test("honours each tool mode", () => {
     const full = buildShareSlice(transcript(), whole(transcript(), "t2"), "full");
     const summaries = buildShareSlice(transcript(), whole(transcript(), "t2"), "summaries");
-    const none = buildShareSlice(transcript(), whole(transcript(), "t2"), "none");
+    const response = buildShareSlice(transcript(), whole(transcript(), "t2"), "response");
     expect(full[0].messages.filter((m) => m.kind === "tool_use")).toHaveLength(2);
     expect(summaries[0].messages.filter((m) => m.kind === "tool_use")).toHaveLength(2);
-    expect(none[0].messages.map((m) => m.kind)).toEqual(["user_message", "assistant_text"]);
+    expect(response[0].messages.map((m) => m.kind)).toEqual(["user_message", "assistant_text"]);
+  });
+
+  test("response only keeps an answer's text after its last tool call, and drops the narration before it", () => {
+    const answer = [
+      turn("w", "user", 1, [
+        user("w-u", "chart it"),
+        prose("w-n1", "Let me look."),
+        tool("w-t1", "Write", { file_path: "a" }),
+        prose("w-n2", "Now run it."),
+        tool("w-t2", "Bash", { command: "x" }),
+        thinking("w-th", "hmm"),
+        prose("w-r1", "Here is the chart."),
+        prose("w-r2", "```tugchart\n{}\n```"),
+      ]),
+    ];
+    const slice = buildShareSlice(answer, whole(answer, "w"), "response");
+    expect(slice[0].messages.map((m) => m.messageKey)).toEqual(["w-u", "w-r1", "w-r2"]);
+  });
+
+  test("response only keeps an answer's last run of text when it ends on a tool call", () => {
+    const answer = [
+      turn("e", "user", 1, [
+        user("e-u", "go"),
+        prose("e-n1", "First."),
+        tool("e-t1", "Read", { file_path: "a" }),
+        prose("e-r1", "Second,"),
+        thinking("e-th", "hmm"),
+        prose("e-r2", "and more."),
+        tool("e-t2", "Bash", { command: "x" }),
+      ]),
+    ];
+    const slice = buildShareSlice(answer, whole(answer, "e"), "response");
+    expect(slice[0].messages.map((m) => m.messageKey)).toEqual(["e-u", "e-r1", "e-r2"]);
+  });
+
+  test("response only keeps an answer with no tool calls whole, and a prompt and an ink turn whole", () => {
+    const live = transcript();
+    const slice = buildShareSlice(live, whole(live, "t1", "t3", "t4"), "response");
+    expect(slice.map((t) => t.messages.map((m) => m.messageKey))).toEqual([
+      ["t1-u", "t1-a"],
+      ["t3-a"],
+      ["t4-u", "t4-a"],
+    ]);
+    // The prompt alone, under response, is still the prompt.
+    const promptOnly = buildShareSlice(live, new Set(["t2#0"]), "response");
+    expect(promptOnly[0].messages.map((m) => m.kind)).toEqual(["user_message"]);
+  });
+
+  test("response only leaves out an answer with no text at all", () => {
+    const answer = [turn("n", "user", 1, [user("n-u", "go"), tool("n-t", "Bash", { command: "x" })])];
+    const slice = buildShareSlice(answer, new Set(["n#1"]), "response");
+    expect(slice).toEqual([]);
   });
 
   test("an entry is shared alone: a prompt without its answer, an answer without its prompt", () => {
@@ -379,7 +435,7 @@ describe("buildShareSlice", () => {
     const slice = buildShareSlice(transcript(), whole(transcript(), "t2"), "full");
     expect(shareExpansionOverrides(slice, "summaries")).toEqual({ "tu-a": true });
     expect(shareExpansionOverrides(slice, "full")).toEqual({ "tu-a": false });
-    expect(shareExpansionOverrides(slice, "none")).toEqual({});
+    expect(shareExpansionOverrides(slice, "response")).toEqual({});
   });
 });
 
@@ -582,9 +638,9 @@ describe("shareDocumentMarkdown", () => {
     );
   });
 
-  test("writes no tool sections under none, and no thinking in any mode", () => {
-    const slice = buildShareSlice(goldenTranscript(), whole(goldenTranscript(), "t2", "t3"), "none");
-    const md = shareDocumentMarkdown({ turns: slice, toolMode: "none", header });
+  test("writes no tool sections under response, and no thinking in any mode", () => {
+    const slice = buildShareSlice(goldenTranscript(), whole(goldenTranscript(), "t2", "t3"), "response");
+    const md = shareDocumentMarkdown({ turns: slice, toolMode: "response", header });
     expect(md).not.toContain("Tool: Read");
     expect(md).not.toContain("→ Read");
     expect(md).not.toContain("## Response");
@@ -846,10 +902,10 @@ describe("ShareTurnsStore held artifact", () => {
     return store;
   }
 
-  test("a share starts as a PDF with tool calls as summaries", () => {
+  test("a share starts as a PDF of the response only", () => {
     const s = new ShareTurnsStore().getSnapshot();
     expect(s.format).toBe("pdf");
-    expect(s.toolMode).toBe("summaries");
+    expect(s.toolMode).toBe("response");
   });
 
   test("nothing held before an artifact is made, current after it", () => {
@@ -868,7 +924,7 @@ describe("ShareTurnsStore held artifact", () => {
     const store = holding();
     store.setToolMode("full");
     expect(store.holdsCurrent()).toBe(false);
-    store.setToolMode("summaries");
+    store.setToolMode("response");
     expect(store.holdsCurrent()).toBe(true);
     store.setFormat("pdf");
     expect(store.holdsCurrent()).toBe(false);
@@ -916,5 +972,89 @@ describe("ShareTurnsStore held artifact", () => {
     const before = store.getSnapshot();
     store.clearMarks();
     expect(store.getSnapshot()).toBe(before);
+  });
+});
+
+describe("the shade's two steps", () => {
+  test("a share opens on step 1 unless asked for step 2, and leaving goes back to step 1", () => {
+    const store = new ShareTurnsStore(memoryShareSettings());
+    store.enter();
+    expect(store.getSnapshot().step).toBe("pick");
+    store.setStep("send");
+    expect(store.getSnapshot().step).toBe("send");
+    store.leave();
+    expect(store.getSnapshot().step).toBe("pick");
+    store.enter(["t2#1"], "t2#1", "send");
+    expect(store.getSnapshot().step).toBe("send");
+    expect([...store.getSnapshot().selected]).toEqual(["t2#1"]);
+  });
+
+  test("Change Turns keeps the selection", () => {
+    const store = new ShareTurnsStore(memoryShareSettings());
+    store.enter(["t2#1"], "t2#1", "send");
+    store.setStep("pick");
+    expect([...store.getSnapshot().selected]).toEqual(["t2#1"]);
+  });
+});
+
+describe("the settings Share Turns used last", () => {
+  test("a machine that has never shared starts on Response only, PDF and Copy", () => {
+    expect(DEFAULT_SHARE_SETTINGS).toEqual({ toolMode: "response", format: "pdf", action: "copy" });
+    const s = new ShareTurnsStore(memoryShareSettings()).getSnapshot();
+    expect([s.toolMode, s.format, s.action]).toEqual(["response", "pdf", "copy"]);
+  });
+
+  test("each choice is written as it is made", () => {
+    const port = memoryShareSettings();
+    const store = new ShareTurnsStore(port);
+    store.setToolMode("full");
+    store.setFormat("markdown");
+    store.setAction("save");
+    expect(port.current).toEqual({ toolMode: "full", format: "markdown", action: "save" });
+  });
+
+  test("entering reads them again, so another card's choice is the one offered", () => {
+    const port = memoryShareSettings();
+    const here = new ShareTurnsStore(port);
+    const there = new ShareTurnsStore(port);
+    there.setFormat("png");
+    there.setToolMode("summaries");
+    here.enter(["a#0"], "a#0", "send");
+    expect([here.getSnapshot().format, here.getSnapshot().toolMode]).toEqual(["png", "summaries"]);
+  });
+
+  test("a stored value this build does not know reads as never set", () => {
+    expect(
+      parseShareSettings({
+        toolMode: { kind: "string", value: "none" },
+        format: { kind: "string", value: "markdown" },
+        action: { kind: "string", value: 7 } as unknown as TaggedValue,
+      }),
+    ).toEqual({ toolMode: "response", format: "markdown", action: "copy" });
+  });
+});
+
+describe("the selection line", () => {
+  const snap = { replayWindow: { firstLoadedTurnIndex: 16 } } as unknown as CodeSessionSnapshot;
+  const transcript = (): TurnEntry[] => [
+    turn("t17", "user", 1, [user("u", "q"), prose("a", "x")]),
+    turn("s1", "shell", 2, [shellExchange("sx", "ls", "", 0)]),
+    turn("t18", "user", 3, [user("u2", "q2"), prose("a2", "y"), user("u3", "steer"), prose("a3", "z")]),
+  ];
+
+  test("names each selected entry by the address the card shows, in transcript order", () => {
+    const t = transcript();
+    const all = new Set(selectableEntryKeys(t));
+    expect(shareEntryAddresses(t, snap, all)).toEqual(["#u17", "#a17", "#s1", "#u19", "#a19", "#u19.2", "#a19.2"]);
+    expect(shareEntryAddresses(t, snap, new Set(["t17#1"]))).toEqual(["#a17"]);
+  });
+
+  test("counts the entries and names the first few", () => {
+    expect(shareSelectionLine(["#a17"])).toBe("1 turn · #a17");
+    expect(shareSelectionLine(["#u17", "#a17", "#u18", "#a18"])).toBe("4 turns · #u17, #a17, #u18, #a18");
+    expect(shareSelectionLine(["#u1", "#a1", "#u2", "#a2", "#u3", "#a3", "#u4", "#a4"])).toBe(
+      "8 turns · #u1, #a1, #u2, #a2, #u3, #a3 and 2 more",
+    );
+    expect(shareSelectionLine([])).toBe("No turns selected");
   });
 });

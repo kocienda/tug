@@ -805,7 +805,10 @@ function composeRowLayout(
  * number wherever it is named. An index past the committed transcript (the
  * in-flight turn's `transcript.length`) numbers the next turn.
  */
-export function turnNumberAt(snap: CodeSessionSnapshot, transcriptIndex: number): number {
+export function turnNumberAt(
+  snap: Pick<CodeSessionSnapshot, "replayWindow">,
+  transcriptIndex: number,
+): number {
   return (snap.replayWindow?.firstLoadedTurnIndex ?? 0) + transcriptIndex + 1;
 }
 

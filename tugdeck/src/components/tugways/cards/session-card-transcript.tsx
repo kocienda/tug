@@ -212,6 +212,7 @@ import {
 import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import {
   ShareTurnsContext,
+  shareEntryKeyForRow,
   useShareFromHereEntries,
   useShareTurnMark,
   type ShareTurnsContextValue,
@@ -752,6 +753,7 @@ const UserMessageCell = React.memo(function UserMessageCell({
                     turn={row.turn}
                     bodyText={hasBody ? copyText : undefined}
                     bodyCopy={copyBody}
+                    shareEntryKey={shareEntryKeyForRow(row) ?? undefined}
                   />
                   {hasTrailing ? trailing : null}
                 </>
@@ -2261,6 +2263,7 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
                         perTurnTokens={row.perTurnTokens}
                         agentTokens={row.agentTokens}
                         bodyText={copyMarkdown}
+                        shareEntryKey={shareEntryKeyForRow(row) ?? undefined}
                       />
                     ) : null}
                     {hasTrailing ? trailing : null}

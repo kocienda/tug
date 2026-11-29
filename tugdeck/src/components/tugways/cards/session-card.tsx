@@ -222,7 +222,7 @@ import type { PathCommandsStore } from "@/lib/path-commands-store";
 import type { ShellGrammarStore } from "@/lib/shell-grammar-store";
 import type { ShellClassifyStore } from "@/lib/shell-classify-store";
 import type { PendingContextStore } from "@/lib/pending-context-store";
-import type { ShareTurnsStore } from "@/lib/share-turns-store";
+import type { ShareStep, ShareTurnsStore } from "@/lib/share-turns-store";
 import { selectableEntryKeys } from "@/lib/share-turns";
 import {
   copyShare,
@@ -368,6 +368,9 @@ import "./session-card.css";
  * binding update lands.
  */
 const SHEET_EXIT_ANIMATION_MS = 220;
+
+/** The share shade's height, written on the transcript pane it pushes. */
+const SHARE_SHADE_PUSH_PROPERTY = "--tugx-share-shade-push";
 
 /**
  * Placeholder copy for the prompt entry. Code is the only resting mode, so
@@ -3695,12 +3698,12 @@ export function SessionCardBody({
     () => shareTurnsStore.getSnapshot().active,
   );
   const enterShare = useCallback(
-    (selected?: Iterable<string>, anchor: string | null = null) => {
+    (selected?: Iterable<string>, anchor: string | null = null, step: ShareStep = "pick") => {
       if (findBarOpenRef.current) closeFindBar();
       commitModeController.leave();
       joinModeController.leave();
       shadeViewController.hide();
-      shareTurnsStore.enter(selected, anchor);
+      shareTurnsStore.enter(selected, anchor, step);
     },
     [closeFindBar, commitModeController, joinModeController, shadeViewController, shareTurnsStore],
   );
@@ -3755,31 +3758,39 @@ export function SessionCardBody({
     },
     [shareTurnsStore, leaveShare],
   );
-  // The shade rests over the transcript's bottom edge, where the newest turns
-  // are — usually the ones being shared. So while it stands, its height is the
-  // transcript's bottom inset (`--tugx-session-share-inset`, read by the
-  // list's end padding in `session-card.css`), and every turn can still be
-  // scrolled clear of it and marked. A DOM write from the observer ([L06]);
-  // the observer goes with the view it watches ([L27]).
-  const shareInsetObserverRef = useRef<ResizeObserver | null>(null);
+  // The share shade pushes, as the arc shade does: while it stands, the
+  // transcript pane gives up the shade's height, so the newest turns — usually
+  // the ones being shared — rest on the shade's top edge and none sits under
+  // it. The shade's height is written on the pane as it sizes
+  // (`--tugx-share-shade-push`), and `data-share-shade-pushed` says how much
+  // of it is given up, on the rise's curve (`session-arc-shade.css`). The
+  // height stays written after the shade unmounts, so the fall runs from it.
+  // DOM writes, never React state ([L06], [L22]); the observer goes with the
+  // view it watches ([L27]).
+  const shareShadeObserverRef = useRef<ResizeObserver | null>(null);
   const setShareViewEl = useCallback((el: HTMLDivElement | null) => {
-    shareInsetObserverRef.current?.disconnect();
-    shareInsetObserverRef.current = null;
-    if (el === null) {
-      viewSlotRef.current?.style.removeProperty("--tugx-session-share-inset");
-      return;
-    }
+    shareShadeObserverRef.current?.disconnect();
+    shareShadeObserverRef.current = null;
+    const shade = el?.closest<HTMLElement>(".tug-sheet-shade") ?? null;
+    const pane = transcriptPaneRef.current;
+    if (shade === null || pane === null) return;
+    const write = (px: number): void => pane.style.setProperty(SHARE_SHADE_PUSH_PROPERTY, `${px}px`);
+    write(shade.offsetHeight);
     const observer = new ResizeObserver((entries) => {
       const box = entries[entries.length - 1]?.borderBoxSize[0];
-      if (box === undefined) return;
-      viewSlotRef.current?.style.setProperty(
-        "--tugx-session-share-inset",
-        `${Math.ceil(box.blockSize)}px`,
-      );
+      if (box !== undefined) write(box.blockSize);
     });
-    observer.observe(el);
-    shareInsetObserverRef.current = observer;
+    observer.observe(shade);
+    shareShadeObserverRef.current = observer;
   }, []);
+  useLayoutEffect(() => {
+    const pane = transcriptPaneRef.current;
+    if (pane === null || !shareActive) return;
+    pane.dataset.shareShadePushed = "true";
+    return () => {
+      delete pane.dataset.shareShadePushed;
+    };
+  }, [shareActive]);
   // The cell menu's Share from Here…: that entry and every later one, with
   // that entry as the anchor ([P12]).
   const shareFromTurn = useCallback(
@@ -3791,6 +3802,19 @@ export function SessionCardBody({
         return;
       }
       enterShare(keys.slice(at), entryKey);
+    },
+    [codeSessionStore, enterShare],
+  );
+  // A turn footer's SHARE: that one entry, straight to the second step, format
+  // and send, on the settings Share Turns used last. Change Turns from there
+  // reaches the first step with the entry checked, so the share can grow.
+  const shareTurn = useCallback(
+    (entryKey: string) => {
+      if (!selectableEntryKeys(codeSessionStore.getSnapshot().transcript).includes(entryKey)) {
+        paneBulletinRef.current?.caution("That turn can't be shared");
+        return;
+      }
+      enterShare([entryKey], entryKey, "send");
     },
     [codeSessionStore, enterShare],
   );
@@ -3830,18 +3854,26 @@ export function SessionCardBody({
   const handleSharePreview = useCallback(() => {
     void previewShare(shareActionContext());
   }, [shareActionContext]);
+  // A send that completes lowers the shade: a copy made, a file saved, the
+  // share picker shown. Preview… and a cancelled save leave it standing.
   const handleShareCopy = useCallback(() => {
-    void copyShare(shareActionContext());
-  }, [shareActionContext]);
+    void copyShare(shareActionContext()).then((done) => {
+      if (done) leaveShare();
+    });
+  }, [shareActionContext, leaveShare]);
   const handleSharePick = useCallback(
     (anchor: () => ShareAnchor | null) => {
-      void pickShare(shareActionContext(), anchor);
+      void pickShare(shareActionContext(), anchor).then((done) => {
+        if (done) leaveShare();
+      });
     },
-    [shareActionContext],
+    [shareActionContext, leaveShare],
   );
   const handleShareSave = useCallback(() => {
-    void saveShare(shareActionContext());
-  }, [shareActionContext]);
+    void saveShare(shareActionContext()).then((done) => {
+      if (done) leaveShare();
+    });
+  }, [shareActionContext, leaveShare]);
   // `data-share-mode` on the card root says the mode is on, for whatever
   // reads the card's state from its DOM. Written straight from the store
   // ([L06], [L22]), so it lands in the same frame the shade opens.
@@ -5056,6 +5088,9 @@ export function SessionCardBody({
       [TUG_ACTIONS.SHARE_FROM_TURN]: (event: ActionEvent) => {
         if (typeof event.value === "string") shareFromTurn(event.value);
       },
+      [TUG_ACTIONS.SHARE_TURN]: (event: ActionEvent) => {
+        if (typeof event.value === "string") shareTurn(event.value);
+      },
       // Escape leaves share mode from anywhere in the card — a mark's click
       // promotes its transcript cell, so the bar is not always the first
       // responder. Registered only while the mode is on, so the card answers
@@ -5855,6 +5890,7 @@ export function SessionCardBody({
                       <div ref={setShareViewEl}>
                         <SessionShareView
                           store={shareTurnsStore}
+                          codeSessionStore={codeSessionStore}
                           onPreview={handleSharePreview}
                           onCopy={handleShareCopy}
                           onSave={handleShareSave}

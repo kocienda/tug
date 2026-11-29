@@ -261,6 +261,18 @@
   flex-shrink: 0;
 }
 
+/* Step 1's bottom row: Done at the left, Next pushed to the right by a
+   spacer, its label centred in its stable box. The shipping parts dropped
+   both rules when their row moved to a right-hand group, so the spike keeps
+   its own. */
+.sp-sw-shade .share-parts__spacer {
+  flex: 1 1 0;
+}
+
+.sp-sw-shade .share-parts__actions > button .share-parts__stable-label {
+  justify-items: center;
+}
+
 .sp-sw-go {
   display: inline-flex;
   align-items: center;

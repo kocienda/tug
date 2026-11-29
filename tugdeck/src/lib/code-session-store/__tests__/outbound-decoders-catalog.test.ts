@@ -47,7 +47,6 @@ const UNCAPTURED = [
   "add_user_message",
   "api_retry",
   "assistant_opener",
-  "command_lifecycle",
   "compact_summary",
   "directory_result",
   "error",

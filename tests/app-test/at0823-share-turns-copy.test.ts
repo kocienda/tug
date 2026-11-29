@@ -18,6 +18,9 @@
  *   C. Share… over the image answers `shown`. The picker's own UI is
  *      AppKit's; the Escape that closes it is cleanup, not an assertion.
  *
+ * A Copy that completes lowers the shade, so each section enters share mode
+ * again, selects the two entries and takes the shade to its second step.
+ *
  * Each Copy is pressed with a native click on the shade's button; the share
  * picker is asked for through `__tug.sharePick`, which posts exactly what the
  * button posts and hands back the host's reply.
@@ -40,6 +43,7 @@ import {
   previewAndDismiss,
   readPasteboard,
   setPasteboard,
+  toSendStep,
   type SeedTurn,
 } from "./share-probes";
 
@@ -97,11 +101,19 @@ describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", ()
           return JSON.parse(await app.evalJS<string>(`window.__at0823facts`)) as ClipboardFacts;
         };
 
-        await app.performMenuItem("file.shareTurns");
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SHADE)})`, {
-          timeoutMs: 6_000,
-        });
-        expect(await card.evalJS<number>(`window.__tug.shareMark("A", [0, 1])`)).toBe(2);
+        // Share mode, the two entries selected, at the second step.
+        const enterAtSend = async (): Promise<void> => {
+          await app.performMenuItem("file.shareTurns");
+          await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SHADE)})`, {
+            timeoutMs: 6_000,
+          });
+          expect(await card.evalJS<number>(`window.__tug.shareMark("A", [0, 1])`)).toBe(2);
+          await toSendStep(app);
+        };
+        // A completed Copy lowers the shade.
+        const shadeLowered = (): Promise<boolean> =>
+          card.waitForCondition<boolean>(`!document.querySelector(${JSON.stringify(SHADE)})`, { timeoutMs: 4_000 });
+        await enterAtSend();
 
         // ── A. A PDF copies as the PDF beside its Markdown ─────────────────
         await previewAndDismiss(app, 15_000);
@@ -121,8 +133,10 @@ describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", ()
         expect(pdf.htmlLength, "a PDF carries no HTML").toBe(0);
         expect(pdf.textHas[0], "the plain text is the Markdown").toBe(true);
         expect(readPasteboard()).toContain(PROMPT);
+        await shadeLowered();
 
         // ── B. An image copies as a PNG beside its Markdown ────────────────
+        await enterAtSend();
         await chooseFormat(app, "png");
         setPasteboard(SENTINEL);
         await pressAction(app, "copy");
@@ -132,12 +146,21 @@ describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", ()
         note(`at0823 image clipboard info: ${info.trim()}`);
         expect(info, "the pasteboard holds a PNG").toContain("«class PNGf»");
         expect((await app.windowState()).isKeyWindow, "no preview sheet stood before the copy").toBe(true);
-        paths.push(await artifactPath());
         const png = await readFacts();
         expect(png.textHas[0], "the plain text is the Markdown").toBe(true);
         expect(png.htmlLength, "an image carries no HTML").toBe(0);
+        await shadeLowered();
 
         // ── C. Share… shows the picker ──────────────────────────────────────
+        // Over an image held for the selection: Image is the format Share
+        // Turns used last, so the second step opens on it.
+        await enterAtSend();
+        await previewAndDismiss(app, 15_000);
+        await card.waitForCondition<boolean>(
+          `window.__tug.shareState("A").lastArtifact?.format === "png"`,
+          { timeoutMs: 4_000 },
+        );
+        paths.push(await artifactPath());
         // Posted without awaiting: if the picker tracks a menu, the reply
         // arrives only after it closes, so the Escape goes once the reply
         // or a 2 s deadline arrives, and then the reply is awaited.

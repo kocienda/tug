@@ -138,6 +138,10 @@ export const TUG_ACTIONS = {
   //              cell menu's Share from Here…: the Session card enters
   //              share mode with that entry and every later one
   //              selected. Menu-only, over the sampled entry.
+  // SHARE_TURN: payload — the entry key, as a string. A turn footer's
+  //              SHARE button: the Session card enters share mode at its
+  //              second step, format and send, with that one entry
+  //              selected. Button-only.
   // COPY_COMMAND_AS_PLAIN_TEXT: payload — none. Like COPY_COMMAND but the
   //              bare command text only (`text/plain`, no backticks, no
   //              `text/html`) — the terminal-paste-friendly variant.
@@ -228,6 +232,7 @@ export const TUG_ACTIONS = {
   COPY_SESSION_DESCRIPTION: "copy-session-description",
   COPY_SESSION_ACTIVITY: "copy-session-activity",
   SHARE_FROM_TURN:     "share-from-turn",
+  SHARE_TURN:          "share-turn",
   INSERT_INTO_PROMPT: "insert-into-prompt",
   RUN_COMMAND_HERE:    "run-command-here",
   RUN_COMMAND_IN_NEW_SESSION: "run-command-in-new-session",

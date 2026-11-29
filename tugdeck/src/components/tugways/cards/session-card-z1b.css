@@ -103,14 +103,13 @@
    ancestor `:has()` reads it with no JS and no event ([L06]).
    Opacity, not `display`, so the `•` keeps its box and COPY
    never reflows. */
-.session-z1b:has(
-    .session-z1b-copy .tug-button:is(
+.session-z1b-separator:has(
+    + .session-z1b-copy .tug-button:is(
       :hover,
       :focus-visible,
       [data-tug-confirming="true"]
     )
-  )
-  .session-z1b-separator {
+  ) {
   opacity: 0;
 }
 
