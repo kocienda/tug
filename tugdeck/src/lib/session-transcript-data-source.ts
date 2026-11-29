@@ -109,6 +109,7 @@ import { deriveContextWindows } from "@/lib/code-session-store/end-state";
 import type { ContextWindowStep } from "@/lib/code-session-store/end-state";
 import { agentTokensForTurn } from "@/lib/code-session-store/select-jobs";
 import { matchesArcReceipt, parseArcReceipt } from "@/lib/arc-receipt";
+import { arcStopOffer } from "@/lib/arc-stop-offer";
 import { arcAnsweredBy } from "@/lib/arc-note-command";
 import { parseJoinReceipt } from "@/lib/join-receipt";
 import { matchesJoinReceipt } from "@/lib/landing-mode";
@@ -411,6 +412,16 @@ export interface RowLayout {
   activeStartRow: number;
   /** Flat row index where ghost rows start; equals {@link totalRows} when there are no ghosts. */
   ghostStartRow: number;
+  /**
+   * Per arc, the exchange id of the one stop receipt that offers the arc's
+   * question dialog: the arc's last stop in this transcript, unsuperseded
+   * (committed rows and the open turn's notes both count), whose offer is an
+   * ask that carries its question. An arc with no such row is absent.
+   *
+   * The map is the committed walk's own object whenever the open turn answers
+   * none of its arcs, so its identity moves only when its contents can have.
+   */
+  arcAskOffers: ReadonlyMap<string, string>;
 }
 
 /**
@@ -471,6 +482,8 @@ interface CommittedLayout {
   slots: ReadonlyArray<RowSlot>;
   turnStartRow: ReadonlyArray<number>;
   turnRowCount: ReadonlyArray<number>;
+  /** {@link RowLayout.arcAskOffers} as the committed rows alone leave it. */
+  arcAskOffers: ReadonlyMap<string, string>;
 }
 
 /** Walk the committed turns into row slots, shell ordinals included. */
@@ -506,9 +519,10 @@ function buildCommittedLayout(
   }
   // Then, in a second walk, demote the stop receipts a later row has answered
   // (Spec S04). It reads the rows *after* each candidate, so it cannot ride
-  // the forward pass above.
-  markSupersededArcStops(slots, transcript);
-  return { slots, turnStartRow, turnRowCount };
+  // the forward pass above. The same walk names the receipt per arc that still
+  // offers its question, since only it knows which stop is the live one.
+  const arcAskOffers = markSupersededArcStops(slots, transcript);
+  return { slots, turnStartRow, turnRowCount, arcAskOffers };
 }
 
 /**
@@ -548,12 +562,19 @@ function buildCommittedLayout(
  * join receipt that fails to parse therefore leaves a stop it should have
  * answered still live — the safe direction, since a stale offer is a nuisance
  * and a demoted live one is a lost way back into the work ([R02]).
+ *
+ * Returns the receipts that still offer an arc's question: for each arc, its
+ * last stop, when nothing answered it and its offer is an ask with a question
+ * ({@link arcStopOffer}), keyed by arc to the receipt's exchange id. The walk
+ * meets an arc's last stop first and adds the arc to `answered` right after,
+ * so no earlier stop of the same arc can be named.
  */
 function markSupersededArcStops(
   slots: ReadonlyArray<RowSlot>,
   transcript: ReadonlyArray<TurnEntry>,
-): void {
+): Map<string, string> {
   const answered = new Set<string>();
+  const offers = new Map<string, string>();
   for (let i = slots.length - 1; i >= 0; i--) {
     const slot = slots[i];
     const group = slot.group;
@@ -589,11 +610,13 @@ function markSupersededArcStops(
     if (arc === null) continue;
     if (arc.outcome === "stopped") {
       if (answered.has(arc.arc)) slot.arcStopSuperseded = true;
+      else if (arcStopOffer(arc, false)?.kind === "ask") offers.set(arc.arc, message.exchangeId);
     }
     // A complete arc answers an earlier stop, and so does a later stop: both
     // say the run went on past the sentence the earlier row is still giving.
     answered.add(arc.arc);
   }
+  return offers;
 }
 
 /** The arc a turn's `source: "arc"` system note says went on, if any. */
@@ -616,14 +639,9 @@ function arcNoteAnswer(message: TurnEntry["messages"][number] | undefined): stri
  */
 function supersedeByOpenTurn(
   head: ReadonlyArray<RowSlot>,
-  active: ActiveTurnSnapshot,
+  answered: ReadonlySet<string>,
   transcript: ReadonlyArray<TurnEntry>,
 ): ReadonlyArray<RowSlot> {
-  const answered = new Set<string>();
-  for (const message of active.messages) {
-    const arc = arcNoteAnswer(message);
-    if (arc !== null) answered.add(arc);
-  }
   if (answered.size === 0) return head;
   let out: RowSlot[] | null = null;
   for (let i = 0; i < head.length; i++) {
@@ -638,6 +656,35 @@ function supersedeByOpenTurn(
     out[i] = { ...slot, arcStopSuperseded: true };
   }
   return out ?? head;
+}
+
+/** The arcs the open turn's arc notes say went on: a pick-up or an ending. */
+function openTurnAnswers(active: ActiveTurnSnapshot | null): ReadonlySet<string> {
+  const answered = new Set<string>();
+  if (active === null) return answered;
+  for (const message of active.messages) {
+    const arc = arcNoteAnswer(message);
+    if (arc !== null) answered.add(arc);
+  }
+  return answered;
+}
+
+/**
+ * The committed walk's offers less the arcs the open turn answered — the
+ * same demotion {@link supersedeByOpenTurn} applies to the rows, applied to
+ * the names. The committed map comes back untouched when nothing is withdrawn.
+ */
+function withdrawAnsweredOffers(
+  offers: ReadonlyMap<string, string>,
+  answered: ReadonlySet<string>,
+): ReadonlyMap<string, string> {
+  let out: Map<string, string> | null = null;
+  for (const arc of answered) {
+    if (!offers.has(arc)) continue;
+    out ??= new Map(offers);
+    out.delete(arc);
+  }
+  return out ?? offers;
 }
 
 /**
@@ -729,6 +776,7 @@ function composeRowLayout(
       turnRowCount: committed.turnRowCount,
       activeStartRow: -1,
       ghostStartRow: committed.slots.length,
+      arcAskOffers: committed.arcAskOffers,
     };
   }
 
@@ -783,7 +831,8 @@ function composeRowLayout(
   while (m < moved.length) emitInk(moved[m]);
 
   const ahead = committed.slots.slice(0, cutRow);
-  const slots = (active === null ? ahead : supersedeByOpenTurn(ahead, active, snap.transcript)).concat(tail);
+  const answered = openTurnAnswers(active);
+  const slots = supersedeByOpenTurn(ahead, answered, snap.transcript).concat(tail);
   return {
     totalRows: slots.length,
     slots,
@@ -791,7 +840,37 @@ function composeRowLayout(
     turnRowCount: committed.turnRowCount,
     activeStartRow,
     ghostStartRow: ghostStartRow === -1 ? slots.length : ghostStartRow,
+    arcAskOffers: withdrawAnsweredOffers(committed.arcAskOffers, answered),
   };
+}
+
+/**
+ * The committed walk, shared by every reader of one transcript array. The
+ * transcript's identity moves only at turn boundaries and a finished walk is
+ * never mutated, so a data source and the card reading
+ * {@link arcAskOffersFor} beside it pay for one walk between them.
+ */
+const committedLayouts = new WeakMap<ReadonlyArray<TurnEntry>, CommittedLayout>();
+
+function committedLayoutFor(transcript: ReadonlyArray<TurnEntry>): CommittedLayout {
+  let committed = committedLayouts.get(transcript);
+  if (committed === undefined) {
+    committed = buildCommittedLayout(transcript);
+    committedLayouts.set(transcript, committed);
+  }
+  return committed;
+}
+
+/**
+ * {@link RowLayout.arcAskOffers} for `snap`, without composing the rest of
+ * the layout: the card reads it to learn whether an arc's question holds it,
+ * and needs no row of the transcript to do so. The open turn's answers are
+ * applied exactly as {@link composeRowLayout} applies them, so the card and
+ * the transcript's rows cannot disagree about which receipt offers the dialog.
+ */
+export function arcAskOffersFor(snap: CodeSessionSnapshot): ReadonlyMap<string, string> {
+  const active = snap.activeTurn !== null && snap.activeTurn.suppressed ? null : snap.activeTurn;
+  return withdrawAnsweredOffers(committedLayoutFor(snap.transcript).arcAskOffers, openTurnAnswers(active));
 }
 
 /**
@@ -1004,7 +1083,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     ) {
       committed = this._committedMemo.committed;
     } else {
-      committed = buildCommittedLayout(snap.transcript);
+      committed = committedLayoutFor(snap.transcript);
       this._committedMemo = { transcript: snap.transcript, committed };
     }
     const layout = composeRowLayout(committed, snap);
@@ -1020,6 +1099,14 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
    */
   numberOfItems(): number {
     return this.layout(this._codeSessionStore.getSnapshot()).totalRows;
+  }
+
+  /**
+   * Per arc, the exchange id of the stop receipt that offers the arc's
+   * question dialog in this transcript. See {@link RowLayout.arcAskOffers}.
+   */
+  arcAskOffers(): ReadonlyMap<string, string> {
+    return this.layout(this._codeSessionStore.getSnapshot()).arcAskOffers;
   }
 
   /**

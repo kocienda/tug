@@ -24,10 +24,15 @@ import {
   userRowIndexForTurn,
   sameTranscriptRowData,
 } from "@/lib/session-transcript-data-source";
+import { parseArcReceipt } from "@/lib/arc-receipt";
+import { shouldOfferResume } from "@/lib/arc-stop-offer";
+import { ARC_ASK_STOP_WORD } from "@/lib/arc-ask-question";
 import {
-  parseArcReceipt,
-  shouldOfferResume,
-} from "@/components/tugways/cards/session-arc-receipt-block";
+  pendingArcQuestion,
+  samePendingArcQuestion,
+  type ArcPressPending,
+} from "@/lib/arc-pending-question";
+import type { ArcSessionFact } from "@/lib/arc-session-index";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import type {
   ActiveTurnSnapshot,
@@ -1118,6 +1123,209 @@ describe("superseded arc stop receipts (Spec S04)", () => {
     expect(shouldOfferResume(parsed!, after.slots[0].arcStopSuperseded)).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// The receipt that offers an arc's question
+// ---------------------------------------------------------------------------
+
+/**
+ * The walk's second product: per arc, the one stop receipt that still offers
+ * the question dialog, named by its exchange id. It is what lets the card hold
+ * itself while an arc's question is up and lets exactly one row mount the
+ * dialog, so it must name the live ask and nothing else.
+ */
+describe("the receipt that offers an arc's question", () => {
+  const ASK_HEADER = (arc: string): string =>
+    `arc stopped · ${arc} · in implement — it met a decision that is yours to make, so it stopped rather than asking`;
+  const askReceipt = (arc: string): string =>
+    `${ASK_HEADER(arc)}\nShould the cache key include the locale?`;
+
+  const offersOf = (transcript: TurnEntry[], active: ActiveTurnSnapshot | null = null) =>
+    buildRowLayout(snapshotWith({ transcript, activeTurn: active })).arcAskOffers;
+
+  test("an unanswered ask with its question is named by its exchange id", () => {
+    expect([...offersOf([shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))])]).toEqual([
+      ["alpha", "s1"],
+    ]);
+  });
+
+  test("an ask a later row answered offers nothing", () => {
+    expect(
+      offersOf([
+        shellTurn("s1", "/arc-run", 1, askReceipt("alpha")),
+        noteRowFor("s2", "arc resume alpha", 2),
+      ]).size,
+    ).toBe(0);
+  });
+
+  test("only the arc's last stop counts: a later plain stop leaves no ask", () => {
+    expect(
+      offersOf([
+        shellTurn("s1", "/arc-run", 1, askReceipt("alpha")),
+        shellTurn("s2", "/arc-run", 2, stopReceipt("alpha")),
+      ]).size,
+    ).toBe(0);
+  });
+
+  test("a later ask is named over an earlier one", () => {
+    expect([
+      ...offersOf([
+        shellTurn("s1", "/arc-run", 1, askReceipt("alpha")),
+        shellTurn("s2", "/arc-run", 2, askReceipt("alpha")),
+      ]),
+    ]).toEqual([["alpha", "s2"]]);
+  });
+
+  test("an ask whose question did not land, a plain stop and a terminal stop offer no dialog", () => {
+    expect(
+      offersOf([
+        shellTurn("s1", "/arc-run", 1, ASK_HEADER("alpha")),
+        shellTurn("s2", "/arc-run", 2, stopReceipt("beta")),
+        shellTurn("s3", "/arc-run", 3, "arc stopped · gamma · in review — the arc was discarded\nthere is nothing to resume"),
+      ]).size,
+    ).toBe(0);
+  });
+
+  test("each arc is named on its own", () => {
+    expect(
+      new Map(
+        offersOf([
+          shellTurn("s1", "/arc-run", 1, askReceipt("alpha")),
+          shellTurn("s2", "/arc-run", 2, askReceipt("beta")),
+        ]),
+      ),
+    ).toEqual(
+      new Map([
+        ["alpha", "s1"],
+        ["beta", "s2"],
+      ]),
+    );
+  });
+
+  test("a pick-up inside the open turn withdraws the ask before the turn commits", () => {
+    const ask = shellTurn("s1", "/arc-run", 1, askReceipt("alpha"));
+    const open = activeTurn({ turnKey: "L", isWake: false, withText: "go on", submitAt: 5 });
+    const live: ActiveTurnSnapshot = {
+      ...open,
+      messages: [
+        ...open.messages,
+        {
+          kind: "system_note",
+          messageKey: "arc-note-live",
+          createdAt: 6,
+          text: "alpha: picked back up · a resume asked for it",
+          command: "arc resume alpha",
+          source: "arc",
+        },
+      ],
+    };
+    const before = buildRowLayout(snapshotWith({ transcript: [ask], activeTurn: open }));
+    const after = buildRowLayout(snapshotWith({ transcript: [ask], activeTurn: live }));
+    expect(before.arcAskOffers.get("alpha")).toBe("s1");
+    expect(after.arcAskOffers.has("alpha")).toBe(false);
+  });
+
+  test("an open turn that answers nothing keeps the ask, and the data source reports it", () => {
+    const ds = new SessionTranscriptDataSource(
+      storeWith(snapshotWith({ transcript: [shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))] })),
+    );
+    expect(ds.arcAskOffers().get("alpha")).toBe("s1");
+    const open = activeTurn({ turnKey: "L", isWake: false, withText: "go on", submitAt: 5 });
+    const transcript = [shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))];
+    const committedOnly = buildRowLayout(snapshotWith({ transcript }));
+    const withOpen = buildRowLayout(snapshotWith({ transcript, activeTurn: open }));
+    expect(withOpen.arcAskOffers).toEqual(committedOnly.arcAskOffers);
+  });
+});
+
+/**
+ * The card-level fact both readers read: the arc question the card holds
+ * for, composed from the real walk's offers, the live arc model and the press
+ * store. Each case is one way the card must NOT hold, beside the one it must.
+ */
+describe("the card's pending arc question", () => {
+  const askReceipt = (arc: string): string =>
+    `arc stopped · ${arc} · in implement — it met a decision that is yours to make, so it stopped rather than asking\nShould the cache key include the locale?`;
+  const askedFact = (name: string, arc: { stopped?: string; done?: boolean } | null = { stopped: ARC_ASK_STOP_WORD }) =>
+    ({ name, arc }) as unknown as ArcSessionFact;
+  const noPress: ArcPressPending = () => false;
+  const offersOf = (transcript: TurnEntry[]) =>
+    buildRowLayout(snapshotWith({ transcript })).arcAskOffers;
+
+  test("an offered ask on a live question names the arc and its receipt", () => {
+    const offers = offersOf([shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))]);
+    expect(pendingArcQuestion(offers, askedFact("alpha"), noPress)).toEqual({
+      arc: "alpha",
+      exchangeId: "s1",
+    });
+  });
+
+  test("a superseded ask holds nothing, even while the model still says asked", () => {
+    const offers = offersOf([
+      shellTurn("s1", "/arc-run", 1, askReceipt("alpha")),
+      shellTurn("s2", "arc resume alpha", 2, "alpha: picked back up · a resume asked for it"),
+    ]);
+    expect(pendingArcQuestion(offers, askedFact("alpha"), noPress)).toBeNull();
+  });
+
+  test("an ask whose question did not land holds nothing: there is no dialog to answer", () => {
+    const offers = offersOf([
+      shellTurn(
+        "s1",
+        "/arc-run",
+        1,
+        "arc stopped · alpha · in implement — it met a decision that is yours to make, so it stopped rather than asking",
+      ),
+    ]);
+    expect(pendingArcQuestion(offers, askedFact("alpha"), noPress)).toBeNull();
+  });
+
+  test("a terminal stop holds nothing", () => {
+    const offers = offersOf([
+      shellTurn("s1", "/arc-run", 1, "arc stopped · alpha · in review — the arc was discarded\nthere is nothing to resume"),
+    ]);
+    expect(pendingArcQuestion(offers, askedFact("alpha"), noPress)).toBeNull();
+  });
+
+  test("a live arc with no receipt row in this transcript holds nothing", () => {
+    // A restarted app or a rotated session: the model still says asked, but
+    // this card has nothing to answer it with, so its composer stays live.
+    expect(pendingArcQuestion(offersOf([]), askedFact("alpha"), noPress)).toBeNull();
+    expect(
+      pendingArcQuestion(offersOf([shellTurn("s1", "/arc-run", 1, askReceipt("beta"))]), askedFact("alpha"), noPress),
+    ).toBeNull();
+  });
+
+  test("a receipt the live model has moved past holds nothing", () => {
+    const offers = offersOf([shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))]);
+    expect(pendingArcQuestion(offers, askedFact("alpha", {}), noPress)).toBeNull();
+    expect(pendingArcQuestion(offers, askedFact("alpha", { stopped: ARC_ASK_STOP_WORD, done: true }), noPress)).toBeNull();
+    expect(pendingArcQuestion(offers, null, noPress)).toBeNull();
+  });
+
+  test("a resume or keep press in flight lets go at once", () => {
+    const offers = offersOf([shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))]);
+    for (const verb of ["resume", "keep"] as const) {
+      const pressing: ArcPressPending = (arc, v) => arc === "alpha" && v === verb;
+      expect(pendingArcQuestion(offers, askedFact("alpha"), pressing)).toBeNull();
+    }
+    const otherArc: ArcPressPending = (arc) => arc === "beta";
+    expect(pendingArcQuestion(offers, askedFact("alpha"), otherArc)).not.toBeNull();
+  });
+
+  test("two readings of one question are the same; any difference is not", () => {
+    const q = { arc: "alpha", exchangeId: "s1" };
+    expect(samePendingArcQuestion(q, { ...q })).toBe(true);
+    expect(samePendingArcQuestion(null, null)).toBe(true);
+    expect(samePendingArcQuestion(q, null)).toBe(false);
+    expect(samePendingArcQuestion(q, { ...q, exchangeId: "s2" })).toBe(false);
+  });
+});
+
+/** A between-turns arc note's quiet row, as `handleArcNote` ingests it. */
+function noteRowFor(key: string, command: string, at: number): TurnEntry {
+  return shellTurn(key, command, at, `${command.split(" ")[2]}: picked back up · a resume asked for it`);
+}
 
 // ---------------------------------------------------------------------------
 // List and row versions — what the list view's memoized row wrapper keys on

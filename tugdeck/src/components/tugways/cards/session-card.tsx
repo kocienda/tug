@@ -52,6 +52,8 @@ import {
 } from "./prompt-entry";
 import { ShadeViewController } from "@/lib/shade-view-controller";
 import { ArcShadeController } from "@/lib/arc-shade-controller";
+import { PendingArcQuestionContext, usePendingArcQuestion } from "@/lib/arc-pending-question";
+import { useArcForSession } from "@/lib/arc-session-index";
 import type { ChangesRouteController } from "@/lib/changes-route-controller";
 import {
   isLandingInFlight,
@@ -2445,7 +2447,27 @@ export function SessionCardBody({
   // this dialog is up is its `Continue`. Leaving the entry live would let a
   // Return meant for the composer answer a question the developer was not
   // looking at. Standing the entry down is what keeps Return unambiguous.
-  const inlineDialogPending = useSyncExternalStore(
+  //
+  // An arc's question holds the card exactly as a turn's does, through one
+  // card-level fact naming the receipt row that offers it. It is read from
+  // the transcript's rows and the live arc model, never from the dialog being
+  // mounted, so the hold does not let go when the row scrolls out of view; and
+  // it is `null` whenever this transcript holds no dialog to answer, so the
+  // composer never stands down over nothing. The receipt reads the same value
+  // through `PendingArcQuestionContext` to decide that it is the row that
+  // mounts the dialog, so the two cannot disagree.
+  const boundSessionId = useSyncExternalStore(
+    cardSessionBindingStore.subscribe,
+    useCallback(
+      () => cardSessionBindingStore.getBinding(cardId)?.tugSessionId ?? null,
+      [cardId],
+    ),
+  );
+  const pendingArcQuestion = usePendingArcQuestion(
+    codeSessionStore,
+    useArcForSession(boundSessionId),
+  );
+  const turnDialogPending = useSyncExternalStore(
     codeSessionStore.subscribe,
     () => {
       const s = codeSessionStore.getSnapshot();
@@ -2456,6 +2478,7 @@ export function SessionCardBody({
       );
     },
   );
+  const inlineDialogPending = turnDialogPending || pendingArcQuestion !== null;
 
   // The resume replay window deactivates the prompt the same way — a
   // session mid-reconstruction can't accept input, so no blinking
@@ -5396,13 +5419,6 @@ export function SessionCardBody({
       [cardId],
     ),
   );
-  const boundSessionId = useSyncExternalStore(
-    cardSessionBindingStore.subscribe,
-    useCallback(
-      () => cardSessionBindingStore.getBinding(cardId)?.tugSessionId ?? null,
-      [cardId],
-    ),
-  );
   // Whether this card is bound to an arc — what puts the Join segment in the
   // composer's route group ([P03]). Read as the arc's id rather than the
   // binding object so an unrelated binding write is not a re-render.
@@ -5607,6 +5623,7 @@ export function SessionCardBody({
 
   return (
     <CardContentResponderScope>
+      <PendingArcQuestionContext.Provider value={pendingArcQuestion}>
       <div
         ref={sessionCardRootComposedRef}
         className="session-card"
@@ -6345,6 +6362,7 @@ export function SessionCardBody({
       */}
         {renderSessionCardBanner(bannerSpec, dismissBanner)}
       </div>
+      </PendingArcQuestionContext.Provider>
     </CardContentResponderScope>
   );
 }

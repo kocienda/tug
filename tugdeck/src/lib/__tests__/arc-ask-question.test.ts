@@ -13,7 +13,6 @@ import {
   arcAskIsLive,
   arcAskQuestion,
   arcAskRoute,
-  arcAwaitingReply,
   type ArcAskRouteFacts,
 } from "../arc-ask-question";
 import type { ArcSessionFact } from "../arc-session-index";
@@ -104,12 +103,6 @@ describe("whether the question is still up", () => {
     expect(arcAskIsLive(fact("other", { stopped: ARC_ASK_STOP_WORD }), "demo")).toBe(false);
     expect(arcAskIsLive(fact("demo", null), "demo")).toBe(false);
     expect(arcAskIsLive(null, "demo")).toBe(false);
-  });
-
-  test("the composer answers the card's own arc, and only while it asks", () => {
-    expect(arcAwaitingReply(fact("demo", { stopped: ARC_ASK_STOP_WORD }))).toBe("demo");
-    expect(arcAwaitingReply(fact("demo", {}))).toBeNull();
-    expect(arcAwaitingReply(null)).toBeNull();
   });
 });
 

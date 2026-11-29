@@ -79,7 +79,7 @@ Nothing below was observed in the running app. Every finding is from reading the
 
 ## Open Questions {#open-questions}
 
-- **Does a trapped dialog's row stay mounted when scrolled away?** [F13] leaves it unchecked. It does not change the mechanism in [B06], which holds either way, but it decides whether the walk in [B10] needs a case for scroll-away-and-back. One run of the app with a pending question settles it.
+- **Does a trapped dialog's row stay mounted when scrolled away?** [F13] leaves it unchecked. It does not change the mechanism in [B06], which holds either way, but it decides whether the walk in [B10] needs a case for scroll-away-and-back. One run of the app with a pending question settles it. **Answered: no, it unmounts.** With a pending question in a tall transcript scrolled to the top, the dialog was gone from the DOM while eviction was active; the trap does not pin its row. The card stayed held throughout, since the hold is read from data ([B07]), and scrolling back remounted the dialog with the key view on its options and the composer still stood down. So the walk carries the scroll-away-and-back case, on a turn's question.
 
 ---
 
