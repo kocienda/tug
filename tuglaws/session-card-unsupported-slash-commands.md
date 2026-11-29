@@ -104,7 +104,7 @@ pass-throughs: both reload in place over the bridge on claude 2.1.311. See
 `/powerup`, `/radio`, `/stickers`, `/sandbox`, `/cost` and `/stats` (aliases of
 `/usage`, which opens the card's usage sheet and is reached by that name),
 `/usage-credits`, `/extra-usage`, `/team-onboarding`, `/design-login`,
-`/rate-limit-options`, `/project` — account, auth,
+`/rate-limit-options`, `/project`, `/access` — account, auth,
 settings, provider/host setup, and subscription surfaces that belong to the
 Tug.app host, not the session card. (`/logout` is the card's own: it logs out of
 Claude and returns to setup.)

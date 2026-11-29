@@ -172,6 +172,13 @@ export const TOOL_VISIBILITY_POLICY: ReadonlyArray<ToolVisibilityEntry> = [
     reviewedAt: "2026-05-24",
   },
   {
+    name: "mcptaskcheck",
+    visibility: "hidden",
+    rationale:
+      "Read-only status query for a background MCP task (claude 2.1.332); MCP is out of scope ([Q06]), and the assistant relays what the server said in its own prose, so the call row adds nothing.",
+    reviewedAt: "2026-11-29",
+  },
+  {
     name: "pushnotification",
     visibility: "hidden",
     rationale:
