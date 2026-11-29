@@ -50,6 +50,12 @@ export interface CycleAdjustInputs {
    * its top. Absent, the open rows are shown wherever they fall.
    */
   below?: number;
+  /**
+   * Whether a leading row still keeps the rest as its floor: a host that
+   * cannot stand below its rest (a rail member, whose rest is the hand's
+   * division) makes room at its scroller's end instead.
+   */
+  keepRest?: boolean;
 }
 
 export interface CycleAdjustWant {
@@ -76,7 +82,8 @@ export function cycleAdjustWant(i: CycleAdjustInputs): CycleAdjustWant {
     return { height: Math.min(i.room, Math.max(i.rest, least)), whole: false };
   }
   if (i.below !== undefined) {
-    return { height: Math.min(i.room, i.pinned + i.below), whole: false };
+    const floor = i.keepRest === true ? i.rest : 0;
+    return { height: Math.min(i.room, Math.max(floor, i.pinned + i.below)), whole: false };
   }
   if (i.all <= i.room) return { height: Math.max(i.rest, i.all), whole: true };
   return { height: Math.min(i.room, Math.max(i.rest, i.pinned + i.span)), whole: false };

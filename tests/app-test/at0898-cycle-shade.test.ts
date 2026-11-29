@@ -398,6 +398,19 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         note("at0898 session's entry opened", JSON.stringify(opened));
         expect(opened.opened, "the pressed entry, and only it, is open").toEqual(["e1"]);
 
+        // ── The live body's verb row stands in equal air ──────────────────
+        const air = await app.body("A").evalJS<{ above: number; below: number }>(
+          `(() => {
+             const here = document.querySelector(${JSON.stringify(HERE)});
+             const footer = here.querySelector(".tug-popup-list-footer").getBoundingClientRect();
+             const verbs = here.querySelector(".session-arc-popover-verbs").getBoundingClientRect();
+             const row = here.closest('[data-asset="e1"]').getBoundingClientRect();
+             return { above: verbs.top - footer.top - 1, below: row.bottom - 1 - verbs.bottom };
+           })()`,
+        );
+        note("at0898 verb row air", JSON.stringify(air));
+        expect(Math.abs(air.above - air.below), "as much air under the verb row as over it").toBeLessThanOrEqual(1.5);
+
         // ── The list is the one scroller ──────────────────────────────────
         const inner = await app.body("A").evalJS<{ lists: number; overflows: string[]; where: string[] }>(
           `(() => {

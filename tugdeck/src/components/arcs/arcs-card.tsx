@@ -589,6 +589,7 @@ function ArcsCycles({
   const adjustedRef = useRef(false);
   const adjustHost = useMemo<CycleAdjustHost>(
     () => ({
+      leads: true,
       scroller: scrollerOf,
       subjectTop: (surface, scroller) =>
         layoutPxOf(surface.getBoundingClientRect().top - scroller.getBoundingClientRect().top) + scroller.scrollTop,

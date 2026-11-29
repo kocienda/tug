@@ -31,3 +31,19 @@
 .tug-cycle-surface-body:has(> .session-cycle-shade-here) {
   padding-inline-start: var(--tug-space-xs);
 }
+
+/* The live body's verb row stands in equal air: the rule over it and the
+   row's own bottom edge are the same distance from its buttons. The footer
+   keeps its air above; below it the frame's and the row body's padding give
+   way to the same air. */
+.tug-cycle-surface-body:has(> .session-cycle-shade-here) {
+  padding-block-end: 0;
+}
+
+.session-cycle-shade-here .session-arc-popover {
+  padding-block-end: 0;
+}
+
+.session-cycle-shade-here .tug-popup-list-footer {
+  padding-block-end: var(--tug-space-sm);
+}

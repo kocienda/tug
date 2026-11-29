@@ -52,8 +52,9 @@ export interface CycleAdjustHost {
   grant(height: number | null, moveMs: number): void;
   /**
    * Whether an open row leads: a press that opens a row brings it to the
-   * scroller's top, with nothing above it showing. Only a host whose
-   * scroller is inside the surface can lead.
+   * scroller's top, under the pin, with nothing above it showing. A host
+   * whose scroller holds the surface keeps its rest, and its scroller is
+   * given room at its end when it is too short to scroll that far.
    */
   leads?: boolean;
 }
@@ -190,12 +191,46 @@ export function measureSubject(surface: HTMLElement, scroller: HTMLElement): Cyc
     }
   } else {
     all = surface.offsetHeight;
+    if (rows.length > 0) {
+      below = Math.ceil(layoutPxOf(surface.getBoundingClientRect().bottom - rows[0]!.getBoundingClientRect().top));
+    }
   }
   return { open: rows.length > 0, span, firstOpenTop, pin, all, below };
 }
 
 /** The follow a leading row's scroll has running, per scroller. */
 const follows = new WeakMap<HTMLElement, ResizeObserver>();
+
+/**
+ * Give `scroller` `px` of room after its content, so a leading row can be
+ * scrolled to its top when what follows the row is shorter than the
+ * scroller; 0 takes the room back. The room is padding added to the
+ * scroller's own, which is read before the first room is given.
+ */
+export function setLeadRoom(scroller: HTMLElement, px: number): void {
+  const given = scroller.dataset.cycleLeadBase !== undefined;
+  if (px <= 0) {
+    if (!given) return;
+    scroller.style.paddingBlockEnd = "";
+    delete scroller.dataset.cycleLeadBase;
+    return;
+  }
+  const base = given
+    ? Number(scroller.dataset.cycleLeadBase)
+    : Number.parseFloat(getComputedStyle(scroller).paddingBlockEnd) || 0;
+  scroller.dataset.cycleLeadBase = String(base);
+  scroller.style.paddingBlockEnd = `${base + px}px`;
+}
+
+/** Where `scroller`'s content ends, without any room a leading row was given. */
+function contentEnd(scroller: HTMLElement): number {
+  const last = scroller.lastElementChild;
+  const base = scroller.dataset.cycleLeadBase !== undefined
+    ? Number(scroller.dataset.cycleLeadBase)
+    : Number.parseFloat(getComputedStyle(scroller).paddingBlockEnd) || 0;
+  if (last === null) return base;
+  return layoutPxOf(last.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top) + scroller.scrollTop + base;
+}
 
 /**
  * Bring a leading row to the scroller's top. When the scroller is still too
@@ -237,11 +272,19 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
   const map = surface.querySelector<HTMLElement>(MAP);
   const inside = map !== null && scroller.contains(map);
   const pinned = inside ? m.pin : 0;
-  const lead = host.leads === true && !inside && m.open;
+  const lead = host.leads === true && m.open;
   surface.style.setProperty(CYCLE_ADJUST_MOVE_PROPERTY, `${moveMs}ms`);
   const give = squeezeMap(surface, m.open ? pinned + m.span - room : 0);
   const want = inside
-    ? cycleAdjustWant({ all: m.all - give, pinned: pinned - give, span: m.span, open: m.open, rest, room })
+    ? cycleAdjustWant({
+        all: m.all - give,
+        pinned: pinned - give,
+        span: m.span,
+        open: m.open,
+        rest,
+        room,
+        ...(lead ? { below: m.below, keepRest: true } : {}),
+      })
     : (() => {
         chrome -= give;
         return cycleAdjustWant({
@@ -256,10 +299,20 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
       })();
   if (!m.open && want.height + chrome <= spans.rest + 0.5) host.grant(null, moveMs);
   else host.grant(want.height + chrome, moveMs);
-  if (lead) {
+  if (lead && !inside) {
     leadTo(scroller, m.firstOpenTop, want.height);
     return;
   }
+  if (lead) {
+    // Under the pin, which holds the scroller's top while the rows pass
+    // under it. When what follows the row is too short for the scroller to
+    // reach it, the scroller is given the room it lacks at its end.
+    const top = Math.max(0, m.firstOpenTop - pinned);
+    setLeadRoom(scroller, Math.ceil(top + want.height - contentEnd(scroller)));
+    scroller.scrollTo({ top, behavior: "smooth" });
+    return;
+  }
+  setLeadRoom(scroller, 0);
   const subjectTop = host.subjectTop(surface, scroller);
   // Where the first open row will stand once the map has given its height:
   // inside the scroller the squeeze lifts it by the give, as it lowers the
@@ -332,7 +385,11 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
       reset: () => {
         cancel();
         const subject = subjectRef.current;
-        if (subject !== null) squeezeMap(subject, 0);
+        if (subject !== null) {
+          squeezeMap(subject, 0);
+          const scroller = hostRef.current.scroller(subject);
+          if (scroller !== null) setLeadRoom(scroller, 0);
+        }
         hostRef.current.grant(null, 0);
       },
     };

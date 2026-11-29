@@ -15,8 +15,10 @@
  * scroller (`cycle-adjust-probe.ts`).
  *
  * The rail is two cards on the left: the Cycles & Arcs card over Jots, with
- * the Arcs card given a third of the run, so an opened entry does not fit at
- * its rest and Jots has slack to give. Two cycles are written through
+ * the Arcs card given a third of the run, so an opened entry, led to the top
+ * under its cycle's pin, does not fit at its rest and Jots has slack to give:
+ * each entry but the first carries a note long enough to make its opened row
+ * tall. Two cycles are written through
  * `tugtool cycle` in a scratch project by a spawned session: the first with
  * a sketch and three entries, the second with a sketch and two. The view is
  * seeded at All.
@@ -25,7 +27,8 @@
  *      inside the beat each member's rect is what it was; then the Arcs pane
  *      grows in one run while its top holds, Jots moves no earlier than it,
  *      and after the movement the opened row stands inside the card's
- *      scroller. The stored shares are what they were.
+ *      scroller, just under its cycle's pin, with the rows above it scrolled
+ *      out of sight. The stored shares are what they were.
  *   2. Close: a second press on the same tile. Nothing moves for the beat,
  *      then every member returns to within a pixel of its pre-press rect,
  *      and the shares are still what they were.
@@ -116,13 +119,17 @@ const run = (args: string[], stdin?: string): string =>
 const BRIEF = (n: number): string =>
   `# Brief ${n}\n\nEntry ${n} of a cycle tall enough that an opened entry does not fit at the card's rest.\n`;
 
+/** A note long enough that an opened entry carrying it stands taller than the card's rest. */
+const NOTE =
+  "Wait for the review of the earlier entry, then read its findings again, and only then start on this one, which leans on every one of them.";
+
 /** A cycle with one sketch and `entries` entries, each after the first waiting on the one before. */
 function makeCycle(name: string, briefs: readonly string[]): string {
   const id = run(["cycle", "create", "--name", name]);
   const recorded = run(["sketch", "record"], `# Sketch\n\n${name}: show an opened entry without scrolling.\n`);
   run(["cycle", "add-sketch", id, recorded.split(/\s+/)[1] ?? ""]);
   briefs.forEach((brief, i) => {
-    run(["cycle", "add-entry", id, "--brief", brief, "--from", "A", ...(i > 0 ? ["--wait", String(i)] : [])]);
+    run(["cycle", "add-entry", id, "--brief", brief, "--from", "A", ...(i > 0 ? ["--wait", String(i), "--note", NOTE] : [])]);
   });
   return id;
 }
@@ -405,6 +412,17 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         expect(opened.dashes!.height, "the Arcs pane grew").toBeGreaterThan(rest.dashes!.height + EPSILON);
         expect(opened.jots!.height, "into the card below it").toBeLessThan(rest.jots!.height - EPSILON);
         expect(await rowInView(card, entryOf(cycleA, 3)), "the opened row stands inside the card's scroller").toBe(true);
+        // The opened row leads: it stands just under its cycle's pin, with
+        // the sketch and the entries above it scrolled under the pin.
+        await card.waitForCondition<boolean>(
+          `(() => {
+             const pin = document.querySelector(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-surface-pin"]`)});
+             const row = document.querySelector(${JSON.stringify(entryOf(cycleA, 3))});
+             if (!pin || !row) return false;
+             return Math.abs(row.getBoundingClientRect().top - pin.getBoundingClientRect().bottom) <= 1.5;
+           })()`,
+          { timeoutMs: 5_000 },
+        );
         expect(await railShares(app), "the stored shares are untouched").toEqual(sharesAtRest);
 
         // 3. The view: a tile press in All leaves the view All.

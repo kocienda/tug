@@ -68,6 +68,12 @@ describe("cycleAdjustWant with a leading row", () => {
     ).toEqual({ height: 260, whole: false });
   });
 
+  test("keeps its rest as a floor when the host must", () => {
+    expect(
+      cycleAdjustWant({ all: 700, pinned: 120, span: 200, open: true, rest: 500, room: 900, below: 260, keepRest: true }),
+    ).toEqual({ height: 500, whole: false });
+  });
+
   test("is held to the room", () => {
     expect(
       cycleAdjustWant({ all: 1400, pinned: 0, span: 1100, open: true, rest: 300, room: 800, below: 1200 }),
