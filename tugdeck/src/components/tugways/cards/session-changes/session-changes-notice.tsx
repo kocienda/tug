@@ -300,6 +300,14 @@ export function SessionChangesNotice(
   }, [changesController]);
   const draftError = useSyncExternalStore(draftSubscribe, draftSnapshot);
 
+  // The claim offer Auto-Message makes instead of a refusal when this session
+  // holds no files and the tree has changes nobody claims. It is a question
+  // the user just asked for by pressing, so it outranks every tenant below.
+  const claimOffer = useSyncExternalStore(
+    changesController.subscribe,
+    changesController.claimOffer,
+  );
+
   // The replay slot. `arcReplayOutcomeStore` holds one outcome per session and
   // the corner lane reads the same slot, so the two divide it by the stamp the
   // press carries rather than by which surface is up ([P01], Spec S03). The
@@ -438,6 +446,56 @@ export function SessionChangesNotice(
   // Every hook above runs before any bailout, because a bailout ahead of them
   // would change the hook order between renders.
   //
+  // The claim offer stands alone: the press that raised it is the newest thing
+  // the user did in the shade, and its Claim all is the one Return-home on
+  // screen while it is up (the card yields the composer's Return to it).
+  if (claimOffer !== null) {
+    const count = claimOffer.paths.length;
+    const noun = count === 1 ? "the changed file" : `all ${count} changed files`;
+    const them = count === 1 ? "it" : "them";
+    return (
+      <div
+        className="session-changes-notice"
+        data-slot="session-changes-notice"
+        data-testid="session-changes-notice"
+        data-channel="claim-offer"
+        data-tone="default"
+        role="status"
+      >
+        <TugInlineDialog
+          className="session-changes-notice-dialog"
+          icon={<Info />}
+          iconTone="default"
+          title="Nothing claimed to describe"
+          variant="notice"
+          description={`This session hasn't claimed any files yet, so there's nothing to describe. Claim ${noun} in the working tree and Auto-Message will describe ${them}.`}
+          footer={
+            <>
+              <TugPushButton
+                emphasis="outlined"
+                size="sm"
+                onClick={() => changesController.cancelClaimOffer()}
+                data-testid="session-changes-claim-offer-cancel"
+              >
+                Cancel
+              </TugPushButton>
+              <TugPushButton
+                emphasis="primary"
+                role="action"
+                size="sm"
+                persistentDefaultRing
+                onClick={() => changesController.acceptClaimOffer()}
+                data-testid="session-changes-claim-offer-accept"
+              >
+                Claim all
+              </TugPushButton>
+            </>
+          }
+        />
+      </div>
+    );
+  }
+
   // List L01's order falls out of the push order: the two errors at one rank
   // with commit first, then the two refusals, and the ranker keeps the caller's
   // order inside a rank.

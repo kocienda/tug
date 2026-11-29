@@ -1978,6 +1978,10 @@ export function SessionCardBody({
   const changesVersion = useSyncExternalStore(changesController.subscribe, () =>
     changesController.getSnapshot(),
   );
+  // Auto-Message's claim offer, up in the Changes shade's notice band: while it
+  // stands, its Claim all owns a plain Return from the composer.
+  const claimOfferUp =
+    useSyncExternalStore(changesController.subscribe, changesController.claimOffer) !== null;
   const boundArcEntry = useMemo(
     () =>
       arcBindingId === null
@@ -6258,7 +6262,10 @@ export function SessionCardBody({
                 // carve-out leaves the composer live under the shade, so a
                 // Return there was writing a newline while the only ring on
                 // screen promised dismissal. One state, one owner, both halves.
-                defaultButtonOwnsReturn={shadeView === "history"}
+                //
+                // The Changes shade's claim offer takes Return the same way: its
+                // Claim all wears the one default ring while it stands.
+                defaultButtonOwnsReturn={shadeView === "history" || claimOfferUp}
                 placeholder={
                   joinOffer !== null
                     ? SESSION_READY_PROMPT_PLACEHOLDER
