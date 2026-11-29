@@ -125,6 +125,7 @@ export function SessionArcShadeContent({
         verbs={arcVerbs.verbs}
         onVerb={arcVerbs.onVerb}
         verbLabels="lead-only"
+        verbSize="sm"
         layout="inline"
       />
     ) : undefined;

@@ -167,7 +167,19 @@ export interface ArcVerbRowProps {
    * @default "shown"
    */
   labels?: "shown" | "on-hover" | "lead-only";
+  /**
+   * The buttons' size. A cycle's open arc row asks for more than the dense
+   * default, since its verbs stand under a row of reading-size text.
+   * @selector [data-size="2xs"] | [data-size="xs"] | [data-size="sm"]
+   * @default "2xs"
+   */
+  size?: ArcVerbSize;
 }
+
+/** The sizes a verb row is drawn at. */
+export type ArcVerbSize = "2xs" | "xs" | "sm";
+
+const VerbSize = React.createContext<ArcVerbSize>("2xs");
 
 /** One verb's button, in the row's one form. */
 function VerbButton({
@@ -185,6 +197,7 @@ function VerbButton({
 }): React.ReactElement {
   const refused = verb.refusal !== null;
   const ref = React.useRef<HTMLButtonElement | null>(null);
+  const size = React.useContext(VerbSize);
   return (
     <TugTooltip content={verb.label}>
       <TugPushButton
@@ -195,7 +208,7 @@ function VerbButton({
         data-refused={refused ? "true" : undefined}
         data-pending={pending ? "true" : undefined}
         className="tug-arc-verb"
-        size="2xs"
+        size={size}
         subtype="icon-text"
         emphasis={lead ? "outlined" : "ghost"}
         role={verb.kind === "discard" ? "danger" : "action"}
@@ -245,6 +258,7 @@ export function ArcVerbRow({
   voice,
   onVerb,
   labels = "shown",
+  size = "2xs",
 }: ArcVerbRowProps): React.ReactElement | null {
   const { next, view, housekeeping } = verbs;
   if (next === null && view === null && housekeeping.length === 0) return null;
@@ -263,7 +277,8 @@ export function ArcVerbRow({
     };
 
   return (
-    <div className="tug-arc-verb-row" data-slot="arc-verb-row" data-labels={labels}>
+    <VerbSize value={size}>
+    <div className="tug-arc-verb-row" data-slot="arc-verb-row" data-labels={labels} data-size={size}>
       {next === null ? null : next.kind === "join" ? (
         <VerbButton
           verb={next}
@@ -296,5 +311,6 @@ export function ArcVerbRow({
         </span>
       )}
     </div>
+    </VerbSize>
   );
 }

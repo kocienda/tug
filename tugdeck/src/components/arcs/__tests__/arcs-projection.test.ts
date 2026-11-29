@@ -389,3 +389,36 @@ describe("listArcsCard — the rows the arrows walk", () => {
     ]);
   });
 });
+
+describe("projectArcsCard — an arc opened before its entry names it", () => {
+  const plan = DATA.projects[0]!.document_arcs![0]!;
+
+  /** The golden cycle with entry 2 not started, queued under `name`. */
+  function queuedAs(name: string): WorkspacesChangesetSnapshot {
+    return withCycles([
+      cycleWith(
+        GOLDEN_CYCLE.entries.map((e) => {
+          if (e.n !== 2) return e;
+          const { owner_id: _owner, bound_session: _bound, ...rest } = e;
+          return { ...rest, name, state: "ready" as const };
+        }),
+      ),
+    ]);
+  }
+
+  test("the arc is drawn in its cycle, and the entry reads as running", () => {
+    const snapshot = queuedAs(plan.display_name);
+    const projection = projectArcsCard(snapshot, NOBODY);
+    expect(projection.plans.map((r) => r.entry.owner_id)).not.toContain(plan.owner_id);
+    const entry = projection.cycles[0]!.entries.find((e) => e.n === 2);
+    expect(entry?.state).toBe("running");
+    expect(entry?.planEntry?.owner_id).toBe(plan.owner_id);
+  });
+
+  test("an entry queued under a name no live arc wears is left as it is", () => {
+    const snapshot = queuedAs("no-such-arc");
+    const projection = projectArcsCard(snapshot, NOBODY);
+    expect(projection.plans.map((r) => r.entry.owner_id)).toContain(plan.owner_id);
+    expect(projection.cycles[0]!.entries.find((e) => e.n === 2)?.state).toBe("ready");
+  });
+});

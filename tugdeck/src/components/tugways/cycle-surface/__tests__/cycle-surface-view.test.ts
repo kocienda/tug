@@ -10,6 +10,7 @@ import type { CycleRead, CycleReadEntry, CycleReadKeeper } from "@/components/tu
 import {
   cycleDotOf,
   cycleNextUp,
+  cycleSealLines,
   cycleStaleWord,
   cycleViewEntries,
 } from "@/components/tugways/cycle-surface/cycle-surface-view";
@@ -125,5 +126,25 @@ describe("cycleStaleWord", () => {
   test("names the unlisted arcs that landed since", () => {
     expect(cycleStaleWord({ landed: [4], ahead: [10] })).toBe("Brief predates arc 4");
     expect(cycleStaleWord({ landed: [4, 6], ahead: [10] })).toBe("Brief predates arcs 4, 6");
+  });
+});
+
+describe("cycleSealLines", () => {
+  const chains = new Map<string, readonly string[]>([
+    ["A", ["A"]],
+    ["B", ["A", "B"]],
+    ["C", ["C"]],
+  ]);
+
+  test("a sketch and the one it follows are one line", () => {
+    expect(cycleSealLines([{ from: ["B"] }], chains)).toEqual([["A", "B"]]);
+  });
+
+  test("a line that only begins a longer one is left out", () => {
+    expect(cycleSealLines([{ from: ["A"] }, { from: ["B"] }], chains)).toEqual([["A", "B"]]);
+  });
+
+  test("a want of its own is a line of its own, in the order named", () => {
+    expect(cycleSealLines([{ from: ["C"] }, { from: ["B"] }, { from: ["C"] }], chains)).toEqual([["C"], ["A", "B"]]);
   });
 });

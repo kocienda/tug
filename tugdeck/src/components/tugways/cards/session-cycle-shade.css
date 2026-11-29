@@ -25,3 +25,9 @@
   flex-direction: column;
   gap: var(--tug-space-sm);
 }
+
+/* The live body starts where its row's label does: it brings an inset of its
+   own, so the surface's indent for a row's plain steps is not added to it. */
+.tug-cycle-surface-body:has(> .session-cycle-shade-here) {
+  padding-inline-start: var(--tug-space-xs);
+}

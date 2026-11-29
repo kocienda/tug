@@ -11,6 +11,8 @@
    refused verb must stay pressable, because its hover is what says why. */
 
 .tug-arc-verb-row {
+  /* The inset that makes a verb resting as its icon square, at the row's size. */
+  --tugx-arc-verb-rest-inset: calc((var(--tug-button-2xs-height) - var(--tug-button-2xs-icon-size)) / 2);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -32,6 +34,14 @@
   flex: 0 0 auto;
 }
 
+.tug-arc-verb-row[data-size="xs"] {
+  --tugx-arc-verb-rest-inset: calc((var(--tug-button-xs-height) - var(--tug-button-xs-icon-size)) / 2);
+}
+
+.tug-arc-verb-row[data-size="sm"] {
+  --tugx-arc-verb-rest-inset: calc((var(--tug-button-sm-height) - var(--tug-button-sm-icon-size)) / 2);
+}
+
 /* Words on hover, for the housekeeping verbs only: the next step and the view
    keep their words, because a whole row of bare glyphs did not read. At rest a
    housekeeping verb is its icon alone, square, so the row fits one line at the
@@ -41,9 +51,7 @@
 .tug-arc-verb-row[data-labels="on-hover"]
   .tug-arc-verb-row-housekeeping
   .tug-arc-verb:not(:hover):not(:focus-visible) {
-  padding-inline: calc(
-    (var(--tug-button-2xs-height) - var(--tug-button-2xs-icon-size)) / 2
-  );
+  padding-inline: var(--tugx-arc-verb-rest-inset);
 }
 
 .tug-arc-verb-row[data-labels="on-hover"]
@@ -71,9 +79,7 @@
 
 .tug-arc-verb-row[data-labels="lead-only"]
   .tug-arc-verb:not([data-lead="true"]):not(:hover):not(:focus-visible) {
-  padding-inline: calc(
-    (var(--tug-button-2xs-height) - var(--tug-button-2xs-icon-size)) / 2
-  );
+  padding-inline: var(--tugx-arc-verb-rest-inset);
 }
 
 .tug-arc-verb-row[data-labels="lead-only"]

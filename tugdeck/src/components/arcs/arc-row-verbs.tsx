@@ -445,7 +445,14 @@ export function useArcRowVerbs(
  * the archive the engine copies them into first is the only way back to them.
  * A branchless arc offers no Bind: Start is what seats it on a card.
  */
-export function PlanVerbRow({ row }: { row: DocumentArcRow }): React.ReactElement {
+export function PlanVerbRow({
+  row,
+  inCycle = false,
+}: {
+  row: DocumentArcRow;
+  /** Under a cycle's open entry: larger, and only the next step worded. */
+  inCycle?: boolean;
+}): React.ReactElement {
   const verbs = React.useContext(ArcVerbsContext);
   const followed = useFollowedCardFacts();
   const entry = row.entry;
@@ -492,7 +499,8 @@ export function PlanVerbRow({ row }: { row: DocumentArcRow }): React.ReactElemen
         verbs={set}
         voice={followed?.tugSessionId ?? bound}
         onVerb={onVerb}
-        labels="on-hover"
+        labels={inCycle ? "lead-only" : "on-hover"}
+        size={inCycle ? "xs" : "2xs"}
       />
     </span>
   );
@@ -558,7 +566,8 @@ function LiveEntryVerbs({ arc }: { arc: ArcRow }): React.ReactElement {
           verbs={verbs.set}
           voice={verbs.voice}
           onVerb={verbs.onVerb}
-          labels="on-hover"
+          labels="lead-only"
+          size="xs"
         />
       </span>
       {verbs.menu}
@@ -592,7 +601,7 @@ export function CycleEntryVerbs({
   if (plan !== null) {
     return (
       <span className="arc-cycle-verbs" data-slot="arc-cycle-verbs" data-arc={plan.entry.display_name}>
-        <PlanVerbRow row={plan} />
+        <PlanVerbRow row={plan} inCycle />
       </span>
     );
   }

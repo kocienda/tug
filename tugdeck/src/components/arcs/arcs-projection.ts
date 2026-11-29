@@ -21,6 +21,7 @@ import {
   type CycleRead,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { compareArcEntries } from "@/lib/arc-order";
+import { projectCycles } from "@/lib/cycle-store";
 import type {
   ArcChangesetEntry,
   DocumentArcEntry,
@@ -277,10 +278,12 @@ export function projectArcsCard(
   const cycles: CycleRead[] = [];
   const dirs = new Map<string, string>();
   // The owner keys cycles draw. Matched on the key and never on the arc's
-  // name, which is unique only inside one generation.
+  // name, which is unique only inside one generation; an arc that has opened
+  // for an entry its record does not name yet is given to that entry first
+  // (`projectCycles`), and so is drawn in its cycle like any other.
   const drawn = new Set<string>();
   for (const project of snapshot.projects) {
-    for (const cycle of project.cycles ?? []) {
+    for (const cycle of projectCycles(project)) {
       if (seen.has(cycle.id)) continue;
       seen.add(cycle.id);
       if (cycle.entries.length === 0) continue;

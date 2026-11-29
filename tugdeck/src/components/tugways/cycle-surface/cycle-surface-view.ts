@@ -20,6 +20,30 @@ export type CycleView = "all" | "pending" | "active";
 const isLive = (e: CycleReadEntry): boolean => e.state === "running" || e.state === "ready";
 
 /**
+ * The sketches a set of entries came from, as lines: each line is a want and
+ * the sketches that follow it, in order, as an arc row's `From` draws them.
+ * A line that only begins a longer one is left out, so a sketch and the one
+ * it follows are drawn once, on one line. Lines keep the order the entries
+ * name them in.
+ */
+export function cycleSealLines(
+  entries: readonly { from: readonly string[] }[],
+  chains: ReadonlyMap<string, readonly string[]>,
+): readonly (readonly string[])[] {
+  const lines: (readonly string[])[] = [];
+  for (const entry of entries) {
+    for (const letter of entry.from) {
+      const chain = chains.get(letter) ?? [letter];
+      if (!lines.some((line) => line.join("\u0000") === chain.join("\u0000"))) lines.push(chain);
+    }
+  }
+  return lines.filter(
+    (line) =>
+      !lines.some((other) => other.length > line.length && line.every((letter, i) => other[i] === letter)),
+  );
+}
+
+/**
  * The entries next up: waiting, and on nothing but arcs that are running now.
  * Only the open waits count, so a wait on a number the cycle does not hold is
  * no wait at all, as every other reading of a cycle has it.

@@ -76,6 +76,7 @@ import type {
 import {
   cycleDotOf,
   cycleNextUp,
+  cycleSealLines,
   cycleStaleWord,
   cycleViewEntries,
   type CycleView,
@@ -760,28 +761,37 @@ function FocusStrip({
 }): React.ReactElement {
   const next = cycleNextUp(read.entries);
   const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
-  const letters = read.sketches.filter((s) =>
-    shown.some((e) => e.from.some((letter) => read.chains.get(letter)?.includes(s.letter))),
-  );
+  // The sketches the shown entries came from, as the lines they stand in: a
+  // sketch that follows another is drawn after it on one line, as an arc
+  // row's `From` draws it, and a want of its own starts a line of its own.
+  const lines = cycleSealLines(shown, read.chains);
+  const wants = new Map(read.sketches.map((s) => [s.letter, s.want]));
   const { seen } = React.useContext(KeeperSight);
   return (
     <div className="tug-cycle-surface-active">
-      {letters.length > 0 ? (
+      {lines.length > 0 ? (
         <>
           <span className="tug-cycle-surface-seals">
-            {letters.map((s) => (
-              <TugTooltip key={s.letter} content={s.want}>
-                <button
-                  type="button"
-                  className="tug-cycle-surface-seal-press"
-                  data-chosen={chosen.has(sketchKey(s.letter)) || undefined}
-                  aria-label={`Sketch ${s.letter}`}
-                  onClick={() => onPress(sketchKey(s.letter))}
-                >
-                  <Seal letter={s.letter} read={read} />
-                  <span className="tug-cycle-surface-dot" data-kind={cycleDotOf(read, seen, sketchKey(s.letter))} aria-hidden="true" />
-                </button>
-              </TugTooltip>
+            {lines.map((line) => (
+              <span key={line.join("")} className="tug-cycle-surface-seal-line">
+                {line.map((letter, i) => (
+                  <React.Fragment key={letter}>
+                    {i > 0 ? <ChevronRight size={12} aria-hidden /> : null}
+                    <TugTooltip content={wants.get(letter) ?? `Sketch ${letter}`}>
+                      <button
+                        type="button"
+                        className="tug-cycle-surface-seal-press"
+                        data-chosen={chosen.has(sketchKey(letter)) || undefined}
+                        aria-label={`Sketch ${letter}`}
+                        onClick={() => onPress(sketchKey(letter))}
+                      >
+                        <Seal letter={letter} read={read} />
+                        <span className="tug-cycle-surface-dot" data-kind={cycleDotOf(read, seen, sketchKey(letter))} aria-hidden="true" />
+                      </button>
+                    </TugTooltip>
+                  </React.Fragment>
+                ))}
+              </span>
             ))}
           </span>
           <span className="tug-cycle-surface-wire" aria-hidden="true" />

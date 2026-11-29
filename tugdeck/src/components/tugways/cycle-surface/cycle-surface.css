@@ -39,7 +39,7 @@
  * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | the header's name, a sketch row, the footer, a one-line map tile (color, inherited) |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | an arc row and the fold rows (color, inherited) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | content       | -eyebrow, -landed, -want, -quiet, -count, -stub (color); -stub, -live-tile (border-color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | content       | -eyebrow, -landed, -want, -quiet, -count, -stub (color); -stub, -live-tile, -kind (border-color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content       | -eyebrow, -quiet, -chain, -flag[data-tone="quiet"] in an arc row (color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-well-rest      | informational | the rail's tray: -eyebrow, -landed (color), -kind (border-color) |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-well-rest      | content       | the rail's tray: the header's name (color, inherited) |
@@ -50,7 +50,7 @@
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -asset, -only, -related (border) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-card-primary-normal-well-rest      | decorative    | -wire (background) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > span, -wire on the rail (background); the rail's tray (border), on the card's ground |
- * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="ready"], -kind (border-color), [data-chosen] (outline) |
+ * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="ready"] (border-color), [data-chosen] (outline) |
  * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="ready"] (background) |
  * | --tug7-element-tone-border-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="running"] (border-color) |
  * | --tug7-element-tone-fill-normal-active-rest      | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="running"] (background) |
@@ -147,14 +147,13 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* The header's label is ringed in the accent, so a cycle's start is seen at a
-   glance when two are stacked. Its words stay the eyebrow's, as Sketch and
-   Arc are: only the ring is the cycle's own. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+/* The header's label is ringed, so a cycle's start is seen at a glance. The
+   ring is the labels' own ink, as its words are: no accent is spent on it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-card-primary-normal-well-rest */
 .tug-cycle-surface-kind {
   padding: 0 6px;
   border-radius: 999px;
-  border: 1.5px solid var(--tug7-element-tone-border-normal-accent-rest);
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
@@ -638,6 +637,16 @@
   --tugx-cycle-seal-font-size: 11px;
 }
 
+/* One line of sketches: a want, then each sketch that follows it, left to
+   right with the mark an arc row's `From` puts between them. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-seal-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
 .tug-cycle-surface-seal-press {
   display: inline-flex;
   padding: 0;
@@ -685,8 +694,7 @@
    box on the well's ground, set in from the card's edges with room between
    one cycle and the next, and headed by the cycle's name. Its map, each
    sketch, each arc and its now and next are tiles set in it, so every part
-   is seen to be inside the one thing. The label's ring is the labels' own
-   ink here: the tray tells the cycle apart, and no accent is spent on it. */
+   is seen to be inside the one thing. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-cycle-surface[data-host="rail"] {
   margin: var(--tug-space-md) var(--tug-space-sm);
@@ -705,10 +713,6 @@
   border-bottom: 0;
 }
 
-/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-kind {
-  border-color: var(--tug7-element-global-text-normal-muted-rest);
-}
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well,
@@ -784,6 +788,17 @@
    of it. */
 .tug-cycle-surface[data-host="shade"] .tug-cycle-surface-header {
   padding-block-start: calc(var(--tug-space-lg) + var(--tug-space-xs));
+  position: relative;
+}
+
+/* The shade's lowering control holds the header's top trailing corner, clear
+   of the room the grip is given above the name, and over the grip's strip so
+   its whole face takes the press. */
+.tug-cycle-surface[data-host="shade"] .tug-cycle-surface-header-row:first-child > .tug-button {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: var(--tug-space-xs);
+  inset-inline-end: var(--tug-space-md);
 }
 
 .tug-cycle-surface[data-host="shade"] .tug-cycle-surface-list {

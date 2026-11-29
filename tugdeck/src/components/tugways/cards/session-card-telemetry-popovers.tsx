@@ -2281,6 +2281,7 @@ export function ArcPopoverContent({
   verbs,
   onVerb,
   verbLabels = "shown",
+  verbSize = "2xs",
   layout = "popup",
 }: {
   fact: ArcSessionFact;
@@ -2292,6 +2293,8 @@ export function ArcPopoverContent({
   onVerb: (kind: ArcSurfaceVerbKind, anchor: HTMLElement | null) => void;
   /** How the verb row words its verbs; the row's own `labels`. */
   verbLabels?: "shown" | "on-hover" | "lead-only";
+  /** The verb row's size. The shade asks for more than the popup's dense default. */
+  verbSize?: "2xs" | "xs" | "sm";
   /** The frame's layout: `inline` where it is set into a surface that scrolls, as the cycle shade's entry is. */
   layout?: "popup" | "inline";
 }): React.ReactElement {
@@ -2332,6 +2335,7 @@ export function ArcPopoverContent({
               voice={fact.boundSession}
               onVerb={onVerb}
               labels={verbLabels}
+              size={verbSize}
             />
           </span>
         </TugPopupListFooter>
