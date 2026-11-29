@@ -17,8 +17,8 @@
  *   4. A press on the entry's tile opens it in place. For the frames inside
  *      150 ms of the press, the shade's height and the map's place on the
  *      screen are what they were before it. Once the shade has moved, the
- *      entry stands wholly inside the list and the list has nothing to scroll
- *      to. This reverses "a press in the shade never moves the map": the map
+ *      entry stands at the list's top, wholly inside it, with nothing hidden
+ *      below it and the sketch above it scrolled out of sight. This reverses "a press in the shade never moves the map": the map
  *      holds still for a beat, and then the shade makes one movement.
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
@@ -135,6 +135,10 @@ interface SizeReading {
   tail: number;
   /** Whether the entry's asset is wholly inside the list's visible box. */
   entryInView: boolean;
+  /** From the list's top, past its padding, to the entry's top. */
+  lead: number;
+  /** What of the list lies below its visible box. */
+  hiddenBelow: number;
 }
 
 const read = (app: App): Promise<SizeReading> =>
@@ -157,6 +161,8 @@ const read = (app: App): Promise<SizeReading> =>
          overflow: list.scrollHeight - list.clientHeight,
          tail: round(box.bottom - last.getBoundingClientRect().bottom),
          entryInView: entry !== undefined && entry.top >= box.top - 1 && entry.bottom <= box.bottom + 1,
+         lead: entry === undefined ? -1 : round(entry.top - box.top - parseFloat(getComputedStyle(list).paddingTop)),
+         hiddenBelow: list.scrollHeight - list.clientHeight - list.scrollTop,
        };
      })()`,
   );
@@ -219,13 +225,25 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
         await awaitAdjusted(app.body("A"), SHADE, await pageBeatMs(app.body("A")));
         const samples = await collectAdjustSamples(app.body("A"));
         note("at0902 press frames", JSON.stringify(samples.filter((s) => s.t < 400)));
+        // The smooth scroll that brings the opened row to the top is over.
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const list = document.querySelector(${JSON.stringify(LIST)});
+             const entry = list?.querySelector('[data-asset="e1"]');
+             if (!list || !entry) return false;
+             const pad = parseFloat(getComputedStyle(list).paddingTop);
+             return Math.abs(entry.getBoundingClientRect().top - list.getBoundingClientRect().top - pad) <= 1.5;
+           })()`,
+          { timeoutMs: 5_000 },
+        );
         const pressed = await read(app);
         note("at0902 tile pressed", JSON.stringify(pressed));
         expectFrames(samples);
         expectHeldForBeat(samples, 150, "the shade under the press");
         expect(pressed.opened, "the pressed entry opens in place").toEqual(["e1"]);
         expect(pressed.entryInView, "and once the shade has moved it stands wholly in view").toBe(true);
-        expect(pressed.overflow, "with nothing left to scroll to").toBeLessThanOrEqual(1);
+        expect(Math.abs(pressed.lead), "at the list's top").toBeLessThanOrEqual(1.5);
+        expect(pressed.hiddenBelow, "with nothing hidden below it").toBeLessThanOrEqual(1);
         expect(pressed.tail, "still with nothing under the last row").toBeLessThanOrEqual(1);
       } finally {
         await app.close();

@@ -50,6 +50,12 @@ export interface CycleAdjustHost {
   spans(surface: HTMLElement, scroller: HTMLElement): { chrome: number; rest: number; room: number } | null;
   /** Stand at `height` (null: back to rest), moving over `moveMs` (0: at once). */
   grant(height: number | null, moveMs: number): void;
+  /**
+   * Whether an open row leads: a press that opens a row brings it to the
+   * scroller's top, with nothing above it showing. Only a host whose
+   * scroller is inside the surface can lead.
+   */
+  leads?: boolean;
 }
 
 /** What a surface and its host call. Stable for the life of the hook. */
@@ -148,6 +154,8 @@ export interface CycleSubjectMeasure {
   pin: number;
   /** The subject's height in its scroller. */
   all: number;
+  /** From the first open row's top to the end of the scroller's content; 0 with none open. */
+  below: number;
 }
 
 /**
@@ -168,6 +176,7 @@ export function measureSubject(surface: HTMLElement, scroller: HTMLElement): Cyc
   }
   const pin = surface.querySelector<HTMLElement>(PIN)?.offsetHeight ?? 0;
   let all: number;
+  let below = 0;
   if (surface !== scroller && surface.contains(scroller)) {
     const first = scroller.firstElementChild;
     const last = scroller.lastElementChild;
@@ -175,10 +184,38 @@ export function measureSubject(surface: HTMLElement, scroller: HTMLElement): Cyc
       first === null || last === null
         ? 0
         : Math.ceil(layoutPxOf(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top));
+    if (rows.length > 0 && last !== null) {
+      const end = Number.parseFloat(getComputedStyle(scroller).paddingBlockEnd) || 0;
+      below = Math.ceil(layoutPxOf(last.getBoundingClientRect().bottom - rows[0]!.getBoundingClientRect().top) + end);
+    }
   } else {
     all = surface.offsetHeight;
   }
-  return { open: rows.length > 0, span, firstOpenTop, pin, all };
+  return { open: rows.length > 0, span, firstOpenTop, pin, all, below };
+}
+
+/** The follow a leading row's scroll has running, per scroller. */
+const follows = new WeakMap<HTMLElement, ResizeObserver>();
+
+/**
+ * Bring a leading row to the scroller's top. When the scroller is still too
+ * tall to scroll that far, it is shrinking to the height that lets it, so
+ * the scroll follows the height frame by frame until it gets there.
+ */
+function leadTo(scroller: HTMLElement, top: number, height: number): void {
+  follows.get(scroller)?.disconnect();
+  follows.delete(scroller);
+  scroller.scrollTo({ top, behavior: "smooth" });
+  if (top <= scroller.scrollHeight - scroller.clientHeight + 0.5) return;
+  const follow = new ResizeObserver(() => {
+    scroller.scrollTop = Math.min(top, scroller.scrollHeight - scroller.clientHeight);
+    if (Math.abs(scroller.clientHeight - height) < 1 || !scroller.isConnected) {
+      follow.disconnect();
+      follows.delete(scroller);
+    }
+  });
+  follows.set(scroller, follow);
+  follow.observe(scroller);
 }
 
 /**
@@ -200,16 +237,29 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
   const map = surface.querySelector<HTMLElement>(MAP);
   const inside = map !== null && scroller.contains(map);
   const pinned = inside ? m.pin : 0;
+  const lead = host.leads === true && !inside && m.open;
   surface.style.setProperty(CYCLE_ADJUST_MOVE_PROPERTY, `${moveMs}ms`);
   const give = squeezeMap(surface, m.open ? pinned + m.span - room : 0);
   const want = inside
     ? cycleAdjustWant({ all: m.all - give, pinned: pinned - give, span: m.span, open: m.open, rest, room })
     : (() => {
         chrome -= give;
-        return cycleAdjustWant({ all: m.all, pinned: 0, span: m.span, open: m.open, rest: rest + give, room: room + give });
+        return cycleAdjustWant({
+          all: m.all,
+          pinned: 0,
+          span: m.span,
+          open: m.open,
+          rest: rest + give,
+          room: room + give,
+          ...(lead ? { below: m.below } : {}),
+        });
       })();
   if (!m.open && want.height + chrome <= spans.rest + 0.5) host.grant(null, moveMs);
   else host.grant(want.height + chrome, moveMs);
+  if (lead) {
+    leadTo(scroller, m.firstOpenTop, want.height);
+    return;
+  }
   const subjectTop = host.subjectTop(surface, scroller);
   // Where the first open row will stand once the map has given its height:
   // inside the scroller the squeeze lifts it by the give, as it lowers the

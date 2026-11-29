@@ -61,6 +61,26 @@ describe("cycleAdjustWant", () => {
   });
 });
 
+describe("cycleAdjustWant with a leading row", () => {
+  test("stands at what holds from the open row to the end, below its rest", () => {
+    expect(
+      cycleAdjustWant({ all: 700, pinned: 0, span: 200, open: true, rest: 500, room: 900, below: 260 }),
+    ).toEqual({ height: 260, whole: false });
+  });
+
+  test("is held to the room", () => {
+    expect(
+      cycleAdjustWant({ all: 1400, pinned: 0, span: 1100, open: true, rest: 300, room: 800, below: 1200 }),
+    ).toEqual({ height: 800, whole: false });
+  });
+
+  test("gives back to the rest when nothing is open", () => {
+    expect(
+      cycleAdjustWant({ all: 300, pinned: 0, span: 0, open: false, rest: 300, room: 900, below: 0 }),
+    ).toEqual({ height: 300, whole: false });
+  });
+});
+
 describe("cycleMapGive", () => {
   test("nothing short gives nothing", () => {
     expect(cycleMapGive(0, 320)).toBe(0);

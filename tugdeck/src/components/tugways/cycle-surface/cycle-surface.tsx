@@ -1038,7 +1038,14 @@ export function CycleSurface({
     adjustOwed.current = false;
     adjust?.press(rootRef.current);
   });
-  const clearChosen = (): void => pick(() => NO_PICKS);
+  const clearChosen = (): void => {
+    if (chosenRef.current.size > 0) pick(() => NO_PICKS);
+  };
+  // A press on the strip's ground, off every mark, closes what is open, as a
+  // press on the map's ground does.
+  const pressStripGround = (event: React.MouseEvent<HTMLDivElement>): void => {
+    if (event.target instanceof Element && event.target.closest("button") === null) clearChosen();
+  };
   const toggleVersion = (id: string) => {
     const flip = (): void =>
       setVersionsOpen((prev) => {
@@ -1098,7 +1105,7 @@ export function CycleSurface({
         </div>
       ) : (
         <>
-          <div className="tug-cycle-surface-well">
+          <div className="tug-cycle-surface-well" onClick={all ? undefined : pressStripGround}>
             {all ? (
               <CycleMap
                 className="tug-cycle-surface-map"

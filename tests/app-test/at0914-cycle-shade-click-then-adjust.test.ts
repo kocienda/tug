@@ -19,13 +19,15 @@
  *
  *   1. Open: a press on entry 1's tile. For every frame inside the beat the
  *      shade's height and the map's top are what they were; then the height
- *      moves in one direction only, and after it the list has nothing to
- *      scroll to and the opened row stands wholly inside it.
+ *      moves in one direction only, and after it the opened row stands at
+ *      the list's top, wholly inside it, with nothing hidden below it: the
+ *      sketch above it is scrolled out of sight.
  *   2. Close: a second press on the same tile. The height holds for the beat,
  *      then returns to what it was before the open.
  *   3. The view: in All a tile press leaves the view All. A press on Active
  *      changes the rows no earlier than the beat, and the height (if it moves
- *      at all) not before the rows. In Active a strip press leaves it Active.
+ *      at all) not before the rows. In Active a strip press leaves it Active,
+ *      and a press on the strip's ground, off every mark, closes what it opened.
  *
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.css
@@ -59,7 +61,6 @@ import {
   expectFrames,
   expectHeldForBeat,
   expectOneMovement,
-  lastSample,
   pageBeatMs,
   type AdjustSample,
 } from "./cycle-adjust-probe";
@@ -132,6 +133,10 @@ interface Reading {
   overflow: number;
   /** Whether entry 1's row is wholly inside the list's visible box. */
   entryInView: boolean;
+  /** From the list's top, past its padding, to entry 1's top. */
+  lead: number;
+  /** What of the list lies below its visible box. */
+  hiddenBelow: number;
 }
 
 const read = (app: App): Promise<Reading> =>
@@ -147,8 +152,23 @@ const read = (app: App): Promise<Reading> =>
          height: Math.round(shade.getBoundingClientRect().height * 10) / 10,
          overflow: list.scrollHeight - list.clientHeight,
          entryInView: entry !== undefined && entry.top >= box.top - 1 && entry.bottom <= box.bottom + 1,
+         lead: entry === undefined ? -1 : Math.round((entry.top - box.top - parseFloat(getComputedStyle(list).paddingTop)) * 10) / 10,
+         hiddenBelow: list.scrollHeight - list.clientHeight - list.scrollTop,
        };
      })()`,
+  );
+
+/** The smooth scroll that brings an opened row to the top is over. */
+const leadSettled = (app: App): Promise<boolean> =>
+  app.body("A").waitForCondition<boolean>(
+    `(() => {
+       const list = document.querySelector(${JSON.stringify(LIST)});
+       const entry = list?.querySelector('[data-asset="e1"]');
+       if (!list || !entry) return false;
+       const pad = parseFloat(getComputedStyle(list).paddingTop);
+       return Math.abs(entry.getBoundingClientRect().top - list.getBoundingClientRect().top - pad) <= 1.5;
+     })()`,
+    { timeoutMs: 5_000 },
   );
 
 /** The shade raised and its rise over. */
@@ -212,11 +232,12 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         const opening = await pressAndRecord(app, TILE_1, beatMs, "open frames");
         expectHeldForBeat(opening, beatMs, "open");
         expectOneMovement(opening, "open");
+        await leadSettled(app);
         const opened = await read(app);
         note("at0914 opened", JSON.stringify(opened));
         expect(opened.opened, "the pressed entry opens").toEqual(["e1"]);
-        expect(opened.height, "the shade rose to show it").toBeGreaterThan(rest.height + 1);
-        expect(lastSample(opening).overflow, "the list has nothing left to scroll to").toBeLessThanOrEqual(1);
+        expect(Math.abs(opened.lead), "the opened row stands at the list's top").toBeLessThanOrEqual(1.5);
+        expect(opened.hiddenBelow, "nothing under it is hidden").toBeLessThanOrEqual(1);
         expect(opened.entryInView, "the opened row stands wholly in the list").toBe(true);
         expect(opened.view, "a tile press in All leaves the view All").toBe("all");
 
@@ -245,6 +266,16 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         // In Active, a strip press leaves the view Active.
         await pressAndRecord(app, STRIP_TILE, beatMs, "strip frames");
         expect((await read(app)).view, "a strip press in Active leaves the view Active").toBe("active");
+        expect((await read(app)).opened, "the strip press opened its entry").toEqual(["e1"]);
+
+        // 4. A press on the strip's ground, off every mark, closes what is open.
+        await app.body("A").evalJS<boolean>(
+          `(() => { document.querySelector(${JSON.stringify(`${BODY} .tug-cycle-surface-active`)}).click(); return true; })()`,
+        );
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"][data-open]`)}).length === 0`,
+          { timeoutMs: 5_000 },
+        );
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

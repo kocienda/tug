@@ -44,6 +44,12 @@ export interface CycleAdjustInputs {
   rest: number;
   /** The most scroller height the host can give. */
   room: number;
+  /**
+   * The subject from the first open row's top to its end, for a host whose
+   * open row leads: the scroller then stands at this, so the row can come to
+   * its top. Absent, the open rows are shown wherever they fall.
+   */
+  below?: number;
 }
 
 export interface CycleAdjustWant {
@@ -59,12 +65,18 @@ export interface CycleAdjustWant {
  * leave its rows less than `CYCLE_LIST_FLOOR_PX`. With one open it is
  * everything the scroller holds, when that fits in the room there is;
  * otherwise the open rows alone, under whatever is pinned, up to the room.
- * Never less than the rest: the host's rest is the least it stands at.
+ * Never less than the rest: the host's rest is the least it stands at. A
+ * host whose open row leads stands at what holds from that row to the end,
+ * so the row comes to the top, below its rest when that is less: the rest
+ * comes back when the row closes.
  */
 export function cycleAdjustWant(i: CycleAdjustInputs): CycleAdjustWant {
   if (!i.open) {
     const least = i.pinned + Math.min(i.all - i.pinned, CYCLE_LIST_FLOOR_PX);
     return { height: Math.min(i.room, Math.max(i.rest, least)), whole: false };
+  }
+  if (i.below !== undefined) {
+    return { height: Math.min(i.room, i.pinned + i.below), whole: false };
   }
   if (i.all <= i.room) return { height: Math.max(i.rest, i.all), whole: true };
   return { height: Math.min(i.room, Math.max(i.rest, i.pinned + i.span)), whole: false };

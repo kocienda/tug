@@ -1,7 +1,7 @@
 /**
  * at0859-arc-shade-surface.test.ts — the arc shade as a surface: it rises from
- * the bottom of the transcript, pushes the transcript up by its own height, makes it
- * inert, takes the keyboard while it is up, and gives it back.
+ * the bottom of the transcript, pushes the transcript up by its own height,
+ * leaves it live, takes the keyboard while it is up, and gives it back.
  *
  * The shade is raised and lowered here through its command
  * (`toggle-arc-shade`), which toggles the card's own store, and through the
@@ -10,7 +10,7 @@
  *   1. Lowered, the shade is mounted, inert and out of sight below the slot.
  *   2. With no arc the raised shade is short: resting on the slot's bottom
  *      edge, as tall as its hint, and no taller than four fifths of the slot.
- *   3. While it is up the transcript pane is inert and the key view is inside
+ *   3. While it is up the transcript pane stays live and the key view is inside
  *      the shade; the status row stays in view beneath it.
  *   4. Escape lowers it, the transcript takes input again, and the caret is
  *      back in the composer it was taken from.
@@ -255,7 +255,7 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         note("at0859 no arc raised", JSON.stringify(short));
         expect(short.cycle).toBe(false);
         expect(short.shadeInert, "a raised shade is live").toBe(false);
-        expect(short.transcriptInert, "the transcript strip is inert under a raised shade").toBe(true);
+        expect(short.transcriptInert, "the transcript stays live above a raised shade").toBe(false);
         // The shade pushes: the transcript ends where the shade begins.
         await app.body("A").waitForCondition<boolean>(
           `(() => {
@@ -324,7 +324,7 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         if (full.shadeHeight < full.slotHeight * 0.8 - 1) {
           expect(full.bodyScroll, "under the cap, the shade holds the cycle whole").toBeLessThanOrEqual(1);
         }
-        expect(full.transcriptInert).toBe(true);
+        expect(full.transcriptInert).toBe(false);
         expect(full.text, "its entry names the arc").toContain(ARC_NAME);
 
         // The header's lowering control lowers it.
