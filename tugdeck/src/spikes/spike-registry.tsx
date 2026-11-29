@@ -48,6 +48,7 @@ import { spike as arcCommandsSpike } from "./spike-arc-commands";
 import { spike as miniaturePlusSpike } from "./spike-miniature-plus";
 import { spike as timePopupSpike } from "./spike-time-popup";
 import { spike as shareShadeCtaSpike } from "./spike-share-shade-cta";
+import { spike as shareWizardSpike } from "./spike-share-wizard";
 import { spike as codeExplainerSpike } from "./spike-code-explainer";
 import { spike as workspaceSessionRowSpike } from "./spike-workspace-session-row";
 import { spike as cycleBandSpike } from "./spike-cycle-band";
@@ -122,6 +123,7 @@ export const SPIKES: readonly SpikeDef[] = [
   miniaturePlusSpike,
   timePopupSpike,
   shareShadeCtaSpike,
+  shareWizardSpike,
   codeExplainerSpike,
   cardChromeSpike,
   modalHeadersSpike,
