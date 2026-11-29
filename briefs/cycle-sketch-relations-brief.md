@@ -70,7 +70,7 @@ The record is not confused. The drawings of it are: each place that shows two sk
 
 ## Open Questions {#open-questions}
 
-- **Does the user want `Arcs 1 2 3` on a sketch's row ([B06]), or is the short `Heads` list deliberate?** It reads as an inconsistency of the same kind as the rest, and it is the one decision here that nobody complained about. Strike it and the rest stands.
+None. [B06] was offered as the one call nobody had asked for; the user took it on 2026-11-29, to live with it and see how it goes.
 
 ---
 
