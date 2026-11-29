@@ -50,7 +50,7 @@
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill)                 |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill)                    |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="fresh"] (background)              |
- * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="stale"] (background)              |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .tug-cycle-map-seal[data-hue] (border, outline), .tug-cycle-map-tile-wants > span (background) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
  *
@@ -357,7 +357,8 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-dot[data-kind="stale"] {
+.tug-cycle-map-dot[data-kind="stale"],
+.tug-cycle-map-dot[data-kind="proposed"] {
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 

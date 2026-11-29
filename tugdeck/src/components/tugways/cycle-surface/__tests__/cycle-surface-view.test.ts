@@ -85,7 +85,7 @@ describe("cycleNextUp", () => {
 });
 
 function readWith(keeper: CycleReadKeeper): CycleRead {
-  return { keeper } as CycleRead;
+  return { keeper, sketches: [] as CycleRead["sketches"] } as CycleRead;
 }
 
 const ACT = { mark: "Placed by the keeper", what: "", why: "", when: "", evidence: [] };

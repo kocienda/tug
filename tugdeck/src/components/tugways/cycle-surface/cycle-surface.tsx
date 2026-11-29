@@ -17,7 +17,7 @@
  * or one arc, never a count standing for several, and a press on a mark
  * never changes the view, which is the user's alone to set. Every row is
  * label first. A sketch row opens to its text, where it was written from and
- * its lineage; an arc row opens to its steps, what it is from, its brief and
+ * what it follows; an arc row opens to its steps, what it is from, its brief and
  * its note. The footer says what the surface's session runs now and what is
  * ready next.
  *
@@ -52,7 +52,7 @@
 import "./cycle-surface.css";
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Bot, ChevronDown, ChevronRight, ChevronUp, ListX, Play, TriangleAlert } from "lucide-react";
+import { Bot, ChevronDown, ChevronUp, ListX, Play, TriangleAlert } from "lucide-react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
 import { ArcLifecycleMark } from "@/components/tugways/arc-lifecycle-mark";
@@ -75,6 +75,7 @@ import type {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import {
   cycleDotOf,
+  cycleMapMarks,
   cycleNextUp,
   cycleSealLines,
   cycleStaleWord,
@@ -210,7 +211,7 @@ function SketchFlags({
     <span className="tug-cycle-surface-line tug-cycle-surface-flags">
       {proposed ? (
         <Flag tone="stale" icon={<TriangleAlert size={14} aria-hidden />}>
-          Own line proposed
+          Own want proposed
         </Flag>
       ) : null}
       {mark}
@@ -258,6 +259,20 @@ function KeeperBlocks({ read, on }: { read: CycleRead; on: string }): React.Reac
 /** A sketch's seal, ringed in its want's colour. */
 function Seal({ letter, read }: { letter: string; read: CycleRead }): React.ReactElement {
   return <CycleSeal letter={letter} hue={read.hues.get(letter)} />;
+}
+
+/**
+ * The mark between a sketch and the one that follows it, at text size: the
+ * map's dotted link with its head, in the want's colour. It stands wherever
+ * two seals stand side by side in a row, pointing at the follower.
+ */
+function FollowsLink({ hue }: { hue: number | undefined }): React.ReactElement {
+  return (
+    <svg className="tug-cycle-surface-follows" data-hue={hue} width={18} height={8} viewBox="0 0 18 8" aria-hidden>
+      <path className="tug-cycle-surface-follows-line" d="M 1 4 L 11 4" />
+      <path className="tug-cycle-surface-follows-head" d="M 17 4 L 11.5 1 L 11.5 7 Z" />
+    </svg>
+  );
 }
 
 /** A sketch named from another's open row. A press opens its own row. */
@@ -317,7 +332,6 @@ function VersionRow({
 function SketchRow({
   sketch,
   read,
-  heads,
   open,
   picked,
   host,
@@ -328,7 +342,6 @@ function SketchRow({
 }: {
   sketch: Sketch;
   read: CycleRead;
-  heads: readonly number[];
   open: boolean;
   /** Picked: selected at once, where `open` may wait for the host's beat. */
   picked: boolean;
@@ -345,7 +358,7 @@ function SketchRow({
   const { onProposal } = React.useContext(HostPartsContext);
   const parent = read.sketches.find((s) => s.letter === sketch.follows);
   const followers = read.sketches.filter((s) => s.follows === sketch.letter);
-  const proposed = parent !== undefined && sketch.proposed !== undefined;
+  const proposed = sketch.standing === "proposed";
   return (
     <div className="tug-cycle-surface-asset" data-slot="cycle-surface-asset" data-asset={key} data-kind="sketch" data-chosen={picked || undefined} data-open={open || undefined}>
       <TugListRow
@@ -365,9 +378,9 @@ function SketchRow({
               </>
             ) : null}
             {versions.length > 0 ? <span className="tug-cycle-surface-count">{`${versions.length + 1} versions`}</span> : null}
-            {heads.length > 0 ? (
+            {sketch.entries.length > 0 ? (
               <span className="tug-cycle-surface-title-end">
-                <CycleWaits label="Heads" items={heads.map((n) => ({ n, met: true }))} checks={false} />
+                <CycleWaits label="Arcs" items={sketch.entries.map((n) => ({ n, met: true }))} checks={false} />
               </span>
             ) : null}
           </span>
@@ -384,7 +397,7 @@ function SketchRow({
               <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{sketch.proposed}</span>
               <span className="tug-cycle-surface-line">
                 <TugPushButton size="2xs" subtype="text" emphasis="outlined" onClick={() => onProposal?.(sketch.letter, "own")}>
-                  Give it its own line
+                  Make it a want of its own
                 </TugPushButton>
                 <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onProposal?.(sketch.letter, "follows")}>
                   {`Keep following ${parent.letter}`}
@@ -409,7 +422,6 @@ function SketchRow({
           <KeeperBlocks read={read} on={key} />
           {parent !== undefined || followers.length > 0 ? (
             <div className="tug-cycle-surface-block">
-              <span className="tug-cycle-surface-eyebrow">Lineage</span>
               {parent !== undefined ? <SketchLink word="Follows" sketch={parent} read={read} onSketch={onSketch} /> : null}
               {followers.map((s) => (
                 <SketchLink key={s.letter} word="Followed by" sketch={s} read={read} onSketch={onSketch} />
@@ -458,8 +470,9 @@ function EntryRow({
   const key = entryKey(entry.n);
   const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
   const carried = entry.arc !== undefined && (entry.state === "running" || entry.state === "joined");
-  // The sketches it came from, each as its line back to its want. A closed
-  // row says so only when that line has more than one sketch in it.
+  // The sketches it came from, each as its line back to its want: the sketch
+  // itself drawn full, and the ones it follows drawn quiet before it. A
+  // closed row says so only when that line has more than one sketch in it.
   const chains = entry.from.map((letter) => read.chains.get(letter) ?? [letter]);
   const through = chains.some((chain) => chain.length > 1);
   const { seen, all } = React.useContext(KeeperSight);
@@ -502,11 +515,12 @@ function EntryRow({
         <span key={chain.join("")} className="tug-cycle-surface-chain">
           {chain.map((letter, i) => (
             <React.Fragment key={letter}>
-              {i > 0 ? <ChevronRight size={12} aria-hidden /> : null}
+              {i > 0 ? <FollowsLink hue={read.hues.get(letter)} /> : null}
               <span
                 role="link"
                 tabIndex={0}
                 className="tug-cycle-surface-seal-link"
+                data-quiet={!entry.from.includes(letter) || undefined}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSketch(letter);
@@ -776,7 +790,7 @@ function FocusStrip({
               <span key={line.join("")} className="tug-cycle-surface-seal-line">
                 {line.map((letter, i) => (
                   <React.Fragment key={letter}>
-                    {i > 0 ? <ChevronRight size={12} aria-hidden /> : null}
+                    {i > 0 ? <FollowsLink hue={read.hues.get(letter)} /> : null}
                     <TugTooltip content={wants.get(letter) ?? `Sketch ${letter}`}>
                       <button
                         type="button"
@@ -944,23 +958,10 @@ export function CycleSurface({
     }),
     [verbs, body, onOpenSession, onProposal],
   );
-  // The map's marks: each want's colour, the sketch each follows, and the
-  // corner dot for a change nobody has opened or a brief gone stale.
-  const mapTiles = useMemo(
-    () => read.tiles.map((t) => ({ ...t, dot: cycleDotOf(read, seen, entryKey(t.n), t.n) })),
-    [read, seen],
-  );
-  const mapSketches = useMemo(
-    () =>
-      read.sketches.map((s) => ({
-        letter: s.letter,
-        want: s.want,
-        hue: read.hues.get(s.letter),
-        follows: s.follows,
-        dot: cycleDotOf(read, seen, s.key),
-      })),
-    [read, seen],
-  );
+  // The map's marks, all from the read: each want's colour, the sketch each
+  // follows, and the corner dot for a change nobody has opened, a proposal
+  // waiting or a brief gone stale.
+  const { tiles: mapTiles, sketches: mapSketches } = useMemo(() => cycleMapMarks(read, seen), [read, seen]);
   const showChanged = (keys: readonly string[]): void => {
     const next = new Set(keys);
     if (all) pick(() => next);
@@ -1152,7 +1153,6 @@ export function CycleSurface({
                   key={key}
                   sketch={sketch}
                   read={read}
-                  heads={read.heads.get(sketch.letter) ?? []}
                   open={opened.has(key)}
                   picked={chosen.has(key)}
                   host={host}

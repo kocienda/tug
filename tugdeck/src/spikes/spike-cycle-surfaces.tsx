@@ -111,8 +111,8 @@ interface EntryFixture {
   unlisted?: boolean;
 }
 
-/** What a fixture says of a sketch. `readCycle` adds its key and the entries from it. */
-type SketchFixture = Omit<Sketch, "key" | "entries">;
+/** What a fixture says of a sketch. `lineageAt` adds its standing; `readCycle` adds its key and the entries from it. */
+type SketchFixture = Omit<Sketch, "key" | "entries" | "standing">;
 
 const SKETCHES: readonly SketchFixture[] = [
   {
@@ -401,12 +401,16 @@ function trackAt(moment: Moment, fixture: Fixture): ArcTrackModel {
  */
 type Letters = "follows" | "proposed" | "own";
 
-function lineageAt(base: readonly SketchFixture[], letters: Letters): readonly SketchFixture[] {
-  const a = base[0];
-  const b = base[1];
-  if (a === undefined || b === undefined) return base;
+function lineageAt(base: readonly SketchFixture[], letters: Letters): readonly Omit<Sketch, "key" | "entries">[] {
+  const own = base.map((s) => ({ ...s, standing: "own" as const }));
+  const a = own[0];
+  const b = own[1];
+  if (a === undefined || b === undefined) return own;
   if (letters === "own") return [a, { ...b, confirmed: b.when }];
-  return [a, { ...b, follows: a.letter, proposed: letters === "proposed" ? b.proposed : undefined }];
+  return [
+    a,
+    { ...b, standing: letters, follows: a.letter, proposed: letters === "proposed" ? b.proposed : undefined },
+  ];
 }
 
 /** The checkout the fixture's cycle says it belongs to. No server knows it. */

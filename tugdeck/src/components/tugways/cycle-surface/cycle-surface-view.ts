@@ -7,6 +7,8 @@
  * @module components/tugways/cycle-surface/cycle-surface-view
  */
 
+import type { CycleMapDot, CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-map";
+import { entryKey } from "@/components/tugways/cycle-map-layout";
 import type { CycleRead, CycleReadEntry, CycleReadStale } from "@/components/tugways/cycle-surface/cycle-read";
 
 /**
@@ -69,17 +71,41 @@ export function cycleViewEntries(entries: readonly CycleReadEntry[], view: Cycle
 }
 
 /**
- * The corner dot a map mark wears: a keeper change not yet opened, or a
- * brief gone stale. `key` is the mark's row; `n` is given for an entry.
+ * The corner dot a map mark wears: a keeper change not yet opened, a sketch
+ * proposed as a want of its own, or a brief gone stale. `key` is the mark's
+ * row; `n` is given for an entry. A change not yet opened outranks the
+ * others, and the proposal's dot stays until the proposal is answered.
  */
 export function cycleDotOf(
   read: CycleRead,
   seen: ReadonlySet<string>,
   key: string,
   n?: number,
-): "fresh" | "stale" | undefined {
+): CycleMapDot | undefined {
   if (read.keeper.acts.some((a) => a.on === key && !seen.has(a.id))) return "fresh";
+  if (read.sketches.some((s) => s.key === key && s.standing === "proposed")) return "proposed";
   return n !== undefined && read.keeper.stale?.ahead.includes(n) ? "stale" : undefined;
+}
+
+/**
+ * The map's marks for a cycle: each tile with its corner dot, and each
+ * sketch with its want's colour, the sketch it follows and its corner dot.
+ * The follows relation is the read's, given for the whole cycle.
+ */
+export function cycleMapMarks(
+  read: CycleRead,
+  seen: ReadonlySet<string>,
+): { tiles: CycleMapTile[]; sketches: CycleMapSketch[] } {
+  return {
+    tiles: read.tiles.map((t) => ({ ...t, dot: cycleDotOf(read, seen, entryKey(t.n), t.n) })),
+    sketches: read.sketches.map((s) => ({
+      letter: s.letter,
+      want: s.want,
+      hue: read.hues.get(s.letter),
+      follows: s.follows,
+      dot: cycleDotOf(read, seen, s.key),
+    })),
+  };
 }
 
 /** What a stale brief's flag says: the unlisted arcs that landed since it was last changed. */

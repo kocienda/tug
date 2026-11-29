@@ -129,6 +129,13 @@ export interface CycleReadVersion {
   source?: CycleReadSource;
 }
 
+/**
+ * How a sketch stands to the others on its cycle: it `follows` an earlier
+ * one, it follows one with a proposal waiting that it is a want of its own
+ * (`proposed`), or it is a want of its `own`.
+ */
+export type CycleReadStanding = "follows" | "proposed" | "own";
+
 /** One sketch of a cycle, as its row and its seal read it. */
 export interface CycleReadSketch {
   letter: string;
@@ -147,7 +154,15 @@ export interface CycleReadSketch {
   sources?: readonly CycleReadSource[];
   /** Its text as it stood before, newest first. */
   versions?: readonly CycleReadVersion[];
-  /** The letter of the sketch this one follows. Absent, it is a want of its own. */
+  /**
+   * How it stands, read once here: every mark that draws the sketch beside
+   * another takes this, and none works it out again.
+   */
+  standing: CycleReadStanding;
+  /**
+   * The letter of the sketch this one follows, when the cycle holds that
+   * sketch. Absent, it is a want of its own.
+   */
   follows?: string;
   /** The model's reason for proposing it as a want of its own. */
   proposed?: string;
@@ -425,6 +440,8 @@ function readSketch(
       ? { sources: wire.sources.map((s) => ({ session: s.session, turn: s.turn, said: s.words ?? "" })) }
       : {}),
     ...(versions.length > 0 ? { versions } : {}),
+    // A want of its own until the cycle's other sketches are known.
+    standing: "own",
     ...(wire?.follows !== undefined ? { follows: wire.follows } : {}),
     ...(reason !== undefined ? { proposed: reason } : {}),
     ...(wire?.confirmed !== undefined ? { confirmed: whenOf(wire.confirmed.at) } : {}),
@@ -541,10 +558,17 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
   for (const letter of [...named.keys(), ...wires.flatMap((e) => e.from ?? [])]) {
     if (!letters.includes(letter)) letters.push(letter);
   }
-  const sketches = letters.map((letter) => readSketch(letter, named.get(letter), wires, whenOf));
+  const held = new Set(letters);
+  // A sketch's standing, once: it follows only a sketch the cycle holds and
+  // never itself, and a proposal waiting on it does not stop it following.
+  const sketches = letters.map((letter): CycleReadSketch => {
+    const wire = named.get(letter);
+    const { follows: parent, ...sketch } = readSketch(letter, wire, wires, whenOf);
+    if (parent === undefined || parent === letter || !held.has(parent)) return sketch;
+    return { ...sketch, follows: parent, standing: wire?.proposal !== undefined ? "proposed" : "follows" };
+  });
 
-  // Each sketch's line back to its want. A sketch that follows nothing, or
-  // follows a letter the cycle does not hold, is a want of its own.
+  // Each sketch's line back to its want, the want of its own at its head.
   const byLetter = new Map(sketches.map((s) => [s.letter, s]));
   const chains = new Map<string, readonly string[]>();
   const chainOf = (letter: string): readonly string[] => {

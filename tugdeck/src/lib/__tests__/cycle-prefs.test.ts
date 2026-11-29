@@ -82,6 +82,7 @@ function act(id: string, on: string): CycleReadAct {
 /** A read that carries two changes of the keeper's, on entries 1 and 2. */
 const READ = {
   id: "cycle-1",
+  sketches: [],
   keeper: { acts: [act("act-1", entryKey(1)), act("act-2", entryKey(2))], pins: [] },
 } as unknown as CycleRead;
 

@@ -3,7 +3,7 @@
  * as the chip its tile wears on the cycle map.
  *
  * An entry's row uses it for what the entry waits on ("Waits on 2 3"), and a
- * sketch's row for the entries that came from it ("Heads 1 4"). A number
+ * sketch's row for the entries that came from it ("Arcs 1 2 4"). A number
  * that is met draws in the joined tone with a check. Presentational: the
  * host says which numbers and which are met. It renders nothing when there
  * are no numbers.
@@ -32,12 +32,12 @@ export interface CycleWaitsItem {
 }
 
 export interface CycleWaitsProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
-  /** The word before the numbers: "Waits on", "Heads". */
+  /** The word before the numbers: "Waits on", "Arcs". */
   label: string;
   items: readonly CycleWaitsItem[];
   /**
    * Draw a check in each met chip. A run whose every number is met by
-   * definition, as a sketch's heads are, leaves it out.
+   * definition, as the entries a sketch lists are, leaves it out.
    * @default true
    */
   checks?: boolean;

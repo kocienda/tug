@@ -12,17 +12,23 @@
  * A host may ask for more, and a map asked for none of it draws as it always
  * has:
  *
- *   - **Wrap.** The run is cut into rows the host's measured width can hold.
- *     A row after the first opens with the tile its run continues from, drawn
- *     again, so the wire into the row is the real one.
+ *   - **Wrap.** The map is cut into rows by its laid-out columns against the
+ *     host's measured width, so a graph that fits is drawn whole. A row after
+ *     the first opens with the tile its run continues from, drawn again, so
+ *     the wire into the row is the real one.
  *   - **A want's colour.** A sketch given a `hue` wears it on its seal, on the
  *     wires out of it, and as a bar along the foot of each tile that came
  *     from it.
  *   - **The lineage link.** A sketch that `follows` another is seated after
- *     it, joined by a dotted wire.
+ *     it, joined by a dotted wire. What follows what is read once, for the
+ *     whole cycle, and every row draws from that: a row that seals a sketch
+ *     whose followed sketch stands on another row draws that sketch's seal
+ *     again, so a seal with no link into it is a want of its own. A seal
+ *     drawn again presses as its sketch does, is marked `data-carried`, and
+ *     wears no corner dot, so the sketch's dot is drawn once.
  *   - **The corner dot.** A tile or a seal given a `dot` wears one: `fresh`
  *     for a change nobody has opened, `stale` for a brief that may need
- *     another look.
+ *     another look, `proposed` for a sketch proposed as a want of its own.
  *
  * The map owns its horizontal overflow and its ground; the host owns the
  * chrome around it (padding, well, hairline, radius) through its own class.
@@ -34,7 +40,7 @@
  *       through React state; state, size, selection, hue and dot are `data-*`
  *       the CSS paints; [L19] component authoring guide; [L20] composes
  *       `TugTooltip` and `TugArcTrack`, sets the track's knobs, and owns
- *       `--tugx-cycle-map-*`; [L24] how many entries a wrapped row holds is
+ *       `--tugx-cycle-map-*`; [L24] how many columns a wrapped row holds is
  *       local data, held in `useState` and set from the host's measured width
  *
  * @module components/tugways/cycle-map
@@ -48,14 +54,14 @@ import { Check, Play, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import {
+  cycleMapCols,
+  cycleMapFollows,
   cycleMapGeometry,
-  cycleMapPerRow,
+  cycleMapRows,
   entryKey,
   layoutCycleMap,
-  rowSketches,
   sealCycleMap,
   sketchKey,
-  wrapCycleMap,
   type CycleMapSize,
 } from "./cycle-map-layout";
 import { TugArcTrack, type ArcTrackModel } from "./tug-arc-track";
@@ -66,9 +72,10 @@ export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "wa
 
 /**
  * The corner dot a tile or a seal wears: `fresh` for a change to it nobody
- * has opened, `stale` for a brief that work landed ahead of.
+ * has opened, `stale` for a brief that work landed ahead of, `proposed` for a
+ * sketch that follows another and is proposed as a want of its own.
  */
-export type CycleMapDot = "fresh" | "stale";
+export type CycleMapDot = "fresh" | "stale" | "proposed";
 
 /** One entry of the cycle, as the map draws it. */
 export interface CycleMapTile {
@@ -97,7 +104,7 @@ export interface CycleMapTile {
   label: string;
   /**
    * The tile's corner dot.
-   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale"]
+   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
    */
   dot?: CycleMapDot;
 }
@@ -113,11 +120,15 @@ export interface CycleMapSketch {
    * @selector [data-hue="1" | … | "8"]
    */
   hue?: number;
-  /** The letter of the sketch this one follows: a dotted wire joins the two. */
+  /**
+   * The letter of the sketch this one follows: a dotted wire joins the two.
+   * Given for every sketch of the cycle, it is the one relation every row of
+   * the map draws from.
+   */
   follows?: string;
   /**
    * The seal's corner dot.
-   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale"]
+   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
    */
   dot?: CycleMapDot;
 }
@@ -161,30 +172,39 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
 ) {
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  // How many entries a row holds, from the host's measured width. Null until
+  // How many columns a row holds, from the host's measured width. Null until
   // measured, and always null on a map that does not wrap.
-  const [perRow, setPerRow] = useState<number | null>(null);
+  const [cols, setCols] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!wrap || el === null) {
-      setPerRow(null);
+      setCols(null);
       return;
     }
-    const fit = (): void => setPerRow(cycleMapPerRow(el.clientWidth, size));
+    const fit = (): void => setCols(cycleMapCols(el.clientWidth, size));
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     return () => observer.disconnect();
   }, [wrap, size]);
 
+  // What each sketch follows, read once for the whole cycle. Every row draws
+  // its links from this, never from the sketches that happen to be on it.
+  const follows = useMemo(() => cycleMapFollows(sketches), [sketches]);
+
   const rows = useMemo(() => {
-    if (perRow === null) return [{ tiles, sketches }];
-    const letters = sketches.map((s) => s.letter);
-    return wrapCycleMap(tiles, perRow).map((row, i) => {
-      const here = new Set(rowSketches(row, i === 0, tiles, letters));
-      return { tiles: row, sketches: sketches.filter((s) => here.has(s.letter)) };
-    });
-  }, [tiles, sketches, perRow]);
+    const byLetter = new Map(sketches.map((s) => [s.letter, s]));
+    return cycleMapRows(
+      tiles,
+      sketches.map((s) => s.letter),
+      follows,
+      cols,
+    ).map((row) => ({
+      tiles: row.sources,
+      sketches: row.sketches.map((letter) => byLetter.get(letter)!),
+      carried: new Set(row.carried),
+    }));
+  }, [tiles, sketches, follows, cols]);
 
   // The bar along a tile's foot: each want the entry came from, once. It is
   // read off the whole cycle's record of the entry, since a row drops the
@@ -250,6 +270,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           key={i}
           tiles={row.tiles}
           sketches={row.sketches}
+          follows={follows}
+          carried={row.carried}
           size={size}
           chosen={chosen}
           barsOf={barsOf}
@@ -269,6 +291,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
 function CycleMapPlane({
   tiles,
   sketches,
+  follows,
+  carried,
   size,
   chosen,
   barsOf,
@@ -277,6 +301,10 @@ function CycleMapPlane({
 }: {
   tiles: readonly CycleMapTile[];
   sketches: readonly CycleMapSketch[];
+  /** What each sketch of the whole cycle follows, by letter. */
+  follows: ReadonlyMap<string, string>;
+  /** The letters sealed on this plane only to start a link, their own seals being on another. */
+  carried: ReadonlySet<string>;
   size: CycleMapSize;
   chosen: ReadonlySet<string>;
   /** Each entry's wants' colours, by its number. */
@@ -286,16 +314,13 @@ function CycleMapPlane({
   onPoint: (n: number | null) => void;
 }): React.ReactElement {
   const { layout, letters } = useMemo(() => {
-    const follows = new Map(
-      sketches.flatMap((s): [string, string][] => (s.follows !== undefined ? [[s.letter, s.follows]] : [])),
-    );
     const sealed = sealCycleMap(
       tiles,
       sketches.map((s) => s.letter),
       follows,
     );
     return { layout: layoutCycleMap(sealed.entries), letters: sealed.letters };
-  }, [tiles, sketches]);
+  }, [tiles, sketches, follows]);
   const geometry = useMemo(() => cycleMapGeometry(layout, size), [layout, size]);
   const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
   const byLetter = useMemo(() => new Map(sketches.map((s) => [s.letter, s])), [sketches]);
@@ -328,6 +353,7 @@ function CycleMapPlane({
           const letter = letters.get(box.n)!;
           const sketch = byLetter.get(letter);
           const key = sketchKey(letter);
+          const again = carried.has(letter);
           return (
             <TugTooltip key={box.n} content={sketch?.want ?? `Sketch ${letter}`}>
               <button
@@ -335,12 +361,13 @@ function CycleMapPlane({
                 className="tug-cycle-map-seal"
                 data-chosen={chosen.has(key) || undefined}
                 data-hue={seriesOf(sketch?.hue)}
+                data-carried={again || undefined}
                 aria-label={`Sketch ${letter}`}
                 style={place}
                 onClick={(e) => onPress(key, e.shiftKey)}
               >
                 {letter}
-                {sketch?.dot !== undefined ? (
+                {sketch?.dot !== undefined && !again ? (
                   <span className="tug-cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />
                 ) : null}
               </button>

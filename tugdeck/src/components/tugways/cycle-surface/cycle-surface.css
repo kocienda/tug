@@ -31,6 +31,22 @@
   --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
   --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
   --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-chart-fill-normal-series1-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-chart-fill-normal-series2-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-chart-fill-normal-series3-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-chart-fill-normal-series4-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-chart-fill-normal-series5-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
+  --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-card-primary-normal-well-rest      | decorative
 } */
 
 /**
@@ -44,7 +60,7 @@
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-well-rest      | informational | the rail's tray: -eyebrow, -landed (color), -kind (border-color) |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-well-rest      | content       | the rail's tray: the header's name (color, inherited) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest      | decorative    | the rail's tray: -well, -asset, -footer (border), a tile's edge on the tray |
- * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | -note in the footer, -flag[data-tone="stale"] on a sketch row (color); -dot[data-kind="stale"] (background) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | -note in the footer, -flag[data-tone="stale"] on a sketch row (color); -dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -note, -flag[data-tone="stale"] in an arc row (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -header, -well, -asset[data-kind="sketch"], -related (border) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -asset, -only, -related (border) |
@@ -61,6 +77,9 @@
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | -flag[data-tone="stale"] > svg on a sketch row (color) |
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -flag[data-tone="stale"] > svg in an arc row (color) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative | a hued `CycleSeal` on a sketch row and at the head of the one-line map (border-color, the seal's own rule) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | -follows[data-hue] in an arc row's `From`, and on the rail's one-line map (color: the link's stroke and its head's fill) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest | decorative | -follows[data-hue] on the one-line map (color: the link's stroke and its head's fill) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -seal-link in an arc row's `From`: the letter of the sketch the entry came from (color) |
  *
  * Every class in the Context column is `.tug-cycle-surface` plus the suffix
  * shown. An arc row stands on its host's ground, which both hosts paint as
@@ -405,7 +424,8 @@
 
 /* The keeper: what it told is one footer line that gives way before its
    Show button does, and a corner dot marks a map tile or seal it changed
-   (new, in the agent tone the row's flag wears) or whose brief has gone stale (in the caution tone).
+   (new, in the agent tone the row's flag wears), or whose brief has gone stale, or a sketch proposed
+   as a want of its own (both in the caution tone their rows' flags wear).
    A dot with no kind draws nothing. */
 .tug-cycle-surface-footer-told {
   flex: 0 1 auto;
@@ -439,7 +459,8 @@
   background: var(--tug7-element-tone-icon-normal-agent-rest);
 }
 
-.tug-cycle-surface-dot[data-kind="stale"] {
+.tug-cycle-surface-dot[data-kind="stale"],
+.tug-cycle-surface-dot[data-kind="proposed"] {
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
@@ -525,7 +546,10 @@
   white-space: nowrap;
 }
 
-/* An arc row's line of sketches, want first. */
+/* An arc row's line of sketches, want first. The sketch the entry came from
+   is drawn full, in the row's own ink; each sketch that one follows is drawn
+   quiet before it, smaller and in the line's muted ink, so the line reads
+   "from this sketch, which follows that one". */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-cycle-surface-chain {
   display: inline-flex;
@@ -534,10 +558,79 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-cycle-surface-seal-link {
   display: inline-flex;
   border-radius: 50%;
+  color: var(--tug7-element-global-text-normal-default-rest);
   cursor: pointer;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-seal-link[data-quiet] {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  --tugx-cycle-seal-size: 18px;
+  --tugx-cycle-seal-font-size: 9px;
+}
+
+/* The mark between a sketch and the one that follows it: the map's dotted
+   link and its head at text size, in the want's colour. It takes its line's
+   muted ink when its sketch has no colour. The same mark stands in an arc
+   row's `From` and on the one-line map. */
+.tug-cycle-surface-follows {
+  flex: none;
+}
+
+.tug-cycle-surface-follows-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 1.5 3.5;
+  stroke-linecap: round;
+}
+
+.tug-cycle-surface-follows-head {
+  fill: currentColor;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="1"] {
+  color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="2"] {
+  color: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="3"] {
+  color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="4"] {
+  color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="5"] {
+  color: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="6"] {
+  color: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="7"] {
+  color: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-follows[data-hue="8"] {
+  color: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
 /* The pending and active views' map: the view's own arcs as tiles, on one line. */
@@ -638,7 +731,7 @@
 }
 
 /* One line of sketches: a want, then each sketch that follows it, left to
-   right with the mark an arc row's `From` puts between them. */
+   right with the dotted link an arc row's `From` puts between them. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest, --tug7-surface-global-primary-normal-content-rest */
 .tug-cycle-surface-seal-line {
   display: inline-flex;
