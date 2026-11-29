@@ -56,9 +56,15 @@ export interface CycleAdjustHost {
 export interface CycleAdjustPort {
   /** A press on `surface` changed what is open: (re)start the beat with it as the subject. */
   press(surface: HTMLElement | null): void;
-  /** Run `change` at the beat's end, the last held winning, and press. */
-  hold(surface: HTMLElement | null, change: () => void): void;
-  /** Drop a pending beat and any wait, writing nothing. */
+  /**
+   * Run `change` at the beat's end, and press. A later hold in the same
+   * `slot` takes the earlier one's place, and holds in different slots all
+   * run, in the order they were last held: one card draws several cycles
+   * through one port, and a pick in one must not drop a pick in another, nor
+   * a change of view. Absent, the slot is the surface.
+   */
+  hold(surface: HTMLElement | null, change: () => void, slot?: unknown): void;
+  /** Drop a pending beat and any wait, applying what was held and moving nothing. */
   cancel(): void;
   /** Cancel, lift the map's squeeze, and put the host back at rest at once. */
   reset(): void;
@@ -225,6 +231,7 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
   const optsRef = useRef(opts);
   const subjectRef = useRef<HTMLElement | null>(null);
   const beatRef = useRef<CycleAdjustBeat | null>(null);
+  const heldRef = useRef(new Map<unknown, () => void>());
   useLayoutEffect(() => {
     hostRef.current = host;
     optsRef.current = opts;
@@ -241,6 +248,11 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
     };
     const cancel = (): void => {
       beatRef.current?.cancel();
+      // A held change is what the user picked, so a cancelled beat still
+      // applies it: only the host's movement is given up.
+      const changes = [...heldRef.current.values()];
+      heldRef.current.clear();
+      for (const each of changes) each();
       delete subjectRef.current?.dataset[PENDING];
     };
     return {
@@ -249,14 +261,22 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
         pending();
         beatRef.current?.press();
       },
-      hold: (surface, change) => {
+      hold: (surface, change, slot) => {
         name(surface);
         if (beatRef.current === null) {
           change();
           return;
         }
         pending();
-        beatRef.current.hold(change);
+        const held = heldRef.current;
+        const key = slot ?? surface;
+        held.delete(key);
+        held.set(key, change);
+        beatRef.current.hold(() => {
+          const changes = [...held.values()];
+          held.clear();
+          for (const each of changes) each();
+        });
       },
       cancel,
       reset: () => {

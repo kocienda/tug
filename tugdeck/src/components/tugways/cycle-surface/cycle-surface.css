@@ -29,7 +29,6 @@
   --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
   --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
   --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-global-primary-normal-raised-rest  | decorative
-  --tug7-element-control-text-filled-accent-rest       | --tug7-surface-control-primary-filled-accent-rest | content
 } */
 
 /**
@@ -47,7 +46,7 @@
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -asset, -only, -related (border) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-card-primary-normal-well-rest      | decorative    | -wire (background) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > span (background) |
- * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="ready"] (border-color), [data-chosen] (outline) |
+ * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="ready"], -kind (border-color), [data-chosen] (outline) |
  * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="ready"] (background) |
  * | --tug7-element-tone-border-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="running"] (border-color) |
  * | --tug7-element-tone-fill-normal-active-rest      | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="running"] (background) |
@@ -58,7 +57,6 @@
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | -flag[data-tone="stale"] > svg on a sketch row (color) |
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -flag[data-tone="stale"] > svg in an arc row (color) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative | a hued `CycleSeal` on a sketch row and at the head of the one-line map (border-color, the seal's own rule) |
- * | --tug7-element-control-text-filled-accent-rest   | --tug7-surface-control-primary-filled-accent-rest | content       | -kind, the header's "Cycle" pill (color on its own background) |
  *
  * Every class in the Context column is `.tug-cycle-surface` plus the suffix
  * shown. An arc row stands on its host's ground, which both hosts paint as
@@ -146,14 +144,14 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* The header's label is a filled pill, so a cycle's start is seen at a glance
-   when two are stacked: the one filled mark in the surface. */
-/* @tug-renders-on: --tug7-surface-control-primary-filled-accent-rest */
+/* The header's label is ringed in the accent, so a cycle's start is seen at a
+   glance when two are stacked. Its words stay the eyebrow's, as Sketch and
+   Arc are: only the ring is the cycle's own. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .tug-cycle-surface-kind {
-  padding: 1px 7px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: var(--tug7-surface-control-primary-filled-accent-rest);
-  color: var(--tug7-element-control-text-filled-accent-rest);
+  border: 1.5px solid var(--tug7-element-tone-border-normal-accent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */

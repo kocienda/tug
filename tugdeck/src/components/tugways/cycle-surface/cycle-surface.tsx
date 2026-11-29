@@ -31,13 +31,14 @@
  * and a proposal's two buttons do. A host that passes no `onStart` gets no
  * Start button.
  *
- * Click, then adjust: a host that passes an `adjust` port is told of every
- * commit a press made that changed what is open (a row, a mark on the map or
- * the strip, a sketch named from a row, an earlier version, the map's clear,
- * Back, the fold), so it can hold still for a beat and then take the height
- * that shows what the press opened. The surface reports and moves nothing
- * itself; with no port it behaves exactly as before. A press never changes
- * the view: that is the host's, which holds its own change through the port.
+ * Click, then adjust: under a host that passes an `adjust` port, a press
+ * picks at once (the mark and the row show as selected) and what it opens
+ * and closes is held through the port for the beat (a row, a mark on the map
+ * or the strip, a sketch named from a row, an earlier version, the map's
+ * clear, Back), so the rows change in the frame the host starts its one
+ * movement. The fold is told to the port after its commit. With no port a
+ * press opens its row at once, as before. A press never changes the view:
+ * that is the host's, which holds its own change through the port.
  *
  * Laws: [L02] reads no store but through hooks, [L06] the open rows and the
  *       fold are structure and are React state, while hover, selection and
@@ -317,6 +318,7 @@ function SketchRow({
   read,
   heads,
   open,
+  picked,
   host,
   versionsOpen,
   onVersion,
@@ -327,6 +329,8 @@ function SketchRow({
   read: CycleRead;
   heads: readonly number[];
   open: boolean;
+  /** Picked: selected at once, where `open` may wait for the host's beat. */
+  picked: boolean;
   host: Host;
   /** The earlier versions opened whole. */
   versionsOpen: ReadonlySet<string>;
@@ -342,11 +346,11 @@ function SketchRow({
   const followers = read.sketches.filter((s) => s.follows === sketch.letter);
   const proposed = parent !== undefined && sketch.proposed !== undefined;
   return (
-    <div className="tug-cycle-surface-asset" data-slot="cycle-surface-asset" data-asset={key} data-kind="sketch" data-chosen={open || undefined} data-open={open || undefined}>
+    <div className="tug-cycle-surface-asset" data-slot="cycle-surface-asset" data-asset={key} data-kind="sketch" data-chosen={picked || undefined} data-open={open || undefined}>
       <TugListRow
         variant="flush"
         density={host === "rail" ? "compact" : undefined}
-        selected={open}
+        selected={picked}
         onClick={() => onChoose(key)}
       >
         <span className="tug-cycle-surface-content">
@@ -435,6 +439,7 @@ function EntryRow({
   entry,
   read,
   open,
+  picked,
   host,
   onSketch,
   onChoose,
@@ -442,6 +447,8 @@ function EntryRow({
   entry: Entry;
   read: CycleRead;
   open: boolean;
+  /** Picked: selected at once, where `open` may wait for the host's beat. */
+  picked: boolean;
   host: Host;
   /** Open the row of a sketch this entry came from. */
   onSketch: (letter: string) => void;
@@ -464,7 +471,8 @@ function EntryRow({
   // Every arc opens to its steps. A running one has them on the frame; any
   // other asks for its record, which for an ended arc is its archive.
   const arcName = entry.arc ?? entry.name;
-  const record = useArcRead(read.projectDir, arcName, entry.arcCreated, open && !hasLive && entry.state !== "running");
+  // Asked for at the pick, so the record is usually in hand when the row opens.
+  const record = useArcRead(read.projectDir, arcName, entry.arcCreated, ((open && !hasLive) || (picked && !open)) && entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   const stale = read.keeper.stale?.ahead.includes(entry.n) ? read.keeper.stale : undefined;
   const marked = all || read.keeper.acts.some((a) => a.on === key && !seen.has(a.id));
@@ -551,7 +559,7 @@ function EntryRow({
       data-asset={key}
       data-kind="entry"
       data-state={entry.state}
-      data-chosen={open || undefined}
+      data-chosen={picked || undefined}
       data-open={open || undefined}
       // An open row still waiting on a record it asked for: its height is not
       // yet its own. A row with no arc to name asks for nothing, and waits on nothing.
@@ -560,7 +568,7 @@ function EntryRow({
       <TugListRow
         variant="flush"
         density={host === "rail" ? "compact" : undefined}
-        selected={open}
+        selected={picked}
         // A press on a file atom opens the file and leaves the row as it is:
         // one press, one act.
         onClick={(event) => {
@@ -887,22 +895,35 @@ export function CycleSurface({
   onOpenSession,
   adjust,
 }: CycleSurfaceProps): React.ReactElement {
+  // Two readings of one selection. `chosen` is what the user has picked, and
+  // it is what the marks and the rows' selection show, at once. `opened` is
+  // what the rows draw open, and under a host that adjusts it changes only at
+  // the beat's end, in the frame the host's height starts to move: a press
+  // that closes one row and opens another would otherwise throw the list
+  // about under the pointer a beat before its host made room for it.
   const [chosen, setChosen] = useState<ReadonlySet<string>>(NO_PICKS);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(NO_PICKS);
+  const chosenRef = useRef<ReadonlySet<string>>(NO_PICKS);
   const [versionsOpen, setVersionsOpen] = useState<ReadonlySet<string>>(NO_PICKS);
   const [folded, setFolded] = useState(false);
   // A view holds its own rows, so a change of view closes whatever was open,
   // unless the change of view was made to open some.
   const opening = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
-    setChosen(opening.current ?? NO_PICKS);
+    // The host held the change of view for the beat already, so the rows the
+    // view opens land with it.
+    const next = opening.current ?? NO_PICKS;
+    chosenRef.current = next;
+    setChosen(next);
+    setOpened(next);
     opening.current = null;
   }, [view]);
   const all = view === "all";
   // A change of the keeper's is new until its row has been opened.
   useEffect(() => {
-    const ids = read.keeper.acts.filter((a) => chosen.has(a.on) && !seen.has(a.id)).map((a) => a.id);
+    const ids = read.keeper.acts.filter((a) => opened.has(a.on) && !seen.has(a.id)).map((a) => a.id);
     if (ids.length > 0) onSeen(ids);
-  }, [chosen, read, seen, onSeen]);
+  }, [opened, read, seen, onSeen]);
   const sight = useMemo(() => ({ seen, all }), [seen, all]);
   const hostParts = useMemo<HostParts>(
     () => ({
@@ -932,7 +953,7 @@ export function CycleSurface({
   );
   const showChanged = (keys: readonly string[]): void => {
     const next = new Set(keys);
-    if (all) setChosen(next);
+    if (all) pick(() => next);
     else {
       opening.current = next;
       onAll();
@@ -947,35 +968,43 @@ export function CycleSurface({
   }
   const list = cycleListView(
     read.keys.filter((key) => shownKeys.has(key)),
-    chosen,
+    opened,
   );
   const entryByKey = new Map(read.entries.map((e) => [entryKey(e.n), e]));
   const sketchByKey = new Map(read.sketches.map((s) => [sketchKey(s.letter), s]));
-  // A press that changes what is open owes the host a word once it commits.
+  // A press on something other than the selection that changes what is open
+  // (the fold) owes the host a word once it commits.
   const adjustOwed = useRef(false);
-  const choose = (key: string) => {
-    adjustOwed.current = true;
-    setChosen((prev) => pressCycleRow(prev, key));
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  // Pick: the selection shows at once, and the rows follow, at once with no
+  // adjusting host and at the beat's end under one.
+  const pick = (update: (prev: ReadonlySet<string>) => ReadonlySet<string>): void => {
+    const next = update(chosenRef.current);
+    chosenRef.current = next;
+    setChosen(next);
+    if (adjust === undefined) setOpened(next);
+    else adjust.hold(rootRef.current, () => setOpened(next), chosenRef);
   };
+  const choose = (key: string) => pick((prev) => pressCycleRow(prev, key));
   // A press on the map opens the pressed asset and asks the list to bring it
   // into view, scrolling only as far as that needs. The scroll runs after the
   // commit, since the selection decides which rows the list holds and how
   // tall the opened one is. On the rail the scroller is the card's, around
   // the surface.
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const scrollOwed = useRef(false);
   const pressOnMap = (key: string | null, shift: boolean): void => {
     scrollOwed.current = true;
-    adjustOwed.current = true;
-    setChosen((prev) => pressCycleAsset(prev, key, shift));
+    pick((prev) => pressCycleAsset(prev, key, shift));
   };
   const pressOnStrip = (key: string): void => {
     scrollOwed.current = true;
     choose(key);
   };
   useLayoutEffect(() => {
-    if (!scrollOwed.current) return;
+    // The reveal follows the commit that opened the row, which under an
+    // adjusting host is the beat's end, not the press.
+    if (!scrollOwed.current || opened !== chosenRef.current) return;
     scrollOwed.current = false;
     const el = listRef.current;
     if (el === null) return;
@@ -999,24 +1028,20 @@ export function CycleSurface({
     adjustOwed.current = false;
     adjust?.press(rootRef.current);
   });
-  const clearChosen = (): void => {
-    adjustOwed.current = true;
-    setChosen(NO_PICKS);
-  };
+  const clearChosen = (): void => pick(() => NO_PICKS);
   const toggleVersion = (id: string) => {
-    adjustOwed.current = true;
-    setVersionsOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    const flip = (): void =>
+      setVersionsOpen((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      });
+    if (adjust === undefined) flip();
+    else adjust.hold(rootRef.current, flip, {});
   };
   // From an arc, or from a sketch, back along the lineage: the sketch's row
   // opens beside whatever is open.
-  const openSketch = (letter: string) => {
-    adjustOwed.current = true;
-    setChosen((prev) => new Set([...prev, sketchKey(letter)]));
-  };
+  const openSketch = (letter: string) => pick((prev) => new Set([...prev, sketchKey(letter)]));
   const verb = host === "shade" ? "Lower the cycle" : folded ? "Show the map" : "Hide the map";
   return (
     <HostPartsContext.Provider value={hostParts}>
@@ -1079,7 +1104,7 @@ export function CycleSurface({
             )}
           </div>
           {list.narrowed ? (
-            <CycleOnlyBar className="tug-cycle-surface-only" count={chosen.size} onBack={clearChosen} />
+            <CycleOnlyBar className="tug-cycle-surface-only" count={opened.size} onBack={clearChosen} />
           ) : null}
         </>
       )}
@@ -1095,7 +1120,8 @@ export function CycleSurface({
                     key={key}
                     entry={entry}
                     read={read}
-                    open={chosen.has(key)}
+                    open={opened.has(key)}
+                    picked={chosen.has(key)}
                     host={host}
                     onSketch={openSketch}
                     onChoose={choose}
@@ -1109,7 +1135,8 @@ export function CycleSurface({
                   sketch={sketch}
                   read={read}
                   heads={read.heads.get(sketch.letter) ?? []}
-                  open={chosen.has(key)}
+                  open={opened.has(key)}
+                  picked={chosen.has(key)}
                   host={host}
                   versionsOpen={versionsOpen}
                   onVersion={toggleVersion}

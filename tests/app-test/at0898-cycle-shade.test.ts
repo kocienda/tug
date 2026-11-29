@@ -269,7 +269,10 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
       });
       try {
-        await app.seedDeckState({ state: sessionCardShape(), focusCardId: "A" });
+        // A card tall enough for the shade's list to have a height of its own
+        // under the header, the map and the footer: in the default card the
+        // three fill the shade, and nothing can be brought into view.
+        await app.seedDeckState({ state: sessionCardShape({ width: 900, height: 1000 }), focusCardId: "A" });
         await app.waitForCondition<boolean>(
           `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
           { timeoutMs: 30_000 },
@@ -432,7 +435,25 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect((await read(app)).opened, "a second press closes it").toEqual([]);
 
         // ── A press on the map opens the asset and brings it into view ────
+        // The close gave its height back in one movement, a beat after the
+        // press; the map is pressed once the shade stands still again.
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const shade = document.querySelector(${JSON.stringify(SHADE)});
+             if (!shade || document.querySelector(${JSON.stringify(`${BODY} [data-cycle-adjust-pending]`)})) return false;
+             const h = shade.getBoundingClientRect().height;
+             const same = window.__at0898Height === h;
+             window.__at0898Height = h;
+             return same;
+           })()`,
+          { timeoutMs: 8_000 },
+        );
         await app.body("A").click(tile(3));
+        // The row opens at the beat's end, with the shade's movement.
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(`${LIST} [data-asset="e3"][data-open]`)}) !== null`,
+          { timeoutMs: 8_000 },
+        );
         await inListView(app, "e3");
         const picked = await read(app);
         note("at0898 one tile pressed", JSON.stringify(picked));
