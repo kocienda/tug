@@ -132,7 +132,7 @@ function SourceLine({ source }: { source: Source }): React.ReactElement {
   return (
     <span className="tug-cycle-surface-line">
       <SessionChip session={source.session} />
-      <span className="tug-cycle-surface-quiet">{`turn ${source.turn}`}</span>
+      <span className="tug-cycle-surface-quiet">{`#u${source.turn}`}</span>
       {source.said !== "" ? <span className="tug-cycle-surface-said">{`“${source.said}”`}</span> : null}
     </span>
   );
@@ -303,7 +303,7 @@ function VersionRow({
         {version.source !== undefined ? (
           <>
             <SessionChip session={version.source.session} />
-            <span className="tug-cycle-surface-quiet">{`turn ${version.source.turn}`}</span>
+            <span className="tug-cycle-surface-quiet">{`#u${version.source.turn}`}</span>
           </>
         ) : null}
         <span className="tug-cycle-surface-quiet">{version.when}</span>
@@ -1051,6 +1051,9 @@ export function CycleSurface({
       <div className="tug-cycle-surface-pin" data-slot="cycle-surface-pin">
       <div className="tug-cycle-surface-header" data-slot="cycle-surface-header">
         <div className="tug-cycle-surface-header-row">
+          <span className="tug-cycle-surface-eyebrow tug-cycle-surface-kind">Cycle</span>
+          <span className="tug-cycle-surface-name" data-slot="cycle-surface-name">{read.name}</span>
+          <span className="tug-cycle-surface-spacer" />
           <TugTooltip content={verb}>
             <TugPushButton
               size="xs"
@@ -1070,8 +1073,6 @@ export function CycleSurface({
               }}
             />
           </TugTooltip>
-          <span className="tug-cycle-surface-eyebrow tug-cycle-surface-kind">Cycle</span>
-          <span className="tug-cycle-surface-name" data-slot="cycle-surface-name">{read.name}</span>
         </div>
         <div className="tug-cycle-surface-header-row tug-cycle-surface-header-sub">
           <span className="tug-cycle-surface-landed" data-slot="cycle-surface-landed">{read.landedText}</span>

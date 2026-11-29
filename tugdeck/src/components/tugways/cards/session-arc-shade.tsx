@@ -3,12 +3,15 @@
  * transcript and shows the card's cycle, or its arc when it has no cycle.
  *
  * Stays mounted for the life of the card and is raised and lowered by one data
- * attribute, which a CSS transform reads, so a raise builds nothing and the
- * first frame of the rise costs only the transform. Raised, it stands over the
- * bottom of the transcript slot, never taller than four fifths of the slot;
- * the transcript left showing above it is made inert for as long as the shade
- * is up. Lowered, the shade itself is inert and translated out of its clipping
- * pane.
+ * attribute, which the CSS reads, so a raise builds nothing. Raised, it
+ * stands on the
+ * bottom of the transcript slot, never taller than four fifths of the slot,
+ * and it pushes: the transcript gives up the height the shade takes, so its
+ * last rows stand on the shade's top edge, as the two halves of a split view
+ * do. This reverses the earlier rule that the shade lay over the transcript.
+ * The transcript above it is made inert for as long as the shade is up.
+ * Lowered, the shade itself is inert and translated out of its clipping
+ * pane, and the transcript has the whole slot.
  *
  * A cycle's shade takes its height when it rises: what it holds, or the
  * height the user set with the grip on its top edge, which the card keeps
@@ -93,6 +96,8 @@ import { useShadeCycle } from "./use-session-cycle";
 const LOWER_FOCUS_ORDER = 0;
 /** Focus order of the footer's Done button, where the key view lands when there is one. */
 const DONE_FOCUS_ORDER = 1;
+/** The shade's height, written on the transcript pane it pushes. */
+const ARC_SHADE_PUSH_PROPERTY = "--tugx-arc-shade-push";
 
 /**
  * The focus seat of the shade's lowering control. A body that draws its own
@@ -229,7 +234,7 @@ export function SessionArcShade({
     };
   }, [live, manager, cardId, focusGroup, landingOrder, several, controller]);
 
-  // The strip of transcript left showing is seen and not operated.
+  // The transcript above the shade is seen and not operated.
   useLayoutEffect(() => {
     const pane = transcriptPaneRef.current;
     if (!raised || pane === null) return;
@@ -238,6 +243,28 @@ export function SessionArcShade({
       pane.inert = false;
     };
   }, [raised, transcriptPaneRef]);
+
+  // The shade pushes. The transcript pane is told the shade's height for as
+  // long as the card lives, and the CSS gives the pane that much less of the
+  // slot while the shade is raised, on the rise's own curve. So the
+  // transcript's last rows stand on the shade's top edge through the rise,
+  // an adjustment and a drag of the grip. DOM writes, never React state
+  // ([L06], [L22]).
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const pane = transcriptPaneRef.current;
+    if (root === null || pane === null) return;
+    const write = (px: number): void => pane.style.setProperty(ARC_SHADE_PUSH_PROPERTY, `${px}px`);
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1]?.borderBoxSize[0];
+      if (box !== undefined) write(box.blockSize);
+    });
+    observer.observe(root);
+    return () => {
+      observer.disconnect();
+      pane.style.removeProperty(ARC_SHADE_PUSH_PROPERTY);
+    };
+  }, [transcriptPaneRef]);
 
   // A cycle's rest, taken as it rises. The height the user set with the grip
   // is the card's, and wins; otherwise the shade takes what it holds,
@@ -355,6 +382,20 @@ export function SessionArcShade({
     root.style.height = "";
     root.style.height = `${root.offsetHeight}px`;
   }, [raised, several, setFrac, cycleId, adjust]);
+
+  // Raised, the transcript gives way. This runs after the rest is written
+  // above, so the height the transcript is pushed by is the height the shade
+  // rises at, read in the frame it rises.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const pane = transcriptPaneRef.current;
+    if (root === null || pane === null || !raised) return;
+    pane.style.setProperty(ARC_SHADE_PUSH_PROPERTY, `${layoutPxOf(root.getBoundingClientRect().height)}px`);
+    pane.dataset.arcShadePushed = "true";
+    return () => {
+      delete pane.dataset.arcShadePushed;
+    };
+  }, [raised, several, setFrac, cycleId, transcriptPaneRef]);
 
   // The grip on a cycle's top edge: dragged, it sets the shade's height, and
   // the card keeps the height it was let go at.

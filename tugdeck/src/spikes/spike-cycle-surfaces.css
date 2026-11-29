@@ -221,3 +221,127 @@
   background: var(--sp-cyc-head-tint);
 }
 
+
+/* ---------------------------------------------------------------------------
+   One thing with parts. The sidebar card ships the tray: the cycle is a box
+   and its parts are tiles in it (`cycle-surface.css`). The other design kept
+   here is the spine, keyed on the spike root's `data-whole`, which first
+   takes the tray off the rail's surface and then draws its line.
+   --------------------------------------------------------------------------- */
+
+.sp-cyc {
+  --sp-cyc-whole-line: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-pin {
+  background-color: var(--tugx-ambient-surface);
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-header {
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-asset,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 0;
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well {
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  border-bottom: 0;
+}
+
+/* Spine and branches: a line comes down out of the cycle's label, in the
+   ring's own ink and weight, and the map, each sketch, each arc and the
+   now and next hang off it as branches. The last branch turns the line in,
+   which ends the cycle. */
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] {
+  --sp-cyc-spine-x: 20px;
+  --sp-cyc-spine-w: 1.5px;
+  padding-block-end: var(--tug-space-md);
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-header {
+  border-bottom: 0;
+  overflow: clip;
+}
+
+/* The line leaves the label's ring and runs to the header's foot, where the
+   parts' own edge takes it up. The header clips it there. */
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-kind {
+  position: relative;
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-kind::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: calc(var(--sp-cyc-spine-x) - var(--tug-space-sm) - 1.5px);
+  inline-size: var(--sp-cyc-spine-w);
+  block-size: 200px;
+  background: var(--sp-cyc-whole-line);
+}
+
+/* The line under the label stands clear of the spine. */
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-header-sub {
+  padding-inline-start: calc(var(--sp-cyc-spine-x) + var(--tug-space-xs));
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-only,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-list,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  margin-inline-start: var(--sp-cyc-spine-x);
+  border-inline-start: var(--sp-cyc-spine-w) solid var(--sp-cyc-whole-line);
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-asset,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  position: relative;
+  padding-inline-start: 10px;
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well::before,
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-asset::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 0;
+  inset-block-start: 15px;
+  inline-size: 9px;
+  block-size: var(--sp-cyc-spine-w);
+  background: var(--sp-cyc-whole-line);
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  border-inline-start-color: transparent;
+  background: none;
+  padding-inline-start: 16px;
+}
+
+.sp-cyc[data-whole="spine"] .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--sp-cyc-spine-w));
+  inset-block-start: 0;
+  inline-size: 9px;
+  block-size: 14px;
+  border-inline-start: var(--sp-cyc-spine-w) solid var(--sp-cyc-whole-line);
+  border-block-end: var(--sp-cyc-spine-w) solid var(--sp-cyc-whole-line);
+  border-end-start-radius: 7px;
+}

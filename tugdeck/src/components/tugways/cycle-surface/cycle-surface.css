@@ -4,6 +4,8 @@
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-raised-rest  | content
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-card-primary-normal-well-rest      | informational
+  --tug7-element-global-text-normal-default-rest       | --tug7-surface-card-primary-normal-well-rest      | content
+  --tug7-element-global-border-normal-muted-rest       | --tug7-surface-card-primary-normal-well-rest      | decorative
   --tug7-element-global-text-normal-caution-rest       | --tug7-surface-global-primary-normal-raised-rest  | content
   --tug7-element-global-text-normal-caution-rest       | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-raised-rest  | decorative
@@ -39,13 +41,15 @@
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | an arc row and the fold rows (color, inherited) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | content       | -eyebrow, -landed, -want, -quiet, -count, -stub (color); -stub, -live-tile (border-color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content       | -eyebrow, -quiet, -chain, -flag[data-tone="quiet"] in an arc row (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-well-rest      | informational | -quiet in the well, when nothing is running or ready (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-well-rest      | informational | the rail's tray: -eyebrow, -landed (color), -kind (border-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-well-rest      | content       | the rail's tray: the header's name (color, inherited) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest      | decorative    | the rail's tray: -well, -asset, -footer (border), a tile's edge on the tray |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | -note in the footer, -flag[data-tone="stale"] on a sketch row (color); -dot[data-kind="stale"] (background) |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -note, -flag[data-tone="stale"] in an arc row (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -header, -well, -asset[data-kind="sketch"], -related (border) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -asset, -only, -related (border) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-card-primary-normal-well-rest      | decorative    | -wire (background) |
- * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > span (background) |
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > span, -wire on the rail (background); the rail's tray (border), on the card's ground |
  * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="ready"], -kind (border-color), [data-chosen] (outline) |
  * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="ready"] (background) |
  * | --tug7-element-tone-border-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="running"] (border-color) |
@@ -121,7 +125,6 @@
 }
 
 .tug-cycle-surface-header-sub {
-  padding-inline-start: 32px;
   padding-block-end: var(--tug-space-xs);
 }
 
@@ -130,7 +133,7 @@
   flex-direction: column;
   gap: var(--tug-space-xs);
   padding-block: var(--tug-space-sm);
-  padding-inline: var(--tug-space-sm) var(--tug-space-md);
+  padding-inline: var(--tug-space-md);
   background: var(--tug7-surface-global-primary-normal-raised-rest);
   border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
 }
@@ -675,12 +678,58 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background-color: var(--tugx-ambient-surface);
+  background-color: var(--tug7-surface-card-primary-normal-well-rest);
 }
 
+/* On the rail a cycle is a tray of parts. The tray is the cycle: a rounded
+   box on the well's ground, set in from the card's edges with room between
+   one cycle and the next, and headed by the cycle's name. Its map, each
+   sketch, each arc and its now and next are tiles set in it, so every part
+   is seen to be inside the one thing. The label's ring is the labels' own
+   ink here: the tray tells the cycle apart, and no accent is spent on it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface[data-host="rail"] {
+  margin: var(--tug-space-md) var(--tug-space-sm);
+  padding-block-end: var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 10px;
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+  overflow: clip;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-header {
   min-height: 32px;
-  padding-inline: var(--tug-space-xs) var(--tug-space-sm);
+  padding-inline: var(--tug-space-sm);
+  background: none;
+  border-bottom: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-kind {
+  border-color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well,
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-asset,
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  margin: 0 var(--tug-space-sm) var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+  overflow: clip;
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-well {
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-asset:not([data-kind="sketch"]) {
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-footer {
+  margin-block-end: 0;
 }
 
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-name {

@@ -16,8 +16,9 @@
  * | --tug7-surface-toggle-primary-normal-on-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .session-arc-shade-grip-handle, dragged (background) |
  */
 
-/* The arc shade: a panel rooted at the bottom of the transcript slot, standing
-   over as much of it as its content needs, up to four fifths, when raised.
+/* The arc shade: a panel rooted at the bottom of the transcript slot, taking
+   as much of it as its content needs, up to four fifths, when raised. It
+   pushes: the transcript pane gives up the height the shade takes (below).
    Its pane, in `session-card.css`, fills the slot and clips, so a lowered
    shade is translated its own height down and out of sight.
 
@@ -57,6 +58,29 @@ body {
 
 .session-arc-shade[data-raised="true"] {
   transform: none;
+}
+
+/* The push. The transcript pane gives up the shade's height while the shade
+   is raised, so the transcript's last rows stand on the shade's top edge. The
+   height is the shade's own, written on the pane as it changes
+   (`session-arc-shade.tsx`), and so follows an adjustment and a drag of the
+   grip in the frame they happen. What the rise and the fall move is the share
+   of it given up, a registered number on the shade's own curve and duration,
+   so the pane's edge and the shade's travel together. */
+@property --tugx-arc-shade-rise {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.session-view-pane[data-view="transcript"] {
+  --tugx-arc-shade-rise: 0;
+  margin-block-end: calc(var(--tugx-arc-shade-push, 0px) * var(--tugx-arc-shade-rise));
+  transition: --tugx-arc-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out;
+}
+
+.session-view-pane[data-view="transcript"][data-arc-shade-pushed] {
+  --tugx-arc-shade-rise: 1;
 }
 
 /* A cycle's rest is set when it rises (see `session-arc-shade.tsx`), and its
@@ -123,7 +147,8 @@ body {
    which zeroes every transition's duration; reduced motion is answered here. */
 @media (prefers-reduced-motion: reduce) {
   .session-arc-shade,
-  .session-arc-shade[data-adjusting] {
+  .session-arc-shade[data-adjusting],
+  .session-view-pane[data-view="transcript"] {
     transition: none;
   }
 }

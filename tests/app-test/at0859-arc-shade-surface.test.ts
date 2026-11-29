@@ -1,6 +1,6 @@
 /**
  * at0859-arc-shade-surface.test.ts — the arc shade as a surface: it rises from
- * the bottom of the transcript, leaves a strip of transcript showing and
+ * the bottom of the transcript, pushes the transcript up by its own height, makes it
  * inert, takes the keyboard while it is up, and gives it back.
  *
  * The shade is raised and lowered here through its command
@@ -108,6 +108,8 @@ interface ShadeReading {
   shadeTop: number;
   shadeBottom: number;
   shadeHeight: number;
+  /** The bottom edge of the transcript pane, which a raised shade pushes up. */
+  paneBottom: number;
   rowTop: number;
   keyViewInShade: boolean;
   focusInComposer: boolean;
@@ -151,6 +153,7 @@ const read = (app: App): Promise<ShadeReading> =>
          shadeTop: round(s.top),
          shadeBottom: round(s.bottom),
          shadeHeight: round(s.height),
+         paneBottom: round(pane.getBoundingClientRect().bottom),
          rowTop: round(row.getBoundingClientRect().top),
          keyViewInShade: keyView !== null && shade.contains(keyView),
          focusInComposer: composer !== null && composer.contains(document.activeElement),
@@ -253,6 +256,16 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         expect(short.cycle).toBe(false);
         expect(short.shadeInert, "a raised shade is live").toBe(false);
         expect(short.transcriptInert, "the transcript strip is inert under a raised shade").toBe(true);
+        // The shade pushes: the transcript ends where the shade begins.
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const shade = document.querySelector(${JSON.stringify(SHADE)});
+             const pane = document.querySelector(${JSON.stringify(TRANSCRIPT_PANE)});
+             return Math.abs(pane.getBoundingClientRect().bottom - shade.getBoundingClientRect().top) <= 1;
+           })()`,
+          { timeoutMs: 6_000 },
+        );
+        expect(short.shadeTop, "the raised shade stands inside the slot").toBeGreaterThan(short.slotTop);
         expect(short.shadeHeight, "the shade is no taller than four fifths of the slot")
           .toBeLessThanOrEqual(short.slotHeight * 0.8 + 1);
         // Its content's height, well short of the cap: the hint, and the
@@ -270,6 +283,14 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         note("at0859 after Escape", JSON.stringify(afterEscape));
         expect(afterEscape.shadeInert).toBe(true);
         expect(afterEscape.transcriptInert, "the transcript takes input again").toBe(false);
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const slot = document.querySelector(${JSON.stringify(SLOT)});
+             const pane = document.querySelector(${JSON.stringify(TRANSCRIPT_PANE)});
+             return Math.abs(pane.getBoundingClientRect().bottom - slot.getBoundingClientRect().bottom) <= 1;
+           })()`,
+          { timeoutMs: 6_000 },
+        );
         expect(afterEscape.keyViewInShade).toBe(false);
         await app.body("A").waitForCondition<boolean>(
           `(() => { const c = document.querySelector(${JSON.stringify(COMPOSER)}); return c !== null && c.contains(document.activeElement); })()`,

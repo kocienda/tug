@@ -567,6 +567,14 @@ const HEAD_ITEMS: TugChoiceItem[] = [
   { value: "card", label: "Each cycle a card" },
 ];
 
+// How a cycle on the sidebar card is drawn as one thing with parts. The card
+// ships the tray; the spine is the other design kept, drawn by this spike's
+// stylesheet alone.
+const WHOLE_ITEMS: TugChoiceItem[] = [
+  { value: "now", label: "As shipped: a tray of parts" },
+  { value: "spine", label: "Spine and branches" },
+];
+
 export function CycleSurfaces(): React.ReactElement {
   const [fixture, setFixture] = useState<Fixture>("long");
   const [letters, setLetters] = useState<Letters>("follows");
@@ -606,6 +614,8 @@ export function CycleSurfaces(): React.ReactElement {
   // the rail, which is where one cycle has to be told from the next.
   const [head, setHead] = useState("now");
   const headId = useId();
+  const [whole, setWhole] = useState("now");
+  const wholeId = useId();
   const [viewBelow, setViewBelow] = useState<View>("active");
   const viewBelowId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
@@ -617,6 +627,7 @@ export function CycleSurfaces(): React.ReactElement {
       [beatId]: (v) => setBeat(v as string),
       [moveId]: (v) => setMove(v as string),
       [headId]: (v) => setHead(v as string),
+      [wholeId]: (v) => setWhole(v as string),
       [viewBelowId]: (v) => setViewBelow(v as View),
     },
   });
@@ -632,6 +643,7 @@ export function CycleSurfaces(): React.ReactElement {
       <div
         className="sp-cyc"
         data-head={head}
+        data-whole={whole}
         style={{ "--sp-cyc-move": `${move}ms` } as React.CSSProperties}
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
@@ -648,6 +660,9 @@ export function CycleSurfaces(): React.ReactElement {
         </div>
         <div className="sp-cyc-controls">
           <TugChoiceGroup items={HEAD_ITEMS} value={head} senderId={headId} size="sm" />
+        </div>
+        <div className="sp-cyc-controls">
+          <TugChoiceGroup items={WHOLE_ITEMS} value={whole} senderId={wholeId} size="sm" />
         </div>
         <div className="sp-cyc-hosts">
           <figure className="sp-cyc-host sp-cyc-host-shade">
