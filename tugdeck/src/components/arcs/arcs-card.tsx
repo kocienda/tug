@@ -591,6 +591,7 @@ function ArcsCycles({
   const adjustHost = useMemo<CycleAdjustHost>(
     () => ({
       leads: true,
+      fits: true,
       scroller: scrollerOf,
       subjectTop: (surface, scroller) =>
         layoutPxOf(surface.getBoundingClientRect().top - scroller.getBoundingClientRect().top) + scroller.scrollTop,
@@ -628,7 +629,9 @@ function ArcsCycles({
   // under its id, one choice for all its cycles. Each cycle's group reports
   // as its own sender, so the handler knows which cycle's surface to hold
   // through the port: a change of view waits out the beat, and the new rows
-  // and the new height reach the screen in one frame.
+  // and the new height reach the screen in one frame. The view changes every
+  // cycle on the card, so the height asked for is the whole card's content,
+  // up to the room the rail has.
   const view = useCycleView(cardId);
   const viewId = useId();
   const cyclesRef = useRef<HTMLDivElement | null>(null);
@@ -637,7 +640,7 @@ function ArcsCycles({
       const surface = cyclesRef.current?.querySelector<HTMLElement>(
         `[data-slot="cycle-surface"][data-cycle="${cycleId}"]`,
       );
-      adjust.hold(surface ?? null, () => writeCycleView(cardId, value));
+      adjust.hold(surface ?? null, () => writeCycleView(cardId, value), undefined, true);
     },
     [adjust, cardId],
   );

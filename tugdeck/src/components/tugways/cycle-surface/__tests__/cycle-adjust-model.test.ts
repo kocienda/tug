@@ -32,6 +32,21 @@ describe("cycleAdjustWant", () => {
     expect(want).toEqual({ height: 400, whole: false });
   });
 
+  test("nothing open after a change of view: everything the scroller holds", () => {
+    const want = cycleAdjustWant({ all: 400, pinned: 100, span: 0, open: false, rest: 200, room: 900, content: 640 });
+    expect(want).toEqual({ height: 640, whole: false });
+  });
+
+  test("nothing open after a change of view, more than the room: the room", () => {
+    const want = cycleAdjustWant({ all: 400, pinned: 100, span: 0, open: false, rest: 200, room: 500, content: 640 });
+    expect(want).toEqual({ height: 500, whole: false });
+  });
+
+  test("nothing open after a change of view to less than the rest: the rest", () => {
+    const want = cycleAdjustWant({ all: 120, pinned: 100, span: 0, open: false, rest: 200, room: 900, content: 150 });
+    expect(want).toEqual({ height: 200, whole: false });
+  });
+
   test("open and everything fits: the whole content, nothing to scroll", () => {
     expect(cycleAdjustWant({ all: 520, pinned: 80, span: 300, open: true, rest: 200, room: 600 })).toEqual({
       height: 520,

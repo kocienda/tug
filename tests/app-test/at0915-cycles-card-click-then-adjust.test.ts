@@ -42,7 +42,9 @@
  *   6. The strip: in the Pending view, which draws a strip in the map's
  *      place, a press on an entry's tile leads its opened row to just under
  *      its cycle's pin, never beneath it, and the card stands no lower than
- *      the hand's division.
+ *      the hand's division. The change of view itself fits: a beat after it
+ *      the card shows everything it holds, or has grown toward the room its
+ *      rail has, and stands no lower than the hand's division.
  *
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
@@ -506,7 +508,31 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
           `document.querySelectorAll(${JSON.stringify(liveTileOf(cycleA, 1))}).length === 1`,
           { timeoutMs: 8_000 },
         );
-        await railSettled(app);
+        // The change of view fits: a beat after it, with no row open, the
+        // card stands at what shows its whole content, up to its room. The
+        // tile above arrives at the beat's end, so the movement is under way:
+        // it is over when nothing the card holds is hidden and the shell's
+        // settle has ended.
+        await card.waitForCondition<boolean>(
+          `(() => {
+             const s = document.querySelector(${JSON.stringify(CARD)});
+             return s !== null && s.querySelector("[data-cycle-adjust-pending]") === null && s.scrollHeight - s.clientHeight <= 1;
+           })()`,
+          { timeoutMs: 5_000 },
+        );
+        await app.waitForCondition<boolean>(`document.querySelector("[data-imposer-settling]") === null`, { timeoutMs: 5_000 });
+        const viewed = await railRead(app);
+        const hidden = await card.evalJS<number>(
+          `(() => { const s = document.querySelector(${JSON.stringify(CARD)}); return s.scrollHeight - s.clientHeight; })()`,
+        );
+        note("at0915 view", JSON.stringify({ viewed, hidden }));
+        expect(viewed.dashes!.height, "the Arcs pane stands no lower than the hand's division after the view").toBeGreaterThanOrEqual(
+          afterHand.dashes!.height - EPSILON,
+        );
+        expect(
+          hidden <= 1 || viewed.dashes!.height > afterHand.dashes!.height + EPSILON,
+          `the view's rows show, or the card grew for them: ${hidden}px hidden at ${viewed.dashes!.height}px`,
+        ).toBe(true);
         await pressAndRecord(app, card, [liveTileOf(cycleA, 1)], wellOf(cycleA), beatMs, "strip");
         const stripped = await railRead(app);
         note("at0915 strip", JSON.stringify(stripped));

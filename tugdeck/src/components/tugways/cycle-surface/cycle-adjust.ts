@@ -57,6 +57,14 @@ export interface CycleAdjustHost {
    * given room at its end when it is too short to scroll that far.
    */
   leads?: boolean;
+  /**
+   * Whether a change of view fits: with no row open, the settle after a
+   * change routed through `hold` with `fit` stands the host at everything
+   * its scroller holds, up to its room. A view changes what every surface
+   * in the scroller shows, so the height that serves it is the whole
+   * content's, not the pressed surface's.
+   */
+  fits?: boolean;
 }
 
 /** What a surface and its host call. Stable for the life of the hook. */
@@ -68,9 +76,11 @@ export interface CycleAdjustPort {
    * `slot` takes the earlier one's place, and holds in different slots all
    * run, in the order they were last held: one card draws several cycles
    * through one port, and a pick in one must not drop a pick in another, nor
-   * a change of view. Absent, the slot is the surface.
+   * a change of view. Absent, the slot is the surface. With `fit`, the
+   * change is a change of view: on a host that `fits`, the settle that
+   * follows stands it at its whole content.
    */
-  hold(surface: HTMLElement | null, change: () => void, slot?: unknown): void;
+  hold(surface: HTMLElement | null, change: () => void, slot?: unknown, fit?: boolean): void;
   /** Drop a pending beat and any wait, applying what was held and moving nothing. */
   cancel(): void;
   /** Cancel, lift the map's squeeze, and put the host back at rest at once. */
@@ -259,7 +269,7 @@ function leadTo(scroller: HTMLElement, top: number, height: number): void {
  * leaves the subject, and on one whose pin stands above it the give leaves
  * the chrome, so the scroller gains it with no change to the host.
  */
-function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: number): void {
+function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: number, fit: boolean): void {
   if (!surface.isConnected) return;
   const scroller = host.scroller(surface);
   if (scroller === null) return;
@@ -280,6 +290,9 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
   const lead = host.leads === true && m.open;
   surface.style.setProperty(CYCLE_ADJUST_MOVE_PROPERTY, `${moveMs}ms`);
   const give = squeezeMap(surface, m.open ? pinned + m.span - room : 0);
+  // After a change of view with no row open: everything the scroller holds,
+  // read once the map has its own height back.
+  const content = fit && host.fits === true && !m.open ? { content: Math.ceil(contentEnd(scroller)) } : {};
   const want = inside
     ? cycleAdjustWant({
         all: m.all - give,
@@ -289,6 +302,7 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
         rest,
         room,
         ...(lead ? { below: m.below, keepRest: true } : {}),
+        ...content,
       })
     : (() => {
         chrome -= give;
@@ -300,6 +314,7 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
           rest: rest + give,
           room: room + give,
           ...(lead ? { below: m.below } : {}),
+          ...content,
         });
       })();
   if (!m.open && want.height + chrome <= spans.rest + 0.5) host.grant(null, moveMs);
@@ -311,10 +326,13 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
   if (lead) {
     // Under the pin, which holds the scroller's top while the rows pass
     // under it. When what follows the row is too short for the scroller to
-    // reach it, the scroller is given the room it lacks at its end.
+    // reach it, the scroller is given the room it lacks at its end. A
+    // scroller standing taller than the height it is moving to (a card a
+    // change of view fitted) cannot scroll that far yet, so the scroll
+    // follows the height down.
     const top = Math.max(0, m.firstOpenTop - pinned);
     setLeadRoom(scroller, Math.ceil(top + want.height - contentEnd(scroller)));
-    scroller.scrollTo({ top, behavior: "smooth" });
+    leadTo(scroller, top, want.height);
     return;
   }
   setLeadRoom(scroller, 0);
@@ -340,6 +358,8 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
   const subjectRef = useRef<HTMLElement | null>(null);
   const beatRef = useRef<CycleAdjustBeat | null>(null);
   const heldRef = useRef(new Map<unknown, () => void>());
+  // Whether a change of view is held or has run since the last settle.
+  const fitRef = useRef(false);
   useLayoutEffect(() => {
     hostRef.current = host;
     optsRef.current = opts;
@@ -362,6 +382,7 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
       heldRef.current.clear();
       for (const each of changes) each();
       delete subjectRef.current?.dataset[PENDING];
+      fitRef.current = false;
     };
     return {
       press: (surface) => {
@@ -369,12 +390,13 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
         pending();
         beatRef.current?.press();
       },
-      hold: (surface, change, slot) => {
+      hold: (surface, change, slot, fit) => {
         name(surface);
         if (beatRef.current === null) {
           change();
           return;
         }
+        if (fit === true) fitRef.current = true;
         pending();
         const held = heldRef.current;
         const key = slot ?? surface;
@@ -417,7 +439,9 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
         const subject = subjectRef.current;
         if (subject === null) return;
         delete subject.dataset[PENDING];
-        settleSubject(subject, hostRef.current, moveMs());
+        const fit = fitRef.current;
+        fitRef.current = false;
+        settleSubject(subject, hostRef.current, moveMs(), fit);
       },
     });
     beatRef.current = beat;

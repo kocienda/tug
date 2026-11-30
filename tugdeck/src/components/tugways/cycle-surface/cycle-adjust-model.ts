@@ -56,6 +56,12 @@ export interface CycleAdjustInputs {
    * division) makes room at its scroller's end instead.
    */
   keepRest?: boolean;
+  /**
+   * Everything the scroller holds, for a settle that follows a change of
+   * view on a host that fits one: with no row open the host then stands at
+   * it, up to its room. Absent, a host with no row open keeps its rest.
+   */
+  content?: number;
 }
 
 export interface CycleAdjustWant {
@@ -68,7 +74,8 @@ export interface CycleAdjustWant {
 /**
  * The height a scroller wants after a press. With no row open it is the
  * height at rest, or more when what is pinned to its top would otherwise
- * leave its rows less than `CYCLE_LIST_FLOOR_PX`. With one open it is
+ * leave its rows less than `CYCLE_LIST_FLOOR_PX`, or, after a change of view
+ * (`content`), everything the scroller holds, up to the room. With one open it is
  * everything the scroller holds, when that fits in the room there is;
  * otherwise the open rows alone, under whatever is pinned, up to the room.
  * Never less than the rest: the host's rest is the least it stands at. A
@@ -79,7 +86,7 @@ export interface CycleAdjustWant {
 export function cycleAdjustWant(i: CycleAdjustInputs): CycleAdjustWant {
   if (!i.open) {
     const least = i.pinned + Math.min(i.all - i.pinned, CYCLE_LIST_FLOOR_PX);
-    return { height: Math.min(i.room, Math.max(i.rest, least)), whole: false };
+    return { height: Math.min(i.room, Math.max(i.rest, least, i.content ?? 0)), whole: false };
   }
   if (i.below !== undefined) {
     const floor = i.keepRest === true ? i.rest : 0;
