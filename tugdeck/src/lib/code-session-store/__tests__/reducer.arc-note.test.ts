@@ -3,9 +3,10 @@
  * line ([P12]) can take.
  *
  * Mid-turn (the seated session ran the verb between two of its own tool
- * calls) the note appends to the active turn's scratch as a `system_note`
- * with `source: "arc"`, so it renders between the tool calls it arrived
- * among and commits with the turn. With no open turn (a hand-run verb, a
+ * calls) the note goes into the active turn's scratch as a `system_note`
+ * with `source: "arc"`, at its own clock position among the turn's
+ * messages, so it renders between the tool calls it happened among and
+ * commits with the turn. With no open turn (a hand-run verb, a
  * run-start line between stages) it falls back to its own quiet ink row —
  * an `ingest-ink-turn` effect whose entry carries the exchangeId the restore
  * path mints for the same ledger row, so a later ledger replay upserts the
@@ -17,6 +18,8 @@
  *   - mid-turn: the note also carries the gesture's synthetic command, which
  *     is what lets this seat render a bold verb and a glyph at all ([B02]),
  *   - two mid-turn notes take distinct message keys (the systemNoteSeq),
+ *   - a note that arrives after a later message lands before it, by its
+ *     own clock, not at the end by its arrival,
  *   - idle: state unchanged + one `ingest-ink-turn` effect whose sole
  *     message is a settled `arc …` shell exchange with the sentence as its
  *     output and the given exchangeId.
@@ -155,6 +158,26 @@ describe("reducer — handleArcNote", () => {
     const msg = effect.entry.messages[0];
     expect(msg?.kind === "shell_exchange" ? msg.startedAtMs : null).toBe(submitAt - 5);
     expect(msg?.kind === "shell_exchange" ? msg.command : null).toBe("arc resume demo");
+  });
+
+  it("seats a late-arriving note at its own clock, before a later message", () => {
+    // Notes travel on their own channel, so one can arrive after a message
+    // that happened later than it. Its seat comes from its clock, never from
+    // its arrival: the restore pass would put it there, so the live seat must.
+    let s = fresh();
+    s = reduce(s, SEND).state;
+    s = reduce(
+      s,
+      arcNote("demo: round 999353ca1 — carve", "restored-12", "arc commit demo", DURING + 1_000),
+    ).state;
+    const { state, effects } = reduce(
+      s,
+      arcNote("demo: step 1/3 started — carve", "restored-11", "arc step demo start", DURING),
+    );
+    expect(effects).toEqual([]);
+    const keys = state.scratch.get("k1")!.messages.map((m) => m.messageKey);
+    expect(keys.slice(1)).toEqual(["arc-note-restored-11", "arc-note-restored-12"]);
+    expect(state.scratch.get("k1")!.messages[0]?.kind).toBe("user_message");
   });
 
   it("carries each gesture's own command, not one shape for all of them", () => {
