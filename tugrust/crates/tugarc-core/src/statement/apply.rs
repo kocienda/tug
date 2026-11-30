@@ -1956,4 +1956,26 @@ mod apply_tests {
         state_arcs(&paths, &repo, &other, &by(S1, 4)).unwrap();
         assert!(live(&paths, &repo).contains("p-two"));
     }
+
+    #[test]
+    fn a_cycle_closed_by_hand_is_not_reopened_by_the_same_list() {
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p")]);
+        state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
+
+        let done = crate::cycle::close_cycle(&paths, &repo, &id).unwrap();
+        assert!(done.closed);
+        assert_eq!(
+            record(&paths, &repo, &id).taken_off.len(),
+            done.dropped.len()
+        );
+
+        state_arcs(&paths, &repo, &list, &by(S1, 3)).unwrap();
+        let live: Vec<CycleEntry> = queued(&paths, &repo, &id)
+            .into_iter()
+            .filter(|e| e.dropped.is_none())
+            .collect();
+        assert!(live.is_empty(), "{:?}", names(&live));
+    }
 }

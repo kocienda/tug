@@ -291,6 +291,7 @@ export function projectArcsCard(
       cycles.push(
         readCycle(cycle, {
           session: followed.session,
+          project: project.display_name,
           lookup,
           ...(followed.lineOf !== undefined ? { lineOf: followed.lineOf } : {}),
         }),

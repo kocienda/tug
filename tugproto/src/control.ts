@@ -51,6 +51,10 @@ export const CONTROL_ACTIONS = [
   "cycle_confirm_want",
   "cycle_keep_following",
 
+  // Supervisor: dropping what will not run on a cycle, from a cycle surface.
+  "cycle_drop",
+  "cycle_close",
+
   // Supervisor: changesets, landings and joins.
   "changeset_git_init",
   "changeset_commit",

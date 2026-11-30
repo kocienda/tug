@@ -47,6 +47,7 @@ import { ArcVerbsHost, CycleEntryVerbs } from "@/components/arcs/arc-row-verbs";
 import { cycleEntryRows } from "@/components/arcs/arcs-projection";
 import { cycleArcLookup, readCycle, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
+import { sendCycleClose, sendCycleDrop } from "@/lib/cycle-drop";
 import { sendCycleProposal, type CycleProposalAnswer } from "@/lib/cycle-proposal";
 import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
@@ -182,6 +183,13 @@ export function SessionCycleShade({
     (letter: string, how: CycleProposalAnswer) => sendCycleProposal(cycle.project_dir, cycle.id, letter, how),
     [cycle.project_dir, cycle.id],
   );
+  // So is a drop: one item of this cycle, settled as work that will not run.
+  const drop = useCallback(
+    (item: string) => sendCycleDrop(cycle.project_dir, cycle.id, item),
+    [cycle.project_dir, cycle.id],
+  );
+  // And a close: all of this cycle that has not started, dropped at once.
+  const close = useCallback(() => sendCycleClose(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
 
   return (
     <FollowedCardContext value={cardId}>
@@ -207,6 +215,8 @@ export function SessionCycleShade({
           lowerFocus={lowerSeat}
           onOpenSession={openCitedSession}
           onProposal={answer}
+          onDrop={drop}
+          onClose={close}
           {...(cardId !== null ? { onStart: start } : {})}
           {...(adjust !== null ? { adjust } : {})}
         />

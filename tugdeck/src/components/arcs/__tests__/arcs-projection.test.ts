@@ -299,6 +299,14 @@ describe("projectArcsCard — lineage and the keeper, from the wire", () => {
     ]);
   });
 
+  test("every cycle on the card names its project, by the project's display name", () => {
+    expect(projection.cycles.length).toBeGreaterThan(0);
+    const names = new Map(DATA.projects.map((p) => [p.project_dir, p.display_name]));
+    for (const cycle of projection.cycles) {
+      expect(cycle.project).toBe(names.get(cycle.projectDir)!);
+    }
+  });
+
   test("the card knows each cycle's checkout, which an answer to a proposal names", () => {
     expect(projection.dirs.get(lineage.id)).toBe("/Users/dev/src/tugtool");
     expect(cycleProposalAction("own")).toBe("cycle_confirm_want");

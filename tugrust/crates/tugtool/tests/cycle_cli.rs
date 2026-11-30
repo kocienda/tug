@@ -218,6 +218,59 @@ fn a_cycle_is_written_and_its_entries_read_from_the_arc_log() {
 }
 
 #[test]
+fn close_drops_what_is_left_and_refuses_while_an_arc_runs() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Done"]);
+    let mut sketches = Vec::new();
+    for name in ["first", "second"] {
+        let sketch = s.root.join(format!(".tug/arcs/{name}/sketch.md"));
+        std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+        std::fs::write(&sketch, format!("# Sketch\n\nWant {name}.\n")).unwrap();
+        let recorded = s.ok(&["sketch", "record", name]);
+        sketches.push(recorded.split_whitespace().nth(1).unwrap().to_string());
+    }
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketches[0]]), "A");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketches[1]]), "B");
+    for brief in ["briefs/one.md", "briefs/two.md"] {
+        s.ok(&["cycle", "add-entry", &id, "--brief", brief, "--from", "A"]);
+    }
+
+    // An open arc refuses the close, by name, and nothing is dropped.
+    s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
+    s.ok(&["cycle", "attach", &id, "1", "alpha"]);
+    let out = s.out(&["cycle", "close", &id]);
+    assert!(!out.status.success());
+    let refusal = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        refusal.contains("arc alpha (entry 1) is still open"),
+        "{refusal}"
+    );
+    assert_eq!(
+        s.json(&["cycle", "show", &id])["entries"][1]["state"],
+        "ready"
+    );
+
+    // Landed, the close drops entry 2 and sketch B and the cycle is closed.
+    s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    assert_eq!(
+        s.ok(&["cycle", "close", &id]),
+        format!("2  dropped\nB  dropped\n{id}  closed")
+    );
+    assert_eq!(s.ok(&["cycle", "list"]), "");
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["closed"], true);
+    assert_eq!(shown["entries"][0]["state"], "joined");
+    assert_eq!(shown["entries"][1]["state"], "dropped");
+
+    // Closing it again drops nothing and says so in both forms.
+    let again = s.json(&["cycle", "close", &id]);
+    assert_eq!(again["id"], id.as_str());
+    assert_eq!(again["closed"], true);
+    assert_eq!(again["dropped"], serde_json::json!([]));
+    assert_eq!(s.ok(&["cycle", "close", &id]), format!("{id}  closed"));
+}
+
+#[test]
 fn a_finished_cycle_leaves_the_list_and_a_drop_settles_what_will_never_run() {
     let s = Scratch::new();
     let id = s.ok(&["cycle", "create", "--name", "Closing"]);

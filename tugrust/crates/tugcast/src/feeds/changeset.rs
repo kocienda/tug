@@ -2336,6 +2336,7 @@ fn cycle_wire(
                     id: s.id,
                     added: s.added,
                     brief_id: s.brief_id,
+                    dropped: s.dropped,
                     follows: s.follows,
                     proposal: s
                         .proposal
@@ -6148,6 +6149,13 @@ Some context.
         let wire = &cycles[0].sketches[0];
         assert_eq!(wire.letter, "A");
         assert!(wire.want.is_none() && wire.text.is_none());
+
+        // Pending until it is dropped by hand, and then it says when: the
+        // mark is what tells a row that Drop is spent.
+        assert!(wire.dropped.is_none());
+        tugarc_core::cycle::drop_item(&paths, &root, &id, "A").unwrap();
+        let cycles = cycle_entries_in(&paths, &root, &none, &none);
+        assert!(cycles[0].sketches[0].dropped.is_some());
     }
 
     /// The keeper's log travels newest first and is cut at fifty; the stale

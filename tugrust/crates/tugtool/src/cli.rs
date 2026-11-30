@@ -956,6 +956,20 @@ pub enum CycleCommands {
         /// The entry's number, or the sketch's letter.
         item: String,
     },
+    /// Close a cycle by hand: drop every entry that has not started and
+    /// every sketch nothing came from, and print each item dropped.
+    ///
+    /// Run it when the user says a cycle is done. Nothing is stored that
+    /// says closed: with everything left dropped, the cycle reads closed by
+    /// the rule that closes any cycle, and reopens when work is added. A
+    /// cycle with an arc running is refused, naming the arc, and nothing is
+    /// written: that arc ends by its own join or discard. Nothing undoes a
+    /// drop; recording an entry's brief again, or queueing its arc, puts the
+    /// work back.
+    Close {
+        /// The cycle's id.
+        id: String,
+    },
     /// List this checkout's open cycles, the most recently changed first,
     /// each with how many of its entries have landed.
     ///

@@ -84,6 +84,10 @@ control_actions! {
     CycleConfirmWant => "cycle_confirm_want",
     CycleKeepFollowing => "cycle_keep_following",
 
+    // Supervisor: dropping what will not run on a cycle, from a cycle surface.
+    CycleDrop => "cycle_drop",
+    CycleClose => "cycle_close",
+
     // Supervisor: changesets, landings and joins.
     ChangesetGitInit => "changeset_git_init",
     ChangesetCommit => "changeset_commit",

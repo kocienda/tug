@@ -1311,6 +1311,8 @@ export interface CycleSketchWire {
   text?: string;
   /** The record id of the brief that wrote the sketch up, when one did. */
   brief_id?: string;
+  /** When the sketch was dropped by hand. Absent, with no entry naming it, it is still pending. */
+  dropped?: string;
   /**
    * Whether the sketch was written while its conversation went on or filled
    * in afterwards; absent when no sketch record answers for the id.
@@ -1649,6 +1651,7 @@ export function isCycleSketchWire(value: unknown): value is CycleSketchWire {
     isOptionalString(value.text) &&
     isOptionalString(value.want) &&
     isOptionalString(value.brief_id) &&
+    isOptionalString(value.dropped) &&
     (value.written === undefined ||
       value.written === "at-the-time" ||
       value.written === "afterwards") &&

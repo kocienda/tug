@@ -147,6 +147,8 @@ export interface CycleReadSketch {
   text: string;
   /** The numbers of the entries that came from it. */
   entries: readonly number[];
+  /** Dropped by hand: no entry will come from it. */
+  dropped?: boolean;
   /** When it was put on the cycle, as the surface shows it. */
   when?: string;
   /** Whether it was written while its conversation went on or filled in afterwards. */
@@ -225,6 +227,12 @@ export interface CycleRead {
   name: string;
   /** The checkout the cycle belongs to: where a row asks for its arc's record. */
   projectDir: string;
+  /**
+   * The project's display name, when the surface lists cycles of more than
+   * one project and so has to say which this one is in. Absent on a surface
+   * whose cycles are all its own project's.
+   */
+  project?: string;
   /** How many entries have joined. */
   landed: number;
   /** How many entries there are. A dropped entry is one of them and never landed. */
@@ -303,6 +311,8 @@ export interface CycleReadContext {
   session: string | null;
   /** The owner key of the arc that session is bound to, when the surface knows it. */
   boundOwnerId?: string | null;
+  /** The display name of the cycle's project, from a surface that names it. */
+  project?: string;
   /** The frame's arcs; see {@link cycleArcLookup}. */
   lookup: CycleArcLookup;
   /** A segment's line. Defaults to the deck's line store. */
@@ -434,6 +444,7 @@ function readSketch(
     want: wire?.want ?? "",
     text: wire?.text ?? "",
     entries: entries.filter((e) => (e.from ?? []).includes(letter)).map((e) => e.n),
+    ...(wire?.dropped !== undefined ? { dropped: true } : {}),
     ...(wire !== undefined && wire.added !== "" ? { when: whenOf(wire.added) } : {}),
     ...(wire?.written !== undefined ? { written: wire.written } : {}),
     ...(wire?.sources !== undefined && wire.sources.length > 0
@@ -446,6 +457,60 @@ function readSketch(
     ...(reason !== undefined ? { proposed: reason } : {}),
     ...(wire?.confirmed !== undefined ? { confirmed: whenOf(wire.confirmed.at) } : {}),
   };
+}
+
+/**
+ * Whether the cycle's writer would drop this item: an entry that has not
+ * started, or a sketch still pending. It is the one reading of that rule on
+ * the deck. A row offers Drop by it, and Close names what it would drop by
+ * it, so neither offers what the writer refuses.
+ *
+ * An entry may be dropped while it is ready or waiting. One that is running
+ * is carried by an open arc, which is discarded instead; one that has joined
+ * has landed; one already dropped, by hand or by its arc's discard, is
+ * settled. A sketch may be dropped while no entry names it and it has not
+ * been dropped: an entry is how a sketch's work is dropped once it has one.
+ */
+export function cycleMayDrop(
+  item: Pick<CycleReadEntry, "n" | "state"> | Pick<CycleReadSketch, "letter" | "entries" | "dropped">,
+): boolean {
+  if ("n" in item) return item.state === "ready" || item.state === "waiting";
+  return item.dropped !== true && item.entries.length === 0;
+}
+
+/** What a drop names an item by: an entry's number, a sketch's letter. */
+export const cycleDropName = (item: Pick<CycleReadEntry, "n"> | Pick<CycleReadSketch, "letter">): string =>
+  "n" in item ? String(item.n) : item.letter;
+
+/** What Close would drop: the entries by number and the sketches by letter. */
+export interface CycleCloseDrops {
+  entries: readonly number[];
+  sketches: readonly string[];
+}
+
+/**
+ * What Close would drop on a cycle, or null where the cycle has no Close.
+ * It is {@link cycleMayDrop} over every item, so what the confirm names is
+ * what the writer drops. There is no Close while an arc is running, since a
+ * cycle is not closed over running work, and none with nothing left to drop.
+ */
+export function cycleCloseDrops(read: Pick<CycleRead, "entries" | "sketches">): CycleCloseDrops | null {
+  if (read.entries.some((e) => e.state === "running")) return null;
+  const entries = read.entries.filter(cycleMayDrop).map((e) => e.n);
+  const sketches = read.sketches.filter(cycleMayDrop).map((s) => s.letter);
+  return entries.length + sketches.length > 0 ? { entries, sketches } : null;
+}
+
+/** "2", "2 and 3", "2, 3 and 4". */
+const listed = (names: readonly (number | string)[]): string =>
+  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+/** The confirm's line: "Drop entry 2 and sketch B". */
+export function cycleCloseWords(drops: CycleCloseDrops): string {
+  const parts: string[] = [];
+  if (drops.entries.length > 0) parts.push(`${drops.entries.length === 1 ? "entry" : "entries"} ${listed(drops.entries)}`);
+  if (drops.sketches.length > 0) parts.push(`${drops.sketches.length === 1 ? "sketch" : "sketches"} ${listed(drops.sketches)}`);
+  return `Drop ${parts.join(" and ")}`;
 }
 
 /** The words a row's mark wears for one kind of keeper change. */
@@ -618,6 +683,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
     id: cycle.id,
     name: cycle.name,
     projectDir: cycle.project_dir,
+    ...(ctx.project !== undefined && ctx.project !== "" ? { project: ctx.project } : {}),
     landed,
     total,
     landedText: cycleLandedText(landed, total),

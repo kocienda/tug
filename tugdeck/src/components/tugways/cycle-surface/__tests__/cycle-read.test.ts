@@ -26,7 +26,17 @@ import type {
   WorkspacesChangesetSnapshot,
 } from "@/lib/changeset-types";
 
-import { cycleArcLookup, cycleWhenText, NO_CYCLE_ARCS, readCycle, type CycleReadContext } from "../cycle-read";
+import {
+  cycleArcLookup,
+  cycleCloseDrops,
+  cycleCloseWords,
+  cycleDropName,
+  cycleMayDrop,
+  cycleWhenText,
+  NO_CYCLE_ARCS,
+  readCycle,
+  type CycleReadContext,
+} from "../cycle-read";
 
 const DATA = golden as WorkspacesChangesetSnapshot;
 const GOLDEN = DATA.projects[0]!.cycles![0]!;
@@ -112,6 +122,84 @@ describe("here and elsewhere", () => {
     expect(read.entries[0]!.where).toBe("unbound");
     expect(read.entries[0]!.sentence).toBe("Running");
     expect(read.tiles[0]!.elsewhere).toBeUndefined();
+  });
+
+  test("a cycle names its project only when the surface gives one", () => {
+    expect(readCycle(GOLDEN, ctx()).project).toBeUndefined();
+    expect(readCycle(GOLDEN, ctx({ project: "" })).project).toBeUndefined();
+    expect(readCycle(GOLDEN, ctx({ project: "tugtool" })).project).toBe("tugtool");
+  });
+
+  test("only an entry that has not started may be dropped", () => {
+    const states = ["joined", "running", "dropped", "ready", "waiting"] as const;
+    const small = cycle(states.map((state, i) => entry(i + 1, state, state === "waiting" ? { waits: [2] } : {})));
+    const may = readCycle(small, away()).entries.map((e) => [e.state, cycleMayDrop(e)]);
+    expect(may).toEqual([
+      ["joined", false],
+      ["running", false],
+      ["dropped", false],
+      ["ready", true],
+      ["waiting", true],
+    ]);
+  });
+
+  test("only a sketch no entry came from, and not yet dropped, may be dropped", () => {
+    const sketch = (letter: string, dropped?: string) => ({
+      letter,
+      id: `sk-${letter}`,
+      added: "2026-11-20T10:00:00Z",
+      ...(dropped !== undefined ? { dropped } : {}),
+    });
+    const small = cycle([entry(1, "dropped", { from: ["A"] })], {
+      sketches: [sketch("A"), sketch("B"), sketch("C", "2026-11-21T09:00:00Z")],
+    });
+    const read = readCycle(small, away());
+    // A has an entry, and a dropped entry still names its sketch: the
+    // writer refuses the sketch and points at the entry.
+    expect(read.sketches.map((s) => [s.letter, s.dropped === true, cycleMayDrop(s)])).toEqual([
+      ["A", false, false],
+      ["B", false, true],
+      ["C", true, false],
+    ]);
+    // Every sketch has a row to be read and dropped on, entry or none.
+    expect(read.keys).toEqual([sketchKey("A"), entryKey(1), sketchKey("B"), sketchKey("C")]);
+    expect(cycleDropName(read.sketches[1]!)).toBe("B");
+    expect(cycleDropName(read.entries[0]!)).toBe("1");
+  });
+
+  test("Close stands only with no arc running and something left to drop, and names what it drops", () => {
+    const sketch = (letter: string, dropped?: string) => ({
+      letter,
+      id: `sk-${letter}`,
+      added: "2026-11-20T10:00:00Z",
+      ...(dropped !== undefined ? { dropped } : {}),
+    });
+    const drops = (wire: ReturnType<typeof cycle>) => cycleCloseDrops(readCycle(wire, away()));
+
+    // One landed, one ready: the ready one is what is left.
+    const one = drops(cycle([entry(1, "joined"), entry(2, "ready")]));
+    expect(one).toEqual({ entries: [2], sketches: [] });
+    expect(cycleCloseWords(one!)).toBe("Drop entry 2");
+
+    // Waiting entries and a pending sketch go with it; a sketch with an
+    // entry and one already dropped do not.
+    const several = drops(
+      cycle([entry(1, "joined", { from: ["A"] }), entry(2, "ready"), entry(3, "waiting", { waits: [2] }), entry(4, "dropped")], {
+        sketches: [sketch("A"), sketch("B"), sketch("C", "2026-11-21T09:00:00Z")],
+      }),
+    );
+    expect(several).toEqual({ entries: [2, 3], sketches: ["B"] });
+    expect(cycleCloseWords(several!)).toBe("Drop entries 2 and 3 and sketch B");
+    expect(cycleCloseWords({ entries: [2, 3, 5], sketches: ["B", "D"] })).toBe("Drop entries 2, 3 and 5 and sketches B and D");
+    expect(cycleCloseWords({ entries: [], sketches: ["B"] })).toBe("Drop sketch B");
+
+    // An arc running: no Close, whatever else is left.
+    expect(drops(cycle([entry(1, "running"), entry(2, "ready")]))).toBeNull();
+    // Nothing left to drop: no Close. Such a cycle is closed, or has no entry yet.
+    expect(drops(cycle([entry(1, "joined"), entry(2, "dropped")]))).toBeNull();
+    expect(drops(cycle([]))).toBeNull();
+    // A cycle with only a pending sketch can be closed of it.
+    expect(drops(cycle([entry(1, "joined")], { sketches: [sketch("A")] }))).toEqual({ entries: [], sketches: ["A"] });
   });
 
   test("an entry that is not running is nowhere", () => {

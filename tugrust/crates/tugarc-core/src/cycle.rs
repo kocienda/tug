@@ -2156,41 +2156,9 @@ pub fn drop_item(
             }
             LinkStatus::Discarded | LinkStatus::NotStarted => {}
         }
-        if record.entries[at].dropped.is_none() {
-            record.entries[at].dropped = Some(now_iso8601());
-            // An entry a session's list put there is remembered as taken off
-            // for that arc and brief, so stating the list again does not
-            // bring it back.
-            let e = &record.entries[at];
-            let mark = match (&e.stated_by, &e.arc_name) {
-                (Some(stated), Some(arc_name)) => Some(TakenOff {
-                    extra: Extra::new(),
-                    arc_name: arc_name.clone(),
-                    session: stated.session.clone(),
-                    brief_id: Some(e.brief_id.clone()),
-                }),
-                _ => None,
-            };
-            if let Some(mark) = mark.filter(|m| {
-                !record.taken_off.iter().any(|t| {
-                    (&t.arc_name, &t.session, &t.brief_id) == (&m.arc_name, &m.session, &m.brief_id)
-                })
-            }) {
-                record.taken_off.push(mark);
-            }
+        if mark_entry_dropped(&mut record, at) {
             save(&mut record)?;
-            let detail = serde_json::json!({ "brief": record.entries[at].brief_id });
-            log_work(
-                paths,
-                repo,
-                WorkKind::EntryDropped,
-                WorkObject::Cycle {
-                    cycle: record.id.clone(),
-                    n,
-                },
-                detail,
-                &By::none(),
-            );
+            log_entry_dropped(paths, repo, &record, at);
         }
         return Ok(DroppedItem::Entry(n));
     }
@@ -2211,6 +2179,122 @@ pub fn drop_item(
         save(&mut record)?;
     }
     Ok(DroppedItem::Sketch(letter))
+}
+
+/// Mark the entry at index `at` dropped, and say whether that changed the
+/// record. An entry a session's list put there is remembered as taken off
+/// for that arc and brief, so stating the list again does not bring it back.
+fn mark_entry_dropped(record: &mut CycleRecord, at: usize) -> bool {
+    if record.entries[at].dropped.is_some() {
+        return false;
+    }
+    record.entries[at].dropped = Some(now_iso8601());
+    let e = &record.entries[at];
+    let mark = match (&e.stated_by, &e.arc_name) {
+        (Some(stated), Some(arc_name)) => Some(TakenOff {
+            extra: Extra::new(),
+            arc_name: arc_name.clone(),
+            session: stated.session.clone(),
+            brief_id: Some(e.brief_id.clone()),
+        }),
+        _ => None,
+    };
+    if let Some(mark) = mark.filter(|m| {
+        !record.taken_off.iter().any(|t| {
+            (&t.arc_name, &t.session, &t.brief_id) == (&m.arc_name, &m.session, &m.brief_id)
+        })
+    }) {
+        record.taken_off.push(mark);
+    }
+    true
+}
+
+/// The work-log line for the entry at index `at`, dropped by hand, once the
+/// record that holds the mark is saved.
+fn log_entry_dropped(paths: &Paths, repo: &Path, record: &CycleRecord, at: usize) {
+    let e = &record.entries[at];
+    log_work(
+        paths,
+        repo,
+        WorkKind::EntryDropped,
+        WorkObject::Cycle {
+            cycle: record.id.clone(),
+            n: e.n,
+        },
+        serde_json::json!({ "brief": e.brief_id }),
+        &By::none(),
+    );
+}
+
+/// What [`close_cycle`] did: every item it dropped, entries in number order
+/// and then sketches in letter order, and whether the cycle now reads
+/// closed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ClosedCycle {
+    pub dropped: Vec<DroppedItem>,
+    pub closed: bool,
+}
+
+/// Close cycle `id` by hand: drop everything on it that has not run and
+/// never will.
+///
+/// Under one hold of the cycle's lock, every entry that has not started and
+/// every pending sketch is marked dropped, as [`drop_item`] marks one, and
+/// the record is written once. Closed is still derived ([`cycle_closed`]):
+/// nothing is stored that says so, and the cycle reopens when work is added
+/// to it. A cycle with an arc open is refused, naming the arc, and nothing
+/// is written: that arc ends by its own join or discard. A cycle with
+/// nothing to drop changes nothing.
+///
+/// An entry whose arc was discarded already reads dropped, so it is left as
+/// it stands and is not among what this returns.
+pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let log = arc_log_text(paths, repo);
+    let states = entry_states(&log, &record);
+    let running: Vec<String> = record
+        .entries
+        .iter()
+        .zip(&states)
+        .filter(|(_, (_, state))| *state == EntryState::Running)
+        .map(|(e, _)| {
+            let arc = e.arc.as_ref().map(|a| a.name.as_str()).unwrap_or_default();
+            format!("arc {arc} (entry {})", e.n)
+        })
+        .collect();
+    if !running.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "cycle {id} cannot be closed while {} still open: join or discard {} first",
+            match running.as_slice() {
+                [one] => format!("{one} is"),
+                many => format!("{} are", many.join(", ")),
+            },
+            if running.len() == 1 { "it" } else { "them" },
+        )));
+    }
+    let mut dropped = Vec::new();
+    let mut entries = Vec::new();
+    for (at, (n, state)) in states.iter().enumerate() {
+        if !state.is_settled() && mark_entry_dropped(&mut record, at) {
+            entries.push(at);
+            dropped.push(DroppedItem::Entry(*n));
+        }
+    }
+    for letter in pending_sketches(&record) {
+        if let Some(s) = record.sketches.iter_mut().find(|s| s.letter == letter) {
+            s.dropped = Some(now_iso8601());
+            dropped.push(DroppedItem::Sketch(letter));
+        }
+    }
+    if !dropped.is_empty() {
+        save(&mut record)?;
+        for at in entries {
+            log_entry_dropped(paths, repo, &record, at);
+        }
+    }
+    let closed = cycle_closed(&record, &entry_states(&log, &record));
+    Ok(ClosedCycle { dropped, closed })
 }
 
 /// Every record of `id` under the data root, each with the project state dir
@@ -4723,6 +4807,87 @@ mod tests {
         assert_eq!(v.sketches[1].dropped, None);
         assert_eq!(v.entries[2].state, EntryState::Ready);
         assert!(!v.closed);
+    }
+
+    #[test]
+    fn close_drops_what_has_not_run_and_refuses_over_an_open_arc() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let b = record_sketch(&paths, &repo, "second");
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/c.md", &[2])).unwrap();
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        let view = || view_cycle(&paths, &stored());
+        let log = |line: &str| log_append(&paths, &repo, line);
+
+        // With an arc open the close is refused, names the arc, and writes
+        // nothing.
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        let before = stored();
+        let err = close_cycle(&paths, &repo, &id).unwrap_err();
+        assert!(matches!(err, ArcError::Refused(_)), "{err:?}");
+        assert!(err.to_string().contains("arc aa (entry 1) is still open"));
+        assert_eq!(stored(), before);
+
+        // The arc joined: one write drops the ready entry, the waiting one
+        // and the pending sketch, and the cycle reads closed by the rule.
+        log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
+        let done = close_cycle(&paths, &repo, &id).unwrap();
+        assert_eq!(
+            done.dropped,
+            [
+                DroppedItem::Entry(2),
+                DroppedItem::Entry(3),
+                DroppedItem::Sketch("B".into())
+            ]
+        );
+        assert!(done.closed);
+        let v = view();
+        assert_eq!(v.entries.len(), 3, "nothing is removed or renumbered");
+        assert_eq!(v.entries[0].state, EntryState::Joined);
+        assert_eq!(v.entries[0].entry.dropped, None);
+        assert_eq!(v.entries[1].state, EntryState::Dropped);
+        assert_eq!(v.entries[2].state, EntryState::Dropped);
+        assert!(v.sketches[1].dropped.is_some());
+        assert!(v.closed);
+
+        // Closing the closed drops nothing and writes nothing.
+        let before = stored();
+        let again = close_cycle(&paths, &repo, &id).unwrap();
+        assert!(again.dropped.is_empty());
+        assert!(again.closed);
+        assert_eq!(stored(), before);
+
+        // Work added reopens it, as it does any closed cycle.
+        add_entry(&paths, &repo, &id, entry("briefs/d.md", &[])).unwrap();
+        assert!(!view().closed);
+    }
+
+    #[test]
+    fn close_leaves_a_discarded_entry_as_it_stands() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        log_append(&paths, &repo, "2026-11-01T01:00:00Z  aa  discarded");
+
+        let done = close_cycle(&paths, &repo, &id).unwrap();
+        assert_eq!(done.dropped, [DroppedItem::Entry(2)]);
+        assert!(done.closed);
+        let record = find_cycle(&paths, &id).remove(0).1;
+        assert_eq!(
+            record.entries[0].dropped, None,
+            "already settled by its arc"
+        );
     }
 
     #[test]

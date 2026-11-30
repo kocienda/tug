@@ -166,6 +166,16 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
+/* The project a cycle is in, in the labels' small caps, at the header's
+   trailing edge before its chevron. It gives up its width before the cycle's
+   own name gives up any. */
+.tug-cycle-surface-project {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The header's label is ringed, so a cycle's start is seen at a glance. The
    ring is the labels' own ink, as its words are: no accent is spent on it. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-card-primary-normal-well-rest */
@@ -181,6 +191,24 @@
   font-size: var(--tug-font-size-sm);
   white-space: nowrap;
   color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* Close, and Cancel beside it while the confirm is up. */
+.tug-cycle-surface-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tug-space-xs);
+}
+
+/* The confirm's line: what the second press will drop. It wraps rather than
+   cut a name off, since it is what the press is agreed to. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-close-words {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-caution-rest);
 }
 
 .tug-cycle-surface-well {
@@ -837,6 +865,10 @@
 }
 
 .tug-cycle-surface[data-host="rail"] .tug-cycle-surface-landed {
+  font-size: var(--tug-font-size-2xs);
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-close-words {
   font-size: var(--tug-font-size-2xs);
 }
 

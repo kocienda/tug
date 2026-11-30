@@ -1610,6 +1610,10 @@ pub struct CycleSketchWire {
     /// led to further briefs and has no arc of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_id: Option<String>,
+    /// When the sketch was dropped by hand, as one no entry will come from.
+    /// Absent, and with no entry naming it, the sketch is still pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped: Option<String>,
     /// `at-the-time` or `afterwards`: whether the sketch was written while
     /// its conversation went on or filled in from what was left of it.
     /// Absent when no sketch record answers for the id.

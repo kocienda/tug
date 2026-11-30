@@ -113,6 +113,7 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
             run_propose(&paths, &id, &letter, &reason, json),
         ),
         CycleCommands::Drop { id, item } => ("cycle drop", run_drop(&paths, &id, &item, json)),
+        CycleCommands::Close { id } => ("cycle close", run_close(&paths, &id, json)),
         CycleCommands::List { all } => ("cycle list", run_list(&paths, all, json)),
         CycleCommands::Show { id } => return run_show(&paths, &id, json),
         CycleCommands::Check { repair } => return run_check(&paths, repair, json),
@@ -564,6 +565,39 @@ fn run_drop(paths: &Paths, id: &str, item: &str, json: bool) -> Result<(), AppEr
             DroppedItem::Entry(n) => println!("{n}  dropped"),
             DroppedItem::Sketch(letter) => println!("{letter}  dropped"),
         }
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct ClosePayload {
+    id: String,
+    #[serde(flatten)]
+    done: cycle::ClosedCycle,
+}
+
+/// `cycle close`: drop what is left on a cycle, and print each item dropped
+/// and then how the cycle reads. A cycle with nothing to drop prints only
+/// that last line.
+fn run_close(paths: &Paths, id: &str, json: bool) -> Result<(), AppError> {
+    let repo = repo()?;
+    let done = cycle::close_cycle(paths, &repo, id)?;
+    if json {
+        print_ok(
+            "cycle close",
+            ClosePayload {
+                id: id.to_string(),
+                done,
+            },
+        );
+    } else {
+        for item in &done.dropped {
+            match item {
+                DroppedItem::Entry(n) => println!("{n}  dropped"),
+                DroppedItem::Sketch(letter) => println!("{letter}  dropped"),
+            }
+        }
+        println!("{id}  {}", if done.closed { "closed" } else { "open" });
     }
     Ok(())
 }

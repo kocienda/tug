@@ -175,6 +175,7 @@ import {
 } from "./arc-row-verbs";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
+import { sendCycleClose, sendCycleDrop } from "@/lib/cycle-drop";
 import { sendCycleProposal } from "@/lib/cycle-proposal";
 import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
@@ -701,6 +702,14 @@ function ArcsCycles({
             onProposal={(letter, answer) => {
               const dir = dirs.get(read.id);
               if (dir !== undefined) sendCycleProposal(dir, read.id, letter, answer);
+            }}
+            onDrop={(item) => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleDrop(dir, read.id, item);
+            }}
+            onClose={() => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleClose(dir, read.id);
             }}
             {...(target !== null ? { onStart: start } : {})}
           />

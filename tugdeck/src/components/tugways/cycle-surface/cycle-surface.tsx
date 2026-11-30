@@ -21,13 +21,24 @@
  * its note. The footer says what the surface's session runs now and what is
  * ready next.
  *
+ * Drop is on the open row of what the cycle's writer would drop: an entry
+ * that has not started, and a sketch no entry came from. It is one press and
+ * the host's to send; a refusal is shown on the row in the writer's words.
+ *
+ * Close is in the header, so a folded cycle has it: it stands while no arc
+ * is running and something is left to drop. The first press replaces the
+ * header's second row with the line naming what will be dropped, beside
+ * Close and Cancel; the second sends it. Cancel, Escape and a press anywhere
+ * else on the header put the row back. Whether the confirm is up is the
+ * surface's own and is kept nowhere.
+ *
  * The keeper has no row of its own. What it did is a flag on the row it
  * changed and a dot on that row's map mark, new until the row is opened; the
  * open row gives its account; and a run that failed, or changes nobody has
  * opened, are footer lines.
  *
  * What is the host's: the view and where it is kept, which keeper changes
- * have been seen, an open arc row's verbs, and what Start, a session chip
+ * have been seen, an open arc row's verbs, and what Start, Drop, a session chip
  * and a proposal's two buttons do. A host that passes no `onStart` gets no
  * Start button.
  *
@@ -42,7 +53,9 @@
  *
  * Laws: [L02] reads no store but through hooks, [L06] the open rows and the
  *       fold are structure and are React state, while hover, selection and
- *       tone are `data-*` and CSS, [L16] pairings declared,
+ *       tone are `data-*` and CSS, [L16] pairings declared, [L31] a Drop
+ *       that is refused says why on its row, [L40] what may be dropped is
+ *       the writer's rule, read once in `cycleMayDrop`,
  *       [L19] component authoring guide, [L20] owns `--tugx-cycle-surface-*`
  *       and sets the seal's size and the track's cell where it hosts them
  *
@@ -52,7 +65,7 @@
 import "./cycle-surface.css";
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Bot, ChevronDown, ChevronUp, ListX, Play, TriangleAlert } from "lucide-react";
+import { Ban, Bot, ChevronDown, ChevronUp, ListX, Play, TriangleAlert } from "lucide-react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
 import { ArcLifecycleMark } from "@/components/tugways/arc-lifecycle-mark";
@@ -73,6 +86,7 @@ import type {
   CycleReadSource,
   CycleReadVersion,
 } from "@/components/tugways/cycle-surface/cycle-read";
+import { cycleCloseDrops, cycleCloseWords, cycleDropName, cycleMayDrop } from "@/components/tugways/cycle-surface/cycle-read";
 import {
   cycleDotOf,
   cycleMapMarks,
@@ -89,8 +103,10 @@ import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-cho
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { annotationClaimsClick } from "@/components/tugways/use-annotation-clicks";
 import { useArcRead } from "@/lib/arc-read-store";
+import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { useSessionIdentity } from "@/lib/session-identity";
 
 type Entry = CycleReadEntry;
@@ -111,9 +127,38 @@ interface HostParts {
   body?: (entry: Entry) => React.ReactNode;
   onOpenSession?: (session: string) => void;
   onProposal?: (letter: string, answer: CycleProposalAnswer) => void;
+  onDrop?: (item: string) => void;
 }
 
 const HostPartsContext = React.createContext<HostParts>({});
+
+/**
+ * Drop, on an open row: the one press that settles an item that will not
+ * run, and under it the writer's refusal of the last press, if it refused.
+ * The button stands only where the writer would drop the item and the host
+ * can send the press; the refusal stands wherever there is one.
+ */
+function DropLine({ read, item, may }: { read: CycleRead; item: string; may: boolean }): React.ReactElement | null {
+  const { onDrop } = React.useContext(HostPartsContext);
+  const refusal = useCycleDropRefusal(read.id, item);
+  const offered = may && onDrop !== undefined;
+  if (!offered && refusal === null) return null;
+  return (
+    // A press on Drop is not a press on the row.
+    <span className="tug-cycle-surface-verbs" data-slot="cycle-surface-drop" onClick={(e) => e.stopPropagation()}>
+      {offered ? (
+        <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onDrop(item)}>
+          Drop
+        </TugPushButton>
+      ) : null}
+      {refusal !== null ? (
+        <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
+          {refusal}
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 function SessionChip({ session }: { session: string }): React.ReactElement {
   const identity = useSessionIdentity(session);
@@ -190,11 +235,14 @@ function SketchFlags({
   read,
   sketchKey: key,
   proposed,
+  dropped,
   written,
 }: {
   read: CycleRead;
   sketchKey: string;
   proposed: boolean;
+  /** Dropped by hand: no entry will come from it. */
+  dropped: boolean;
   /** How the sketch was written, where no change of the keeper's says. */
   written: Sketch["written"];
 }): React.ReactElement | null {
@@ -206,12 +254,17 @@ function SketchFlags({
   // the keeper's is on record for it. With no change there is nothing to be
   // new, so it draws as a change already seen does: in the full view.
   const filled = acts.length === 0 && written === "afterwards" && all;
-  if (!proposed && !marked && !filled) return null;
+  if (!proposed && !dropped && !marked && !filled) return null;
   return (
     <span className="tug-cycle-surface-line tug-cycle-surface-flags">
       {proposed ? (
         <Flag tone="stale" icon={<TriangleAlert size={14} aria-hidden />}>
           Own want proposed
+        </Flag>
+      ) : null}
+      {dropped ? (
+        <Flag tone="quiet" icon={<Ban size={14} aria-hidden />}>
+          Dropped
         </Flag>
       ) : null}
       {mark}
@@ -385,12 +438,18 @@ function SketchRow({
             ) : null}
           </span>
           {open ? null : <span className="tug-cycle-surface-want">{sketch.want}</span>}
-          <SketchFlags read={read} sketchKey={key} proposed={proposed} written={sketch.written} />
+          <SketchFlags read={read} sketchKey={key} proposed={proposed} dropped={sketch.dropped === true} written={sketch.written} />
         </span>
       </TugListRow>
       {open ? (
         <div className="tug-cycle-surface-sketch-body" data-slot="cycle-surface-sketch-body">
           {recordBody(sketch.text)}
+          {sketch.dropped === true ? (
+            <span className="tug-cycle-surface-line tug-cycle-surface-quiet">
+              Dropped. No arc will come from it unless an entry names it.
+            </span>
+          ) : null}
+          <DropLine read={read} item={cycleDropName(sketch)} may={cycleMayDrop(sketch)} />
           {proposed && parent !== undefined ? (
             <div className="tug-cycle-surface-block">
               <span className="tug-cycle-surface-eyebrow">Proposed as a want of its own</span>
@@ -643,6 +702,7 @@ function EntryRow({
                     <span className="tug-cycle-surface-line tug-cycle-surface-quiet">No list named this arc. It is not counted in the run.</span>
                   ) : null}
                   <KeeperBlocks read={read} on={key} />
+                  <DropLine read={read} item={cycleDropName(entry)} may={cycleMayDrop(entry)} />
                   {verbRow !== null && verbRow !== undefined && verbRow !== false ? (
                     // The verbs are the host's own controls. A press on one is
                     // not a press on the row.
@@ -892,6 +952,13 @@ export interface CycleSurfaceProps {
   onStart?: (entry: CycleReadEntry) => void;
   /** Answer a sketch's proposal as a want of its own. */
   onProposal?: (letter: string, answer: CycleProposalAnswer) => void;
+  /**
+   * Drop one item: an entry by its number, a sketch by its letter. Absent,
+   * no row has Drop.
+   */
+  onDrop?: (item: string) => void;
+  /** Close the cycle: drop all that has not started. Absent, the header has no Close. */
+  onClose?: () => void;
   /** Open the session a chip names. Absent, a chip is not pressable. */
   onOpenSession?: (session: string) => void;
   /**
@@ -916,6 +983,8 @@ export function CycleSurface({
   lowerFocus,
   onStart,
   onProposal,
+  onDrop,
+  onClose,
   onOpenSession,
   adjust,
 }: CycleSurfaceProps): React.ReactElement {
@@ -955,8 +1024,9 @@ export function CycleSurface({
       ...(body !== undefined ? { body } : {}),
       ...(onOpenSession !== undefined ? { onOpenSession } : {}),
       ...(onProposal !== undefined ? { onProposal } : {}),
+      ...(onDrop !== undefined ? { onDrop } : {}),
     }),
-    [verbs, body, onOpenSession, onProposal],
+    [verbs, body, onOpenSession, onProposal, onDrop],
   );
   // The map's marks, all from the read: each want's colour, the sketch each
   // follows, and the corner dot for a change nobody has opened, a proposal
@@ -977,10 +1047,9 @@ export function CycleSurface({
   for (const e of shown) {
     for (const letter of e.from.flatMap((l) => read.chains.get(l) ?? [l])) shownKeys.add(sketchKey(letter));
   }
-  const list = cycleListView(
-    read.keys.filter((key) => shownKeys.has(key)),
-    opened,
-  );
+  // The full view holds every sketch besides: one no entry came from is on
+  // the map, and its row is where it is read and dropped.
+  const list = cycleListView(all ? read.keys : read.keys.filter((key) => shownKeys.has(key)), opened);
   const entryByKey = new Map(read.entries.map((e) => [entryKey(e.n), e]));
   const sketchByKey = new Map(read.sketches.map((s) => [sketchKey(s.letter), s]));
   // A press on something other than the selection that changes what is open
@@ -1061,17 +1130,55 @@ export function CycleSurface({
   // opens beside whatever is open.
   const openSketch = (letter: string) => pick((prev) => new Set([...prev, sketchKey(letter)]));
   const verb = host === "shade" ? "Lower the cycle" : folded ? "Show the map" : "Hide the map";
+  // Close, and its confirm. What it would drop is read from the cycle as it
+  // stands, so a confirm left up over a cycle that changed names the cycle's
+  // items now, and one over a cycle Close no longer applies to is gone.
+  const closeDrops = onClose !== undefined ? cycleCloseDrops(read) : null;
+  const [confirmUp, setConfirmUp] = useState(false);
+  const confirming = confirmUp && closeDrops !== null;
+  const closeRefusal = useCycleDropRefusal(read.id, CYCLE_ITSELF);
+  const pressClose = (): void => {
+    if (!confirming) {
+      setConfirmUp(true);
+      return;
+    }
+    setConfirmUp(false);
+    onClose?.();
+  };
+  // Escape takes the confirm down. While it is up it stands on the focus
+  // mode stack, above the shade's own trap, so the engine's Escape ladder
+  // spends the press on it and the shade stays up for the next one. It is
+  // opened by a pointer and has no stops to ring, so it engages no keyboard
+  // mode: stack presence alone, as the editor's context menu takes.
+  useFocusTrap({ active: confirming, onEscapeDismiss: () => setConfirmUp(false), kbf: false });
+  // A press on the header that is not on the confirm's own buttons.
+  const pressHeader = (event: React.MouseEvent<HTMLDivElement>): void => {
+    if (!confirming) return;
+    if (event.target instanceof Element && event.target.closest('[data-slot="cycle-surface-close"]') !== null) return;
+    setConfirmUp(false);
+  };
   return (
     <HostPartsContext.Provider value={hostParts}>
     <KeeperSight.Provider value={sight}>
     <div className="tug-cycle-surface" data-slot="cycle-surface" data-cycle={read.id} data-host={host} data-folded={folded || undefined} data-narrowed={list.narrowed || undefined} ref={rootRef}>
       {/* What stays put while the rows move: the header, and the map or the strip. */}
       <div className="tug-cycle-surface-pin" data-slot="cycle-surface-pin">
-      <div className="tug-cycle-surface-header" data-slot="cycle-surface-header">
+      <div className="tug-cycle-surface-header" data-slot="cycle-surface-header" onClick={pressHeader}>
         <div className="tug-cycle-surface-header-row">
           <span className="tug-cycle-surface-eyebrow tug-cycle-surface-kind">Cycle</span>
           <span className="tug-cycle-surface-name" data-slot="cycle-surface-name">{read.name}</span>
           <span className="tug-cycle-surface-spacer" />
+          {/* Which project the cycle is in, on the host that lists cycles
+              of several. It stays when the cycle is folded. */}
+          {host === "rail" && read.project !== undefined ? (
+            <span
+              className="tug-cycle-surface-eyebrow tug-cycle-surface-project"
+              data-slot="cycle-surface-project"
+              title={read.project}
+            >
+              {read.project}
+            </span>
+          ) : null}
           <TugTooltip content={verb}>
             <TugPushButton
               size="xs"
@@ -1093,10 +1200,42 @@ export function CycleSurface({
           </TugTooltip>
         </div>
         <div className="tug-cycle-surface-header-row tug-cycle-surface-header-sub">
-          <span className="tug-cycle-surface-landed" data-slot="cycle-surface-landed">{read.landedText}</span>
-          <span className="tug-cycle-surface-spacer" />
-          {folded ? null : <TugChoiceGroup items={VIEW_ITEMS} value={view} senderId={viewId} size="2xs" />}
+          {confirming ? (
+            <span className="tug-cycle-surface-close-words" data-slot="cycle-surface-close-words" role="status">
+              {cycleCloseWords(closeDrops)}
+            </span>
+          ) : (
+            <span className="tug-cycle-surface-landed" data-slot="cycle-surface-landed">{read.landedText}</span>
+          )}
+          {confirming ? null : <span className="tug-cycle-surface-spacer" />}
+          {folded || confirming ? null : <TugChoiceGroup items={VIEW_ITEMS} value={view} senderId={viewId} size="2xs" />}
+          {/* Close holds its place across the two presses, so the second lands where the first did. */}
+          {closeDrops !== null ? (
+            <span className="tug-cycle-surface-close" data-slot="cycle-surface-close" data-confirming={confirming || undefined}>
+              <TugPushButton
+                size="2xs"
+                subtype="text"
+                emphasis={confirming ? "outlined" : "ghost"}
+                {...(confirming ? { role: "danger" } : {})}
+                onClick={pressClose}
+              >
+                Close
+              </TugPushButton>
+              {confirming ? (
+                <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => setConfirmUp(false)}>
+                  Cancel
+                </TugPushButton>
+              ) : null}
+            </span>
+          ) : null}
         </div>
+        {closeRefusal !== null ? (
+          <div className="tug-cycle-surface-header-row">
+            <span className="tug-cycle-surface-note" data-slot="cycle-surface-close-refused" role="status">
+              {closeRefusal}
+            </span>
+          </div>
+        ) : null}
       </div>
       {folded ? (
         <div className="tug-cycle-surface-strip" data-slot="cycle-surface-strip" aria-hidden="true">

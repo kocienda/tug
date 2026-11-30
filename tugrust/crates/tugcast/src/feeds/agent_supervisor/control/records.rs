@@ -131,6 +131,77 @@ fn settle_want_body(
     }
 }
 
+/// A press that drops what will not run: the project, the cycle, and for a
+/// Drop on one row the entry's number or the sketch's letter. A Close names
+/// no item, since it drops everything left.
+struct DropRequest {
+    project_dir: String,
+    cycle: String,
+    item: Option<String>,
+}
+
+/// Read a `cycle_drop` or `cycle_close` payload. A drop must name its item,
+/// which may arrive as a string or, for an entry, as a number.
+fn parse_drop_payload(action: ControlAction, payload: &[u8]) -> Result<DropRequest, String> {
+    let verb = action.as_str();
+    let value: serde_json::Value =
+        serde_json::from_slice(payload).map_err(|_| format!("{verb} payload is not valid JSON"))?;
+    let text = |key: &str| {
+        let field = value.get(key)?;
+        let text = match field.as_u64() {
+            Some(n) => n.to_string(),
+            None => field.as_str()?.trim().to_owned(),
+        };
+        (!text.is_empty()).then_some(text)
+    };
+    let need = |key: &str| text(key).ok_or_else(|| format!("{verb} payload is missing {key}"));
+    Ok(DropRequest {
+        project_dir: need("project_dir")?,
+        cycle: need("cycle")?,
+        item: match action {
+            ControlAction::CycleDrop => Some(need("item")?),
+            _ => None,
+        },
+    })
+}
+
+/// Drop one item of a cycle, or close the cycle by dropping all that is
+/// left, through the cycle writer, which holds the cycle's lock. The reply
+/// says what was dropped, or carries the writer's own refusal; the changed
+/// cycle reaches the feed by the record's own watcher, so the reply carries
+/// no cycle.
+fn drop_body(paths: &Paths, action: ControlAction, request: &DropRequest) -> serde_json::Value {
+    let verb = action.as_str();
+    let repo = Path::new(&request.project_dir);
+    let mut body = serde_json::json!({
+        "project_dir": request.project_dir,
+        "cycle": request.cycle,
+    });
+    if let Some(item) = &request.item {
+        body["item"] = serde_json::json!(item);
+    }
+    let done = match &request.item {
+        Some(item) => tugarc_core::cycle::drop_item(paths, repo, &request.cycle, item)
+            .map(|dropped| serde_json::json!({ "dropped": [dropped] })),
+        None => tugarc_core::cycle::close_cycle(paths, repo, &request.cycle)
+            .map(|done| serde_json::json!({ "dropped": done.dropped, "closed": done.closed })),
+    };
+    match done {
+        Ok(done) => {
+            body["action"] = serde_json::json!(format!("{verb}_ok"));
+            body["dropped"] = done["dropped"].clone();
+            if let Some(closed) = done.get("closed") {
+                body["closed"] = closed.clone();
+            }
+        }
+        Err(err) => {
+            body["action"] = serde_json::json!(format!("{verb}_err"));
+            body["message"] = serde_json::json!(err.to_string());
+        }
+    }
+    body
+}
+
 /// A brief's first heading, read from the directory that holds it.
 pub(super) fn brief_title(dir: &Path) -> Option<String> {
     let text = std::fs::read_to_string(dir.join("brief.md")).ok()?;
@@ -560,6 +631,17 @@ impl AgentSupervisor {
                     Err(message) => Ok(refusal(verb, message, None)),
                 }
             }
+            ControlAction::CycleDrop | ControlAction::CycleClose => {
+                match parse_drop_payload(action, payload) {
+                    Ok(request) => {
+                        tokio::task::spawn_blocking(move || {
+                            drop_body(&Paths::from_env(), action, &request)
+                        })
+                        .await
+                    }
+                    Err(message) => Ok(refusal(verb, message, None)),
+                }
+            }
             _ => return ControlOutcome::PassThrough,
         };
         let body = body.unwrap_or_else(|err| {
@@ -803,6 +885,102 @@ mod tests {
         .err()
         .unwrap();
         assert_eq!(err, "cycle_confirm_want payload is missing letter");
+    }
+
+    #[test]
+    fn a_press_drops_one_item_or_closes_the_cycle_through_the_cycle_writer() {
+        use tugarc_core::cycle::{
+            NewEntry, add_entry, add_sketch, attach, create_cycle, find_cycle, view_cycle,
+        };
+        let s = scratch();
+        let by = tugarc_core::work_log::By::none();
+        let id = create_cycle(&s.paths, &s.repo, "Cycle", None).unwrap().id;
+        for want in ["first", "second"] {
+            let sketch = sketch::record_free_sketch(
+                &s.paths,
+                &s.repo,
+                &format!("# Sketch\n\nWant the {want}.\n\nSource: session s, turns 1–1\n"),
+                None,
+                &by,
+                sketch::Written::AtTheTime,
+            )
+            .unwrap()
+            .id;
+            add_sketch(&s.paths, &s.repo, &id, &sketch, None).unwrap();
+        }
+        for brief in ["briefs/one.md", "briefs/two.md", "briefs/three.md"] {
+            let entry = NewEntry {
+                brief: brief.to_owned(),
+                from: vec!["A".to_owned()],
+                ..NewEntry::default()
+            };
+            add_entry(&s.paths, &s.repo, &id, entry).unwrap();
+        }
+        s.log("one", "arc-start", "");
+        attach(&s.paths, &s.repo, &id, 1, "one").unwrap();
+        let press = |action: ControlAction, item: Option<serde_json::Value>| {
+            let mut payload = serde_json::json!({ "project_dir": s.project(), "cycle": id });
+            if let Some(item) = item {
+                payload["item"] = item;
+            }
+            let request = parse_drop_payload(action, payload.to_string().as_bytes()).unwrap();
+            drop_body(&s.paths, action, &request)
+        };
+        let view = || view_cycle(&s.paths, &find_cycle(&s.paths, &id)[0].1);
+
+        // A drop of a running entry is refused in the writer's own words.
+        let body = press(ControlAction::CycleDrop, Some(serde_json::json!(1)));
+        assert_eq!(body["action"], "cycle_drop_err");
+        assert_eq!(body["item"], "1");
+        assert!(
+            body["message"].as_str().unwrap().contains("still open"),
+            "{body}"
+        );
+
+        // A drop of an entry that has not started settles it.
+        let body = press(ControlAction::CycleDrop, Some(serde_json::json!("2")));
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "action": "cycle_drop_ok", "project_dir": s.project(),
+                "cycle": id, "item": "2", "dropped": [{ "entry": 2 }],
+            })
+        );
+        assert_eq!(view().entries[1].state.as_str(), "dropped");
+
+        // A close is refused while the arc runs, and writes nothing.
+        let body = press(ControlAction::CycleClose, None);
+        assert_eq!(body["action"], "cycle_close_err");
+        assert!(
+            body["message"].as_str().unwrap().contains("arc one"),
+            "{body}"
+        );
+        assert_eq!(view().entries[2].state.as_str(), "ready");
+
+        // The arc landed, a close drops what is left and the cycle is closed.
+        s.log("one", "302d43b5d1", "joined");
+        let body = press(ControlAction::CycleClose, None);
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "action": "cycle_close_ok", "project_dir": s.project(), "cycle": id,
+                "dropped": [{ "entry": 3 }, { "sketch": "B" }], "closed": true,
+            })
+        );
+        assert!(view().closed);
+
+        // A drop names its item, and a close needs none.
+        let err = parse_drop_payload(
+            ControlAction::CycleDrop,
+            br#"{"project_dir":"/p","cycle":"3f9a1c2e"}"#,
+        )
+        .err()
+        .unwrap();
+        assert_eq!(err, "cycle_drop payload is missing item");
+        let err = parse_drop_payload(ControlAction::CycleClose, br#"{"project_dir":"/p"}"#)
+            .err()
+            .unwrap();
+        assert_eq!(err, "cycle_close payload is missing cycle");
     }
 
     #[test]

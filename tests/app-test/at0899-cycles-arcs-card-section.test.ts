@@ -1,7 +1,8 @@
 /**
  * at0899-cycles-arcs-card-section.test.ts — a cycle on the Cycles & Arcs
- * card: its surface mounts in the Active view, All shows the map and a row
- * per asset, the header and map hold the top of the card, a press on the map
+ * card: its surface mounts in the Active view, its header names its project,
+ * All shows the map and a row per asset, the header and map hold the top of
+ * the card, a press on the map
  * reveals that entry's row below them, folding leaves the strip, and the card
  * still has one vertical scroller.
  *
@@ -42,7 +43,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
@@ -182,6 +183,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a surface on the Cycles & Arcs 
         const mounted = await card.evalJS<{
           surfaces: number;
           name: string;
+          project: string;
           seals: number;
           entries: string[];
           states: string[];
@@ -195,6 +197,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a surface on the Cycles & Arcs 
              return {
                surfaces: all(${JSON.stringify(SURFACE)}).length,
                name: (document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-name"]`)})?.textContent ?? "").trim(),
+               project: (document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-project"]`)})?.textContent ?? "").trim(),
                seals: all(${JSON.stringify(SEALS)}).length,
                entries: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-asset") ?? ""),
                states: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-state") ?? ""),
@@ -208,6 +211,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a surface on the Cycles & Arcs 
         note(`mounted: ${JSON.stringify(mounted)}`);
         expect(mounted.surfaces, "one cycle, one surface").toBe(1);
         expect(mounted.name, "the header names the cycle").toBe(CYCLE_NAME);
+        expect(mounted.project, "the header names the cycle's project").toBe(basename(projectDir()));
         expect(mounted.seals, "the map seals the cycle's one sketch").toBe(1);
         expect(mounted.entries, "one row per entry, in entry order").toEqual(["e1", "e2", "e3"]);
         expect(mounted.states, "the first entry is ready and the others wait on it").toEqual([
@@ -346,16 +350,19 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a surface on the Cycles & Arcs 
           segments: string[];
           assets: number;
           surfaceFolded: string | null;
+          project: string;
         }>(
           `(() => ({
              maps: document.querySelectorAll(${JSON.stringify(MAP)}).length,
              segments: Array.from(document.querySelectorAll(${JSON.stringify(`${STRIP} > span`)})).map((el) => el.getAttribute("data-state") ?? ""),
              assets: document.querySelectorAll(${JSON.stringify(ASSETS)}).length,
              surfaceFolded: document.querySelector(${JSON.stringify(SURFACE)})?.getAttribute("data-folded") ?? null,
+             project: (document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-project"]`)})?.textContent ?? "").trim(),
            }))()`,
         );
         note(`folded: ${JSON.stringify(folded)}`);
         expect(folded.surfaceFolded, "the surface says it is folded").toBe("true");
+        expect(folded.project, "a folded cycle still names its project").toBe(basename(projectDir()));
         expect(folded.maps, "a folded cycle draws no map").toBe(0);
         expect(folded.segments, "the strip holds one segment per entry, in its state").toEqual([
           "ready",
