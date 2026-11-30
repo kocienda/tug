@@ -1735,6 +1735,30 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         .entries
         .iter()
         .find(|e| e.brief_id == brief.id && e.arc_name.is_none() && !is_carried(&log, e))
+        // A brief recorded again while its entry is queued and has not
+        // started is that entry: the queue named the work, it did not make
+        // it other work. An entry dropped, or whose arc was a generation
+        // since discarded, is history and is not waiting for this brief.
+        .or_else(|| {
+            record.entries.iter().find(|e| {
+                e.brief_id == brief.id
+                    && e.arc_name.is_some()
+                    && e.dropped.is_none()
+                    && !is_carried(&log, e)
+                    && !is_discarded(&log, e)
+            })
+        })
+        // And while its arc is open it is the entry that arc carries: a
+        // brief changed under running work is still that work. Only a brief
+        // recorded again after its arc joined is work to run again.
+        .or_else(|| {
+            record.entries.iter().find(|e| {
+                e.brief_id == brief.id
+                    && e.arc
+                        .as_ref()
+                        .is_some_and(|link| link_status(&log, link) == LinkStatus::Open)
+            })
+        })
         .map(|e| e.n);
     if let Some(n) = free {
         if linked || changed {
@@ -5177,6 +5201,67 @@ mod tests {
         let again = place_brief(&paths, &repo, req).unwrap();
         assert_eq!((again.n, again.outcome), (Some(1), Outcome::Already));
         assert_eq!(cycles(&paths, &repo).remove(0).entries.len(), 1);
+    }
+
+    #[test]
+    fn a_brief_recorded_again_while_its_entry_is_queued_adds_no_entry() {
+        let (_t, repo, paths) = scratch();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        let id = sketched(&paths, &repo, "C");
+        let sketch = cycles(&paths, &repo).remove(0).sketches[0].id.clone();
+        let by = By::none();
+        let req = PlaceBrief {
+            brief: "briefs/next.md",
+            sketch: Some(&sketch),
+            from_brief: None,
+            propose: None,
+            cycle: None,
+            name: None,
+            waits: Vec::new(),
+            note: None,
+            by: &by,
+        };
+        let first = place_brief(&paths, &repo, req.clone()).unwrap();
+        assert_eq!(first.n, Some(1));
+        queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "next",
+                brief: "briefs/next.md",
+                cycle: Some(&id),
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: Vec::new(),
+                by: &by,
+            },
+        )
+        .unwrap();
+
+        // The brief is settled and recorded again before its arc opens.
+        let again = place_brief(&paths, &repo, req.clone()).unwrap();
+        assert_eq!((again.n, again.outcome), (Some(1), Outcome::Already));
+        assert_eq!(cycles(&paths, &repo).remove(0).entries.len(), 1);
+
+        // The arc opens on the one entry there is.
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-02T00:00:00Z  next  arc-start  briefs/next.md",
+        );
+        let filled = place_arc(&paths, &repo, place("next", "briefs/next.md", &by)).unwrap();
+        assert_eq!((filled.n, filled.outcome), (Some(1), Outcome::Filled));
+
+        // Recorded once more with its arc open, it is still that entry.
+        let open = place_brief(&paths, &repo, req.clone()).unwrap();
+        assert_eq!((open.n, open.outcome), (Some(1), Outcome::Already));
+
+        // Recorded after the arc joined, it is a brief to run again.
+        log_append(&paths, &repo, "2026-11-02T01:00:00Z  next  abc1234  joined");
+        let rerun = place_brief(&paths, &repo, req).unwrap();
+        assert_eq!((rerun.n, rerun.outcome), (Some(2), Outcome::Added));
     }
 
     #[test]
