@@ -63,9 +63,13 @@ The bug that made that orphan is fixed and landed. This brief is the rest: what 
 
 ---
 
+**[B09] The two-press confirm is the whole safeguard, and nothing undrops.** The user's call, 2026-11-29: "two-press confirm is enough". A Close made by mistake leaves a cycle on no surface with entries nothing can undrop ([F07]), and that is accepted: what Close drops is by definition work that never started, its brief and sketch are untouched on disk, and recording the brief again or queueing its arc puts the work back on the cycle and reopens it. No undrop verb is built, and no surface lists closed cycles. Drop on a single row is one press, since it settles one item the row has just shown whole.
+
+---
+
 ## Open Questions {#open-questions}
 
-- **Is the two-press confirm enough, or does a drop need a way back?** A Close made by mistake leaves a cycle on no surface with entries nothing can undrop ([F07]). The recommendation is to ship the confirm alone: what Close drops is by definition work that never started, its brief and sketch are untouched on disk, and recording the brief again or queueing its arc puts the work back on the cycle and reopens it. The alternative is an undrop verb and somewhere to press it, which reopens the rejected "surface that lists closed cycles". This is the user's call, and it changes what is built only if the answer is the alternative.
+None. The one question this brief first carried, whether a drop needs a way back, was settled by the user on 2026-11-29 and is [B09].
 
 ---
 
