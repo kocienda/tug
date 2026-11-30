@@ -582,6 +582,32 @@ export function applyRegionScrolls(
 }
 
 /**
+ * The saved regions a reader's gesture takes over. A raw-pixel restore is
+ * retried until the saved position holds, and a region that landed on its
+ * last retry stays armed until the next mutation: on a quiet card that
+ * mutation is the reader's own scroll, and the retry would write the saved
+ * pixel back over it, on every frame of the gesture. So a wheel or a press
+ * inside a region ends that region's restore, and a key, which can scroll
+ * any region of the card from wherever focus is, ends them all.
+ */
+export function regionsSupersededByGesture(
+  root: HTMLElement,
+  keys: readonly string[],
+  event: Event,
+): Map<string, HTMLElement> {
+  const superseded = new Map<string, HTMLElement>();
+  const target = event.target instanceof Node ? event.target : null;
+  for (const key of keys) {
+    const el = root.querySelector<HTMLElement>(`[data-tug-scroll-key="${CSS.escape(key)}"]`);
+    if (el === null) continue;
+    if (event.type === "keydown" || (target !== null && el.contains(target))) {
+      superseded.set(key, el);
+    }
+  }
+  return superseded;
+}
+
+/**
  * A region snapshot less the regions a list view owns. A list view re-lands
  * itself when its box comes back (`list-view-reveal.ts`), so the parked
  * restore leaves it out; everything else in the snapshot rides as captured.
@@ -1466,7 +1492,22 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
       attributes: true,
       attributeFilter: ["style"],
     });
+    // The reader's own gesture supersedes the restore: see
+    // `regionsSupersededByGesture`. Captured at the card root, so a region
+    // that stops propagation still reports it.
+    const supersede = (event: Event): void => {
+      if (!regionSnapshot) return;
+      const taken = regionsSupersededByGesture(cardRoot, Object.keys(regionSnapshot), event);
+      for (const [key, el] of taken) settledElByKey.set(key, el);
+    };
+    const gestureTypes = ["wheel", "pointerdown", "keydown"] as const;
+    for (const type of gestureTypes) {
+      cardRoot.addEventListener(type, supersede, { capture: true, passive: true });
+    }
     return () => {
+      for (const type of gestureTypes) {
+        cardRoot.removeEventListener(type, supersede, { capture: true });
+      }
       observer.disconnect();
       if (retryFrame !== null) {
         cancelAnimationFrame(retryFrame);
