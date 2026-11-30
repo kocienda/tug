@@ -215,6 +215,78 @@
   padding-right: 0;
 }
 
+/* Fill: a list set into a surface that gives it a width and a height limit,
+   such as a reading's shade. It takes the whole width it is given, with no
+   per-kind width caps; it is not cut at a row count; and the popover's
+   height guard does not apply. It grows to the parent's limit, and past it
+   the frame is the parent's shrinking child and the list scroller the
+   frame's, so the title, a log's summary and the footer stay in place while
+   the rows scroll.
+
+   The floor. A scroller has no minimum of its own, so with nothing more the
+   squeeze would take every row before the parent scrolled at all. The floor
+   sits on the frame instead, where a minimum can be bounded by the content:
+   the frame's preferred height is the floor, its basis is its content, and
+   its automatic minimum is the lesser of the two. So a long list is squeezed
+   to about `--tugx-popup-list-fill-floor-rows` rows and the parent scrolls
+   past that, while a short list keeps its own height and gains no blank
+   space. `--tugx-popup-list-fill-chrome` allows for the frame's padding,
+   footer and any summary around the rows. The parent is a flex column;
+   outside one the preferred height would be the frame's height. */
+.tug-popup-list[data-layout="fill"] {
+  --tugx-popup-list-fill-floor-rows: 4;
+  --tugx-popup-list-fill-chrome: 4.5rem;
+
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  flex: 0 1 content;
+  height: calc(
+    var(--tugx-popup-list-fill-floor-rows) * var(--tugx-popup-list-row-h)
+      + var(--tugx-popup-list-fill-chrome)
+  );
+  min-height: auto;
+}
+
+/* A log carries a summary under its rows as well as a footer. */
+.tug-popup-list[data-layout="fill"][data-kind="log"] {
+  --tugx-popup-list-fill-chrome: 8rem;
+}
+
+.tug-popup-list[data-layout="fill"] > .tug-popup-list-scroller {
+  flex: 0 1 auto;
+  max-height: none;
+  min-height: 0;
+}
+
+/* A log's rows scroll inside its grid, above the summary: the grid is the
+   frame's shrinking child and the row list its one elastic track. The grid
+   holds its own floor: about the floor's rows of the list (fewer when the
+   log is shorter, so a short log gains no blank space) and its whole summary
+   below them, from the counts the grid carries. A log row is one line and
+   its 2 px of padding above and below (`.tug-popup-list-row`), so a row is
+   counted as `1lh + 4px` rather than by the popup's row rhythm, which is
+   taller and would leave blank space under a short log. The frame's floor
+   cannot promise this for a log, whose summary and strip vary in height;
+   past this one the frame overflows and its parent scrolls. */
+.tug-popup-list[data-layout="fill"] > .tug-popup-list-grid {
+  flex: 0 1 auto;
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  min-height: calc(
+    (
+        min(var(--tugx-popup-list-fill-floor-rows), var(--tugx-popup-list-row-count, 0))
+          + var(--tugx-popup-list-summary-count, 0)
+      )
+      * (1lh + 4px)
+      + min(1, var(--tugx-popup-list-summary-count, 0)) * 13px
+  );
+}
+
+.tug-popup-list[data-layout="fill"] .tug-popup-list-grid-scroller {
+  max-height: none;
+}
+
 /* ============================================================================
    Log grid — subgrid-shared four columns (label / preview / annotation
    / value) across the scrolling rows AND the summary block, so the

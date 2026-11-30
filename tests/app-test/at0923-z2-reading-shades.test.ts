@@ -20,6 +20,19 @@
  *   3. **A second press lowers the shade** and leaves no cell pressed.
  *   4. **A press on a folded card opens the fold first**, then raises.
  *
+ * And the reading fills the shade it stands in, rather than keeping the size
+ * it had as a popup:
+ *
+ *   5. **On a wide card each reading is as wide as the shade's body**, and
+ *      CONTEXT's gauge has grown past its popup size.
+ *   6. **A STATE log longer than ten rows shows more than ten** when the
+ *      transcript has room, with its Copy button in view.
+ *   7. **On the narrowest card no reading runs off the side**, and CONTEXT
+ *      puts its gauge above its legend in a shade narrower than 30rem. That
+ *      one launches its own card, asked for narrower than the deck allows;
+ *      the deck holds a card at about 675 px, wider than CONTEXT's stacking
+ *      point, so the stacked form is read in a shade body narrowed in place.
+ *
  * The vehicle is `driveSession`, which commits deterministic turns straight
  * into the store, so no live claude is involved.
  *
@@ -27,6 +40,11 @@
  * @covers tugdeck/src/components/tugways/cards/shade-displace.ts
  * @covers tugdeck/src/lib/arc-shade-controller.ts
  * @covers tugdeck/src/components/tugways/cards/session-telemetry-cell.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-arc-shade.css
+ * @covers tugdeck/src/components/tugways/tug-popup-list.tsx
+ * @covers tugdeck/src/components/tugways/tug-popup-list.css
+ * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-popovers.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-popovers.css
  */
 
 import { describe, expect, test } from "bun:test";
@@ -38,13 +56,20 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "at0923-session";
 const FEED_CODE_OUTPUT = 0x40;
-const TURNS = 3;
+/** Enough turns that STATE's log runs past the ten rows a popup showed. */
+const TURNS = 8;
+/** A card wide enough that a reading at its popup size would stand centred in air. */
+const WIDE_CARD = { width: 1100, height: 760 };
+/** A card asked for narrower than the deck lays one out, so it stands at the narrowest. */
+const NARROW_CARD = { width: 440, height: 620 };
 const PANE_ID = "p1";
 
 const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const READING_SHADE = `${CARD} [data-slot="session-reading-shade"]`;
 const ANY_SHADE = `${CARD} .session-arc-shade`;
+const SHADE_BODY = `${READING_SHADE} [data-slot="session-reading-shade-body"]`;
+const READING_FRAME = `${SHADE_BODY} > .tug-popup-list`;
 const TRANSCRIPT_PANE = `${CARD} .session-view-pane[data-view="transcript"]`;
 const CELLS = `${CARD} [data-slot="tug-status-cell"]`;
 const cell = (kind: string): string => `${CELLS}[data-priority="${kind}"]`;
@@ -112,6 +137,50 @@ async function buildTurn(app: App, i: number): Promise<void> {
   await frame({ type: "turn_complete", seq: 0, msg_id: msgId, result: "success" });
 }
 
+/**
+ * Give CONTEXT a breakdown to draw. The frame says it came from the
+ * supervisor's attach, so nothing is persisted from it.
+ */
+async function seedContextBreakdown(app: App): Promise<void> {
+  await app.driveSession("A", {
+    op: "ingestFrame",
+    feedId: FEED_CODE_OUTPUT,
+    decoded: {
+      tug_session_id: SID,
+      type: "context_breakdown",
+      from_supervisor_attach: true,
+      context_max: 200_000,
+      categories: [
+        { id: "system_prompt", label: "System prompt", tokens: 3_000 },
+        { id: "system_tools", label: "System tools", tokens: 12_000 },
+        { id: "memory_files", label: "Memory files", tokens: 2_000 },
+        { id: "skills", label: "Skills", tokens: 1_000 },
+      ],
+    },
+  });
+}
+
+interface FillReading {
+  /** The reading frame's layout. */
+  layout: string | null;
+  /** The frame's width and the shade body's content width, in px. */
+  frameW: number;
+  bodyW: number;
+  /** How far the body's content runs past its width, in px. */
+  overflowX: number;
+}
+
+const readFill = `(function () {
+  var body = document.querySelector(${JSON.stringify(SHADE_BODY)});
+  var frame = document.querySelector(${JSON.stringify(READING_FRAME)});
+  return {
+    layout: frame === null ? null : frame.getAttribute("data-layout"),
+    frameW: frame === null ? 0 : frame.getBoundingClientRect().width,
+    bodyW: body.clientWidth,
+    overflowX: body.scrollWidth - body.clientWidth,
+  };
+})()`;
+
 /** Press a cell the way its button is pressed. */
 async function press(app: App, kind: string): Promise<void> {
   expect(
@@ -138,13 +207,14 @@ describe.skipIf(!SHOULD_RUN)("at0923: the Z2 cells' pushup shades", () => {
       const app = await launchTugApp({ testName: "at0923-z2-reading-shades" });
       try {
         await app.enableDeckTrace(true);
-        await app.seedDeckState({ state: sessionCardShape(), focusCardId: "A" });
+        await app.seedDeckState({ state: sessionCardShape(WIDE_CARD), focusCardId: "A" });
         await app.waitForCondition<boolean>(
           `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
         );
         await app.bindSession("A", { tugSessionId: SID });
         await app.awaitEngineReady("A");
         for (let i = 1; i <= TURNS; i += 1) await buildTurn(app, i);
+        await seedContextBreakdown(app);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(READING_SHADE)}) !== null`,
           { timeoutMs: 15_000 },
@@ -158,6 +228,45 @@ describe.skipIf(!SHOULD_RUN)("at0923: the Z2 cells' pushup shades", () => {
           note(`at0923 after ${kind}`, JSON.stringify(now));
           expect(now.reading, `the ${kind} cell raises its own reading`).toBe(kind);
           expect(now.raised, "and it is the only shade up").toBe(1);
+          // The reading fills the shade's width rather than standing centred
+          // at its popup size.
+          const fill = await app.body("A").evalJS<FillReading>(readFill);
+          note(`at0923 ${kind} fill`, JSON.stringify(fill));
+          expect(fill.layout, `the ${kind} reading is laid out to fill its shade`).toBe("fill");
+          expect(Math.abs(fill.frameW - fill.bodyW), `the ${kind} reading is as wide as the shade body`).toBeLessThan(2);
+          expect(fill.overflowX, `the ${kind} reading runs nothing off the side`).toBeLessThan(1);
+          if (kind === "context") {
+            const gaugeW = await app.body("A").evalJS<number>(
+              `document.querySelector(${JSON.stringify(`${SHADE_BODY} .session-context-popover-gauge`)}).getBoundingClientRect().width`,
+            );
+            note("at0923 context gauge width", String(gaugeW));
+            expect(gaugeW, "CONTEXT's gauge grows past its popup size on a wide card").toBeGreaterThan(200);
+          }
+          if (kind === "state") {
+            // Rows land as the turns' transitions publish; wait for the log.
+            await app.body("A").waitForCondition<boolean>(
+              `document.querySelectorAll(${JSON.stringify(`${SHADE_BODY} .session-state-log-time`)}).length > 10`,
+              { timeoutMs: 6_000 },
+            );
+            const log = await app.body("A").evalJS<{ rows: number; shown: number; copyInView: boolean }>(
+              `(function () {
+                var scroller = document.querySelector(${JSON.stringify(`${SHADE_BODY} [data-slot="session-state-log-scroller"]`)});
+                var body = document.querySelector(${JSON.stringify(SHADE_BODY)}).getBoundingClientRect();
+                var box = scroller.getBoundingClientRect();
+                var cells = Array.from(scroller.querySelectorAll(".session-state-log-time"));
+                var shown = cells.filter(function (c) {
+                  var r = c.getBoundingClientRect();
+                  return r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+                }).length;
+                var copy = document.querySelector(${JSON.stringify(`${SHADE_BODY} [aria-label="Copy the state-change log"]`)}).getBoundingClientRect();
+                return { rows: cells.length, shown: shown, copyInView: copy.top >= body.top && copy.bottom <= body.bottom + 0.5 };
+              })()`,
+            );
+            note("at0923 state log", JSON.stringify(log));
+            expect(log.rows, "the premise: the STATE log is longer than ten rows").toBeGreaterThan(10);
+            expect(log.shown, "the STATE reading shows more than the ten rows a popup did").toBeGreaterThan(10);
+            expect(log.copyInView, "and its Copy button stays in view").toBe(true);
+          }
         }
         await press(app, "arc");
         const cycle = await settledOn(app, ["arc"]);
@@ -304,6 +413,58 @@ describe.skipIf(!SHOULD_RUN)("at0923: the Z2 cells' pushup shades", () => {
         note("at0923 after the folded press", JSON.stringify(unfolded));
         expect(unfolded.reading, "the folded card's cell press raises its reading").toBe("jobs");
         expect(unfolded.raised).toBe(1);
+      } finally {
+        await app.quitGracefully();
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  test(
+    "on the narrowest card no reading runs off the side, and a narrow shade stacks CONTEXT's gauge above its legend",
+    async () => {
+      const app = await launchTugApp({ testName: "at0923-z2-reading-shades-narrow" });
+      try {
+        await app.seedDeckState({ state: sessionCardShape(NARROW_CARD), focusCardId: "A" });
+        await app.waitForCondition<boolean>(
+          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+        );
+        await app.bindSession("A", { tugSessionId: SID });
+        await app.awaitEngineReady("A");
+        await buildTurn(app, 1);
+        await seedContextBreakdown(app);
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(READING_SHADE)}) !== null`,
+          { timeoutMs: 15_000 },
+        );
+        for (const kind of READINGS) {
+          await press(app, kind);
+          await settledOn(app, [kind]);
+          const fill = await app.body("A").evalJS<FillReading>(readFill);
+          note(`at0923 narrow ${kind} fill`, JSON.stringify(fill));
+          expect(fill.overflowX, `the ${kind} reading runs nothing off the side`).toBeLessThan(1);
+          if (kind === "context") {
+            // No card is laid out narrower than CONTEXT's stacking point, so
+            // the shade body is narrowed in place: the container query reads
+            // the body's width, whatever sets it.
+            const stack = await app.body("A").evalJS<{ gaugeBottom: number; legendTop: number }>(
+              `(function () {
+                document.querySelector(${JSON.stringify(SHADE_BODY)}).style.maxWidth = "420px";
+                var g = document.querySelector(${JSON.stringify(`${SHADE_BODY} .session-context-popover-gauge`)}).getBoundingClientRect();
+                var l = document.querySelector(${JSON.stringify(`${SHADE_BODY} .session-context-popover-grid`)}).getBoundingClientRect();
+                return { gaugeBottom: g.bottom, legendTop: l.top };
+              })()`,
+            );
+            note("at0923 narrow context", JSON.stringify(stack));
+            expect(stack.gaugeBottom, "CONTEXT's gauge stands above its legend").toBeLessThanOrEqual(stack.legendTop + 0.5);
+            const narrowed = await app.body("A").evalJS<FillReading>(readFill);
+            expect(narrowed.bodyW, "the premise: the shade body is narrower than 30rem").toBeLessThan(480);
+            expect(narrowed.overflowX, "the stacked CONTEXT runs nothing off the side").toBeLessThan(1);
+            await app.body("A").evalJS<null>(
+              `(document.querySelector(${JSON.stringify(SHADE_BODY)}).style.maxWidth = "", null)`,
+            );
+          }
+        }
       } finally {
         await app.quitGracefully();
       }

@@ -121,19 +121,20 @@ body {
   --tugx-reading-shade-rise: 1;
 }
 
-/* A reading stands at the width its list keeps for itself, centred in the
-   shade, and never wider than the card. It keeps its own height too: its
-   list already caps its rows, and a reading taller than the shade's cap is
-   scrolled by the body. Shrinking it instead would take the whole squeeze
-   out of the list's scroller, which gives up every row before the body
-   scrolls at all. */
+/* A reading fills its shade. The body stretches it to the shade's whole
+   width, so its leading edge stands under the header's title, and the
+   reading grows until the shade meets its cap. Past the cap the reading is
+   the body's shrinking child and its list the one scroller, so a summary and
+   a footer stay in view while the rows scroll. The reading lays itself out
+   that way as the popup list's `fill` layout (`tug-popup-list.css`), which
+   also keeps the list a floor of a few rows: only a shade too short for
+   that scrolls the body. */
 .session-arc-shade[data-form="reading"] .session-arc-shade-body {
-  align-items: center;
-}
-
-.session-arc-shade[data-form="reading"] .session-arc-shade-body > * {
-  flex: none;
-  max-width: 100%;
+  align-items: stretch;
+  /* A reading that is a figure rather than a list (CONTEXT's gauge) sizes
+     itself by the shade's width through a container query on this body. */
+  container-type: inline-size;
+  container-name: reading-shade;
 }
 
 /* A cycle's rest is set when it rises (see `session-arc-shade.tsx`), and its

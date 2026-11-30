@@ -609,7 +609,7 @@ export function TimePopoverContent({
       </TugPopupListFooter>
     ) : undefined;
   return (
-    <TugPopupListFrame kind="log" footer={footer}>
+    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
       {hasAnyRows ? <TimeCompositionStrip composition={composition} /> : null}
       <TugPopupListGrid
         rows={rows}
@@ -1194,7 +1194,7 @@ function ArcTimeBody({
     </TugPopupListFooter>
   );
   return (
-    <TugPopupListFrame kind="log" footer={footer}>
+    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
       <ArcTimeStrip reading={reading} />
       <TugPopupListGrid rows={rows} summary={summary} empty={<EmptyTranscriptBody />} />
     </TugPopupListFrame>
@@ -1276,7 +1276,7 @@ export function ContextPopoverContent({
 }): React.ReactElement {
   if (breakdown === null) {
     return (
-      <TugPopupListFrame kind="wide">
+      <TugPopupListFrame kind="wide" layout="fill">
         <TugPopupListEmpty>
           Session-init breakdown not yet recorded.
         </TugPopupListEmpty>
@@ -1284,7 +1284,7 @@ export function ContextPopoverContent({
     );
   }
   return (
-    <TugPopupListFrame kind="wide">
+    <TugPopupListFrame kind="wide" layout="fill">
       <ContextBreakdownBody
         segments={breakdown.segments}
         contextMax={breakdown.contextMax}
@@ -1398,7 +1398,7 @@ export function StateChangeLogPopoverContent({
 }): React.ReactElement {
   if (rows.length === 0) {
     return (
-      <TugPopupListFrame kind="state">
+      <TugPopupListFrame kind="state" layout="fill">
         <TugPopupListEmpty data-slot="session-popover-empty-state-changes">
           No state changes recorded yet.
         </TugPopupListEmpty>
@@ -1411,6 +1411,7 @@ export function StateChangeLogPopoverContent({
   return (
     <TugPopupListFrame
       kind="state"
+      layout="fill"
       footer={
         <TugPopupListFooter>
           <PopupCopyButton
@@ -2083,7 +2084,7 @@ export function JobsPopoverContent({
   );
   if (!hasGoal && !hasJobs && !hasDark) {
     return (
-      <TugPopupListFrame kind="item">
+      <TugPopupListFrame kind="item" layout="fill">
         {liveRun}
         <TugPopupListEmpty form="word">None</TugPopupListEmpty>
       </TugPopupListFrame>
@@ -2161,6 +2162,7 @@ export function JobsPopoverContent({
   return (
     <TugPopupListFrame
       kind="item"
+      layout="fill"
       footer={
         <TugPopupListFooter summary={composeJobsCellSummary(counts, goal)}>
           <PopupCopyButton
