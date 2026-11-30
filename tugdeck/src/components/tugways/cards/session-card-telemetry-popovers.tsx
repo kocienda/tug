@@ -9,8 +9,9 @@
  * end-state badges, task/job row assembly, and the copy-text
  * composers behind each footer's COPY affordance.
  *
- * **Every frame here is headerless.** These popups open inside the
- * shared `SessionPlacard`, whose header already carries the cell's legend,
+ * **Every frame here is headerless.** These readings stand in a pushup
+ * shade (`session-reading-shade.tsx`, and the cycle shade for ARC), whose
+ * header already carries the cell's legend,
  * so a frame `title` would title the same surface twice. (The prop is
  * still right for a popup that opens on its own — the masthead's do.)
  *

@@ -139,7 +139,8 @@
 .session-view-pane[data-view="changes"],
 .session-view-pane[data-view="history"],
 .session-view-pane[data-view="share"],
-.session-view-pane[data-view="arc"] {
+.session-view-pane[data-view="arc"],
+.session-view-pane[data-view="reading"] {
   flex: none;
   position: absolute;
   inset: 0;

@@ -199,10 +199,11 @@ export async function engageAndTabToRoute(app: App): Promise<void> {
   await app.body("A").waitForCondition<boolean>(ROUTE_HAS_KEY_VIEW, { timeoutMs: 6000 });
 }
 
-// Whether a status-cell detail surface is currently open. The Z2 status
-// cells open the shared SessionPlacard (`data-slot="tug-placard"`); a plain
-// TugPopover (`data-slot="tug-popover"`) counts too.
-export const POPOVER_OPEN = `(document.querySelector('[data-slot="tug-popover"]') !== null || document.querySelector('[data-slot="tug-placard"]') !== null)`;
+// Whether a status-cell detail surface is currently open. A Z2 status cell
+// raises its reading in the card's readings shade
+// (`data-slot="session-reading-shade"`, raised); a plain TugPopover
+// (`data-slot="tug-popover"`) counts too.
+export const POPOVER_OPEN = `(document.querySelector('[data-slot="tug-popover"]') !== null || document.querySelector('[data-slot="session-reading-shade"][data-raised="true"]') !== null)`;
 
 // Capability payload whose default model supports reasoning effort, so the AI
 // chip's composite carries all three tokens rather than dropping the effort one.

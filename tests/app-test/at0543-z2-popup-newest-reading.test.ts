@@ -18,7 +18,7 @@
  *
  * The item lists (JOBS, ARC) take `useRevealRow` instead, which centres
  * the row under way and falls back to the last row; `at0473-arc-cockpit` pins
- * that mechanism over the ARC placard's sixteen-step ledger.
+ * that mechanism over the ARC shade's sixteen-step ledger.
  *
  * The vehicle is `driveSession`, which commits deterministic turns straight
  * into the store — no live claude, and no committed fixture is long enough to
@@ -26,12 +26,11 @@
  *
  * @covers tugdeck/src/components/tugways/tug-popup-list.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-popovers.tsx
- * @covers tugdeck/src/overlay/overlay-surface-drawer.ts
+ * @covers tugdeck/src/components/tugways/cards/session-reading-shade.tsx
  */
 
 import { describe, expect, test } from "bun:test";
 import { launchTugApp, note, type App } from "./_harness";
-import { overlayReady } from "./overlay-fixture";
 import { sessionCardShape, SESSION_CARD_SIZE_COMPACT } from "./_harness/shapes";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -46,8 +45,8 @@ const TURNS = 20;
 const CARD = '[data-card-id="A"]';
 const USER_ROWS = `${CARD} [data-testid="session-card-transcript-user-body"]`;
 const Z2_TIME = `${CARD} [data-priority="time"]`;
-const PLACARD = ".session-telemetry-status-placard";
-const LOG_SCROLLER = `${PLACARD} .tug-popup-list-grid-scroller`;
+const SHADE = `${CARD} [data-slot="session-reading-shade"][data-kind="time"]`;
+const LOG_SCROLLER = `${SHADE} .tug-popup-list-grid-scroller`;
 const LOG_ROW = '[data-slot="tug-popup-list-row"]';
 
 // The same 8 as `SCROLL_TOL_PX` in `_harness/tolerances.ts`, but not that
@@ -111,9 +110,9 @@ describe.skipIf(!SHOULD_RUN)(
             { timeoutMs: 15000 },
           );
 
-          // Open the TIME cell's placard by clicking the cell itself — the
-          // same gesture the reader makes, and the one that mounts the popup
-          // body fresh (the placard renders only while a surface is open).
+          // Raise the TIME cell's shade by clicking the cell itself — the
+          // same gesture the reader makes, and the one that mounts the
+          // reading fresh (the shade holds a body only while it is raised).
           expect(
             await app.body("A").evalJS<boolean>(
               `(function(){
@@ -124,12 +123,9 @@ describe.skipIf(!SHOULD_RUN)(
               })()`,
             ),
           ).toBe(true);
-          // The placard the reader sees is the overlay's: a body has no room
-          // above its status row, so it renders the placard hidden
-          // (`tug-placard-drawn-elsewhere`) and the overlay draws its content
-          // above every card (`overlay/overlay-surface-drawer.ts`). The log
-          // read is that drawn copy's.
-          const ui = await overlayReady(app);
+          // The shade stands in the card's own page, over the transcript, so
+          // the log read is the body's.
+          const ui = app.body("A");
           await ui.waitForCondition<boolean>(
             `(function(){
               var el = document.querySelector(${JSON.stringify(LOG_SCROLLER)});
@@ -152,6 +148,7 @@ describe.skipIf(!SHOULD_RUN)(
               var el = document.querySelector(${JSON.stringify(LOG_SCROLLER)});
               var rows = Array.from(el.querySelectorAll(${JSON.stringify(LOG_ROW)}));
               var box = el.getBoundingClientRect();
+              var shadeBody = el.closest('[data-slot="session-reading-shade-body"]').getBoundingClientRect();
               var last = rows[rows.length - 1];
               var lastBox = last.getBoundingClientRect();
               return {
@@ -164,7 +161,8 @@ describe.skipIf(!SHOULD_RUN)(
                 }),
                 lastRow: (last.textContent || "").trim(),
                 lastVisible:
-                  lastBox.bottom <= box.bottom + 1 && lastBox.top >= box.top - 1,
+                  lastBox.bottom <= box.bottom + 1 && lastBox.top >= box.top - 1 &&
+                  lastBox.bottom <= shadeBody.bottom + 1 && lastBox.top >= shadeBody.top - 1,
               };
             })()`,
           );
@@ -186,7 +184,7 @@ describe.skipIf(!SHOULD_RUN)(
           // And it is the log's tail that is showing, not merely some row of
           // it: the topmost row still in view is not the session's first turn.
           expect(opened.firstVisibleIndex).toBeGreaterThan(0);
-          note("at0543 TIME placard", (await app.screenshot()).path);
+          note("at0543 TIME shade", (await app.screenshot()).path);
         } finally {
           await app.quitGracefully();
         }

@@ -85,16 +85,28 @@ body {
   initial-value: 0;
 }
 
+/* A reading's shade (`session-reading-shade.tsx`) pushes the same pane by a
+   term of its own, so each shade's height is written by that shade alone.
+   One shade is up at a time, so one term is zero whenever another is not. */
+@property --tugx-reading-shade-rise {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 .session-view-pane[data-view="transcript"] {
   --tugx-arc-shade-rise: 0;
   --tugx-share-shade-rise: 0;
+  --tugx-reading-shade-rise: 0;
   margin-block-end: calc(
     var(--tugx-arc-shade-push, 0px) * var(--tugx-arc-shade-rise)
     + var(--tugx-share-shade-push, 0px) * var(--tugx-share-shade-rise)
+    + var(--tugx-reading-shade-push, 0px) * var(--tugx-reading-shade-rise)
   );
   transition:
-    --tugx-arc-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out,
-    --tugx-share-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out;
+    --tugx-arc-shade-rise var(--tugx-arc-shade-rise-ms, calc(240ms * var(--tug-timing, 1))) ease-out,
+    --tugx-share-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out,
+    --tugx-reading-shade-rise var(--tugx-reading-shade-rise-ms, calc(240ms * var(--tug-timing, 1))) ease-out;
 }
 
 .session-view-pane[data-view="transcript"][data-arc-shade-pushed] {
@@ -103,6 +115,25 @@ body {
 
 .session-view-pane[data-view="transcript"][data-share-shade-pushed] {
   --tugx-share-shade-rise: 1;
+}
+
+.session-view-pane[data-view="transcript"][data-reading-shade-pushed] {
+  --tugx-reading-shade-rise: 1;
+}
+
+/* A reading stands at the width its list keeps for itself, centred in the
+   shade, and never wider than the card. It keeps its own height too: its
+   list already caps its rows, and a reading taller than the shade's cap is
+   scrolled by the body. Shrinking it instead would take the whole squeeze
+   out of the list's scroller, which gives up every row before the body
+   scrolls at all. */
+.session-arc-shade[data-form="reading"] .session-arc-shade-body {
+  align-items: center;
+}
+
+.session-arc-shade[data-form="reading"] .session-arc-shade-body > * {
+  flex: none;
+  max-width: 100%;
 }
 
 /* A cycle's rest is set when it rises (see `session-arc-shade.tsx`), and its
@@ -130,6 +161,15 @@ body {
   transition:
     transform calc(240ms * var(--tug-timing, 1)) ease-out,
     height var(--tugx-cycle-adjust-move, 350ms) var(--tug-motion-easing-standard);
+}
+
+/* Displaced: another shade is taking this one's place, so it is gone at once
+   and does not fall (`shade-displace.ts`). The attribute stands only while
+   the lowered values are resolved, and each rise term's `-ms` property above
+   is zeroed for the same moment, so the transcript has the whole slot again
+   in that frame and is then pushed by the incoming shade's whole rise. */
+.session-arc-shade[data-displaced] {
+  transition: none;
 }
 
 /* The grip on a cycle's top edge, which sets the shade's height. It lies over

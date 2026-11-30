@@ -616,14 +616,17 @@
   bottom: 50%;
 }
 
-/* Pressed: the surface this cell toggles is up, so the cell's own endcap, the
-   two ticks and the two rules beside the label, takes the accent at full
-   strength. A state of the cell, set by `data-pressed`, never by a selector
-   reaching in from the surface it toggled ([L06]). */
+/* Pressed: the shade this cell raises is up, so the cell's own endcap, the
+   two ticks and the two rules beside the label, takes the bright text colour
+   at full strength: near-white on a dark theme, near-black on a light one.
+   It is the text colour and not the accent, which is kept for what the
+   accent means. A state of the cell, set by `data-pressed`, never by a
+   selector reaching in from the surface it toggled ([L06]); nothing here is
+   transitioned, so on a change of shade the mark moves at once. */
 /* @tug-renders-on var(--tug7-surface-card-primary-normal-status-rest) */
 .session-telemetry-status-cell[data-pressed="true"] .session-telemetry-endcap-tick,
 .session-telemetry-status-cell[data-pressed="true"] .session-telemetry-endcap-rule-fill {
-  background-color: var(--tug7-element-global-fill-normal-accent-rest);
+  background-color: var(--tug7-element-global-text-normal-default-rest);
   opacity: 1;
 }
 

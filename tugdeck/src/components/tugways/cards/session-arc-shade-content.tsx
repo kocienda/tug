@@ -112,7 +112,7 @@ export function SessionArcShadeContent({
   // which of the two bodies that makes.
   const cycle = useShadeCycle(snap.tugSessionId, fact);
   const form = cycleShadeForm(cycle);
-  const lower = useCallback(() => controller.lower(), [controller]);
+  const lower = useCallback(() => controller.lower("cycle"), [controller]);
   // This session's own arc, as its entry in the cycle body holds it: the
   // arc's steps and verbs, so nothing about stopping or landing an arc is
   // lost by drawing it as an entry.

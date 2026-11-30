@@ -375,7 +375,7 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         note("at0859 cell, shade up", JSON.stringify(cellUp));
         expect(cellUp.pressed).toBe("true");
         expect(cellUp.ariaPressed).toBe("true");
-        expect(cellUp.tick, "the tick takes the accent").not.toBe(cellDown.tick);
+        expect(cellUp.tick, "the tick takes the bright text").not.toBe(cellDown.tick);
         expect(cellUp.rule, "and the rule with it").toBe(cellUp.tick);
         expect(cellUp.plainTick, "a neighbour's endcap is untouched").toBe(cellDown.plainTick);
         await app.body("A").nativeClickAtElement(ARC_CELL);

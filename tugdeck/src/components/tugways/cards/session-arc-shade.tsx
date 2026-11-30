@@ -91,6 +91,7 @@ import {
 } from "@/components/tugways/shade-height";
 
 import { clampCycleShadeFrac, cycleShadeForm, cycleShadeHeightKey } from "./session-cycle-shade-model";
+import { snapShadeDown } from "./shade-displace";
 import { useShadeCycle } from "./use-session-cycle";
 
 /** Focus order of the header's lowering control, first in the shade's walk. */
@@ -99,6 +100,8 @@ const LOWER_FOCUS_ORDER = 0;
 const DONE_FOCUS_ORDER = 1;
 /** The shade's height, written on the transcript pane it pushes. */
 const ARC_SHADE_PUSH_PROPERTY = "--tugx-arc-shade-push";
+/** What times this shade's share of the pane's push; zeroed while it is displaced. */
+const ARC_SHADE_RISE_PROPERTY = "--tugx-arc-shade-rise";
 
 /**
  * The focus seat of the shade's lowering control. A body that draws its own
@@ -161,8 +164,10 @@ export function SessionArcShade({
   onReturnKeyboard,
   children,
 }: SessionArcShadeProps): React.ReactElement {
-  const raised = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
-  const lower = useCallback(() => controller.lower(), [controller]);
+  // The card's one store says which pushup shade is up; this one is the
+  // cycle's, and lowers only itself.
+  const raised = useSyncExternalStore(controller.subscribe, controller.getSnapshot) === "cycle";
+  const lower = useCallback(() => controller.lower("cycle"), [controller]);
   const arc = useArcForSession(tugSessionId);
   // Which body the shade holds: the cycle body for any cycle, the stand-in
   // for a bound arc no cycle holds included, and the hint otherwise.
@@ -222,7 +227,7 @@ export function SessionArcShade({
     // keyboard now, and there is nothing to hand back.
     return () => {
       queueMicrotask(() => {
-        if (controller.getSnapshot()) return;
+        if (controller.anyRaised()) return;
         const active = document.activeElement;
         const inAField =
           active instanceof HTMLElement &&
@@ -369,12 +374,13 @@ export function SessionArcShade({
 
   // A shade that lowers drops its adjustment where nobody sees it: a beat
   // still pending is dropped at once, so it never grants a height during the
-  // fall, and the rest goes back once the fall's transform has ended.
+  // fall, and the rest goes back once the fall's transform has ended. A
+  // shade another took the place of has no fall to wait for.
   useLayoutEffect(() => {
     if (raised) return;
     adjust.cancel();
     const root = rootRef.current;
-    if (root === null || restRef.current === null || !transitions(root, "transform")) {
+    if (root === null || restRef.current === null || controller.anyRaised() || !transitions(root, "transform")) {
       adjust.reset();
       return;
     }
@@ -385,7 +391,7 @@ export function SessionArcShade({
     };
     root.addEventListener("transitionend", onEnd);
     return () => root.removeEventListener("transitionend", onEnd);
-  }, [raised, adjust]);
+  }, [raised, adjust, controller]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -418,6 +424,21 @@ export function SessionArcShade({
       delete pane.dataset.arcShadePushed;
     };
   }, [raised, several, setFrac, cycleId, transcriptPaneRef]);
+
+  // Displaced. A reading raised in this shade's place makes it disappear at
+  // once: the fall is skipped and the transcript has the whole slot again in
+  // the same frame, before the reading's rise pushes it. Lowered with
+  // nothing in its place, the shade falls as it always has. This runs after
+  // the push above has been taken off the pane, in the commit that lowered
+  // the shade ([L06], [L22]).
+  const wasRaisedRef = useRef(raised);
+  useLayoutEffect(() => {
+    const was = wasRaisedRef.current;
+    wasRaisedRef.current = raised;
+    const root = rootRef.current;
+    if (!was || raised || root === null || !controller.anyRaised()) return;
+    snapShadeDown(root, transcriptPaneRef.current, ARC_SHADE_RISE_PROPERTY);
+  }, [raised, controller, transcriptPaneRef]);
 
   // The grip on a cycle's top edge: dragged, it sets the shade's height, and
   // the card keeps the height it was let go at.

@@ -52,6 +52,7 @@ import {
 } from "./prompt-entry";
 import { ShadeViewController } from "@/lib/shade-view-controller";
 import { ArcShadeController } from "@/lib/arc-shade-controller";
+import { ElementSlot } from "@/lib/element-slot";
 import { PendingArcQuestionContext, usePendingArcQuestion } from "@/lib/arc-pending-question";
 import { useArcForSession } from "@/lib/arc-session-index";
 import type { ChangesRouteController } from "@/lib/changes-route-controller";
@@ -1837,14 +1838,22 @@ export function SessionCardBody({
     shadeViewControllerRef.current = new ShadeViewController();
   }
   const shadeViewController = shadeViewControllerRef.current;
-  // The arc shade's raised state: card chrome like the view choice above, in
-  // a store of its own because the arc shade leaves the Z2 row in view where
-  // a `ShadeView` shade covers it. The card keeps the two exclusive, below.
+  // Which pushup shade is raised, if any: card chrome like the view choice
+  // above, in a store of its own because a pushup shade leaves the Z2 row in
+  // view where a `ShadeView` shade covers it. One value, so one shade at a
+  // time. The card keeps it and share mode exclusive, below.
   const arcShadeControllerRef = useRef<ArcShadeController | null>(null);
   if (arcShadeControllerRef.current === null) {
     arcShadeControllerRef.current = new ArcShadeController();
   }
   const arcShadeController = arcShadeControllerRef.current;
+  // The pane the readings' shade stands in. The status row owns that shade,
+  // since the four readings are its, and portals it into this element.
+  const readingShadeHostRef = useRef<ElementSlot | null>(null);
+  if (readingShadeHostRef.current === null) {
+    readingShadeHostRef.current = new ElementSlot();
+  }
+  const readingShadeHost = readingShadeHostRef.current;
   // The transcript pane the arc shade stands over, which it makes inert
   // while it is raised ([L22]).
   const transcriptPaneRef = useRef<HTMLDivElement | null>(null);
@@ -3521,7 +3530,7 @@ export function SessionCardBody({
     seenArcLandRef.current = heldArcLand;
     if (heldArcLand?.terminal !== true || heldArcLand.beat !== "joined") return;
     statusRowRef.current?.closePlacard();
-    arcShadeController.lower();
+    arcShadeController.lower("cycle");
   }, [heldArcLand, arcShadeController]);
   // Entry spends. Declared ahead of the reveal so a commit that both opens the
   // room and moves the offer has spent it before the gate reads the memory;
@@ -3771,19 +3780,19 @@ export function SessionCardBody({
       }),
     [shadeViewController, shareTurnsStore],
   );
-  // The arc shade and share mode are exclusive in both directions: share mode
-  // selects transcript turns the shade would cover, so entering it lowers the
-  // shade and raising the shade leaves it. Observed on the stores themselves,
-  // so the two never stand together for a frame ([L22]). Changes, History and
-  // Find are not in this: a Changes or History shade stands over a raised arc
-  // shade, which is there again when that shade leaves, and Find opens beside
-  // it.
+  // A pushup shade and share mode are exclusive in both directions: share mode
+  // selects transcript turns the shade would cover, so entering it lowers
+  // whichever shade is up and raising any shade leaves it. Observed on the
+  // stores themselves, so the two never stand together for a frame ([L22]).
+  // Changes, History and Find are not in this: a Changes or History shade
+  // stands over a raised pushup shade, which is there again when that shade
+  // leaves, and Find opens beside it.
   useLayoutEffect(() => {
     const offShare = shareTurnsStore.subscribe(() => {
       if (shareTurnsStore.getSnapshot().active) arcShadeController.lower();
     });
     const offArc = arcShadeController.subscribe(() => {
-      if (arcShadeController.getSnapshot()) shareTurnsStore.leave();
+      if (arcShadeController.anyRaised()) shareTurnsStore.leave();
     });
     return () => {
       offShare();
@@ -5345,8 +5354,8 @@ export function SessionCardBody({
       // first, as every bidden surface does: folded, there is no transcript
       // for the shade to stand over.
       [TUG_ACTIONS.TOGGLE_ARC_SHADE]: (_event: ActionEvent) => {
-        if (!arcShadeController.getSnapshot()) unfoldCardForBiddenSurface(cardId);
-        arcShadeController.toggle();
+        if (!arcShadeController.isRaised("cycle")) unfoldCardForBiddenSurface(cardId);
+        arcShadeController.toggle("cycle");
       },
       // Swift Session-menu "Show/Hide History" and the ⌃⌘H deck twin.
       // History and commit mode are mutually exclusive ([P03]): exit the
@@ -5623,8 +5632,14 @@ export function SessionCardBody({
       sideQuestionStore={sideQuestionStore}
       // Staged-context queue: the `/btw` overlay's Add-to-context action.
       pendingContextStore={pendingContextStore}
-      // The ARC cell toggles the arc shade and wears its pressed state.
+      // Each cell toggles its pushup shade; the ARC cell wears its pressed
+      // state. The readings' shade is the row's, portaled into the card's
+      // pane for it, and pushes the transcript pane.
       arcShadeController={arcShadeController}
+      readingShadeHost={readingShadeHost}
+      transcriptPaneRef={transcriptPaneRef}
+      shadeCovered={shadeView !== "none"}
+      onReturnKeyboard={returnKeyboardToComposer}
     />
   );
 
@@ -5870,6 +5885,13 @@ export function SessionCardBody({
                     <SessionArcShadeContent codeSessionStore={codeSessionStore} controller={arcShadeController} />
                   </SessionArcShade>
                 </div>
+                {/*
+                  The readings' shade: the STATE, TIME, CONTEXT and JOBS
+                  cells' pushup shade, which the status row renders into this
+                  pane. It stands where the arc shade does, and one of the
+                  two is up at a time; History stands over either.
+                */}
+                <div className="session-view-pane" data-view="reading" ref={readingShadeHost.set} />
                 <div className="session-view-pane" data-view="history">
                   <TugSheet
                     ref={historySheetRef}
