@@ -170,6 +170,7 @@ import {
 import {
   isShellCandidate,
   modelCallForBand,
+  proseFirstProgram,
   resolveSubmitDestination,
   ShellVerdictCache,
   spliceContinuations,
@@ -3438,6 +3439,11 @@ export const PromptEntry = React.forwardRef<
             ? UNKNOWN_GRADE
             : await grammarStore.requestWithin(shellLine, GRADE_SUBMIT_WAIT_MS);
         modelCall = modelCallForBand(grade.band);
+        // A prose-first opener reaches the shell on a `run` band or not at
+        // all, so the model's answer could change nothing: don't ask for it.
+        if (modelCall !== "run" && proseFirstProgram(shellLine) !== null) {
+          modelCall = "skip";
+        }
         // Only the two asking bands cost a round trip. `run` and `skip` are
         // already decided — the table below says which way.
         if (modelCall === "ask" || modelCall === "ask-with-grammar") {

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  proseFirstProgram,
   resolveSubmitDestination,
   unendingProgram,
 } from "../shell-line-classifier";
@@ -95,5 +96,72 @@ describe("resolveSubmitDestination — a never-ending program outranks every oth
 
   it("still yields to a withdrawal", () => {
     expect(decide({ withdrawn: true })).toBe("withdrawn");
+  });
+});
+
+describe("proseFirstProgram", () => {
+  it("names the program that ran on a sentence", () => {
+    expect(proseFirstProgram("write release notes 0.9.15")).toBe("write");
+  });
+
+  it("names it however it is spelled or wrapped", () => {
+    for (const line of ["/usr/bin/write tito", "sudo write tito", "LANG=C write tito"]) {
+      expect(proseFirstProgram(line), line).toBe("write");
+    }
+  });
+
+  it("leaves the verbs people do run to the model", () => {
+    for (const line of [
+      "make clean",
+      "open index.html",
+      "find . -name x",
+      "sort names",
+      "head Justfile",
+      "git status",
+      "rewrite this loop",
+    ]) {
+      expect(proseFirstProgram(line), line).toBeNull();
+    }
+  });
+
+  // Pinned as a closed set, like the never-ending list: these are the commands
+  // the list costs a `/shell` prefix when the grader cannot confirm them, and a
+  // name added carelessly shows up here as the decision it would be.
+  it("claims exactly these shell-labeled corpus cases", () => {
+    expect(corpusLines("shell").filter((t) => proseFirstProgram(t) !== null)).toEqual([
+      "split notes.txt",
+      "join a.txt b.txt",
+      "last reboot",
+      "write kocienda",
+      "say hello",
+    ]);
+  });
+});
+
+describe("resolveSubmitDestination — a prose-first opener needs the grader, not the model", () => {
+  const decide = (
+    over: Partial<Parameters<typeof resolveSubmitDestination>[0]>,
+  ): ReturnType<typeof resolveSubmitDestination> =>
+    resolveSubmitDestination({
+      line: "write release notes 0.9.15",
+      modelCall: "ask",
+      verdict: "shell",
+      withdrawn: false,
+      ...over,
+    });
+
+  // The row the line arrived on: no grammar for `write`, a plain ask, a model
+  // that read three bare words as arguments, and no article for the veto.
+  it("keeps an explicit shell verdict out of the shell", () => {
+    expect(decide({})).toBe("claude");
+    expect(decide({ modelCall: "ask-with-grammar" })).toBe("claude");
+  });
+
+  it("still runs a line the grader confirmed token by token", () => {
+    expect(decide({ line: "split -l 100 big.csv", modelCall: "run", verdict: null })).toBe("shell");
+  });
+
+  it("leaves the same verdict standing for an opener off the list", () => {
+    expect(decide({ line: "rg TODO src" })).toBe("shell");
   });
 });
