@@ -680,6 +680,22 @@ export const pathChosenToPage = defineToPage({
   ],
 });
 
+/**
+ * The file paths a drag entering this page carries, read by the host off the
+ * drag's pasteboard — empty for a drag with no files. WebKit hides a Finder
+ * drag's locations from the page, so this is how a drop learns them.
+ */
+export const dragFilesToPage = defineToPage({
+  member: "onDragFiles",
+  to: "any",
+  codec: obj({ paths: arr(str) }),
+  samples: [
+    { paths: ["/Users/me/Desktop/notes.pdf"] },
+    { paths: [] },
+  ],
+  refused: [["/Users/me/Desktop/notes.pdf"], { paths: [7] }, {}],
+});
+
 export const exportDoneToPage = defineToPage({
   member: "onExportDone",
   to: "any",

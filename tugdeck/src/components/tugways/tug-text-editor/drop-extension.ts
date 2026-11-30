@@ -28,7 +28,9 @@
  *      gif / svg / webp / heic / heif / avif) become atoms (image
  *      chips routed through the downsample pipeline when a
  *      bytes-store is available);
- *      every other file inserts its basename as plain text. Mixed
+ *      every other file becomes a `file` atom naming its absolute path
+ *      when the drag reported one (the same atom Session ▸ Insert File…
+ *      makes), and its basename as plain text when it did not. Mixed
  *      drops interleave the two with single-space separators, all
  *      in one CM6 transaction.
  *
@@ -92,6 +94,11 @@ import {
 import type { AtomBytesStore } from "@/lib/atom-bytes-store";
 import { uploadDraftAttachment } from "@/lib/attachment-upload";
 import { hasJotDrag, readJotDrag } from "@/lib/jot-drag";
+import {
+  droppedFilePath,
+  droppedFiles,
+  installDroppedFilePathsBridge,
+} from "@/lib/dropped-file-paths";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -147,49 +154,12 @@ export function imageMimeForPath(path: string): string | null {
 }
 
 /**
- * Drags the editor claims: a file drag (images → atoms, everything else →
- * filename text) and a Jots card jot drag ([P05]), which lands its text at the
- * drop point. Both paint the same ring + drop caret. Keyboard-driven or
- * application-specific drags pass through untouched.
+ * Drags the editor claims: a file drag (images → image atoms, everything else
+ * → a `file` atom, or its filename when no path is known) and a Jots card jot
+ * drag ([P05]), which lands its text at the drop point. Both paint the same
+ * ring + drop caret. Keyboard-driven or application-specific drags pass
+ * through untouched.
  */
-/**
- * Filename → absolute path for the files in a drag, read from its
- * `text/uri-list` flavor.
- *
- * A `File` object carries no path — only a name — so this is the only place a
- * Finder drag's real location is legible. The OS writes one `file://` URL per
- * line, and the browser hands the matching `File` objects in the same order,
- * but keying by basename rather than by index keeps the two independent.
- *
- * Empty for a drag that carries no URLs (a synthesized drop in a test, a drag
- * out of another web page), in which case callers keep the bare filename.
- */
-function droppedFilePaths(
-  dataTransfer: DataTransfer | null,
-): ReadonlyMap<string, string> {
-  const out = new Map<string, string>();
-  if (dataTransfer === null) return out;
-  let list = "";
-  try {
-    list = dataTransfer.getData("text/uri-list");
-  } catch {
-    return out;
-  }
-  for (const line of list.split(/\r?\n/)) {
-    const url = line.trim();
-    if (url.length === 0 || url.startsWith("#")) continue;
-    if (!url.startsWith("file://")) continue;
-    let path: string;
-    try {
-      path = decodeURIComponent(new URL(url).pathname);
-    } catch {
-      continue;
-    }
-    const name = path.slice(path.lastIndexOf("/") + 1);
-    if (name.length > 0) out.set(name, path);
-  }
-  return out;
-}
 
 function acceptsDrag(dataTransfer: DataTransfer | null): boolean {
   if (dataTransfer === null) return false;
@@ -256,18 +226,34 @@ export type DropMixedItem =
   | { kind: "text"; text: string };
 
 /**
+ * What a non-image file becomes: a `file` atom naming its absolute path when
+ * the drop reported one — the atom Session ▸ Insert File… makes, labelled with
+ * the basename so the chip is legible and valued with the path so the
+ * submitted prompt is unambiguous — and its bare name as text when it did not
+ * (a pasted file, a synthesized drop), since a name alone addresses nothing.
+ */
+function nonImageItem(file: File): DropMixedItem {
+  const path = droppedFilePath(file);
+  if (path === undefined) return { kind: "text", text: file.name };
+  return {
+    kind: "atom",
+    segment: { kind: "atom", type: "file", label: file.name, value: path },
+  };
+}
+
+/**
  * Default no-bytes-store path: convert a `FileList` into a flat list
  * of mixed items, one per file in order. Image-extension files
  * become atom items (no `id`, no bytes — the downsample pipeline
  * only runs in the bytes-store-aware path); everything else becomes
- * a text item carrying the basename.
+ * what {@link nonImageItem} makes of it.
  *
  * Used by gallery cards / standalone harness where no
  * `AtomBytesStore` is wired. The bytes-store-aware path (the live
  * editor) routes through `processAttachmentFiles`, which preflights
  * (decodes) each image and builds the same item shape with real bytes.
  */
-function defaultFilesToMixedItems(files: FileList): DropMixedItem[] {
+function defaultFilesToMixedItems(files: readonly File[]): DropMixedItem[] {
   const out: DropMixedItem[] = [];
   for (let i = 0; i < files.length; i++) {
     const f = files[i]!;
@@ -277,7 +263,7 @@ function defaultFilesToMixedItems(files: FileList): DropMixedItem[] {
         segment: { kind: "atom", type: "image", label: f.name, value: f.name },
       });
     } else {
-      out.push({ kind: "text", text: f.name });
+      out.push(nonImageItem(f));
     }
   }
   return out;
@@ -871,6 +857,7 @@ function mintAtomId(): string {
  */
 type ResolvedDrop =
   | { kind: "atom"; result: DownsampleResult }
+  | { kind: "item"; item: DropMixedItem }
   | { kind: "text"; text: string; error?: string };
 
 /**
@@ -883,16 +870,9 @@ type ResolvedDrop =
  */
 async function resolveDroppedFile(
   file: File,
-  // The absolute path the drag reported for this file, when the OS supplied
-  // one. A `File` carries no path, so this comes from the drag's own
-  // `text/uri-list` flavor.
-  absolutePath?: string,
 ): Promise<ResolvedDrop> {
   if (!isImageFile(file)) {
-    // A path is actionable — the model can read the file — where a bare
-    // filename names nothing anyone can open ([P13]). The prompt holds
-    // references to non-image files as text, never as atoms ([P05]).
-    return { kind: "text", text: absolutePath ?? file.name };
+    return { kind: "item", item: nonImageItem(file) };
   }
   try {
     const outcome = await downsampleImage(file);
@@ -958,10 +938,10 @@ export async function processAttachmentFiles(
   insertPos: number,
   bytesStore: AtomBytesStore,
   onError: (message: string) => void,
-  /** Filename → absolute path, from the drag's `text/uri-list` ([P13]). */
-  paths?: ReadonlyMap<string, string>,
 ): Promise<void> {
   if (files.length === 0) return;
+  // Typing an image makes a new `File`; a non-image passes through as the
+  // same object, so the path a drop tagged it with is still read from it.
   files = files.map(withImageType);
 
   // Count existing image atoms up front so `image-N` numbering picks up
@@ -974,7 +954,7 @@ export async function processAttachmentFiles(
   // Preflight — resolve every file (decoding images) before touching the
   // document. Order is preserved.
   const resolved = await Promise.all(
-    files.map((file) => resolveDroppedFile(file, paths?.get(file.name))),
+    files.map((file) => resolveDroppedFile(file)),
   );
 
   // The editor may have unmounted while we were decoding.
@@ -1004,6 +984,7 @@ export async function processAttachmentFiles(
         segment: { kind: "atom", type: "image", label: name, value: name, id },
       };
     }
+    if (entry.kind === "item") return entry.item;
     return { kind: "text" as const, text: entry.text };
   });
 
@@ -1175,6 +1156,8 @@ export function tugDropExtension(
   onAttachmentError: (message: string) => void = () => undefined,
   onJotDrop: () => void = () => undefined,
 ): Extension {
+  // The host names a drag's files as it enters the page; listen before one can.
+  installDroppedFilePathsBridge();
   return [
     tugDropCaretField,
     tugDropCaretPlugin,
@@ -1250,8 +1233,8 @@ export function tugDropExtension(
         onJotDrop();
       };
       const onDrop = (event: DragEvent): void => {
-        const files = event.dataTransfer?.files;
-        if (!files || files.length === 0) {
+        const files = droppedFiles(event.dataTransfer);
+        if (files.length === 0) {
           // No files — clear the caret if a previous dragover
           // left one up, then bail without preventDefault so the
           // browser handles the (non-file) drop natively.
@@ -1274,7 +1257,8 @@ export function tugDropExtension(
         // the downsample path.
         const handler = getDropHandler();
         if (handler !== null) {
-          const atoms = handler(files);
+          // `files` is non-empty, so the drag's own `FileList` is there.
+          const atoms = handler(event.dataTransfer!.files);
           if (atoms.length === 0) {
             clearDropCaret(view);
             return;
@@ -1308,11 +1292,10 @@ export function tugDropExtension(
         // decode is awaited inside, the drop handler returns now.
         void processAttachmentFiles(
           view,
-          Array.from(files),
+          files,
           insertPos,
           bytesStore,
           onAttachmentError,
-          droppedFilePaths(event.dataTransfer),
         );
       };
 

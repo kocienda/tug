@@ -356,6 +356,21 @@ final class ClickThroughWebView: WKWebView {
     /// coordinates belongs to, or nil where the drag is this view's.
     var dragTarget: ((NSPoint) -> WKWebView?)?
 
+    /// Hands this view's page the file paths a drag entering it carries.
+    /// WebKit hides a Finder drag's locations from the page — `dataTransfer`
+    /// names the files but not where they are — so the host reads them off
+    /// the pasteboard and sends them ahead of the drop (`onDragFiles`).
+    var onDragFiles: (([String]) -> Void)?
+
+    /// The file paths on a drag's pasteboard, in its order.
+    static func draggedFilePaths(_ sender: NSDraggingInfo) -> [String] {
+        let urls = sender.draggingPasteboard.readObjects(
+            forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]
+        ) as? [URL] ?? []
+        return urls.map(\.path)
+    }
+
     /// Who holds the drag in progress: the view that was last sent
     /// `draggingEntered`, and is owed the exit or the drop.
     private enum DragHolder {
@@ -418,6 +433,7 @@ final class ClickThroughWebView: WKWebView {
                 return target.draggingEntered(sender)
             }
             dragHolder = .own
+            onDragFiles?(Self.draggedFilePaths(sender))
             return super.draggingEntered(sender)
         }
     }
@@ -890,6 +906,10 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         let clickThroughWebView = ClickThroughWebView(frame: .zero, configuration: config)
         clickThroughWebView.onActivationClick = { [weak self] location in
             self?.forwardActivationClick(at: location)
+        }
+        clickThroughWebView.onDragFiles = { [weak self, weak clickThroughWebView] paths in
+            guard let self, let clickThroughWebView else { return }
+            self.hostChannel.send(.dragFiles(DragFiles(paths: paths)), to: clickThroughWebView)
         }
         webView = clickThroughWebView
         webView.navigationDelegate = self
