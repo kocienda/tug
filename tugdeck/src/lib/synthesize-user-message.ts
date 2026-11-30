@@ -45,6 +45,8 @@
  * A trailing `tug:landings` block — tugcast's note to the model of what the
  * user committed, pushed, joined or discarded since its last turn — is
  * stripped on the same terms and contributes nothing at all.
+ * A `tug:arc` block — tugcast's note of which arc the card is bound to,
+ * which rides before any landings block — is stripped the same way.
  *
  * The `tug:arc-refs` and `tug:sketch-refs` blocks are stripped the same way,
  * and each puts its identity back: an arc atom takes its checkout and pinned
@@ -121,6 +123,7 @@ import {
 import { commitAtomLabel } from "./commit-format";
 import { isCommitSha } from "./annotator/detect-commit-sha";
 import { isLandingsBlock } from "./landings-block";
+import { isArcBindingBlock } from "./arc-binding-block";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -390,6 +393,7 @@ export function synthesizeUserMessageFromBlocks(
       continue;
     }
     if (block.type === "text" && isLandingsBlock(block.text)) continue;
+    if (block.type === "text" && isArcBindingBlock(block.text)) continue;
     bodyBlocks.push(block);
   }
 

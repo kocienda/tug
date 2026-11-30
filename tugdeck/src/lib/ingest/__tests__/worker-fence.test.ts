@@ -60,6 +60,7 @@ const ALLOW: readonly string[] = [
   "@/lib/annotator/detect-path-reference",
   "@/lib/annotator/written-paths",
   "@/lib/api-retry",
+  "@/lib/arc-binding-block",
   "@/lib/arc-note-command",
   "@/lib/arc-ref-block",
   "@/lib/atom-bytes-store",

@@ -208,6 +208,12 @@ While the join runs, its beats narrate in the register the shade and the
 composer already share. The durable record is the receipt row the landing leaves
 in the transcript.
 
+## Changes asked for outside a step
+
+**A change the user asks for on an arc's card is a round on that arc.** The user tests the work and types what is wrong into the card that ran it, during a step, between steps, or after the arc has finished; each ordinary message on a bound card carries a `tug:arc` block naming the arc and its worktree, so the address survives a compaction. Make the change on the worktree by absolute path, run the checkpoint the change calls for, commit it as a round with `tugtool arc commit <name>`, and say what changed in a sentence. Call no `arc step`: a fix round is not a ledger step, and moving a row for one is the hand-edit the verbs exist to prevent. A question typed on the card is answered as a question, and the block is never a reason to start work.
+
+**After the audit has marked, do nothing about the audit, the draft or the join.** The round moves the arc's head past the head the mark stood on, so the mark goes stale by itself and the join offer comes down; the wheel seats the re-audit on the bound card, which reads the new round cold, rewrites the draft and marks again, and the offer comes back. Running the audit's checks, rewriting the draft, or marking the arc from the session that made the change is the author judging its own work, which is what the cold read is there to prevent. Landing stays the user's act, and one join lands every round.
+
 ## What never gets asked
 
 A skill in this lane may raise a dialog at a real decision point — an unsettleable design question, a judgment call with no technically correct answer, a stale plan, a refused ledger edit, a disposition the user owns. That licence is narrow, and it comes with a boundary, because an arc that asks about everything is worse than one that asks about nothing: it trains the user to click through the dialog that mattered.

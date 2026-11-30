@@ -856,6 +856,51 @@ describe("synthesizeUserMessageFromBlocks — the `tug:landings` block", () => {
   });
 });
 
+describe("synthesizeUserMessageFromBlocks — the `tug:arc` block", () => {
+  const ARC_BLOCK: ContentBlock = {
+    type: "text",
+    text:
+      "<!-- tug:arc -->\n"
+      + "This card is bound to an arc (changes asked for here belong on its worktree):\n"
+      + "- arc lane — worktree /u/src/tug/.tug/worktrees/lane — ready to join",
+  };
+  const LANDINGS_BLOCK: ContentBlock = {
+    type: "text",
+    text:
+      "<!-- tug:landings -->\n"
+      + "Since your last turn (the user's acts; your view of the tree may be stale):\n"
+      + "- pushed main → origin/main · 1 commit(s) · a..b — the upstream now has these commits",
+  };
+
+  test("the block alone renders no text and mints no atom", () => {
+    const store = createAtomBytesStore();
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "make the ring pulse" }, ARC_BLOCK],
+      store,
+    );
+    expect(synth.text).toBe("make the ring pulse");
+    expect(synth.atoms).toEqual([]);
+  });
+
+  test("before a landings block, both are stripped", () => {
+    const store = createAtomBytesStore();
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "make the ring pulse" }, ARC_BLOCK, LANDINGS_BLOCK],
+      store,
+    );
+    expect(synth.text).toBe("make the ring pulse");
+    expect(synth.atoms).toEqual([]);
+  });
+
+  test("the bare marker typed by a user is still prose", () => {
+    const store = createAtomBytesStore();
+    for (const text of ["what does <!-- tug:arc --> mean?", "<!-- tug:arc -->\nwhat is this?"]) {
+      const synth = synthesizeUserMessageFromBlocks([{ type: "text", text }], store);
+      expect(synth.text).toBe(text);
+    }
+  });
+});
+
 describe("synthesizeUserMessageFromBlocks — the typed `@arc:` and `@sketch:` markers", () => {
   test("re-mint arc and sketch atoms, not file chips", () => {
     const store = createAtomBytesStore();

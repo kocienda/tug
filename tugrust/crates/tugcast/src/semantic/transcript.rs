@@ -18,7 +18,9 @@ use serde_json::Value;
 use tokio::sync::watch;
 use tokio::task::{JoinError, JoinHandle, spawn_blocking};
 use tracing::{info, warn};
-use tugcore::session_transcript::{keep_user_text, user_record_opens_turn, without_landings_block};
+use tugcore::session_transcript::{
+    keep_user_text, user_record_opens_turn, without_appended_blocks,
+};
 use tugsem_core::reduce_tool_result;
 
 use super::coverage::SemanticCoverage;
@@ -391,7 +393,7 @@ fn user_blocks(
         if !speaks || is_command_envelope(trimmed) || is_non_submission_user_string(false, raw) {
             return None;
         }
-        Some(keep_user_text(without_landings_block(raw)))
+        Some(keep_user_text(without_appended_blocks(raw)))
     };
     let mut out = Vec::new();
     match content {

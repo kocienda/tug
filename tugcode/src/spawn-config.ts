@@ -189,8 +189,9 @@ export interface ClaudeSpawnConfig {
  * output — how its prose is rendered, what a tool call's exit status tells the
  * reader, and the shape a question must have to arrive — then what a session
  * reference in a prompt means and how to read the session it names, what an
- * arc or sketch reference means and how to read the record it names, and what
- * a landings block reports, then the working rules that hold on every project,
+ * arc or sketch reference means and how to read the record it names, what
+ * a landings block reports and what the arc block on a bound card's message
+ * names, then the working rules that hold on every project,
  * then the charts the card draws: when to chart, the fence and its forms,
  * and the verbs that emit one; then the diagrams it draws, their fence, forms
  * and refusals; then the commands the card runs for the
@@ -206,6 +207,7 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
   "session-references.md",
   "arc-references.md",
   "landings.md",
+  "arc-binding.md",
   "working-rules.md",
   "graphics.md",
   "diagrams.md",

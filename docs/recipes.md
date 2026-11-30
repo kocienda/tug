@@ -67,6 +67,13 @@ Once the audit has marked the arc, its first verb becomes **Join**. Click it on 
 
 The model never joins, and nothing joins on its own. There is no chord for Join beyond Control-Command-C. **Join** is refused, and says why on its hover, when no open card holds the arc, when it has no message yet, or while a turn or an earlier join is running.
 
+### Ask for changes before you join
+<!-- source: tugrust/crates/tugcast/src/feeds/agent_supervisor/arc_block.rs (the tug:arc block); tugrust/crates/tugcast/src/feeds/agent_supervisor/mod.rs (dispatch_one); tugplug/doctrine/arc-work-doctrine.md (Changes asked for outside a step); tugrust/crates/tugcast/src/session_ledger.rs (seat_line_binding, mark_closed) -->
+
+Try the arc's work before you join it, and type what you want changed into the card that ran the arc. When the arc is ready the card opens its Changes shade on its own, so press Control-Command-C first to go back to the prompt. The model makes the change on the arc's worktree and commits it to the arc as a new round. If the arc was already ready to join, the join offer goes away while the arc checks itself again, and comes back when it has. Repeat as often as you like, then join once: one commit lands everything.
+
+You do not need a second arc for the changes. A new arc would start from main, without the first arc's work in it. Starting a fresh session on the card with `/clear` keeps the card on its arc. Closing the card lets the arc go, and `/arc-bind <name>` puts a card back on it.
+
 ### Work on an existing arc from this card
 <!-- source: tugdeck/src/components/tugways/cards/session-card.tsx (arc-bind surface); tugdeck/src/lib/arc-verbs.ts (Bind, Unbind) -->
 

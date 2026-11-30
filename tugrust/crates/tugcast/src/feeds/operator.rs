@@ -1518,10 +1518,10 @@ fn session_prompts(ctx: &OperatorContext, args: &Value) -> Result<Value, String>
         }
     }
     for turn in &pending {
-        // A told submission's journal text ends in its landings block;
-        // the prompt is the user's words alone.
+        // A submission's journal text may end in its arc and landings
+        // blocks; the prompt is the user's words alone.
         push(
-            tugcore::session_transcript::without_landings_block(&turn.user_text),
+            tugcore::session_transcript::without_appended_blocks(&turn.user_text),
             turn.created_at,
             "pending",
             true,
