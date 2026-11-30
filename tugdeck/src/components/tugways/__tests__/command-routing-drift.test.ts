@@ -588,6 +588,9 @@ const ADDED_SINCE_THE_MAP: ReadonlyArray<readonly [chord: string, commandId: str
   // ⇧⌘D — the mic's own chord with one more step on the end: finish, then
   // send once the settled reading has landed.
   ["⇧⌘D", TUG_ACTIONS.STOP_DICTATION_AND_SEND],
+  // ⇧⌥⌘/ — Un/Comment Block on the slash key beside ⌥⌘/ Lines. RENDERS as
+  // ⌥⌘? because the shifted key spends its ⇧ on the character.
+  ["⌥⌘?", TUG_ACTIONS.TOGGLE_BLOCK_COMMENT],
   ["⌃⌘R", TUG_ACTIONS.TOGGLE_ARCS],
   // ⌥⌘R — the Session card's arc shade, on the Arcs card's letter and the
   // one modifier pair no other R chord held.

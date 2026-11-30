@@ -1815,7 +1815,8 @@ export const COMMANDS: readonly CommandEntry[] = [
   //
   // ⌥⌘/ is the user's grant, recorded in chord-tiers.md: every editor puts
   // commenting on the slash key, ⌘/ is the command picker's, and the ⌥ slot
-  // was taken from Show DevTools. Un/Comment Block has no chord.
+  // was taken from Show DevTools. ⇧⌥⌘/ Un/Comment Block is the same grant's
+  // shifted seat, the pairing BBEdit and Xcode give the two.
   {
     id: TUG_ACTIONS.TOGGLE_LINE_COMMENT,
     title: "Un/Comment Lines",
@@ -1834,7 +1835,12 @@ export const COMMANDS: readonly CommandEntry[] = [
     title: "Un/Comment Block",
     routing: "first-responder",
     menuItemId: "text.toggleBlockComment",
-    bindings: [],
+    bindings: [
+      chord(
+        { key: "Slash", meta: true, shift: true, alt: true, label: "/" },
+        { preventDefault: true, menuEligible: true },
+      ),
+    ],
     mirrored: true,
   },
   // The line-break pair: no predicate and no chord. Only the CM6 editors
