@@ -12,7 +12,8 @@
  *   2. A press on Start leaves the arc command in the card's composer: the
  *      command chip for `arc`, then the name `/arc` derives from the brief's
  *      path, then the brief.
- *   3. Nothing was sent: the session has no turn in flight and none queued.
+ *   3. The press rings the pane of the card the command landed in ([P04]).
+ *   4. Nothing was sent: the session has no turn in flight and none queued.
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
@@ -26,6 +27,7 @@ import { resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
+import { waitForRing } from "./card-chrome-fixture";
 import { restoreSettled } from "./overlay-fixture";
 import {
   mkTempTugbank,
@@ -175,6 +177,9 @@ describe.skipIf(!SHOULD_RUN)("AT0913: Start leaves the arc command in the prompt
           seeded.text.includes(BRIEF) || seeded.atoms.slice(1).some((a) => a.endsWith(BRIEF)),
           "then the entry's brief",
         ).toBe(true);
+
+        // ── The card the command landed in is rung ────────────────────────
+        await waitForRing(app, "A");
 
         // ── Nothing was sent ──────────────────────────────────────────────
         const facts = await app.body("A").evalJS<{ activeTurnKey: string | null; queuedTurnKeys: string[] }>(
