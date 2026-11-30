@@ -3500,6 +3500,29 @@ export function SessionCardBody({
     landProgress: boundArcEntry === null ? null : offeredArcLand,
     joinPhase: joinSnapshot.landPhase,
   });
+  // **A landed join closes what Z2 has open.** The moment the join of this
+  // card's arc settles on `joined`, any Z2 placard (State, Time, Context,
+  // Jobs, `/btw`) and the Cycle:Arc shade come down: each was a reading of
+  // an arc that no longer exists, and one left up over the landing reads as
+  // a surface still about the work. The arc's name is held past the landing,
+  // because the feed recompute that drops the arc from the board can reach
+  // this card before the terminal frame does, and the land store keys on the
+  // name. The effect fires on the beat's identity, so a settled `joined` that
+  // stays in the store never closes a surface opened later.
+  const landedArcNameRef = useRef<string>("");
+  if (boundArcEntry !== null) landedArcNameRef.current = boundArcEntry.display_name;
+  const heldArcLand = useChangesetJoinLand(
+    changesController.workspaceKey,
+    landedArcNameRef.current,
+  );
+  const seenArcLandRef = useRef(heldArcLand);
+  useEffect(() => {
+    if (seenArcLandRef.current === heldArcLand) return;
+    seenArcLandRef.current = heldArcLand;
+    if (heldArcLand?.terminal !== true || heldArcLand.beat !== "joined") return;
+    statusRowRef.current?.closePlacard();
+    arcShadeController.lower();
+  }, [heldArcLand, arcShadeController]);
   // Entry spends. Declared ahead of the reveal so a commit that both opens the
   // room and moves the offer has spent it before the gate reads the memory;
   // the key is a dependency so attention that moves while the room is open is

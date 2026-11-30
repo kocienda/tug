@@ -332,6 +332,8 @@ export interface SessionTelemetryStatusRowHandle {
   openJobs(): void;
   /** Open the `/btw` placard (the side-question body). */
   openSideQuestions(): void;
+  /** Close whichever Z2 placard is open; a no-op when none is. */
+  closePlacard(): void;
 }
 
 /**
@@ -1166,8 +1168,9 @@ export const SessionTelemetryStatusRow = React.forwardRef<
       openContext: () => showPlacard("context"),
       openJobs: () => showPlacard("jobs"),
       openSideQuestions: () => showPlacard("btw"),
+      closePlacard,
     }),
-    [showPlacard],
+    [showPlacard, closePlacard],
   );
 
   // Cycle stops ([P10] revised): each cell is its own leaf stop (Tab
