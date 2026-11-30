@@ -296,7 +296,10 @@
 }
 
 .tug-cycle-surface-sketch-body {
-  padding: 0 var(--tug-space-md) var(--tug-space-lg) calc(var(--tug-space-lg) + 2.5em);
+  /* The text starts where the row's own content does, under SKETCH: the row
+     has no leading column, so the body takes the row's start measure. */
+  padding: 0 var(--tug-space-md) var(--tug-space-lg)
+    calc(var(--tugx-list-row-padding-inline) + var(--tugx-list-row-indicator-gutter));
   font-size: var(--tug-font-size-sm);
   line-height: 1.5;
 }
