@@ -2481,6 +2481,31 @@
       ]
     },
     {
+      "member": "onDragFiles",
+      "to": "any",
+      "samples": [
+        {
+          "paths": [
+            "/Users/me/Desktop/notes.pdf"
+          ]
+        },
+        {
+          "paths": []
+        }
+      ],
+      "refused": [
+        [
+          "/Users/me/Desktop/notes.pdf"
+        ],
+        {
+          "paths": [
+            7
+          ]
+        },
+        {}
+      ]
+    },
+    {
       "member": "onExportDone",
       "to": "any",
       "samples": [

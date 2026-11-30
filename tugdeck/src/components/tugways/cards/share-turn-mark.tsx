@@ -49,6 +49,14 @@ export interface ShareTurnsContextValue {
 export const ShareTurnsContext = React.createContext<ShareTurnsContextValue | null>(null);
 
 /**
+ * `true` on a page that photographs the card's rows — the share page, which
+ * renders a PDF or an image of shared turns. It has no share store, since
+ * nothing on it can be picked or sent, but its footers draw SHARE beside
+ * COPY as the card does, so the picture shows the row the reader saw.
+ */
+export const SharePictureContext = React.createContext(false);
+
+/**
  * Whether `row` carries a mark: any entry row — `user`,
  * `assistant`, `shell` or `refs` — of a committed turn. An in-flight turn has
  * no `TurnEntry` yet and carries none.

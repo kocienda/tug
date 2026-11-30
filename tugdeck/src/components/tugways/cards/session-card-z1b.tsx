@@ -87,7 +87,7 @@ import { Check, Share, ShieldAlert, ShieldX, Unplug } from "lucide-react";
 
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { ShareTurnsContext } from "@/components/tugways/cards/share-turn-mark";
+import { SharePictureContext, ShareTurnsContext } from "@/components/tugways/cards/share-turn-mark";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
 import { TugBadge } from "@/components/tugways/tug-badge";
@@ -270,8 +270,11 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
   // same `BlockCopyButton`; only the aria-label differs.
   const copyAriaLabel =
     participant === "assistant" ? "Copy response" : "Copy message";
-  // SHARE rides beside COPY, wherever the card provides a share store.
-  const canShare = React.useContext(ShareTurnsContext) !== null;
+  // SHARE rides beside COPY, wherever the card provides a share store, and
+  // on the share page, whose picture draws the footer the card draws.
+  const hasShareStore = React.useContext(ShareTurnsContext) !== null;
+  const inSharePicture = React.useContext(SharePictureContext);
+  const canShare = hasShareStore || inSharePicture;
   const showShare = showCopy && canShare && shareEntryKey !== undefined;
   const { dispatch } = useControlDispatch();
   const shareSenderId = React.useId();
