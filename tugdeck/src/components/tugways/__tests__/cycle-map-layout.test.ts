@@ -16,6 +16,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   CYCLE_MAP_MEASURES,
+  cycleMapFans,
   NO_PICKS,
   cycleMapGeometry,
   cycleMapCols,
@@ -176,6 +177,158 @@ describe("cycle-map-layout — reducedWaits", () => {
   });
 });
 
+/** `count` sources numbered from `first`, each heading sketch `from` and waiting on nothing. */
+function heads(first: number, count: number, from: string): CycleMapSource[] {
+  return Array.from({ length: count }, (_, i) => ({ n: first + i, waits: [], from: [from] }));
+}
+
+/** The numbers `first` to `last`, inclusive. */
+function span(first: number, last: number): number[] {
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
+describe("cycle-map-layout — fans", () => {
+  it("groups sixteen heads of one sketch into one fan", () => {
+    expect(cycleMapFans(sealCycleMap(heads(1, 16, "A")).entries)).toEqual([span(1, 16)]);
+  });
+
+  it("finds a fan of four: the threshold is the layout's, not the fan's", () => {
+    expect(cycleMapFans(sealCycleMap(heads(1, 4, "A")).entries)).toEqual([span(1, 4)]);
+  });
+
+  it("splits an entry that shares the fan's waits but not its dependents", () => {
+    const sources = [...heads(1, 6, "A"), { n: 7, waits: [1], from: ["A"] }];
+    expect(cycleMapFans(sealCycleMap(sources).entries)).toEqual([span(2, 6)]);
+  });
+
+  it("keys on drawn waits, so an implied wait does not split a fan", () => {
+    const entries: CycleMapEntry[] = [
+      { n: 0, waits: [] },
+      { n: 1, waits: [0] },
+      { n: 2, waits: [1] },
+      { n: 3, waits: [1] },
+      { n: 4, waits: [0, 1] },
+      { n: 5, waits: [1] },
+      { n: 6, waits: [1] },
+      { n: 7, waits: [1] },
+    ];
+    expect(cycleMapFans(entries)).toEqual([span(2, 7)]);
+  });
+
+  it("finds no fan in the eight-entry cycle, and never puts a seal in one", () => {
+    expect(cycleMapFans(sealCycleMap(EIGHT).entries)).toEqual([]);
+    const fans = cycleMapFans(sealCycleMap([...heads(1, 6, "A"), ...heads(7, 6, "B")], ["A", "B"]).entries);
+    expect(fans).toEqual([span(1, 6), span(7, 12)]);
+    for (const fan of fans) for (const n of fan) expect(n).toBeGreaterThanOrEqual(0);
+  });
+});
+
+/** Every seat on the map with its place across a block: nodes and held wire seats. */
+function slottedSeats(layout: CycleMapLayout): string[] {
+  return [
+    ...layout.nodes.map((x) => `${x.col}:${x.row}:${x.slot ?? 0}`),
+    ...layout.wires.flatMap((w) => w.seats.slice(1, -1).map((s) => `${s.col}:${s.row}:0`)),
+  ];
+}
+
+describe("cycle-map-layout — blocks", () => {
+  const sixteen = sealCycleMap(heads(1, 16, "A")).entries;
+  const sixAndSeven = sealCycleMap([...heads(1, 6, "A"), { n: 7, waits: span(1, 6), from: ["A"] }]).entries;
+  const nineAndSix = sealCycleMap([...heads(1, 9, "A"), ...heads(10, 6, "B")], ["A", "B"]).entries;
+
+  it("seats sixteen heads of one sketch as one block three across, at four columns", () => {
+    const layout = layoutCycleMap(sixteen, { cols: 4 });
+    expect(layout.spans).toEqual([1, 3]);
+    expect(layout.cols).toBe(4);
+    expect(layout.rows).toBe(6);
+    expect(layout.blocks).toEqual([{ members: span(1, 16), col: 1, row: 0, across: 3, down: 6 }]);
+    expect(layout.nodes.find((x) => x.n === 7)).toEqual({ n: 7, col: 1, row: 2, slot: 0 });
+    expect(layout.wires).toEqual([{ from: -1, to: 1, toBlock: 0, seats: [{ col: 0, row: 0 }, { col: 1, row: 0 }] }]);
+  });
+
+  it("forms no block without the host's columns", () => {
+    const layout = layoutCycleMap(sixteen);
+    expect(layout.blocks).toEqual([]);
+    expect(layout.spans).toEqual([1, 1]);
+    expect(layout.wires).toHaveLength(16);
+    expect(layout.rows).toBe(16);
+  });
+
+  it("changes no map whose fans hold four or fewer", () => {
+    const eight = sealCycleMap(EIGHT).entries;
+    expect(layoutCycleMap(eight, { cols: 10 })).toEqual(layoutCycleMap(eight));
+    const four = sealCycleMap(heads(1, 4, "A")).entries;
+    expect(layoutCycleMap(four, { cols: 10 })).toEqual(layoutCycleMap(four));
+  });
+
+  it("is one across and one wire when the host has no columns to spare", () => {
+    const layout = layoutCycleMap(sixteen, { cols: 2 });
+    expect(layout.blocks[0]).toMatchObject({ across: 1, down: 16 });
+    expect(layout.spans).toEqual([1, 1]);
+    expect(layout.wires).toHaveLength(1);
+  });
+
+  it("is never wider than its members", () => {
+    const layout = layoutCycleMap(sealCycleMap(heads(1, 6, "A")).entries, { cols: 20 });
+    expect(layout.blocks[0]).toMatchObject({ across: 6, down: 1 });
+    expect(layout.cols).toBe(7);
+  });
+
+  it("draws one wire out of a block to each thing that waits on it", () => {
+    const layout = layoutCycleMap(sixAndSeven, { cols: 8 });
+    expect(layout.wires.map((w) => [w.from, w.to, w.fromBlock, w.toBlock])).toEqual([
+      [-1, 1, undefined, 0],
+      [1, 7, 0, undefined],
+    ]);
+    expect(seatOf(layout, 7).col).toBe(2);
+    expect(layout.spans).toEqual([1, 6, 1]);
+  });
+
+  it("shares the spare columns among blocks by need", () => {
+    const layout = layoutCycleMap(nineAndSix, { cols: 4 });
+    expect(layout.spans).toEqual([1, 3]);
+    expect(layout.blocks.map((b) => [b.members.length, b.across, b.down])).toEqual([
+      [9, 3, 3],
+      [6, 3, 2],
+    ]);
+  });
+
+  it("gives every seat its own place, and runs every wire one depth column at a time", () => {
+    const layouts = [
+      layoutCycleMap(sixteen, { cols: 4 }),
+      layoutCycleMap(sixteen, { cols: 2 }),
+      layoutCycleMap(sealCycleMap(heads(1, 6, "A")).entries, { cols: 20 }),
+      layoutCycleMap(sixAndSeven, { cols: 8 }),
+      layoutCycleMap(nineAndSix, { cols: 4 }),
+    ];
+    for (const layout of layouts) {
+      const seats = slottedSeats(layout);
+      expect(new Set(seats).size).toBe(seats.length);
+      for (const wire of layout.wires) {
+        wire.seats.forEach((s, i) => {
+          if (i > 0) expect(s.col).toBe(wire.seats[i - 1]!.col + 1);
+        });
+      }
+    }
+  });
+
+  it("forms no block from a fan a loop splits across depths", () => {
+    const entries: CycleMapEntry[] = [
+      { n: 1, waits: [6] },
+      { n: 2, waits: [6] },
+      { n: 3, waits: [6] },
+      { n: 4, waits: [6] },
+      { n: 5, waits: [6] },
+      { n: 6, waits: [1, 2, 3, 4, 5] },
+    ];
+    expect(cycleMapFans(entries)).toEqual([span(1, 5)]);
+    const layout = layoutCycleMap(entries, { cols: 6 });
+    expect(layout.blocks).toEqual([]);
+    expect(layout.nodes).toHaveLength(6);
+    expect(() => cycleMapGeometry(layout, "compact")).not.toThrow();
+  });
+});
+
 describe("cycle-map-layout — seats and wires", () => {
   const fixtures: Record<string, readonly CycleMapEntry[]> = {
     eight: sealCycleMap(EIGHT).entries,
@@ -259,7 +412,7 @@ describe("cycle-map-layout — late nodes", () => {
 describe("cycle-map-layout — bad input", () => {
   it("lays out the empty cycle with no columns and no rows", () => {
     const layout = layoutCycleMap([]);
-    expect(layout).toEqual({ nodes: [], wires: [], cols: 0, rows: 0 });
+    expect(layout).toEqual({ nodes: [], wires: [], blocks: [], spans: [], cols: 0, rows: 0 });
   });
 
   it("ignores a wait on an unknown number", () => {
@@ -389,7 +542,83 @@ describe("cycle-map-layout — geometry", () => {
   }
 
   it("draws the empty cycle at no size", () => {
-    expect(cycleMapGeometry(layoutCycleMap([]), "full")).toEqual({ width: 0, height: 0, boxes: [], strokes: [] });
+    expect(cycleMapGeometry(layoutCycleMap([]), "full")).toEqual({ width: 0, height: 0, boxes: [], blocks: [], strokes: [] });
+  });
+});
+
+describe("cycle-map-layout — geometry of blocks", () => {
+  const sixteen = sealCycleMap(heads(1, 16, "A")).entries;
+  const sixAndSeven = sealCycleMap([...heads(1, 6, "A"), { n: 7, waits: span(1, 6), from: ["A"] }]).entries;
+  const nineAndSix = sealCycleMap([...heads(1, 9, "A"), ...heads(10, 6, "B")], ["A", "B"]).entries;
+  const blocked: Array<readonly [readonly CycleMapEntry[], number]> = [
+    [sixteen, 4],
+    [sixteen, 2],
+    [sealCycleMap(heads(1, 6, "A")).entries, 20],
+    [sixAndSeven, 8],
+    [nineAndSix, 4],
+  ];
+  const boxOf = (geometry: ReturnType<typeof cycleMapGeometry>, n: number) => geometry.boxes.find((b) => b.n === n)!;
+  /** The frame's middle height, where a wire meets it. */
+  const midOf = (frame: { top: number; height: number }): number => frame.top + frame.height / 2;
+
+  it("draws sixteen heads at four columns 260 × 230 compact, on one frame", () => {
+    const geometry = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
+    expect([geometry.width, geometry.height]).toEqual([260, 230]);
+    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 71, top: 3, width: 186, height: 224 }]);
+    expect(boxOf(geometry, 2).left).toBe(6 + 68 + 68);
+    expect(boxOf(geometry, 4).top).toBe(6 + 38);
+  });
+
+  it("is less than half as tall as the column it replaces", () => {
+    const column = cycleMapGeometry(layoutCycleMap(sixteen), "compact");
+    const block = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
+    expect(column.height).toBe(610);
+    expect(block.height).toBeLessThan(column.height / 2);
+  });
+
+  it("keeps every box and frame inside the map, at both sizes", () => {
+    for (const size of ["full", "compact"] as const) {
+      for (const [entries, cols] of blocked) {
+        const geometry = cycleMapGeometry(layoutCycleMap(entries, { cols }), size);
+        for (const mark of [...geometry.boxes, ...geometry.blocks]) {
+          expect(mark.left).toBeGreaterThanOrEqual(0);
+          expect(mark.top).toBeGreaterThanOrEqual(0);
+          expect(mark.left + mark.width).toBeLessThanOrEqual(geometry.width);
+          expect(mark.top + mark.height).toBeLessThanOrEqual(geometry.height);
+        }
+      }
+    }
+  });
+
+  it("ends a wire on a block's frame at its middle height, and starts one there", () => {
+    const into = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
+    const frame = into.blocks[0]!;
+    const stroke = into.strokes[0]!;
+    expect(stroke.path.endsWith(`${frame.left - 5} ${midOf(frame)}`)).toBe(true);
+    expect(stroke.head.startsWith(`M ${frame.left} ${midOf(frame)} `)).toBe(true);
+    expect(stroke.toAll).toEqual(span(1, 16));
+    expect(stroke.fromAll).toEqual([-1]);
+
+    const out = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }), "compact");
+    const outFrame = out.blocks[0]!;
+    const leaving = out.strokes.find((s) => s.to === 7)!;
+    expect(leaving.path.startsWith(`M ${outFrame.left + outFrame.width} ${midOf(outFrame)}`)).toBe(true);
+    expect(leaving.fromAll).toEqual(span(1, 6));
+    expect(leaving.toAll).toEqual([7]);
+  });
+
+  it("seats a tile after a widened column past the column's whole span", () => {
+    const geometry = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }), "compact");
+    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 68);
+  });
+
+  it("draws the eight-entry cycle's strokes the same with the host's columns", () => {
+    const eight = sealCycleMap(EIGHT).entries;
+    for (const size of ["full", "compact"] as const) {
+      expect(cycleMapGeometry(layoutCycleMap(eight, { cols: 10 }), size).strokes).toEqual(
+        cycleMapGeometry(layoutCycleMap(eight), size).strokes,
+      );
+    }
   });
 });
 
@@ -611,6 +840,73 @@ describe("cycle-map-layout — rows cut by columns", () => {
           expect(cycleMapGeometry(layoutCycleMap(sealed.entries), size).width).toBeLessThanOrEqual(width);
         }
       }
+    }
+  });
+
+  // The chain, then twelve heads of a third sketch: a row with a long graph and a fan beside it.
+  const mixed: CycleMapSource[] = [...CHAIN, ...heads(11, 12, "C")];
+  const mixedLetters = ["A", "B", "C"];
+  const blockedWidthOf = (row: { sources: readonly CycleMapSource[]; sketches: readonly string[] }, cols: number) =>
+    layoutCycleMap(sealCycleMap(row.sources, row.sketches, follows).entries, { cols }).cols;
+
+  it("a fan whose graph fits is one row at every width, blocked or not", () => {
+    const sixteen = heads(1, 16, "A");
+    for (let cols = 2; cols <= 8; cols += 1) {
+      const rows = cycleMapRows(sixteen, ["A"], new Map(), cols);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.sources).toEqual(sixteen);
+    }
+  });
+
+  it("no row laid out with the host's columns is wider than them, a block widened in it", () => {
+    for (const [sources, sketches] of [
+      [CHAIN, letters],
+      [mixed, mixedLetters],
+    ] as const) {
+      for (const cols of [3, 4, 5, 6, 8]) {
+        for (const row of cycleMapRows(sources, sketches, follows, cols)) {
+          expect(blockedWidthOf(row, cols)).toBeLessThanOrEqual(cols);
+        }
+      }
+    }
+    // The fixture does draw a block somewhere, or the check above proves nothing about blocks.
+    const rows = cycleMapRows(mixed, mixedLetters, follows, 6);
+    const blocks = rows.flatMap(
+      (row) => layoutCycleMap(sealCycleMap(row.sources, row.sketches, follows).entries, { cols: 6 }).blocks,
+    );
+    expect(blocks.length).toBeGreaterThan(0);
+  });
+
+  it("a wrapped map with blocks at either size is no wider than the host it was cut for", () => {
+    for (const size of ["full", "compact"] as const) {
+      for (const width of [300, 420, 640]) {
+        const cols = cycleMapCols(width, size);
+        for (const row of cycleMapRows(mixed, mixedLetters, follows, cols)) {
+          const sealed = sealCycleMap(row.sources, row.sketches, follows);
+          expect(cycleMapGeometry(layoutCycleMap(sealed.entries, { cols }), size).width).toBeLessThanOrEqual(width);
+        }
+      }
+    }
+  });
+
+  it("a fan the cut falls inside is two fans, each its own row's block", () => {
+    const chainB: CycleMapSource[] = Array.from({ length: 6 }, (_, i) => ({
+      n: 7 + i,
+      waits: i === 0 ? [] : [6 + i],
+      from: ["B"],
+    }));
+    const split: CycleMapSource[] = [...heads(1, 6, "A"), ...chainB, ...heads(13, 6, "A")];
+    const sketches = ["A", "B"];
+    expect(cycleMapFans(sealCycleMap(split).entries)).toEqual([[...span(1, 6), ...span(13, 18)]]);
+    const rows = cycleMapRows(split, sketches, new Map(), 4);
+    expect(rows.map((row) => row.sources.map((s) => s.n))).toEqual([span(1, 9), [9, ...span(10, 18)]]);
+    const fansOf = (row: (typeof rows)[number]) => cycleMapFans(sealCycleMap(row.sources, row.sketches).entries);
+    expect(fansOf(rows[0]!)).toEqual([span(1, 6)]);
+    expect(fansOf(rows[1]!)).toEqual([span(13, 18)]);
+    for (const row of rows) {
+      const layout = layoutCycleMap(sealCycleMap(row.sources, row.sketches).entries, { cols: 4 });
+      expect(layout.blocks).toHaveLength(1);
+      expect(layout.cols).toBeLessThanOrEqual(4);
     }
   });
 });

@@ -85,10 +85,22 @@
   --tugx-cycle-map-seal-size: 11px;
   --tugx-cycle-map-dot-offset: -4px;
   --tugx-cycle-map-dot-size: 7px;
+  --tugx-cycle-map-block-radius: 8px;
 }
 
 .tug-cycle-map-plane {
   position: relative;
+}
+
+/* A block: the quiet frame behind a fan's tiles, the edge its wires end on.
+   It is no button, so a press on it is a press on the map's ground. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-map-block {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--tugx-block-hairline);
+  border-radius: var(--tugx-cycle-map-block-radius, 10px);
+  pointer-events: none;
 }
 
 /* Wrapped: one plane per row of the run, one under another. */
@@ -218,6 +230,7 @@
 /* Shift-presses have singled some assets out: the rest of the map draws
    back, and stays pressable so more can be added. */
 .tug-cycle-map-plane[data-filtering] > .tug-cycle-map-wires,
+.tug-cycle-map-plane[data-filtering] > .tug-cycle-map-block,
 .tug-cycle-map-plane[data-filtering] > .tug-cycle-map-tile:not([data-chosen]),
 .tug-cycle-map-plane[data-filtering] > .tug-cycle-map-seal:not([data-chosen]) {
   opacity: var(--tugx-cycle-map-fade, 0.35);

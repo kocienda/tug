@@ -29,6 +29,12 @@
  *   - **The corner dot.** A tile or a seal given a `dot` wears one: `fresh`
  *     for a change nobody has opened, `stale` for a brief that may need
  *     another look, `proposed` for a sketch proposed as a want of its own.
+ *   - **Block.** On a wrapped map, more than four entries with the same waits
+ *     and the same dependents are drawn as one block: a grid of their tiles,
+ *     in number order, on a quiet frame, with one wire in from each thing they
+ *     wait on and one wire out to each thing that waits on them. The block
+ *     takes the columns its row has left before it adds rows. Its tiles are
+ *     the same tiles, with the same press, tooltip and dot.
  *
  * The map owns its horizontal overflow and its ground; the host owns the
  * chrome around it (padding, well, hairline, radius) through its own class.
@@ -37,11 +43,13 @@
  * a host applies to those reports.
  *
  * Laws: [L06] hover lights wires by writing `data-hot` on the DOM, never
- *       through React state; state, size, selection, hue and dot are `data-*`
- *       the CSS paints; [L19] component authoring guide; [L20] composes
+ *       through React state, and a wire into a block is lit by any of its
+ *       tiles; state, size, selection, hue and dot are `data-*` the CSS
+ *       paints; [L19] component authoring guide; [L20] composes
  *       `TugTooltip` and `TugArcTrack`, sets the track's knobs, and owns
  *       `--tugx-cycle-map-*`; [L24] how many columns a wrapped row holds is
- *       local data, held in `useState` and set from the host's measured width
+ *       local data, held in `useState`, set from the host's measured width,
+ *       and handed to each row's layout
  *
  * @module components/tugways/cycle-map
  */
@@ -234,7 +242,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     if (root === null) return;
     const hot = pointedRef.current ?? chosenRef.current;
     for (const wire of root.querySelectorAll<SVGGElement>(".tug-cycle-map-wire")) {
-      if (hot !== null && wire.dataset.to === String(hot)) wire.setAttribute("data-hot", "");
+      // `data-to` names every entry at the wire's far end: one, or a block's members.
+      if (hot !== null && (wire.dataset.to ?? "").split(" ").includes(String(hot))) wire.setAttribute("data-hot", "");
       else wire.removeAttribute("data-hot");
     }
   };
@@ -272,6 +281,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           sketches={row.sketches}
           follows={follows}
           carried={row.carried}
+          cols={cols}
           size={size}
           chosen={chosen}
           barsOf={barsOf}
@@ -293,6 +303,7 @@ function CycleMapPlane({
   sketches,
   follows,
   carried,
+  cols,
   size,
   chosen,
   barsOf,
@@ -305,6 +316,8 @@ function CycleMapPlane({
   follows: ReadonlyMap<string, string>;
   /** The letters sealed on this plane only to start a link, their own seals being on another. */
   carried: ReadonlySet<string>;
+  /** The columns the host holds, so a fan can be drawn as a block; null on a map that does not wrap. */
+  cols: number | null;
   size: CycleMapSize;
   chosen: ReadonlySet<string>;
   /** Each entry's wants' colours, by its number. */
@@ -319,8 +332,11 @@ function CycleMapPlane({
       sketches.map((s) => s.letter),
       follows,
     );
-    return { layout: layoutCycleMap(sealed.entries), letters: sealed.letters };
-  }, [tiles, sketches, follows]);
+    return {
+      layout: layoutCycleMap(sealed.entries, cols === null ? undefined : { cols }),
+      letters: sealed.letters,
+    };
+  }, [tiles, sketches, follows, cols]);
   const geometry = useMemo(() => cycleMapGeometry(layout, size), [layout, size]);
   const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
   const byLetter = useMemo(() => new Map(sketches.map((s) => [s.letter, s])), [sketches]);
@@ -331,15 +347,24 @@ function CycleMapPlane({
       data-filtering={chosen.size > 1 || undefined}
       style={{ width: geometry.width, height: geometry.height }}
     >
+      {geometry.blocks.map((block) => (
+        <div
+          key={block.members[0]}
+          className="tug-cycle-map-block"
+          data-slot="cycle-map-block"
+          aria-hidden
+          style={{ left: block.left, top: block.top, width: block.width, height: block.height }}
+        />
+      ))}
       <svg className="tug-cycle-map-wires" width={geometry.width} height={geometry.height} aria-hidden>
         {geometry.strokes.map((stroke) => (
           <g
             key={`${stroke.from}-${stroke.to}`}
             className="tug-cycle-map-wire"
-            data-to={stroke.to}
+            data-to={stroke.toAll.join(" ")}
             data-sketch={stroke.from < 0 || undefined}
             data-lineage={stroke.to < 0 || undefined}
-            data-met={byN.get(stroke.from)?.state === "joined" || undefined}
+            data-met={stroke.fromAll.every((n) => byN.get(n)?.state === "joined") || undefined}
             data-hue={stroke.from < 0 ? seriesOf(byLetter.get(letters.get(stroke.from)!)?.hue) : undefined}
           >
             <path className="tug-cycle-map-wire-line" d={stroke.path} />

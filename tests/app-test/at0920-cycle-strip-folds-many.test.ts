@@ -17,12 +17,18 @@
  *      second press folds the same tiles again.
  *   3. The sketch's row writes its arcs as the one range `1–48`, and the run
  *      ends inside the row.
+ *   4. In All the map draws the forty-eight as one block: tiles at more than
+ *      one left edge, one wire, shorter than their column, and no sideways
+ *      overflow.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
  * @covers tugdeck/src/components/tugways/cycle-waits.tsx
  * @covers tugdeck/src/components/tugways/cycle-waits.css
  * @covers tugdeck/src/components/tugways/cycle-waits-runs.ts
+ * @covers tugdeck/src/components/tugways/cycle-map.tsx
+ * @covers tugdeck/src/components/tugways/cycle-map.css
+ * @covers tugdeck/src/components/tugways/cycle-map-layout.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -56,9 +62,14 @@ const COUNT = 48;
 const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
 const VIEW_PENDING = `${SURFACE} [data-slot="tug-choice-group"] [data-choice-value="pending"]`;
+const VIEW_ALL = `${SURFACE} [data-slot="tug-choice-group"] [data-choice-value="all"]`;
 const TILES = `${SURFACE} .tug-cycle-surface-live-tile`;
 const MORE = `${SURFACE} [data-slot="cycle-surface-more"]`;
 const SKETCH_ROW = `${SURFACE} [data-slot="cycle-surface-asset"][data-kind="sketch"]`;
+const MAP = `${SURFACE} .tug-cycle-map`;
+const MAP_TILES = `${SURFACE} .tug-cycle-map-tile`;
+/** The compact height of the one column the forty-eight would stand in without a block: pad, rows, less the last row's gap. */
+const COLUMN_HEIGHT = 2 * 6 + COUNT * 38 - 10;
 
 /** This checkout — the build under test, and never the tree a cycle is cut in. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -196,6 +207,44 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries fills the width be
         note(`run: ${JSON.stringify(run)}`);
         expect(run.chips, "the sketch's arcs are written as one range").toEqual([`1–${COUNT}`]);
         expect(run.inside, "and the run ends inside the row").toBe(true);
+
+        // ── 4. In All the forty-eight are one block ────────────────────────
+        await card.click(VIEW_ALL);
+        await card.waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(MAP_TILES)}).length === ${COUNT}`,
+          { timeoutMs: 10000 },
+        );
+        const map = await card.evalJS<{
+          tiles: number;
+          lefts: number;
+          blocks: number;
+          wires: number;
+          scrollHeight: number;
+          scrollWidth: number;
+          clientWidth: number;
+        }>(
+          `(() => {
+             const map = document.querySelector(${JSON.stringify(MAP)});
+             const tiles = Array.from(document.querySelectorAll(${JSON.stringify(MAP_TILES)}));
+             return {
+               tiles: tiles.length,
+               lefts: new Set(tiles.map((t) => Math.round(t.getBoundingClientRect().left))).size,
+               blocks: document.querySelectorAll(${JSON.stringify(`${SURFACE} [data-slot="cycle-map-block"]`)}).length,
+               wires: document.querySelectorAll(${JSON.stringify(`${SURFACE} .tug-cycle-map-wire`)}).length,
+               // The drawn height, not the box's: the host caps the box and scrolls inside it.
+               scrollHeight: map?.scrollHeight ?? 0,
+               scrollWidth: map?.scrollWidth ?? 0,
+               clientWidth: map?.clientWidth ?? 0,
+             };
+           })()`,
+        );
+        note(`map: ${JSON.stringify(map)}`);
+        expect(map.tiles, "every entry has a tile on the map").toBe(COUNT);
+        expect(map.lefts, "the tiles stand side by side").toBeGreaterThan(1);
+        expect(map.blocks, "as one block").toBe(1);
+        expect(map.wires, "with one wire, from the sketch into the block").toBe(1);
+        expect(map.scrollHeight, "drawn shorter than the column it replaces").toBeLessThan(COLUMN_HEIGHT);
+        expect(map.scrollWidth, "and no wider than the card").toBeLessThanOrEqual(map.clientWidth + 0.5);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);
