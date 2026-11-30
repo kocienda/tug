@@ -255,7 +255,7 @@ function leadTo(scroller: HTMLElement, top: number, height: number): void {
 
 /**
  * Measure the subject and grant its host one height. The map's give goes
- * where the map is: on a host whose pin stands inside the scroller the give
+ * where the pin is: on a host whose pin stands inside the scroller the give
  * leaves the subject, and on one whose pin stands above it the give leaves
  * the chrome, so the scroller gains it with no change to the host.
  */
@@ -269,8 +269,13 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
   let chrome = spans.chrome;
   const rest = spans.rest - chrome;
   const room = spans.room - chrome;
-  const map = surface.querySelector<HTMLElement>(MAP);
-  const inside = map !== null && scroller.contains(map);
+  // Whether the pin stands inside the scroller (the card, where it is sticky
+  // and the rows pass under it) or above it (the shade's list). Read from
+  // the pin, never the map: the Active and Pending views draw a strip in its
+  // place, and a rail surface read as the shade's leads its row to under the
+  // pin and asks for a height below its rest.
+  const pinEl = surface.querySelector<HTMLElement>(PIN);
+  const inside = pinEl !== null && scroller.contains(pinEl);
   const pinned = inside ? m.pin : 0;
   const lead = host.leads === true && m.open;
   surface.style.setProperty(CYCLE_ADJUST_MOVE_PROPERTY, `${moveMs}ms`);

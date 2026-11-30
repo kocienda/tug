@@ -106,6 +106,7 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { annotationClaimsClick } from "@/components/tugways/use-annotation-clicks";
 import { useArcRead } from "@/lib/arc-read-store";
+import { layoutPxOf } from "@/lib/page-zoom-store";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { useSessionIdentity } from "@/lib/session-identity";
 
@@ -878,6 +879,7 @@ function FocusStrip({
               key={e.n}
               type="button"
               className="tug-cycle-surface-live-tile"
+              data-entry={e.n}
               data-state={e.state}
               data-chosen={chosen.has(entryKey(e.n)) || undefined}
               onClick={() => onPress(entryKey(e.n))}
@@ -919,10 +921,12 @@ function revealUnderPin(surface: HTMLElement, asset: HTMLElement): void {
   if (scroller === null) return;
   const pin = surface.querySelector<HTMLElement>('[data-slot="cycle-surface-pin"]');
   const held = pin?.offsetHeight ?? 0;
-  const rect = asset.getBoundingClientRect();
-  const offsetTop = rect.top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  // A rect is in viewport px and a scroll offset in layout px; under page
+  // zoom the two differ, so the rect is read back into layout px.
+  const offsetTop =
+    layoutPxOf(asset.getBoundingClientRect().top - scroller.getBoundingClientRect().top) + scroller.scrollTop;
   const top =
-    cycleRevealTop(scroller.scrollTop + held, scroller.clientHeight - held, offsetTop, rect.height) - held;
+    cycleRevealTop(scroller.scrollTop + held, scroller.clientHeight - held, offsetTop, asset.offsetHeight) - held;
   if (Math.abs(top - scroller.scrollTop) > 0.5) scroller.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
 }
 

@@ -39,6 +39,10 @@
  *   5. The hand wins: after an adjustment, a sash drag on the rail commits
  *      shares from where the panes stand, a press-free beat moves no seam,
  *      and closing the row leaves the rail where the hand put it.
+ *   6. The strip: in the Active view, which draws a strip in the map's
+ *      place, a press on an entry's tile leads its opened row to just under
+ *      its cycle's pin, never beneath it, and the card stands no lower than
+ *      the hand's division.
  *
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
@@ -96,6 +100,8 @@ const wellOf = (cycleId: string): string => `${surfaceOf(cycleId)} .tug-cycle-su
 const tileOf = (cycleId: string, n: number): string => `${surfaceOf(cycleId)} .tug-cycle-map-tile[aria-label^="${n},"]`;
 const entryOf = (cycleId: string, n: number): string =>
   `${surfaceOf(cycleId)} [data-slot="cycle-surface-asset"][data-asset="e${n}"]`;
+const liveTileOf = (cycleId: string, n: number): string =>
+  `${surfaceOf(cycleId)} .tug-cycle-surface-live-tile[data-entry="${n}"]`;
 const VIEW_NOW = `${CARD} [data-slot="cycle-surface"] [role="radio"][data-state="active"]`;
 const SEAM = `.tug-place-seam[data-rail-seam="${SIDE}:0"]`;
 
@@ -490,6 +496,31 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
           expect(sameRect(afterHand[m], dragged[m], EPSILON), `${m} stands where the hand left it after the row closed`).toBe(true);
         }
         expect(await railShares(app), "the hand's shares stand").toEqual(sharesDragged);
+
+        // 6. The strip. The Active view has no map, and the pin is still
+        // inside the card's scroller: the row leads to under the pin, and the
+        // card keeps its rest as its floor.
+        await card.click(`${surfaceOf(cycleA)} [role="radio"][data-choice-value="active"]`);
+        await card.waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(liveTileOf(cycleA, 1))}).length === 1`,
+          { timeoutMs: 8_000 },
+        );
+        await railSettled(app);
+        await pressAndRecord(app, card, [liveTileOf(cycleA, 1)], wellOf(cycleA), beatMs, "strip");
+        const stripped = await railRead(app);
+        note("at0915 strip", JSON.stringify(stripped));
+        expect(stripped.dashes!.height, "the Arcs pane stands no lower than the hand's division").toBeGreaterThanOrEqual(
+          afterHand.dashes!.height - EPSILON,
+        );
+        await card.waitForCondition<boolean>(
+          `(() => {
+             const pin = document.querySelector(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-surface-pin"]`)});
+             const row = document.querySelector(${JSON.stringify(entryOf(cycleA, 1))});
+             if (!pin || !row || !row.hasAttribute("data-open")) return false;
+             return Math.abs(row.getBoundingClientRect().top - pin.getBoundingClientRect().bottom) <= 1.5;
+           })()`,
+          { timeoutMs: 5_000 },
+        );
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);
