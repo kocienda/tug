@@ -1162,10 +1162,14 @@
   align-self: center;
 }
 
+/* The project directory strip — Browse, the path field and its chevron — is a
+   permanent part of the sheet, directly under the Sessions list. It never
+   gives up height: the list is the one part of the sheet that shrinks. */
 .session-card-picker-field {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-md);
+  flex: 0 0 auto;
 }
 
 /* Keep a session row's trash icon visible while its confirm popover is open
@@ -1450,15 +1454,11 @@
   visibility: visible;
 }
 
-/* ---- The other-folder row ---------------------------------------------------
-   The door to a typed path and Browse. Quiet: it is the exception, not the
-   way in. */
-.session-card-picker-other.tug-list-row .tug-list-row-leading {
-  color: var(--tug7-element-global-icon-normal-muted-rest);
-}
-
+/* ---- The Show more row ------------------------------------------------------
+   Ends a project that holds more sessions than it shows. Quiet: it is a way
+   to see more of the list, not one of its sessions. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.session-card-picker-other .tug-list-row-title {
+.session-card-picker-more .tug-list-row-title {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 

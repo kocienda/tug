@@ -13,21 +13,26 @@
  * project — the workspace's own projects first and unfolded, the recents after
  * them folded — and the project a session opens in is a consequence of the row
  * picked, never a prior decision: each group carries its own "New session in
- * X" row. A folder the list does not know is the exception, behind one row at
- * the end, which shows a path field while it is chosen. Which groups, which
- * rows, and where a stale
- * selection falls back to are pure functions in `session-picker-groups.ts` and
- * `session-picker-rows.ts`; this component holds the user's choices and draws.
+ * X" row. Under the list stands the project directory strip — Browse, a path
+ * field and its chevron — always: with nothing edited the field shows the
+ * directory Open goes to and follows the list's selection, and an edit or a
+ * Browse makes the field the selection, which is how a session starts in a
+ * directory the list does not know. Which groups, which rows, and where a
+ * stale selection falls back to are pure functions in
+ * `session-picker-groups.ts` and `session-picker-rows.ts`; this component
+ * holds the user's choices and draws.
  *
  * Under limited height the list is the one thing that gives: the sheet lays
  * its body out as a column ([`bodyScroll`]), and the list's cap is the room
- * left rather than a fixed height, down to a floor of three rows.
+ * left rather than a fixed height, down to a floor of three rows. The strip
+ * never gives up height.
  *
  * @module components/tugways/cards/session-picker-form
  */
 
 import {
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -84,6 +89,8 @@ import {
   pickerSelectionOf,
   pickerSelectionRowId,
   usePickerRowsDataSource,
+  PICKER_PAGE_SIZE,
+  type PickerRowSelection,
   type PickerSelection,
 } from "./session-picker-rows";
 import {
@@ -136,7 +143,13 @@ export interface SessionProjectPickerFormProps {
 /** Stable empty set — the no-groups-toggled value. */
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set<string>();
 
-/** The one key a band takes from the picker's default action: Enter folds it. */
+/** Stable empty map — no project has paged in more than its first sessions. */
+const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map<string, number>();
+
+/**
+ * The one key a band or a Show more row takes from the picker's default
+ * action: Enter folds the band, and pages in the row's next sessions.
+ */
 const BAND_CAPTURE_KEYS: readonly string[] = ["Enter"];
 
 /**
@@ -156,15 +169,15 @@ function formatScanProgressValue(value: number, max: number): string {
  * The picker lives inside a `TugSheet`, which already pushes a trapped engine
  * focus mode (`useFocusTrap`); authoring the picker's controls into this one
  * group makes them stops in that mode's Tab walk, read top to bottom: filter →
- * Sessions → (the other-folder field, while it shows) → Move-all-to-Trash →
- * Cancel → Open. A disabled stop drops out of the walk via the engine's
- * interactive filter.
+ * Sessions → the project directory strip (Browse, the path field, its
+ * chevron) → Move-all-to-Trash → Cancel → Open. A disabled stop drops out of
+ * the walk via the engine's interactive filter.
  *
  * The orders are the stops' focus-keys (`session-picker-cycle:<order>`), a
  * contract the app-tests address by string, so the stops kept from the
- * single-project sheet keep their numbers. The other-folder field sits between
- * Sessions and Trash on screen, so it takes fractional orders there: Browse
- * leads the field, as it does on the line.
+ * single-project sheet keep their numbers. The strip sits between Sessions and
+ * Trash on screen, so it takes fractional orders there: Browse leads the
+ * field, as it does on the line.
  */
 const PICKER_CYCLE_GROUP = "session-picker-cycle";
 const PICKER_ORDER_FILTER = 1;
@@ -221,11 +234,23 @@ export function SessionProjectPickerForm({
   const formRootRef = useRef<HTMLDivElement | null>(null);
   const formResponderId = useId();
 
-  // The folder typed behind the other-folder row. While it is non-empty it is
-  // a group of its own, last in the list and unfolded, so what it already
-  // holds is in view before a session is started there.
+  // The user's pick: a row of the list, or the project directory field
+  // (`field`) once it has been edited or browsed.
+  const [chosen, setChosen] = useState<PickerSelection | null>(null);
+
+  // The directory typed or browsed into the project directory field. While it
+  // is non-empty it is a group — its own, last in the list, when the list does
+  // not know it — and unfolded, so what it already holds is in view before a
+  // session is started there. An edit makes the field the selection.
   const [typedPath, setTypedPath] = useState("");
-  const FolderHost = useFileChooserHost({ onChange: setTypedPath, onSubmit: () => submit() });
+  const takeField = useCallback((value: string): void => {
+    setTypedPath(value);
+    setChosen({ kind: "field" });
+  }, []);
+  const DirectoryHost = useFileChooserHost({
+    onChange: takeField,
+    onSubmit: () => submit(),
+  });
   const typedDir = typedPath.trim();
 
   // External state via `useSyncExternalStore` ([L02]): the workspace's bound
@@ -233,13 +258,13 @@ export function SessionProjectPickerForm({
   const groups = usePickerGroups(typedDir);
   const recents = useRecents();
   // A path's identity for comparison is the server's canonical spelling
-  // ([L29]): groups are keyed by it, so the typed folder and a recent are
+  // ([L29]): groups are keyed by it, so the typed directory and a recent are
   // matched to their group through it, never by the spelling they carry.
   const canonicalOf = useCanonicalDirs();
   const typedKey = typedDir === "" ? "" : canonicalOf(typedDir);
 
   // Which groups are unfolded: the workspace's (or the first group, when no
-  // card is bound) and the typed folder, each flipped by the user's toggles.
+  // card is bound) and the typed directory, each flipped by the user's toggles.
   // Derived at render rather than seeded into state, so the first render — the
   // one the arriving card measures — already has the right groups open.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(EMPTY_STRING_SET);
@@ -269,21 +294,65 @@ export function SessionProjectPickerForm({
   // The filter field's query — transient local UI state, never persisted.
   const [filterQuery, setFilterQuery] = useState("");
 
+  // How many sessions each project shows: its first page until a Show more row
+  // adds another. Held for one opening of the sheet, like the fold state.
+  const [shownCounts, setShownCounts] =
+    useState<ReadonlyMap<string, number>>(EMPTY_COUNTS);
+  const shownCount = useCallback(
+    (dir: string): number => shownCounts.get(dir) ?? PICKER_PAGE_SIZE,
+    [shownCounts],
+  );
+
   const rows = useMemo(
-    () => pickerRowsFrom(groups, isExpanded, filterQuery),
-    [groups, isExpanded, filterQuery],
+    () => pickerRowsFrom(groups, isExpanded, filterQuery, shownCount),
+    [groups, isExpanded, filterQuery, shownCount],
   );
   const dataSource = usePickerRowsDataSource(rows);
 
-  // The user's pick, and the one Open acts on: the pick while the list still
-  // shows it, else the nearest row that it does ([Spec S03]'s snap-back, as a
-  // derivation rather than an effect writing state back).
-  const [chosen, setChosen] = useState<PickerSelection | null>(null);
+  // The selection Open acts on: the field's, or the picked row while the list
+  // still shows it, else the nearest row that it does ([Spec S03]'s snap-back,
+  // as a derivation rather than an effect writing state back).
   const selection = effectiveSelection(rows, chosen);
-  const selectedRowId = selection === null ? null : pickerSelectionRowId(selection);
   const selectedGroup = groupOfSelection(groups, selection);
   const typedGroup =
     typedKey === "" ? null : (groups.find((g) => g.projectDir === typedKey) ?? null);
+  // While the field owns the selection, the band of the directory it names is
+  // the row drawn selected, so the list and the field name the same directory.
+  const fieldOwns = selection?.kind === "field";
+  const typedBandId =
+    typedGroup === null
+      ? null
+      : pickerSelectionRowId({ kind: "group", projectDir: typedGroup.projectDir });
+  const selectedRowId =
+    selection === null
+      ? null
+      : selection.kind === "field"
+        ? typedBandId
+        : pickerSelectionRowId(selection);
+  // What the field shows: its own text while it owns the selection, else the
+  // project directory of the list's selection — derived here, never copied
+  // into state, so the field cannot disagree with where Open goes.
+  const fieldValue = fieldOwns ? typedPath : (selection?.projectDir ?? "");
+
+  // A pick in the list returns the field to following. The typed directory is
+  // kept only while the pick is inside its group; otherwise it is retired — a
+  // group the list knows on its own stays folded or unfolded as it stood.
+  const selectRow = (next: PickerRowSelection): void => {
+    setChosen(next);
+    if (typedKey === "" || next.projectDir === typedKey) return;
+    if (
+      typedGroup !== null &&
+      typedGroup.typed !== true &&
+      isExpanded(typedKey) !== (defaultOpen.has(typedKey) !== toggled.has(typedKey))
+    ) {
+      toggleGroup(typedKey);
+    }
+    setTypedPath("");
+  };
+  // The list's delegate is memoized on the data source alone, so it reaches
+  // the latest `selectRow` through this ref rather than a stale closure.
+  const selectRowRef = useRef(selectRow);
+  selectRowRef.current = selectRow;
 
   // The listing frame this render drew is in the DOM once this runs, and
   // nothing before it can say so: the store's tick precedes the render, and the
@@ -500,18 +569,18 @@ export function SessionProjectPickerForm({
   const openDir =
     selection === null
       ? ""
-      : selection.kind === "other"
+      : selection.kind === "field"
         ? (typedGroup?.projectDir ?? typedDir)
         : selection.projectDir;
-  const openGroup = selection?.kind === "other" ? typedGroup : selectedGroup;
+  const openGroup = fieldOwns ? typedGroup : selectedGroup;
   const dirMissing = openGroup?.status === "missing";
   const openDisabled = openDir === "" || dirMissing;
 
-  // ---- Create: make the missing folder, then re-list it ----
-  // The button is always in the row and enabled only while the folder Open
-  // would go to is missing. A success re-asks the folder's listing, whose
+  // ---- Create: make the missing directory, then re-list it ----
+  // The button is always in the row and enabled only while the directory Open
+  // would go to is missing. A success re-asks the directory's listing, whose
   // `dir_exists` flips the group out of `missing` and so dims the button and
-  // enables Open; a failure says so where the missing-folder label sits.
+  // enables Open; a failure says so where the missing-directory label sits.
   const [creating, setCreating] = useState(false);
   const [createFailedDir, setCreateFailedDir] = useState<string | null>(null);
   const createDisabled = !dirMissing || openDir === "" || creating;
@@ -563,14 +632,15 @@ export function SessionProjectPickerForm({
       // A single-select list commits as its cursor lands, so this is both the
       // click and the arrow. A band's click never reaches here — the band
       // swallows it to fold — so a band is picked only by the cursor resting
-      // on it, which reads as "this project".
+      // on it, which reads as "this project". A pick here takes the selection
+      // back from the project directory field.
       onSelect: (index) => {
         const next = pickerSelectionOf(dataSource.rowAt(index));
-        if (next !== null) setChosen(next);
+        if (next !== null) selectRowRef.current(next);
       },
       // A double-click opens the row it lands on: its first click selected the
       // row, so `submit` already acts on it. Only a session row opens this way
-      // — a band's clicks fold it, and Other still needs a folder typed.
+      // — a band's clicks fold it.
       onActivate: (index) => {
         const next = pickerSelectionOf(dataSource.rowAt(index));
         if (next?.kind !== "session-new" && next?.kind !== "session-resume") return;
@@ -580,9 +650,46 @@ export function SessionProjectPickerForm({
     [dataSource],
   );
 
-  // Enter on a band folds or unfolds it, as a disclosure row's does. The list
-  // captures Enter only while a band is the selection; on every other row it
-  // falls through to the picker's default action, Open.
+  // Page in a project's next sessions — a Show more row's click and its Enter.
+  // The first newly shown session that can be picked takes the selection and
+  // the cursor, so the reader carries on down the list from where it grew. The
+  // new rows start at the index the Show more row holds now: it is the row
+  // they replace.
+  const showMore = useCallback(
+    (dir: string): void => {
+      const group = groups.find((g) => g.projectDir === dir);
+      if (group === undefined) return;
+      const from = Math.min(shownCount(dir), group.rows.length);
+      const to = Math.min(from + PICKER_PAGE_SIZE, group.rows.length);
+      if (to === from) return;
+      setShownCounts((prev) => new Map(prev).set(dir, to));
+      const moreIndex = dataSource.indexOfId(
+        pickerSelectionRowId({ kind: "more", projectDir: dir }),
+      );
+      for (let i = from; i < to; i += 1) {
+        const row = group.rows[i];
+        if (isLiveSessionRow(row)) continue;
+        selectRowRef.current({
+          kind: "session-resume",
+          projectDir: dir,
+          sessionId: row.session_id,
+        });
+        if (moreIndex !== undefined) {
+          pickerListRef.current?.moveCursorTo(moreIndex + (i - from));
+        }
+        return;
+      }
+      // Every newly shown session is open elsewhere: the project keeps the
+      // selection, on its New session row.
+      selectRowRef.current({ kind: "session-new", projectDir: dir });
+    },
+    [groups, shownCount, dataSource],
+  );
+
+  // Enter on a band folds or unfolds it, as a disclosure row's does, and on a
+  // Show more row pages in its next sessions. The list captures Enter only
+  // while one of those is the selection; on every other row it falls through
+  // to the picker's default action, Open.
   //
   // ⌘← folds the selection's project and ⌘→ unfolds it, from the band or from
   // any row inside it — Finder's list-view pair. Folding from inside the group
@@ -590,10 +697,14 @@ export function SessionProjectPickerForm({
   // band, which keeps its index: it is above every row the fold removes. While
   // a filter holds a query every matching group is shown open and the fold
   // state is not what the reader sees, so the pair stands down.
-  const onBand = selection?.kind === "group";
+  const onBand = selection?.kind === "group" || selection?.kind === "more";
   const handleListKey = useCallback(
     (event: KeyboardEvent): boolean => {
       if (event.key === "Enter") {
+        if (selection?.kind === "more") {
+          showMore(selection.projectDir);
+          return true;
+        }
         if (selection?.kind !== "group") return false;
         toggleGroup(selection.projectDir);
         return true;
@@ -607,7 +718,7 @@ export function SessionProjectPickerForm({
         event.shiftKey ||
         filterQuery.trim() !== "" ||
         selection === null ||
-        selection.kind === "other"
+        selection.kind === "field"
       ) {
         return false;
       }
@@ -621,7 +732,7 @@ export function SessionProjectPickerForm({
       }
       return true;
     },
-    [selection, toggleGroup, setGroupExpanded, filterQuery, dataSource],
+    [selection, toggleGroup, setGroupExpanded, filterQuery, dataSource, showMore],
   );
 
   const cellContextValue = useMemo(
@@ -632,6 +743,7 @@ export function SessionProjectPickerForm({
       filterQuery,
       onToggleGroup: toggleGroup,
       onRemoveRecent: requestRemoveRecent,
+      onShowMore: showMore,
     }),
     [
       selectedRowId,
@@ -640,6 +752,7 @@ export function SessionProjectPickerForm({
       filterQuery,
       toggleGroup,
       requestRemoveRecent,
+      showMore,
     ],
   );
 
@@ -647,13 +760,42 @@ export function SessionProjectPickerForm({
   // ([P08]); Escape and Enter are the field's and the picker's own.
   const pickerListRef = useRef<TugListViewHandle>(null);
   const pickerFilter = useAttachedFilter(() => pickerListRef.current);
+  // The filter is a question put to the list, so a query takes the selection
+  // back from the project directory field: it falls to the first match, as it
+  // does from a row the filter hides, and the field follows it.
+  const handleFilterQuery = useCallback((query: string): void => {
+    setFilterQuery(query);
+    if (query.trim() !== "") {
+      setChosen((prev) => (prev?.kind === "field" ? null : prev));
+    }
+  }, []);
   const filterDelegate = useMemo(
     () => ({
-      filterFieldDidChangeQuery: setFilterQuery,
+      filterFieldDidChangeQuery: handleFilterQuery,
       ...pickerFilter.delegate,
     }),
-    [pickerFilter],
+    [pickerFilter, handleFilterQuery],
   );
+
+  // The directory the field names is brought into view when the field takes
+  // the selection or names a new directory: its group's last row first, then
+  // its band, so a group taller than the list shows from its top. The list
+  // has drawn this render's rows by the time a passive effect runs; a layout
+  // effect would address rows it has not been handed yet. The cursor moves
+  // with it, so Tab back into the list lands where the field left off.
+  const typedBandIndex =
+    fieldOwns && typedBandId !== null ? dataSource.indexOfId(typedBandId) : undefined;
+  const typedGroupRowCount =
+    typedBandIndex === undefined || typedGroup === null
+      ? 0
+      : rows.filter((r) => r.group.projectDir === typedGroup.projectDir).length;
+  useEffect(() => {
+    if (typedBandIndex === undefined) return;
+    const list = pickerListRef.current;
+    if (list === null) return;
+    list.moveCursorTo(typedBandIndex + typedGroupRowCount - 1);
+    list.moveCursorTo(typedBandIndex);
+  }, [typedBandIndex, typedGroupRowCount]);
 
   // The scan hint speaks for the groups that are open: a folded group's scan
   // changes its count, not what the reader is looking at.
@@ -808,28 +950,36 @@ export function SessionProjectPickerForm({
                   className="session-card-picker-empty"
                   data-testid="session-card-picker-sessions-empty"
                 >
-                  No sessions match
+                  {filterQuery.trim() !== ""
+                    ? "No match in the sessions shown"
+                    : "No sessions match"}
                 </div>
               )}
             </div>
-            {selection?.kind === "other" ? (
-              <label className="session-card-picker-field">
-                <span className="session-card-picker-label">Folder</span>
-                <FolderHost>
-                <TugFileChooser size="sm"
+            <label
+              className="session-card-picker-field"
+              data-testid="session-card-picker-directory"
+              data-owns-selection={fieldOwns ? "true" : undefined}
+            >
+              <span className="session-card-picker-label">
+                New session in another project directory
+              </span>
+              <DirectoryHost>
+                <TugFileChooser
+                  size="sm"
                   inputRef={inputRef}
-                  value={typedPath}
-                  base={typedDir !== "" ? typedDir : "/"}
+                  value={fieldValue}
+                  base={fieldValue.trim() !== "" ? fieldValue.trim() : "/"}
                   kind="directory"
                   placeholder="/path/to/project"
+                  aria-label="Project directory"
                   focusGroup={PICKER_CYCLE_GROUP}
                   focusOrder={PICKER_ORDER_PATH}
                   browseFocusOrder={PICKER_ORDER_BROWSE}
                   chevronFocusOrder={PICKER_ORDER_CHEVRON}
                 />
-                </FolderHost>
-              </label>
-            ) : null}
+              </DirectoryHost>
+            </label>
             <div
               className="session-card-picker-trash-all"
               data-disabled={trashable === 0 ? "true" : undefined}

@@ -1,27 +1,32 @@
 /**
  * The Choose Session sheet's list, as rows — and the selection that walks it.
  *
- * The list is one column of four row kinds: a project's band, its "New session
- * in X" row, its sessions, and, last, the "New session in another folder…" row.
- * Which rows stand is a pure function of the groups, which of them are
- * unfolded, and the filter ({@link pickerRowsFrom}):
+ * The list is one column of four row kinds: a project's band, its "New
+ * session in X" row, its sessions, and — when the project holds more sessions
+ * than it shows — a Show more row. Which rows stand is a pure function of the
+ * groups, which of them are unfolded, how many sessions each shows, and the
+ * filter ({@link pickerRowsFrom}):
  *
  * - With no filter, every group shows its band; an unfolded group adds its New
- *   session row (unless its folder is missing — there is nowhere to start one)
- *   and, once its listing has settled, its sessions. The other-folder row ends
- *   the list.
+ *   session row (unless its directory is missing — there is nowhere to start
+ *   one) and, once its listing has settled, its newest sessions, a page
+ *   ({@link PICKER_PAGE_SIZE}) at a time. A group holding more than it shows
+ *   ends in a Show more row that pages in the next ones.
  * - With a filter, the reader has asked for rows rather than structure: every
  *   group with a match unfolds, every group without one is hidden, the New
- *   session rows and the other-folder row step aside, and each group's
- *   matches are ranked best first.
+ *   session and Show more rows step aside, and each group's matches are ranked
+ *   best first. The filter reads only the sessions a group already shows.
  *
  * The selection is the picker's, not the list's ([D17] keeps cells stateless),
- * and what it says is WHERE Open goes: a band or a New session row is "a new
- * session in this project", a session row is "resume this one", the
- * other-folder row is "a new session in the folder typed below". A selection
- * whose row the list no longer shows is not kept on faith — it falls back to
- * the nearest row that is shown ({@link effectiveSelection}), so Open never
- * acts on something the reader cannot see.
+ * and what it says is WHERE Open goes: a band, a New session row or a Show
+ * more row is "a new session in this project", a session row is "resume this
+ * one". The one
+ * selection with no row is `field`: the project directory field under the list
+ * owns Open, which starts a new session in the directory typed there. A row
+ * selection whose row the list no longer shows is not kept on faith — it falls
+ * back to the nearest row that is shown ({@link effectiveSelection}), so Open
+ * never acts on something the reader cannot see; the field is always in view,
+ * so its selection always stands.
  *
  * {@link PickerRowsDataSource} is the `TugListView` face of the rows, minted
  * once per picker and fed new rows each render, notifying from a layout effect
@@ -47,10 +52,29 @@ export type PickerRow =
   | { readonly kind: "group"; readonly group: PickerGroup; readonly expanded: boolean }
   | { readonly kind: "session-new"; readonly group: PickerGroup }
   | { readonly kind: "session-resume"; readonly group: PickerGroup; readonly row: SessionRow }
-  | { readonly kind: "other" };
+  | {
+      readonly kind: "more";
+      readonly group: PickerGroup;
+      /** How many of the group's sessions are rows. */
+      readonly shown: number;
+      /** How many sessions the group holds. */
+      readonly total: number;
+    };
 
-/** Where Open goes. */
-export type PickerSelection =
+/** How many sessions a project shows at first, and how many each Show more adds. */
+export const PICKER_PAGE_SIZE = 20;
+
+/**
+ * What a Show more row says: how many the next page adds — the true remainder
+ * on the last one — and how far along the project is.
+ */
+export function showMoreLabel(shown: number, total: number): string {
+  const next = Math.min(PICKER_PAGE_SIZE, total - shown);
+  return `Show ${next} more · ${shown} of ${total}`;
+}
+
+/** A selection that names a row of the list. */
+export type PickerRowSelection =
   | { readonly kind: "group"; readonly projectDir: string }
   | { readonly kind: "session-new"; readonly projectDir: string }
   | {
@@ -58,7 +82,13 @@ export type PickerSelection =
       readonly projectDir: string;
       readonly sessionId: string;
     }
-  | { readonly kind: "other" };
+  | { readonly kind: "more"; readonly projectDir: string };
+
+/**
+ * Where Open goes: a row of the list, or the project directory field under it
+ * (`field`), which names no row and whose directory the picker holds.
+ */
+export type PickerSelection = PickerRowSelection | { readonly kind: "field" };
 
 /**
  * The fields a filter term may match on a session row: its name, its callsign,
@@ -68,18 +98,26 @@ function filterFieldsForRow(row: SessionRow): (string | null | undefined)[] {
   return [row.name, row.tag, row.last_user_prompt, row.session_id];
 }
 
-/** The rows the list shows. See the module note for the rules. */
+/**
+ * The rows the list shows. See the module note for the rules. `shownCount`
+ * says how many of a project's sessions are paged in; unset, every project
+ * shows its first page.
+ */
 export function pickerRowsFrom(
   groups: readonly PickerGroup[],
   isExpanded: (projectDir: string) => boolean,
   filterQuery: string,
+  shownCount: (projectDir: string) => number = () => PICKER_PAGE_SIZE,
 ): PickerRow[] {
   const rows: PickerRow[] = [];
   const filtering = filterQuery.trim().length > 0;
   for (const group of groups) {
+    const total = group.rows.length;
+    const shown = Math.min(total, Math.max(0, shownCount(group.projectDir)));
+    const paged = shown === total ? group.rows : group.rows.slice(0, shown);
     if (filtering) {
       if (group.status !== "ready") continue;
-      const matches = filterAndRank(group.rows, filterQuery, filterFieldsForRow);
+      const matches = filterAndRank(paged, filterQuery, filterFieldsForRow);
       if (matches.length === 0) continue;
       rows.push({ kind: "group", group, expanded: true });
       for (const row of matches) rows.push({ kind: "session-resume", group, row });
@@ -89,9 +127,9 @@ export function pickerRowsFrom(
     rows.push({ kind: "group", group, expanded });
     if (!expanded) continue;
     if (group.status !== "missing") rows.push({ kind: "session-new", group });
-    for (const row of group.rows) rows.push({ kind: "session-resume", group, row });
+    for (const row of paged) rows.push({ kind: "session-resume", group, row });
+    if (shown < total) rows.push({ kind: "more", group, shown, total });
   }
-  if (!filtering) rows.push({ kind: "other" });
   return rows;
 }
 
@@ -104,13 +142,13 @@ export function pickerRowId(row: PickerRow): string {
       return `new:${row.group.projectDir}`;
     case "session-resume":
       return `resume:${row.row.session_id}`;
-    case "other":
-      return "other";
+    case "more":
+      return `more:${row.group.projectDir}`;
   }
 }
 
-/** The id of the row a selection names. */
-export function pickerSelectionRowId(selection: PickerSelection): string {
+/** The id of the row a row selection names. */
+export function pickerSelectionRowId(selection: PickerRowSelection): string {
   switch (selection.kind) {
     case "group":
       return `group:${selection.projectDir}`;
@@ -118,8 +156,8 @@ export function pickerSelectionRowId(selection: PickerSelection): string {
       return `new:${selection.projectDir}`;
     case "session-resume":
       return `resume:${selection.sessionId}`;
-    case "other":
-      return "other";
+    case "more":
+      return `more:${selection.projectDir}`;
   }
 }
 
@@ -132,7 +170,7 @@ export function pickerRowEnabled(row: PickerRow): boolean {
 }
 
 /** The selection a row stands for, or `null` for a row that cannot be picked. */
-export function pickerSelectionOf(row: PickerRow): PickerSelection | null {
+export function pickerSelectionOf(row: PickerRow): PickerRowSelection | null {
   if (!pickerRowEnabled(row)) return null;
   switch (row.kind) {
     case "group":
@@ -145,33 +183,32 @@ export function pickerSelectionOf(row: PickerRow): PickerSelection | null {
         projectDir: row.group.projectDir,
         sessionId: row.row.session_id,
       };
-    case "other":
-      return { kind: "other" };
+    case "more":
+      return { kind: "more", projectDir: row.group.projectDir };
   }
 }
 
 /**
- * The selection Open acts on: the one the reader made, while the list still
- * shows it; otherwise the New session row of that selection's own project,
- * then the first New session row (the first group is the one that opens
- * unfolded, so with nothing chosen this is where a session goes), then the
- * first session that can be picked — which is what a filter leaves — and
- * `null` only when the list offers nothing.
+ * The selection Open acts on: the field's, whenever the reader made it; a
+ * row's, while the list still shows that row; otherwise the New session row of
+ * that selection's own project, then the first New session row (the first
+ * group is the one that opens unfolded, so with nothing chosen this is where a
+ * session goes), then the first session that can be picked — which is what a
+ * filter leaves — and `null` only when the list offers nothing.
  */
 export function effectiveSelection(
   rows: readonly PickerRow[],
   chosen: PickerSelection | null,
 ): PickerSelection | null {
   if (chosen !== null) {
+    if (chosen.kind === "field") return chosen;
     const id = pickerSelectionRowId(chosen);
     const row = rows.find((r) => pickerRowId(r) === id);
     if (row !== undefined && pickerRowEnabled(row)) return chosen;
-    if (chosen.kind !== "other") {
-      const own = rows.find(
-        (r) => r.kind === "session-new" && r.group.projectDir === chosen.projectDir,
-      );
-      if (own !== undefined) return pickerSelectionOf(own);
-    }
+    const own = rows.find(
+      (r) => r.kind === "session-new" && r.group.projectDir === chosen.projectDir,
+    );
+    if (own !== undefined) return pickerSelectionOf(own);
   }
   const firstNew = rows.find((r) => r.kind === "session-new");
   if (firstNew !== undefined) return pickerSelectionOf(firstNew);
@@ -181,12 +218,12 @@ export function effectiveSelection(
   return firstSession !== undefined ? pickerSelectionOf(firstSession) : null;
 }
 
-/** The group a selection's project is, among `groups`. */
+/** The group a row selection's project is, among `groups`. */
 export function groupOfSelection(
   groups: readonly PickerGroup[],
   selection: PickerSelection | null,
 ): PickerGroup | null {
-  if (selection === null || selection.kind === "other") return null;
+  if (selection === null || selection.kind === "field") return null;
   return groups.find((g) => g.projectDir === selection.projectDir) ?? null;
 }
 

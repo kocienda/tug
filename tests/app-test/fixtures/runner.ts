@@ -15,7 +15,7 @@ import { expect } from "bun:test";
 import type { App, BodyApp } from "../_harness";
 import { waitForBodyReady } from "../_harness/card-reach";
 import type { SeededFixtureSession } from "./resolve";
-import { CHOOSE_OTHER_FOLDER, PICKER_PATH_FIELD } from "../picker-sessions-fixture";
+import { PICKER_PATH_FIELD } from "../picker-sessions-fixture";
 
 export const PICKER_FORM = ".session-card-picker-form";
 export const OPEN = '[data-tug-focus-key="session-picker-cycle:5"]';
@@ -59,7 +59,7 @@ function clickElement(page: App | BodyApp, selector: string): Promise<boolean> {
 }
 
 /**
- * Set the picker's path field — the one the other-folder row shows — to `path`
+ * Set the picker's path field — the project directory field under its list — to `path`
  * via a React-compatible value write (the native `HTMLInputElement.value`
  * setter + an `input` event), then blur so the completion dropdown the typing
  * opened doesn't overlay the list. Returns false if the field isn't present.
@@ -111,10 +111,9 @@ export async function openFixtureSession(
     { timeoutMs: 8000 },
   );
   // The fixture's project is none of the picker's groups, so take the door a
-  // reader would: choose the other-folder row, and type the path into the field
-  // it shows. The typed folder becomes a group of its own, unfolded, whose
+  // reader would: type the path into the project directory field under the
+  // list. The typed directory becomes a group of its own, unfolded, whose
   // listing carries the seeded session.
-  expect(await page.evalJS<boolean>(CHOOSE_OTHER_FOLDER)).toBe(true);
   await page.waitForCondition<boolean>(
     `document.querySelector(${JSON.stringify(PICKER_PATH_FIELD)}) !== null`,
     { timeoutMs: 5000 },
