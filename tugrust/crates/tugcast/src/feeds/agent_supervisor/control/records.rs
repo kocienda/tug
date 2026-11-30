@@ -188,9 +188,7 @@ fn drop_body(paths: &Paths, action: ControlAction, request: &DropRequest) -> ser
     };
     let done = match (action, &request.item) {
         (ControlAction::CycleShelve, _) => shelve_cycle(paths, repo, &request.cycle).map(shelf),
-        (ControlAction::CycleUnshelve, _) => {
-            unshelve_cycle(paths, repo, &request.cycle).map(shelf)
-        }
+        (ControlAction::CycleUnshelve, _) => unshelve_cycle(paths, repo, &request.cycle).map(shelf),
         (_, Some(item)) => drop_item(paths, repo, &request.cycle, item)
             .map(|dropped| serde_json::json!({ "dropped": [dropped] })),
         (_, None) => close_cycle(paths, repo, &request.cycle)
@@ -645,17 +643,15 @@ impl AgentSupervisor {
             ControlAction::CycleDrop
             | ControlAction::CycleDropAll
             | ControlAction::CycleShelve
-            | ControlAction::CycleUnshelve => {
-                match parse_drop_payload(action, payload) {
-                    Ok(request) => {
-                        tokio::task::spawn_blocking(move || {
-                            drop_body(&Paths::from_env(), action, &request)
-                        })
-                        .await
-                    }
-                    Err(message) => Ok(refusal(verb, message, None)),
+            | ControlAction::CycleUnshelve => match parse_drop_payload(action, payload) {
+                Ok(request) => {
+                    tokio::task::spawn_blocking(move || {
+                        drop_body(&Paths::from_env(), action, &request)
+                    })
+                    .await
                 }
-            }
+                Err(message) => Ok(refusal(verb, message, None)),
+            },
             _ => return ControlOutcome::PassThrough,
         };
         let body = body.unwrap_or_else(|err| {

@@ -255,7 +255,11 @@ fn drop_all_drops_what_is_left_and_refuses_while_an_arc_runs() {
     // The verb names one item or all of them, never both and never neither,
     // and `close` is no longer a verb.
     assert!(!s.out(&["cycle", "drop", &id]).status.success());
-    assert!(!s.out(&["cycle", "drop", &id, "2", "--all"]).status.success());
+    assert!(
+        !s.out(&["cycle", "drop", &id, "2", "--all"])
+            .status
+            .success()
+    );
     assert!(!s.out(&["cycle", "close", &id]).status.success());
     assert_eq!(
         s.json(&["cycle", "show", &id])["entries"][1]["state"],

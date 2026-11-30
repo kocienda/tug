@@ -121,9 +121,7 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
             },
         ),
         CycleCommands::Shelve { id } => ("cycle shelve", run_shelve(&paths, &id, true, json)),
-        CycleCommands::Unshelve { id } => {
-            ("cycle unshelve", run_shelve(&paths, &id, false, json))
-        }
+        CycleCommands::Unshelve { id } => ("cycle unshelve", run_shelve(&paths, &id, false, json)),
         CycleCommands::List { all } => ("cycle list", run_list(&paths, all, json)),
         CycleCommands::Show { id } => return run_show(&paths, &id, json),
         CycleCommands::Check { repair } => return run_check(&paths, repair, json),
