@@ -135,28 +135,42 @@
      cancelled COPY reads a touch loose against the trailing `•`.
      Dial negative to snug COPY in; `0` leaves it on the raw box
      gap; positive loosens. */
-  --tugx-session-z1b-copy-snug: -9px;
+  --tugx-session-z1b-copy-snug: -2px;
+  /* Tuning knob — the room COPY's label cell holds past "Copy" so the
+     "Copied" flash never resizes the button. The cell sits at its start
+     (below), so all of it trails the label; a button after COPY
+     cancels it, and the flash spends it over the `•`, which fades while
+     COPY confirms. Measured at the `xs` size: "Copied" is 14px wider. */
+  --tugx-session-z1b-copy-confirm-room: 14px;
   transform: translateY(var(--tugx-session-z1b-copy-baseline-nudge));
   margin-left: calc(
     var(--tugx-session-z1b-copy-pad-cancel) + var(--tugx-session-z1b-copy-snug)
   );
 }
 
-/* SHARE wears COPY's placement with its own snug: the −9px above was
-   tuned to the copy icon, and SHARE borrowing it stood its icon 7px
-   closer to its `•` than COPY's stands to its own. */
+/* COPY's label cell is as wide as "Copied" and centred the shorter
+   "Copy" in it, which split the spare room either side of the label.
+   Here it sits at the cell's start, so the icon meets its `•` as SHARE's
+   does and the spare room all trails the label. */
+.session-z1b-copy .tug-stable-overlay {
+  justify-items: start;
+}
+
+/* SHARE has no stabilized label, so nothing trails it. */
 .session-z1b-share {
-  --tugx-session-z1b-copy-snug: -2px;
+  --tugx-session-z1b-copy-confirm-room: 0px;
 }
 
 /* A button followed by another (COPY, with SHARE after it) cancels its
-   trailing padding too, so the `•` after it stands one row gap from its
-   label, as every other `•` does. Only the padding and the 1px border
-   are cancelled: the label ends where its glyphs end, with no icon after
-   it to snug past. The last button keeps its padding, which falls past
-   the row's end and is never seen. */
+   trailing padding, its 1px border and the room its label holds for
+   "Copied", so the `•` after it stands one row gap from its label, as
+   every other `•` does. The last button keeps all three, which fall past
+   the row's end and are never seen. */
 .session-z1b-copy:not(:last-child) {
-  margin-right: calc(var(--tugx-session-z1b-copy-pad-cancel) - 1px);
+  margin-right: calc(
+    var(--tugx-session-z1b-copy-pad-cancel) - 1px -
+      var(--tugx-session-z1b-copy-confirm-room)
+  );
 }
 
 /* And the `•` after a button fades while that button shows chrome, for

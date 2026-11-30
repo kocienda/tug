@@ -6,9 +6,11 @@
  *
  *   0. The `•` between COPY and SHARE is spaced as the `•` before COPY is:
  *      as far from the label before it, and as far from the icon after it.
- *      COPY was the row's last item, so its trailing padding was never
- *      seen; with SHARE after it, that padding opened a wide gap before
- *      the `•`.
+ *      COPY was the row's last item, so its trailing padding and the room
+ *      its label holds for "Copied" were never seen; with SHARE after it,
+ *      both opened a wide gap before the `•`. Ink is read from visible text
+ *      only: the hidden "Copied" sizer ends past "Copy", and measuring it
+ *      once passed this gate over the very gap it exists to catch.
  *   A. SHARE in an answer's footer, beside COPY, opens the shade at step 2
  *      with that one entry selected: the description names it by the address
  *      the card shows, the checks are hidden, and Include, Format and the
@@ -106,11 +108,14 @@ describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade's two steps", () => 
           var copyWrap = dot.previousElementSibling;
           var refDot = copyWrap.previousElementSibling;
           var refText = refDot.previousElementSibling;
+          var seen = function(n){
+            return n.parentElement !== null && getComputedStyle(n.parentElement).visibility === 'visible';
+          };
           var inkRight = function(el){
             var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
             var right = null, n;
             while ((n = walker.nextNode())) {
-              if (n.textContent.trim() === '') continue;
+              if (n.textContent.trim() === '' || !seen(n)) continue;
               var range = document.createRange();
               range.selectNodeContents(n);
               var rects = range.getClientRects();
@@ -123,7 +128,7 @@ describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade's two steps", () => 
             var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
             var n;
             while ((n = walker.nextNode())) {
-              if (n.textContent.trim() === '') continue;
+              if (n.textContent.trim() === '' || !seen(n)) continue;
               var range = document.createRange();
               range.selectNodeContents(n);
               var rects = range.getClientRects();
@@ -134,7 +139,7 @@ describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade's two steps", () => 
           var copyRight = inkRight(copyWrap);
           var dotLeft = inkLeft(dot), dotRight = inkRight(dot);
           var icon = shareWrap.querySelector('svg');
-          var copyIcon = copyWrap.querySelector('svg');
+          var copyIcon = copyWrap.querySelector('[data-tug-stable="active"] svg') || copyWrap.querySelector('svg');
           var refRight = inkRight(refText);
           var refDotLeft = inkLeft(refDot), refDotRight = inkRight(refDot);
           if (copyRight === null || dotLeft === null || icon === null || copyIcon === null || refRight === null || refDotLeft === null) return null;
