@@ -962,7 +962,7 @@ export function SessionProjectPickerForm({
               data-owns-selection={fieldOwns ? "true" : undefined}
             >
               <span className="session-card-picker-label">
-                New session in another project directory
+                Project directory
               </span>
               <DirectoryHost>
                 <TugFileChooser

@@ -1170,6 +1170,7 @@
   flex-direction: column;
   gap: var(--tug-space-md);
   flex: 0 0 auto;
+  margin-top: var(--tug-space-lg);
 }
 
 /* Keep a session row's trash icon visible while its confirm popover is open
