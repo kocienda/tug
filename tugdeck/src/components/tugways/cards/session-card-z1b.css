@@ -142,6 +142,36 @@
   );
 }
 
+/* SHARE wears COPY's placement with its own snug: the −9px above was
+   tuned to the copy icon, and SHARE borrowing it stood its icon 7px
+   closer to its `•` than COPY's stands to its own. */
+.session-z1b-share {
+  --tugx-session-z1b-copy-snug: -2px;
+}
+
+/* A button followed by another (COPY, with SHARE after it) cancels its
+   trailing padding too, so the `•` after it stands one row gap from its
+   label, as every other `•` does. Only the padding and the 1px border
+   are cancelled: the label ends where its glyphs end, with no icon after
+   it to snug past. The last button keeps its padding, which falls past
+   the row's end and is never seen. */
+.session-z1b-copy:not(:last-child) {
+  margin-right: calc(var(--tugx-session-z1b-copy-pad-cancel) - 1px);
+}
+
+/* And the `•` after a button fades while that button shows chrome, for
+   the same reason the `•` before it does. */
+.session-z1b-copy:has(
+    .tug-button:is(
+      :hover,
+      :focus-visible,
+      [data-tug-confirming="true"]
+    )
+  )
+  + .session-z1b-separator {
+  opacity: 0;
+}
+
 /* ============================================================================
    End-state display
    ============================================================================

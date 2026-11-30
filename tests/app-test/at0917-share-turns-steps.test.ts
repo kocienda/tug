@@ -4,6 +4,11 @@
  *
  * ## What this gates
  *
+ *   0. The `•` between COPY and SHARE is spaced as the `•` before COPY is:
+ *      as far from the label before it, and as far from the icon after it.
+ *      COPY was the row's last item, so its trailing padding was never
+ *      seen; with SHARE after it, that padding opened a wide gap before
+ *      the `•`.
  *   A. SHARE in an answer's footer, beside COPY, opens the shade at step 2
  *      with that one entry selected: the description names it by the address
  *      the card shows, the checks are hidden, and Include, Format and the
@@ -89,6 +94,68 @@ describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade's two steps", () => 
         })()`);
         note("at0917 target entry", selectedKey);
         expect(selectedKey, "the answer's SHARE carries its entry key").not.toBe("");
+
+        // ── 0. The footer reads evenly ─────────────────────────────────────
+        // Ink to ink, against the `•` before COPY: the row snugs a button's
+        // icon to the `•` ahead of it, so both `•`s must read the same.
+        const spacing = await card.evalJS<{ before: number; after: number; refBefore: number; refAfter: number } | null>(`(function(){
+          var share = document.querySelector(${JSON.stringify(`${ANSWER_SHARE}[data-entry-key="`)} + ${JSON.stringify(selectedKey)} + '"]');
+          if (share === null) return null;
+          var shareWrap = share.closest('.session-z1b-share');
+          var dot = shareWrap.previousElementSibling;
+          var copyWrap = dot.previousElementSibling;
+          var refDot = copyWrap.previousElementSibling;
+          var refText = refDot.previousElementSibling;
+          var inkRight = function(el){
+            var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            var right = null, n;
+            while ((n = walker.nextNode())) {
+              if (n.textContent.trim() === '') continue;
+              var range = document.createRange();
+              range.selectNodeContents(n);
+              var rects = range.getClientRects();
+              // A text node with no box (hidden, or generated for a sizer) has no ink.
+              if (rects.length > 0) right = rects[rects.length - 1].right;
+            }
+            return right;
+          };
+          var inkLeft = function(el){
+            var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            var n;
+            while ((n = walker.nextNode())) {
+              if (n.textContent.trim() === '') continue;
+              var range = document.createRange();
+              range.selectNodeContents(n);
+              var rects = range.getClientRects();
+              if (rects.length > 0) return rects[0].left;
+            }
+            return null;
+          };
+          var copyRight = inkRight(copyWrap);
+          var dotLeft = inkLeft(dot), dotRight = inkRight(dot);
+          var icon = shareWrap.querySelector('svg');
+          var copyIcon = copyWrap.querySelector('svg');
+          var refRight = inkRight(refText);
+          var refDotLeft = inkLeft(refDot), refDotRight = inkRight(refDot);
+          if (copyRight === null || dotLeft === null || icon === null || copyIcon === null || refRight === null || refDotLeft === null) return null;
+          return {
+            before: Math.round(dotLeft - copyRight),
+            after: Math.round(icon.getBoundingClientRect().left - dotRight),
+            refBefore: Math.round(refDotLeft - refRight),
+            refAfter: Math.round(copyIcon.getBoundingClientRect().left - refDotRight),
+          };
+        })()`);
+        note("at0917 footer spacing", JSON.stringify(spacing));
+        expect(spacing, "the footer's COPY, its `•` and SHARE are measurable").not.toBeNull();
+        expect(
+          Math.abs(spacing!.before - spacing!.refBefore),
+          "the `•` after COPY stands as far from COPY's label as the `•` before COPY does from the text before it",
+        ).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(spacing!.after - spacing!.refAfter),
+          "SHARE's icon stands as close to its `•` as COPY's does",
+        ).toBeLessThanOrEqual(2);
+
         await card.nativeClickAtElement(`${ANSWER_SHARE}[data-entry-key="${selectedKey}"]`);
         await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SEND_STEP)})`, {
           timeoutMs: 6_000,
