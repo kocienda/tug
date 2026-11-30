@@ -180,7 +180,12 @@ function expectHeaderPlaced(r: HeaderReading, expectVisible: boolean): void {
   expect(r.visible).toBe(r.expectedVisible);
   if (!r.visible) return;
   expect(r.headerText).toBe(r.postText);
-  expect(Math.abs(r.headerTop - r.expectedTop)).toBeLessThanOrEqual(0.5);
+  // Snapped to the device-pixel grid, but never below where the sticky pin
+  // would sit: a header a sliver under the scrollport top leaves a strip the
+  // posts scroll through behind it. Above it, by under a device pixel, is
+  // clipped by the pane body.
+  expect(r.headerTop - r.expectedTop).toBeLessThanOrEqual(0.01);
+  expect(r.expectedTop - r.headerTop).toBeLessThanOrEqual(0.5);
   expect(Math.abs(r.headerLeft - r.pinLeft)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(r.headerWidth - r.pinWidth)).toBeLessThanOrEqual(0.5);
 }
