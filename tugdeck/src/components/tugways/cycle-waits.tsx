@@ -4,7 +4,9 @@
  *
  * An entry's row uses it for what the entry waits on ("Waits on 2 3"), and a
  * sketch's row for the entries that came from it ("Arcs 1 2 4"). A number
- * that is met draws in the joined tone with a check. Presentational: the
+ * that is met draws in the joined tone with a check. Three or more numbers
+ * in a row are one chip, a range (`cycleWaitsRuns`), and a run too long for
+ * its line wraps. Presentational: the
  * host says which numbers and which are met. It renders nothing when there
  * are no numbers.
  *
@@ -19,6 +21,7 @@ import "./cycle-waits.css";
 import React from "react";
 import { Check } from "lucide-react";
 
+import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-waits-runs";
 import { cn } from "@/lib/utils";
 
 /** One number in the run. */
@@ -51,10 +54,10 @@ export const CycleWaits = React.forwardRef<HTMLSpanElement, CycleWaitsProps>(fun
   return (
     <span ref={ref} data-slot="tug-cycle-waits" className={cn("tug-cycle-waits", className)} {...rest}>
       <span className="tug-cycle-waits-label">{label}</span>
-      {items.map((item) => (
-        <span key={item.n} className="tug-cycle-waits-chip" data-met={item.met ? "" : undefined}>
-          {item.n}
-          {item.met && checks ? <Check size={10} aria-hidden /> : null}
+      {cycleWaitsRuns(items).map((run) => (
+        <span key={run.from} className="tug-cycle-waits-chip" data-met={run.met ? "" : undefined}>
+          {cycleWaitsRunText(run)}
+          {run.met && checks ? <Check size={10} aria-hidden /> : null}
         </span>
       ))}
     </span>

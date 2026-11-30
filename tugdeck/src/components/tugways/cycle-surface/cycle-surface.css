@@ -71,7 +71,6 @@
  * | --tug7-element-tone-border-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -live-tile[data-state="running"] (border-color) |
  * | --tug7-element-tone-fill-normal-active-rest      | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="running"] (background) |
  * | --tug7-element-tone-fill-normal-success-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | -strip > [data-state="joined"] (background) |
- * | --tug7-element-tone-icon-normal-accent-rest      | --tug7-surface-global-primary-normal-raised-rest  | informational | -live-ready (color) |
  * | --tug7-element-tone-icon-normal-agent-rest       | --tug7-surface-global-primary-normal-raised-rest  | informational | -flag[data-tone="fresh"] > svg, -flag-new on a sketch row (color); -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-icon-normal-agent-rest       | --tug7-surface-global-primary-normal-content-rest | informational | -flag[data-tone="fresh"] > svg, -flag-new in an arc row (color) |
  * | --tug7-element-tone-icon-normal-caution-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | -flag[data-tone="stale"] > svg on a sketch row (color) |
@@ -301,6 +300,17 @@
   margin-inline-start: auto;
   padding-inline-start: var(--tug-space-sm);
   font-size: var(--tug-font-size-sm);
+}
+
+/* A sketch's run of arcs may be longer than the line has room for: it gives
+   way and wraps inside its own box, flush to the row's end. */
+.tug-cycle-surface-title-end[data-run] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tug-cycle-surface-title-end[data-run] .tug-cycle-waits {
+  justify-content: flex-end;
 }
 
 .tug-cycle-surface-headline {
@@ -695,7 +705,9 @@
 
 .tug-cycle-surface-live {
   display: flex;
-  flex-direction: column;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--tug-space-xs);
   min-width: 0;
 }
@@ -704,15 +716,44 @@
   gap: var(--tug-space-sm);
   min-block-size: 34px;
   min-width: 0;
+  /* A number tile is at least the width of the map's own tile. */
+  min-inline-size: 44px;
+  justify-content: center;
   padding-inline: 10px;
   font-weight: var(--tug-font-weight-regular);
+}
+
+/* Past the strip's last line shown: a tile out of sight, and the count that
+   stands for the folded tiles when nothing is folded. */
+.tug-cycle-surface-live [data-folded] {
+  display: none;
+}
+
+/* The count that stands for the folded tiles: a tile's box, in muted ink. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-live-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: 34px;
+  min-inline-size: 44px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font: inherit;
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
 .tug-cycle-surface-live-tile .tug-cycle-surface-live-n {
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* Next up: not yet startable, so the tile is drawn in a dashed outline. */
+/* Waiting: not yet startable, so the tile is drawn in a dashed outline. */
 .tug-cycle-surface-live-tile[data-state="waiting"] {
   border-style: dashed;
 }
@@ -734,15 +775,6 @@
 
 .tug-cycle-surface-live-n {
   font-size: var(--tug-font-size-md);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-surface-live-ready {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: var(--tug-font-weight-regular);
-  color: var(--tug7-element-tone-icon-normal-accent-rest);
 }
 
 /* The sketches the shown arcs came from, at the head of the line. */
@@ -793,6 +825,13 @@
   --tugx-arc-track-cell-w: 12px;
   --tugx-arc-track-steps-w: 48px;
   min-block-size: 28px;
+  min-inline-size: 36px;
+  padding-inline: 8px;
+}
+
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-live-more {
+  min-block-size: 28px;
+  min-inline-size: 36px;
   padding-inline: 8px;
 }
 

@@ -90,7 +90,6 @@ import { cycleCloseDrops, cycleCloseWords, cycleDropName, cycleMayDrop } from "@
 import {
   cycleDotOf,
   cycleMapMarks,
-  cycleNextUp,
   cycleSealLines,
   cycleStaleWord,
   cycleViewEntries,
@@ -433,7 +432,7 @@ function SketchRow({
             ) : null}
             {versions.length > 0 ? <span className="tug-cycle-surface-count">{`${versions.length + 1} versions`}</span> : null}
             {sketch.entries.length > 0 ? (
-              <span className="tug-cycle-surface-title-end">
+              <span className="tug-cycle-surface-title-end" data-run="">
                 <CycleWaits label="Arcs" items={sketch.entries.map((n) => ({ n, met: true }))} checks={false} />
               </span>
             ) : null}
@@ -819,9 +818,72 @@ const VIEW_ITEMS: TugChoiceItem[] = [
 ];
 
 /**
- * The map of the pending and active views, on one line: the sketches the
- * shown entries came from, then each shown entry as a tile. A running tile
- * holds its arc's whole line. What the view leaves out has no mark here.
+ * How many lines of tiles the strip shows before it folds the rest behind a
+ * count.
+ */
+const STRIP_LINES = 3;
+
+/**
+ * Fold the strip's tiles to `STRIP_LINES` lines, in the DOM alone ([L06]):
+ * the tiles past the fold and the count that stands for them are marked
+ * `data-folded`, and the count's text is how many it hides. A strip marked
+ * `data-expanded` shows every tile and its count reads `Fewer`. Lines are
+ * read from the tiles' own boxes, so the fold follows the width it is given.
+ */
+function foldStrip(live: HTMLElement): void {
+  const more = live.querySelector<HTMLElement>('[data-slot="cycle-surface-more"]');
+  if (more === null) return;
+  const tiles = Array.from(live.querySelectorAll<HTMLElement>(".tug-cycle-surface-live-tile"));
+  for (const tile of tiles) tile.removeAttribute("data-folded");
+  more.setAttribute("data-folded", "");
+  // The lines the tiles stand on with nothing folded: a tile starts a new
+  // line when its top is at or below the bottom of the line before it.
+  let lines = 0;
+  let bottom = -Infinity;
+  let kept = tiles.length;
+  let keptBottom = Infinity;
+  for (const [i, tile] of tiles.entries()) {
+    const box = tile.getBoundingClientRect();
+    if (box.top >= bottom - 1) {
+      lines += 1;
+      if (lines === STRIP_LINES + 1) {
+        kept = i;
+        keptBottom = bottom;
+      }
+      bottom = box.bottom;
+    } else bottom = Math.max(bottom, box.bottom);
+  }
+  if (kept === tiles.length) {
+    live.removeAttribute("data-expanded");
+    return;
+  }
+  more.removeAttribute("data-folded");
+  if (live.hasAttribute("data-expanded")) {
+    more.textContent = "Fewer";
+    more.setAttribute("aria-label", "Show fewer arcs");
+    return;
+  }
+  const say = (): void => {
+    for (const tile of tiles.slice(kept)) tile.setAttribute("data-folded", "");
+    more.textContent = `+${tiles.length - kept}`;
+    more.setAttribute("aria-label", `Show ${tiles.length - kept} more arcs`);
+  };
+  say();
+  // The count takes a tile's place: give it one more until it stands on the
+  // last line shown.
+  while (kept > 1 && more.getBoundingClientRect().top >= keptBottom - 1) {
+    kept -= 1;
+    say();
+  }
+}
+
+/**
+ * The map of the pending and active views: the sketches the shown entries
+ * came from, then each shown entry as a tile, wrapped to the host's width.
+ * A running tile holds its arc's whole line and stands first; a ready or
+ * waiting tile is its number alone, in its state's outline. Past
+ * `STRIP_LINES` lines the rest fold behind a count, which a press unfolds.
+ * What the view leaves out has no mark here.
  */
 function FocusStrip({
   read,
@@ -834,8 +896,27 @@ function FocusStrip({
   chosen: ReadonlySet<string>;
   onPress: (key: string) => void;
 }): React.ReactElement {
-  const next = cycleNextUp(read.entries);
-  const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
+  // Running first, so the fold only ever hides what is ready or waiting.
+  const ordered = [...shown.filter((e) => e.state === "running"), ...shown.filter((e) => e.state !== "running")];
+  const labels = new Map(read.tiles.map((t) => [t.n, t.label]));
+  const liveRef = useRef<HTMLSpanElement>(null);
+  const shownKey = ordered.map((e) => `${e.n}:${e.state}`).join(" ");
+  useLayoutEffect(() => {
+    const live = liveRef.current;
+    if (live === null) return;
+    foldStrip(live);
+    // The fold follows the strip's width. It is idempotent, so the height
+    // change it makes itself brings one more call and then rest.
+    const observer = new ResizeObserver(() => foldStrip(live));
+    observer.observe(live);
+    return () => observer.disconnect();
+  }, [shownKey]);
+  const toggleFold = (event: React.MouseEvent<HTMLButtonElement>): void => {
+    const live = event.currentTarget.parentElement;
+    if (live === null) return;
+    live.toggleAttribute("data-expanded");
+    foldStrip(live);
+  };
   // The sketches the shown entries came from, as the lines they stand in: a
   // sketch that follows another is drawn after it on one line, as an arc
   // row's `From` draws it, and a want of its own starts a line of its own.
@@ -873,33 +954,31 @@ function FocusStrip({
         </>
       ) : null}
       {shown.length > 0 ? (
-        <span className="tug-cycle-surface-live">
-          {shown.map((e) => (
-            <button
-              key={e.n}
-              type="button"
-              className="tug-cycle-surface-live-tile"
-              data-entry={e.n}
-              data-state={e.state}
-              data-chosen={chosen.has(entryKey(e.n)) || undefined}
-              onClick={() => onPress(entryKey(e.n))}
-            >
-              <span className="tug-cycle-surface-live-n">{e.n}</span>
-              {e.state === "running" ? (
-                e.track !== null ? <ArcLifecycleLine model={e.track} /> : null
-              ) : e.state === "ready" ? (
-                <span className="tug-cycle-surface-live-ready">
-                  <Play size={12} aria-hidden />
-                  Ready
-                </span>
-              ) : next.has(e.n) ? (
-                <span className="tug-cycle-surface-eyebrow">Next up</span>
-              ) : (
-                <CycleWaits label="Waits on" items={e.waits.map((n) => ({ n, met: joined.has(n) }))} />
-              )}
-              <span className="tug-cycle-surface-dot" data-kind={cycleDotOf(read, seen, entryKey(e.n), e.n)} aria-hidden="true" />
-            </button>
+        <span ref={liveRef} className="tug-cycle-surface-live">
+          {ordered.map((e) => (
+            <TugTooltip key={e.n} content={labels.get(e.n) ?? e.sentence}>
+              <button
+                type="button"
+                className="tug-cycle-surface-live-tile"
+                data-entry={e.n}
+                data-state={e.state}
+                data-chosen={chosen.has(entryKey(e.n)) || undefined}
+                aria-label={`${e.n}, ${labels.get(e.n) ?? e.sentence}`}
+                onClick={() => onPress(entryKey(e.n))}
+              >
+                <span className="tug-cycle-surface-live-n">{e.n}</span>
+                {e.state === "running" && e.track !== null ? <ArcLifecycleLine model={e.track} /> : null}
+                <span className="tug-cycle-surface-dot" data-kind={cycleDotOf(read, seen, entryKey(e.n), e.n)} aria-hidden="true" />
+              </button>
+            </TugTooltip>
           ))}
+          <button
+            type="button"
+            className="tug-cycle-surface-live-more"
+            data-slot="cycle-surface-more"
+            data-folded=""
+            onClick={toggleFold}
+          />
         </span>
       ) : (
         <span className="tug-cycle-surface-quiet">Nothing is running</span>
