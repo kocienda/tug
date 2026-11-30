@@ -1,4 +1,4 @@
-//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|keep|drop|find|list|show|check` —
+//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|keep|drop|shelve|unshelve|find|list|show|check` —
 //! a cycle's record, written and read back, and the arc statements that
 //! queue its arcs: checked before they are written, and listed after.
 //!
@@ -8,8 +8,9 @@
 //! reads every cycle on the machine for a broken chain, and every checkout
 //! that keeps cycles for a live arc on none of them. Every entry's state
 //! is derived from the arc log as it is read, never stored, and so is
-//! whether the cycle is closed: `list` leaves a closed cycle out unless
-//! `--all` is passed, and every other verb reads it like any other.
+//! whether the cycle is closed. Shelved is stored, by `shelve`. `list` leaves
+//! a closed or shelved cycle out unless `--all` is passed, and every other
+//! verb reads it like any other.
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -112,8 +113,17 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
             "cycle propose",
             run_propose(&paths, &id, &letter, &reason, json),
         ),
-        CycleCommands::Drop { id, item } => ("cycle drop", run_drop(&paths, &id, &item, json)),
-        CycleCommands::Close { id } => ("cycle close", run_close(&paths, &id, json)),
+        CycleCommands::Drop { id, item, all } => (
+            "cycle drop",
+            match item {
+                Some(item) if !all => run_drop(&paths, &id, &item, json),
+                _ => run_drop_all(&paths, &id, json),
+            },
+        ),
+        CycleCommands::Shelve { id } => ("cycle shelve", run_shelve(&paths, &id, true, json)),
+        CycleCommands::Unshelve { id } => {
+            ("cycle unshelve", run_shelve(&paths, &id, false, json))
+        }
         CycleCommands::List { all } => ("cycle list", run_list(&paths, all, json)),
         CycleCommands::Show { id } => return run_show(&paths, &id, json),
         CycleCommands::Check { repair } => return run_check(&paths, repair, json),
@@ -324,7 +334,7 @@ struct KeepPayload {
 }
 
 /// `cycle keep`: one `cycle.keep` line naming a cycle of this checkout that
-/// is not closed, by the calling session.
+/// is neither closed nor shelved, by the calling session.
 fn run_keep(paths: &Paths, id: &str, note: Option<&str>, json: bool) -> Result<(), AppError> {
     use tugarc_core::work_log::{self, WorkKind, WorkObject};
     let repo = repo()?;
@@ -338,6 +348,14 @@ fn run_keep(paths: &Paths, id: &str, note: Option<&str>, json: bool) -> Result<(
         return Err(AppError::Exit1(
             "cycle_closed",
             format!("cycle {id} is closed: the keeper leaves finished work alone"),
+        ));
+    }
+    if record.shelved.is_some() {
+        return Err(AppError::Exit1(
+            "cycle_shelved",
+            format!(
+                "cycle {id} is shelved: the keeper leaves it alone until `tugtool cycle unshelve {id}`"
+            ),
         ));
     }
     let note = note
@@ -570,22 +588,22 @@ fn run_drop(paths: &Paths, id: &str, item: &str, json: bool) -> Result<(), AppEr
 }
 
 #[derive(Serialize)]
-struct ClosePayload {
+struct DropAllPayload {
     id: String,
     #[serde(flatten)]
     done: cycle::ClosedCycle,
 }
 
-/// `cycle close`: drop what is left on a cycle, and print each item dropped
-/// and then how the cycle reads. A cycle with nothing to drop prints only
-/// that last line.
-fn run_close(paths: &Paths, id: &str, json: bool) -> Result<(), AppError> {
+/// `cycle drop --all`: drop what is left on a cycle, and print each item
+/// dropped and then how the cycle reads. A cycle with nothing to drop prints
+/// only that last line.
+fn run_drop_all(paths: &Paths, id: &str, json: bool) -> Result<(), AppError> {
     let repo = repo()?;
     let done = cycle::close_cycle(paths, &repo, id)?;
     if json {
         print_ok(
-            "cycle close",
-            ClosePayload {
+            "cycle drop",
+            DropAllPayload {
                 id: id.to_string(),
                 done,
             },
@@ -598,6 +616,33 @@ fn run_close(paths: &Paths, id: &str, json: bool) -> Result<(), AppError> {
             }
         }
         println!("{id}  {}", if done.closed { "closed" } else { "open" });
+    }
+    Ok(())
+}
+
+/// `cycle shelve` and `cycle unshelve`: set or clear the cycle's shelved
+/// mark, and print how the cycle now reads.
+fn run_shelve(paths: &Paths, id: &str, shelve: bool, json: bool) -> Result<(), AppError> {
+    let repo = repo()?;
+    let done = if shelve {
+        cycle::shelve_cycle(paths, &repo, id)?
+    } else {
+        cycle::unshelve_cycle(paths, &repo, id)?
+    };
+    if json {
+        let command = if shelve {
+            "cycle shelve"
+        } else {
+            "cycle unshelve"
+        };
+        print_ok(command, done);
+    } else {
+        let reads = if done.shelved.is_some() {
+            "shelved"
+        } else {
+            "in view"
+        };
+        println!("{id}  {reads}");
     }
     Ok(())
 }
@@ -689,6 +734,9 @@ struct ListRow {
     landed: usize,
     total: usize,
     closed: bool,
+    /// When the cycle was shelved, while it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shelved: Option<String>,
 }
 
 fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
@@ -702,12 +750,13 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
                 total: view.entries.len(),
                 landed: view.landed,
                 closed: view.closed,
+                shelved: view.shelved,
                 id: view.id,
                 name: view.name,
                 updated: view.updated,
             }
         })
-        .filter(|row| all || !row.closed)
+        .filter(|row| all || (!row.closed && row.shelved.is_none()))
         .collect();
     if json {
         print_ok("cycle list", rows);
@@ -715,8 +764,13 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
     }
     for row in &rows {
         let closed = if row.closed { "  closed" } else { "" };
+        let shelved = if row.shelved.is_some() {
+            "  shelved"
+        } else {
+            ""
+        };
         println!(
-            "{}  {}/{}  {}{closed}",
+            "{}  {}/{}  {}{closed}{shelved}",
             row.id, row.landed, row.total, row.name
         );
     }
@@ -831,12 +885,17 @@ fn state_word(state: EntryState) -> &'static str {
 /// The plain-text form of `cycle show`.
 fn render(view: &CycleView) -> String {
     let mut out = format!(
-        "{}  {}  {}/{} landed{}\n",
+        "{}  {}  {}/{} landed{}{}\n",
         view.id,
         view.name,
         view.landed,
         view.entries.len(),
-        if view.closed { "  closed" } else { "" }
+        if view.closed { "  closed" } else { "" },
+        if view.shelved.is_some() {
+            "  shelved"
+        } else {
+            ""
+        }
     );
     for s in &view.sketches {
         let dropped = if s.dropped.is_some() { "  dropped" } else { "" };

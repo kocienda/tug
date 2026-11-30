@@ -125,6 +125,14 @@ beforeAll(() => {
   run(["cycle", "add-entry", cycleId, "--brief", "briefs/at0899-two.md", "--wait", "1", "--from", "A"]);
   run(["cycle", "add-entry", cycleId, "--brief", "briefs/at0899-three.md", "--wait", "1", "--from", "A"]);
 
+  // A second cycle, shelved: it is drawn nowhere but in the Shelved
+  // disclosure at the card's foot, whose head the census reads.
+  const shelvedId = run(["cycle", "create", "--name", "at0899-shelved"]);
+  const second = run(["sketch", "record"], "A cycle that is shelved.\n");
+  run(["cycle", "add-sketch", shelvedId, second.split(/\s+/)[1] ?? ""]);
+  run(["cycle", "add-entry", shelvedId, "--brief", "briefs/at0899-one.md", "--from", "A"]);
+  run(["cycle", "shelve", shelvedId]);
+
   fixtureDir = seedScratchSession(projectDir(), SID);
 });
 
@@ -236,12 +244,18 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a surface on the Cycles & Arcs 
             { selector: PIN },
             { selector: `${PIN} [data-slot="cycle-surface-header"]` },
             { selector: `${PIN} [data-slot="cycle-surface-name"]` },
+            // The header's two controls on a cycle with no arc running.
+            { selector: `${PIN} [data-slot="cycle-surface-shelve"]` },
+            { selector: `${PIN} [data-slot="cycle-surface-drop-all"]` },
             { selector: `${PIN} .tug-cycle-surface-well` },
             { selector: entryRow(1) },
             { selector: `${entryRow(1)} .tug-cycle-surface-number` },
             { selector: `${entryRow(1)} .tug-cycle-surface-content` },
             { selector: SKETCHES },
             { selector: `${SURFACE} [data-slot="cycle-surface-footer"]` },
+            // The Shelved disclosure's head, folded, at the card's foot.
+            { selector: `${CARD} [data-slot="arcs-shelved"]` },
+            { selector: `${CARD} [data-slot="arcs-shelved-head"]` },
           ]),
         );
 

@@ -2091,6 +2091,9 @@ fn callsigns_by_arc(
 /// entry settles. Closed is derived in the same read, so an undone join or
 /// an entry added to the cycle brings it back with no gesture.
 ///
+/// A shelved cycle is open, so it is here, carrying when it was shelved:
+/// the surfaces leave it out of their trays and list it apart.
+///
 /// Composed by the project that composes the repository's arcs, and hidden
 /// exactly when they are: an app-test's aggregate lists no cycle the
 /// developer is carrying in the checkout under test.
@@ -2291,6 +2294,7 @@ fn cycle_wire(
         updated: view.updated,
         project_dir: view.project_dir,
         created_by: view.created_by,
+        shelved: view.shelved,
         entries,
         sketches: view
             .sketches

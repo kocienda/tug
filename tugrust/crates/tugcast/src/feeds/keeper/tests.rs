@@ -238,6 +238,12 @@ async fn a_gate_ends_the_run_before_any_turn() {
         Tended::Closed
     );
 
+    // A shelved cycle is left alone whatever its concerns, and is tended
+    // again once it is unshelved.
+    tugarc_core::cycle::shelve_cycle(&f.paths, &f.repo, &f.cycle).unwrap();
+    assert_eq!(p.tend(&f.repo, &subject(&f), None).await, Tended::Shelved);
+    tugarc_core::cycle::unshelve_cycle(&f.paths, &f.repo, &f.cycle).unwrap();
+
     assert_eq!(
         p.tend(&f.repo, &Subject::Cycle("0badc0de".into()), None)
             .await,

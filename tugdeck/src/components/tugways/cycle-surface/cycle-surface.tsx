@@ -25,12 +25,17 @@
  * that has not started, and a sketch no entry came from. It is one press and
  * the host's to send; a refusal is shown on the row in the writer's words.
  *
- * Close is in the header, so a folded cycle has it: it stands while no arc
- * is running and something is left to drop. The first press replaces the
+ * Drop All is in the header, so a folded cycle has it: it stands while no
+ * arc is running and something is left to drop. The first press replaces the
  * header's second row with the line naming what will be dropped, beside
- * Close and Cancel; the second sends it. Cancel, Escape and a press anywhere
- * else on the header put the row back. Whether the confirm is up is the
- * surface's own and is kept nowhere.
+ * Drop All and Cancel; the second sends it. Cancel, Escape and a press
+ * anywhere else on the header put the row back. Whether the confirm is up is
+ * the surface's own and is kept nowhere.
+ *
+ * Shelve stands beside Drop All, wherever Drop All does. It is one press and
+ * the host's to send: nothing is dropped, so there is nothing to confirm. It
+ * steps aside while Drop All's confirm is up. A refusal of either is shown
+ * under the header in the writer's words.
  *
  * The keeper has no row of its own. What it did is a flag on the row it
  * changed and a dot on that row's map mark, new until the row is opened; the
@@ -86,7 +91,7 @@ import type {
   CycleReadSource,
   CycleReadVersion,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { cycleCloseDrops, cycleCloseWords, cycleDropName, cycleMayDrop } from "@/components/tugways/cycle-surface/cycle-read";
+import { cycleDropAllItems, cycleDropAllWords, cycleDropName, cycleMayDrop, cycleMayShelve } from "@/components/tugways/cycle-surface/cycle-read";
 import {
   cycleDotOf,
   cycleMapMarks,
@@ -1040,8 +1045,10 @@ export interface CycleSurfaceProps {
    * no row has Drop.
    */
   onDrop?: (item: string) => void;
-  /** Close the cycle: drop all that has not started. Absent, the header has no Close. */
-  onClose?: () => void;
+  /** Drop all of the cycle that has not started. Absent, the header has no Drop All. */
+  onDropAll?: () => void;
+  /** Shelve the cycle: out of view, with nothing dropped. Absent, the header has no Shelve. */
+  onShelve?: () => void;
   /** Open the session a chip names. Absent, a chip is not pressable. */
   onOpenSession?: (session: string) => void;
   /**
@@ -1067,7 +1074,8 @@ export function CycleSurface({
   onStart,
   onProposal,
   onDrop,
-  onClose,
+  onDropAll,
+  onShelve,
   onOpenSession,
   adjust,
 }: CycleSurfaceProps): React.ReactElement {
@@ -1213,20 +1221,24 @@ export function CycleSurface({
   // opens beside whatever is open.
   const openSketch = (letter: string) => pick((prev) => new Set([...prev, sketchKey(letter)]));
   const verb = host === "shade" ? "Lower the cycle" : folded ? "Show the map" : "Hide the map";
-  // Close, and its confirm. What it would drop is read from the cycle as it
-  // stands, so a confirm left up over a cycle that changed names the cycle's
-  // items now, and one over a cycle Close no longer applies to is gone.
-  const closeDrops = onClose !== undefined ? cycleCloseDrops(read) : null;
+  // Drop All, and its confirm. What it would drop is read from the cycle as
+  // it stands, so a confirm left up over a cycle that changed names the
+  // cycle's items now, and one over a cycle Drop All no longer applies to is
+  // gone.
+  const dropAll = onDropAll !== undefined ? cycleDropAllItems(read) : null;
   const [confirmUp, setConfirmUp] = useState(false);
-  const confirming = confirmUp && closeDrops !== null;
-  const closeRefusal = useCycleDropRefusal(read.id, CYCLE_ITSELF);
-  const pressClose = (): void => {
+  const confirming = confirmUp && dropAll !== null;
+  // Shelve stands where Drop All would, and gives way to its confirm.
+  const shelving = onShelve !== undefined && !confirming && cycleMayShelve(read);
+  // What the writer refused of the cycle itself: a Drop All or a Shelve.
+  const refusal = useCycleDropRefusal(read.id, CYCLE_ITSELF);
+  const pressDropAll = (): void => {
     if (!confirming) {
       setConfirmUp(true);
       return;
     }
     setConfirmUp(false);
-    onClose?.();
+    onDropAll?.();
   };
   // Escape takes the confirm down. While it is up it stands on the focus
   // mode stack, above the shade's own trap, so the engine's Escape ladder
@@ -1237,7 +1249,7 @@ export function CycleSurface({
   // A press on the header that is not on the confirm's own buttons.
   const pressHeader = (event: React.MouseEvent<HTMLDivElement>): void => {
     if (!confirming) return;
-    if (event.target instanceof Element && event.target.closest('[data-slot="cycle-surface-close"]') !== null) return;
+    if (event.target instanceof Element && event.target.closest('[data-slot="cycle-surface-drop-all"]') !== null) return;
     setConfirmUp(false);
   };
   return (
@@ -1284,25 +1296,33 @@ export function CycleSurface({
         </div>
         <div className="tug-cycle-surface-header-row tug-cycle-surface-header-sub">
           {confirming ? (
-            <span className="tug-cycle-surface-close-words" data-slot="cycle-surface-close-words" role="status">
-              {cycleCloseWords(closeDrops)}
+            <span className="tug-cycle-surface-drop-all-words" data-slot="cycle-surface-drop-all-words" role="status">
+              {cycleDropAllWords(dropAll)}
             </span>
           ) : (
             <span className="tug-cycle-surface-landed" data-slot="cycle-surface-landed">{read.landedText}</span>
           )}
           {confirming ? null : <span className="tug-cycle-surface-spacer" />}
           {folded || confirming ? null : <TugChoiceGroup items={VIEW_ITEMS} value={view} senderId={viewId} size="2xs" />}
-          {/* Close holds its place across the two presses, so the second lands where the first did. */}
-          {closeDrops !== null ? (
-            <span className="tug-cycle-surface-close" data-slot="cycle-surface-close" data-confirming={confirming || undefined}>
+          {/* One press, and the cycle is out of view with nothing dropped. */}
+          {shelving ? (
+            <span className="tug-cycle-surface-shelve" data-slot="cycle-surface-shelve">
+              <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onShelve?.()}>
+                Shelve
+              </TugPushButton>
+            </span>
+          ) : null}
+          {/* Drop All holds its place across the two presses, so the second lands where the first did. */}
+          {dropAll !== null ? (
+            <span className="tug-cycle-surface-drop-all" data-slot="cycle-surface-drop-all" data-confirming={confirming || undefined}>
               <TugPushButton
                 size="2xs"
                 subtype="text"
                 emphasis={confirming ? "outlined" : "ghost"}
                 {...(confirming ? { role: "danger" } : {})}
-                onClick={pressClose}
+                onClick={pressDropAll}
               >
-                Close
+                Drop All
               </TugPushButton>
               {confirming ? (
                 <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => setConfirmUp(false)}>
@@ -1312,10 +1332,10 @@ export function CycleSurface({
             </span>
           ) : null}
         </div>
-        {closeRefusal !== null ? (
+        {refusal !== null ? (
           <div className="tug-cycle-surface-header-row">
-            <span className="tug-cycle-surface-note" data-slot="cycle-surface-close-refused" role="status">
-              {closeRefusal}
+            <span className="tug-cycle-surface-note" data-slot="cycle-surface-refused" role="status">
+              {refusal}
             </span>
           </div>
         ) : null}

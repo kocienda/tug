@@ -53,7 +53,12 @@ export const CONTROL_ACTIONS = [
 
   // Supervisor: dropping what will not run on a cycle, from a cycle surface.
   "cycle_drop",
-  "cycle_close",
+  "cycle_drop_all",
+
+  // Supervisor: setting a cycle aside whole and bringing it back, from a
+  // cycle surface.
+  "cycle_shelve",
+  "cycle_unshelve",
 
   // Supervisor: changesets, landings and joins.
   "changeset_git_init",

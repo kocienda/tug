@@ -950,34 +950,53 @@ pub enum CycleCommands {
     /// ended by discarding it, and a joined one is already settled. A sketch
     /// an entry came from is refused too; drop the entry. Running the
     /// entry's brief after all clears the mark.
-    Drop {
-        /// The cycle's id.
-        id: String,
-        /// The entry's number, or the sketch's letter.
-        item: String,
-    },
-    /// Close a cycle by hand: drop every entry that has not started and
-    /// every sketch nothing came from, and print each item dropped.
     ///
+    /// With `--all`, drop everything left on the cycle: every entry that
+    /// has not started and every sketch nothing came from, each printed.
     /// Run it when the user says a cycle is done. Nothing is stored that
     /// says closed: with everything left dropped, the cycle reads closed by
     /// the rule that closes any cycle, and reopens when work is added. A
     /// cycle with an arc running is refused, naming the arc, and nothing is
     /// written: that arc ends by its own join or discard. Nothing undoes a
-    /// drop; recording an entry's brief again, or queueing its arc, puts the
-    /// work back.
-    Close {
+    /// drop; a cycle that should come back whole is shelved instead, with
+    /// `cycle shelve`.
+    Drop {
+        /// The cycle's id.
+        id: String,
+        /// The entry's number, or the sketch's letter.
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        item: Option<String>,
+        /// Drop every entry that has not started and every pending sketch.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Shelve a cycle: set it aside whole, because its work can wait.
+    ///
+    /// Nothing is dropped: every entry and sketch stays as it was, and the
+    /// cycle is left out of view until it is unshelved. `cycle unshelve`
+    /// brings it back by hand; queueing an arc on it, adding an entry or a
+    /// sketch to it, or opening an arc on one of its entries brings it back
+    /// in the same write. A cycle with an arc running is refused, naming
+    /// the arc: running work belongs in view.
+    Shelve {
         /// The cycle's id.
         id: String,
     },
-    /// List this checkout's open cycles, the most recently changed first,
-    /// each with how many of its entries have landed.
+    /// Unshelve a cycle: bring it back into view, exactly as it was.
+    Unshelve {
+        /// The cycle's id.
+        id: String,
+    },
+    /// List this checkout's open cycles that are not shelved, the most
+    /// recently changed first, each with how many of its entries have
+    /// landed.
     ///
     /// A cycle is closed when it has an entry, every entry has landed or
     /// been dropped, and every sketch has an entry or was dropped. Closed
-    /// cycles are left out unless `--all` is passed.
+    /// and shelved cycles are left out unless `--all` is passed, which
+    /// marks each `closed` or `shelved`.
     List {
-        /// List closed cycles too.
+        /// List closed and shelved cycles too.
         #[arg(long)]
         all: bool,
     },

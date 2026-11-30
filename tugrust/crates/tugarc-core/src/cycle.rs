@@ -21,6 +21,11 @@
 //! generation. How far an entry has got is never stored: it is derived from
 //! the arc log each time the record is read, and so is whether the cycle is
 //! closed: every entry settled and no sketch still pending.
+//!
+//! Shelved is the one fact about a whole cycle that is stored: the user's
+//! statement that its work can wait. A shelved cycle is open and keeps every
+//! entry and sketch as it was; it is left out of view until it is unshelved
+//! by hand or by work being added to it.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -266,6 +271,11 @@ pub struct CycleRecord {
     /// set and no entries is closed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved_to: Option<String>,
+    /// When the cycle was shelved by hand: set aside whole, with nothing
+    /// dropped. Stored, because only the user knows it; closed never reads
+    /// it. Cleared by [`unshelve_cycle`] and by any write that adds work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
     /// The outcome of the keeper's most recent run on this cycle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_run: Option<KeeperRun>,
@@ -352,6 +362,7 @@ fn new_cycle(
         pins: Vec::new(),
         taken_off: Vec::new(),
         moved_to: None,
+        shelved: None,
         last_run: None,
     };
     Ok(record)
@@ -579,6 +590,7 @@ pub(crate) fn add_entry_held(
     record.entries = entries;
     record.next_n = n + 1;
     undrop_sketches(record, n);
+    record.shelved = None;
     Ok(n)
 }
 
@@ -827,6 +839,8 @@ pub(crate) fn mint_sketch(
         proposal: None,
         confirmed: None,
     });
+    // A new sketch is the work being talked about again.
+    record.shelved = None;
     letter
 }
 
@@ -1356,6 +1370,8 @@ fn attach_held(
     entry.arc = Some(link.clone());
     entry.arc_name = Some(arc.to_string());
     entry.dropped = None;
+    // An arc starting on a shelved cycle's entry brings the cycle back.
+    record.shelved = None;
     Ok((link, true))
 }
 
@@ -1918,6 +1934,7 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
             )));
         }
         record.entries = entries;
+        record.shelved = None;
         (n, Outcome::Named)
     } else {
         let from = if req.from.is_empty() {
@@ -2253,24 +2270,11 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
     let mut record = load(paths, repo, id)?;
     let log = arc_log_text(paths, repo);
     let states = entry_states(&log, &record);
-    let running: Vec<String> = record
-        .entries
-        .iter()
-        .zip(&states)
-        .filter(|(_, (_, state))| *state == EntryState::Running)
-        .map(|(e, _)| {
-            let arc = e.arc.as_ref().map(|a| a.name.as_str()).unwrap_or_default();
-            format!("arc {arc} (entry {})", e.n)
-        })
-        .collect();
+    let running = running_arcs(&record, &states);
     if !running.is_empty() {
         return Err(ArcError::Refused(format!(
-            "cycle {id} cannot be closed while {} still open: join or discard {} first",
-            match running.as_slice() {
-                [one] => format!("{one} is"),
-                many => format!("{} are", many.join(", ")),
-            },
-            if running.len() == 1 { "it" } else { "them" },
+            "cycle {id} cannot be closed while {}",
+            still_open(&running)
         )));
     }
     let mut dropped = Vec::new();
@@ -2295,6 +2299,95 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
     }
     let closed = cycle_closed(&record, &entry_states(&log, &record));
     Ok(ClosedCycle { dropped, closed })
+}
+
+/// What [`shelve_cycle`] or [`unshelve_cycle`] left: the cycle, when it was
+/// shelved if it still is, and whether the call changed the record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shelf {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
+    pub changed: bool,
+}
+
+/// Shelve cycle `id`: set it aside whole, because its work can wait.
+///
+/// Nothing is dropped and no entry or sketch changes; the record gains the
+/// time it was shelved, and every reader leaves the cycle out of view until
+/// it is unshelved ([`unshelve_cycle`]) or work is added to it. A cycle with
+/// an arc open is refused, naming the arc, and nothing is written: running
+/// work belongs in view. Shelving a cycle already shelved changes nothing
+/// and keeps the time it was first shelved.
+pub fn shelve_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Shelf, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let log = arc_log_text(paths, repo);
+    let running = running_arcs(&record, &entry_states(&log, &record));
+    if !running.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "cycle {id} cannot be shelved while {}",
+            still_open(&running)
+        )));
+    }
+    let changed = record.shelved.is_none();
+    if changed {
+        record.shelved = Some(now_iso8601());
+        save(&mut record)?;
+    }
+    Ok(shelf(&record, changed))
+}
+
+/// Unshelve cycle `id` by hand: clear the mark [`shelve_cycle`] wrote, so
+/// the cycle is back in view exactly as it was. It is never refused over
+/// the cycle's arcs, since nothing about a cycle is a reason to keep it out
+/// of view. Unshelving a cycle that is not shelved changes nothing.
+pub fn unshelve_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Shelf, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let changed = record.shelved.is_some();
+    if changed {
+        record.shelved = None;
+        save(&mut record)?;
+    }
+    Ok(shelf(&record, changed))
+}
+
+fn shelf(record: &CycleRecord, changed: bool) -> Shelf {
+    Shelf {
+        id: record.id.clone(),
+        name: record.name.clone(),
+        shelved: record.shelved.clone(),
+        changed,
+    }
+}
+
+/// Each entry of `record` whose arc is open, named as a refusal names it.
+fn running_arcs(record: &CycleRecord, states: &[(u32, EntryState)]) -> Vec<String> {
+    record
+        .entries
+        .iter()
+        .zip(states)
+        .filter(|(_, (_, state))| *state == EntryState::Running)
+        .map(|(e, _)| {
+            let arc = e.arc.as_ref().map(|a| a.name.as_str()).unwrap_or_default();
+            format!("arc {arc} (entry {})", e.n)
+        })
+        .collect()
+}
+
+/// The end of a refusal over `running` arcs: which are still open, and what
+/// to do about them first.
+fn still_open(running: &[String]) -> String {
+    format!(
+        "{} still open: join or discard {} first",
+        match running {
+            [one] => format!("{one} is"),
+            many => format!("{} are", many.join(", ")),
+        },
+        if running.len() == 1 { "it" } else { "them" },
+    )
 }
 
 /// Every record of `id` under the data root, each with the project state dir
@@ -2777,6 +2870,9 @@ pub struct CycleView {
     pub run_total: usize,
     /// Whether the cycle's work is finished ([`cycle_closed`]).
     pub closed: bool,
+    /// When the cycle was shelved, while it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
     /// The keeper's log, oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub acts: Vec<KeeperAct>,
@@ -2850,6 +2946,7 @@ pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
             .filter(|e| e.entry.listed && e.state != EntryState::Dropped)
             .count(),
         closed,
+        shelved: record.shelved.clone(),
         entries,
         sketches: record.sketches.clone(),
         acts: record.acts.clone(),
@@ -4484,6 +4581,7 @@ mod tests {
             pins: Vec::new(),
             taken_off: Vec::new(),
             moved_to: None,
+            shelved: None,
             last_run: None,
             dir: PathBuf::new(),
         }
@@ -4888,6 +4986,114 @@ mod tests {
             record.entries[0].dropped, None,
             "already settled by its arc"
         );
+    }
+
+    #[test]
+    fn shelving_keeps_everything_and_refuses_over_an_open_arc() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[1])).unwrap();
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        let log = |line: &str| log_append(&paths, &repo, line);
+
+        // With an arc open the shelve is refused, names the arc, and writes
+        // nothing.
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        let before = stored();
+        let err = shelve_cycle(&paths, &repo, &id).unwrap_err();
+        assert!(matches!(err, ArcError::Refused(_)), "{err:?}");
+        assert!(err.to_string().contains("cannot be shelved"), "{err}");
+        assert!(err.to_string().contains("arc aa (entry 1) is still open"));
+        assert_eq!(stored(), before);
+
+        // The arc joined: the shelve stores when, and changes nothing else.
+        log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
+        let done = shelve_cycle(&paths, &repo, &id).unwrap();
+        assert!(done.changed);
+        let after = stored();
+        assert_eq!(after.shelved, done.shelved);
+        assert!(after.shelved.is_some());
+        assert_eq!(after.entries, before.entries);
+        assert_eq!(after.sketches, before.sketches);
+        let v = view_cycle(&paths, &after);
+        assert_eq!(v.shelved, after.shelved);
+        assert!(!v.closed, "a shelved cycle is open: closed never reads it");
+        assert_eq!(v.entries[1].state, EntryState::Ready);
+
+        // Shelving the shelved keeps the first time and writes nothing.
+        let again = shelve_cycle(&paths, &repo, &id).unwrap();
+        assert!(!again.changed);
+        assert_eq!(stored(), after);
+
+        // Unshelving by hand brings it back whole; twice changes nothing.
+        let back = unshelve_cycle(&paths, &repo, &id).unwrap();
+        assert!(back.changed);
+        assert_eq!(back.shelved, None);
+        let whole = stored();
+        assert_eq!(whole.shelved, None);
+        assert_eq!(whole.entries, before.entries);
+        assert!(!unshelve_cycle(&paths, &repo, &id).unwrap().changed);
+        assert_eq!(stored(), whole);
+    }
+
+    #[test]
+    fn work_added_to_a_shelved_cycle_unshelves_it() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let shelved = || find_cycle(&paths, &id).remove(0).1.shelved.is_some();
+        let shelve = || {
+            shelve_cycle(&paths, &repo, &id).unwrap();
+            assert!(shelved());
+        };
+
+        // A write that adds no work leaves the mark where it is.
+        shelve();
+        rename_cycle(&paths, &repo, &id, "C again").unwrap();
+        assert!(shelved(), "a rename is not work");
+
+        // An arc queued on a free entry.
+        queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "first-arc",
+                brief: "briefs/a.md",
+                cycle: None,
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: Vec::new(),
+                by: &By::none(),
+            },
+        )
+        .unwrap();
+        assert!(!shelved(), "a queued arc is work");
+
+        // An entry added.
+        shelve();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        assert!(!shelved(), "a new entry is work");
+
+        // A sketch added, as the keeper files one.
+        shelve();
+        let b = record_sketch(&paths, &repo, "second");
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        assert!(!shelved(), "a new sketch is work");
+        shelve();
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        assert!(shelved(), "a sketch already there adds nothing");
+
+        // An arc opened on an entry.
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  first-arc  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "first-arc").unwrap();
+        assert!(!shelved(), "an arc starting is work");
     }
 
     #[test]

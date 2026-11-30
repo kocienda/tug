@@ -22,6 +22,7 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { compareArcEntries } from "@/lib/arc-order";
 import { projectCycles } from "@/lib/cycle-store";
+import { cycleLandedText } from "@/components/tugways/cards/session-cycle-shade-model";
 import type {
   ArcChangesetEntry,
   DocumentArcEntry,
@@ -239,6 +240,18 @@ export interface ArcsCardSession {
   lineOf?: (sessionId: string) => string | null;
 }
 
+/** One shelved cycle, as its row in the card's Shelved disclosure reads. */
+export interface ShelvedCycle {
+  id: string;
+  name: string;
+  /** The project the cycle is in, as the header of a drawn cycle names it. */
+  project: string;
+  /** The checkout the cycle belongs to: what an unshelve names. */
+  dir: string;
+  /** How much has landed: "1 of 4 landed". */
+  landedText: string;
+}
+
 /** Everything the card draws, in the order it draws it. */
 export interface ArcsCardProjection {
   /** The cycles, in the order the frame sends them: most recently changed first. */
@@ -251,6 +264,8 @@ export interface ArcsCardProjection {
   arcs: readonly ArcRow[];
   /** The waiting paperwork no cycle's running entry names. */
   plans: readonly DocumentArcRow[];
+  /** The shelved cycles, in frame order, for the disclosure at the card's foot. */
+  shelved: readonly ShelvedCycle[];
   /** Nothing at all to draw: the card shows its one `None` line. */
   empty: boolean;
 }
@@ -264,7 +279,10 @@ export interface ArcsCardProjection {
  *
  * One section per cycle id: two projects opening one repository both carry
  * its cycles, as they do its arcs, and the first in snapshot order wins. A
- * cycle with no entry names no work yet, so there is nothing to draw.
+ * cycle with no entry names no work yet, so there is nothing to draw. A
+ * shelved cycle is left out of the cycles and listed apart: it is not in
+ * view until it is unshelved, and its arcs stay its own rather than fall to
+ * the loose list.
  */
 export function projectArcsCard(
   snapshot: WorkspacesChangesetSnapshot,
@@ -277,6 +295,7 @@ export function projectArcsCard(
   const seen = new Set<string>();
   const cycles: CycleRead[] = [];
   const dirs = new Map<string, string>();
+  const shelved: ShelvedCycle[] = [];
   // The owner keys cycles draw. Matched on the key and never on the arc's
   // name, which is unique only inside one generation; an arc that has opened
   // for an entry its record does not name yet is given to that entry first
@@ -287,6 +306,19 @@ export function projectArcsCard(
       if (seen.has(cycle.id)) continue;
       seen.add(cycle.id);
       if (cycle.entries.length === 0) continue;
+      for (const entry of cycle.entries) {
+        if (entry.owner_id !== undefined) drawn.add(entry.owner_id);
+      }
+      if (cycle.shelved !== undefined) {
+        shelved.push({
+          id: cycle.id,
+          name: cycle.name,
+          project: project.display_name,
+          dir: cycle.project_dir,
+          landedText: cycleLandedText(cycle.landed, cycle.entries.length),
+        });
+        continue;
+      }
       dirs.set(cycle.id, cycle.project_dir);
       cycles.push(
         readCycle(cycle, {
@@ -296,9 +328,6 @@ export function projectArcsCard(
           ...(followed.lineOf !== undefined ? { lineOf: followed.lineOf } : {}),
         }),
       );
-      for (const entry of cycle.entries) {
-        if (entry.owner_id !== undefined) drawn.add(entry.owner_id);
-      }
     }
   }
 
@@ -313,7 +342,8 @@ export function projectArcsCard(
     },
     arcs,
     plans,
-    empty: cycles.length === 0 && arcs.length === 0 && plans.length === 0,
+    shelved,
+    empty: cycles.length === 0 && arcs.length === 0 && plans.length === 0 && shelved.length === 0,
   };
 }
 

@@ -91,6 +91,7 @@ describe("projectArcsCard — no cycles", () => {
       rows: { arcs: new Map(), plans: new Map() },
       arcs: [],
       plans: [],
+      shelved: [],
       empty: true,
     });
   });
@@ -193,6 +194,37 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     const none = cycleOf(DATA);
     expect(none.entries[1]!.where).toBe("elsewhere");
     expect(none.now).toBeNull();
+  });
+
+  test("a shelved cycle is in no tray, and its arcs do not fall to the loose list", () => {
+    const shelved = { ...GOLDEN_CYCLE, shelved: "2026-11-30T09:00:00Z" };
+    const other = cycleWith([GOLDEN_CYCLE.entries[2]!], { id: "0000aaaa", name: "Other" });
+    const projection = projectArcsCard(withCycles([shelved, other]), NOBODY);
+    expect(projection.cycles.map((c) => c.id)).toEqual(["0000aaaa"]);
+    expect([...projection.dirs.keys()]).toEqual(["0000aaaa"]);
+    expect(projection.arcs.map((r) => r.ownerId)).not.toContain(RUNNING_KEY);
+    // It is listed apart, with what its row in the disclosure reads.
+    expect(projection.shelved).toEqual([
+      {
+        id: "3f9a1c2e",
+        name: "Arc hardening",
+        project: DATA.projects[0]!.display_name,
+        dir: GOLDEN_CYCLE.project_dir,
+        landedText: "1 of 4 landed",
+      },
+    ]);
+    // Unshelved, it is drawn again.
+    const back = projectArcsCard(withCycles([GOLDEN_CYCLE, other]), NOBODY);
+    expect(back.cycles.map((c) => c.id)).toEqual(["3f9a1c2e", "0000aaaa"]);
+    expect(back.shelved).toEqual([]);
+  });
+
+  test("a card with only shelved cycles is not empty: the disclosure is what it draws", () => {
+    const shelved = { ...GOLDEN_CYCLE, shelved: "2026-11-30T09:00:00Z" };
+    const projection = projectArcsCard(withCycles([shelved]), NOBODY);
+    expect(projection.cycles).toEqual([]);
+    expect(projection.shelved.map((s) => s.id)).toEqual(["3f9a1c2e"]);
+    expect(projection.empty).toBe(false);
   });
 });
 

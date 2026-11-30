@@ -8,7 +8,11 @@
    inside it keeps its header, map and footer at their size and scrolls its
    list. Everything drawn is the surface's.
 
-   Laws: [L16] no colour of its own; [L19] component authoring guide. */
+   A shelved cycle is the exception: the shade draws its header alone, in
+   the rules at the foot of this file, and those name their surface.
+
+   Laws: [L16] every colour rule names its surface; [L19] component
+   authoring guide. */
 
 .session-cycle-shade {
   /* Fills the height the shade holds; the surface's list takes what is spare. */
@@ -46,4 +50,63 @@
 
 .session-cycle-shade-here .tug-popup-list-footer {
   padding-block-end: var(--tug-space-sm);
+}
+
+/* ── A shelved cycle ────────────────────────────────────────────────────────
+   The cycle's header alone, inside the shade's short frame: its name and the
+   Shelved mark on one line, how much has landed and Unshelve on the next. */
+.session-cycle-shelved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.session-cycle-shelved-line {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.session-cycle-shelved-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* The mark, in the labels' small caps and ringed in their ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-cycle-shelved-mark {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-cycle-shelved-landed {
+  flex: none;
+  font-size: var(--tug-font-size-sm);
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.session-cycle-shelved-spacer {
+  flex: 1 1 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-cycle-shelved-refused {
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-caution-rest);
 }

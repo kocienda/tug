@@ -1030,6 +1030,41 @@ mod tests {
     }
 
     #[test]
+    fn a_change_that_adds_work_to_a_shelved_cycle_unshelves_it_and_says_both() {
+        let (_t, repo, paths, id, side) = elsewhere_project(LATER);
+        let mut shelved = record(&paths, &repo, &id);
+        shelved.shelved = Some("2026-11-30T00:00:00Z".into());
+        save(&mut shelved).unwrap();
+
+        let out = apply_cycle(&paths, &repo, &id, vec![adopt_from(&side)]);
+        let act = out[0].outcome.clone().unwrap();
+        assert_eq!(
+            act.what,
+            "Put z where it landed, on no list, and took the cycle off the shelf"
+        );
+        let r = record(&paths, &repo, &id);
+        assert_eq!(r.shelved, None, "the sketch and entry it gained are work");
+        assert_eq!(r.acts, vec![act]);
+
+        // A change that adds no work leaves the mark and says only itself.
+        let (_t, repo, paths, id, _side) = elsewhere_project(LATER);
+        let mut shelved = record(&paths, &repo, &id);
+        shelved.shelved = Some("2026-11-30T00:00:00Z".into());
+        save(&mut shelved).unwrap();
+        let pin = Change::Pin {
+            pinned: "adopt".into(),
+            key: "side".into(),
+            evidence: Vec::new(),
+            why: None,
+        };
+        let out = apply_cycle(&paths, &repo, &id, vec![pin]);
+        if let Ok(act) = &out[0].outcome {
+            assert!(!act.what.contains("off the shelf"), "{}", act.what);
+        }
+        assert!(record(&paths, &repo, &id).shelved.is_some());
+    }
+
+    #[test]
     fn adopt_refuses_what_is_not_a_cycle_of_one_carried_entry() {
         let (_t, repo, paths, id) = project();
         state_arcs(

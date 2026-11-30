@@ -175,7 +175,10 @@ import {
 } from "./arc-row-verbs";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
-import { sendCycleClose, sendCycleDrop } from "@/lib/cycle-drop";
+import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
+import { TugDisclosure } from "@/components/tugways/tug-disclosure";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
+import type { ShelvedCycle } from "./arcs-projection";
 import { sendCycleProposal } from "@/lib/cycle-proposal";
 import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
@@ -710,15 +713,77 @@ function ArcsCycles({
               const dir = dirs.get(read.id);
               if (dir !== undefined) sendCycleDrop(dir, read.id, item);
             }}
-            onClose={() => {
+            onDropAll={() => {
               const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleClose(dir, read.id);
+              if (dir !== undefined) sendCycleDropAll(dir, read.id);
+            }}
+            onShelve={() => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleShelve(dir, read.id);
             }}
             {...(target !== null ? { onStart: start } : {})}
           />
         ))}
       </div>
     </ResponderScope>
+  );
+}
+
+/**
+ * One shelved cycle's row: its name, its project, how much has landed, and
+ * Unshelve. The press is a control action on the cycle; the record's change
+ * comes back on the cycle feed, and the cycle is then drawn in its tray
+ * again. A refusal is shown on the row in the writer's words.
+ */
+function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement {
+  const refusal = useCycleDropRefusal(cycle.id, CYCLE_ITSELF);
+  return (
+    <div className="arcs-shelved-row" data-slot="arcs-shelved-row" data-cycle={cycle.id}>
+      <div className="arcs-shelved-line">
+        <span className="arcs-shelved-name" data-slot="arcs-shelved-name">{cycle.name}</span>
+        <span className="arcs-shelved-project" data-slot="arcs-shelved-project" title={cycle.project}>
+          {cycle.project}
+        </span>
+      </div>
+      <div className="arcs-shelved-line">
+        <span className="arcs-shelved-landed" data-slot="arcs-shelved-landed">{cycle.landedText}</span>
+        <span className="arcs-shelved-spacer" />
+        <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => sendCycleUnshelve(cycle.dir, cycle.id)}>
+          Unshelve
+        </TugPushButton>
+      </div>
+      {refusal !== null ? (
+        <span className="arcs-shelved-refused" data-slot="arcs-shelved-refused" role="status">
+          {refusal}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The Shelved disclosure at the card's foot: the one place the card lists a
+ * cycle that is out of view. Mounted only while a cycle is shelved. It is
+ * folded by default and shows its count; whether it is open is the card's
+ * own view scope, as an arc's fold is, and closing the card forgets it.
+ */
+function ArcsShelved({ shelved }: { shelved: readonly ShelvedCycle[] }): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="arcs-shelved" data-slot="arcs-shelved" data-open={open || undefined}>
+      <button
+        type="button"
+        className="arcs-shelved-head"
+        data-slot="arcs-shelved-head"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <TugDisclosure expanded={open} size={14} />
+        <span className="arcs-shelved-title">Shelved</span>
+        <span className="arcs-shelved-count" data-slot="arcs-shelved-count">{shelved.length}</span>
+      </button>
+      {open ? shelved.map((cycle) => <ArcsShelvedRow key={cycle.id} cycle={cycle} />) : null}
+    </div>
   );
 }
 
@@ -834,6 +899,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               className="arcs-list"
             />
           ) : null}
+          {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} /> : null}
         </div>
       </ArcVerbsHost>
     </div>

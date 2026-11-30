@@ -47,7 +47,9 @@ import { ArcVerbsHost, CycleEntryVerbs } from "@/components/arcs/arc-row-verbs";
 import { cycleEntryRows } from "@/components/arcs/arcs-projection";
 import { cycleArcLookup, readCycle, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
-import { sendCycleClose, sendCycleDrop } from "@/lib/cycle-drop";
+import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { cycleLandedText } from "./session-cycle-shade-model";
 import { sendCycleProposal, type CycleProposalAnswer } from "@/lib/cycle-proposal";
 import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
@@ -64,6 +66,40 @@ import { sessionLineStore } from "@/lib/session-line-store";
 import { openCitedSession } from "@/lib/session-open";
 
 import { ArcShadeAdjustContext, ArcShadeLowerContext } from "./session-arc-shade";
+
+/**
+ * The session's cycle while it is shelved: its header alone. The cycle's
+ * name, marked Shelved, how much has landed, and Unshelve; no map and no
+ * rows, since a shelved cycle is out of view. The press is a control action
+ * on the cycle, and the record's change comes back on the cycle feed, when
+ * the shade draws the cycle whole again.
+ */
+export function SessionShelvedCycle({ cycle }: { cycle: CycleWire }): React.ReactElement {
+  const refusal = useCycleDropRefusal(cycle.id, CYCLE_ITSELF);
+  const unshelve = useCallback(() => sendCycleUnshelve(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
+  return (
+    <div className="session-cycle-shelved" data-slot="session-cycle-shelved" data-cycle={cycle.id}>
+      <div className="session-cycle-shelved-line">
+        <span className="session-cycle-shelved-name" data-slot="session-cycle-shelved-name">{cycle.name}</span>
+        <span className="session-cycle-shelved-mark" data-slot="session-cycle-shelved-mark">Shelved</span>
+      </div>
+      <div className="session-cycle-shelved-line">
+        <span className="session-cycle-shelved-landed" data-slot="session-cycle-shelved-landed">
+          {cycleLandedText(cycle.landed, cycle.entries.length)}
+        </span>
+        <span className="session-cycle-shelved-spacer" />
+        <TugPushButton size="xs" subtype="text" emphasis="outlined" onClick={unshelve}>
+          Unshelve
+        </TugPushButton>
+      </div>
+      {refusal !== null ? (
+        <span className="session-cycle-shelved-refused" data-slot="session-cycle-shelved-refused" role="status">
+          {refusal}
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 export interface SessionCycleShadeProps {
   /** The cycle shown: one entry or more. */
@@ -188,8 +224,10 @@ export function SessionCycleShade({
     (item: string) => sendCycleDrop(cycle.project_dir, cycle.id, item),
     [cycle.project_dir, cycle.id],
   );
-  // And a close: all of this cycle that has not started, dropped at once.
-  const close = useCallback(() => sendCycleClose(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
+  // And a drop of all of it: everything of this cycle that has not started.
+  const dropAll = useCallback(() => sendCycleDropAll(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
+  // And a shelve: the cycle out of view, with nothing dropped.
+  const shelve = useCallback(() => sendCycleShelve(cycle.project_dir, cycle.id), [cycle.project_dir, cycle.id]);
 
   return (
     <FollowedCardContext value={cardId}>
@@ -216,7 +254,8 @@ export function SessionCycleShade({
           onOpenSession={openCitedSession}
           onProposal={answer}
           onDrop={drop}
-          onClose={close}
+          onDropAll={dropAll}
+          onShelve={shelve}
           {...(cardId !== null ? { onStart: start } : {})}
           {...(adjust !== null ? { adjust } : {})}
         />

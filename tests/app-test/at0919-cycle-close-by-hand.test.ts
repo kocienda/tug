@@ -1,6 +1,11 @@
 /**
- * at0919-cycle-close-by-hand.test.ts — Close on a cycle's header: two
+ * at0919-cycle-close-by-hand.test.ts — Drop All on a cycle's header: two
  * presses drop what has not started, and the cycle leaves the card.
+ *
+ * The control was named Close when this file was written. Its name is now
+ * Drop All and its slot `cycle-surface-drop-all`; the guarantee asserted is
+ * the same one, where it stands and what its two presses do. Shelve stands
+ * beside it and is read here only for where it stands.
  *
  * The fixture is a real cycle of two entries in a scratch project. The first
  * is carried by an open arc with one round on it; the second has no arc and
@@ -10,14 +15,14 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. While the arc is open the header has no Close: a cycle is not closed
+ *   1. While the arc is open the header has no Drop All and no Shelve: a cycle is not closed
  *      over running work.
- *   2. Once it lands the header has Close. One press names what will be
- *      dropped, "Drop entry 2", beside Close and Cancel, in place of the
- *      view's choice; nothing is dropped yet.
+ *   2. Once it lands the header has Drop All. One press names what will be
+ *      dropped, "Drop entry 2", beside Drop All and Cancel, in place of the
+ *      view's choice and of Shelve; nothing is dropped yet.
  *   3. Cancel, Escape and a press elsewhere on the header each put the
  *      header back, with the entry still ready.
- *   4. A folded cycle keeps Close, and the two presses made there take the
+ *   4. A folded cycle keeps Drop All, and the two presses made there take the
  *      cycle off the card.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
@@ -64,7 +69,8 @@ const SURFACE = `${RAIL} [data-slot="cycle-surface"]`;
 const PIN = `${RAIL} [data-slot="cycle-surface-pin"]`;
 const NAME = `${PIN} [data-slot="cycle-surface-name"]`;
 const VIEW_ALL = `${SURFACE} [data-slot="tug-choice-group"] [data-choice-value="all"]`;
-const CLOSE_SLOT = `${PIN} [data-slot="cycle-surface-close"]`;
+const CLOSE_SLOT = `${PIN} [data-slot="cycle-surface-drop-all"]`;
+const SHELVE = `${PIN} [data-slot="cycle-surface-shelve"] button`;
 const CLOSE = `${CLOSE_SLOT} button:first-child`;
 const CANCEL = `${CLOSE_SLOT} button:nth-child(2)`;
 const FOLD = `${PIN} button[aria-label="Hide the map"]`;
@@ -120,6 +126,7 @@ interface HeaderReading {
   states: string[];
   close: string[];
   confirming: boolean;
+  shelve: number;
   words: string | null;
   landed: string | null;
   views: number;
@@ -135,17 +142,18 @@ const readHeader = `(() => {
     states: Array.from(document.querySelectorAll(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-asset"][data-kind="entry"]`)})).map((el) => el.getAttribute("data-state") ?? ""),
     close: slot ? Array.from(slot.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) : [],
     confirming: slot?.getAttribute("data-confirming") === "true",
-    words: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-close-words"]`)})),
+    shelve: document.querySelectorAll(${JSON.stringify(SHELVE)}).length,
+    words: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-drop-all-words"]`)})),
     landed: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-landed"]`)})),
     views: document.querySelectorAll(${JSON.stringify(`${PIN} [data-slot="tug-choice-group"]`)}).length,
-    refused: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-close-refused"]`)})),
+    refused: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-refused"]`)})),
     folded: document.querySelector(${JSON.stringify(SURFACE)})?.getAttribute("data-folded") === "true",
   };
 })()`;
 
-describe.skipIf(!SHOULD_RUN)("AT0919: Close on a cycle's header drops what has not started", () => {
+describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle's header drops what has not started", () => {
   test(
-    "no Close over a running arc; then one press names the drop, three ways put it back, and two presses on a folded cycle take it off the card",
+    "no Drop All over a running arc; then one press names the drop, three ways put it back, and two presses on a folded cycle take it off the card",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -171,23 +179,25 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Close on a cycle's header drops what has n
             .waitForCondition<boolean>(`(() => { const r = ${readHeader}; return ${condition}; })()`, { timeoutMs: 15_000 })
             .catch(() => undefined);
 
-        // ── An arc is running: no Close ───────────────────────────────────
+        // ── An arc is running: no Drop All, no Shelve ─────────────────────
         await rail.waitForCondition<boolean>(`(${readHeader}).pins === 1`, { timeoutMs: 30_000 });
         await rail.click(VIEW_ALL);
         await until(`r.states.length === 2`);
         const running = await header();
         note("at0919 running", JSON.stringify(running));
         expect(running.states, "the first entry runs and the second is ready").toEqual(["running", "ready"]);
-        expect(running.close, "a cycle with an arc running has no Close").toEqual([]);
+        expect(running.close, "a cycle with an arc running has no Drop All").toEqual([]);
+        expect(running.shelve, "and no Shelve").toBe(0);
 
-        // ── The arc lands: Close stands ───────────────────────────────────
+        // ── The arc lands: Drop All stands ────────────────────────────────
         const joined = run(["arc", "join", ARC_NAME, "--json"]);
         note("at0919 join", joined.slice(0, 200));
         await until(`r.close.length === 1`);
         const landed = await header();
         note("at0919 landed", JSON.stringify(landed));
         expect(landed.states, "one entry landed, one never started").toEqual(["joined", "ready"]);
-        expect(landed.close, "the header has Close").toEqual(["Close"]);
+        expect(landed.close, "the header has Drop All").toEqual(["Drop All"]);
+        expect(landed.shelve, "with Shelve beside it").toBe(1);
         expect(landed.confirming, "and no confirm is up").toBe(false);
         expect(landed.views, "beside the view's choice").toBe(1);
 
@@ -197,7 +207,8 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Close on a cycle's header drops what has n
         const asked = await header();
         note("at0919 asked", JSON.stringify(asked));
         expect(asked.words, "the confirm names what will be dropped").toBe("Drop entry 2");
-        expect(asked.close, "beside Close and Cancel").toEqual(["Close", "Cancel"]);
+        expect(asked.close, "beside Drop All and Cancel").toEqual(["Drop All", "Cancel"]);
+        expect(asked.shelve, "and Shelve steps aside").toBe(0);
         expect(asked.landed, "in place of how much has landed").toBeNull();
         expect(asked.views, "and of the view's choice").toBe(0);
         expect(asked.states, "nothing is dropped by the first press").toEqual(["joined", "ready"]);
@@ -208,7 +219,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Close on a cycle's header drops what has n
           const back = await header();
           note(`at0919 after ${how}`, JSON.stringify(back));
           expect(back.confirming, `${how} takes the confirm down`).toBe(false);
-          expect(back.close, `${how} leaves Close`).toEqual(["Close"]);
+          expect(back.close, `${how} leaves Drop All`).toEqual(["Drop All"]);
           expect(back.words, `${how} takes the line away`).toBeNull();
           expect(back.views, `${how} brings the view's choice back`).toBe(1);
           expect(back.states, `${how} drops nothing`).toEqual(["joined", "ready"]);
@@ -228,13 +239,13 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Close on a cycle's header drops what has n
         await rail.click(NAME);
         await restored("a press on the cycle's name");
 
-        // ── A folded cycle keeps Close, and two presses close it ──────────
+        // ── A folded cycle keeps Drop All, and two presses close it ───────
         await rail.click(FOLD);
         await until(`r.folded`);
         const folded = await header();
         note("at0919 folded", JSON.stringify(folded));
         expect(folded.folded, "the cycle is folded").toBe(true);
-        expect(folded.close, "a folded cycle has Close").toEqual(["Close"]);
+        expect(folded.close, "a folded cycle has Drop All").toEqual(["Drop All"]);
 
         await rail.click(CLOSE);
         await until(`r.confirming`);

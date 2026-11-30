@@ -1355,6 +1355,10 @@ pub struct CycleWire {
     /// How many listed entries there are that were not dropped.
     #[serde(default)]
     pub run_total: u32,
+    /// When the cycle was shelved, while it is. A shelved cycle is open and
+    /// is carried so a surface can list it apart; no tray draws it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
     /// The keeper's log, newest first, at most fifty acts. It carries what
     /// was done and why, and nothing about what the doing cost.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

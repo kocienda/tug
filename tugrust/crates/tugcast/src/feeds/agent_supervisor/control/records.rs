@@ -131,17 +131,18 @@ fn settle_want_body(
     }
 }
 
-/// A press that drops what will not run: the project, the cycle, and for a
-/// Drop on one row the entry's number or the sketch's letter. A Close names
-/// no item, since it drops everything left.
+/// A press on a cycle's own controls: the project, the cycle, and for a
+/// Drop on one row the entry's number or the sketch's letter. Drop All,
+/// Shelve and Unshelve name no item, since each acts on the whole cycle.
 struct DropRequest {
     project_dir: String,
     cycle: String,
     item: Option<String>,
 }
 
-/// Read a `cycle_drop` or `cycle_close` payload. A drop must name its item,
-/// which may arrive as a string or, for an entry, as a number.
+/// Read a `cycle_drop`, `cycle_drop_all`, `cycle_shelve` or `cycle_unshelve`
+/// payload. A drop must name its item, which may arrive as a string or, for
+/// an entry, as a number.
 fn parse_drop_payload(action: ControlAction, payload: &[u8]) -> Result<DropRequest, String> {
     let verb = action.as_str();
     let value: serde_json::Value =
@@ -165,12 +166,13 @@ fn parse_drop_payload(action: ControlAction, payload: &[u8]) -> Result<DropReque
     })
 }
 
-/// Drop one item of a cycle, or close the cycle by dropping all that is
-/// left, through the cycle writer, which holds the cycle's lock. The reply
-/// says what was dropped, or carries the writer's own refusal; the changed
-/// cycle reaches the feed by the record's own watcher, so the reply carries
-/// no cycle.
+/// Drop one item of a cycle, drop all that is left on it, shelve it or
+/// unshelve it, through the cycle writer, which holds the cycle's lock. The
+/// reply says what was dropped or when the cycle was shelved, or carries
+/// the writer's own refusal; the changed cycle reaches the feed by the
+/// record's own watcher, so the reply carries no cycle.
 fn drop_body(paths: &Paths, action: ControlAction, request: &DropRequest) -> serde_json::Value {
+    use tugarc_core::cycle::{close_cycle, drop_item, shelve_cycle, unshelve_cycle};
     let verb = action.as_str();
     let repo = Path::new(&request.project_dir);
     let mut body = serde_json::json!({
@@ -180,18 +182,27 @@ fn drop_body(paths: &Paths, action: ControlAction, request: &DropRequest) -> ser
     if let Some(item) = &request.item {
         body["item"] = serde_json::json!(item);
     }
-    let done = match &request.item {
-        Some(item) => tugarc_core::cycle::drop_item(paths, repo, &request.cycle, item)
+    let shelf = |done: tugarc_core::cycle::Shelf| match done.shelved {
+        Some(at) => serde_json::json!({ "shelved": at }),
+        None => serde_json::json!({}),
+    };
+    let done = match (action, &request.item) {
+        (ControlAction::CycleShelve, _) => shelve_cycle(paths, repo, &request.cycle).map(shelf),
+        (ControlAction::CycleUnshelve, _) => {
+            unshelve_cycle(paths, repo, &request.cycle).map(shelf)
+        }
+        (_, Some(item)) => drop_item(paths, repo, &request.cycle, item)
             .map(|dropped| serde_json::json!({ "dropped": [dropped] })),
-        None => tugarc_core::cycle::close_cycle(paths, repo, &request.cycle)
+        (_, None) => close_cycle(paths, repo, &request.cycle)
             .map(|done| serde_json::json!({ "dropped": done.dropped, "closed": done.closed })),
     };
     match done {
         Ok(done) => {
             body["action"] = serde_json::json!(format!("{verb}_ok"));
-            body["dropped"] = done["dropped"].clone();
-            if let Some(closed) = done.get("closed") {
-                body["closed"] = closed.clone();
+            for key in ["dropped", "closed", "shelved"] {
+                if let Some(value) = done.get(key) {
+                    body[key] = value.clone();
+                }
             }
         }
         Err(err) => {
@@ -631,7 +642,10 @@ impl AgentSupervisor {
                     Err(message) => Ok(refusal(verb, message, None)),
                 }
             }
-            ControlAction::CycleDrop | ControlAction::CycleClose => {
+            ControlAction::CycleDrop
+            | ControlAction::CycleDropAll
+            | ControlAction::CycleShelve
+            | ControlAction::CycleUnshelve => {
                 match parse_drop_payload(action, payload) {
                     Ok(request) => {
                         tokio::task::spawn_blocking(move || {
@@ -948,28 +962,62 @@ mod tests {
         );
         assert_eq!(view().entries[1].state.as_str(), "dropped");
 
-        // A close is refused while the arc runs, and writes nothing.
-        let body = press(ControlAction::CycleClose, None);
-        assert_eq!(body["action"], "cycle_close_err");
+        // Drop All, the frame Close became, is refused while the arc runs,
+        // and writes nothing.
+        let body = press(ControlAction::CycleDropAll, None);
+        assert_eq!(body["action"], "cycle_drop_all_err");
         assert!(
             body["message"].as_str().unwrap().contains("arc one"),
             "{body}"
         );
         assert_eq!(view().entries[2].state.as_str(), "ready");
 
-        // The arc landed, a close drops what is left and the cycle is closed.
+        // So is a shelve, in the writer's own words.
+        let body = press(ControlAction::CycleShelve, None);
+        assert_eq!(body["action"], "cycle_shelve_err");
+        assert!(
+            body["message"]
+                .as_str()
+                .unwrap()
+                .contains("cannot be shelved while arc one"),
+            "{body}"
+        );
+        assert_eq!(view().shelved, None);
+
+        // The arc landed, a shelve stores when and drops nothing, and an
+        // unshelve brings the cycle back as it was.
         s.log("one", "302d43b5d1", "joined");
-        let body = press(ControlAction::CycleClose, None);
+        let body = press(ControlAction::CycleShelve, None);
+        let at = view().shelved.expect("the shelve is stored");
         assert_eq!(
             body,
             serde_json::json!({
-                "action": "cycle_close_ok", "project_dir": s.project(), "cycle": id,
+                "action": "cycle_shelve_ok", "project_dir": s.project(), "cycle": id,
+                "shelved": at,
+            })
+        );
+        assert_eq!(view().entries[2].state.as_str(), "ready");
+        let body = press(ControlAction::CycleUnshelve, None);
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "action": "cycle_unshelve_ok", "project_dir": s.project(), "cycle": id,
+            })
+        );
+        assert_eq!(view().shelved, None);
+
+        // Drop All drops what is left and the cycle is closed.
+        let body = press(ControlAction::CycleDropAll, None);
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "action": "cycle_drop_all_ok", "project_dir": s.project(), "cycle": id,
                 "dropped": [{ "entry": 3 }, { "sketch": "B" }], "closed": true,
             })
         );
         assert!(view().closed);
 
-        // A drop names its item, and a close needs none.
+        // A drop names its item, and the whole-cycle presses need none.
         let err = parse_drop_payload(
             ControlAction::CycleDrop,
             br#"{"project_dir":"/p","cycle":"3f9a1c2e"}"#,
@@ -977,10 +1025,17 @@ mod tests {
         .err()
         .unwrap();
         assert_eq!(err, "cycle_drop payload is missing item");
-        let err = parse_drop_payload(ControlAction::CycleClose, br#"{"project_dir":"/p"}"#)
+        let err = parse_drop_payload(ControlAction::CycleDropAll, br#"{"project_dir":"/p"}"#)
             .err()
             .unwrap();
-        assert_eq!(err, "cycle_close payload is missing cycle");
+        assert_eq!(err, "cycle_drop_all payload is missing cycle");
+        let whole = parse_drop_payload(
+            ControlAction::CycleShelve,
+            br#"{"project_dir":"/p","cycle":"3f9a1c2e"}"#,
+        )
+        .ok()
+        .unwrap();
+        assert_eq!(whole.item, None);
     }
 
     #[test]

@@ -98,6 +98,16 @@ describe("which cycle a card shows", () => {
     expect(chooseCycle([GOLDEN, other], [other, GOLDEN], null)).toBe(other);
     expect(chooseCycle([GOLDEN, other], [], null)).toBeNull();
   });
+
+  test("a shelved cycle is chosen from the session's own only when every one is shelved", () => {
+    const shelved = { ...other, shelved: "2026-11-30T09:00:00Z" };
+    expect(chooseCycle([GOLDEN, shelved], [shelved, GOLDEN], null)).toBe(GOLDEN);
+    expect(chooseCycle([shelved], [shelved], null)).toBe(shelved);
+    // It is drawn as shelved, and the cell reads its name and no fraction.
+    expect(cycleShadeForm(shelved)).toBe("shelved");
+    expect(cycleShadeForm(other)).toBe("several");
+    expect(cycleCellReading(shelved)).toEqual({ text: "Small", label: "cycle Small, shelved", shelved: true });
+  });
 });
 
 describe("the body's form", () => {

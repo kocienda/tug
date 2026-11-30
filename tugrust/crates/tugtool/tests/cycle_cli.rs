@@ -217,8 +217,10 @@ fn a_cycle_is_written_and_its_entries_read_from_the_arc_log() {
     assert_eq!(absent.status.code(), Some(3), "{absent:?}");
 }
 
+// The same guarantees `cycle close` was tested for, under the verb's new
+// spelling: Close became Drop All, and the old spelling has no alias.
 #[test]
-fn close_drops_what_is_left_and_refuses_while_an_arc_runs() {
+fn drop_all_drops_what_is_left_and_refuses_while_an_arc_runs() {
     let s = Scratch::new();
     let id = s.ok(&["cycle", "create", "--name", "Done"]);
     let mut sketches = Vec::new();
@@ -235,10 +237,10 @@ fn close_drops_what_is_left_and_refuses_while_an_arc_runs() {
         s.ok(&["cycle", "add-entry", &id, "--brief", brief, "--from", "A"]);
     }
 
-    // An open arc refuses the close, by name, and nothing is dropped.
+    // An open arc refuses the drop, by name, and nothing is dropped.
     s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
     s.ok(&["cycle", "attach", &id, "1", "alpha"]);
-    let out = s.out(&["cycle", "close", &id]);
+    let out = s.out(&["cycle", "drop", &id, "--all"]);
     assert!(!out.status.success());
     let refusal = String::from_utf8_lossy(&out.stderr).to_string();
     assert!(
@@ -250,10 +252,20 @@ fn close_drops_what_is_left_and_refuses_while_an_arc_runs() {
         "ready"
     );
 
-    // Landed, the close drops entry 2 and sketch B and the cycle is closed.
+    // The verb names one item or all of them, never both and never neither,
+    // and `close` is no longer a verb.
+    assert!(!s.out(&["cycle", "drop", &id]).status.success());
+    assert!(!s.out(&["cycle", "drop", &id, "2", "--all"]).status.success());
+    assert!(!s.out(&["cycle", "close", &id]).status.success());
+    assert_eq!(
+        s.json(&["cycle", "show", &id])["entries"][1]["state"],
+        "ready"
+    );
+
+    // Landed, it drops entry 2 and sketch B and the cycle is closed.
     s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
     assert_eq!(
-        s.ok(&["cycle", "close", &id]),
+        s.ok(&["cycle", "drop", &id, "--all"]),
         format!("2  dropped\nB  dropped\n{id}  closed")
     );
     assert_eq!(s.ok(&["cycle", "list"]), "");
@@ -262,12 +274,84 @@ fn close_drops_what_is_left_and_refuses_while_an_arc_runs() {
     assert_eq!(shown["entries"][0]["state"], "joined");
     assert_eq!(shown["entries"][1]["state"], "dropped");
 
-    // Closing it again drops nothing and says so in both forms.
-    let again = s.json(&["cycle", "close", &id]);
+    // Dropping all again drops nothing and says so in both forms.
+    let again = s.json(&["cycle", "drop", &id, "--all"]);
     assert_eq!(again["id"], id.as_str());
     assert_eq!(again["closed"], true);
     assert_eq!(again["dropped"], serde_json::json!([]));
-    assert_eq!(s.ok(&["cycle", "close", &id]), format!("{id}  closed"));
+    assert_eq!(
+        s.ok(&["cycle", "drop", &id, "--all"]),
+        format!("{id}  closed")
+    );
+}
+
+#[test]
+fn a_shelved_cycle_leaves_the_list_and_comes_back_by_hand_or_by_work() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Later"]);
+    let sketch = s.root.join(".tug/arcs/first/sketch.md");
+    std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+    std::fs::write(&sketch, "# Sketch\n\nWant first.\n").unwrap();
+    let recorded = s.ok(&["sketch", "record", "first"]);
+    let sketch_id = recorded.split_whitespace().nth(1).unwrap().to_string();
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketch_id]), "A");
+    for brief in ["briefs/one.md", "briefs/two.md"] {
+        s.ok(&["cycle", "add-entry", &id, "--brief", brief, "--from", "A"]);
+    }
+
+    // An open arc refuses the shelve, by name, and nothing is stored.
+    s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
+    s.ok(&["cycle", "attach", &id, "1", "alpha"]);
+    let out = s.out(&["cycle", "shelve", &id]);
+    assert!(!out.status.success());
+    let refusal = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        refusal.contains("cannot be shelved while arc alpha (entry 1) is still open"),
+        "{refusal}"
+    );
+    assert!(s.json(&["cycle", "show", &id]).get("shelved").is_none());
+
+    // Landed, the shelve takes the cycle off the list with nothing dropped;
+    // `--all` and `show` say shelved.
+    s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    assert_eq!(s.ok(&["cycle", "shelve", &id]), format!("{id}  shelved"));
+    assert_eq!(s.ok(&["cycle", "list"]), "");
+    assert_eq!(s.json(&["cycle", "list"]), serde_json::json!([]));
+    assert_eq!(
+        s.ok(&["cycle", "list", "--all"]),
+        format!("{id}  1/2  Later  shelved")
+    );
+    let all = s.json(&["cycle", "list", "--all"]);
+    assert!(all[0]["shelved"].is_string(), "{all}");
+    assert_eq!(all[0]["closed"], false);
+    let text = s.ok(&["cycle", "show", &id]);
+    let first = text.lines().next().unwrap_or_default();
+    assert!(first.ends_with("1/2 landed  shelved"), "{text}");
+    let shown = s.json(&["cycle", "show", &id]);
+    assert!(shown["shelved"].is_string(), "{shown}");
+    assert_eq!(shown["closed"], false);
+    assert_eq!(shown["entries"][1]["state"], "ready");
+
+    // Unshelved by hand, it is back as it was.
+    let back = s.json(&["cycle", "unshelve", &id]);
+    assert_eq!(back["changed"], true);
+    assert!(back.get("shelved").is_none(), "{back}");
+    assert_eq!(s.ok(&["cycle", "unshelve", &id]), format!("{id}  in view"));
+    assert_eq!(s.ok(&["cycle", "list"]), format!("{id}  1/2  Later"));
+
+    // Shelved again, an entry added brings it back in the same write.
+    s.ok(&["cycle", "shelve", &id]);
+    s.ok(&[
+        "cycle",
+        "add-entry",
+        &id,
+        "--brief",
+        "briefs/three.md",
+        "--from",
+        "A",
+    ]);
+    assert_eq!(s.ok(&["cycle", "list"]), format!("{id}  1/3  Later"));
+    assert!(s.json(&["cycle", "show", &id]).get("shelved").is_none());
 }
 
 #[test]
@@ -1094,6 +1178,18 @@ fn keep_asks_for_an_open_cycle_and_refuses_a_closed_or_unknown_one() {
 
     let unknown = s.out(&["cycle", "keep", "0000beef"]);
     assert!(!unknown.status.success());
+
+    // Shelved, the cycle is left alone until it is unshelved, and no line
+    // is written.
+    s.ok(&["cycle", "shelve", &id]);
+    let shelved = s.out(&["cycle", "keep", &id]);
+    assert!(!shelved.status.success());
+    assert!(
+        String::from_utf8_lossy(&shelved.stderr).contains(&format!("cycle {id} is shelved")),
+        "{shelved:?}"
+    );
+    assert_eq!(keep_lines(&s).len(), 1);
+    s.ok(&["cycle", "unshelve", &id]);
 
     // Every entry landed and the sketch used: closed, and left alone.
     s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  briefs/one.md");

@@ -4,7 +4,7 @@
 //! A run holds the subject's tend lock for its whole length, so two Tug
 //! instances that both woke for one work-log line tend it one after the
 //! other. Inside it, the cheap, mechanical things happen first and need no
-//! model: a closed cycle is left alone, the stale note is brought up to date,
+//! model: a closed or shelved cycle is left alone, the stale note is brought up to date,
 //! and the subject's concerns are computed. Only a concern the keeper has not
 //! settled before, or a request to keep, spends a model turn, and only while
 //! the keeper's switch is on.
@@ -75,6 +75,9 @@ pub enum Tended {
     Absent,
     /// The cycle's work is finished; the keeper leaves it alone.
     Closed,
+    /// The cycle is shelved: set aside by the user, and not tended until it
+    /// is unshelved.
+    Shelved,
     /// Every concern was settled before and nobody asked.
     Settled,
     /// The keeper's switch is off.
@@ -677,7 +680,7 @@ impl KeeperPipeline {
             } => ("ran", None, *returned, *applied),
             Tended::Failed(e) => ("failed", Some(e.clone()), 0, 0),
             Tended::Off => ("off", None, 0, 0),
-            Tended::Absent | Tended::Closed | Tended::Settled => return,
+            Tended::Absent | Tended::Closed | Tended::Shelved | Tended::Settled => return,
         };
         let run = keeper::KeeperRun {
             extra: Default::default(),
@@ -747,6 +750,9 @@ impl KeeperPipeline {
                     };
                     if view_cycle(&paths, &record).closed {
                         return Err(Tended::Closed);
+                    }
+                    if record.shelved.is_some() {
+                        return Err(Tended::Shelved);
                     }
                     if let Err(e) = tend_stale(&paths, &repo, id) {
                         warn!(cycle = %id, error = %e, "cycle keeper: the stale pass failed");
@@ -1063,7 +1069,9 @@ pub fn wakes_keeper(kind: WorkKind) -> bool {
 }
 
 /// The subjects a line names, each with the request to keep it carries. A
-/// closed cycle is left out: the keeper leaves finished work alone.
+/// closed cycle is left out: the keeper leaves finished work alone. So is a
+/// shelved one: the user set it aside, and work added to it unshelves it
+/// before the line that work writes is read here.
 ///
 /// A stated list names the cycles it touched, and its session's held list
 /// when it held any arc; a committed brief, every cycle of the project with
@@ -1116,7 +1124,10 @@ pub fn subjects_for(paths: &Paths, root: &Path, line: &WorkLine) -> Vec<(Subject
             continue;
         };
         let subject = Subject::Cycle(id);
-        if view_cycle(paths, record).closed || out.iter().any(|(s, _)| *s == subject) {
+        if view_cycle(paths, record).closed
+            || record.shelved.is_some()
+            || out.iter().any(|(s, _)| *s == subject)
+        {
             continue;
         }
         out.push((subject, asked.clone()));

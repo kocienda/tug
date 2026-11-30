@@ -47,7 +47,7 @@ import { useSessionFields } from "@/lib/code-session-store/hooks/use-session-fie
 import { useTaskListState } from "@/lib/code-session-store/hooks/use-task-list-state";
 
 import { ArcPopoverContent, useArcPopoverVerbs } from "./session-card-telemetry-popovers";
-import { SessionCycleShade } from "./session-cycle-shade";
+import { SessionCycleShade, SessionShelvedCycle } from "./session-cycle-shade";
 import { cycleShadeForm } from "./session-cycle-shade-model";
 import { useShadeCycle } from "./use-session-cycle";
 
@@ -143,6 +143,9 @@ export function SessionArcShadeContent({
           onLower={lower}
           hereBody={hereBody}
         />
+      ) : form === "shelved" && cycle !== null ? (
+        // The session's cycle is shelved: its header alone, with Unshelve.
+        <SessionShelvedCycle key={cycle.id} cycle={cycle} />
       ) : (
         <TugEmptyLine data-slot="session-arc-shade-none">None</TugEmptyLine>
       )}

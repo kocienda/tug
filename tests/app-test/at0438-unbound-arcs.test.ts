@@ -68,6 +68,7 @@ import {
   type ArcScratchRepo,
 } from "./arc-fixture";
 import { kindBody } from "./_harness/card-reach";
+import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -167,6 +168,9 @@ describe.skipIf(!SHOULD_RUN)("AT0438: the always-on Arcs card", () => {
         // scratch repo as a workspace, so its arcs reach the aggregate.
         await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
         await app.awaitEngineReady("A", { timeoutMs: 15000 });
+        // The resume's reveal raises the restore gate after engine ready, and
+        // the gate takes the first press on an arc row.
+        await restoreSettled(app, "A");
 
         // The Cards card, not a rail in general: the session row this file
         // reads from the DOM is one of its rows.

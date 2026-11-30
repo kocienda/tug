@@ -1467,6 +1467,8 @@ export interface CycleWire {
   run_landed?: number;
   /** How many listed entries there are that were not dropped. */
   run_total?: number;
+  /** When the cycle was shelved, while it is: set aside whole, and drawn in no tray. */
+  shelved?: string;
   /** The keeper's log, newest first, at most fifty acts. */
   acts?: CycleActWire[];
   /** The keeper's note that work landed ahead of a brief. */
@@ -1682,6 +1684,7 @@ export function isCycleWire(value: unknown): value is CycleWire {
     typeof value.landed === "number" &&
     (value.run_landed === undefined || typeof value.run_landed === "number") &&
     (value.run_total === undefined || typeof value.run_total === "number") &&
+    isOptionalString(value.shelved) &&
     (value.acts === undefined ||
       (Array.isArray(value.acts) && value.acts.every(isCycleActWire))) &&
     (value.stale === undefined || isCycleStaleWire(value.stale)) &&

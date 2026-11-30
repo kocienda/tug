@@ -392,6 +392,17 @@
   align-items: baseline;
 }
 
+/* A shelved cycle's name, in the cell's dimmed voice (the empty value's
+   colour). A long name is cut rather than widen the row. */
+.session-telemetry-cycle-shelved {
+  display: inline-block;
+  max-inline-size: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 /* The widest reading, as a hidden sizing face under the live one.
 
    A word-bearing value declares its widest possible reading in `data-widest`

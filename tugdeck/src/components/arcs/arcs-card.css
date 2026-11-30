@@ -183,3 +183,102 @@
   flex-direction: column;
   min-width: 0;
 }
+
+/* ── Shelved ────────────────────────────────────────────────────────────────
+   The disclosure at the card's foot: a head that folds, and under it one row
+   per shelved cycle. It is the card's own, in the card's secondary voice: a
+   shelved cycle is out of view, and its row is where it is brought back. */
+.arcs-shelved {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-top: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* The head is the whole press: the chevron, the word and the count. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  padding-block: var(--tug-space-sm);
+  padding-inline: var(--tug-space-md);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.arcs-shelved-title {
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.arcs-shelved-count {
+  font-size: var(--tug-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.arcs-shelved-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-width: 0;
+  padding-block: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
+}
+
+.arcs-shelved-line {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.arcs-shelved-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* The project, in the labels' small caps, giving up its width before the
+   cycle's name gives up any. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-project {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-landed {
+  flex: none;
+  font-size: var(--tug-font-size-2xs);
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.arcs-shelved-spacer {
+  flex: 1 1 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-refused {
+  font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}

@@ -285,7 +285,12 @@ pub fn apply(
     for change in changes {
         let outcome =
             on.apply_one(&record, &change, &emptied)
-                .map(|(next, act, source, grounding)| {
+                .map(|(next, mut act, source, grounding)| {
+                    // A change that added work to a shelved cycle unshelved
+                    // it in the same write, and its act says both.
+                    if record.shelved.is_some() && next.shelved.is_none() {
+                        act.what = format!("{}, and took the cycle off the shelf", act.what);
+                    }
                     record = next;
                     record.acts.push(act.clone());
                     if let Some(source) = source {
@@ -547,6 +552,8 @@ impl OnCycle<'_> {
         target.next_n = n + 1;
         // A cycle that gains an entry is no longer one whose work moved away.
         target.moved_to = None;
+        // Nor one set aside: an entry added is work.
+        target.shelved = None;
         remove_entry(&mut source, entry.n);
         source.sketches.clear();
         source.moved_to = Some(target.id.clone());

@@ -86,7 +86,12 @@ control_actions! {
 
     // Supervisor: dropping what will not run on a cycle, from a cycle surface.
     CycleDrop => "cycle_drop",
-    CycleClose => "cycle_close",
+    CycleDropAll => "cycle_drop_all",
+
+    // Supervisor: setting a cycle aside whole and bringing it back, from a
+    // cycle surface.
+    CycleShelve => "cycle_shelve",
+    CycleUnshelve => "cycle_unshelve",
 
     // Supervisor: changesets, landings and joins.
     ChangesetGitInit => "changeset_git_init",

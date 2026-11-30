@@ -192,8 +192,10 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* Close, and Cancel beside it while the confirm is up. */
-.tug-cycle-surface-close {
+/* Drop All, and Cancel beside it while the confirm is up; and Shelve, which
+   stands before it. */
+.tug-cycle-surface-drop-all,
+.tug-cycle-surface-shelve {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -203,7 +205,7 @@
 /* The confirm's line: what the second press will drop. It wraps rather than
    cut a name off, since it is what the press is agreed to. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-surface-close-words {
+.tug-cycle-surface-drop-all-words {
   flex: 1 1 0;
   min-width: 0;
   font-size: var(--tug-font-size-sm);
@@ -907,7 +909,7 @@
   font-size: var(--tug-font-size-2xs);
 }
 
-.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-close-words {
+.tug-cycle-surface[data-host="rail"] .tug-cycle-surface-drop-all-words {
   font-size: var(--tug-font-size-2xs);
 }
 

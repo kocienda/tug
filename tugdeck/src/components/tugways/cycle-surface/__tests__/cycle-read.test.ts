@@ -28,8 +28,9 @@ import type {
 
 import {
   cycleArcLookup,
-  cycleCloseDrops,
-  cycleCloseWords,
+  cycleDropAllItems,
+  cycleDropAllWords,
+  cycleMayShelve,
   cycleDropName,
   cycleMayDrop,
   cycleWhenText,
@@ -167,19 +168,21 @@ describe("here and elsewhere", () => {
     expect(cycleDropName(read.entries[0]!)).toBe("1");
   });
 
-  test("Close stands only with no arc running and something left to drop, and names what it drops", () => {
+  // The same guarantee as when the control was named Close: the rule of where
+  // it stands and what it names is unchanged, and Shelve stands with it.
+  test("Drop All stands only with no arc running and something left to drop, names what it drops, and Shelve stands with it", () => {
     const sketch = (letter: string, dropped?: string) => ({
       letter,
       id: `sk-${letter}`,
       added: "2026-11-20T10:00:00Z",
       ...(dropped !== undefined ? { dropped } : {}),
     });
-    const drops = (wire: ReturnType<typeof cycle>) => cycleCloseDrops(readCycle(wire, away()));
+    const drops = (wire: ReturnType<typeof cycle>) => cycleDropAllItems(readCycle(wire, away()));
 
     // One landed, one ready: the ready one is what is left.
     const one = drops(cycle([entry(1, "joined"), entry(2, "ready")]));
     expect(one).toEqual({ entries: [2], sketches: [] });
-    expect(cycleCloseWords(one!)).toBe("Drop entry 2");
+    expect(cycleDropAllWords(one!)).toBe("Drop entry 2");
 
     // Waiting entries and a pending sketch go with it; a sketch with an
     // entry and one already dropped do not.
@@ -189,17 +192,23 @@ describe("here and elsewhere", () => {
       }),
     );
     expect(several).toEqual({ entries: [2, 3], sketches: ["B"] });
-    expect(cycleCloseWords(several!)).toBe("Drop entries 2 and 3 and sketch B");
-    expect(cycleCloseWords({ entries: [2, 3, 5], sketches: ["B", "D"] })).toBe("Drop entries 2, 3 and 5 and sketches B and D");
-    expect(cycleCloseWords({ entries: [], sketches: ["B"] })).toBe("Drop sketch B");
+    expect(cycleDropAllWords(several!)).toBe("Drop entries 2 and 3 and sketch B");
+    expect(cycleDropAllWords({ entries: [2, 3, 5], sketches: ["B", "D"] })).toBe("Drop entries 2, 3 and 5 and sketches B and D");
+    expect(cycleDropAllWords({ entries: [], sketches: ["B"] })).toBe("Drop sketch B");
 
-    // An arc running: no Close, whatever else is left.
+    // An arc running: no Drop All and no Shelve, whatever else is left.
     expect(drops(cycle([entry(1, "running"), entry(2, "ready")]))).toBeNull();
-    // Nothing left to drop: no Close. Such a cycle is closed, or has no entry yet.
+    // Nothing left to drop: no Drop All. Such a cycle is closed, or has no entry yet.
     expect(drops(cycle([entry(1, "joined"), entry(2, "dropped")]))).toBeNull();
     expect(drops(cycle([]))).toBeNull();
     // A cycle with only a pending sketch can be closed of it.
     expect(drops(cycle([entry(1, "joined")], { sketches: [sketch("A")] }))).toEqual({ entries: [], sketches: ["A"] });
+
+    // Shelve is offered exactly where Drop All is.
+    const shelve = (wire: ReturnType<typeof cycle>) => cycleMayShelve(readCycle(wire, away()));
+    expect(shelve(cycle([entry(1, "joined"), entry(2, "ready")]))).toBe(true);
+    expect(shelve(cycle([entry(1, "running"), entry(2, "ready")]))).toBe(false);
+    expect(shelve(cycle([entry(1, "joined"), entry(2, "dropped")]))).toBe(false);
   });
 
   test("an entry that is not running is nowhere", () => {

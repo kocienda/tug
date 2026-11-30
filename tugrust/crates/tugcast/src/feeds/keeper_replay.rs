@@ -562,6 +562,7 @@ fn tended_name(tended: &Tended) -> String {
     match tended {
         Tended::Absent => "absent".into(),
         Tended::Closed => "closed".into(),
+        Tended::Shelved => "shelved".into(),
         Tended::Settled => "settled".into(),
         Tended::Off => "off".into(),
         Tended::Failed(e) => format!("failed: {e}"),

@@ -1,0 +1,271 @@
+/**
+ * at0921-cycle-shelve-by-hand.test.ts — Shelve on a cycle's header: one
+ * press takes the cycle off the card with nothing dropped, and Unshelve in
+ * the card's Shelved disclosure brings it back whole.
+ *
+ * The fixture is a real cycle of two entries in a scratch project, with no
+ * arc opened: the first entry reads ready and the second waits on it. A
+ * second cycle of one entry stands beside it, so the card still has a cycle
+ * to draw once the first is shelved.
+ *
+ * What only the rendered card can say, and so what is asserted here:
+ *
+ *   1. A cycle with no arc running has Shelve in its header, before Drop
+ *      All, open and folded.
+ *   2. One press on a folded cycle's Shelve takes that cycle off the card:
+ *      no confirm is raised, the writer refuses nothing, and the other cycle
+ *      stays.
+ *   3. Nothing was dropped: the record says shelved and `cycle list` leaves
+ *      it out.
+ *   4. The card has no Shelved disclosure until a cycle is shelved. Then it
+ *      stands at the card's foot, folded, with its count; open, it has one
+ *      row for the cycle with its name, its project and how much has
+ *      landed; and Unshelve on that row puts the cycle back in its tray with
+ *      both entries as they were, and takes the disclosure away.
+ *
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
+ * @covers tugdeck/src/components/arcs/arcs-card.tsx
+ * @covers tugdeck/src/components/arcs/arcs-projection.ts
+ * @covers tugdeck/src/lib/cycle-drop.ts
+ * @covers tugrust/crates/tugcast/src/feeds/agent_supervisor/control/records.rs
+ * @covers tugrust/crates/tugcast/src/feeds/changeset.rs
+ * @covers tugrust/crates/tugarc-core/src/cycle.rs
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { launchTugApp, note } from "./_harness";
+import { kindBody } from "./_harness/card-reach";
+import { sessionCardShape } from "./_harness/shapes";
+import {
+  mkTempTugbank,
+  rmTempTugbank,
+  seedTugbankForLaunch,
+} from "./_harness/tugbank-helpers";
+import {
+  makeArcScratchRepo,
+  rmArcScratchRepo,
+  rmScratchSession,
+  seedScratchSession,
+  tugtool,
+  type ArcScratchRepo,
+} from "./arc-fixture";
+
+const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
+const TEST_TIMEOUT_MS = 180_000;
+
+const SID = "a7c0d1ea-0000-4000-8000-000000000921";
+const CYCLE_NAME = "at0921-shelved";
+const OTHER_NAME = "at0921-stays";
+
+const RAIL = ".arcs-section";
+
+/** This checkout — the build under test. */
+const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
+
+let scratch: ArcScratchRepo | null = null;
+let fixtureDir = "";
+let cycleId = "";
+let otherId = "";
+const projectDir = (): string => scratch?.repo ?? "";
+
+/** Run one `tugtool` verb in the scratch project. */
+const run = (args: string[], stdin?: string): string =>
+  tugtool(args, {
+    cwd: projectDir(),
+    binaryRoot: scratch?.cli.binaryRoot,
+    env: scratch?.cli.env,
+    stdin,
+  }).trim();
+
+beforeAll(() => {
+  if (!SHOULD_RUN) return;
+  scratch = makeArcScratchRepo({
+    prefix: "at0921",
+    checkout: CHECKOUT,
+    files: {
+      "briefs/first.md": "# First brief\n\nThe entry that is ready.\n",
+      "briefs/second.md": "# Second brief\n\nThe entry that waits.\n",
+      "briefs/other.md": "# Other brief\n\nThe cycle that stays.\n",
+    },
+  });
+  fixtureDir = seedScratchSession(projectDir(), SID);
+  // `sketch record` prints "sketch <id> v1 (minted)"; the id is its second word.
+  const recorded = run(["sketch", "record"], "# Sketch\n\nA cycle of two.\n");
+  cycleId = run(["cycle", "create", "--name", CYCLE_NAME]);
+  run(["cycle", "add-sketch", cycleId, recorded.split(/\s+/)[1] ?? ""]);
+  run(["cycle", "add-entry", cycleId, "--brief", "briefs/first.md", "--from", "A"]);
+  run(["cycle", "add-entry", cycleId, "--brief", "briefs/second.md", "--wait", "1", "--from", "A"]);
+  otherId = run(["cycle", "create", "--name", OTHER_NAME]);
+  const second = run(["sketch", "record"], "# Sketch\n\nA cycle of one.\n");
+  run(["cycle", "add-sketch", otherId, second.split(/\s+/)[1] ?? ""]);
+  run(["cycle", "add-entry", otherId, "--brief", "briefs/other.md", "--from", "A"]);
+});
+
+afterAll(() => {
+  if (!SHOULD_RUN) return;
+  rmArcScratchRepo(scratch);
+  rmScratchSession(fixtureDir);
+});
+
+interface CardReading {
+  /** The ids of the cycles the card draws. */
+  cycles: string[];
+  /** The header's controls on the fixture's cycle, in document order. */
+  controls: string[];
+  confirming: boolean;
+  refused: string | null;
+  folded: boolean;
+  states: string[];
+  /** The Shelved disclosure: null when the card has none. */
+  shelf: { open: boolean; count: string; rows: { id: string; name: string; project: string; landed: string; verbs: string[] }[] } | null;
+  /** Whether the disclosure is the last thing the card draws. */
+  shelfLast: boolean;
+}
+
+describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on a cycle's header takes it out of view and drops nothing", () => {
+  test(
+    "Shelve stands before Drop All, open and folded; one press takes the cycle off the card; unshelved, it is back whole",
+    async () => {
+      const surface = `${RAIL} [data-slot="cycle-surface"][data-cycle="${cycleId}"]`;
+      const pin = `${surface} [data-slot="cycle-surface-pin"]`;
+      const shelve = `${pin} [data-slot="cycle-surface-shelve"] button`;
+      const viewAll = `${surface} [data-slot="tug-choice-group"] [data-choice-value="all"]`;
+      const fold = `${pin} button[aria-label="Hide the map"]`;
+      const shelfHead = `${RAIL} [data-slot="arcs-shelved-head"]`;
+      const unshelve = `${RAIL} [data-slot="arcs-shelved-row"][data-cycle="${cycleId}"] button`;
+      const readCard = `(() => {
+        const text = (el) => (el ? (el.textContent ?? "").replace(/\\s+/g, " ").trim() : null);
+        const pin = document.querySelector(${JSON.stringify(pin)});
+        return {
+          cycles: Array.from(document.querySelectorAll(${JSON.stringify(`${RAIL} [data-slot="cycle-surface"]`)})).map((el) => el.getAttribute("data-cycle") ?? ""),
+          controls: pin
+            ? Array.from(pin.querySelectorAll('[data-slot="cycle-surface-shelve"] button, [data-slot="cycle-surface-drop-all"] button')).map((b) => (b.textContent ?? "").trim())
+            : [],
+          confirming: pin?.querySelector('[data-slot="cycle-surface-drop-all"]')?.getAttribute("data-confirming") === "true",
+          refused: text(document.querySelector(${JSON.stringify(`${RAIL} [data-slot="cycle-surface-refused"]`)})),
+          folded: document.querySelector(${JSON.stringify(surface)})?.getAttribute("data-folded") === "true",
+          states: Array.from(document.querySelectorAll(${JSON.stringify(`${surface} [data-slot="cycle-surface-asset"][data-kind="entry"]`)})).map((el) => el.getAttribute("data-state") ?? ""),
+          shelf: (() => {
+            const shelf = document.querySelector(${JSON.stringify(`${RAIL} [data-slot="arcs-shelved"]`)});
+            if (!shelf) return null;
+            return {
+              open: shelf.querySelector('[data-slot="arcs-shelved-head"]')?.getAttribute("aria-expanded") === "true",
+              count: text(shelf.querySelector('[data-slot="arcs-shelved-count"]')) ?? "",
+              rows: Array.from(shelf.querySelectorAll('[data-slot="arcs-shelved-row"]')).map((row) => ({
+                id: row.getAttribute("data-cycle") ?? "",
+                name: text(row.querySelector('[data-slot="arcs-shelved-name"]')) ?? "",
+                project: text(row.querySelector('[data-slot="arcs-shelved-project"]')) ?? "",
+                landed: text(row.querySelector('[data-slot="arcs-shelved-landed"]')) ?? "",
+                verbs: Array.from(row.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()),
+              })),
+            };
+          })(),
+          shelfLast: (() => {
+            const shelf = document.querySelector(${JSON.stringify(`${RAIL} [data-slot="arcs-shelved"]`)});
+            return shelf !== null && shelf.parentElement?.lastElementChild === shelf;
+          })(),
+        };
+      })()`;
+
+      const tugbankPath = mkTempTugbank();
+      seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      const app = await launchTugApp({
+        testName: "at0921-cycle-shelve-by-hand",
+        env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
+      });
+      try {
+        await app.seedDeckState({ state: sessionCardShape(), focusCardId: "A" });
+        await app.waitForCondition<boolean>(
+          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+          { timeoutMs: 30_000 },
+        );
+        // A spawned session: spawning is what registers the scratch repo as
+        // a workspace, so its cycles reach the aggregate.
+        await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
+        await app.awaitEngineReady("A", { timeoutMs: 30_000 });
+        await app.dispatchControlAction("toggle-arcs");
+        const rail = kindBody(app, "dashes");
+        const card = (): Promise<CardReading> => rail.evalJS<CardReading>(readCard);
+        const until = (condition: string): Promise<unknown> =>
+          rail
+            .waitForCondition<boolean>(`(() => { const r = ${readCard}; return ${condition}; })()`, { timeoutMs: 15_000 })
+            .catch(() => undefined);
+
+        // ── No arc running: Shelve stands before Drop All ─────────────────
+        await rail.waitForCondition<boolean>(`(${readCard}).cycles.length === 2`, { timeoutMs: 30_000 });
+        await rail.click(viewAll);
+        await until(`r.states.length === 2`);
+        const open = await card();
+        note("at0921 open", JSON.stringify(open));
+        expect(open.cycles.sort(), "the card draws both cycles").toEqual([cycleId, otherId].sort());
+        expect(open.states, "one entry is ready and one waits on it").toEqual(["ready", "waiting"]);
+        expect(open.controls, "the header has Shelve, then Drop All").toEqual(["Shelve", "Drop All"]);
+        expect(open.shelf, "with nothing shelved the card has no Shelved disclosure").toBeNull();
+
+        // ── A folded cycle keeps Shelve ───────────────────────────────────
+        await rail.click(fold);
+        await until(`r.folded`);
+        const folded = await card();
+        note("at0921 folded", JSON.stringify(folded));
+        expect(folded.folded, "the cycle is folded").toBe(true);
+        expect(folded.controls, "a folded cycle has both").toEqual(["Shelve", "Drop All"]);
+
+        // ── One press: the cycle leaves the card ──────────────────────────
+        await rail.click(shelve);
+        await until(`!r.cycles.includes(${JSON.stringify(cycleId)}) || r.confirming || r.refused !== null`);
+        const shelved = await card();
+        note("at0921 shelved", JSON.stringify(shelved));
+        expect(shelved.confirming, "Shelve raises no confirm").toBe(false);
+        expect(shelved.refused, "the writer refused nothing").toBeNull();
+        expect(shelved.cycles, "the shelved cycle has left the card and the other stays").toEqual([otherId]);
+
+        // ── Nothing was dropped ───────────────────────────────────────────
+        const shown = run(["cycle", "show", cycleId]);
+        note("at0921 show", shown.slice(0, 300));
+        expect(shown.split("\n")[0], "the record says shelved").toContain("shelved");
+        expect(run(["cycle", "list"]), "the list of cycles leaves it out").not.toContain(cycleId);
+
+        // ── The Shelved disclosure: folded with its count, then its row ───
+        expect(shelved.shelf, "the card has a Shelved disclosure, folded, with its count").toEqual({ open: false, count: "1", rows: [] });
+        expect(shelved.shelfLast, "at the card's foot").toBe(true);
+        await rail.click(shelfHead);
+        await until(`r.shelf !== null && r.shelf.open`);
+        const listed = await card();
+        note("at0921 listed", JSON.stringify(listed.shelf));
+        expect(listed.shelf?.rows.length, "open, it has one row").toBe(1);
+        const row = listed.shelf?.rows[0];
+        expect(row?.id, "for the shelved cycle").toBe(cycleId);
+        expect(row?.name, "with its name").toBe(CYCLE_NAME);
+        expect(row?.project.length ?? 0, "its project").toBeGreaterThan(0);
+        expect(row?.landed, "how much has landed").toBe("0 of 2 landed");
+        expect(row?.verbs, "and Unshelve").toEqual(["Unshelve"]);
+
+        // ── Unshelve: the cycle is back in its tray, whole ────────────────
+        await rail.click(unshelve);
+        await until(`r.cycles.includes(${JSON.stringify(cycleId)})`);
+        // The card's view is the user's and outlives the cycle's absence, so
+        // All is pressed only where the rows are not already drawn.
+        if ((await card()).states.length !== 2) {
+          const all = await rail.evalJS<boolean>(`document.querySelector(${JSON.stringify(viewAll)}) !== null`);
+          if (!all) await rail.click(`${pin} button[aria-label="Show the map"]`);
+          await rail.click(viewAll);
+          await until(`r.states.length === 2`);
+        }
+        const back = await card();
+        note("at0921 back", JSON.stringify(back));
+        expect(back.cycles.sort(), "the cycle is back on the card").toEqual([cycleId, otherId].sort());
+        expect(back.states, "with both entries as they were").toEqual(["ready", "waiting"]);
+        expect(back.shelf, "and with nothing shelved the disclosure is gone").toBeNull();
+      } finally {
+        await app.close();
+        rmTempTugbank(tugbankPath);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+});

@@ -462,7 +462,7 @@ function readSketch(
 /**
  * Whether the cycle's writer would drop this item: an entry that has not
  * started, or a sketch still pending. It is the one reading of that rule on
- * the deck. A row offers Drop by it, and Close names what it would drop by
+ * the deck. A row offers Drop by it, and Drop All names what it would drop by
  * it, so neither offers what the writer refuses.
  *
  * An entry may be dropped while it is ready or waiting. One that is running
@@ -482,31 +482,41 @@ export function cycleMayDrop(
 export const cycleDropName = (item: Pick<CycleReadEntry, "n"> | Pick<CycleReadSketch, "letter">): string =>
   "n" in item ? String(item.n) : item.letter;
 
-/** What Close would drop: the entries by number and the sketches by letter. */
-export interface CycleCloseDrops {
+/** What Drop All would drop: the entries by number and the sketches by letter. */
+export interface CycleDropAllItems {
   entries: readonly number[];
   sketches: readonly string[];
 }
 
 /**
- * What Close would drop on a cycle, or null where the cycle has no Close.
- * It is {@link cycleMayDrop} over every item, so what the confirm names is
- * what the writer drops. There is no Close while an arc is running, since a
- * cycle is not closed over running work, and none with nothing left to drop.
+ * What Drop All would drop on a cycle, or null where the cycle has no Drop
+ * All. It is {@link cycleMayDrop} over every item, so what the confirm names
+ * is what the writer drops. There is no Drop All while an arc is running,
+ * since a cycle is not closed over running work, and none with nothing left
+ * to drop.
  */
-export function cycleCloseDrops(read: Pick<CycleRead, "entries" | "sketches">): CycleCloseDrops | null {
+export function cycleDropAllItems(read: Pick<CycleRead, "entries" | "sketches">): CycleDropAllItems | null {
   if (read.entries.some((e) => e.state === "running")) return null;
   const entries = read.entries.filter(cycleMayDrop).map((e) => e.n);
   const sketches = read.sketches.filter(cycleMayDrop).map((s) => s.letter);
   return entries.length + sketches.length > 0 ? { entries, sketches } : null;
 }
 
+/**
+ * Whether a cycle may be shelved from a surface: exactly where it has Drop
+ * All. A cycle with an arc running is not shelved, since running work
+ * belongs in view, and one with nothing left to drop is closed and on no
+ * surface to be shelved from.
+ */
+export const cycleMayShelve = (read: Pick<CycleRead, "entries" | "sketches">): boolean =>
+  cycleDropAllItems(read) !== null;
+
 /** "2", "2 and 3", "2, 3 and 4". */
 const listed = (names: readonly (number | string)[]): string =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** The confirm's line: "Drop entry 2 and sketch B". */
-export function cycleCloseWords(drops: CycleCloseDrops): string {
+export function cycleDropAllWords(drops: CycleDropAllItems): string {
   const parts: string[] = [];
   if (drops.entries.length > 0) parts.push(`${drops.entries.length === 1 ? "entry" : "entries"} ${listed(drops.entries)}`);
   if (drops.sketches.length > 0) parts.push(`${drops.sketches.length === 1 ? "sketch" : "sketches"} ${listed(drops.sketches)}`);

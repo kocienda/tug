@@ -52,6 +52,12 @@ import { sessionLineStore } from "@/lib/session-line-store";
  * one: the shade's first job is to show the work this session is doing, so a
  * bound arc that no cycle holds finds no cycle here rather than one the
  * session merely wrote, and {@link standInCycle} stands in for it.
+ *
+ * A shelved cycle is out of view, so the first of the session's own that is
+ * not shelved is chosen. Only when every one of them is shelved is the most
+ * recently changed shelved one chosen, and it is drawn as shelved: the shade
+ * is one session's view of its cycle, and showing nothing would hide the
+ * cycle from the session that works on it.
  */
 export function chooseCycle(
   all: readonly CycleWire[],
@@ -61,20 +67,22 @@ export function chooseCycle(
   if (boundOwnerId !== null) {
     return all.find((c) => c.entries.some((e) => e.owner_id === boundOwnerId)) ?? null;
   }
-  return mine[0] ?? null;
+  return mine.find((c) => c.shelved === undefined) ?? mine[0] ?? null;
 }
 
 /**
  * The two bodies the shade draws. `several` is the cycle body: the header,
  * the map, the asset list and the footer. It is drawn for every cycle,
- * a cycle of one included, so the name is older than its meaning. `none` is
+ * a cycle of one included, so the name is older than its meaning. `shelved`
+ * is a shelved cycle's header alone, with Unshelve and no rows. `none` is
  * the hint, for a session with no cycle and no arc.
  */
-export type CycleShadeForm = "none" | "several";
+export type CycleShadeForm = "none" | "several" | "shelved";
 
-/** The body's form: `several` for any cycle with an entry, `none` otherwise. */
+/** The body's form: `shelved` or `several` for a cycle with an entry, `none` otherwise. */
 export function cycleShadeForm(cycle: CycleWire | null): CycleShadeForm {
-  return (cycle?.entries.length ?? 0) >= 1 ? "several" : "none";
+  if (cycle === null || cycle.entries.length === 0) return "none";
+  return cycle.shelved !== undefined ? "shelved" : "several";
 }
 
 /**
@@ -262,6 +270,8 @@ export function cycleLandedText(landed: number, total: number): string {
 export interface CycleCellReading {
   text: string;
   label: string;
+  /** The cycle is shelved: the cell reads its name, dimmed, and no fraction. */
+  shelved?: true;
 }
 
 /**
@@ -279,9 +289,15 @@ export const CYCLE_CELL_WIDEST_FRACTION = "0/0";
  */
 export const CYCLE_ARC_JOINER = "\u00a0:\u00a0";
 
-/** The cycle's fraction for the cycle a card shows, or null with no cycle. */
+/**
+ * The cycle's reading for the cycle a card shows, or null with no cycle: its
+ * fraction, or for a shelved cycle its name.
+ */
 export function cycleCellReading(cycle: CycleWire | null): CycleCellReading | null {
   if (cycle === null || cycle.entries.length === 0) return null;
+  if (cycle.shelved !== undefined) {
+    return { text: cycle.name, label: `cycle ${cycle.name}, shelved`, shelved: true };
+  }
   const total = cycle.entries.length;
   return {
     text: `${cycle.landed}/${total}`,

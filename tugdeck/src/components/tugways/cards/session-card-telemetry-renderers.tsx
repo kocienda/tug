@@ -1318,7 +1318,10 @@ export const SessionTelemetryStatusRow = React.forwardRef<
         ? cycleReading.label
         : `${cycleReading.label}; ${ownArcLabel}`;
   // The cell is empty, and reads the dimmed `None`, with no arc and no cycle.
-  const arcCellEmpty = arcFact === null && cycleReading === null;
+  // A shelved cycle with no arc of this session's reads as its name alone,
+  // dimmed as `None` is: the cycle is out of view, and the cell says which.
+  const cycleShelvedAlone = arcFact === null && cycleReading?.shelved === true;
+  const arcCellEmpty = arcFact === null && (cycleReading === null || cycleShelvedAlone);
   // The placard's one exit: this card's own Changes shade, where every decision
   // about an arc already lives ([D152]). The content scope, not the bare card
   // id — `sendToTarget` walks upward from its target and the session card's
@@ -1939,6 +1942,10 @@ export const SessionTelemetryStatusRow = React.forwardRef<
             >
               {cycleReading === null ? (
                 arcReading
+              ) : cycleShelvedAlone ? (
+                <span className="session-telemetry-cycle-shelved" data-slot="session-telemetry-cycle-shelved">
+                  {cycleReading.text}
+                </span>
               ) : (
                 // Two readings in one row, written as the label is: the
                 // cycle's, a colon, the arc's. Each has its own slot, so a
