@@ -26,7 +26,8 @@
  *      then returns to what it was before the open.
  *   3. The view: in All a tile press leaves the view All. A press on Active
  *      changes the rows no earlier than the beat, and the height (if it moves
- *      at all) not before the rows. In Active a strip press leaves it Active,
+ *      at all) not before the rows: nothing runs, so Active empties the list.
+ *      In Pending, whose strip holds the ready tile, a strip press leaves it Pending,
  *      and a press on the strip's ground, off every mark, closes what it opened.
  *
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
@@ -81,6 +82,8 @@ const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const TILE_1 = `${BODY} .tug-cycle-map-tile[aria-label^="1,"]`;
 const STRIP_TILE = `${BODY} .tug-cycle-surface-live-tile`;
 const VIEW_ACTIVE = `${BODY} [role="radio"][data-choice-value="active"]`;
+// Nothing runs in this fixture, so the strip's tiles are drawn in Pending, not Active.
+const VIEW_PENDING = `${BODY} [role="radio"][data-choice-value="pending"]`;
 const VIEW_NOW = `${BODY} [role="radio"][data-state="active"]`;
 
 /** This checkout — the build under test. */
@@ -263,9 +266,11 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         if (heightAt !== undefined) expect(heightAt.t, "the height moves no earlier than the rows").toBeGreaterThanOrEqual(rowsAt!.t);
         expect((await read(app)).view, "the view is Active").toBe("active");
 
-        // In Active, a strip press leaves the view Active.
+        // In Pending, a strip press leaves the view Pending.
+        await pressAndRecord(app, VIEW_PENDING, beatMs, "pending frames");
+        expect((await read(app)).view, "the view is Pending").toBe("pending");
         await pressAndRecord(app, STRIP_TILE, beatMs, "strip frames");
-        expect((await read(app)).view, "a strip press in Active leaves the view Active").toBe("active");
+        expect((await read(app)).view, "a strip press in Pending leaves the view Pending").toBe("pending");
         expect((await read(app)).opened, "the strip press opened its entry").toEqual(["e1"]);
 
         // 4. A press on the strip's ground, off every mark, closes what is open.

@@ -39,7 +39,7 @@
  *   5. The hand wins: after an adjustment, a sash drag on the rail commits
  *      shares from where the panes stand, a press-free beat moves no seam,
  *      and closing the row leaves the rail where the hand put it.
- *   6. The strip: in the Active view, which draws a strip in the map's
+ *   6. The strip: in the Pending view, which draws a strip in the map's
  *      place, a press on an entry's tile leads its opened row to just under
  *      its cycle's pin, never beneath it, and the card stands no lower than
  *      the hand's division.
@@ -497,10 +497,11 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         }
         expect(await railShares(app), "the hand's shares stand").toEqual(sharesDragged);
 
-        // 6. The strip. The Active view has no map, and the pin is still
+        // 6. The strip. The Pending view has no map, and the pin is still
         // inside the card's scroller: the row leads to under the pin, and the
         // card keeps its rest as its floor.
-        await card.click(`${surfaceOf(cycleA)} [role="radio"][data-choice-value="active"]`);
+        // Nothing runs here, so entry 1 is ready: a Pending tile, not an Active one.
+        await card.click(`${surfaceOf(cycleA)} [role="radio"][data-choice-value="pending"]`);
         await card.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(liveTileOf(cycleA, 1))}).length === 1`,
           { timeoutMs: 8_000 },

@@ -13,13 +13,11 @@ import type { CycleRead, CycleReadEntry, CycleReadStale } from "@/components/tug
 
 /**
  * What a surface shows of a cycle. `pending` is everything still to land:
- * the active entries and the ones that wait behind them. `active` is the
- * part of that which is moving now.
+ * what is running, what is ready to start, and what waits. `active` is the
+ * part of that which is moving now: the arcs that are running. A ready entry
+ * has no arc yet, so it is pending, not active.
  */
 export type CycleView = "all" | "pending" | "active";
-
-/** An entry that is live: someone is working it, or someone could start it now. */
-const isLive = (e: CycleReadEntry): boolean => e.state === "running" || e.state === "ready";
 
 /**
  * The sketches a set of entries came from, as lines: each line is a want and
@@ -65,9 +63,8 @@ export function cycleNextUp(entries: readonly CycleReadEntry[]): Set<number> {
 /** The entries a view shows, in number order. */
 export function cycleViewEntries(entries: readonly CycleReadEntry[], view: CycleView): CycleReadEntry[] {
   if (view === "all") return [...entries];
-  if (view === "pending") return entries.filter((e) => isLive(e) || e.state === "waiting");
-  const next = cycleNextUp(entries);
-  return entries.filter((e) => isLive(e) || next.has(e.n));
+  if (view === "pending") return entries.filter((e) => e.state === "running" || e.state === "ready" || e.state === "waiting");
+  return entries.filter((e) => e.state === "running");
 }
 
 /**

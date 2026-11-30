@@ -56,8 +56,10 @@ describe("cycleViewEntries", () => {
     expect(numbers(cycleViewEntries(ENTRIES, "pending"))).toEqual([3, 4, 5, 6]);
   });
 
-  test("Active shows what is moving now, and what waits on nothing but running arcs", () => {
-    expect(numbers(cycleViewEntries(ENTRIES, "active"))).toEqual([3, 4, 5]);
+  // Reversed, 2026-11-29: Active also showed ready entries and those waiting
+  // only on running arcs. A ready entry has no arc yet; it is pending.
+  test("Active shows what is running, and nothing ready or waiting", () => {
+    expect(numbers(cycleViewEntries(ENTRIES, "active"))).toEqual([3]);
   });
 });
 

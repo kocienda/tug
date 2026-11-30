@@ -902,7 +902,7 @@ function FocusStrip({
           ))}
         </span>
       ) : (
-        <span className="tug-cycle-surface-quiet">Nothing is running or ready</span>
+        <span className="tug-cycle-surface-quiet">Nothing is running</span>
       )}
     </div>
   );

@@ -48,6 +48,7 @@ import {
   mkTempTugbank,
   rmTempTugbank,
   seedTugbankForLaunch,
+  tugbankWrite,
 } from "./_harness/tugbank-helpers";
 import {
   makeArcScratchRepo,
@@ -67,7 +68,8 @@ const CYCLE_NAME = "at0902 cycle";
 const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-// The shade rises in its Active view, whose map is the one line in the well.
+// The shade rises in its Pending view, seeded below, whose map is the one
+// line in the well. Nothing runs here, so Active would draw no tile at all.
 const MAP = `${BODY} .tug-cycle-surface-well`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
@@ -185,6 +187,7 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      tugbankWrite(tugbankPath, "dev.tugapp.cycle.view", "A", "string", "pending");
       const app = await launchTugApp({
         testName: "at0902-cycle-shade-sized-by-content",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
