@@ -49,7 +49,11 @@ Paths are under `tugdeck/src/` unless they say otherwise.
 
 **[B02] Every press on the card that changes what it shows waits the beat, then resizes the card and its rail once.** This is the rule of `briefs/cycle-click-then-adjust-brief.md`, restated as covering the whole card: the arc rows, the chevron, the view control, the Shelved fold [F04], and the Completed and Dropped folds when `briefs/cycle-finished-work-brief.md` lands. A press that changes nothing visible moves nothing.
 
-**[B03] The resize goes both ways and ends with what was opened shown whole.** Larger when a press opens more than the card shows, smaller when it closes, up to the room the rail can give; with no room the card scrolls and nothing moves, as today.
+**[B03] A press fits the card to its content, in both directions.** Larger when a press opens more than the card shows, up to the room the rail can give; smaller when it closes, down to the height of what the card then shows, even when that is less than its rail share. The height a press freed goes to the card's neighbours. With no room to grow the card scrolls and nothing moves, as today. This reverses the settle's floor at the rail share [F03].
+
+**[B09] Only the user's own acts resize the card.** A change in the data (an arc starting, a step landing, a cycle closing) never moves the card or its rail: the card keeps the height it has, and scrolls or shows blank space until the next press. Between presses the card stays where the last act left it, which is the rail share until a press fits it.
+
+**[B10] The hand wins, until the next press.** A sash drag or Resize Sidebars to Fit sets the card's height and the card holds it; the next press that changes what the card shows fits it again, which may take it below the height the user dragged it to. The user accepted this consequence when it was put to them.
 
 **[B04] The work starts from a reading, not a guess.** [F02] says the mechanism is wired and [F03] says the cause of the loss is unknown. The first act is to read, on a running card, what a settle measures and what it grants after each kind of press, against the opened arc as it is laid out now. The fix follows what that shows; the wiring of [B02] is done either way.
 
@@ -66,7 +70,7 @@ Paths are under `tugdeck/src/` unless they say otherwise.
 ## Open Questions {#open-questions}
 
 - What the settle measures and grants on the running card, which is [B04]'s reading. It decides whether the loss is the settle's measure against the new layout, the rail's room, or the fit never going under the rail's share.
-- Whether a card with nothing open should rest at the height of its content rather than at its rail share [F03]. The user's words, "resize it … to show the user what they intend to see", read as fit-to-content after a press; whether the card also shrinks to its content at rest, with no press, was not said.
+- Whether the rail's ask can carry a height below the card's share. `setRailAsk` is read today as a request for more than the share, paid out of neighbours' slack; [B03] needs it to give height back to them as well. Reading the shell's rail division settles it.
 
 ---
 
@@ -75,6 +79,7 @@ Paths are under `tugdeck/src/` unless they say otherwise.
 - **A new resize mechanism.** `useCycleAdjust` and the rail's ask stay; this is their rule applied to every press, and a repair of whatever the reading finds.
 - **Views on the shade.** The shade has no All, Pending or Active control; its map shows every arc.
 - **A third map size.** The smaller size is the existing `compact`, tuned.
+- **A card that hugs its content at all times.** Rejected: the rail would move when the data changed, with no press behind it [B09].
 - **Changing what the map's state colours mean.** Only the chosen mark and the wire's end change.
 
 ---
