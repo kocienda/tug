@@ -156,9 +156,15 @@
   justify-items: start;
 }
 
-/* SHARE has no stabilized label, so nothing trails it. */
+/* SHARE has no stabilized label, so nothing trails it. And no nudge:
+   COPY's icon and label sit on the baseline of a stable-overlay block,
+   which lifts them about half a pixel above the button's centre, and
+   the nudge above puts them back on the row's `•` line. SHARE's are
+   flex-centred in the button, so they already sit on that line, and
+   COPY's nudge carried SHARE half a pixel below it. */
 .session-z1b-share {
   --tugx-session-z1b-copy-confirm-room: 0px;
+  --tugx-session-z1b-copy-baseline-nudge: 0px;
 }
 
 /* A button followed by another (COPY, with SHARE after it) cancels its
