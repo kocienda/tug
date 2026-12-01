@@ -102,8 +102,13 @@ const MEMBERS = ["dashes", "jots"] as const;
 const RAIL_WIDTH = 420;
 /** Geometry tolerance, in px: sub-pixel rounding, never a real disagreement. */
 const EPSILON = 1;
-/** Room past the settle attribute clearing for the tween's own tail. */
-const SETTLE_TAIL_MS = 600;
+/**
+ * How long the rail's rects must stand unchanged, after the settle attribute
+ * clears, to count as still: long past a tween's last eased frame, and ended
+ * by the panes rather than by a fixed sleep, so the file's six presses stay
+ * inside its budget.
+ */
+const STILL_MS = 150;
 /** How far down the sash travels: well past `EPSILON`, well inside Jots' slack. */
 const DRAG_PX = 40;
 
@@ -338,10 +343,23 @@ function expectCardHeldForBeat(samples: readonly AdjustSample[], beatMs: number,
   }
 }
 
-/** The shell's settle over, and its tail. */
+/** The shell's settle over, and the rail standing still for {@link STILL_MS}. */
 async function railSettled(app: App): Promise<void> {
   await app.waitForCondition<boolean>(`document.querySelector("[data-imposer-settling]") === null`, { timeoutMs: 8_000 });
-  await new Promise<void>((r) => setTimeout(r, SETTLE_TAIL_MS));
+  await app.evalJS<boolean>(`(window.__railStill = null, true)`);
+  await app.waitForCondition<boolean>(
+    `(() => {
+       const now = JSON.stringify(${RAIL_READ});
+       const at = performance.now();
+       const s = window.__railStill;
+       if (!s || s.last !== now) {
+         window.__railStill = { last: now, since: at };
+         return false;
+       }
+       return at - s.since >= ${STILL_MS};
+     })()`,
+    { timeoutMs: 8_000 },
+  );
 }
 
 /**

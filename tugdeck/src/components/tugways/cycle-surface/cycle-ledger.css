@@ -214,11 +214,13 @@ body[data-tug-motion="off"] .tug-cycle-ledger-chevron {
   overflow-wrap: anywhere;
 }
 
-/* The arcs' lines, one under another. */
+/* The arcs' lines, one under another, a gap below the cycle's own line so
+   the first arc does not sit against it. */
 .tug-cycle-ledger-lines {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  margin-block-start: var(--tugx-cycle-surface-gap);
 }
 
 /* The one quiet sentence of a cycle with no arc left to land. */
