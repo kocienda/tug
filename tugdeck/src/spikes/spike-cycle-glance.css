@@ -1,0 +1,346 @@
+/* @tug-pairings: none — spike scaffolding; the marks, seals, maps and step
+ * lists in each frame draw from their components' own stylesheets [L20] */
+
+/* spike-cycle-glance — three cut-down drawings of the Cycles & Arcs card.
+   Nothing here is production styling. */
+
+.sp-cg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tug-space-md);
+}
+
+.sp-cg-frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--tug-space-lg);
+  --sp-cg-width: 340px;
+}
+
+/* The margin policy. A surface sets four measures and every part reads them;
+   no part picks an inset of its own.
+
+     --sp-cg-gutter  the surface's edge: everything a cycle shows starts here.
+     --sp-cg-num     the arc number's column on an arc's line.
+     --sp-cg-indent  how far what an arc opens steps in from the gutter.
+     --sp-cg-gap     the space between a cycle's parts, top to bottom.
+
+   The sidebar card is narrow, so it spends nothing on an indent: an opened
+   arc's steps start on the gutter, under the arc's number. The shade has the
+   width, so its gutter is wider and an opened arc's steps step in past the
+   number, to stand under the arc's title. */
+.sp-cg-frame {
+  --sp-cg-gutter: var(--tug-space-md);
+  --sp-cg-num: 18px;
+  --sp-cg-indent: 0px;
+  --sp-cg-gap: var(--tug-space-xs);
+}
+
+.sp-cg-frame[data-kind="shade"] {
+  --sp-cg-width: 720px;
+  --sp-cg-gutter: var(--tug-space-lg);
+  --sp-cg-indent: calc(var(--sp-cg-num) + var(--tug-space-sm));
+  --sp-cg-gap: var(--tug-space-sm);
+}
+
+.sp-cg-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-md);
+}
+
+.sp-cg-frame {
+  margin: 0;
+  width: var(--sp-cg-width);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+}
+
+.sp-cg-frame figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tugx-block-text-color-muted);
+  min-height: 3.2em;
+}
+
+.sp-cg-frame figcaption strong {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tugx-block-text-color);
+}
+
+/* The card: one surface, cycles parted by a hairline. No box inside a box. */
+.sp-cg-card {
+  border: 1px solid var(--tugx-block-hairline);
+  border-radius: var(--tugx-block-radius);
+  background: var(--tugx-block-chrome-bg);
+  overflow: hidden;
+}
+
+.sp-cg-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-cg-gap);
+  padding: var(--sp-cg-gutter);
+}
+
+.sp-cg-cycle + .sp-cg-cycle {
+  border-top: 1px solid var(--tugx-block-hairline);
+}
+
+
+/* ---- A cycle's heading -------------------------------------------------- */
+
+.sp-cg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* The count and its chevron: the press that shows every arc of the cycle. */
+.sp-cg-all {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-2xs);
+  padding: 2px var(--tug-space-xs);
+  margin-right: calc(-1 * var(--tug-space-xs));
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-cg-all:hover {
+  background: var(--tugx-block-well-bg);
+}
+
+.sp-cg-all:focus-visible {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: -2px;
+}
+
+.sp-cg-all svg[data-open] {
+  transform: rotate(90deg);
+}
+
+.sp-cg-rest {
+  padding: var(--tug-space-xs) 0;
+}
+
+.sp-cg-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tugx-block-text-color);
+}
+
+.sp-cg-project {
+  flex: 1 1 auto;
+  font-size: var(--tug-font-size-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-cg-count {
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-cg-quiet {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-cg-mono {
+  font-family: var(--tug-font-family-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* ---- A sketch: a seal that presses, and its popover --------------------- */
+
+.sp-cg-seal {
+  all: unset;
+  display: inline-flex;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.sp-cg-seal:hover {
+  filter: brightness(1.25);
+}
+
+.sp-cg-seal:focus-visible {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: 2px;
+}
+
+.sp-cg-pop {
+  width: min(420px, 80vw);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.sp-cg-sketch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-md);
+  font-size: var(--tug-font-size-sm);
+}
+
+.sp-cg-sketch-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+.sp-cg-sketch-word {
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* ---- An arc: one line, and what a press opens --------------------------- */
+
+.sp-cg-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-cg-arc-line {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  width: 100%;
+  min-width: 0;
+  padding: var(--tug-space-xs) var(--tug-space-xs);
+  margin-inline: calc(-1 * var(--tug-space-xs));
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: var(--tug-font-size-sm);
+  color: var(--tugx-block-text-color);
+}
+
+.sp-cg-arc-line:hover {
+  background: var(--tugx-block-well-bg);
+}
+
+.sp-cg-arc-line:focus-visible {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: -2px;
+}
+
+.sp-cg-n {
+  flex: 0 0 var(--sp-cg-num);
+  /* Left, so the number's edge is the edge everything under it starts on. */
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-cg-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-cg-arc[data-state="joined"] .sp-cg-title,
+.sp-cg-arc[data-state="waiting"] .sp-cg-title {
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-cg-arc[data-state="running"] .sp-cg-title {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.sp-cg-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-2xs);
+  white-space: nowrap;
+}
+
+/* A running arc's mark: the whole track, the phase's glyph, the phase's word. */
+.sp-cg-run {
+  gap: var(--tug-space-xs);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* On a line with no title, the mark starts after the number. */
+.sp-cg-n + .sp-cg-mark {
+  margin-right: auto;
+}
+
+.sp-cg-word {
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-cg-open-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tugx-block-text-color);
+}
+
+.sp-cg-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-cg-gap);
+  padding: var(--tug-space-2xs) 0 var(--sp-cg-gap) var(--sp-cg-indent);
+}
+
+/* The steps start at the line's own left edge: the step's dot stands under
+   the arc's number, with none of the list row's own inset. */
+.sp-cg-open .tug-popup-list {
+  padding: 0;
+}
+
+.sp-cg-open .arc-step-list-item {
+  padding-inline: 0;
+}
+
+.sp-cg-atoms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.sp-cg-open-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* ---- B: the map --------------------------------------------------------- */
+
+.sp-cg-map {
+  padding-block: var(--tug-space-xs);
+}
+
+
