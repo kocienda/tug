@@ -35,7 +35,7 @@ export interface ShareArtifactRef {
   format: ShareFormat;
   /** The Markdown, for `markdown`; `""` otherwise. */
   text: string;
-  /** The rendered file, for `pdf` and `png`; `""` otherwise. */
+  /** The rendered file, for `rtf`, `pdf` and `png`; `""` otherwise. */
   path: string;
 }
 
@@ -149,11 +149,12 @@ let nextRenderId = 0;
 
 /**
  * Render `document` (a `ShareRenderDocument`, as JSON) to a file through the
- * host's hidden share page. The host bounds every render with its own
- * deadline, so this always settles: outside the host it resolves `failed` at
- * once.
+ * host's hidden share page — or, for `rtf`, convert `document` (standalone
+ * HTML, `share-rich-text.ts`) to an RTF file, with no page at all. The host
+ * bounds every render with its own deadline, so this always settles: outside
+ * the host it resolves `failed` at once.
  */
-export function shareRender(format: "pdf" | "png", document: string): Promise<ShareRenderOutcome> {
+export function shareRender(format: "pdf" | "png" | "rtf", document: string): Promise<ShareRenderOutcome> {
   if (!hostAvailable(shareRenderToHost)) return Promise.resolve(RENDER_UNAVAILABLE);
   if (!receivingRenders) {
     receivingRenders = true;

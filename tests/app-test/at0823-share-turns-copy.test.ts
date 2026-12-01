@@ -17,6 +17,10 @@
  *      the pasteboard and never an event into the app.
  *   C. Share… over the image answers `shown`. The picker's own UI is
  *      AppKit's; the Escape that closes it is cleanup, not an assertion.
+ *   D. Rich Text's Copy puts RTF on the pasteboard — the styled text Mail
+ *      and TextEdit paste — with the Markdown as plain text. The file it
+ *      copied is RTF, made from the Markdown, so it carries the prompt's
+ *      words.
  *
  * A Copy that completes lowers the shade, so each section enters share mode
  * again, selects the two entries and takes the shade to its second step.
@@ -29,6 +33,8 @@
  * @covers tugapp/Sources/MainWindow.swift
  * @covers tugdeck/src/share/share-html.ts
  * @covers tugdeck/src/lib/share-actions.ts
+ * @covers tugdeck/src/lib/share-rich-text.ts
+ * @covers tugapp/Sources/ShareRenderOutput.swift
  */
 
 import { describe, expect, test } from "bun:test";
@@ -73,9 +79,16 @@ function clipboardInfo(): string {
   return Bun.spawnSync(["osascript", "-e", "clipboard info"]).stdout.toString();
 }
 
+/** The pasteboard's RTF flavour as text, read from this process; `""` when it has none. */
+function clipboardRtf(): string {
+  const out = Bun.spawnSync(["osascript", "-e", "get the clipboard as «class RTF »"]).stdout.toString();
+  const hex = /«data RTF ([0-9A-Fa-f]+)»/.exec(out)?.[1] ?? "";
+  return Buffer.from(hex, "hex").toString("utf8");
+}
+
 describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", () => {
   test(
-    "a PDF copies as the PDF, an image as a PNG, each with its Markdown, and Share… shows the picker",
+    "a PDF copies as the PDF, an image as a PNG, Rich Text as RTF, each with its Markdown, and Share… shows the picker",
     async () => {
       const app = await launchTugApp({ testName: "at0823-share-turns-copy" });
       let projectDir = "";
@@ -180,6 +193,25 @@ describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", ()
         const pick = await card.evalJS<string | null>(`window.__at0823pick`);
         note(`at0823 share picker: ${pick} after ${answeredMs} ms`);
         expect(pick, "the host showed the picker").toBe("shown");
+
+        // ── D. Rich Text copies as RTF beside its Markdown ─────────────────
+        // The Escape that closed the picker lowered the shade too.
+        await shadeLowered();
+        await enterAtSend();
+        await chooseFormat(app, "rtf");
+        setPasteboard(SENTINEL);
+        await pressAction(app, "copy");
+        const rtfDeadline = Date.now() + 15_000;
+        while (!clipboardInfo().includes("RTF") && Date.now() < rtfDeadline) await Bun.sleep(100);
+        const rtfInfo = clipboardInfo();
+        note(`at0823 rich text clipboard info: ${rtfInfo.trim()}`);
+        expect(rtfInfo, "the pasteboard holds RTF").toContain("RTF");
+        const rtf = await readFacts();
+        expect(rtf.textHas[0], "the plain text is the Markdown").toBe(true);
+        const rtfBytes = clipboardRtf();
+        expect(rtfBytes.startsWith("{\\rtf"), "the flavour is RTF").toBe(true);
+        expect(rtfBytes, "the RTF carries the prompt").toContain(PROMPT);
+        await shadeLowered();
       } finally {
         await app.close();
         for (const path of paths) if (path !== "") rmSync(path, { force: true });

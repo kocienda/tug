@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import PDFKit
 
@@ -160,19 +161,41 @@ enum ShareRenderOutput {
         switch format {
         case .pdf: ext = "pdf"
         case .png: ext = "png"
+        case .rtf: ext = "rtf"
         }
         return directory(pid: pid).appendingPathComponent("\(id).\(ext)", isDirectory: false)
     }
 
-    /// Whether `path` names a file a render of this process wrote: a `.pdf` or
-    /// `.png` directly in its own directory, after `..` is resolved. Save…,
-    /// Copy and Share… are handed the path back by the page, and send only a
-    /// rendered artifact — never any other file a page could name.
+    /// Whether `path` names a file a render of this process wrote: a `.pdf`,
+    /// `.png` or `.rtf` directly in its own directory, after `..` is resolved.
+    /// Save…, Copy and Share… are handed the path back by the page, and send
+    /// only a rendered artifact — never any other file a page could name.
     static func isRenderedArtifact(path: String, pid: Int32 = ProcessInfo.processInfo.processIdentifier) -> Bool {
         guard path.hasPrefix("/") else { return false }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        guard ["pdf", "png"].contains(url.pathExtension) else { return false }
+        guard ["pdf", "png", "rtf"].contains(url.pathExtension) else { return false }
         return url.deletingLastPathComponent().path == directory(pid: pid).standardizedFileURL.path
+    }
+
+    /// `html`, a standalone document, as RTF: AppKit's own HTML importer read
+    /// into an attributed string and written out as the styled text Mail and
+    /// TextEdit read and write themselves. Nil when the HTML does not import
+    /// or imports empty. The importer runs WebKit, so this is main-thread only.
+    static func richText(fromHTML html: String) -> Data? {
+        guard let data = html.data(using: .utf8),
+              let text = try? NSAttributedString(
+                  data: data,
+                  options: [
+                      .documentType: NSAttributedString.DocumentType.html,
+                      .characterEncoding: String.Encoding.utf8.rawValue,
+                  ],
+                  documentAttributes: nil
+              ),
+              text.length > 0 else { return nil }
+        return try? text.data(
+            from: NSRange(location: 0, length: text.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+        )
     }
 
     /// Whether `id` may name a render: it becomes a file name and a query

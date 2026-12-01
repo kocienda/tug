@@ -801,15 +801,16 @@ struct ExportSession: Decodable, Equatable {
     var jsonl: String
 }
 
-/// The three formats a share makes: Markdown travels as text, a PDF or PNG
-/// is a file the host rendered.
+/// The four formats a share makes: Markdown travels as text; RTF, a PDF or
+/// a PNG is a file the host rendered.
 enum ShareFormat: String, Codable, Equatable {
-    case markdown, pdf, png
+    case markdown, rtf, pdf, png
 
     /// The file extension a saved artifact of this format takes.
     var fileExtension: String {
         switch self {
         case .markdown: return "md"
+        case .rtf: return "rtf"
         case .pdf: return "pdf"
         case .png: return "png"
         }
@@ -819,6 +820,7 @@ enum ShareFormat: String, Codable, Equatable {
     var title: String {
         switch self {
         case .markdown: return "Markdown"
+        case .rtf: return "Rich Text Document"
         case .pdf: return "PDF"
         case .png: return "PNG Image"
         }
@@ -870,13 +872,15 @@ struct SharePick: Decodable, Equatable {
     var h: Double
 }
 
-/// The two formats the host renders from the share page.
+/// The formats the host renders: a PDF or PNG from the share page, and RTF
+/// converted from standalone HTML with no page at all.
 enum ShareRenderFormat: String, Codable, Equatable {
-    case pdf, png
+    case pdf, png, rtf
 }
 
 /// `shareRender`: render a share document (the JSON of `ShareRenderDocument`)
-/// to a file in a hidden view, answered with `onShareRendered` under `id`.
+/// to a file in a hidden view — or, for `rtf`, convert `document`, standalone
+/// HTML, to an RTF file — answered with `onShareRendered` under `id`.
 struct ShareRender: Decodable, Equatable {
     var id: String
     var format: ShareRenderFormat

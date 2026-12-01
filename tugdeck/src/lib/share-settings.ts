@@ -45,7 +45,7 @@ export const SHARE_SETTINGS_KEYS: Readonly<Record<keyof ShareSettings, string>> 
 
 const VALUES: Readonly<Record<keyof ShareSettings, ReadonlyArray<string>>> = {
   toolMode: ["response", "summaries", "full"],
-  format: ["pdf", "png", "markdown"],
+  format: ["pdf", "png", "markdown", "rtf"],
   action: ["preview", "copy", "save", "share"],
 };
 

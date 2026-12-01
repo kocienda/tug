@@ -94,6 +94,7 @@ const FORMAT_ITEMS: TugChoiceItem[] = [
   { value: "pdf", label: "PDF" },
   { value: "png", label: "Image" },
   { value: "markdown", label: "Markdown" },
+  { value: "rtf", label: "Rich Text" },
 ];
 
 /**
@@ -125,7 +126,7 @@ function isToolMode(value: string): value is ShareToolMode {
 }
 
 function isFormat(value: string): value is ShareFormat {
-  return value === "markdown" || value === "pdf" || value === "png";
+  return value === "markdown" || value === "rtf" || value === "pdf" || value === "png";
 }
 
 function isAction(value: string): value is ShareAction {

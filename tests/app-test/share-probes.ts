@@ -161,7 +161,7 @@ export async function openSeededCard(
 const settle = (ms = 150) => new Promise((r) => setTimeout(r, ms));
 
 /** Choose the Share shade's format `value` with a trusted click, and wait for the choice to take. */
-export async function chooseFormat(app: App, value: "pdf" | "png" | "markdown"): Promise<void> {
+export async function chooseFormat(app: App, value: "pdf" | "png" | "markdown" | "rtf"): Promise<void> {
   const card = app.body("A");
   await card.nativeClickAtElement(formatChoice(value));
   await card.waitForCondition<boolean>(

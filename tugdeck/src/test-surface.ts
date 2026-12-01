@@ -730,12 +730,12 @@ export interface ClipboardFacts {
 /** A card's share mode as {@link TugTestSurface.shareState} reports it. */
 export interface ShareStateFacts {
   active: boolean;
-  format: "markdown" | "pdf" | "png";
+  format: "markdown" | "rtf" | "pdf" | "png";
   rendering: boolean;
   /** Whether the held artifact is of exactly the current selection, tool mode and format. */
   held: boolean;
   /** The artifact last made, or `null`; the HTML and Markdown by length. */
-  lastArtifact: { format: "markdown" | "pdf" | "png"; path: string; htmlLength: number; markdownLength: number } | null;
+  lastArtifact: { format: "markdown" | "rtf" | "pdf" | "png"; path: string; htmlLength: number; markdownLength: number } | null;
 }
 
 /** Motion gates a test closed, by the handle `holdMotion` returned. */

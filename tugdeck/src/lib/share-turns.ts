@@ -58,8 +58,8 @@ export { toolCallSummaryLine } from "@/lib/turn-entry-markdown";
  */
 export type ShareToolMode = "response" | "summaries" | "full";
 
-/** The three outputs a share makes. */
-export type ShareFormat = "markdown" | "pdf" | "png";
+/** The four outputs a share makes. */
+export type ShareFormat = "markdown" | "rtf" | "pdf" | "png";
 
 const TOOL_MODES: ReadonlySet<string> = new Set(["response", "summaries", "full"]);
 

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import PDFKit
 import XCTest
@@ -42,6 +43,29 @@ final class ShareRenderOutputTests: XCTestCase {
         XCTAssertFalse(ShareRenderOutput.isRenderedArtifact(path: dir + "/notes.txt", pid: 4242))
         XCTAssertFalse(ShareRenderOutput.isRenderedArtifact(path: "/Users/u/.ssh/id_rsa.png", pid: 4242))
         XCTAssertFalse(ShareRenderOutput.isRenderedArtifact(path: "", pid: 4242))
+        let rtf = ShareRenderOutput.outputURL(id: "share-render-2", format: .rtf, pid: 4242)
+        XCTAssertEqual(rtf.lastPathComponent, "share-render-2.rtf")
+        XCTAssertTrue(ShareRenderOutput.isRenderedArtifact(path: rtf.path, pid: 4242))
+    }
+
+    func testRichTextIsRtfThatKeepsTheStyling() throws {
+        let html = """
+        <!DOCTYPE html><html><head><meta charset="utf-8">
+        <style>code { font-family: Menlo, monospace; }</style></head>
+        <body><h1>Title</h1><p>Some <strong>bold</strong> and <code>code</code>.</p></body></html>
+        """
+        let data = try XCTUnwrap(ShareRenderOutput.richText(fromHTML: html))
+        XCTAssertTrue(String(decoding: data.prefix(5), as: UTF8.self).hasPrefix("{\\rtf"))
+        let text = try NSAttributedString(
+            data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil
+        )
+        XCTAssertTrue(text.string.contains("Title"))
+        let bold = (text.string as NSString).range(of: "bold")
+        let boldFont = try XCTUnwrap(text.attribute(.font, at: bold.location, effectiveRange: nil) as? NSFont)
+        XCTAssertTrue(boldFont.fontDescriptor.symbolicTraits.contains(.bold))
+        let code = (text.string as NSString).range(of: "code")
+        let codeFont = try XCTUnwrap(text.attribute(.font, at: code.location, effectiveRange: nil) as? NSFont)
+        XCTAssertTrue(codeFont.familyName?.contains("Menlo") ?? false)
     }
 
     func testAnImageKeepsTheDisplaysScaleUntilThePixelBudgetAndIsNeverRefused() {

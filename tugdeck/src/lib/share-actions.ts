@@ -5,10 +5,11 @@
  * An artifact is made in one place ({@link makeArtifact}). It asks a private
  * session's confirmation once per visit, slices the selected entries, sends every
  * string they show through tugcast's scrub (secrets out, `$HOME` to `~`), and
- * writes the Markdown with its header. For a PDF or an image it then has the
- * host render the scrubbed slice through the card's own cells
- * (`shareRender`): a PDF of one continuous page, or an image of the whole
- * selection, however tall.
+ * writes the Markdown with its header. For Rich Text the host converts that
+ * Markdown, drawn as plain HTML, to RTF (`share-rich-text.ts`). For a PDF or
+ * an image it has the host render the scrubbed slice through the card's own
+ * cells (`shareRender`): a PDF of one continuous page, or an image of the
+ * whole selection, however tall.
  *
  * Every action does what its name says, at once:
  *
@@ -57,6 +58,7 @@ import type { RunOfferRun } from "./run-offer-store";
 import { resolveSessionIdentity } from "./session-identity";
 import { writeClipboardViaNative } from "./tug-native-clipboard";
 import { exportBaseName } from "./transcript-export";
+import { shareRichTextHtml } from "./share-rich-text";
 
 /** Where an action's outcome is said. */
 export interface ShareNotify {
@@ -127,10 +129,12 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
     });
     // The offers' runs ride the same scrub as the turns: one request, split
     // back at the turns' count.
-    const runs = format === "markdown" ? [] : shareOfferRuns(slice, ctx.offerRuns());
+    // Markdown and Rich Text are made from the turns' text alone.
+    const textOnly = format === "markdown" || format === "rtf";
+    const runs = textOnly ? [] : shareOfferRuns(slice, ctx.offerRuns());
     // The charts' open reports ride it too: their rows are commit subjects
     // and paths, which are text like any other.
-    const charts = format === "markdown" ? EMPTY_CHART_SHARE_STATE : captureChartShareState();
+    const charts = textOnly ? EMPTY_CHART_SHARE_STATE : captureChartShareState();
     const turnTexts = collectShareStrings(slice, header);
     const runTexts = collectOfferRunStrings(runs);
     const scrubbed = await scrubShareTexts([...turnTexts, ...runTexts, ...collectChartShareStrings(charts)]);
@@ -155,6 +159,17 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
     if (!store.getSnapshot().active) return null;
     if (format === "markdown") {
       const artifact: ShareArtifact = { format, markdown, path: "", html: "" };
+      store.holdArtifact(signature, artifact);
+      return artifact;
+    }
+    if (format === "rtf") {
+      const outcome = await shareRender("rtf", shareRichTextHtml(markdown));
+      if (!store.getSnapshot().active) return null;
+      if (outcome.result !== "ok") {
+        ctx.notify()?.caution(RENDER_FAILED_TEXT);
+        return null;
+      }
+      const artifact: ShareArtifact = { format, markdown, path: outcome.path, html: "" };
       store.holdArtifact(signature, artifact);
       return artifact;
     }
@@ -216,9 +231,10 @@ export async function previewShare(ctx: ShareActionContext): Promise<void> {
 }
 
 /**
- * Copy the artifact ([P13]): Markdown as plain text; a PDF or an image as
- * the rendered file itself, with the Markdown beside it as the plain-text
- * flavour. What pastes is the rendering as it was drawn — a PDF is not
+ * Copy the artifact ([P13]): Markdown as plain text; Rich Text, a PDF or an
+ * image as the rendered file itself (RTF pastes as styled text), with the
+ * Markdown beside it as the plain-text flavour. What pastes is the rendering
+ * as it was drawn — a PDF is not
  * re-expressed as HTML, which a mail client lays out its own way.
  * Resolves `true` when the copy was made, which completes the share.
  */
