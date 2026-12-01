@@ -11,6 +11,8 @@ import {
   CYCLE_MAP_FLOOR_PX,
   CycleAdjustBeat,
   cycleAdjustWant,
+  cycleFitHeight,
+  cycleFitScroll,
   cycleMapGive,
 } from "@/components/tugways/cycle-surface/cycle-adjust-model";
 
@@ -30,21 +32,6 @@ describe("cycleAdjustWant", () => {
   test("nothing open, the pin plus the floor capped at the room", () => {
     const want = cycleAdjustWant({ all: 900, pinned: 300, span: 0, open: false, rest: 200, room: 400 });
     expect(want).toEqual({ height: 400, whole: false });
-  });
-
-  test("nothing open after a change of view: everything the scroller holds", () => {
-    const want = cycleAdjustWant({ all: 400, pinned: 100, span: 0, open: false, rest: 200, room: 900, content: 640 });
-    expect(want).toEqual({ height: 640, whole: false });
-  });
-
-  test("nothing open after a change of view, more than the room: the room", () => {
-    const want = cycleAdjustWant({ all: 400, pinned: 100, span: 0, open: false, rest: 200, room: 500, content: 640 });
-    expect(want).toEqual({ height: 500, whole: false });
-  });
-
-  test("nothing open after a change of view to less than the rest: the rest", () => {
-    const want = cycleAdjustWant({ all: 120, pinned: 100, span: 0, open: false, rest: 200, room: 900, content: 150 });
-    expect(want).toEqual({ height: 200, whole: false });
   });
 
   test("open and everything fits: the whole content, nothing to scroll", () => {
@@ -76,37 +63,42 @@ describe("cycleAdjustWant", () => {
   });
 });
 
-describe("cycleAdjustWant on a host that fits its content both ways", () => {
-  test("nothing open: everything the scroller holds, below the rest when that is less", () => {
-    expect(
-      cycleAdjustWant({ all: 120, pinned: 100, span: 0, open: false, rest: 400, room: 900, content: 150, fit: true }),
-    ).toEqual({ height: 150, whole: false });
+describe("a host that fits its content", () => {
+  test("everything it holds, when it has the room: nothing is cut", () => {
+    expect(cycleFitHeight(640, 900)).toBe(640);
   });
 
-  test("nothing open: everything the scroller holds, above the rest, held to the room", () => {
-    expect(
-      cycleAdjustWant({ all: 400, pinned: 100, span: 0, open: false, rest: 200, room: 500, content: 640, fit: true }),
-    ).toEqual({ height: 500, whole: false });
+  test("everything it holds, below its rest alike, since all of it shows", () => {
+    expect(cycleFitHeight(150, 900)).toBe(150);
   });
 
-  test("open and everything fits in less than the rest: the whole content, not the rest", () => {
-    expect(cycleAdjustWant({ all: 150, pinned: 80, span: 60, open: true, rest: 260, room: 600, fit: true })).toEqual({
-      height: 150,
-      whole: true,
-    });
+  test("all its room when what it holds is more: never short of the room while something is hidden", () => {
+    expect(cycleFitHeight(1200, 500)).toBe(500);
   });
 
-  test("open and the content does not fit: the open rows under the pin, below the rest when that is less", () => {
-    expect(cycleAdjustWant({ all: 1200, pinned: 80, span: 100, open: true, rest: 400, room: 600, fit: true })).toEqual({
-      height: 180,
-      whole: false,
-    });
+  test("it scrolls nowhere when it shows everything", () => {
+    expect(cycleFitScroll({ at: 80, content: 400, height: 400, top: 200, bottom: 380, inset: 40 })).toBe(0);
   });
 
-  test("a leading row with no rest kept: what holds from the row to the end", () => {
-    expect(
-      cycleAdjustWant({ all: 700, pinned: 120, span: 200, open: true, rest: 500, room: 900, below: 260, fit: true }),
-    ).toEqual({ height: 380, whole: false });
+  test("what was opened already shows: the scroll stays where it is", () => {
+    expect(cycleFitScroll({ at: 100, content: 1200, height: 500, top: 200, bottom: 500, inset: 40 })).toBe(100);
+  });
+
+  test("a bottom below the end comes up to it, and no further", () => {
+    expect(cycleFitScroll({ at: 0, content: 1200, height: 500, top: 300, bottom: 700, inset: 40 })).toBe(200);
+  });
+
+  test("a top above what is held over the scroller comes down to just under it", () => {
+    expect(cycleFitScroll({ at: 400, content: 1200, height: 500, top: 300, bottom: 500, inset: 40 })).toBe(260);
+  });
+
+  test("opened taller than the scroller: its top wins", () => {
+    expect(cycleFitScroll({ at: 0, content: 2000, height: 500, top: 300, bottom: 1400, inset: 40 })).toBe(260);
+  });
+
+  test("never past the end of what the scroller holds", () => {
+    expect(cycleFitScroll({ at: 900, content: 1200, height: 500, top: 100, bottom: 1200, inset: 0 })).toBe(100);
+    expect(cycleFitScroll({ at: 900, content: 1200, height: 500, top: 1100, bottom: 1200, inset: 0 })).toBe(700);
   });
 });
 
@@ -115,12 +107,6 @@ describe("cycleAdjustWant with a leading row", () => {
     expect(
       cycleAdjustWant({ all: 700, pinned: 0, span: 200, open: true, rest: 500, room: 900, below: 260 }),
     ).toEqual({ height: 260, whole: false });
-  });
-
-  test("keeps its rest as a floor when the host must", () => {
-    expect(
-      cycleAdjustWant({ all: 700, pinned: 120, span: 200, open: true, rest: 500, room: 900, below: 260, keepRest: true }),
-    ).toEqual({ height: 500, whole: false });
   });
 
   test("is held to the room", () => {

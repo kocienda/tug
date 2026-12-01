@@ -36,11 +36,11 @@
  *      in one run while its top holds, Jots moves no earlier than it, and
  *      the cycle shows a line for every entry. The stored shares are what
  *      they were.
- *   2. An arc leads: in the opened cycle, a press on entry 3's line holds
- *      the rail for the beat, ends in one movement, and leaves the opened
- *      arc inside the card's scroller, just under its cycle's own line, with
- *      the lines above it scrolled out of sight and no blank room under the
- *      card's content.
+ *   2. An arc opens: in the opened cycle, a press on entry 3's line holds
+ *      the rail for the beat, ends in one movement, and leaves the card
+ *      showing everything it holds, the opened arc and the lines above and
+ *      below it alike, with nothing scrolled out of sight and no blank room
+ *      under its content: the rail has the room, so nothing is cut.
  *   3. Close: a press on that line and one on the chevron, inside one beat.
  *      Nothing moves at first, then the card shrinks in one movement to the
  *      height of its content, below the rail's division, the cycle is back
@@ -364,14 +364,12 @@ async function railSettled(app: App): Promise<void> {
 
 /**
  * The card's scroller against its content: its height, where its content
- * ends (without any room a leading row was given), how far it is scrolled,
- * and the room at its end.
+ * ends, and how far it is scrolled.
  */
 interface CardFit {
   client: number;
   content: number;
   scrollTop: number;
-  leadRoom: number;
 }
 
 const cardFit = (card: BodyApp): Promise<CardFit> =>
@@ -379,11 +377,9 @@ const cardFit = (card: BodyApp): Promise<CardFit> =>
     `(() => {
        const root = document.querySelector(${JSON.stringify(CARD)});
        const last = root.lastElementChild;
-       const given = root.dataset.cycleLeadBase !== undefined;
        const pad = parseFloat(getComputedStyle(root).paddingBlockEnd) || 0;
-       const base = given ? Number(root.dataset.cycleLeadBase) : pad;
        const end = last ? last.getBoundingClientRect().bottom - root.getBoundingClientRect().top + root.scrollTop : 0;
-       return { client: root.clientHeight, content: end + base, scrollTop: root.scrollTop, leadRoom: pad - base };
+       return { client: root.clientHeight, content: end + pad, scrollTop: root.scrollTop };
      })()`,
   );
 
@@ -500,28 +496,19 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         expect(opened.jots!.height, "into the card below it").toBeLessThan(rest.jots!.height - EPSILON);
         expect(await railShares(app), "the stored shares are untouched").toEqual(sharesAtRest);
 
-        // 2. An arc leads: opened in the cycle that shows every line, it
-        // stands just under the cycle's own line.
+        // 2. An arc opens: the rail has the room for everything the card
+        // then holds, so the card shows all of it and scrolls nowhere.
         const leading = await pressAndRecord(app, card, [lineOf(cycleA, 3)], pinOf(cycleA), beatMs, "arc");
         expectCardHeldForBeat(leading.card, beatMs, "arc, in the card");
         expectOneMovement(leading.card, "arc, in the card");
         const preArc = expectRailHeld(leading.rail, beatMs, "arc");
         expectRailOneMovement(leading.rail, preArc, "arc");
         expect(await rowInView(card, entryOf(cycleA, 3)), "the opened arc stands inside the card's scroller").toBe(true);
-        await card.waitForCondition<boolean>(
-          `(() => {
-             const pin = document.querySelector(${JSON.stringify(pinOf(cycleA))});
-             const row = document.querySelector(${JSON.stringify(entryOf(cycleA, 3))});
-             if (!pin || !row || !row.hasAttribute("data-open")) return false;
-             return Math.abs(row.getBoundingClientRect().top - pin.getBoundingClientRect().bottom) <= 1.5;
-           })()`,
-          { timeoutMs: 5_000 },
-        );
         expect(await railShares(app), "the stored shares are untouched by an opened arc").toEqual(sharesAtRest);
-        const led = await cardFit(card);
-        note("at0915 arc fit", JSON.stringify(led));
-        expect(led.leadRoom, "the leading arc is given no blank room to make up the rail's division").toBeLessThanOrEqual(1);
-        expect(led.content - led.scrollTop, "the card's content runs to its bottom, with no blank room under it").toBeGreaterThanOrEqual(led.client - 2);
+        const led = await expectFitted(app, card, "arc");
+        expect(led.scrollTop, "nothing is scrolled out of sight: the lines above the opened arc still show").toBeLessThanOrEqual(1);
+        expect(await rowInView(card, lineOf(cycleA, 1)), "the cycle's first line still shows").toBe(true);
+        expect(await rowInView(card, lineOf(cycleB, 1)), "and so does the cycle under it").toBe(true);
 
         // 3. Close: the arc and its cycle, two presses inside one beat. The
         // cycle is back to its arc in hand, and the card to the height of

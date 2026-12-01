@@ -598,7 +598,6 @@ function useArcsAdjust(cardId: string): CycleAdjustPort {
   const adjustedRef = useRef(false);
   const adjustHost = useMemo<CycleAdjustHost>(
     () => ({
-      leads: true,
       fits: true,
       scroller: scrollerOf,
       subjectTop: (surface, scroller) =>
@@ -950,8 +949,12 @@ function ArcsClosed({
   }, [open, shown, cycles.length, more]);
   const unread = more.length > 0;
   const pressMore = (): void => {
-    const foot = rootRef.current?.querySelector<HTMLElement>(`[data-slot="arcs-${slot}-more"]`);
-    pickShown((n) => n + CLOSED_PAGE_SIZE, foot ?? rootRef.current);
+    // The subject is the last row showing, which stays where it is: the next
+    // rows land under it, and the card grows for them when it has the room.
+    // The foot would not do, since the last page takes it away.
+    const rows = rootRef.current?.querySelectorAll<HTMLElement>(`[data-slot="arcs-closed-item"]`);
+    const last = rows !== undefined && rows.length > 0 ? rows[rows.length - 1]! : null;
+    pickShown((n) => n + CLOSED_PAGE_SIZE, last ?? rootRef.current);
   };
   return (
     <div
