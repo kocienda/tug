@@ -62,6 +62,7 @@ import {
   cycleLedgerKeeps,
   cycleLedgerLines,
   cycleLedgerOpensMore,
+  cycleLedgerPress,
   cycleNoArcWords,
 } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
@@ -122,6 +123,9 @@ interface Reading {
   anchor: HTMLElement;
 }
 
+/** No arc open: one array, so an unchanged choice keeps its identity. */
+const NONE_OPEN: readonly string[] = [];
+
 export function CycleLedger({
   read,
   whole: wholeAlways = false,
@@ -143,14 +147,14 @@ export function CycleLedger({
   // pointer a beat before the card makes room for them.
   const [allPicked, setAllPicked] = useState(false);
   const [all, setAll] = useState(false);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [opened, setOpened] = useState<string | null>(null);
-  const pickedRef = useRef<{ all: boolean; open: string | null }>({ all: false, open: null });
+  const [chosen, setChosen] = useState<readonly string[]>(NONE_OPEN);
+  const [opened, setOpened] = useState<readonly string[]>(NONE_OPEN);
+  const pickedRef = useRef<{ all: boolean; open: readonly string[] }>({ all: false, open: NONE_OPEN });
   // One slot for everything this cycle holds: a later press inside the beat
   // takes the earlier one's place, and the change it runs draws the whole of
   // what is picked by then.
   const slot = useRef({}).current;
-  const pick = (next: { all: boolean; open: string | null }): void => {
+  const pick = (next: { all: boolean; open: readonly string[] }): void => {
     pickedRef.current = next;
     setAllPicked(next.all);
     setChosen(next.open);
@@ -166,29 +170,29 @@ export function CycleLedger({
     const nextAll = !now.all;
     pick({ all: nextAll, open: cycleLedgerKeeps(cycleLedgerLines(read, nextAll), now.open) });
   };
-  const pressArc = (key: string): void => {
+  const pressArc = (key: string, extend: boolean): void => {
     const now = pickedRef.current;
-    pick({ all: now.all, open: now.open === key ? null : key });
+    pick({ all: now.all, open: cycleLedgerPress(now.open, key, extend) });
   };
 
   // A whole ledger shows what the chevron would, from the start.
   const whole = all || wholeAlways;
   const lines = cycleLedgerLines(read, whole);
-  // The read moved under an open arc: an arc that lost its line is closed.
+  // The read moved under the open arcs: an arc that lost its line is closed.
   const kept = cycleLedgerKeeps(lines, opened);
   useEffect(() => {
     if (kept === opened) return;
-    // A pick made since, of another arc, is left to land at its beat.
-    const picked = pickedRef.current.open === opened ? kept : pickedRef.current.open;
+    // A pick made since is left to land at its beat, less any arc that lost its line.
+    const picked = pickedRef.current.open === opened ? kept : cycleLedgerKeeps(lines, pickedRef.current.open);
     pickedRef.current = { ...pickedRef.current, open: picked };
     setChosen(picked);
     setOpened(kept);
-  }, [kept, opened]);
+  }, [kept, opened, lines]);
 
   // A change of the keeper's is new until the arc it changed has been opened.
   useEffect(() => {
-    if (opened === null) return;
-    const ids = read.keeper.acts.filter((a) => a.on === opened && !seen.has(a.id)).map((a) => a.id);
+    if (opened.length === 0) return;
+    const ids = read.keeper.acts.filter((a) => opened.includes(a.on) && !seen.has(a.id)).map((a) => a.id);
     if (ids.length > 0) onSeen(ids);
   }, [opened, read, seen, onSeen]);
 
@@ -336,8 +340,8 @@ export function CycleLedger({
                 entry={entry}
                 read={read}
                 host="rail"
-                open={opened === entry.key}
-                picked={chosen === entry.key}
+                open={opened.includes(entry.key)}
+                picked={chosen.includes(entry.key)}
                 seen={seen}
                 onPress={pressArc}
               />

@@ -185,12 +185,27 @@ export function cycleKeeperTrouble(keeper: Pick<CycleReadKeeper, "run">): string
 }
 
 /**
- * The arc that stays open when the lines change. An arc with no line of its
- * own cannot be open, so a cycle folded back to its arcs in hand closes one
- * that is not among them.
+ * The arcs that stay open when the lines change. An arc with no line of its
+ * own cannot be open, so a cycle folded back to its arcs in hand closes those
+ * not among them. Nothing closed gives back the same array.
  */
-export function cycleLedgerKeeps(lines: readonly Pick<CycleReadEntry, "key">[], open: string | null): string | null {
-  return open !== null && lines.some((e) => e.key === open) ? open : null;
+export function cycleLedgerKeeps(
+  lines: readonly Pick<CycleReadEntry, "key">[],
+  open: readonly string[],
+): readonly string[] {
+  const kept = open.filter((key) => lines.some((e) => e.key === key));
+  return kept.length === open.length ? open : kept;
+}
+
+/**
+ * What a press on an arc's line leaves open in its cycle. A plain press opens
+ * that arc alone, closing the others, or closes it if it was open. A press
+ * with Shift opens it beside the others, or, on an open arc, closes them all.
+ */
+export function cycleLedgerPress(open: readonly string[], key: string, extend: boolean): readonly string[] {
+  const was = open.includes(key);
+  if (extend) return was ? [] : [...open, key];
+  return was ? open.filter((k) => k !== key) : [key];
 }
 
 // ---------------------------------------------------------------------------

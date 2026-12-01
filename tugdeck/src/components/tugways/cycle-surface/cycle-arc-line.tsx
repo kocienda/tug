@@ -111,8 +111,8 @@ export interface CycleArcLineProps {
   picked?: boolean;
   /** The keeper changes somebody has already opened: they draw no dot. */
   seen: ReadonlySet<string>;
-  /** A press on the line, with the arc's key. */
-  onPress: (key: string) => void;
+  /** A press on the line, with the arc's key and whether Shift was held. */
+  onPress: (key: string, extend: boolean) => void;
   /**
    * The focus group the line joins, and its order there. Absent, the line is
    * a native focus stop only.
@@ -193,7 +193,7 @@ export function CycleArcLine({
         data-tug-focusable={focus !== undefined ? stopId : undefined}
         aria-label={named}
         title={titled ? undefined : title}
-        onClick={() => onPress(entry.key)}
+        onClick={(event) => onPress(entry.key, event.shiftKey)}
       >
         <span className="tug-cycle-arc-number">
           {entry.n}

@@ -19,6 +19,7 @@ import {
   cycleLedgerKeeps,
   cycleLedgerLines,
   cycleLedgerOpensMore,
+  cycleLedgerPress,
   cycleLineDot,
   cycleLineMark,
   cycleLineMuted,
@@ -434,10 +435,22 @@ describe("the card's ledger", () => {
 
   test("an open arc stays open while it has a line, and closes when it loses it", () => {
     const hand = cycleLedgerLines(cycle, false);
-    expect(cycleLedgerKeeps(hand, entryKey(2))).toBe(entryKey(2));
-    expect(cycleLedgerKeeps(hand, entryKey(5))).toBeNull();
-    expect(cycleLedgerKeeps(cycleLedgerLines(cycle, true), entryKey(5))).toBe(entryKey(5));
-    expect(cycleLedgerKeeps(hand, null)).toBeNull();
+    const both = [entryKey(2), entryKey(5)];
+    expect(cycleLedgerKeeps(hand, [entryKey(2)])).toEqual([entryKey(2)]);
+    expect(cycleLedgerKeeps(hand, both)).toEqual([entryKey(2)]);
+    expect(cycleLedgerKeeps(cycleLedgerLines(cycle, true), both)).toBe(both);
+    expect(cycleLedgerKeeps(hand, [])).toEqual([]);
+  });
+
+  test("a plain press opens one arc alone; Shift opens beside the others, or closes them all", () => {
+    const [a, b, c] = ["a", "b", "c"];
+    expect(cycleLedgerPress([], a, false)).toEqual([a]);
+    expect(cycleLedgerPress([a, b], c, false)).toEqual([c]);
+    expect(cycleLedgerPress([a], a, false)).toEqual([]);
+    expect(cycleLedgerPress([a, b], a, false)).toEqual([b]);
+    expect(cycleLedgerPress([a], b, true)).toEqual([a, b]);
+    expect(cycleLedgerPress([], a, true)).toEqual([a]);
+    expect(cycleLedgerPress([a, b, c], b, true)).toEqual([]);
   });
 });
 

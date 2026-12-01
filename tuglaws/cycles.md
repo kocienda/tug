@@ -209,11 +209,11 @@ A press that changes a height picks at once: the pressed line, tile or chevron s
 
 ## Selection
 
-Selection is one arc.
+Selection is one arc on the shade, and on the card one arc per cycle unless Shift asks for more.
 
 - On the shade, a press on a tile puts that arc on the line under the map and opens it; a press on the tile of the arc already on the line opens and closes it; a press on the line does the same; a press on the map's ground returns the line to the shade's rest ([The cycle shade](#the-cycle-shade)) (`pressCycleShadeTile`, `pressCycleShadeLine`, `pressCycleShadeGround` in `tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts`). Holding Shift changes nothing.
 - A press on a seal raises that sketch's reading and does not change the line.
-- On the card, a press on a line opens that arc and closes any other open in its cycle.
+- On the card, a press on a line opens that arc and closes any other open in its cycle; a press on an open arc's line closes it. A press with Shift opens the arc beside the others open in its cycle, and on an open arc closes every arc open in its cycle (`cycleLedgerPress` in `tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts`). Each cycle answers for its own arcs: no press closes an arc in another cycle.
 
 **On the shade the map is the door to an arc that is not in hand, so every tile and seal is a keyboard stop.** They join the shade's focus group after the header's controls, in reading order, and the line joins after them; Return or Space presses the stop the key view is on.
 
