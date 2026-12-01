@@ -24,8 +24,8 @@
 
 /* cycle-arc-line.css — one arc as one line, and what a press on it opens.
 
-   Every inset here is one of the surface's four measures
-   (`--tugx-cycle-surface-gutter`, `-number`, `-indent`, `-gap`), set once per
+   Every inset here is one of the surface's measures
+   (`--tugx-cycle-surface-gutter`, `-number`, `-indent`, `-gap`, `-section`), set once per
    host in `cycle-surface.css`. The line starts on the gutter, which its host
    lays it on; its number is the number column; what it opens steps in by the
    indent.
@@ -159,18 +159,30 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* What the line opens: stepped in by the host's indent, its parts a gap
-   apart. On the card the indent is nothing, so a step's dot stands under the
-   arc's number; on the shade it stands the steps under the arc's title. */
+/* What the line opens: stepped in by the host's indent, past the number and
+   the space after it, so everything in it stands under the arc's title. It
+   is three parts, a section's space apart: the work (the title where the
+   line drew none, and the steps), what the arc is made of, and its verbs. */
 .tug-cycle-arc-open {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--tugx-cycle-surface-gap, var(--tug-space-xs));
+  gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
   min-width: 0;
-  padding-block: var(--tug-space-2xs) var(--tugx-cycle-surface-gap, var(--tug-space-xs));
+  padding-block: var(--tug-space-xs) var(--tugx-cycle-surface-section, var(--tug-space-md));
   padding-inline-start: var(--tugx-cycle-surface-indent, 0px);
   font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-arc-work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-gap, var(--tug-space-xs));
+  min-width: 0;
+}
+
+.tug-cycle-arc-work:empty {
+  display: none;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
@@ -185,26 +197,66 @@
   min-width: 0;
 }
 
-/* The foot: the atoms lead and the verbs trail, and at the sidebar's width
-   the verbs wrap under the atoms. */
+/* The foot: what the arc is made of, and under it the verbs. */
 .tug-cycle-arc-foot {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--tug-space-xs) var(--tug-space-sm);
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
   min-width: 0;
 }
 
-.tug-cycle-arc-atoms,
+/* What the arc is made of: one row each for its arc, the session running it
+   and its brief, a small-cap name in one column and the atom in the next, so
+   the three atoms share a leading edge. */
+.tug-cycle-arc-about {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--tug-space-xs) var(--tug-space-md);
+  min-width: 0;
+  margin: 0;
+}
+
+.tug-cycle-arc-about-row {
+  display: contents;
+}
+
+.tug-cycle-arc-about dd {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The verbs: one row the width of the opening. The next step (Stop, Resume,
+   Start) holds the leading edge with its icon and word; every other verb
+   rides the trailing edge as its icon, and opens into its word under the
+   pointer or keyboard focus. The host's verb row lays its own verbs that
+   way once it has the row's whole width, which it is given here. */
 .tug-cycle-arc-verbs {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
   align-items: center;
   gap: var(--tug-space-xs);
   min-width: 0;
 }
 
-.tug-cycle-arc-verbs {
+.tug-cycle-arc-verbs:empty {
+  display: none;
+}
+
+.tug-cycle-arc-verbs-host {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tug-cycle-arc-verbs-host > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tug-cycle-arc-drop {
+  flex: none;
   margin-inline-start: auto;
 }

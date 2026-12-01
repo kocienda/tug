@@ -21,7 +21,7 @@
 /* cycle-mapped.css — one cycle on the Session card's shade: its header, the
    map, and one arc line.
 
-   Every inset is one of the surface's four measures
+   Every inset is one of the surface's measures
    (`--tugx-cycle-surface-*`, set per host in `cycle-surface.css`): the gutter
    is the cycle's edge, and the gap parts what it shows.
 

@@ -1661,6 +1661,12 @@
           "format": "pdf",
           "text": "",
           "path": "/tmp/tug-share/share-2.pdf"
+        },
+        {
+          "id": "share-5",
+          "format": "rtf",
+          "text": "",
+          "path": "/tmp/tug-share/share-5.rtf"
         }
       ],
       "refused": [
@@ -1726,6 +1732,11 @@
           "id": "share-render-2",
           "format": "pdf",
           "document": "{}"
+        },
+        {
+          "id": "share-render-3",
+          "format": "rtf",
+          "document": "<!DOCTYPE html><p>Hi</p>"
         }
       ],
       "refused": [

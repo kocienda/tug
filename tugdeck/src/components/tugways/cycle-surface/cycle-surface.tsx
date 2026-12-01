@@ -35,6 +35,7 @@ import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-a
 import { CycleLedger } from "@/components/tugways/cycle-surface/cycle-ledger";
 import { CycleMapped } from "@/components/tugways/cycle-surface/cycle-mapped";
 import type { CycleProposalAnswer } from "@/components/tugways/cycle-surface/cycle-parts";
+import type { CycleView } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 
 /** Which surface is drawing: the Session card's shade, or the sidebar card. */
@@ -45,6 +46,8 @@ export type { CycleProposalAnswer };
 export interface CycleSurfaceProps {
   read: CycleRead;
   host: CycleSurfaceHost;
+  /** Which arcs the card gives a line. The card's; the shade's map shows every arc. */
+  view?: CycleView;
   /** The keeper's changes someone has opened. It is the cycle's, so both hosts share it. */
   seen: ReadonlySet<string>;
   onSeen: (ids: readonly string[]) => void;
@@ -112,6 +115,7 @@ export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
   return (
     <CycleLedger
       read={read}
+      {...(props.view !== undefined ? { view: props.view } : {})}
       seen={seen}
       onSeen={onSeen}
       {...(verbs !== undefined ? { verbs } : {})}

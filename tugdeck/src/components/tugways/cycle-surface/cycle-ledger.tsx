@@ -60,8 +60,9 @@ import {
   cycleCountWords,
   cycleKeeperTrouble,
   cycleLedgerKeeps,
-  cycleLedgerLines,
   cycleNoArcWords,
+  cycleViewLines,
+  type CycleView,
 } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
   CycleHostPartsContext,
@@ -82,6 +83,12 @@ import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 
 export interface CycleLedgerProps {
   read: CycleRead;
+  /**
+   * Which arcs have a line: the card's one choice for every cycle on it.
+   * @selector [data-view="all"] | [data-view="pending"] | [data-view="active"]
+   * @default "active"
+   */
+  view?: CycleView;
   /** The keeper's changes someone has opened. It is the cycle's, so every surface shares it. */
   seen: ReadonlySet<string>;
   onSeen: (ids: readonly string[]) => void;
@@ -114,6 +121,7 @@ interface Reading {
 
 export function CycleLedger({
   read,
+  view = "active",
   seen,
   onSeen,
   verbs,
@@ -157,14 +165,16 @@ export function CycleLedger({
   const pressChevron = (): void => {
     const now = pickedRef.current;
     const nextAll = !now.all;
-    pick({ all: nextAll, open: cycleLedgerKeeps(cycleLedgerLines(read, nextAll), now.open) });
+    pick({ all: nextAll, open: cycleLedgerKeeps(cycleViewLines(read, view, nextAll), now.open) });
   };
   const pressArc = (key: string): void => {
     const now = pickedRef.current;
     pick({ all: now.all, open: now.open === key ? null : key });
   };
 
-  const lines = cycleLedgerLines(read, all);
+  // The All view shows what the chevron would, on every cycle at once.
+  const whole = all || view === "all";
+  const lines = cycleViewLines(read, view, all);
   // The read moved under an open arc: an arc that lost its line is closed.
   const kept = cycleLedgerKeeps(lines, opened);
   useEffect(() => {
@@ -215,7 +225,7 @@ export function CycleLedger({
   // gone.
   const dropAll = onDropAll !== undefined ? cycleDropAllItems(read) : null;
   const [confirmUp, setConfirmUp] = useState(false);
-  const confirming = confirmUp && dropAll !== null && all;
+  const confirming = confirmUp && dropAll !== null && whole;
   const shelving = onShelve !== undefined && !confirming && cycleMayShelve(read);
   // What the writer refused of the cycle itself: a Drop All or a Shelve.
   const refusal = useCycleDropRefusal(read.id, CYCLE_ITSELF);
@@ -239,7 +249,7 @@ export function CycleLedger({
 
   const trouble = cycleKeeperTrouble(read.keeper);
   const chevronDot = cycleChevronDot(read, seen, lines);
-  const housekeeping = all && (shelving || dropAll !== null || refusal !== null);
+  const housekeeping = whole && (shelving || dropAll !== null || refusal !== null);
   return (
     <CycleHostPartsContext.Provider value={hostParts}>
       <div
@@ -247,7 +257,8 @@ export function CycleLedger({
         data-slot="cycle-surface"
         data-cycle={read.id}
         data-host="rail"
-        data-all={all || undefined}
+        data-view={view}
+        data-all={whole || undefined}
         ref={rootRef}
         onClick={pressCycle}
       >
@@ -274,23 +285,30 @@ export function CycleLedger({
                 />
               ))}
             </span>
-            <button
-              type="button"
-              className="tug-cycle-ledger-all"
-              data-slot="cycle-ledger-all"
-              data-picked={allPicked || undefined}
-              aria-expanded={allPicked}
-              aria-label={cycleChevronName(read, allPicked)}
-              onClick={pressChevron}
-            >
-              {chevronDot !== undefined ? (
-                <span className="tug-cycle-ledger-dot" data-kind={chevronDot} aria-hidden="true" />
-              ) : null}
-              <span className="tug-cycle-ledger-count" data-slot="cycle-surface-landed">
+            {view === "all" ? (
+              // Every arc has a line already, so the count has nothing to open.
+              <span className="tug-cycle-ledger-count tug-cycle-ledger-tally" data-slot="cycle-surface-landed">
                 {cycleCountWords(read)}
               </span>
-              <ChevronRight className="tug-cycle-ledger-chevron" size={12} aria-hidden />
-            </button>
+            ) : (
+              <button
+                type="button"
+                className="tug-cycle-ledger-all"
+                data-slot="cycle-ledger-all"
+                data-picked={allPicked || undefined}
+                aria-expanded={allPicked}
+                aria-label={cycleChevronName(read, allPicked)}
+                onClick={pressChevron}
+              >
+                {chevronDot !== undefined ? (
+                  <span className="tug-cycle-ledger-dot" data-kind={chevronDot} aria-hidden="true" />
+                ) : null}
+                <span className="tug-cycle-ledger-count" data-slot="cycle-surface-landed">
+                  {cycleCountWords(read)}
+                </span>
+                <ChevronRight className="tug-cycle-ledger-chevron" size={12} aria-hidden />
+              </button>
+            )}
           </div>
           {trouble !== undefined ? (
             <span className="tug-cycle-ledger-keeper tug-cycle-surface-note" data-slot="cycle-ledger-keeper" role="status">

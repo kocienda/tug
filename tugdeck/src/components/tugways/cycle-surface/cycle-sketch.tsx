@@ -375,7 +375,9 @@ export function CycleSketchPopover({
   const size = (el: HTMLDivElement | null): void => {
     if (el === null) return;
     el.style.setProperty("--tugx-cycle-sketch-inline", `${CYCLE_READING_WIDTH}px`);
-    if (within !== undefined && within !== null) {
+    // A box with no height of its own (one laid out as `display: contents`)
+    // bounds nothing, and would hold the reading to a hairline.
+    if (within !== undefined && within !== null && within.clientHeight > 0) {
       el.style.setProperty("--tugx-cycle-sketch-max-block", `${cycleReadingMaxBlock(within.clientHeight)}px`);
     }
   };
@@ -401,7 +403,7 @@ export function CycleSketchPopover({
         align="start"
         sticky="always"
         collisionPadding={8}
-        collisionBoundary={within ?? undefined}
+        collisionBoundary={within !== undefined && within !== null && within.clientHeight > 0 ? within : undefined}
         className="tug-cycle-sketch-pop"
       >
         {sketch !== null ? (

@@ -8,13 +8,17 @@
  * line opens. A thing that needs the user is a dot by the number, and its
  * words are inside.
  *
- * A press opens the arc's steps and, under them, one foot row: the arc, the
- * session running it and the brief at its leading edge, and at its trailing
- * edge the host's own verbs, Start on a ready arc, and Drop on an arc that
- * has not started. Between the two, and only when there is one: the gate the
- * user owes, a stale-brief note, the sentence for an arc no list named, and
- * the keeper's account. An arc with no steps yet says where it stands in one
- * sentence instead.
+ * A press opens three parts, laid out the same on both hosts and stepped in
+ * to stand under the arc's title. First the work: the arc's steps. Then what
+ * the arc is made of: a named row each for the arc, the session running it
+ * and the brief. Last the verbs, a row of their own: the next step (the
+ * host's Stop or Resume, or Start on a ready arc) at the leading edge with
+ * its icon and word, and every other verb at the trailing edge, the host's
+ * as icons that open into their words under the pointer, and Drop on an arc
+ * that has not started. Between the work and the rest, and only when there
+ * is one: the gate the user owes, a stale-brief note, the sentence for an
+ * arc no list named, and the keeper's account. An arc with no steps yet
+ * says where it stands in one sentence instead.
  *
  * A host may hold a live body for an entry (the shade does, for the arc its
  * own session runs): it stands where the steps would, and the line above it
@@ -77,7 +81,7 @@ import {
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
-import { TugPopupListFrame } from "@/components/tugways/tug-popup-list";
+import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useFocusable } from "@/components/tugways/use-focusable";
 import { useArcRead, type ArcRecord } from "@/lib/arc-read-store";
@@ -232,58 +236,89 @@ export function CycleArcOpen({ entry, read, headed, steps, record }: CycleArcOpe
   const verbRow = verbs?.(entry);
   return (
     <div className="tug-cycle-arc-open" data-slot="cycle-arc-open">
-      {headed ? <span className="tug-cycle-arc-open-title">{cycleLineTitle(entry)}</span> : null}
-      {hasLive ? (
-        <div className="tug-cycle-arc-steps" data-slot="cycle-surface-body">
-          {live}
-        </div>
-      ) : steps.length > 0 ? (
-        <div className="tug-cycle-arc-steps" data-slot="cycle-surface-steps">
-          <TugPopupListFrame kind="item" layout="flush">
-            <ArcStepItems steps={steps} live={entry.state === "running"} />
-          </TugPopupListFrame>
-        </div>
-      ) : stands !== null ? (
-        <span className="tug-cycle-surface-quiet" data-slot="cycle-arc-stands">
-          {stands}
-        </span>
-      ) : null}
+      {/* The work: the arc's title where its line drew none, and its steps. */}
+      <div className="tug-cycle-arc-work">
+        {headed ? <span className="tug-cycle-arc-open-title">{cycleLineTitle(entry)}</span> : null}
+        {hasLive ? (
+          <div className="tug-cycle-arc-steps" data-slot="cycle-surface-body">
+            {live}
+          </div>
+        ) : steps.length > 0 ? (
+          <div className="tug-cycle-arc-steps" data-slot="cycle-surface-steps">
+            {/* The rows stand in the list's scroller, as they do in the
+                shade's live ledger, so both are set in the same face. */}
+            <TugPopupListFrame kind="item" layout="flush">
+              <TugPopupListScroller>
+                <ArcStepItems steps={steps} live={entry.state === "running"} />
+              </TugPopupListScroller>
+            </TugPopupListFrame>
+          </div>
+        ) : stands !== null ? (
+          <span className="tug-cycle-surface-quiet" data-slot="cycle-arc-stands">
+            {stands}
+          </span>
+        ) : null}
+      </div>
       {notes.gate !== undefined ? <span className="tug-cycle-surface-note">{notes.gate}</span> : null}
       {notes.stale !== undefined ? <span className="tug-cycle-surface-note">{notes.stale}</span> : null}
       {notes.unlisted !== undefined ? <span className="tug-cycle-surface-quiet">{notes.unlisted}</span> : null}
       <CycleKeeperBlocks read={read} on={entry.key} />
       <div className="tug-cycle-arc-foot" data-slot="cycle-arc-foot">
-        <span className="tug-cycle-arc-atoms">
-          {atoms.arc !== undefined ? <TugArcAtom name={atoms.arc} /> : null}
-          {atoms.session !== undefined ? <CycleSessionChip session={atoms.session} /> : null}
-          {"path" in atoms.brief ? (
-            <TugAtomRef entity={{ kind: "file", path: atoms.brief.path }} />
-          ) : (
-            // A brief no longer on disk is named, and is not a link.
-            <span className="tug-cycle-surface-quiet">{atoms.brief.name}</span>
-          )}
-        </span>
-        <span className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
-          {verbRow}
+        {/* What the arc is made of, one named row each. */}
+        <dl className="tug-cycle-arc-about" data-slot="cycle-arc-about">
+          {atoms.arc !== undefined ? (
+            <div className="tug-cycle-arc-about-row">
+              <dt className="tug-cycle-surface-eyebrow">Arc</dt>
+              <dd>
+                <TugArcAtom name={atoms.arc} />
+              </dd>
+            </div>
+          ) : null}
+          {atoms.session !== undefined ? (
+            <div className="tug-cycle-arc-about-row">
+              <dt className="tug-cycle-surface-eyebrow">Session</dt>
+              <dd>
+                <CycleSessionChip session={atoms.session} />
+              </dd>
+            </div>
+          ) : null}
+          <div className="tug-cycle-arc-about-row">
+            <dt className="tug-cycle-surface-eyebrow">Brief</dt>
+            <dd>
+              {"path" in atoms.brief ? (
+                <TugAtomRef entity={{ kind: "file", path: atoms.brief.path }} />
+              ) : (
+                // A brief no longer on disk is named, and is not a link.
+                <span className="tug-cycle-surface-quiet">{atoms.brief.name}</span>
+              )}
+            </dd>
+          </div>
+        </dl>
+        {/* The verbs, a row of their own: the next step leads at the leading
+            edge with its word, and every other verb rides the trailing edge. */}
+        <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
           {entry.state === "ready" && onStart !== undefined ? (
             <TugPushButton
-              size="2xs"
-              subtype="text"
+              size="xs"
+              subtype="icon-text"
               emphasis="outlined"
-              icon={<Play size={12} />}
+              icon={<Play />}
               onClick={() => onStart(entry)}
             >
               Start
             </TugPushButton>
           ) : null}
+          {verbRow !== null && verbRow !== undefined && verbRow !== false ? (
+            <div className="tug-cycle-arc-verbs-host">{verbRow}</div>
+          ) : null}
           {cycleMayDrop(entry) && onDrop !== undefined ? (
-            <span data-slot="cycle-surface-drop">
-              <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onDrop(item)}>
+            <span className="tug-cycle-arc-drop" data-slot="cycle-surface-drop">
+              <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(item)}>
                 Drop
               </TugPushButton>
             </span>
           ) : null}
-        </span>
+        </div>
       </div>
       {refusal !== null ? (
         <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">

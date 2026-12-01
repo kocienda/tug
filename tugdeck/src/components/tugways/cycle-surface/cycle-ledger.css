@@ -29,7 +29,7 @@
 /* cycle-ledger.css — one cycle on the sidebar card: its own line, and a line
    for each arc in hand.
 
-   Every inset is one of the surface's four measures
+   Every inset is one of the surface's measures
    (`--tugx-cycle-surface-*`, set per host in `cycle-surface.css`): the gutter
    is the cycle's edge, and the gap parts what it shows.
 
@@ -145,6 +145,15 @@
 
 .tug-cycle-ledger-all:hover {
   background: var(--tug7-surface-highlight-primary-normal-hover-rest);
+}
+
+/* The count alone, in the All view, where it opens nothing. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-ledger-tally {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */

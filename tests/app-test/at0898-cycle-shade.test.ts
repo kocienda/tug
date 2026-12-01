@@ -465,18 +465,26 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           `document.querySelector(${JSON.stringify(`${READING} [data-slot="cycle-sketch-text"]`)}) !== null`,
           { timeoutMs: 8_000 },
         );
-        const reading = await app.body("A").evalJS<{ text: string; inShade: boolean }>(
+        const reading = await app.body("A").evalJS<{ text: string; inShade: boolean; textHeight: number; shown: number }>(
           `(() => {
              const el = document.querySelector(${JSON.stringify(READING)});
+             const text = el.querySelector('[data-slot="cycle-sketch-text"]');
+             const box = text.getBoundingClientRect();
+             const pop = el.closest(".tug-cycle-sketch-pop")?.getBoundingClientRect();
              return {
                text: (el.querySelector('[data-slot="cycle-sketch-text"]')?.textContent ?? "").replace(/\\s+/g, " ").trim(),
                inShade: document.querySelector(${JSON.stringify(BODY)}).contains(el),
+               textHeight: Math.round(box.height),
+               // How much of the text's first line the reading's own box shows.
+               shown: pop === undefined ? 0 : Math.round(Math.min(pop.bottom, box.bottom) - Math.max(pop.top, box.top)),
              };
            })()`,
         );
         note("at0898 the sketch's reading", JSON.stringify(reading));
         expect(reading.text, "the reading holds the sketch's text").toContain("Show the cycle the session works in.");
         expect(reading.inShade, "and stands over the shade, not in it").toBe(false);
+        expect(reading.textHeight, "the text has a height").toBeGreaterThan(10);
+        expect(reading.shown, "and the reading's box shows it: it is not held to a hairline").toBeGreaterThan(10);
         const beside = await read(app);
         expect(beside.assets, "the line is as it was").toEqual(["e2"]);
         expect(beside.opened).toEqual([]);

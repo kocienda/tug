@@ -123,6 +123,7 @@ import "./arcs-card.css";
 import React, {
   useCallback,
   useContext,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -180,9 +181,13 @@ import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { ShelvedCycle } from "./arcs-projection";
 import { sendCycleProposal } from "@/lib/cycle-proposal";
+import type { CycleView } from "@/components/tugways/cycle-surface/cycle-lines";
+import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
+import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
+import { useCycleView, writeCycleView } from "@/lib/cycle-view-pref";
 import { seedCommandInCard } from "@/components/tugways/seed-command-in-card";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
@@ -542,6 +547,13 @@ function ArcsCycle({
   return <CycleSurface {...surface} read={read} host="rail" seen={seen} onSeen={markSeen} />;
 }
 
+/** The card's three views, in the order the control shows them. */
+const CYCLE_VIEW_ITEMS: TugChoiceItem[] = [
+  { value: "all", label: "All" },
+  { value: "pending", label: "Pending" },
+  { value: "active", label: "Active" },
+];
+
 /**
  * The nearest ancestor of `el` that scrolls up and down: on the card, its
  * root, which is the card's one scroller.
@@ -626,6 +638,31 @@ function ArcsCycles({
 
   const cyclesRef = useRef<HTMLDivElement | null>(null);
 
+  // Which arcs every cycle on this card gives a line. It is the card's own,
+  // kept under its id: one choice, and one control above the cycles. A
+  // change of view waits out the beat through the port, so the new lines and
+  // the new height reach the screen in one frame; it changes every cycle, so
+  // the height asked for is the whole card's content, up to the rail's room.
+  const view = useCycleView(cardId);
+  const viewId = useId();
+  const holdView = useCallback(
+    (value: CycleView) => {
+      const surface = cyclesRef.current?.querySelector<HTMLElement>('[data-slot="cycle-surface"]');
+      adjust.hold(surface ?? null, () => writeCycleView(cardId, value), viewId, true);
+    },
+    [adjust, cardId, viewId],
+  );
+  const { ResponderScope, responderRef } = useResponderForm({
+    selectValue: { [viewId]: (value: string) => holdView(value as CycleView) },
+  });
+  const setCycles = useCallback(
+    (el: HTMLDivElement | null) => {
+      cyclesRef.current = el;
+      (responderRef as (el: HTMLDivElement | null) => void)(el);
+    },
+    [responderRef],
+  );
+
   // Start leaves the ready entry's arc command in the prompt of the Session
   // card this one follows, unsent. With no Session card followed there is
   // nowhere to leave it, and the surface draws no Start.
@@ -658,11 +695,16 @@ function ArcsCycles({
   useAnnotationClicks(cyclesRef, {});
 
   return (
-    <div className="arcs-cycles" data-slot="arcs-cycles" ref={cyclesRef}>
+    <ResponderScope>
+    <div className="arcs-cycles" data-slot="arcs-cycles" ref={setCycles}>
+      <div className="arcs-cycles-view" data-slot="arcs-cycles-view">
+        <TugChoiceGroup items={CYCLE_VIEW_ITEMS} value={view} senderId={viewId} size="2xs" />
+      </div>
       {cycles.map((read) => (
         <ArcsCycle
           key={read.id}
           read={read}
+          view={view}
           adjust={adjust}
           verbs={verbsOf}
           onOpenSession={openCitedSession}
@@ -686,6 +728,7 @@ function ArcsCycles({
         />
       ))}
     </div>
+    </ResponderScope>
   );
 }
 

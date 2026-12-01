@@ -308,9 +308,6 @@ export function CycleMapped({
   const seat = lowerFocus?.focusOrder ?? 0;
   const mapFocus = useMemo(() => (group !== undefined ? { group, order: seat + MAP_ORDER } : undefined), [group, seat]);
   const lineFocus = useMemo(() => (group !== undefined ? { group, order: seat + LINE_ORDER } : undefined), [group, seat]);
-  // The card the shade stands in: a reading stays inside it, and stands no
-  // taller than three fifths of it.
-  const within = rootRef.current?.closest("[data-card-host]") ?? null;
   return (
     <CycleHostPartsContext.Provider value={hostParts}>
       <div className="tug-cycle-mapped" data-slot="cycle-surface" data-cycle={read.id} data-host="shade" ref={rootRef}>
@@ -443,7 +440,6 @@ export function CycleMapped({
           read={read}
           sketch={readingSketch}
           anchor={reading?.anchor ?? null}
-          within={within}
           seen={seen}
           onSeen={onSeen}
           onSketch={readSketch}
