@@ -109,7 +109,7 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     module: "overlay/overlay-surface-drawer.ts",
     page: "overlay",
     how: "relayed",
-    why: "A body's surface that escapes its card — the Z2 placard — drawn at the card's rest rect from `overlay.surfaces`, which the shell withdraws while the card moves.",
+    why: "A body's surface that escapes its card — the Z2 placard off its line, a sketch's reading beside its pane — drawn at the card's rest rect from `overlay.surfaces`, which the shell withdraws while the card moves.",
   },
   {
     module: "overlay/overlay-drawing.ts",
@@ -173,6 +173,11 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     module: "components/tugways/cards/session-card-telemetry-renderers.tsx",
     page: "card",
     why: "The card's half of a surface the overlay draws for it (`getSurfaceHost`): rendered here, hidden, and mirrored.",
+  },
+  {
+    module: "components/tugways/cycle-surface/cycle-sketch.tsx",
+    page: "card",
+    why: "The card's half of a sketch's reading the overlay draws beside its pane (`getSurfaceHost`): rendered here, hidden, and mirrored.",
   },
 
   // ---- What surfaces are drawn through ----

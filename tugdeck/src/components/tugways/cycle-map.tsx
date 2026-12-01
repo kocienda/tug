@@ -39,8 +39,14 @@
  * The map owns its horizontal overflow and its ground; the host owns the
  * chrome around it (padding, well, hairline, radius) through its own class.
  * Selection is the host's: the map reports a press on a tile or seal, with
- * whether Shift was held, and a press on the ground. `pickOnMap` is the rule
- * a host applies to those reports.
+ * whether Shift was held and the element pressed, and a press on the ground.
+ * What those reports select is the host's rule; the element is what a host
+ * hangs a sketch's reading from.
+ *
+ * A host whose map is the door to its arcs gives it a `focus` seat: every
+ * tile and seal then registers as a stop in that focus group's Tab walk, in
+ * reading order from the seat's order, and Enter or Space presses it. With
+ * no seat the marks are plain native buttons, as before.
  *
  * Laws: [L06] hover lights wires by writing `data-hot` on the DOM, never
  *       through React state, and a wire into a block is lit by any of its
@@ -73,6 +79,7 @@ import {
   type CycleMapSize,
 } from "./cycle-map-layout";
 import { TugArcTrack, type ArcTrackModel } from "./tug-arc-track";
+import { useFocusable } from "./use-focusable";
 import { TugTooltip } from "./tug-tooltip";
 
 /** How an entry stands: the cycle record's five words. */
@@ -163,10 +170,44 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    * @selector .tug-cycle-map-tile[data-chosen] | .tug-cycle-map-seal[data-chosen] | .tug-cycle-map-plane[data-filtering]
    */
   chosen: ReadonlySet<string>;
-  /** A press on a tile or a seal; `shift` is whether Shift was held. */
-  onPress: (key: string, shift: boolean) => void;
+  /**
+   * A press on a tile or a seal; `shift` is whether Shift was held, and `el`
+   * is the tile or seal pressed.
+   */
+  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
   /** A press on the map's ground. */
   onClear: () => void;
+  /**
+   * The focus group the map's marks join, and the order its first mark
+   * takes. Absent, no mark is authored into a Tab walk.
+   */
+  focus?: CycleMapFocus;
+}
+
+/** A focus seat for the map's marks: the group, and the first mark's order. */
+export interface CycleMapFocus {
+  group: string;
+  order: number;
+}
+
+/** How far apart two planes' orders stand, so a row's marks stay together in the walk. */
+const PLANE_ORDER_SPAN = 1_000_000;
+
+/**
+ * A mark's place in the walk within its plane: row by row, and left to right
+ * along a row. A plane is far narrower than a thousand px a row apart.
+ */
+export const cycleMapMarkOrder = (plane: number, top: number, left: number): number =>
+  plane * PLANE_ORDER_SPAN + Math.round(top) * 1_000 + Math.round(left);
+
+/**
+ * One mark's registration in its host's Tab walk. It draws nothing: the mark
+ * wears `data-tug-focusable` with the same id, which is how the engine finds
+ * the button to move focus to.
+ */
+function MapStop({ id, group, order }: { id: string; group: string; order: number }): null {
+  useFocusable({ id, group, order });
+  return null;
 }
 
 /** A hue the stylesheet has a series tone for, or undefined. */
@@ -175,10 +216,11 @@ function seriesOf(hue: number | undefined): number | undefined {
 }
 
 export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function CycleMap(
-  { tiles, sketches, size = "full", wrap = false, chosen, onPress, onClear, className, ...rest },
+  { tiles, sketches, size = "full", wrap = false, chosen, onPress, onClear, focus, className, ...rest },
   ref,
 ) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const stopId = React.useId();
 
   // How many columns a row holds, from the host's measured width. Null until
   // measured, and always null on a map that does not wrap.
@@ -277,6 +319,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
       {rows.map((row, i) => (
         <CycleMapPlane
           key={i}
+          plane={i}
+          stops={focus !== undefined ? { ...focus, id: stopId } : undefined}
           tiles={row.tiles}
           sketches={row.sketches}
           follows={follows}
@@ -309,7 +353,13 @@ function CycleMapPlane({
   barsOf,
   onPress,
   onPoint,
+  plane,
+  stops,
 }: {
+  /** Which plane of the map this is, from 0. */
+  plane: number;
+  /** The host's focus seat and the map's id for its stops, or undefined. */
+  stops: (CycleMapFocus & { id: string }) | undefined;
   tiles: readonly CycleMapTile[];
   sketches: readonly CycleMapSketch[];
   /** What each sketch of the whole cycle follows, by letter. */
@@ -322,7 +372,7 @@ function CycleMapPlane({
   chosen: ReadonlySet<string>;
   /** Each entry's wants' colours, by its number. */
   barsOf: ReadonlyMap<number, readonly number[]>;
-  onPress: (key: string, shift: boolean) => void;
+  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
   /** The tile the pointer is on, or null once it leaves. */
   onPoint: (n: number | null) => void;
 }): React.ReactElement {
@@ -374,11 +424,17 @@ function CycleMapPlane({
       </svg>
       {geometry.boxes.map((box) => {
         const place = { left: box.left, top: box.top, width: box.width, height: box.height };
+        // The mark's stop in the host's walk, when the host seats the map.
+        const stopOf = (key: string): { id: string; order: number } | undefined =>
+          stops !== undefined
+            ? { id: `${stops.id}:${plane}:${key}`, order: stops.order + cycleMapMarkOrder(plane, box.top, box.left) }
+            : undefined;
         if (box.seal) {
           const letter = letters.get(box.n)!;
           const sketch = byLetter.get(letter);
           const key = sketchKey(letter);
           const again = carried.has(letter);
+          const stop = stopOf(key);
           return (
             <TugTooltip key={box.n} content={sketch?.want ?? `Sketch ${letter}`}>
               <button
@@ -387,11 +443,13 @@ function CycleMapPlane({
                 data-chosen={chosen.has(key) || undefined}
                 data-hue={seriesOf(sketch?.hue)}
                 data-carried={again || undefined}
+                data-tug-focusable={stop?.id}
                 aria-label={`Sketch ${letter}`}
                 style={place}
-                onClick={(e) => onPress(key, e.shiftKey)}
+                onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
               >
                 {letter}
+                {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}
                 {sketch?.dot !== undefined && !again ? (
                   <span className="tug-cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />
                 ) : null}
@@ -402,6 +460,7 @@ function CycleMapPlane({
         const tile = byN.get(box.n)!;
         const key = entryKey(tile.n);
         const bars = barsOf.get(tile.n) ?? [];
+        const stop = stopOf(key);
         return (
           <TugTooltip key={box.n} content={tile.label}>
             <button
@@ -410,12 +469,14 @@ function CycleMapPlane({
               data-state={tile.state}
               data-chosen={chosen.has(key) || undefined}
               data-elsewhere={tile.elsewhere === true || undefined}
+              data-tug-focusable={stop?.id}
               aria-label={`${tile.n}, ${tile.label}`}
               style={place}
-              onClick={(e) => onPress(key, e.shiftKey)}
+              onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
               onPointerEnter={() => onPoint(tile.n)}
               onPointerLeave={() => onPoint(null)}
             >
+              {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}
               <span className="tug-cycle-map-tile-number">{tile.n}</span>
               <span className="tug-cycle-map-tile-mark">
                 <TileMark tile={tile} />

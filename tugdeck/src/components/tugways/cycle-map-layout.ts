@@ -30,8 +30,7 @@
  * Everything here is pure. `layoutCycleMap` works in whole-number columns and
  * rows, `cycleMapGeometry` turns those into pixels at one of the two sizes,
  * `cycleMapRows` cuts a long run into rows a host's width can hold and says
- * which sketches each row seals, and `pickOnMap` is the selection rule every
- * host applies.
+ * which sketches each row seals.
  */
 
 // ---------------------------------------------------------------------------
@@ -826,15 +825,3 @@ export const sketchKey = (letter: string): string => `s${letter}`;
 
 /** No selection. */
 export const NO_PICKS: ReadonlySet<string> = new Set();
-
-/**
- * The selection after a press. A press selects one, a shift-press adds or
- * removes one, and a press on the map's ground (`key` null) clears.
- */
-export function pickOnMap(chosen: ReadonlySet<string>, key: string | null, shift: boolean): ReadonlySet<string> {
-  if (key === null) return NO_PICKS;
-  if (!shift) return new Set([key]);
-  const next = new Set(chosen);
-  if (!next.delete(key)) next.add(key);
-  return next;
-}

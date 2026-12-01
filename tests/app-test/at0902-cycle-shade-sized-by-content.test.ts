@@ -8,17 +8,19 @@
  * it. Nothing is running and the session is bound to no arc, so the shade
  * shows the cycle the session wrote. What is read:
  *
- *   1. The shade's body is the cycle body, and its list holds the sketch and
- *      the entry, both closed.
+ *   1. The shade's body is the cycle body: the map, and under it one line,
+ *      the ready entry, closed. The sketch is its seal on the map and has no
+ *      row (the sketch row this file counted is removed from the shade).
  *   2. The shade is shorter than the four fifths it may take: it is sized by
  *      what it holds.
- *   3. Nothing stands under the last row: the list's bottom edge is the last
- *      asset's, and the list has nothing to scroll to.
+ *   3. Nothing stands under the line: the scroller's bottom edge is the
+ *      line's, past the scroller's own padding, and it has nothing to scroll
+ *      to.
  *   4. A press on the entry's tile opens it in place. For the frames inside
  *      150 ms of the press, the shade's height and the map's place on the
  *      screen are what they were before it. Once the shade has moved, the
  *      entry stands at the list's top, wholly inside it, with nothing hidden
- *      below it and the sketch above it scrolled out of sight. This reverses "a press in the shade never moves the map": the map
+ *      below it. This reverses "a press in the shade never moves the map": the map
  *      holds still for a beat, and then the shade makes one movement.
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
@@ -48,7 +50,6 @@ import {
   mkTempTugbank,
   rmTempTugbank,
   seedTugbankForLaunch,
-  tugbankWrite,
 } from "./_harness/tugbank-helpers";
 import {
   makeArcScratchRepo,
@@ -68,12 +69,10 @@ const CYCLE_NAME = "at0902 cycle";
 const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-// The shade rises in its Pending view, seeded below, whose map is the one
-// line in the well. Nothing runs here, so Active would draw no tile at all.
-const MAP = `${BODY} .tug-cycle-surface-well`;
+const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
-const TILE_1 = ` .tug-cycle-surface-live-tile`;
+const TILE_1 = `${MAP} .tug-cycle-map-tile[aria-label^="1,"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -133,7 +132,7 @@ interface SizeReading {
   mapTop: number;
   /** The list's scrollable overflow: scroll height less client height. */
   overflow: number;
-  /** From the last asset's bottom edge to the list's. */
+  /** From the last asset's bottom edge to the list's, less the list's own padding. */
   tail: number;
   /** Whether the entry's asset is wholly inside the list's visible box. */
   entryInView: boolean;
@@ -161,7 +160,7 @@ const read = (app: App): Promise<SizeReading> =>
          hostHeight: round(shade.offsetParent.getBoundingClientRect().height),
          mapTop: round(document.querySelector(${JSON.stringify(MAP)}).getBoundingClientRect().top),
          overflow: list.scrollHeight - list.clientHeight,
-         tail: round(box.bottom - last.getBoundingClientRect().bottom),
+         tail: round(box.bottom - last.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom)),
          entryInView: entry !== undefined && entry.top >= box.top - 1 && entry.bottom <= box.bottom + 1,
          lead: entry === undefined ? -1 : round(entry.top - box.top - parseFloat(getComputedStyle(list).paddingTop)),
          hiddenBelow: list.scrollHeight - list.clientHeight - list.scrollTop,
@@ -187,7 +186,6 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
-      tugbankWrite(tugbankPath, "dev.tugapp.cycle.view", "A", "string", "pending");
       const app = await launchTugApp({
         testName: "at0902-cycle-shade-sized-by-content",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -215,8 +213,8 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
         const rest = await read(app);
         note("at0902 at rest", JSON.stringify(rest));
         expect(rest.form, "the shade draws the cycle body").toBe("several");
-        expect(rest.assets, "its list holds the sketch and the entry").toEqual(["sA", "e1"]);
-        expect(rest.opened, "both closed").toEqual([]);
+        expect(rest.assets, "one line stands under the map: the ready entry").toEqual(["e1"]);
+        expect(rest.opened, "closed").toEqual([]);
         expect(rest.shadeHeight, "the shade is shorter than its four-fifths cap").toBeLessThan(rest.hostHeight * 0.8 - 1);
         expect(rest.overflow, "the list has nothing to scroll to").toBeLessThanOrEqual(1);
         expect(rest.tail, "nothing stands under the last row").toBeLessThanOrEqual(1);

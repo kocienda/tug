@@ -208,7 +208,7 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
         const offered = await app.body("A").evalJS<string>(
           `(() => {
              const footer = document.querySelector(${JSON.stringify(
-               `${PLACARD} [data-slot="tug-popup-list-footer"]`,
+               `${PLACARD} [data-slot="cycle-arc-foot"]`,
              )});
              const verbs = Array.from(
                footer.querySelectorAll('[data-slot="arc-verb"]'),

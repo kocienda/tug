@@ -239,7 +239,7 @@ describe.skipIf(!SHOULD_RUN)("AT0475: the arc's faces", () => {
         // that shows an arc, and this footer is one of them.
         expect(
           await app.body("A").evalJS<string[]>(
-            `Array.from(document.querySelectorAll('[data-slot="tug-popup-list-footer"] [data-slot="arc-verb"]')).slice(0, 2).map((b) => (b.textContent ?? "").trim())`,
+            `Array.from(document.querySelectorAll('[data-slot="cycle-arc-foot"] [data-slot="arc-verb"]')).slice(0, 2).map((b) => (b.textContent ?? "").trim())`,
           ),
         ).toEqual(["Resume", "Changes"]);
 

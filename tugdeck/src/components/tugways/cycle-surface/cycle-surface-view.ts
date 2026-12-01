@@ -1,6 +1,6 @@
 /**
- * cycle-surface-view — what a view of a cycle shows, and the small readings
- * the surface's rows and map marks share.
+ * cycle-surface-view — the readings a cycle's lines and its map marks share:
+ * the corner dot a mark wears, and the map's marks for a cycle.
  *
  * Pure: no React, no DOM, no store.
  *
@@ -9,68 +9,12 @@
 
 import type { CycleMapDot, CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-map";
 import { entryKey } from "@/components/tugways/cycle-map-layout";
-import type { CycleRead, CycleReadEntry, CycleReadStale } from "@/components/tugways/cycle-surface/cycle-read";
-
-/**
- * What a surface shows of a cycle. `pending` is everything still to land:
- * what is running, what is ready to start, and what waits. `active` is the
- * part of that which is moving now: the arcs that are running. A ready entry
- * has no arc yet, so it is pending, not active.
- */
-export type CycleView = "all" | "pending" | "active";
-
-/**
- * The sketches a set of entries came from, as lines: each line is a want and
- * the sketches that follow it, in order, as an arc row's `From` draws them.
- * A line that only begins a longer one is left out, so a sketch and the one
- * it follows are drawn once, on one line. Lines keep the order the entries
- * name them in.
- */
-export function cycleSealLines(
-  entries: readonly { from: readonly string[] }[],
-  chains: ReadonlyMap<string, readonly string[]>,
-): readonly (readonly string[])[] {
-  const lines: (readonly string[])[] = [];
-  for (const entry of entries) {
-    for (const letter of entry.from) {
-      const chain = chains.get(letter) ?? [letter];
-      if (!lines.some((line) => line.join("\u0000") === chain.join("\u0000"))) lines.push(chain);
-    }
-  }
-  return lines.filter(
-    (line) =>
-      !lines.some((other) => other.length > line.length && line.every((letter, i) => other[i] === letter)),
-  );
-}
-
-/**
- * The entries next up: waiting, and on nothing but arcs that are running now.
- * Only the open waits count, so a wait on a number the cycle does not hold is
- * no wait at all, as every other reading of a cycle has it.
- */
-export function cycleNextUp(entries: readonly CycleReadEntry[]): Set<number> {
-  const byN = new Map(entries.map((e) => [e.n, e]));
-  return new Set(
-    entries
-      .filter((e) => {
-        if (e.state !== "waiting") return false;
-        return e.openWaits.length > 0 && e.openWaits.every((n) => byN.get(n)?.state === "running");
-      })
-      .map((e) => e.n),
-  );
-}
-
-/** The entries a view shows, in number order. */
-export function cycleViewEntries(entries: readonly CycleReadEntry[], view: CycleView): CycleReadEntry[] {
-  if (view === "all") return [...entries];
-  if (view === "pending") return entries.filter((e) => e.state === "running" || e.state === "ready" || e.state === "waiting");
-  return entries.filter((e) => e.state === "running");
-}
+import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 
 /**
  * The corner dot a map mark wears: a keeper change not yet opened, a sketch
  * proposed as a want of its own, or a brief gone stale. `key` is the mark's
- * row; `n` is given for an entry. A change not yet opened outranks the
+ * key; `n` is given for an entry. A change not yet opened outranks the
  * others, and the proposal's dot stays until the proposal is answered.
  */
 export function cycleDotOf(
@@ -104,7 +48,3 @@ export function cycleMapMarks(
     })),
   };
 }
-
-/** What a stale brief's flag says: the unlisted arcs that landed since it was last changed. */
-export const cycleStaleWord = (stale: CycleReadStale): string =>
-  `Brief predates ${stale.landed.length === 1 ? "arc" : "arcs"} ${stale.landed.join(", ")}`;

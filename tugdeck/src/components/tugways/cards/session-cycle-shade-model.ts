@@ -1,6 +1,6 @@
 /**
- * session-cycle-shade-model — which cycle the Session card's shade shows, how
- * its rows open and narrow, and what its CYCLE cell reads.
+ * session-cycle-shade-model — which cycle the Session card's shade shows, and
+ * what its CYCLE cell reads.
  *
  * The rows, the tiles, the seals and the footer of a cycle are read by
  * `readCycle` (`cycle-surface/cycle-read`), the one projection every cycle
@@ -25,15 +25,9 @@
  *   - **The headline.** An entry is headed by its brief's title, else its
  *     brief's file name, and never by its arc's name: the entry is the brief,
  *     and the arc is what happens to it.
- *   - **Open and closed.** Every asset starts closed, the session's own
- *     entry included. A press on its row or on its mark on the map opens it
- *     alone, and a second press on the one open asset closes it; a shift-press
- *     on the map adds or removes one. The selected assets are the open ones.
  *
  * @module components/tugways/cards/session-cycle-shade-model
  */
-
-import { NO_PICKS, pickOnMap } from "@/components/tugways/cycle-map-layout";
 
 import { parseArcRecord } from "@/lib/arc-record-text";
 import type { ArcDocuments, CycleEntryWire, CycleSketchWire, CycleWire } from "@/lib/changeset-types";
@@ -189,61 +183,6 @@ export function cycleEntryHeadline(entry: CycleEntryWire): string {
   if (entry.brief_title !== undefined && entry.brief_title !== "") return entry.brief_title;
   const cut = entry.brief.lastIndexOf("/");
   return cut === -1 ? entry.brief : entry.brief.slice(cut + 1);
-}
-
-// ---------------------------------------------------------------------------
-// The asset list
-// ---------------------------------------------------------------------------
-
-/**
- * What the list shows under a selection, and what it brings to its top.
- *
- * Two or more selected: only those, under Back. One selected: the whole
- * list, with that asset brought into view. A selected key the cycle no
- * longer holds is ignored.
- */
-export function cycleListView(
-  keys: readonly string[],
-  chosen: ReadonlySet<string>,
-): { shown: readonly string[]; narrowed: boolean; top: string | null } {
-  const live = keys.filter((k) => chosen.has(k));
-  if (live.length >= 2) return { shown: live, narrowed: true, top: null };
-  return { shown: keys, narrowed: false, top: live[0] ?? null };
-}
-
-/**
- * Where a list scrolled to `scrollTop`, showing `viewHeight` of itself,
- * should scroll to bring an asset at `assetTop` of height `assetHeight` into
- * view, moving as little as it can. An asset already in view leaves the list
- * where it is; one above it is brought to the top; one below it is brought
- * up until its bottom shows, or its top when it is taller than the view.
- */
-export function cycleRevealTop(scrollTop: number, viewHeight: number, assetTop: number, assetHeight: number): number {
-  const assetBottom = assetTop + assetHeight;
-  if (assetTop < scrollTop) return assetTop;
-  if (assetBottom <= scrollTop + viewHeight) return scrollTop;
-  return Math.min(assetTop, assetBottom - viewHeight);
-}
-
-/**
- * The selection after a press on an asset's mark on the map. A plain press
- * opens that asset alone, and a plain press on the one asset already open
- * closes it; a shift-press adds or removes one; a press on the map's ground
- * (`key` null) closes everything.
- */
-export function pressCycleAsset(chosen: ReadonlySet<string>, key: string | null, shift: boolean): ReadonlySet<string> {
-  if (key !== null && !shift && chosen.size === 1 && chosen.has(key)) return NO_PICKS;
-  return pickOnMap(chosen, key, shift);
-}
-
-/**
- * The selection after a press on an asset's row: the same as a plain press on
- * its mark, except that a list narrowed to several assets keeps its
- * selection, since every row it shows is already open.
- */
-export function pressCycleRow(chosen: ReadonlySet<string>, key: string): ReadonlySet<string> {
-  if (chosen.size > 1) return chosen;
-  return pressCycleAsset(chosen, key, false);
 }
 
 // ---------------------------------------------------------------------------

@@ -325,7 +325,15 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
           expect(full.bodyScroll, "under the cap, the shade holds the cycle whole").toBeLessThanOrEqual(1);
         }
         expect(full.transcriptInert).toBe(false);
-        expect(full.text, "its entry names the arc").toContain(ARC_NAME);
+        // The line under the map is the arc's entry, running here. The arc's
+        // name stands in the opened line's foot (`at0860`), no longer on the
+        // closed line.
+        expect(
+          await app.body("A").evalJS<boolean>(
+            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-surface-asset"][data-asset="e1"][data-state="running"]`)}) !== null`,
+          ),
+          "its one line is the arc's entry, running",
+        ).toBe(true);
 
         // The header's lowering control lowers it.
         await app.body("A").nativeClickAtElement(LOWER_BUTTON);
@@ -370,7 +378,13 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         expect(cellDown.tick, "its endcap is the plain rule").toBe(cellDown.plainTick);
         await app.body("A").nativeClickAtElement(ARC_CELL);
         const byCell = await settled(app, true);
-        expect(byCell.text, "the raised shade carries the arc's own reading").toContain(ARC_NAME);
+        expect(byCell.cycle, "the cell raises the cycle body").toBe(true);
+        expect(
+          await app.body("A").evalJS<boolean>(
+            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-surface-asset"][data-asset="e1"] [data-slot="tug-arc-lifecycle-line"]`)}) !== null`,
+          ),
+          "the raised shade carries the arc's own reading, on its line",
+        ).toBe(true);
         const cellUp = await readCell(app);
         note("at0859 cell, shade up", JSON.stringify(cellUp));
         expect(cellUp.pressed).toBe("true");

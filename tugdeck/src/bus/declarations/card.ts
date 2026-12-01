@@ -321,11 +321,14 @@ export const cardReservations = defineSharedStore<CardReservationsValue>({
  * outside its card's content box, which is all a body's viewport is. The
  * body keeps rendering it, hidden, and the overlay draws `html` — the
  * surface's content as the body rendered it — in a panel of `className`
- * hung off the line at `lineY`, centred on `anchorX`. Coordinates are the
- * body's viewport points. `scroll` is where each scroller in the content
- * stood when it was first drawn, by its child-index path. The shell hears it
- * as `card.surface` and relays it, with the card's rest geometry, as
- * `overlay.surfaces`.
+ * placed as `placement` says. Absent or `line`, the panel hangs off the line
+ * at `lineY`, centred on `anchorX` and kept inside its card's pane. `beside`
+ * stands it beside the pane, on the side with room, its top at `lineY`,
+ * bounded by the visible canvas and scrolling inside itself; `growth` and
+ * `anchorX` play no part in it. Coordinates are the body's viewport points.
+ * `scroll` is where each scroller in the content stood when it was first
+ * drawn, by its child-index path. The shell hears it as `card.surface` and
+ * relays it, with the card's rest geometry, as `overlay.surfaces`.
  */
 export interface CardSurface {
   title: string;
@@ -333,9 +336,13 @@ export interface CardSurface {
   growth: "up" | "down";
   anchorX: number;
   lineY: number;
+  placement?: CardSurfacePlacement;
   html: string;
   scroll: Array<{ path: number[]; top: number }>;
 }
+
+/** Where a drawn surface's panel stands: hung off its line, or beside its card's pane. */
+export type CardSurfacePlacement = "line" | "beside";
 
 /** A {@link CardSurface} on the bus. */
 export const cardSurfaceCodec = obj({
@@ -344,6 +351,7 @@ export const cardSurfaceCodec = obj({
   growth: literal("up", "down"),
   anchorX: num,
   lineY: num,
+  placement: optional(literal("line", "beside")),
   html: str,
   scroll: arr(obj({ path: arr(num), top: num })),
 });

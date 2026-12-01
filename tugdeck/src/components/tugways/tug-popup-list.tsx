@@ -48,7 +48,7 @@ import { cn } from "@/lib/utils";
 export type TugPopupListKind = "log" | "state" | "item" | "wide";
 
 /** Where a popup list is laid out. @selector [data-layout="<layout>"] */
-export type TugPopupListLayout = "popup" | "inline" | "fill";
+export type TugPopupListLayout = "popup" | "inline" | "flush" | "fill";
 
 export interface TugPopupListFrameProps
   extends React.ComponentPropsWithoutRef<"div"> {
@@ -83,11 +83,14 @@ export interface TugPopupListFrameProps
    * rest, as a popover must. `inline` is a list set into a surface that
    * already scrolls, such as an asset in a shade's list: it is laid out in
    * full and scrolls nothing, so the surface keeps its one vertical scroller.
+   * `flush` is `inline` with no inset of the list's own: the frame and its
+   * item rows give up their padding at the sides, so a row's leading mark
+   * starts on the host's own edge and the host's margins are the only ones.
    * `fill` is a list set into a surface that gives it a width and a height
    * limit, such as a reading's shade: it takes the whole width, is not cut
    * at a row count, and past the parent's limit scrolls its rows within the
    * height it is given, keeping a floor of a few rows.
-   * @selector [data-layout="popup"] | [data-layout="inline"] | [data-layout="fill"]
+   * @selector [data-layout="popup"] | [data-layout="inline"] | [data-layout="flush"] | [data-layout="fill"]
    * @default "popup"
    */
   layout?: TugPopupListLayout;

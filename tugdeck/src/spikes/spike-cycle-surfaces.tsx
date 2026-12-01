@@ -50,7 +50,6 @@ import type {
   CycleReadSketch,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
-import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { arcTrackModel, type ArcTrackModel } from "@/components/tugways/tug-arc-track";
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -543,8 +542,6 @@ function verbsOf(entry: Entry): React.ReactNode {
 /** A press the spike draws and does nothing with. */
 const nothing = (): void => {};
 
-type View = CycleView;
-
 // ---------------------------------------------------------------------------
 // The section
 // ---------------------------------------------------------------------------
@@ -561,31 +558,9 @@ const LETTERS_ITEMS: TugChoiceItem[] = [
   { value: "own", label: "B confirmed as its own want" },
 ];
 
-// How a cycle's header is set apart from the rows around it. Each is a
-// treatment of the shipped header, drawn by this spike's stylesheet alone.
-const HEAD_ITEMS: TugChoiceItem[] = [
-  { value: "now", label: "As shipped: large name, pill label" },
-  { value: "band", label: "Tinted band" },
-  { value: "icon", label: "Icon tile" },
-  { value: "bar", label: "Rule and side bar" },
-  { value: "card", label: "Each cycle a card" },
-];
-
-// How a cycle on the sidebar card is drawn as one thing with parts. The card
-// ships the tray; the spine is the other design kept, drawn by this spike's
-// stylesheet alone.
-const WHOLE_ITEMS: TugChoiceItem[] = [
-  { value: "now", label: "As shipped: a tray of parts" },
-  { value: "spine", label: "Spine and branches" },
-];
-
 export function CycleSurfaces(): React.ReactElement {
   const [fixture, setFixture] = useState<Fixture>("long");
   const [letters, setLetters] = useState<Letters>("follows");
-  // The view is each surface's own, kept apart from the cycle it draws: the
-  // sidebar card has one, and each Session card has one.
-  const [viewShade, setViewShade] = useState<View>("active");
-  const [viewRail, setViewRail] = useState<View>("active");
   // Which of the keeper's changes have been opened. It belongs to the cycle,
   // so opening a row on one surface clears its mark on the other.
   const [seen, setSeen] = useState<ReadonlySet<string>>(NO_PICKS);
@@ -593,46 +568,25 @@ export function CycleSurfaces(): React.ReactElement {
     (ids: readonly string[]) => setSeen((prev) => new Set([...prev, ...ids])),
     [],
   );
-  const viewShadeId = useId();
   // Click, then adjust: how long the host holds still, and how long it moves.
   const [beat, setBeat] = useState("300");
   const [move, setMove] = useState("350");
   const beatId = useId();
   const moveId = useId();
   const beatMs = beat === "off" ? null : Number(beat);
-  // A change of view changes the height of the surface's top, so it waits
-  // out the beat as well: each host holds it for its own beat, and then the
-  // view and the host's height change in one frame.
+  // Each host's hold, for a change made outside its surface.
   const holdShade = useRef<HoldChange | null>(null);
   const holdRail = useRef<HoldChange | null>(null);
-  const afterBeat = React.useCallback((hold: React.RefObject<HoldChange | null>, change: () => void): void => {
-    if (hold.current === null) change();
-    else hold.current(change);
-  }, []);
   // The proposal's two buttons set the control that draws its standing.
   const answer = React.useCallback((_letter: string, to: Letters) => setLetters(to), []);
-  const viewRailId = useId();
   const fixtureId = useId();
   const lettersId = useId();
-  // The header treatment, and the second cycle stacked under the first on
-  // the rail, which is where one cycle has to be told from the next.
-  const [head, setHead] = useState("now");
-  const headId = useId();
-  const [whole, setWhole] = useState("now");
-  const wholeId = useId();
-  const [viewBelow, setViewBelow] = useState<View>("active");
-  const viewBelowId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     selectValue: {
       [fixtureId]: (v) => setFixture(v as Fixture),
       [lettersId]: (v) => setLetters(v as Letters),
-      [viewShadeId]: (v) => afterBeat(holdShade, () => setViewShade(v as View)),
-      [viewRailId]: (v) => afterBeat(holdRail, () => setViewRail(v as View)),
       [beatId]: (v) => setBeat(v as string),
       [moveId]: (v) => setMove(v as string),
-      [headId]: (v) => setHead(v as string),
-      [wholeId]: (v) => setWhole(v as string),
-      [viewBelowId]: (v) => setViewBelow(v as View),
     },
   });
   // The running arc is mid-plan, in this session.
@@ -646,8 +600,6 @@ export function CycleSurfaces(): React.ReactElement {
     <ResponderScope>
       <div
         className="sp-cyc"
-        data-head={head}
-        data-whole={whole}
         style={{ "--sp-cyc-move": `${move}ms` } as React.CSSProperties}
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
@@ -662,18 +614,12 @@ export function CycleSurfaces(): React.ReactElement {
           <TugChoiceGroup items={BEAT_ITEMS} value={beat} senderId={beatId} size="sm" />
           <TugChoiceGroup items={MOVE_ITEMS} value={move} senderId={moveId} size="sm" />
         </div>
-        <div className="sp-cyc-controls">
-          <TugChoiceGroup items={HEAD_ITEMS} value={head} senderId={headId} size="sm" />
-        </div>
-        <div className="sp-cyc-controls">
-          <TugChoiceGroup items={WHOLE_ITEMS} value={whole} senderId={wholeId} size="sm" />
-        </div>
         <div className="sp-cyc-hosts">
           <figure className="sp-cyc-host sp-cyc-host-shade">
             <figcaption>Session card · the cycle shade grows upward into the transcript</figcaption>
             <ShadeHost beat={beatMs} move={Number(move)} resetKey={resetKey} holdRef={holdShade}>
               {(adjust) => (
-                <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" view={viewShade} viewId={viewShadeId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(holdShade, () => setViewShade("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" seen={seen} onSeen={markSeen} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
               )}
             </ShadeHost>
           </figure>
@@ -682,8 +628,8 @@ export function CycleSurfaces(): React.ReactElement {
             <RailHost beat={beatMs} move={Number(move)} resetKey={resetKey} holdRef={holdRail}>
               {(adjust) => (
                 <>
-                  <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" view={viewRail} viewId={viewRailId} seen={seen} onSeen={markSeen} onAll={() => afterBeat(holdRail, () => setViewRail("all"))} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
-                  <CycleSurface key={`below-${otherFixture}`} read={readBelow} host="rail" view={viewBelow} viewId={viewBelowId} seen={seen} onSeen={markSeen} onAll={() => setViewBelow("all")} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                  <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" seen={seen} onSeen={markSeen} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                  <CycleSurface key={`below-${otherFixture}`} read={readBelow} host="rail" seen={seen} onSeen={markSeen} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
                 </>
               )}
             </RailHost>

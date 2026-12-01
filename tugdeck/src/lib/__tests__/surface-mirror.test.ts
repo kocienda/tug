@@ -97,6 +97,15 @@ describe("createSurfaceMirror", () => {
     expect(sent[sent.length - 1]).toBeNull();
   });
 
+  test("carries a surface's placement with the rest of what it says about itself", () => {
+    const sent: Array<CardSurface | null> = [];
+    const mirror = createSurfaceMirror((s) => sent.push(s));
+    const beside = { ...meta, className: "tug-cycle-sketch-side", growth: "down" as const, placement: "beside" as const };
+    const release = mirror.show(tree("<p>A sketch</p>"), () => beside, () => {});
+    expect(sent).toEqual([{ ...beside, html: "<p>A sketch</p>", scroll: [] }]);
+    release();
+  });
+
   test("publishes again when the page's viewport moves the line, and only then", async () => {
     const sent: Array<CardSurface | null> = [];
     const mirror = createSurfaceMirror((s) => sent.push(s));

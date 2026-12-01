@@ -14,40 +14,46 @@
  * page reads every member's pane rect, and one in the card's page reads its
  * scroller (`cycle-adjust-probe.ts`).
  *
- * The rail is two cards on the left: the Cycles & Arcs card over Jots, with
- * the Arcs card given a third of the run, so an opened entry, led to the top
- * under its cycle's pin, does not fit at its rest and Jots has slack to give:
- * each entry but the first carries a note long enough to make its opened row
- * tall. Two cycles are written through
- * `tugtool cycle` in a scratch project by a spawned session: the first with
- * a sketch and three entries, the second with a sketch and two. The view is
- * seeded at All.
+ * The card is a ledger now, so the presses that change a height are the
+ * chevron, which shows a line for every arc, and a press on an arc's line.
+ * The map's tiles, the three views and the strip that stood in the map's
+ * place are removed from the card, and the steps that pressed them with
+ * them; what each press guaranteed is asserted on the press that took its
+ * place.
  *
- *   1. Open: a press on entry 3's tile in the first cycle. For every frame
- *      inside the beat each member's rect is what it was; then the Arcs pane
- *      grows in one run while its top holds, Jots moves no earlier than it,
- *      and after the movement the opened row stands inside the card's
- *      scroller, just under its cycle's pin, with the rows above it scrolled
- *      out of sight. The stored shares are what they were.
- *   2. Close: a second press on the same tile. Nothing moves for the beat,
- *      then every member returns to within a pixel of its pre-press rect,
- *      and the shares are still what they were.
- *   3. The view: a tile press in All leaves the view All.
- *   4. Two cycles: a press in the first cycle and, inside the beat, one in
- *      the second end in one movement, after which the second cycle's opened
- *      row stands inside the scroller. Two more presses close them.
+ * The rail is two cards on the left: the Cycles & Arcs card over Jots, with
+ * the Arcs card given a third of the run, so two cycles at two lines each
+ * fit at its rest, a cycle opened to all its lines does not, and Jots has
+ * slack to give. Two cycles are written through `tugtool cycle` in a scratch
+ * project by a spawned session: the first with a sketch and eight entries,
+ * the second with a sketch and two. Each entry but the first carries a note,
+ * so its opened arc is tall.
+ *
+ *   1. Open: a press on the first cycle's chevron. For every frame inside
+ *      the beat each member's rect is what it was; then the Arcs pane grows
+ *      in one run while its top holds, Jots moves no earlier than it, and
+ *      the cycle shows a line for every entry. The stored shares are what
+ *      they were.
+ *   2. An arc leads: in the opened cycle, a press on entry 3's line holds
+ *      the rail for the beat, ends in one movement, and leaves the opened
+ *      arc inside the card's scroller, just under its cycle's own line, with
+ *      the lines above it scrolled out of sight.
+ *   3. Close: a press on that line and one on the chevron, inside one beat.
+ *      Nothing moves at first, then every member returns to within a pixel
+ *      of its pre-press rect in one movement, the cycle is back to its arc
+ *      in hand, and the shares are still what they were.
+ *   4. Two cycles: a press on a line in the first cycle and, inside the
+ *      beat, one in the second end in one movement, after which the second
+ *      cycle's opened arc stands inside the scroller. Two more presses close
+ *      them.
  *   5. The hand wins: after an adjustment, a sash drag on the rail commits
  *      shares from where the panes stand, a press-free beat moves no seam,
- *      and closing the row leaves the rail where the hand put it.
- *   6. The strip: in the Pending view, which draws a strip in the map's
- *      place, a press on an entry's tile leads its opened row to just under
- *      its cycle's pin, never beneath it, and the card stands no lower than
- *      the hand's division. The change of view itself fits: a beat after it
- *      the card shows everything it holds, or has grown toward the room its
- *      rail has, and stands no lower than the hand's division.
+ *      and folding the cycle back leaves the rail where the hand put it.
  *
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust-model.ts
  * @covers tugdeck/src/body/body-card-deck.ts
@@ -98,13 +104,12 @@ const DRAG_PX = 40;
 
 const CARD = ".arcs-section";
 const surfaceOf = (cycleId: string): string => `${CARD} [data-slot="cycle-surface"][data-cycle="${cycleId}"]`;
-const wellOf = (cycleId: string): string => `${surfaceOf(cycleId)} .tug-cycle-surface-well`;
-const tileOf = (cycleId: string, n: number): string => `${surfaceOf(cycleId)} .tug-cycle-map-tile[aria-label^="${n},"]`;
+/** A cycle's own line: what stays put in the card while the cycle's lines move. */
+const pinOf = (cycleId: string): string => `${surfaceOf(cycleId)} [data-slot="cycle-surface-pin"]`;
+const chevronOf = (cycleId: string): string => `${surfaceOf(cycleId)} [data-slot="cycle-ledger-all"]`;
 const entryOf = (cycleId: string, n: number): string =>
   `${surfaceOf(cycleId)} [data-slot="cycle-surface-asset"][data-asset="e${n}"]`;
-const liveTileOf = (cycleId: string, n: number): string =>
-  `${surfaceOf(cycleId)} .tug-cycle-surface-live-tile[data-entry="${n}"]`;
-const VIEW_NOW = `${CARD} [data-slot="cycle-surface"] [role="radio"][data-state="active"]`;
+const lineOf = (cycleId: string, n: number): string => `${entryOf(cycleId, n)} [data-slot="cycle-arc-line"]`;
 const SEAM = `.tug-place-seam[data-rail-seam="${SIDE}:0"]`;
 
 /** This checkout — the build under test. */
@@ -147,11 +152,11 @@ beforeAll(() => {
   scratch = makeArcScratchRepo({
     prefix: "at0915",
     checkout: CHECKOUT,
-    files: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`briefs/b${n}.md`, BRIEF(n)])),
+    files: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [`briefs/b${n}.md`, BRIEF(n)])),
   });
   fixtureDir = seedScratchSession(projectDir(), SID);
-  cycleA = makeCycle("at0915 first", ["briefs/b1.md", "briefs/b2.md", "briefs/b3.md"]);
-  cycleB = makeCycle("at0915 second", ["briefs/b4.md", "briefs/b5.md"]);
+  cycleA = makeCycle("at0915 first", [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `briefs/b${n}.md`));
+  cycleB = makeCycle("at0915 second", ["briefs/b9.md", "briefs/b10.md"]);
 });
 
 afterAll(() => {
@@ -374,7 +379,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
   test(
     "it holds the rail still for the beat, makes one movement into the card below, returns on close, and the hand's sash wins",
     async () => {
-      const tugbankPath = mkSeededTugbank([{ domain: "dev.tugapp.cycle.view", key: "D", type: "string", value: "all" }]);
+      const tugbankPath = mkSeededTugbank([]);
       const app = await launchTugApp({
         testName: "at0915-cycles-card-click-then-adjust",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -397,7 +402,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         const card = kindBody(app, "dashes");
         await card.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="cycle-surface"]`)}).length === 2 &&
-           document.querySelectorAll(${JSON.stringify(tileOf(cycleA, 3))}).length === 1`,
+           document.querySelectorAll(${JSON.stringify(lineOf(cycleA, 1))}).length === 1`,
           { timeoutMs: 30_000 },
         );
         await railSettled(app);
@@ -409,68 +414,77 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         expect(rest.dashes!.top, "the Arcs card stands over Jots").toBeLessThan(rest.jots!.top);
         expect(sharesAtRest, "the seeded shares are the hand's division").toEqual({ dashes: 1, jots: 2 });
 
-        // 1. Open.
-        const opening = await pressAndRecord(app, card, [tileOf(cycleA, 3)], wellOf(cycleA), beatMs, "open");
+        const linesOf = (cycleId: string): Promise<number> =>
+          card.evalJS<number>(
+            `document.querySelectorAll(${JSON.stringify(`${surfaceOf(cycleId)} [data-slot="cycle-arc-line"]`)}).length`,
+          );
+        const expectAtRest = async (label: string): Promise<void> => {
+          const now = await railRead(app);
+          for (const m of MEMBERS) {
+            expect(sameRect(now[m], rest[m], EPSILON), `${label}: ${m} is back at its rest ${JSON.stringify(rest[m])}, not ${JSON.stringify(now[m])}`).toBe(true);
+          }
+        };
+        expect(await linesOf(cycleA), "at a glance the first cycle shows its one arc in hand").toBe(1);
+
+        // 1. Open: the chevron shows a line for every arc.
+        const opening = await pressAndRecord(app, card, [chevronOf(cycleA)], pinOf(cycleA), beatMs, "open");
         expectCardHeldForBeat(opening.card, beatMs, "open, in the card");
         expectOneMovement(opening.card, "open, in the card");
         const preOpen = expectRailHeld(opening.rail, beatMs, "open");
         expectRailOneMovement(opening.rail, preOpen, "open");
         const opened = await railRead(app);
         note("at0915 opened", JSON.stringify(opened));
+        expect(await linesOf(cycleA), "the opened cycle shows a line for every entry").toBe(8);
         expect(opened.dashes!.height, "the Arcs pane grew").toBeGreaterThan(rest.dashes!.height + EPSILON);
         expect(opened.jots!.height, "into the card below it").toBeLessThan(rest.jots!.height - EPSILON);
-        expect(await rowInView(card, entryOf(cycleA, 3)), "the opened row stands inside the card's scroller").toBe(true);
-        // The opened row leads: it stands just under its cycle's pin, with
-        // the sketch and the entries above it scrolled under the pin.
+        expect(await railShares(app), "the stored shares are untouched").toEqual(sharesAtRest);
+
+        // 2. An arc leads: opened in the cycle that shows every line, it
+        // stands just under the cycle's own line.
+        const leading = await pressAndRecord(app, card, [lineOf(cycleA, 3)], pinOf(cycleA), beatMs, "arc");
+        expectCardHeldForBeat(leading.card, beatMs, "arc, in the card");
+        expectOneMovement(leading.card, "arc, in the card");
+        const preArc = expectRailHeld(leading.rail, beatMs, "arc");
+        expectRailOneMovement(leading.rail, preArc, "arc");
+        expect(await rowInView(card, entryOf(cycleA, 3)), "the opened arc stands inside the card's scroller").toBe(true);
         await card.waitForCondition<boolean>(
           `(() => {
-             const pin = document.querySelector(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-surface-pin"]`)});
+             const pin = document.querySelector(${JSON.stringify(pinOf(cycleA))});
              const row = document.querySelector(${JSON.stringify(entryOf(cycleA, 3))});
-             if (!pin || !row) return false;
+             if (!pin || !row || !row.hasAttribute("data-open")) return false;
              return Math.abs(row.getBoundingClientRect().top - pin.getBoundingClientRect().bottom) <= 1.5;
            })()`,
           { timeoutMs: 5_000 },
         );
-        expect(await railShares(app), "the stored shares are untouched").toEqual(sharesAtRest);
+        expect(await railShares(app), "the stored shares are untouched by an opened arc").toEqual(sharesAtRest);
 
-        // 3. The view: a tile press in All leaves the view All.
-        expect(
-          await card.evalJS<string | null>(`document.querySelector(${JSON.stringify(VIEW_NOW)})?.getAttribute("data-choice-value") ?? null`),
-          "a tile press in All leaves the view All",
-        ).toBe("all");
-
-        // 2. Close.
-        const closing = await pressAndRecord(app, card, [tileOf(cycleA, 3)], wellOf(cycleA), beatMs, "close");
-        expectCardHeldForBeat(closing.card, beatMs, "close, in the card");
+        // 3. Close: the arc and its cycle, two presses inside one beat. The
+        // cycle is back to its arc in hand, and the rail to its rest.
+        const closing = await pressAndRecord(app, card, [lineOf(cycleA, 3), chevronOf(cycleA)], pinOf(cycleA), beatMs, "close");
         expectOneMovement(closing.card, "close, in the card");
-        const preClose = expectRailHeld(closing.rail, beatMs, "close");
+        const preClose = expectRailHeld(closing.rail.filter((s) => s.t < beatMs / 2), beatMs / 2, "close");
         expectRailOneMovement(closing.rail, preClose, "close");
-        const closed = await railRead(app);
-        note("at0915 closed", JSON.stringify(closed));
-        for (const m of MEMBERS) {
-          expect(sameRect(closed[m], rest[m], EPSILON), `${m} is back at its rest ${JSON.stringify(rest[m])}, not ${JSON.stringify(closed[m])}`).toBe(true);
-        }
+        note("at0915 closed", JSON.stringify(await railRead(app)));
+        expect(await linesOf(cycleA), "the cycle is back to its one arc in hand").toBe(1);
+        await expectAtRest("closed");
         expect(await railShares(app), "the stored shares are still untouched").toEqual(sharesAtRest);
 
         // 4. Two cycles: two presses inside the beat, one movement, sized for the second.
-        const two = await pressAndRecord(app, card, [tileOf(cycleA, 1), tileOf(cycleB, 2)], wellOf(cycleB), beatMs, "two cycles");
+        const two = await pressAndRecord(app, card, [lineOf(cycleA, 1), lineOf(cycleB, 1)], pinOf(cycleB), beatMs, "two cycles");
         expectOneMovement(two.card, "two cycles, in the card");
         const preTwo = expectRailHeld(two.rail.filter((s) => s.t < beatMs / 2), beatMs / 2, "two cycles");
         expectRailOneMovement(two.rail, preTwo, "two cycles");
-        expect(await rowInView(card, entryOf(cycleB, 2)), "the second cycle's opened row stands inside the scroller").toBe(true);
+        expect(await rowInView(card, entryOf(cycleB, 1)), "the second cycle's opened arc stands inside the scroller").toBe(true);
         const openRows = await card.evalJS<string[]>(
-          `Array.from(document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="cycle-surface-asset"][data-open]`)})).map((el) => el.getAttribute("data-asset"))`,
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="cycle-surface"]`)})).map((el) => el.querySelectorAll('[data-slot="cycle-surface-asset"][data-open]').length + ":" + (el.querySelector('[data-slot="cycle-surface-asset"][data-open]')?.getAttribute("data-asset") ?? ""))`,
         );
-        expect([...openRows].sort(), "a row is open in each cycle").toEqual(["e1", "e2"]);
-        const twoClosed = await pressAndRecord(app, card, [tileOf(cycleA, 1), tileOf(cycleB, 2)], wellOf(cycleB), beatMs, "two cycles close");
+        expect(openRows, "one arc is open in each cycle").toEqual(["1:e1", "1:e1"]);
+        const twoClosed = await pressAndRecord(app, card, [lineOf(cycleA, 1), lineOf(cycleB, 1)], pinOf(cycleB), beatMs, "two cycles close");
         expectOneMovement(twoClosed.card, "two cycles close, in the card");
-        const afterTwo = await railRead(app);
-        for (const m of MEMBERS) {
-          expect(sameRect(afterTwo[m], rest[m], EPSILON), `${m} is back at its rest after two cycles closed`).toBe(true);
-        }
+        await expectAtRest("after two cycles closed");
 
         // 5. The hand wins.
-        await pressAndRecord(app, card, [tileOf(cycleA, 3)], wellOf(cycleA), beatMs, "open for the hand");
+        await pressAndRecord(app, card, [chevronOf(cycleA)], pinOf(cycleA), beatMs, "open for the hand");
         const adjusted = await railRead(app);
         expect(adjusted.dashes!.height, "the Arcs pane is adjusted").toBeGreaterThan(rest.dashes!.height + EPSILON);
         await app.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(SEAM)}).length === 1`, { timeoutMs: 8_000 });
@@ -490,64 +504,14 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         for (const m of MEMBERS) {
           expect(sameRect(held[m], dragged[m], EPSILON), `${m} stands where the hand left it with no press`).toBe(true);
         }
-        // Closing the row returns nothing: the hand's division is the rest now.
-        await pressAndRecord(app, card, [tileOf(cycleA, 3)], wellOf(cycleA), beatMs, "close after the hand");
+        // Folding the cycle back returns nothing: the hand's division is the rest now.
+        await pressAndRecord(app, card, [chevronOf(cycleA)], pinOf(cycleA), beatMs, "close after the hand");
         const afterHand = await railRead(app);
         note("at0915 after the hand", JSON.stringify(afterHand));
         for (const m of MEMBERS) {
-          expect(sameRect(afterHand[m], dragged[m], EPSILON), `${m} stands where the hand left it after the row closed`).toBe(true);
+          expect(sameRect(afterHand[m], dragged[m], EPSILON), `${m} stands where the hand left it after the cycle folded back`).toBe(true);
         }
         expect(await railShares(app), "the hand's shares stand").toEqual(sharesDragged);
-
-        // 6. The strip. The Pending view has no map, and the pin is still
-        // inside the card's scroller: the row leads to under the pin, and the
-        // card keeps its rest as its floor.
-        // Nothing runs here, so entry 1 is ready: a Pending tile, not an Active one.
-        await card.click(`${surfaceOf(cycleA)} [role="radio"][data-choice-value="pending"]`);
-        await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(liveTileOf(cycleA, 1))}).length === 1`,
-          { timeoutMs: 8_000 },
-        );
-        // The change of view fits: a beat after it, with no row open, the
-        // card stands at what shows its whole content, up to its room. The
-        // tile above arrives at the beat's end, so the movement is under way:
-        // it is over when nothing the card holds is hidden and the shell's
-        // settle has ended.
-        await card.waitForCondition<boolean>(
-          `(() => {
-             const s = document.querySelector(${JSON.stringify(CARD)});
-             return s !== null && s.querySelector("[data-cycle-adjust-pending]") === null && s.scrollHeight - s.clientHeight <= 1;
-           })()`,
-          { timeoutMs: 5_000 },
-        );
-        await app.waitForCondition<boolean>(`document.querySelector("[data-imposer-settling]") === null`, { timeoutMs: 5_000 });
-        const viewed = await railRead(app);
-        const hidden = await card.evalJS<number>(
-          `(() => { const s = document.querySelector(${JSON.stringify(CARD)}); return s.scrollHeight - s.clientHeight; })()`,
-        );
-        note("at0915 view", JSON.stringify({ viewed, hidden }));
-        expect(viewed.dashes!.height, "the Arcs pane stands no lower than the hand's division after the view").toBeGreaterThanOrEqual(
-          afterHand.dashes!.height - EPSILON,
-        );
-        expect(
-          hidden <= 1 || viewed.dashes!.height > afterHand.dashes!.height + EPSILON,
-          `the view's rows show, or the card grew for them: ${hidden}px hidden at ${viewed.dashes!.height}px`,
-        ).toBe(true);
-        await pressAndRecord(app, card, [liveTileOf(cycleA, 1)], wellOf(cycleA), beatMs, "strip");
-        const stripped = await railRead(app);
-        note("at0915 strip", JSON.stringify(stripped));
-        expect(stripped.dashes!.height, "the Arcs pane stands no lower than the hand's division").toBeGreaterThanOrEqual(
-          afterHand.dashes!.height - EPSILON,
-        );
-        await card.waitForCondition<boolean>(
-          `(() => {
-             const pin = document.querySelector(${JSON.stringify(`${surfaceOf(cycleA)} [data-slot="cycle-surface-pin"]`)});
-             const row = document.querySelector(${JSON.stringify(entryOf(cycleA, 1))});
-             if (!pin || !row || !row.hasAttribute("data-open")) return false;
-             return Math.abs(row.getBoundingClientRect().top - pin.getBoundingClientRect().bottom) <= 1.5;
-           })()`,
-          { timeoutMs: 5_000 },
-        );
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

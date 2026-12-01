@@ -1,0 +1,54 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-overlay-rest | content
+  --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-overlay-rest | content       | .tug-overlay-side-panel (color) |
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | informational | .tug-overlay-side-panel (border-color) |
+ */
+
+/* overlay-side-panel.css — a body's surface that stands beside its card's
+   pane, drawn by the overlay (`overlay-surface-drawer.ts`).
+
+   The panel is a popover's box with no header: the surface's content is the
+   whole of it. The drawer writes where it stands (`left`, `top`) and the room
+   the visible canvas leaves it, as two measures a surface's own class may
+   ask for less of:
+
+     --tugx-overlay-side-max-inline   the widest the panel may stand
+     --tugx-overlay-side-max-block    the tallest, past which it scrolls
+
+   It fades in through the animator, from the drawer, as every entrance does.
+
+   Laws: [L06] the side it stands on is `data-side`; [L16] pairings declared;
+   [L20] owns `--tugx-overlay-side-*`. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.tug-overlay-side-panel {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-inline-size: var(--tugx-overlay-side-max-inline, none);
+  max-block-size: var(--tugx-overlay-side-max-block, none);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--tug7-surface-global-primary-normal-overlay-rest);
+  /* The surface a descendant composites a translucent mark against. */
+  --tugx-ambient-surface: var(--tug7-surface-global-primary-normal-overlay-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 0.5rem;
+  box-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
+  z-index: 20;
+}
+
+.tug-overlay-side-panel-body {
+  flex: 0 0 auto;
+  min-inline-size: 0;
+}

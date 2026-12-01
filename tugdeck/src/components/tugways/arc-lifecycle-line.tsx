@@ -88,6 +88,15 @@ export interface ArcLifecycleLineProps {
    * box — its size, its colour — is the caller's.
    */
   mark?: React.ReactNode;
+  /**
+   * Where the run stands in a box wider than it. `center` is the line under
+   * an eyebrow; `start` is a line that ends in this one, where the run starts
+   * where the line puts it and a centred run would drift as its reading
+   * changes.
+   * @selector [data-align="start"]
+   * @default "center"
+   */
+  align?: "center" | "start";
 }
 
 export function ArcLifecycleLine({
@@ -95,6 +104,7 @@ export function ArcLifecycleLine({
   note,
   stepTitle = null,
   mark,
+  align = "center",
 }: ArcLifecycleLineProps): React.ReactElement {
   const steps = model.steps;
   const reading = arcReading(model);
@@ -105,6 +115,7 @@ export function ArcLifecycleLine({
       data-slot="tug-arc-lifecycle-line"
       data-stopped={model.stopped !== null ? "true" : undefined}
       data-asked={arcAsked(model) ? "true" : undefined}
+      data-align={align === "start" ? "start" : undefined}
     >
       <TugArcTrack model={model} />
       <span className="tug-arc-lifecycle-reading" data-slot="tug-arc-lifecycle-reading">

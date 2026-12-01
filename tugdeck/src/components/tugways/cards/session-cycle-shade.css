@@ -5,8 +5,8 @@
    surface.
 
    The body fills the height the shade holds and never scrolls; the surface
-   inside it keeps its header, map and footer at their size and scrolls its
-   list. Everything drawn is the surface's.
+   inside it keeps its header and map at their size and scrolls the one line
+   under them. Everything drawn is the surface's.
 
    A shelved cycle is the exception: the shade draws its header alone, in
    the rules at the foot of this file, and those name their surface.
@@ -23,33 +23,12 @@
   overflow: hidden;
 }
 
-/* This session's arc, under its open entry: the arc's own live body. */
+/* This session's arc, under its opened line: the arc's own live ledger,
+   where any other arc's steps stand. */
 .session-cycle-shade-here {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-sm);
-}
-
-/* The live body starts where its row's label does: it brings an inset of its
-   own, so the surface's indent for a row's plain steps is not added to it. */
-.tug-cycle-surface-body:has(> .session-cycle-shade-here) {
-  padding-inline-start: var(--tug-space-xs);
-}
-
-/* The live body's verb row stands in equal air: the rule over it and the
-   row's own bottom edge are the same distance from its buttons. The footer
-   keeps its air above; below it the frame's and the row body's padding give
-   way to the same air. */
-.tug-cycle-surface-body:has(> .session-cycle-shade-here) {
-  padding-block-end: 0;
-}
-
-.session-cycle-shade-here .session-arc-popover {
-  padding-block-end: 0;
-}
-
-.session-cycle-shade-here .tug-popup-list-footer {
-  padding-block-end: var(--tug-space-sm);
 }
 
 /* ── A shelved cycle ────────────────────────────────────────────────────────

@@ -5,9 +5,10 @@
  * A press inside the shade never moves the map for a beat, so the press is
  * answered under the pointer; then the shade makes one movement to the
  * height that shows what the press opened, and back to its rest when that
- * closes. A press never changes the view, and a change of view waits out the
- * same beat. Every reading is taken frame by frame from a recorder armed in
- * the card's page before the press (`cycle-adjust-probe.ts`).
+ * closes. A press that moves the line to another arc selects its tile at
+ * once and changes the line only at the beat's end. The frame readings are
+ * taken from a recorder armed in the card's page before the press
+ * (`cycle-adjust-probe.ts`).
  *
  * The cycle is made through `tugtool cycle` in a scratch project by the
  * card's own session: one sketch and two entries, the second waiting on the
@@ -15,7 +16,7 @@
  * entry does not fit in that rest, while the whole cycle, opened, fits in the
  * room above it. The rest's list is taller than the 150 px a shade with
  * nothing open always keeps for its rows, so closing returns it to the rest
- * rather than to that floor. The view is seeded at All.
+ * rather than to that floor.
  *
  *   1. Open: a press on entry 1's tile. For every frame inside the beat the
  *      shade's height and the map's top are what they were; then the height
@@ -24,11 +25,16 @@
  *      sketch above it is scrolled out of sight.
  *   2. Close: a second press on the same tile. The height holds for the beat,
  *      then returns to what it was before the open.
- *   3. The view: in All a tile press leaves the view All. A press on Active
- *      changes the rows no earlier than the beat, and the height (if it moves
- *      at all) not before the rows: nothing runs, so Active empties the list.
- *      In Pending, whose strip holds the ready tile, a strip press leaves it Pending,
- *      and a press on the strip's ground, off every mark, closes what it opened.
+ *   3. Another arc: a press on entry 2's tile selects that tile in the frame
+ *      of the press, while the line still shows entry 1; the line is entry 2,
+ *      open, once the beat is over.
+ *   4. The ground: a press on the map's ground, off every mark, returns the
+ *      line to entry 1, closed, and the shade to its rest.
+ *
+ * This file asserted the three views: that a press left the view as it was,
+ * that a change of view waited out the beat, and the Pending strip's press
+ * and ground. The views and their strip are removed from the shade, and
+ * those assertions with them; the ground's press is asserted on the map.
  *
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.css
@@ -36,6 +42,8 @@
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.css
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade-model.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust-model.ts
  */
@@ -76,15 +84,11 @@ const CYCLE_NAME = "at0914 cycle";
 const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-const MAP = `${BODY} .tug-cycle-surface-well`;
+const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const TILE_1 = `${BODY} .tug-cycle-map-tile[aria-label^="1,"]`;
-const STRIP_TILE = `${BODY} .tug-cycle-surface-live-tile`;
-const VIEW_ACTIVE = `${BODY} [role="radio"][data-choice-value="active"]`;
-// Nothing runs in this fixture, so the strip's tiles are drawn in Pending, not Active.
-const VIEW_PENDING = `${BODY} [role="radio"][data-choice-value="pending"]`;
-const VIEW_NOW = `${BODY} [role="radio"][data-state="active"]`;
+const TILE_2 = `${BODY} .tug-cycle-map-tile[aria-label^="2,"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -130,7 +134,8 @@ afterAll(() => {
 });
 
 interface Reading {
-  view: string | null;
+  /** The arc on the line, by key. */
+  line: string | null;
   opened: string[];
   height: number;
   overflow: number;
@@ -150,7 +155,7 @@ const read = (app: App): Promise<Reading> =>
        const box = list.getBoundingClientRect();
        const entry = list.querySelector('[data-asset="e1"]')?.getBoundingClientRect();
        return {
-         view: document.querySelector(${JSON.stringify(VIEW_NOW)})?.getAttribute("data-choice-value") ?? null,
+         line: list.querySelector('[data-slot="cycle-surface-asset"]')?.getAttribute("data-asset") ?? null,
          opened: Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"][data-open]')).map((el) => el.getAttribute("data-asset")),
          height: Math.round(shade.getBoundingClientRect().height * 10) / 10,
          overflow: list.scrollHeight - list.clientHeight,
@@ -200,10 +205,9 @@ async function pressAndRecord(app: App, selector: string, beatMs: number, label:
 
 describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a press", () => {
   test(
-    "it holds still for the beat, then makes one movement, and a press never changes the view",
+    "it holds still for the beat, then makes one movement, and the line changes only at the beat's end",
     async () => {
       const tugbankPath = mkSeededTugbank([
-        { domain: "dev.tugapp.cycle.view", key: "A", type: "string", value: "all" },
         { domain: "dev.tugapp.dev.shade-height", key: "cycle-shade:A", type: "json", value: "0.6" },
       ]);
       const app = await launchTugApp({
@@ -229,7 +233,8 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
 
         const rest = await read(app);
         note("at0914 at rest", JSON.stringify(rest));
-        expect(rest.view, "the view starts at All, as seeded").toBe("all");
+        expect(rest.line, "the line starts as the arc in hand, the ready entry").toBe("e1");
+        expect(rest.opened, "closed").toEqual([]);
 
         // 1. Open.
         const opening = await pressAndRecord(app, TILE_1, beatMs, "open frames");
@@ -242,7 +247,6 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         expect(Math.abs(opened.lead), "the opened row stands at the list's top").toBeLessThanOrEqual(1.5);
         expect(opened.hiddenBelow, "nothing under it is hidden").toBeLessThanOrEqual(1);
         expect(opened.entryInView, "the opened row stands wholly in the list").toBe(true);
-        expect(opened.view, "a tile press in All leaves the view All").toBe("all");
 
         // 2. Close.
         const closing = await pressAndRecord(app, TILE_1, beatMs, "close frames");
@@ -253,34 +257,55 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         expect(closed.opened, "the entry closes").toEqual([]);
         expect(Math.abs(closed.height - rest.height), "the shade is back at its rest").toBeLessThanOrEqual(1);
 
-        // 3. A change of view waits out the beat; the height never moves before the rows.
-        const viewing = await pressAndRecord(app, VIEW_ACTIVE, beatMs, "view frames");
-        const before = viewing.filter((s) => s.t < 0);
-        const preRows = (before[before.length - 1] ?? viewing[0]!).rows;
-        const preHeight = (before[before.length - 1] ?? viewing[0]!).height;
-        const rowsAt = viewing.find((s) => s.t >= 0 && s.rows !== preRows);
-        expect(rowsAt, "the view's rows changed").toBeDefined();
-        // A frame or so of slack below the beat: the timer and the frame are not the same clock.
-        expect(rowsAt!.t, "no earlier than the beat").toBeGreaterThanOrEqual(beatMs - 20);
-        const heightAt = viewing.find((s) => s.t >= 0 && Math.abs(s.height - preHeight) > 0.5);
-        if (heightAt !== undefined) expect(heightAt.t, "the height moves no earlier than the rows").toBeGreaterThanOrEqual(rowsAt!.t);
-        expect((await read(app)).view, "the view is Active").toBe("active");
-
-        // In Pending, a strip press leaves the view Pending.
-        await pressAndRecord(app, VIEW_PENDING, beatMs, "pending frames");
-        expect((await read(app)).view, "the view is Pending").toBe("pending");
-        await pressAndRecord(app, STRIP_TILE, beatMs, "strip frames");
-        expect((await read(app)).view, "a strip press in Pending leaves the view Pending").toBe("pending");
-        expect((await read(app)).opened, "the strip press opened its entry").toEqual(["e1"]);
-
-        // 4. A press on the strip's ground, off every mark, closes what is open.
+        // 3. Another arc: its tile is selected in the frame of the press, and
+        // the line follows at the beat's end.
+        // Read in the call after the press: the round trip is a few
+        // milliseconds, well inside the beat.
         await app.body("A").evalJS<boolean>(
-          `(() => { document.querySelector(${JSON.stringify(`${BODY} .tug-cycle-surface-active`)}).click(); return true; })()`,
+          `(() => { document.querySelector(${JSON.stringify(TILE_2)}).click(); return true; })()`,
         );
+        const atPress = await app.body("A").evalJS<{ chosen: boolean; line: string | null }>(
+          `(() => {
+             return {
+               chosen: document.querySelector(${JSON.stringify(TILE_2)}).hasAttribute("data-chosen"),
+               line: document.querySelector(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"]`)})?.getAttribute("data-asset") ?? null,
+             };
+           })()`,
+        );
+        note("at0914 at the press on tile 2", JSON.stringify(atPress));
+        expect(atPress.chosen, "the pressed tile is selected at once").toBe(true);
+        expect(atPress.line, "and the line still shows the arc it showed").toBe("e1");
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"][data-open]`)}).length === 0`,
+          `document.querySelector(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"][data-asset="e2"][data-open]`)}) !== null`,
           { timeoutMs: 5_000 },
         );
+        const moved = await read(app);
+        note("at0914 the line moved", JSON.stringify(moved));
+        expect(moved.line, "after the beat the line is the pressed arc").toBe("e2");
+        expect(moved.opened, "open").toEqual(["e2"]);
+
+        // 4. A press on the map's ground, off every mark, returns the line to
+        // the arc in hand, closed, and the shade to its rest.
+        await app.body("A").evalJS<boolean>(
+          `(() => { document.querySelector(${JSON.stringify(MAP)}).click(); return true; })()`,
+        );
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"][data-asset="e1"]:not([data-open])`)}) !== null`,
+          { timeoutMs: 5_000 },
+        );
+        // The shade's one movement back to its rest is over.
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const shade = document.querySelector(${JSON.stringify(SHADE)});
+             if (!shade || shade.querySelector("[data-cycle-adjust-pending]") !== null) return false;
+             return Math.abs(shade.getBoundingClientRect().height - ${rest.height}) <= 1;
+           })()`,
+          { timeoutMs: 8_000 },
+        );
+        const ground = await read(app);
+        note("at0914 after the ground press", JSON.stringify(ground));
+        expect(ground.opened, "nothing is open").toEqual([]);
+        expect(Math.abs(ground.height - rest.height), "and the shade is back at its rest").toBeLessThanOrEqual(1);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

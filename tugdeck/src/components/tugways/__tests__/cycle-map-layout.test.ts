@@ -17,14 +17,12 @@ import { describe, expect, it } from "bun:test";
 import {
   CYCLE_MAP_MEASURES,
   cycleMapFans,
-  NO_PICKS,
   cycleMapGeometry,
   cycleMapCols,
   cycleMapRows,
   entryKey,
   headsOf,
   layoutCycleMap,
-  pickOnMap,
   reducedWaits,
   rowSketches,
   sealCycleMap,
@@ -626,27 +624,6 @@ describe("cycle-map-layout — selection", () => {
   it("names assets the same way on the map and in a list", () => {
     expect(entryKey(3)).toBe("e3");
     expect(sketchKey("A")).toBe("sA");
-  });
-
-  it("selects one on a press, replacing what was chosen", () => {
-    expect([...pickOnMap(new Set(["e1", "e2"]), "e3", false)]).toEqual(["e3"]);
-  });
-
-  it("adds one on a shift-press, and removes one already chosen", () => {
-    expect([...pickOnMap(new Set(["e1"]), "sA", true)].sort()).toEqual(["e1", "sA"]);
-    expect([...pickOnMap(new Set(["e1", "sA"]), "e1", true)]).toEqual(["sA"]);
-  });
-
-  it("clears on a press on the ground", () => {
-    expect(pickOnMap(new Set(["e1"]), null, false)).toBe(NO_PICKS);
-    expect(pickOnMap(new Set(["e1"]), null, true).size).toBe(0);
-  });
-
-  it("never changes the set it was given", () => {
-    const chosen = new Set(["e1"]);
-    pickOnMap(chosen, "e2", true);
-    pickOnMap(chosen, "e1", true);
-    expect([...chosen]).toEqual(["e1"]);
   });
 });
 

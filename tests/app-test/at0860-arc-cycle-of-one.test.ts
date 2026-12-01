@@ -8,14 +8,16 @@
  * attaching it to its cycle. What is read:
  *
  *   1. The raised shade's body is the cycle body, named by the brief's title:
- *      the map reads seal `A` to tile `1`, and the list holds the sketch and
- *      the entry, both closed. The entry is headed by the brief's title and
- *      names the arc beneath it.
- *   2. Opening the sketch shows the arc's record as written, without its
- *      heading or its `Source:` line: what is wanted leads, in the text's
- *      full ink, and the approach and its list under it are quieter.
- *   3. Opening the entry shows the brief as a file atom and the arc's own
- *      reading, with its verb row whole.
+ *      the map reads seal `A` to tile `1`, and under it one line, the entry,
+ *      closed and headed by the brief's title. The sketch is its seal and
+ *      has no row.
+ *   2. A press on the seal raises the sketch's reading, which shows the
+ *      arc's record as written, without its heading or its `Source:` line:
+ *      what is wanted leads, in the text's full ink, and the approach and
+ *      its list under it are quieter. (This was read in the sketch's open
+ *      row, which is removed from the shade.)
+ *   3. Opening the entry shows, in its foot, the arc by name, the brief as a
+ *      file atom, and the arc's verb row whole.
  *   4. Discard arms a confirm that stands on the entry, and Cancel dismisses
  *      it with the arc untouched.
  *   5. The brief's atom opens the brief's file, and leaves the entry open.
@@ -53,7 +55,7 @@ import {
   seedScratchSession,
   type ArcScratchRepo,
 } from "./arc-fixture";
-import { ARC_ENTRY, ARC_ENTRY_POPOVER, openArcEntry } from "./arc-entry-fixture";
+import { ARC_ENTRY, ARC_ENTRY_FOOT, ARC_ENTRY_POPOVER, openArcEntry } from "./arc-entry-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -71,8 +73,9 @@ const SLOT = `${CARD} .session-view-slot`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
-const SKETCH_ROW = `${LIST} [data-asset="sA"] .tug-cycle-seal`;
-const BRIEF_ATOM = `${ARC_ENTRY} .tug-cycle-surface-facts [data-slot="tug-atom-ref"]`;
+const SEAL = `${MAP} .tug-cycle-map-seal[aria-label="Sketch A"]`;
+const RECORD = '[data-slot="cycle-sketch-reading"] [data-slot="session-arc-record-text"]';
+const BRIEF_ATOM = `${ARC_ENTRY_FOOT} [data-slot="tug-atom-ref"]`;
 const arcVerb = (kind: string): string => `${ARC_ENTRY_POPOVER} [data-slot="arc-verb"][data-verb="${kind}"]`;
 const CONFIRM = '[data-slot="tug-confirm-popover"]';
 const CHANGES_SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
@@ -140,7 +143,7 @@ interface RestReading {
   assets: string[];
   opened: string[];
   headline: string;
-  arcChip: string;
+  sketchRows: number;
 }
 
 const readRest = (app: App): Promise<RestReading> =>
@@ -159,8 +162,8 @@ const readRest = (app: App): Promise<RestReading> =>
          tiles: Array.from(map?.querySelectorAll(".tug-cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
-         headline: text(entry?.querySelector('[data-slot="cycle-surface-headline"]')),
-         arcChip: text(entry?.querySelector(".tug-cycle-surface-facts .tug-arc-atom")),
+         headline: text(entry?.querySelector('[data-slot="cycle-arc-title"]')),
+         sketchRows: list?.querySelectorAll('[data-kind="sketch"]').length ?? 0,
        };
      })()`,
   );
@@ -197,9 +200,6 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         await app.dispatchControlAction("toggle-arc-shade");
         await shadeRaised(app);
 
-        // The shade rises in its Active view; the whole map, with a tile named
-        // for each entry, is the All view's.
-        await app.body("A").click(`${BODY} [data-slot="tug-choice-group"] [data-choice-value="all"]`);
         await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(MAP)}) !== null`, {
           timeoutMs: 8_000,
         });
@@ -211,21 +211,21 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         expect(rest.name, "named by the brief's title").toBe(BRIEF_TITLE);
         expect(rest.seals, "the map reads its sketch").toEqual(["A"]);
         expect(rest.tiles, "and its one entry, running here").toEqual([`1, ${BRIEF_TITLE} · Running in this session`]);
-        expect(rest.assets, "the list holds the sketch and the entry").toEqual(["sA", "e1"]);
-        expect(rest.opened, "both closed").toEqual([]);
+        expect(rest.assets, "one line stands under the map: the entry").toEqual(["e1"]);
+        expect(rest.sketchRows, "the sketch is its seal, and has no row").toBe(0);
+        expect(rest.opened, "closed").toEqual([]);
         expect(rest.headline, "the entry is headed by the brief's title").toBe(BRIEF_TITLE);
-        expect(rest.arcChip, "and names its arc beneath it, behind its sigil").toBe(`^${ARC_NAME}`);
 
-        // ── The sketch shows the record as written ────────────────────────
-        await app.body("A").click(SKETCH_ROW);
+        // ── The sketch's reading shows the record as written ──────────────
+        await app.body("A").click(SEAL);
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${LIST} [data-asset="sA"] [data-slot="session-arc-record-text"]`)}) !== null`,
+          `document.querySelector(${JSON.stringify(RECORD)}) !== null`,
           { timeoutMs: 6_000 },
         );
         const sketch = await app.body("A").evalJS<{ paragraphs: string[]; items: string[]; ink: string[] }>(
           `(() => {
              const text = (node) => (node?.textContent ?? "").trim();
-             const record = document.querySelector(${JSON.stringify(`${LIST} [data-asset="sA"] [data-slot="session-arc-record-text"]`)});
+             const record = document.querySelector(${JSON.stringify(RECORD)});
              const paragraphs = Array.from(record.querySelectorAll(":scope > p"));
              return {
                paragraphs: paragraphs.map(text),
@@ -240,18 +240,25 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         const [textInk, wantInk, approachInk] = sketch.ink;
         expect(wantInk, "the want is in the text's full ink").toBe(textInk);
         expect(approachInk, "and the approach under it is quieter").not.toBe(textInk);
+        // A second press on the seal takes the reading down.
+        await app.body("A").click(SEAL);
+        await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(RECORD)}) === null`, {
+          timeoutMs: 6_000,
+        });
 
-        // ── The entry opens on the brief and the arc's reading ────────────
+        // ── The entry opens on the arc, its brief and its verbs ───────────
         await openArcEntry(app);
-        const opened = await app.body("A").evalJS<{ brief: string; verbs: string[] }>(
+        const opened = await app.body("A").evalJS<{ brief: string; arcChip: string; verbs: string[] }>(
           `(() => ({
              brief: (document.querySelector(${JSON.stringify(BRIEF_ATOM)})?.textContent ?? "").trim(),
+             arcChip: (document.querySelector(${JSON.stringify(`${ARC_ENTRY_FOOT} .tug-arc-atom`)})?.textContent ?? "").trim(),
              verbs: Array.from(document.querySelectorAll(${JSON.stringify(`${ARC_ENTRY_POPOVER} [data-slot="arc-verb"]`)}))
                .map((el) => el.getAttribute("data-verb")),
            }))()`,
         );
         note("at0860 entry opened", JSON.stringify(opened));
         expect(opened.brief, "the brief is a file atom").toBe("brief.md");
+        expect(opened.arcChip, "the foot names the arc, behind its sigil").toBe(`^${ARC_NAME}`);
         expect(opened.verbs, "the arc's verbs are in its entry").toContain("changes");
         expect(opened.verbs).toContain("discard");
 

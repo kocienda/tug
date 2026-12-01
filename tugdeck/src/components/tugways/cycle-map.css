@@ -12,6 +12,11 @@
   --tug7-element-tone-border-normal-success-rest       | --tug7-surface-card-primary-normal-well-rest     | informational
   --tug7-element-tone-border-normal-data-rest          | --tug7-surface-card-primary-normal-well-rest     | informational
   --tug7-element-tone-border-normal-accent-rest        | --tug7-surface-card-primary-normal-well-rest     | decorative
+  --tug7-element-tone-fill-normal-agent-rest           | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-border-normal-success-rest       | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-border-normal-data-rest          | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-border-normal-accent-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
   --tug7-element-tone-icon-normal-agent-rest           | --tug7-surface-global-primary-normal-raised-rest | decorative
   --tug7-element-global-text-normal-caution-rest       | --tug7-surface-global-primary-normal-raised-rest | decorative
   --tug7-element-chart-fill-normal-series1-rest        | --tug7-surface-global-primary-normal-raised-rest | decorative
@@ -30,6 +35,14 @@
   --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-card-primary-normal-well-rest     | decorative
   --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-card-primary-normal-well-rest     | decorative
   --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-card-primary-normal-well-rest     | decorative
+  --tug7-element-chart-fill-normal-series1-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest        | --tug7-surface-global-primary-normal-content-rest | decorative
 } */
 
 /**
@@ -53,9 +66,15 @@
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .tug-cycle-map-seal[data-hue] (border, outline), .tug-cycle-map-tile-wants > span (background) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
+ * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire-line (stroke), -wire-head (fill), on the shade's ground |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
+ * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
+ * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill), on the shade's ground |
  *
  * The wires and the elsewhere dot are drawn on the map's ground, which the
- * host paints; the well is the ground both hosts give it. The decorative rows only reinforce what a tile already says in its mark, its tooltip and its accessible name. A want's colour tells one line of sketches from another and carries no meaning of its own: each seal still wears its letter, and a host's rows say the same in words. A corner dot repeats a flag its host's row spells out.
+ * host paints: a well where a host boxes the map, and the content surface on the Session card's shade, where the map stands on the shade's own ground. The decorative rows only reinforce what a tile already says in its mark, its tooltip and its accessible name. A want's colour tells one line of sketches from another and carries no meaning of its own: each seal still wears its letter, and a host's rows say the same in words. A corner dot repeats a flag its host's row spells out.
  */
 
 /* cycle-map.css — a cycle's tiles, seals and wires, at two sizes.

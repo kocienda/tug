@@ -1,11 +1,15 @@
 /**
- * at0919-cycle-close-by-hand.test.ts — Drop All on a cycle's header: two
- * presses drop what has not started, and the cycle leaves the card.
+ * at0919-cycle-close-by-hand.test.ts — Drop All on a cycle opened on the
+ * Cycles & Arcs card: two presses drop what has not started, and the cycle
+ * leaves the card.
  *
- * The control was named Close when this file was written. Its name is now
- * Drop All and its slot `cycle-surface-drop-all`; the guarantee asserted is
- * the same one, where it stands and what its two presses do. Shelve stands
- * beside it and is read here only for where it stands.
+ * The control was named Close when this file was written, and stood in the
+ * cycle's header, folded or open. Its name is now Drop All, and on the card
+ * it stands in one quiet row at the foot of a cycle opened by its chevron: a
+ * two-line cycle shows neither it nor Shelve. That a folded cycle kept the
+ * control is reversed, and asserted here the other way; what its two presses
+ * do, and the three ways the first is taken back, are the same guarantee.
+ * Shelve stands beside it and is read here only for where it stands.
  *
  * The fixture is a real cycle of two entries in a scratch project. The first
  * is carried by an open arc with one round on it; the second has no arc and
@@ -15,18 +19,21 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. While the arc is open the header has no Drop All and no Shelve: a cycle is not closed
- *      over running work.
- *   2. Once it lands the header has Drop All. One press names what will be
- *      dropped, "Drop entry 2", beside Drop All and Cancel, in place of the
- *      view's choice and of Shelve; nothing is dropped yet.
- *   3. Cancel, Escape and a press elsewhere on the header each put the
- *      header back, with the entry still ready.
- *   4. A folded cycle keeps Drop All, and the two presses made there take the
- *      cycle off the card.
+ *   1. While the arc is open the opened cycle has no Drop All and no Shelve:
+ *      a cycle is not closed over running work.
+ *   2. Once it lands the opened cycle has Drop All. One press names what
+ *      will be dropped, "Drop entry 2", beside Drop All and Cancel, in place
+ *      of Shelve; nothing is dropped yet, and the count stays on the
+ *      cycle's line.
+ *   3. Cancel, Escape and a press elsewhere on the cycle each put the row
+ *      back, with the entry still ready.
+ *   4. A cycle folded back to its two lines shows neither control; opened
+ *      again, the two presses take the cycle off the card.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/lib/cycle-drop.ts
@@ -68,12 +75,11 @@ const RAIL = ".arcs-section";
 const SURFACE = `${RAIL} [data-slot="cycle-surface"]`;
 const PIN = `${RAIL} [data-slot="cycle-surface-pin"]`;
 const NAME = `${PIN} [data-slot="cycle-surface-name"]`;
-const VIEW_ALL = `${SURFACE} [data-slot="tug-choice-group"] [data-choice-value="all"]`;
-const CLOSE_SLOT = `${PIN} [data-slot="cycle-surface-drop-all"]`;
-const SHELVE = `${PIN} [data-slot="cycle-surface-shelve"] button`;
+const CHEVRON = `${SURFACE} [data-slot="cycle-ledger-all"]`;
+const CLOSE_SLOT = `${SURFACE} [data-slot="cycle-surface-drop-all"]`;
+const SHELVE = `${SURFACE} [data-slot="cycle-surface-shelve"] button`;
 const CLOSE = `${CLOSE_SLOT} button:first-child`;
 const CANCEL = `${CLOSE_SLOT} button:nth-child(2)`;
-const FOLD = `${PIN} button[aria-label="Hide the map"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -129,9 +135,9 @@ interface HeaderReading {
   shelve: number;
   words: string | null;
   landed: string | null;
-  views: number;
+  lines: number;
   refused: string | null;
-  folded: boolean;
+  all: boolean;
 }
 
 const readHeader = `(() => {
@@ -143,17 +149,17 @@ const readHeader = `(() => {
     close: slot ? Array.from(slot.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) : [],
     confirming: slot?.getAttribute("data-confirming") === "true",
     shelve: document.querySelectorAll(${JSON.stringify(SHELVE)}).length,
-    words: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-drop-all-words"]`)})),
+    words: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-drop-all-words"]`)})),
     landed: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-landed"]`)})),
-    views: document.querySelectorAll(${JSON.stringify(`${PIN} [data-slot="tug-choice-group"]`)}).length,
-    refused: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-refused"]`)})),
-    folded: document.querySelector(${JSON.stringify(SURFACE)})?.getAttribute("data-folded") === "true",
+    lines: document.querySelectorAll(${JSON.stringify(`${SURFACE} [data-slot="cycle-arc-line"]`)}).length,
+    refused: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-refused"]`)})),
+    all: document.querySelector(${JSON.stringify(SURFACE)})?.getAttribute("data-all") === "true",
   };
 })()`;
 
-describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle's header drops what has not started", () => {
+describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on an opened cycle drops what has not started", () => {
   test(
-    "no Drop All over a running arc; then one press names the drop, three ways put it back, and two presses on a folded cycle take it off the card",
+    "no Drop All over a running arc; then one press names the drop, three ways put it back, a two-line cycle shows no Drop All, and two presses on the opened cycle take it off the card",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -181,7 +187,10 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle's header drops what ha
 
         // ── An arc is running: no Drop All, no Shelve ─────────────────────
         await rail.waitForCondition<boolean>(`(${readHeader}).pins === 1`, { timeoutMs: 30_000 });
-        await rail.click(VIEW_ALL);
+        const atGlance = await header();
+        note("at0919 at a glance", JSON.stringify(atGlance));
+        expect(atGlance.states, "a glance shows the running arc alone").toEqual(["running"]);
+        await rail.click(CHEVRON);
         await until(`r.states.length === 2`);
         const running = await header();
         note("at0919 running", JSON.stringify(running));
@@ -196,10 +205,10 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle's header drops what ha
         const landed = await header();
         note("at0919 landed", JSON.stringify(landed));
         expect(landed.states, "one entry landed, one never started").toEqual(["joined", "ready"]);
-        expect(landed.close, "the header has Drop All").toEqual(["Drop All"]);
+        expect(landed.close, "the opened cycle has Drop All").toEqual(["Drop All"]);
         expect(landed.shelve, "with Shelve beside it").toBe(1);
         expect(landed.confirming, "and no confirm is up").toBe(false);
-        expect(landed.views, "beside the view's choice").toBe(1);
+        expect(landed.landed, "the cycle's line counts what landed").toBe("1/2");
 
         // ── First press: the confirm, and nothing dropped ─────────────────
         await rail.click(CLOSE);
@@ -209,11 +218,10 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle's header drops what ha
         expect(asked.words, "the confirm names what will be dropped").toBe("Drop entry 2");
         expect(asked.close, "beside Drop All and Cancel").toEqual(["Drop All", "Cancel"]);
         expect(asked.shelve, "and Shelve steps aside").toBe(0);
-        expect(asked.landed, "in place of how much has landed").toBeNull();
-        expect(asked.views, "and of the view's choice").toBe(0);
+        expect(asked.landed, "the count stays on the cycle's line").toBe("1/2");
         expect(asked.states, "nothing is dropped by the first press").toEqual(["joined", "ready"]);
 
-        // ── Cancel, Escape, and a press elsewhere on the header ───────────
+        // ── Cancel, Escape, and a press elsewhere on the cycle ────────────
         const restored = async (how: string): Promise<void> => {
           await until(`!r.confirming && r.close.length === 1`);
           const back = await header();
@@ -221,7 +229,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle's header drops what ha
           expect(back.confirming, `${how} takes the confirm down`).toBe(false);
           expect(back.close, `${how} leaves Drop All`).toEqual(["Drop All"]);
           expect(back.words, `${how} takes the line away`).toBeNull();
-          expect(back.views, `${how} brings the view's choice back`).toBe(1);
+          expect(back.shelve, `${how} brings Shelve back`).toBe(1);
           expect(back.states, `${how} drops nothing`).toEqual(["joined", "ready"]);
         };
         await rail.click(CANCEL);
@@ -239,17 +247,21 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle's header drops what ha
         await rail.click(NAME);
         await restored("a press on the cycle's name");
 
-        // ── A folded cycle keeps Drop All, and two presses close it ───────
-        await rail.click(FOLD);
-        await until(`r.folded`);
+        // ── A two-line cycle shows neither; opened, two presses close it ──
+        await rail.click(CHEVRON);
+        await until(`!r.all`);
         const folded = await header();
-        note("at0919 folded", JSON.stringify(folded));
-        expect(folded.folded, "the cycle is folded").toBe(true);
-        expect(folded.close, "a folded cycle has Drop All").toEqual(["Drop All"]);
+        note("at0919 two lines", JSON.stringify(folded));
+        expect(folded.all, "the cycle is back to its lines in hand").toBe(false);
+        expect(folded.states, "which is the ready arc alone").toEqual(["ready"]);
+        expect(folded.close, "a two-line cycle has no Drop All").toEqual([]);
+        expect(folded.shelve, "and no Shelve").toBe(0);
 
+        await rail.click(CHEVRON);
+        await until(`r.all && r.close.length === 1`);
         await rail.click(CLOSE);
         await until(`r.confirming`);
-        expect((await header()).words, "the folded confirm names the same drop").toBe("Drop entry 2");
+        expect((await header()).words, "the confirm names the same drop").toBe("Drop entry 2");
         await rail.click(CLOSE);
         await until(`r.pins === 0`);
         const closed = await header();

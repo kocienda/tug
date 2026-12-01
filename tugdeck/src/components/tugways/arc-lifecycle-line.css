@@ -36,6 +36,11 @@
   --tugx-step-fraction-font-size: var(--tug-font-size-xs);
 }
 
+/* A host whose own line ends in this one starts the run where it puts it. */
+.tug-arc-lifecycle-line[data-align="start"] {
+  justify-content: flex-start;
+}
+
 /* The graphic keeps its width whatever the reading does: the run gives way
    at the note, never at the strip that is the line's subject. */
 .tug-arc-lifecycle-line > .tug-arc-track {

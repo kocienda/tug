@@ -9,10 +9,12 @@
  * here or not at all: a copy whose stylesheet is missing draws as bare text,
  * and only in the overlay, while the hidden original in the body looks right.
  *
- * The list is the CSS closure of `session-card-telemetry-renderers.tsx`, the
- * one module whose surface the overlay draws, in import-graph order so the
- * cascade matches the body page's. It is not hand-picked: the four files it
- * replaced were, and the ARC head's block drew unstyled for it.
+ * The list is the CSS closure of the modules whose surfaces the overlay
+ * draws, `session-card-telemetry-renderers.tsx` (the Z2 placard) and then
+ * `cycle-surface/cycle-sketch.tsx` (a sketch's reading beside a sidebar
+ * card), each in import-graph order so the cascade matches the body page's.
+ * It is not hand-picked: the four files it replaced were, and the ARC head's
+ * block drew unstyled for it.
  * `__tests__/overlay-surface-styles.test.ts` walks the closure and fails on
  * any stylesheet it reaches that is not imported here.
  *
@@ -113,3 +115,8 @@ import "../components/tugways/tug-list-view.css";
 import "../components/tugways/arc-lifecycle-block.css";
 import "../components/tugways/arc-lifecycle-line.css";
 import "../components/tugways/tug-arc-atom.css";
+import "../components/tugways/cycle-surface/cycle-surface.css";
+import "../components/tugways/cycle-surface/cycle-sketch.css";
+import "../components/tugways/tug-empty-line.css";
+import "../components/tugways/cycle-seal.css";
+import "../components/tugways/cycle-waits.css";

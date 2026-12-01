@@ -202,17 +202,34 @@
    in full, so the surface keeps its one vertical scroller; neither the
    viewport guard nor the row cap applies, and no gutter is held for a
    scrollbar that never comes. */
-.tug-popup-list[data-layout="inline"] {
+.tug-popup-list[data-layout="inline"],
+.tug-popup-list[data-layout="flush"] {
   max-height: none;
 }
 
-.tug-popup-list[data-layout="inline"] > .tug-popup-list-scroller {
+.tug-popup-list[data-layout="inline"] > .tug-popup-list-scroller,
+.tug-popup-list[data-layout="flush"] > .tug-popup-list-scroller {
   max-height: none;
   /* `visible` beside a `hidden` axis computes to `auto`, which is a
      scroller; `clip` keeps the sideways cut and lets the rows stand. */
   overflow-x: clip;
   overflow-y: visible;
   padding-right: 0;
+}
+
+/* Flush: inline, with no inset of the list's own. The host has a margin
+   policy and the list takes it: the frame gives up its padding and its
+   per-kind width caps, and an item row gives up its padding at the sides, so
+   a row's leading mark starts on the edge the host laid the list on. The
+   rows keep their rhythm top to bottom. */
+.tug-popup-list[data-layout="flush"] {
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+}
+
+.tug-popup-list[data-layout="flush"] .tug-popup-list-item {
+  padding-inline: 0;
 }
 
 /* Fill: a list set into a surface that gives it a width and a height limit,

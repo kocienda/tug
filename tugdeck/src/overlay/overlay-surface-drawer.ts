@@ -1,7 +1,8 @@
 /**
- * The overlay's drawing of a body's surface: the Z2 placard a card raises
- * past its own box, drawn above every card where the in-document card would
- * have drawn it.
+ * The overlay's drawing of a body's surface: what a card raises past its own
+ * box, drawn above every card. The Z2 placard hangs off its line where the
+ * in-document card would have drawn it; a surface placed `beside` stands
+ * beside its card's pane, in a panel of its own with no placard header.
  *
  * Everything it draws comes from `overlay.surfaces`: the surface as the
  * body rendered it (`lib/surface-mirror.ts`), and where the card rests — its
@@ -32,8 +33,10 @@
  */
 
 import "./overlay-surface-styles";
+import "./overlay-side-panel.css";
 
 import type { OverlaySurfaceEntry } from "../bus/declarations/overlay";
+import { animate } from "../components/tugways/tug-animator";
 import * as canvasOverlayRegistry from "../lib/canvas-overlay-registry";
 import { isCancelChordEvent } from "../lib/keymap-source";
 import { layoutPxOf } from "../lib/page-zoom-store";
@@ -81,6 +84,53 @@ export function patchChildren(target: Node, source: Node): void {
 /** Inset kept between a drawn panel and its pane's left edge, and its right (past the scrollbar gutter). */
 const LEFT_INSET = 8;
 const RIGHT_INSET = 20;
+
+/** Gap between a panel that stands beside a pane and the pane's edge. */
+const BESIDE_GAP = 6;
+/** Inset kept between a panel that stands beside a pane and the visible canvas's edges. */
+const BESIDE_INSET = 8;
+
+/** What {@link placeBeside} reads, all in one space: layout px from the overlay root's corner. */
+export interface BesideInput {
+  /** The pane the panel stands beside: its left and right edges. */
+  pane: { left: number; right: number };
+  /** The visible canvas the panel may not pass. */
+  bound: { left: number; top: number; right: number; bottom: number };
+  /** The panel's own box, measured under the limits this placement gave it. */
+  panel: { width: number; height: number };
+  /** The line the panel's top starts on. */
+  lineY: number;
+}
+
+/** The room a panel beside a pane may take: the visible canvas, less its insets. */
+export function besideRoom(bound: BesideInput["bound"]): { inline: number; block: number } {
+  return {
+    inline: Math.max(0, bound.right - bound.left - 2 * BESIDE_INSET),
+    block: Math.max(0, bound.bottom - bound.top - 2 * BESIDE_INSET),
+  };
+}
+
+/**
+ * Where a panel that stands beside its pane goes: on the side of the pane
+ * with more of the visible canvas, a gap off the pane's edge, its top on the
+ * line. A panel the canvas cannot hold there is moved back inside it: along
+ * the line until its far edge is inside, and up until its foot is, never
+ * past the canvas's leading edge or its top.
+ */
+export function placeBeside(input: BesideInput): { left: number; top: number; side: "left" | "right" } {
+  const { pane, bound, panel, lineY } = input;
+  const side = bound.right - pane.right >= pane.left - bound.left ? "right" : "left";
+  const wanted = side === "right" ? pane.right + BESIDE_GAP : pane.left - BESIDE_GAP - panel.width;
+  const minLeft = bound.left + BESIDE_INSET;
+  const maxLeft = bound.right - BESIDE_INSET - panel.width;
+  const minTop = bound.top + BESIDE_INSET;
+  const maxTop = bound.bottom - BESIDE_INSET - panel.height;
+  return {
+    left: Math.max(minLeft, Math.min(maxLeft, wanted)),
+    top: Math.max(minTop, Math.min(maxTop, lineY)),
+    side,
+  };
+}
 
 /**
  * A scroller that keeps its newest row in view (`TugPopupListScroller`'s
@@ -160,6 +210,13 @@ export class OverlaySurfaceDrawer {
     const root = canvasOverlayRegistry.getRoot();
     if (root === null) return;
     let drawn = this.drawn.get(cardId);
+    // A card whose surface changed kind is drawn afresh: the two kinds are
+    // different panels.
+    const beside = entry.surface.placement === "beside";
+    if (drawn !== undefined && (drawn.entry.surface.placement === "beside") !== beside) {
+      this.remove(cardId);
+      drawn = undefined;
+    }
     const first = drawn === undefined;
     if (drawn === undefined) {
       drawn = this.create(cardId, root, entry);
@@ -167,8 +224,10 @@ export class OverlaySurfaceDrawer {
     }
     const { surface } = entry;
     drawn.entry = entry;
-    drawn.panel.className = `tug-placard ${surface.className}`;
-    drawn.panel.dataset.growth = surface.growth;
+    // A surface that stands beside its pane is a panel of its own: no
+    // placard class and no growth off a line.
+    drawn.panel.className = `${beside ? "tug-overlay-side-panel" : "tug-placard"} ${surface.className}`;
+    if (!beside) drawn.panel.dataset.growth = surface.growth;
     drawn.panel.setAttribute("aria-label", surface.title);
     drawn.title.textContent = surface.title;
     const template = document.createElement("template");
@@ -180,6 +239,9 @@ export class OverlaySurfaceDrawer {
         const node = nodeAt(drawn.content, path);
         if (node instanceof Element) node.scrollTop = top;
       }
+      // A panel beside its pane fades in where it stands, through the
+      // animator, as every entrance does.
+      if (beside) animate(drawn.panel, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease", key: "enter" });
     }
     // A stuck scroller follows its bottom in the box the panel is clamped
     // to — on first draw, and as rows append.
@@ -207,8 +269,11 @@ export class OverlaySurfaceDrawer {
   }
 
   private create(cardId: string, root: HTMLElement, entry: OverlaySurfaceEntry): Drawn {
+    // A panel beside its pane has no placard header: its content is the whole of it.
+    const beside = entry.surface.placement === "beside";
+    const slot = beside ? "tug-overlay-side-panel" : "tug-placard";
     const panel = document.createElement("div");
-    panel.dataset.slot = "tug-placard";
+    panel.dataset.slot = slot;
     panel.dataset.overlaySurface = cardId;
     panel.dataset.tugFocus = "refuse";
     // The host gives this page the pointer over the panel, and only there.
@@ -223,9 +288,10 @@ export class OverlaySurfaceDrawer {
     title.className = "tug-placard-title";
     header.appendChild(title);
     const content = document.createElement("div");
-    content.className = "tug-placard-body";
-    content.dataset.slot = "tug-placard-body";
-    panel.append(header, content);
+    content.className = `${slot}-body`;
+    content.dataset.slot = `${slot}-body`;
+    if (beside) panel.append(content);
+    else panel.append(header, content);
     // A press is the body's: it clicks the same node in the tree it renders.
     panel.addEventListener("click", (event) => {
       const path = event.target instanceof Node ? pathOf(content, event.target) : null;
@@ -274,6 +340,10 @@ export class OverlaySurfaceDrawer {
     const { panel, entry } = drawn;
     const { surface, body, pane, bound } = entry;
     const rootRect = root.getBoundingClientRect();
+    if (surface.placement === "beside") {
+      this.placeBesidePane(drawn, root, rootRect);
+      return;
+    }
     const x = layoutPxOf(body.x + surface.anchorX - rootRect.left);
     const y = layoutPxOf(body.y + surface.lineY - rootRect.top);
     const line = surface.growth === "up" ? root.clientHeight - y : y;
@@ -293,6 +363,44 @@ export class OverlaySurfaceDrawer {
     // A re-clamp (a resize, a card that rests somewhere new) changes the box
     // a stuck scroller's bottom is read against.
     pinStuckScrollers(drawn.content, drawn.released, drawn.resized);
+  }
+
+  /**
+   * Stand `drawn`'s panel beside its card's pane ({@link placeBeside}). The
+   * room the visible canvas leaves is written on the panel first
+   * (`--tugx-overlay-side-max-inline`, `--tugx-overlay-side-max-block`), so
+   * the box measured for the placement is the one those limits give, and a
+   * surface's own class may ask for less of it.
+   */
+  private placeBesidePane(drawn: Drawn, root: HTMLElement, rootRect: DOMRect): void {
+    const { panel, entry } = drawn;
+    const { surface, body, pane, bound } = entry;
+    const rootLeft = layoutPxOf(rootRect.left);
+    const rootTop = layoutPxOf(rootRect.top);
+    const within = pane ?? body;
+    const canvas =
+      bound === null
+        ? { left: 0, top: 0, right: root.clientWidth, bottom: root.clientHeight }
+        : {
+            left: Math.max(0, layoutPxOf(bound.x) - rootLeft),
+            top: Math.max(0, layoutPxOf(bound.y) - rootTop),
+            right: Math.min(root.clientWidth, layoutPxOf(bound.x + bound.width) - rootLeft),
+            bottom: Math.min(root.clientHeight, layoutPxOf(bound.y + bound.height) - rootTop),
+          };
+    const room = besideRoom(canvas);
+    panel.style.setProperty("--tugx-overlay-side-max-inline", `${room.inline}px`);
+    panel.style.setProperty("--tugx-overlay-side-max-block", `${room.block}px`);
+    const { left, top, side } = placeBeside({
+      pane: { left: layoutPxOf(within.x) - rootLeft, right: layoutPxOf(within.x + within.width) - rootLeft },
+      bound: canvas,
+      panel: { width: panel.offsetWidth, height: panel.offsetHeight },
+      lineY: layoutPxOf(body.y + surface.lineY) - rootTop,
+    });
+    panel.dataset.side = side;
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {

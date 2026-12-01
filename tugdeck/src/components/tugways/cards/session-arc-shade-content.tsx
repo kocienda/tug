@@ -6,10 +6,12 @@
  * holds this session's arc, the cycle this session wrote when it has no arc,
  * or, for a bound arc no cycle holds yet, the cycle of one that arc is about
  * to be, composed from the arc's own facts. This session's arc is an entry
- * there, and opening it shows the arc's own reading and its verbs, as the
- * cell's popup shows them: the binding line, the track and its phase word,
- * the ledger, and Stop, Changes, Unbind, Replay, Discard, Join and Resume on
- * one row.
+ * there, and its line draws its title and its track. Opening it shows the
+ * arc's own live ledger (its re-audit and its steps, or its session's tasks
+ * when it drives no plan) and, in its foot, its verbs as the cell's popup has
+ * them: Stop, Changes, Unbind, Replay, Discard, Join and Resume on one row.
+ * The popup's head, the arc's identity over its track, is not drawn here: the
+ * line above already draws both.
  *
  * With no cycle and no arc the body is the short form's hint, which says so
  * in the one word the ARC cell says. It offers no control that starts an arc
@@ -46,7 +48,12 @@ import type { CodeSessionStore } from "@/lib/code-session-store";
 import { useSessionFields } from "@/lib/code-session-store/hooks/use-session-fields";
 import { useTaskListState } from "@/lib/code-session-store/hooks/use-task-list-state";
 
-import { ArcPopoverContent, useArcPopoverVerbs } from "./session-card-telemetry-popovers";
+import {
+  ArcPopoverContent,
+  ArcPopoverVerbs,
+  arcPopoverHasLedger,
+  useArcPopoverVerbs,
+} from "./session-card-telemetry-popovers";
 import { SessionCycleShade, SessionShelvedCycle } from "./session-cycle-shade";
 import { cycleShadeForm } from "./session-cycle-shade-model";
 import { useShadeCycle } from "./use-session-cycle";
@@ -113,21 +120,25 @@ export function SessionArcShadeContent({
   const cycle = useShadeCycle(snap.tugSessionId, fact);
   const form = cycleShadeForm(cycle);
   const lower = useCallback(() => controller.lower("cycle"), [controller]);
-  // This session's own arc, as its entry in the cycle body holds it: the
-  // arc's steps and verbs, so nothing about stopping or landing an arc is
-  // lost by drawing it as an entry.
+  // This session's own arc, as its line in the cycle body holds it: the
+  // arc's live ledger where its steps would stand, and its verbs in its
+  // foot, so nothing about stopping, joining or landing an arc is lost by
+  // drawing it as a line. An arc with no ledger yet has no body, and its
+  // line says where it stands as any other does.
   const hereBody =
-    fact !== null && arcVerbs.verbs !== null ? (
+    fact !== null && arcVerbs.verbs !== null && arcPopoverHasLedger(fact, taskListState.tasks) ? (
       <ArcPopoverContent
         fact={fact}
         tasks={taskListState.tasks}
         idle={idle}
         verbs={arcVerbs.verbs}
         onVerb={arcVerbs.onVerb}
-        verbLabels="lead-only"
-        verbSize="sm"
-        layout="inline"
+        parts="ledger"
       />
+    ) : undefined;
+  const hereVerbs =
+    fact !== null && arcVerbs.verbs !== null ? (
+      <ArcPopoverVerbs fact={fact} verbs={arcVerbs.verbs} onVerb={arcVerbs.onVerb} labels="lead-only" size="xs" />
     ) : undefined;
   return (
     <div ref={rootRef} data-slot="session-arc-shade-content" data-form={form}>
@@ -142,6 +153,7 @@ export function SessionArcShadeContent({
           boundOwnerId={fact?.ownerId ?? null}
           onLower={lower}
           hereBody={hereBody}
+          hereVerbs={hereVerbs}
         />
       ) : form === "shelved" && cycle !== null ? (
         // The session's cycle is shelved: its header alone, with Unshelve.

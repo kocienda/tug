@@ -633,8 +633,7 @@ describe.skipIf(!SHOULD_RUN)(
             blocks: number;
             tracks: number;
             arcAtoms: number;
-            workers: number;
-            rules: number;
+            trackWidth: number;
           }>(
             `(() => {
              const body = document.querySelector(${JSON.stringify(ARC_PLACARD)});
@@ -648,24 +647,22 @@ describe.skipIf(!SHOULD_RUN)(
                })),
                blocks: body?.querySelectorAll('[data-slot="tug-arc-lifecycle-block"]').length ?? 0,
                tracks: body?.querySelectorAll('[data-slot="tug-arc-track"]').length ?? 0,
-               arcAtoms: body?.querySelectorAll('.session-arc-popover-head [data-slot="tug-arc-lifecycle-eyebrow"] > .tug-arc-atom').length ?? 0,
-               workers: body?.querySelectorAll('.session-arc-popover-head [data-slot="tug-arc-lifecycle-worker"]').length ?? 0,
-               rules: body?.querySelectorAll('.session-arc-popover-head .tug-arc-lifecycle-rule').length ?? 0,
+               arcAtoms: body?.querySelectorAll('[data-slot="cycle-arc-foot"] .tug-arc-atom').length ?? 0,
+               trackWidth: body?.querySelector('[data-slot="cycle-arc-line"] [data-slot="tug-arc-track"]')?.getBoundingClientRect().width ?? 0,
              };
            })()`,
           );
           note("at0473 arc placard", JSON.stringify(placard));
-          // The cockpit detail heads with the Arcs card's row block — the arc
-          // atom, the hairline, the bound worker's atom, over the track and
-          // its reading — the same component the sidebar row renders, so the
-          // placard and the row cannot disagree. The masthead's title line
-          // (dot, `session^arc`, compact mark) was the head for a while; the
-          // user put the block back.
-          expect(placard.blocks).toBe(1);
-          expect(placard.tracks).toBe(1);
-          expect(placard.arcAtoms).toBe(1);
-          expect(placard.workers).toBe(1);
-          expect(placard.rules).toBe(1);
+          // On the shade the arc is one line: its title, its complete track
+          // and its reading. What the line opens draws neither again, so the
+          // row block that headed the arc here (arc atom, hairline and worker
+          // over the track) is not drawn on the shade: the arc's track and
+          // title are drawn once. The arc is named by its atom in the foot.
+          // The block still heads the ARC cell's popup.
+          expect(placard.blocks, "no head block under the line").toBe(0);
+          expect(placard.tracks, "one track, the line's").toBe(1);
+          expect(placard.trackWidth, "drawn with a box, not as bare text").toBeGreaterThan(0);
+          expect(placard.arcAtoms, "the arc's atom stands in the foot").toBe(1);
           expect(placard.text).toContain(ARC_NAME);
           expect(placard.text).toContain("1/3");
           // **The list is the plan's ledger**, not the [D100] task list it used
@@ -688,37 +685,6 @@ describe.skipIf(!SHOULD_RUN)(
           ]);
           expect(placard.text).not.toContain("None");
           note("at0473 Z2 arc placard", (await app.screenshot()).path);
-
-          // ── And the copy the reader sees is styled ────────────────────────
-          // The reading stands in the arc shade, which is the card body's own
-          // surface: what is read above is what is on screen, with no copy
-          // drawn elsewhere. The block's head once drew as bare text on the
-          // surface the reader saw while every count above passed. Each
-          // reading here is one the block's CSS alone produces: the eyebrow
-          // stacked over the line, a hairline with width, a track with a box.
-          const drawn = await app.body("A").evalJS<{
-            direction: string;
-            ruleWidth: number;
-            ruleHeight: number;
-            trackWidth: number;
-          }>(
-            `(() => {
-             const head = document.querySelector(${JSON.stringify(`${ARC_PLACARD} [data-slot="tug-arc-lifecycle-block"]`)});
-             const rule = head.querySelector(".tug-arc-lifecycle-rule").getBoundingClientRect();
-             const track = head.querySelector('[data-slot="tug-arc-track"]').getBoundingClientRect();
-             return {
-               direction: getComputedStyle(head).flexDirection,
-               ruleWidth: rule.width,
-               ruleHeight: rule.height,
-               trackWidth: track.width,
-             };
-           })()`,
-          );
-          note("at0473 arc reading as drawn", JSON.stringify(drawn));
-          expect(drawn.direction).toBe("column");
-          expect(drawn.ruleWidth).toBeGreaterThanOrEqual(12);
-          expect(drawn.ruleHeight).toBe(1);
-          expect(drawn.trackWidth).toBeGreaterThan(0);
 
           // ── The fit again, on a plan four times as long ([P10]) ───────────
           // A constant-width claim tested at one length is not tested. Two more
@@ -831,7 +797,7 @@ describe.skipIf(!SHOULD_RUN)(
             await openArcEntry(app);
           }
           await app.body("A").waitForCondition<boolean>(
-            `document.querySelector(${JSON.stringify(`${ARC_PLACARD} .session-arc-popover-head [data-slot="tug-arc-track"][data-phase="audit"]`)}) !== null`,
+            `document.querySelector(${JSON.stringify(`${ARC_PLACARD} [data-slot="cycle-arc-line"] [data-slot="tug-arc-track"][data-phase="audit"]`)}) !== null`,
             { timeoutMs: 10000 },
           );
         } finally {

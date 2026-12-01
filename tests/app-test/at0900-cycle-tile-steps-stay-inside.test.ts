@@ -1,15 +1,18 @@
 /**
  * at0900-cycle-tile-steps-stay-inside.test.ts — a running tile's steps stay
- * inside the tile on the Cycles & Arcs card, whose map is drawn compact.
+ * inside the tile on the Session card's cycle shade, whose map is drawn at
+ * full size. The Cycles & Arcs card, where this was read at the compact
+ * size, no longer draws a map; the guarantee is the map's, and is asserted
+ * where the map stands now.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open: entry 1's arc has thirteen steps,
  * entry 2's has seven. A running tile draws its arc's own track (`TugArcTrack`),
  * the strip every surface whose subject is the arc draws, shrunk to the room
- * the tile's number leaves (`fit`); the tile keeps its compact 44 px, so the
- * map still fits the sidebar. What is asserted is:
+ * the tile's number leaves (`fit`); the tile keeps its full-size 64 px, so
+ * the map never grows for a long plan. What is asserted is:
  *
- *   - each tile is drawn at the compact measure, never widened for its track;
+ *   - each tile is drawn at the full-size measure, never widened for its track;
  *   - each tile draws one track, with a tick a step: thirteen and seven;
  *   - no cell of either track passes the tile's inner right edge;
  *   - the mark the work is in breathes: the track's own animation runs on it.
@@ -21,6 +24,7 @@
  * @covers tugdeck/src/components/tugways/cycle-map.css
  * @covers tugdeck/src/components/tugways/cycle-map-layout.ts
  * @covers tugdeck/src/components/tugways/tug-arc-track.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -28,7 +32,6 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
-import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
 import {
   mkTempTugbank,
@@ -36,6 +39,7 @@ import {
   seedTugbankForLaunch,
 } from "./_harness/tugbank-helpers";
 import {
+  bindArc,
   createArc,
   makeArcScratchRepo,
   recordStampedPlan,
@@ -54,8 +58,8 @@ const CYCLE_NAME = "at0900-cycle";
 const LONG = "at0900-long";
 const SHORT = "at0900-short";
 
-const CARD = ".arcs-section";
-const MAP = `${CARD} [data-slot="cycle-surface"] .tug-cycle-map`;
+const BODY = '[data-card-id="A"] [data-slot="session-cycle-shade"]';
+const MAP = `${BODY} [data-slot="cycle-surface"] .tug-cycle-map`;
 const TILES = `${MAP} .tug-cycle-map-tile`;
 /** A tile by its entry's number: the map names a tile "<n>, <where it stands>". */
 const tile = (n: number): string => `${TILES}[aria-label^="${n}, "]`;
@@ -148,7 +152,7 @@ const readTile = (n: number): string => `(() => {
 
 describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () => {
   test(
-    "thirteen and seven steps draw the arc's track shrunk into the compact tile, its step in hand breathing",
+    "thirteen and seven steps draw the arc's track shrunk into the tile, its step in hand breathing",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -166,15 +170,14 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () =
         await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
         await app.awaitEngineReady("A", { timeoutMs: 15000 });
 
-        await app.dispatchControlAction("toggle-arcs");
-        const card = kindBody(app, "dashes");
-        // The card's cycles rise in the Active view; the map is All's.
-        const viewAll = `${CARD} [data-slot="cycle-surface"] [data-slot="tug-choice-group"] [data-choice-value="all"]`;
+        // The session works entry 1's arc, so its shade shows this cycle.
+        bindArc(projectDir(), LONG, SID, { binaryRoot: CHECKOUT, env: scratch?.cli.env });
+        const card = app.body("A");
         await card.waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(viewAll)}) !== null`,
+          `(document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface-name"]`)})?.textContent ?? "").includes(${JSON.stringify(CYCLE_NAME)})`,
           { timeoutMs: 30000 },
         );
-        await card.click(viewAll);
+        await app.dispatchControlAction("toggle-arc-shade");
 
         // Both tiles running and drawing their tracks' ticks.
         await card
@@ -201,7 +204,7 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () =
           [long!, 13],
           [short!, 7],
         ] as const) {
-          expect(reading.width, `${steps} steps: the tile keeps its compact width`).toBeLessThanOrEqual(44.5);
+          expect(reading.width, `${steps} steps: the tile keeps its full-size width`).toBeLessThanOrEqual(64.5);
           expect(reading.tracks, `${steps} steps: the tile draws the arc's track`).toBe(1);
           expect(reading.ticks, `${steps} steps: a tick a step`).toBe(steps);
           expect(reading.markRight, `${steps} steps: no cell passes the tile's edge`).toBeLessThanOrEqual(

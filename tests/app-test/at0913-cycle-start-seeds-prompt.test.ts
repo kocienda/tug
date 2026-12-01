@@ -1,6 +1,6 @@
 /**
- * at0913-cycle-start-seeds-prompt.test.ts — Start on a cycle's Next line
- * leaves the ready entry's arc command in the Session card's prompt, and does
+ * at0913-cycle-start-seeds-prompt.test.ts — Start on a cycle's opened ready
+ * arc leaves the entry's arc command in the Session card's prompt, and does
  * not send it.
  *
  * The cycle is a cycle of one, made through `tugtool cycle` in a scratch
@@ -8,7 +8,11 @@
  * it, queued under no name. Nothing is running and the session is bound to no
  * arc, so the shade shows the cycle the session wrote. What is read:
  *
- *   1. The footer's Next line names the ready entry and holds a Start button.
+ *   1. The line under the map names the ready entry and, closed, holds no
+ *      Start; opened, its foot holds one Start button. Start stood on the
+ *      footer's Next line, which is removed from the shade: the guarantee,
+ *      that Start fills the prompt and never sends, is asserted where Start
+ *      stands now.
  *   2. A press on Start leaves the arc command in the card's composer: the
  *      command chip for `arc`, then the name `/arc` derives from the brief's
  *      path, then the brief.
@@ -17,6 +21,8 @@
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/seed-command-in-card.ts
  * @covers tugdeck/src/lib/arc-statement.ts
  */
@@ -56,8 +62,9 @@ const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
-const NEXT = `${BODY} [data-slot="cycle-surface-footer"] [data-line="next"]`;
-const START = `${NEXT} button`;
+const LINE = `${LIST} [data-slot="cycle-arc-line"]`;
+const FOOT = `${LIST} [data-slot="cycle-arc-foot"]`;
+const START = `${FOOT} [data-slot="cycle-arc-verbs"] button`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 
@@ -147,17 +154,35 @@ describe.skipIf(!SHOULD_RUN)("AT0913: Start leaves the arc command in the prompt
           { timeoutMs: 10_000 },
         );
 
-        // ── The Next line names the ready entry and offers Start ──────────
-        const next = await app.body("A").evalJS<{ text: string; buttons: string[] }>(
+        // ── The line names the ready entry; opened, its foot offers Start ─
+        const text = `(el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim()`;
+        const closed = await app.body("A").evalJS<{ text: string; starts: number }>(
           `(() => {
-             const line = document.querySelector(${JSON.stringify(NEXT)});
-             const text = (el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim();
-             return { text: text(line), buttons: Array.from(line?.querySelectorAll("button") ?? []).map(text) };
+             const text = ${text};
+             const body = document.querySelector(${JSON.stringify(BODY)});
+             return {
+               text: text(document.querySelector(${JSON.stringify(LINE)})),
+               starts: Array.from(body.querySelectorAll("button")).filter((b) => text(b) === "Start").length,
+             };
            })()`,
         );
-        note("at0913 next line", JSON.stringify(next));
-        expect(next.text, "Next names the ready entry by its brief's title").toContain("The only door");
-        expect(next.buttons, "and holds one Start button").toEqual(["Start"]);
+        note("at0913 the line, closed", JSON.stringify(closed));
+        expect(closed.text, "the line names the ready entry by its brief's title").toContain("The only door");
+        expect(closed.text, "and says it is ready").toContain("Ready");
+        expect(closed.starts, "a closed line holds no Start").toBe(0);
+        await app.body("A").click(LINE);
+        await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(START)}) !== null`, {
+          timeoutMs: 8_000,
+        });
+        const next = await app.body("A").evalJS<{ buttons: string[] }>(
+          `(() => {
+             const text = ${text};
+             const foot = document.querySelector(${JSON.stringify(FOOT)});
+             return { buttons: Array.from(foot.querySelectorAll('[data-slot="cycle-arc-verbs"] button')).map(text).filter((t) => t === "Start") };
+           })()`,
+        );
+        note("at0913 the opened arc's foot", JSON.stringify(next));
+        expect(next.buttons, "the opened ready arc holds one Start button").toEqual(["Start"]);
 
         const before = await app.body("A").evalJS<PromptReading>(readPrompt());
         note("at0913 prompt before", JSON.stringify(before));

@@ -5,27 +5,23 @@
  *
  * Covered: which cycle a card shows, the stand-in cycle of one, the body's two forms, here and
  * elsewhere through the session's line, a running entry bound to nobody, the
- * tiles and their steps from the arc row, the asset list under a selection,
+ * tiles and their steps from the arc row, the order of the cycle's keys,
  * the footer at start, midway and rest, and the cell's reading.
  */
 
 import { describe, expect, test } from "bun:test";
 
 import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
-import { entryKey, pickOnMap, NO_PICKS, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
 import { cycleArcLookup, readCycle, type CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import type { CycleEntryWire, CycleWire, WorkspacesChangesetSnapshot } from "@/lib/changeset-types";
 
 import {
   chooseCycle,
   cycleCellReading,
-  cycleListView,
-  cycleRevealTop,
   clampCycleShadeFrac,
   cycleShadeHeightKey,
   cycleShadeForm,
-  pressCycleAsset,
-  pressCycleRow,
   sameSession,
   standInCycle,
 } from "../session-cycle-shade-model";
@@ -194,66 +190,11 @@ describe("the asset list", () => {
     expect(readOf(GOLDEN).keys).toEqual([sketchKey("A"), entryKey(1), entryKey(2), entryKey(3), entryKey(4)]);
   });
 
-  test("no selection shows the whole list and brings nothing to the top", () => {
-    expect(cycleListView(keys, NO_PICKS)).toEqual({ shown: keys, narrowed: false, top: null });
-  });
-
-  test("one selected shows the whole list and brings that asset to the top", () => {
-    const one = pickOnMap(NO_PICKS, entryKey(2), false);
-    expect(cycleListView(keys, one)).toEqual({ shown: keys, narrowed: false, top: entryKey(2) });
-  });
-
-  test("a shift-press narrows the list to the selected, in list order", () => {
-    const two = pickOnMap(pickOnMap(NO_PICKS, entryKey(3), false), sketchKey("A"), true);
-    expect(cycleListView(keys, two)).toEqual({ shown: [sketchKey("A"), entryKey(3)], narrowed: true, top: null });
-    // Shift-pressing one of them again leaves one, and the list is whole.
-    const back = pickOnMap(two, sketchKey("A"), true);
-    expect(cycleListView(keys, back)).toEqual({ shown: keys, narrowed: false, top: entryKey(3) });
-  });
-
-  test("every asset starts closed; a press opens one alone and a second press closes it", () => {
-    expect(NO_PICKS.size, "nothing is open before a press").toBe(0);
-    const one = pressCycleAsset(NO_PICKS, entryKey(2), false);
-    expect([...one]).toEqual([entryKey(2)]);
-    // A press on another asset opens that one alone.
-    expect([...pressCycleAsset(one, sketchKey("A"), false)]).toEqual([sketchKey("A")]);
-    // A second press on the open asset closes it, by its mark or its row.
-    expect(pressCycleAsset(one, entryKey(2), false).size).toBe(0);
-    expect(pressCycleRow(one, entryKey(2)).size).toBe(0);
-    expect([...pressCycleRow(NO_PICKS, entryKey(3))]).toEqual([entryKey(3)]);
-    // The map's ground closes everything.
-    expect(pressCycleAsset(one, null, false).size).toBe(0);
-  });
-
-  test("a shift-press adds or removes one, and a row in a narrowed list keeps the selection", () => {
-    const two = pressCycleAsset(pressCycleAsset(NO_PICKS, entryKey(2), false), entryKey(3), true);
-    expect([...two].sort()).toEqual([entryKey(2), entryKey(3)].sort());
-    expect(pressCycleRow(two, entryKey(2))).toBe(two);
-    expect([...pressCycleAsset(two, entryKey(3), true)]).toEqual([entryKey(2)]);
-    // A plain press on one of several opens that one alone.
-    expect([...pressCycleAsset(two, entryKey(3), false)]).toEqual([entryKey(3)]);
-  });
-
-  test("an asset is brought into view by the least scroll, never to the top for its own sake", () => {
-    // A list 200 tall, scrolled to 100: it shows 100 to 300.
-    expect(cycleRevealTop(100, 200, 150, 50), "already in view: the list stays").toBe(100);
-    expect(cycleRevealTop(100, 200, 40, 30), "above the view: its top is brought to the top").toBe(40);
-    expect(cycleRevealTop(100, 200, 280, 60), "below: brought up until its bottom shows").toBe(140);
-    expect(cycleRevealTop(100, 200, 280, 400), "taller than the view: its top shows").toBe(280);
-    // A list that does not scroll at all shows everything, so nothing moves.
-    expect(cycleRevealTop(0, 500, 300, 120)).toBe(0);
-  });
-
   test("a height set by the grip stays between the floor and the four-fifths cap, kept per card", () => {
     expect(clampCycleShadeFrac(0.5)).toBe(0.5);
     expect(clampCycleShadeFrac(0.95), "the top fifth always shows").toBe(0.8);
     expect(clampCycleShadeFrac(0.05), "room for the header, the map and the footer").toBe(0.25);
     expect(cycleShadeHeightKey("A")).not.toBe(cycleShadeHeightKey("B"));
-  });
-
-  test("a selected key the cycle no longer holds is ignored", () => {
-    const stale = new Set([entryKey(9), entryKey(1)]);
-    expect(cycleListView(keys, stale)).toEqual({ shown: keys, narrowed: false, top: entryKey(1) });
   });
 });
 

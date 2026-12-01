@@ -2,11 +2,12 @@
  * arcs-card.tsx — the **Cycles & Arcs** card: every cycle and every arc in
  * every open project, in every state, always on.
  *
- * Cycles come first. Every cycle is one `CycleSurface`, the same component
- * the Session card's cycle shade mounts, fed the same reading (`readCycle`)
- * with the session this card follows as its session; a cycle of one entry is
- * a surface like any other. The card adds the hosts' parts: the view, which
- * keeper changes have been seen, and an open arc row's verbs. An arc a
+ * Cycles come first. Every cycle is one `CycleSurface`, the same mount point
+ * the Session card's cycle shade uses, fed the same reading (`readCycle`)
+ * with the session this card follows as its session; here it draws a ledger,
+ * the cycle's own line over a line for each arc in hand, and a cycle of one
+ * entry is a ledger like any other. The card adds the hosts' parts: which
+ * keeper changes have been seen, and an opened arc's verbs. An arc a
  * cycle's entry names is drawn there and nowhere else. The arcs no cycle
  * names follow, drawn as they always were, and the rest of this comment is
  * about them.
@@ -122,7 +123,6 @@ import "./arcs-card.css";
 import React, {
   useCallback,
   useContext,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -180,12 +180,9 @@ import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { ShelvedCycle } from "./arcs-projection";
 import { sendCycleProposal } from "@/lib/cycle-proposal";
-import type { CycleView } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
-import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
-import { useCycleView, writeCycleView } from "@/lib/cycle-view-pref";
 import { seedCommandInCard } from "@/components/tugways/seed-command-in-card";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
@@ -559,8 +556,7 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
 
 /**
  * The card's cycles: one `CycleSurface` each, above the loose arcs. Mounted
- * only while there is a cycle, so a card of loose arcs alone registers no
- * form for a view nothing shows.
+ * only while there is a cycle.
  */
 function ArcsCycles({
   cardId,
@@ -578,9 +574,9 @@ function ArcsCycles({
   // the shell for the height that shows what the press opened, and the shell
   // pays it out of its neighbours' slack, the card below first. The ask is
   // never stored, and the card is told its room (`railRoomOf`) before it asks,
-  // so the map's give and the scroll start in the frame the rail starts to
-  // move. With no room — the card alone on its rail, or loose — only the map
-  // gives. One port serves every cycle on the card: the subject is the cycle
+  // so the scroll starts in the frame the rail starts to move. With no room
+  // (the card alone on its rail, or loose) the card scrolls and nothing
+  // moves. One port serves every cycle on the card: the subject is the cycle
   // last pressed, so two presses inside one beat end in one movement.
   //
   // The chrome — the member's height less its scroller's — is read at the
@@ -628,31 +624,7 @@ function ArcsCycles({
   );
   const adjust = useCycleAdjust(adjustHost);
 
-  // Which rows every cycle on this card shows. It is the card's own, kept
-  // under its id, one choice for all its cycles. Each cycle's group reports
-  // as its own sender, so the handler knows which cycle's surface to hold
-  // through the port: a change of view waits out the beat, and the new rows
-  // and the new height reach the screen in one frame. The view changes every
-  // cycle on the card, so the height asked for is the whole card's content,
-  // up to the room the rail has.
-  const view = useCycleView(cardId);
-  const viewId = useId();
   const cyclesRef = useRef<HTMLDivElement | null>(null);
-  const holdView = useCallback(
-    (cycleId: string, value: CycleView) => {
-      const surface = cyclesRef.current?.querySelector<HTMLElement>(
-        `[data-slot="cycle-surface"][data-cycle="${cycleId}"]`,
-      );
-      adjust.hold(surface ?? null, () => writeCycleView(cardId, value), undefined, true);
-    },
-    [adjust, cardId],
-  );
-  const senderOf = (cycleId: string): string => `${viewId}:${cycleId}`;
-  const { ResponderScope, responderRef } = useResponderForm({
-    selectValue: Object.fromEntries(
-      cycles.map((read) => [senderOf(read.id), (value: string) => holdView(read.id, value as CycleView)]),
-    ),
-  });
 
   // Start leaves the ready entry's arc command in the prompt of the Session
   // card this one follows, unsent. With no Session card followed there is
@@ -684,48 +656,36 @@ function ArcsCycles({
   // a file atom's press themselves: the brief's atom in an open entry opens
   // the brief.
   useAnnotationClicks(cyclesRef, {});
-  const setCycles = useCallback(
-    (el: HTMLDivElement | null) => {
-      cyclesRef.current = el;
-      (responderRef as (el: HTMLDivElement | null) => void)(el);
-    },
-    [responderRef],
-  );
 
   return (
-    <ResponderScope>
-      <div className="arcs-cycles" data-slot="arcs-cycles" ref={setCycles}>
-        {cycles.map((read) => (
-          <ArcsCycle
-            key={read.id}
-            read={read}
-            view={view}
-            viewId={senderOf(read.id)}
-            onAll={() => holdView(read.id, "all")}
-            adjust={adjust}
-            verbs={verbsOf}
-            onOpenSession={openCitedSession}
-            onProposal={(letter, answer) => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleProposal(dir, read.id, letter, answer);
-            }}
-            onDrop={(item) => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleDrop(dir, read.id, item);
-            }}
-            onDropAll={() => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleDropAll(dir, read.id);
-            }}
-            onShelve={() => {
-              const dir = dirs.get(read.id);
-              if (dir !== undefined) sendCycleShelve(dir, read.id);
-            }}
-            {...(target !== null ? { onStart: start } : {})}
-          />
-        ))}
-      </div>
-    </ResponderScope>
+    <div className="arcs-cycles" data-slot="arcs-cycles" ref={cyclesRef}>
+      {cycles.map((read) => (
+        <ArcsCycle
+          key={read.id}
+          read={read}
+          adjust={adjust}
+          verbs={verbsOf}
+          onOpenSession={openCitedSession}
+          onProposal={(letter, answer) => {
+            const dir = dirs.get(read.id);
+            if (dir !== undefined) sendCycleProposal(dir, read.id, letter, answer);
+          }}
+          onDrop={(item) => {
+            const dir = dirs.get(read.id);
+            if (dir !== undefined) sendCycleDrop(dir, read.id, item);
+          }}
+          onDropAll={() => {
+            const dir = dirs.get(read.id);
+            if (dir !== undefined) sendCycleDropAll(dir, read.id);
+          }}
+          onShelve={() => {
+            const dir = dirs.get(read.id);
+            if (dir !== undefined) sendCycleShelve(dir, read.id);
+          }}
+          {...(target !== null ? { onStart: start } : {})}
+        />
+      ))}
+    </div>
   );
 }
 
