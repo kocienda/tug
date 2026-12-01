@@ -25,9 +25,6 @@
  *     a seal per sketch and the count, and the one arc in hand; there is no
  *     map, no view choice of the cycle's own, no strip and no row for a
  *     sketch;
- *   - the card has one view choice above its cycles, All, Pending and
- *     Active, showing Active; Pending gives every entry still to land a
- *     line, and Active returns the cycle to its two lines;
  *   - a cycle is no row of the card's list of loose arcs;
  *   - the chevron shows a line for every entry in number order, and the row
  *     of Shelve and Drop All at the cycle's foot;
@@ -242,39 +239,6 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
         expect(glance.strips, "and no strip").toBe(0);
         expect(glance.foot, "a two-line cycle has no housekeeping row").toBe(0);
         expect(glance.cells, "a cycle is no row of the list of loose arcs").toBe(0);
-
-        // ── The card's one view choice, above its cycles ───────────────────
-        const VIEW = `${CARD} [data-slot="arcs-cycles-view"] [data-slot="tug-choice-group"]`;
-        const viewNow = `(() => {
-          const groups = Array.from(document.querySelectorAll(${JSON.stringify(VIEW)}));
-          const group = groups[0];
-          const surface = document.querySelector(${JSON.stringify(SURFACE)});
-          return {
-            groups: groups.length,
-            choices: group ? Array.from(group.querySelectorAll('[role="radio"]')).map((el) => (el.textContent ?? "").trim()) : [],
-            chosen: group?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute("data-choice-value") ?? null,
-            above: group && surface ? group.getBoundingClientRect().bottom <= surface.getBoundingClientRect().top + 1 : false,
-          };
-        })()`;
-        const view = await card.evalJS<{ groups: number; choices: string[]; chosen: string | null; above: boolean }>(viewNow);
-        note(`view: ${JSON.stringify(view)}`);
-        expect(view.groups, "the card has one view choice").toBe(1);
-        expect(view.choices, "of All, Pending and Active").toEqual(["All", "Pending", "Active"]);
-        expect(view.chosen, "a card that has never chosen shows Active").toBe("active");
-        expect(view.above, "and it stands above the cycles").toBe(true);
-        await card.click(`${VIEW} [data-choice-value="pending"]`);
-        await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 3`,
-          { timeoutMs: 10000 },
-        );
-        const pending = await card.evalJS<Glance>(readGlance);
-        expect(pending.entries, "Pending gives every entry still to land a line").toEqual(["e1", "e2", "e3"]);
-        expect(pending.foot, "and no housekeeping row: the cycle is not opened").toBe(0);
-        await card.click(`${VIEW} [data-choice-value="active"]`);
-        await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 1`,
-          { timeoutMs: 10000 },
-        );
 
         // ── The chevron shows a line for every arc ─────────────────────────
         await card.click(CHEVRON);

@@ -60,9 +60,8 @@ import {
   cycleCountWords,
   cycleKeeperTrouble,
   cycleLedgerKeeps,
+  cycleLedgerLines,
   cycleNoArcWords,
-  cycleViewLines,
-  type CycleView,
 } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
   CycleHostPartsContext,
@@ -85,11 +84,13 @@ import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 export interface CycleLedgerProps {
   read: CycleRead;
   /**
-   * Which arcs have a line: the card's one choice for every cycle on it.
-   * @selector [data-view="all"] | [data-view="pending"] | [data-view="active"]
-   * @default "active"
+   * Every arc has a line from the start, with the housekeeping row, and the
+   * count stands alone with no chevron, because it has nothing to open: a
+   * closed cycle's record.
+   * @selector [data-all]
+   * @default false
    */
-  view?: CycleView;
+  whole?: boolean;
   /** The keeper's changes someone has opened. It is the cycle's, so every surface shares it. */
   seen: ReadonlySet<string>;
   onSeen: (ids: readonly string[]) => void;
@@ -122,7 +123,7 @@ interface Reading {
 
 export function CycleLedger({
   read,
-  view = "active",
+  whole: wholeAlways = false,
   seen,
   onSeen,
   verbs,
@@ -166,16 +167,16 @@ export function CycleLedger({
   const pressChevron = (): void => {
     const now = pickedRef.current;
     const nextAll = !now.all;
-    pick({ all: nextAll, open: cycleLedgerKeeps(cycleViewLines(read, view, nextAll), now.open) });
+    pick({ all: nextAll, open: cycleLedgerKeeps(cycleLedgerLines(read, nextAll), now.open) });
   };
   const pressArc = (key: string): void => {
     const now = pickedRef.current;
     pick({ all: now.all, open: now.open === key ? null : key });
   };
 
-  // The All view shows what the chevron would, on every cycle at once.
-  const whole = all || view === "all";
-  const lines = cycleViewLines(read, view, all);
+  // A whole ledger shows what the chevron would, from the start.
+  const whole = all || wholeAlways;
+  const lines = cycleLedgerLines(read, whole);
   // The read moved under an open arc: an arc that lost its line is closed.
   const kept = cycleLedgerKeeps(lines, opened);
   useEffect(() => {
@@ -258,7 +259,6 @@ export function CycleLedger({
         data-slot="cycle-surface"
         data-cycle={read.id}
         data-host="rail"
-        data-view={view}
         data-all={whole || undefined}
         ref={rootRef}
         onClick={pressCycle}
@@ -291,7 +291,7 @@ export function CycleLedger({
                 />
               ))}
             </span>
-            {view === "all" ? (
+            {wholeAlways ? (
               // Every arc has a line already, so the count has nothing to open.
               <span className="tug-cycle-ledger-count tug-cycle-ledger-tally" data-slot="cycle-surface-landed">
                 {cycleCountWords(read)}

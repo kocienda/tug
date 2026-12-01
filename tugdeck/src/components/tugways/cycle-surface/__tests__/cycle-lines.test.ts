@@ -29,7 +29,6 @@ import {
   cycleShadeChosen,
   cycleShadeKeeps,
   cycleShadeLine,
-  cycleViewLines,
   pressCycleShadeGround,
   pressCycleShadeLine,
   pressCycleShadeTile,
@@ -410,23 +409,6 @@ describe("the card's ledger", () => {
     const one = readOf([entry(1, "ready")]);
     expect(numbers(cycleLedgerLines(one, false))).toEqual([1]);
     expect(numbers(cycleLedgerLines(one, true))).toEqual([1]);
-  });
-
-  test("Active is the arcs in hand, Pending everything still to land, All every entry", () => {
-    expect(numbers(cycleViewLines(cycle, "active", false))).toEqual([2]);
-    expect(numbers(cycleViewLines(cycle, "pending", false))).toEqual([2, 3, 5]);
-    expect(numbers(cycleViewLines(cycle, "all", false))).toEqual([1, 2, 3, 4, 5]);
-  });
-
-  test("a cycle opened by its chevron shows every entry whatever the view", () => {
-    expect(numbers(cycleViewLines(cycle, "active", true))).toEqual([1, 2, 3, 4, 5]);
-    expect(numbers(cycleViewLines(cycle, "pending", true))).toEqual([1, 2, 3, 4, 5]);
-  });
-
-  test("Pending shows a ready arc and every waiting one, in number order", () => {
-    const queued = readOf([entry(3, "waiting", { openWaits: [2] }), entry(1, "joined"), entry(2, "ready")]);
-    expect(numbers(cycleViewLines(queued, "pending", false))).toEqual([2, 3]);
-    expect(numbers(cycleViewLines(queued, "active", false))).toEqual([2]);
   });
 
   test("the count is how many landed of how many there are", () => {

@@ -184,15 +184,6 @@
   min-width: 0;
 }
 
-/* The card's view, above its cycles: one control for all of them, on the
-   cycles' own gutter. */
-.arcs-cycles-view {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: var(--tug-space-md) var(--tug-space-lg) 0;
-}
-
 /* ── Shelved ────────────────────────────────────────────────────────────────
    The disclosure at the card's foot: a head that folds, and under it one row
    per shelved cycle. It is the card's own, in the card's secondary voice: a

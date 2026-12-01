@@ -1,6 +1,6 @@
 /**
- * What a cycle surface keeps across a reload: the view the card chose, and
- * the keeper changes someone has opened on each cycle.
+ * What a cycle surface keeps across a reload: the keeper changes someone has
+ * opened on each cycle.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -9,7 +9,6 @@ import { entryKey } from "@/components/tugways/cycle-map-layout";
 import type { CycleRead, CycleReadAct } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { CYCLE_SEEN_DOMAIN, cycleSeenAfter, markCycleSeen, readCycleSeen } from "@/lib/cycle-seen-store";
-import { CYCLE_VIEW_DOMAIN, readCycleView, writeCycleView } from "@/lib/cycle-view-pref";
 import type { TaggedValue, TugbankClient } from "@/lib/tugbank-client";
 import { getTugbankClient, setTugbankClient } from "@/lib/tugbank-singleton";
 
@@ -46,33 +45,6 @@ beforeEach(() => {
 
 afterEach(() => {
   setTugbankClient(original);
-});
-
-describe("the view a card keeps", () => {
-  test("a card that has never chosen shows Active", () => {
-    expect(readCycleView("card-a")).toBe("active");
-  });
-
-  test("a choice is kept under the card that made it, and no other", () => {
-    writeCycleView("card-a", "all");
-    writeCycleView("card-b", "pending");
-    expect(readCycleView("card-a")).toBe("all");
-    expect(readCycleView("card-b")).toBe("pending");
-    expect(readCycleView("card-c")).toBe("active");
-    expect(bank.puts[0]).toEqual([CYCLE_VIEW_DOMAIN, "card-a", { kind: "string", value: "all" }]);
-    expect(bank.heard).toEqual([CYCLE_VIEW_DOMAIN, CYCLE_VIEW_DOMAIN]);
-  });
-
-  test("a stored value that is no view reads as Active", () => {
-    bank.client.put(CYCLE_VIEW_DOMAIN, "card-a", { kind: "string", value: "everything" });
-    expect(readCycleView("card-a")).toBe("active");
-  });
-
-  test("with no tugbank the default stands and a write is dropped", () => {
-    setTugbankClient(null);
-    writeCycleView("card-a", "all");
-    expect(readCycleView("card-a")).toBe("active");
-  });
 });
 
 function act(id: string, on: string): CycleReadAct {

@@ -135,34 +135,9 @@ export const cycleLineMuted = (entry: Pick<CycleReadEntry, "state">): boolean =>
 // ---------------------------------------------------------------------------
 
 /**
- * Which arcs the card gives a line, one choice for every cycle on it. `all`
- * is every entry, landed and dropped ones included. `pending` is everything
- * still to land: what is running, what is ready to start, and what waits.
- * `active` is the arcs in hand, so a cycle is two lines.
- */
-export type CycleView = "all" | "pending" | "active";
-
-/**
- * The arcs with a line on the card under a view, in number order. A cycle
- * opened by its chevron shows a line for every entry whatever the view.
- */
-export function cycleViewLines(
-  read: Pick<CycleRead, "entries" | "now" | "next">,
-  view: CycleView,
-  opened: boolean,
-  running: CycleRunningLines = CYCLE_RUNNING_LINES,
-): readonly CycleReadEntry[] {
-  if (opened || view === "all") return cycleLedgerLines(read, true, running);
-  if (view === "active") return cycleLedgerLines(read, false, running);
-  return read.entries
-    .filter((e) => e.state === "running" || e.state === "ready" || e.state === "waiting")
-    .sort((a, b) => a.n - b.n);
-}
-
-/**
- * The arcs with a line on the card in its Active view. A cycle opened by its
- * chevron shows a line for every entry, in number order, landed and dropped
- * ones included; one that is not shows the arcs in hand.
+ * The arcs with a line on the card. A cycle opened by its chevron shows a
+ * line for every entry, in number order, landed and dropped ones included;
+ * one that is not shows the arcs in hand.
  */
 export function cycleLedgerLines(
   read: Pick<CycleRead, "entries" | "now" | "next">,

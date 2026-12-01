@@ -147,7 +147,7 @@
   background: var(--tug7-surface-highlight-primary-normal-hover-rest);
 }
 
-/* The count alone, in the All view, where it opens nothing. */
+/* The count alone, on a closed cycle's whole ledger, where it opens nothing. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-cycle-ledger-tally {
   flex: none;
