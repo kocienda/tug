@@ -92,6 +92,9 @@ describe("projectArcsCard — no cycles", () => {
       arcs: [],
       plans: [],
       shelved: [],
+      completed: [],
+      dropped: [],
+      closedMore: [],
       empty: true,
     });
   });
@@ -224,6 +227,81 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     const projection = projectArcsCard(withCycles([shelved]), NOBODY);
     expect(projection.cycles).toEqual([]);
     expect(projection.shelved.map((s) => s.id)).toEqual(["3f9a1c2e"]);
+    expect(projection.empty).toBe(false);
+  });
+});
+
+describe("projectArcsCard — closed cycles", () => {
+  /** The golden frame with its first project's closed cycles and remainder set. */
+  function withClosed(closed: CycleWire[], more?: number): WorkspacesChangesetSnapshot {
+    const first = { ...DATA.projects[0]!, closed_cycles: closed };
+    if (more !== undefined) first.closed_more = more;
+    return { ...DATA, projects: [first, ...DATA.projects.slice(1)] };
+  }
+  const closedCycle = (id: string, name: string, landed: number, closedAt: string): CycleWire => ({
+    ...GOLDEN_CYCLE,
+    id,
+    name,
+    landed,
+    closed_at: closedAt,
+  });
+
+  test("a partly dropped cycle is Completed, and one with nothing landed is Dropped", () => {
+    const partly = closedCycle("0000c001", "Share Turns", 1, "2026-11-20T10:00:00Z");
+    const none = closedCycle("0000d001", "Abandoned", 0, "2026-11-21T10:00:00Z");
+    const projection = projectArcsCard(withClosed([partly, none]), NOBODY);
+    expect(projection.completed.map((c) => c.id)).toEqual(["0000c001"]);
+    expect(projection.dropped.map((c) => c.id)).toEqual(["0000d001"]);
+    expect(projection.completed[0]).toEqual({
+      id: "0000c001",
+      name: "Share Turns",
+      project: DATA.projects[0]!.display_name,
+      dir: GOLDEN_CYCLE.project_dir,
+      landedText: `1 of ${GOLDEN_CYCLE.entries.length} landed`,
+      closedAt: "2026-11-20T10:00:00Z",
+      cycle: partly,
+    });
+    // A closed cycle is in no tray: the open cycles are what they were.
+    expect(projection.cycles.map((c) => c.id)).toEqual(
+      projectArcsCard(DATA, NOBODY).cycles.map((c) => c.id),
+    );
+  });
+
+  test("both folds are newest closed first", () => {
+    const a = closedCycle("0000c001", "A", 1, "2026-11-20T10:00:00Z");
+    const b = closedCycle("0000c002", "B", 2, "2026-11-25T10:00:00Z");
+    const c = closedCycle("0000c003", "C", 1, "2026-11-22T10:00:00Z");
+    const x = closedCycle("0000d001", "X", 0, "2026-11-01T10:00:00Z");
+    const y = closedCycle("0000d002", "Y", 0, "2026-11-03T10:00:00Z");
+    const projection = projectArcsCard(withClosed([a, x, b, y, c]), NOBODY);
+    expect(projection.completed.map((r) => r.name)).toEqual(["B", "C", "A"]);
+    expect(projection.dropped.map((r) => r.name)).toEqual(["Y", "X"]);
+  });
+
+  test("the frame's remainder carries, once per project", () => {
+    const a = closedCycle("0000c001", "A", 1, "2026-11-20T10:00:00Z");
+    const projection = projectArcsCard(withClosed([a], 7), NOBODY);
+    expect(projection.closedMore).toEqual([
+      { project: DATA.projects[0]!.display_name, dir: DATA.projects[0]!.project_dir, count: 7 },
+    ]);
+    expect(projectArcsCard(withClosed([a]), NOBODY).closedMore).toEqual([]);
+  });
+
+  test("a card with only closed cycles is not empty", () => {
+    const only: WorkspacesChangesetSnapshot = {
+      projects: [
+        {
+          ...DATA.projects[0]!,
+          changesets: [],
+          document_arcs: [],
+          cycles: [],
+          closed_cycles: [closedCycle("0000d001", "X", 0, "2026-11-01T10:00:00Z")],
+        },
+      ],
+    };
+    const projection = projectArcsCard(only, NOBODY);
+    expect(projection.cycles).toEqual([]);
+    expect(projection.dropped.map((c) => c.id)).toEqual(["0000d001"]);
     expect(projection.empty).toBe(false);
   });
 });

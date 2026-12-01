@@ -848,6 +848,25 @@ registerAnnotationKind("arc", {
   suppressStandardItems: false,
 });
 
+/**
+ * A cycle's menu — take it, send it.
+ *
+ * A cycle has no surface of its own to reach and no click: its name sits on
+ * rows whose own press opens or folds the cycle, so a click claimed here would
+ * take that press away. What the name offers is the atom, picked up by `Copy
+ * as Atom` (the assembler's row) or sent by `Insert Atom into Prompt`.
+ */
+registerAnnotationKind("cycle", {
+  menuEntries: (payload) =>
+    buildEntityMenu(payload, {
+      copy: [
+        { action: TUG_ACTIONS.COPY_ANNOTATION_VALUE, label: "Copy Cycle Id" },
+      ],
+      send: [insertEntry(payload)],
+    }),
+  suppressStandardItems: false,
+});
+
 registerAnnotationKind("image", {
   // A pasted image is bytes under an id, with no file to open — the strip
   // that holds those bytes owns the only full-size view of it.

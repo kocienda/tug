@@ -174,12 +174,20 @@ import {
   useFollowedSessionId,
   useWorkerCard,
 } from "./arc-row-verbs";
-import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
+import {
+  cycleArcLookup,
+  cycleWhenText,
+  readCycle,
+  type CycleRead,
+  type CycleReadEntry,
+} from "@/components/tugways/cycle-surface/cycle-read";
+import { CycleLedger } from "@/components/tugways/cycle-surface/cycle-ledger";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
+import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import type { ShelvedCycle } from "./arcs-projection";
+import type { ClosedCycle, ClosedMore, ShelvedCycle } from "./arcs-projection";
 import { sendCycleProposal } from "@/lib/cycle-proposal";
 import type { CycleView } from "@/components/tugways/cycle-surface/cycle-lines";
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
@@ -743,7 +751,13 @@ function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement 
   return (
     <div className="arcs-shelved-row" data-slot="arcs-shelved-row" data-cycle={cycle.id}>
       <div className="arcs-shelved-line">
-        <span className="arcs-shelved-name" data-slot="arcs-shelved-name">{cycle.name}</span>
+        <CycleNameAtom
+          className="arcs-shelved-name"
+          data-slot="arcs-shelved-name"
+          id={cycle.id}
+          name={cycle.name}
+          projectDir={cycle.dir}
+        />
         <span className="arcs-shelved-project" data-slot="arcs-shelved-project" title={cycle.project}>
           {cycle.project}
         </span>
@@ -786,6 +800,149 @@ function ArcsShelved({ shelved }: { shelved: readonly ShelvedCycle[] }): React.R
         <span className="arcs-shelved-count" data-slot="arcs-shelved-count">{shelved.length}</span>
       </button>
       {open ? shelved.map((cycle) => <ArcsShelvedRow key={cycle.id} cycle={cycle} />) : null}
+    </div>
+  );
+}
+
+/**
+ * A closed cycle's whole ledger, read-only: the All reading, with every atom
+ * live and no control. No Start, Drop, Drop All, Shelve, proposal answer or
+ * arc verb is passed, so the ledger draws none; a closed cycle is a record,
+ * and nothing undrops.
+ */
+function ArcsClosedLedger({ cycle }: { cycle: ClosedCycle }): React.ReactElement {
+  const snapshot = useChangesetAll();
+  const followedSession = useFollowedSessionId();
+  const read = useMemo(
+    () =>
+      readCycle(cycle.cycle, {
+        session: followedSession,
+        project: cycle.project,
+        lookup: cycleArcLookup(snapshot),
+      }),
+    [cycle, followedSession, snapshot],
+  );
+  const seen = useCycleSeen(cycle.id);
+  const markSeen = useCallback((ids: readonly string[]) => markCycleSeen(cycle.id, ids), [cycle.id]);
+  return (
+    <div className="arcs-closed-ledger" data-slot="arcs-closed-ledger">
+      <CycleLedger read={read} view="all" seen={seen} onSeen={markSeen} onOpenSession={openCitedSession} />
+    </div>
+  );
+}
+
+/**
+ * One closed cycle's row: its name, its project, how much landed and when it
+ * closed. The row is the press, and it opens the cycle's ledger beneath it;
+ * it carries no control of its own, since a closed cycle is reopened only by
+ * new work and nothing undrops.
+ */
+function ArcsClosedRow({
+  cycle,
+  open,
+  onToggle,
+}: {
+  cycle: ClosedCycle;
+  open: boolean;
+  onToggle: (id: string) => void;
+}): React.ReactElement {
+  return (
+    <div className="arcs-closed-item" data-slot="arcs-closed-item" data-cycle={cycle.id} data-open={open || undefined}>
+      <button
+        type="button"
+        className="arcs-closed-row"
+        data-slot="arcs-closed-row"
+        aria-expanded={open}
+        onClick={() => onToggle(cycle.id)}
+      >
+        <span className="arcs-shelved-line">
+          <CycleNameAtom
+            className="arcs-shelved-name"
+            data-slot="arcs-closed-name"
+            id={cycle.id}
+            name={cycle.name}
+            projectDir={cycle.dir}
+          />
+          <span className="arcs-shelved-project" data-slot="arcs-closed-project" title={cycle.project}>
+            {cycle.project}
+          </span>
+        </span>
+        <span className="arcs-shelved-line">
+          <span className="arcs-shelved-landed" data-slot="arcs-closed-landed">{cycle.landedText}</span>
+          <span className="arcs-shelved-spacer" />
+          <span className="arcs-shelved-landed" data-slot="arcs-closed-when" title={cycle.closedAt}>
+            {`closed ${cycleWhenText(cycle.closedAt)}`}
+          </span>
+        </span>
+      </button>
+      {open ? <ArcsClosedLedger cycle={cycle} /> : null}
+    </div>
+  );
+}
+
+/**
+ * A fold of closed cycles at the card's foot, Completed or Dropped: built as
+ * Shelved is, folded by default with its count beside its title, and mounted
+ * only while it has a cycle. Which rows are open, and whether the fold is,
+ * is the card's own view scope; closing the card forgets it. When the frame
+ * counted closed cycles it did not send, the fold given `more` ends in one
+ * line per project naming how many and the command that lists them all.
+ */
+function ArcsClosed({
+  slot,
+  title,
+  cycles,
+  more,
+}: {
+  slot: "completed" | "dropped";
+  title: string;
+  cycles: readonly ClosedCycle[];
+  more: readonly ClosedMore[];
+}): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = useCallback((id: string) => {
+    setOpened((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
+  // An opened ledger's brief atom opens the brief, as it does in an open
+  // cycle; the fold mounts the layer itself because it stands outside both.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useAnnotationClicks(rootRef, {});
+  return (
+    <div
+      className="arcs-shelved arcs-closed"
+      data-slot={`arcs-${slot}`}
+      data-open={open || undefined}
+      ref={rootRef}
+    >
+      <button
+        type="button"
+        className="arcs-shelved-head"
+        data-slot={`arcs-${slot}-head`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <TugDisclosure expanded={open} size={14} />
+        <span className="arcs-shelved-title">{title}</span>
+        <span className="arcs-shelved-count" data-slot={`arcs-${slot}-count`}>{cycles.length}</span>
+      </button>
+      {open
+        ? cycles.map((cycle) => (
+            <ArcsClosedRow key={cycle.id} cycle={cycle} open={opened.has(cycle.id)} onToggle={toggle} />
+          ))
+        : null}
+      {open
+        ? more.map((m) => (
+            <span key={m.dir} className="arcs-closed-more" data-slot="arcs-closed-more">
+              {`${m.count} more in ${m.project}: `}
+              <code>tugtool cycle list --all</code>
+            </span>
+          ))
+        : null}
     </div>
   );
 }
@@ -903,6 +1060,17 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
             />
           ) : null}
           {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} /> : null}
+          {projection.completed.length > 0 ? (
+            <ArcsClosed
+              slot="completed"
+              title="Completed"
+              cycles={projection.completed}
+              more={projection.dropped.length > 0 ? [] : projection.closedMore}
+            />
+          ) : null}
+          {projection.dropped.length > 0 ? (
+            <ArcsClosed slot="dropped" title="Dropped" cycles={projection.dropped} more={projection.closedMore} />
+          ) : null}
         </div>
       </ArcVerbsHost>
     </div>

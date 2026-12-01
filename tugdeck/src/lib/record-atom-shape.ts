@@ -1,6 +1,6 @@
 /**
  * record-atom-shape.ts — what an arc atom's and a sketch atom's `type` and
- * `value` are made of.
+ * `value` are made of, and a cycle atom's beside them.
  *
  * A leaf, as `session-atom-shape.ts` is: no imports, so the chip renderers,
  * the clipboard writers, the wire markers and the transcript walkers read the
@@ -10,10 +10,12 @@
  * |--------|--------------------------|----------------|-----------------|
  * | arc    | `<project leaf>/<name>`  | `<name>`       | `arc:<name>`    |
  * | sketch | `<id>`                   | `sketch:<id>`  | `sketch:<id>`   |
+ * | cycle  | `<id>`                   | `<name>`       | `cycle:<id>`    |
  *
  * An arc name is unique only within one checkout's log, so the project travels
  * in the value. A sketch id is unique on the machine, so its value is the id
- * alone.
+ * alone. A cycle id is too, and its chip wears the cycle's name, which is
+ * what a reader knows it by.
  *
  * @module lib/record-atom-shape
  */
@@ -24,6 +26,9 @@ export const ARC_ATOM_TYPE = "arc";
 /** The atom `type` a sketch reference wears. */
 export const SKETCH_ATOM_TYPE = "sketch";
 
+/** The atom `type` a cycle reference wears. */
+export const CYCLE_ATOM_TYPE = "cycle";
+
 /** Whether an atom segment's `type` names an arc. */
 export function isArcAtomType(type: string): boolean {
   return type === ARC_ATOM_TYPE;
@@ -32,6 +37,11 @@ export function isArcAtomType(type: string): boolean {
 /** Whether an atom segment's `type` names a sketch. */
 export function isSketchAtomType(type: string): boolean {
   return type === SKETCH_ATOM_TYPE;
+}
+
+/** Whether an atom segment's `type` names a cycle. */
+export function isCycleAtomType(type: string): boolean {
+  return type === CYCLE_ATOM_TYPE;
 }
 
 /**
@@ -56,6 +66,11 @@ export function arcAtomProject(value: string): string | null {
 /** The label a sketch atom wears: `sketch:<id>`, as a commit wears its sha. */
 export function sketchAtomLabel(id: string): string {
   return `sketch:${id}`;
+}
+
+/** A cycle atom's plain-text spelling: `cycle:<id>`, the id being what finds it. */
+export function cycleAtomText(id: string): string {
+  return `cycle:${id}`;
 }
 
 /** The last path segment of a directory — the project leaf an arc value carries. */

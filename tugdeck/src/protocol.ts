@@ -871,6 +871,21 @@ export function encodeResolveSketches(
 }
 
 /**
+ * Build a `resolve_cycles` CONTROL request frame — "which of these cycle ids
+ * does this machine hold, and what are they?" An id is looked for under every
+ * checkout, so a cycle cited from another project, or one the feed's cap left
+ * out, still resolves. The response is
+ * `resolve_cycles_ok { project_dir, found, missing }`, every asked id in
+ * exactly one of the two lists.
+ */
+export function encodeResolveCycles(
+  projectDir: string,
+  ids: readonly string[],
+): Frame {
+  return controlFrame("resolve_cycles", { project_dir: projectDir, ids });
+}
+
+/**
  * Build a `search_sketches` CONTROL request frame — "which of this
  * checkout's sketches does this fragment name?", matched against the id, the
  * arc's name and the sketch's want, the most recently written first, at most
@@ -1959,6 +1974,30 @@ export interface ResolveSketchesOk {
   missing: readonly string[];
 }
 
+/** Where a cycle stands: its work still running, finished, or set aside. */
+export type CycleRefState = "open" | "closed" | "shelved";
+
+/** One cycle a `resolve_cycles_ok` found. */
+export interface ResolvedCycle {
+  id: string;
+  name: string;
+  /** The checkout the cycle belongs to, which need not be the asker's. */
+  projectDir: string;
+  /** How many of its entries have joined. */
+  landed: number;
+  /** How many entries it has. */
+  entries: number;
+  state: CycleRefState;
+}
+
+/** The decoded `resolve_cycles_ok` CONTROL response. */
+export interface ResolveCyclesOk {
+  projectDir: string;
+  found: readonly ResolvedCycle[];
+  /** The asked ids no checkout on this machine holds. */
+  missing: readonly string[];
+}
+
 /** One sketch a `search_sketches` request found. */
 export interface SearchedSketch {
   id: string;
@@ -2139,6 +2178,45 @@ export function decodeResolveSketchesOk(
         projectDir: e.project_dir,
         arc: decodeSketchArc(e.arc),
         versions,
+      });
+    }
+  }
+  const missing = Array.isArray(obj.missing)
+    ? obj.missing.filter(
+        (id): id is string => typeof id === "string" && id.length > 0,
+      )
+    : [];
+  return { projectDir: obj.project_dir, found, missing };
+}
+
+/**
+ * Type guard + decoder for `resolve_cycles_ok`. A frame with no project is
+ * refused; a found row with a malformed id, no project or no known state is
+ * dropped, since none of them can be read back.
+ */
+export function decodeResolveCyclesOk(payload: unknown): ResolveCyclesOk | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const obj = payload as Record<string, unknown>;
+  if (obj.action !== "resolve_cycles_ok") return null;
+  if (typeof obj.project_dir !== "string" || obj.project_dir.length === 0) {
+    return null;
+  }
+  const found: ResolvedCycle[] = [];
+  if (Array.isArray(obj.found)) {
+    for (const entry of obj.found) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const e = entry as Record<string, unknown>;
+      // A cycle id is eight lowercase hex characters, as a sketch's is.
+      if (!isSketchId(e.id)) continue;
+      if (typeof e.project_dir !== "string" || e.project_dir.length === 0) continue;
+      if (e.state !== "open" && e.state !== "closed" && e.state !== "shelved") continue;
+      found.push({
+        id: e.id,
+        name: typeof e.name === "string" ? e.name : "",
+        projectDir: e.project_dir,
+        landed: typeof e.landed === "number" ? e.landed : 0,
+        entries: typeof e.entries === "number" ? e.entries : 0,
+        state: e.state,
       });
     }
   }

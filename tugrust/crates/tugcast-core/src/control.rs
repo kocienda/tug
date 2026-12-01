@@ -77,6 +77,7 @@ control_actions! {
     // Supervisor: arc and sketch records.
     SearchArcs => "search_arcs",
     ResolveSketches => "resolve_sketches",
+    ResolveCycles => "resolve_cycles",
     SearchSketches => "search_sketches",
     ReadArc => "read_arc",
 

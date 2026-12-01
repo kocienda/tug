@@ -93,6 +93,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useArcRead } from "@/lib/arc-read-store";
+import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 
 export interface CycleMappedProps {
@@ -319,9 +320,14 @@ export function CycleMapped({
             data-confirming={confirming || undefined}
             onClick={pressHeader}
           >
-            <span className="tug-cycle-mapped-name" data-slot="cycle-surface-name" title={read.name}>
-              {read.name}
-            </span>
+            <CycleNameAtom
+              className="tug-cycle-mapped-name"
+              data-slot="cycle-surface-name"
+              title={read.name}
+              id={read.id}
+              name={read.name}
+              projectDir={read.projectDir}
+            />
             {confirming ? (
               <span className="tug-cycle-mapped-words" data-slot="cycle-surface-drop-all-words" role="status">
                 {cycleDropAllWords(dropAll)}

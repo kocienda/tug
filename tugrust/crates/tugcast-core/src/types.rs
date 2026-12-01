@@ -1359,6 +1359,10 @@ pub struct CycleWire {
     /// is carried so a surface can list it apart; no tray draws it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shelved: Option<String>,
+    /// When the cycle closed, on a closed cycle: the latest time any of its
+    /// entries settled, derived on the server and never stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<String>,
     /// The keeper's log, newest first, at most fifty acts. It carries what
     /// was done and why, and nothing about what the doing cost.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1719,6 +1723,17 @@ pub struct ProjectChangeset {
     /// the project that lists the repository's arcs, and omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cycles: Vec<CycleWire>,
+    /// The repository's most recent closed cycles, newest closed first, at
+    /// most twenty, each whole in the shape an open cycle has. A list apart
+    /// from `cycles`, so a surface that draws open cycles never meets one.
+    /// A closed cycle holding no entry is not here. Listed by the project
+    /// that lists `cycles`, and omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed_cycles: Vec<CycleWire>,
+    /// How many closed cycles of the repository `closed_cycles` left out
+    /// past its cap; omitted when none.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub closed_more: u32,
 }
 
 /// The account-global aggregate changeset snapshot, delivered process-level on
@@ -2818,6 +2833,8 @@ mod tests {
             unattributed_draft: None,
             document_arcs: vec![],
             cycles: vec![],
+            closed_cycles: vec![],
+            closed_more: 0,
         };
         let json = serde_json::to_string(&project).unwrap();
         assert!(json.contains(r#""project_dir":"/tmp/proj""#));
@@ -2829,6 +2846,10 @@ mod tests {
         // key at all, so older readers see the payload they already understand.
         assert!(!json.contains("document_arcs"));
         assert!(!json.contains("cycles"), "no cycles, no key");
+        assert!(
+            !json.contains("closed_more"),
+            "nothing past the cap, no key"
+        );
     }
 
     #[test]

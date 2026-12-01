@@ -2426,6 +2426,7 @@ impl AgentSupervisor {
             | A::ResolveArcs => self.handle_arc_control(action, payload).await,
             A::SearchArcs
             | A::ResolveSketches
+            | A::ResolveCycles
             | A::SearchSketches
             | A::ReadArc
             | A::CycleConfirmWant

@@ -2700,13 +2700,21 @@ pub enum LinkStatus {
 /// open again, and a redo re-applies the ending it undid. Neither opens a new
 /// generation, because the rebuilt arc is the same one.
 pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
+    link_ending(log_text, link).0
+}
+
+/// [`link_status`] with the time its ending was written: the timestamp of
+/// the terminal line, or of the redo that re-applied it, while the
+/// generation reads joined or discarded, and `None` otherwise.
+fn link_ending<'a>(log_text: &'a str, link: &CycleArc) -> (LinkStatus, Option<&'a str>) {
     let Some(want) = link.created.as_deref() else {
-        return LinkStatus::NotStarted;
+        return (LinkStatus::NotStarted, None);
     };
     // (start of the generation being walked, whether a terminal line ended
-    // it, how it stands now)
-    let mut generation: Option<(&str, bool, Option<LinkStatus>)> = None;
-    let mut found: Option<Option<LinkStatus>> = None;
+    // it, how it stands now and when that ending was written)
+    type Ending<'a> = Option<(LinkStatus, &'a str)>;
+    let mut generation: Option<(&str, bool, Ending)> = None;
+    let mut found: Option<Ending> = None;
     for line in log_text.lines() {
         let Some((timestamp, name, marker, note)) = split_log_line(line) else {
             continue;
@@ -2731,15 +2739,16 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
         };
         if is_terminal(marker, note) {
             *terminated = true;
-            *ending = Some(if marker == "discarded" || marker == "released" {
+            let status = if marker == "discarded" || marker == "released" {
                 LinkStatus::Discarded
             } else {
                 LinkStatus::Joined
-            });
+            };
+            *ending = Some((status, timestamp));
         } else if marker == "undone" {
             let reverses = match *ending {
-                Some(LinkStatus::Joined) => note.starts_with("reversed join"),
-                Some(LinkStatus::Discarded) => note.starts_with("reversed discard"),
+                Some((LinkStatus::Joined, _)) => note.starts_with("reversed join"),
+                Some((LinkStatus::Discarded, _)) => note.starts_with("reversed discard"),
                 _ => false,
             };
             if reverses {
@@ -2747,9 +2756,9 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
             }
         } else if marker == "redone" && ending.is_none() {
             if note.starts_with("re-applied join") {
-                *ending = Some(LinkStatus::Joined);
+                *ending = Some((LinkStatus::Joined, timestamp));
             } else if note.starts_with("re-applied discard") {
-                *ending = Some(LinkStatus::Discarded);
+                *ending = Some((LinkStatus::Discarded, timestamp));
             }
         }
     }
@@ -2759,9 +2768,9 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
         }
     }
     match found {
-        None => LinkStatus::NotStarted,
-        Some(None) => LinkStatus::Open,
-        Some(Some(status)) => status,
+        None => (LinkStatus::NotStarted, None),
+        Some(None) => (LinkStatus::Open, None),
+        Some(Some((status, at))) => (status, Some(at)),
     }
 }
 
@@ -2837,6 +2846,35 @@ pub fn cycle_closed(record: &CycleRecord, states: &[(u32, EntryState)]) -> bool 
         && pending_sketches(record).is_empty()
 }
 
+/// When a closed cycle closed: the latest time anything on it settled. An
+/// entry settles when its arc's generation joined or was discarded (the
+/// arc log's line for it), or when it was dropped by hand; a sketch settles
+/// when it was dropped, since a pending sketch holds a cycle open.
+///
+/// Derived from the record and the log on every read and never stored, as
+/// closed itself is. `None` for an open cycle, and for a closed one nothing
+/// on it carries a time for, which is the record the keeper emptied by
+/// moving its one entry away.
+pub fn cycle_closed_at(log_text: &str, record: &CycleRecord, closed: bool) -> Option<String> {
+    if !closed {
+        return None;
+    }
+    let entries = record.entries.iter().filter_map(|e| {
+        let ended = e
+            .arc
+            .as_ref()
+            .and_then(|link| match link_ending(log_text, link) {
+                (LinkStatus::Joined | LinkStatus::Discarded, at) => at,
+                _ => None,
+            });
+        // An arc that joined or was discarded outranks a hand drop, as it
+        // does for the entry's state.
+        ended.or(e.dropped.as_deref())
+    });
+    let sketches = record.sketches.iter().filter_map(|s| s.dropped.as_deref());
+    entries.chain(sketches).max().map(str::to_owned)
+}
+
 /// One entry as a reader sees it: the record's entry, its derived state, and
 /// the stage rotations of its arc's generation when that generation is the
 /// one the arc record holds.
@@ -2870,6 +2908,9 @@ pub struct CycleView {
     pub run_total: usize,
     /// Whether the cycle's work is finished ([`cycle_closed`]).
     pub closed: bool,
+    /// When the cycle closed, while it is ([`cycle_closed_at`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<String>,
     /// When the cycle was shelved, while it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shelved: Option<String>,
@@ -2907,6 +2948,7 @@ pub fn view_cycle(paths: &Paths, record: &CycleRecord) -> CycleView {
 pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
     let states = entry_states(log, record);
     let closed = cycle_closed(record, &states);
+    let closed_at = cycle_closed_at(log, record, closed);
     let entries: Vec<EntryView> = record
         .entries
         .iter()
@@ -2946,6 +2988,7 @@ pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
             .filter(|e| e.entry.listed && e.state != EntryState::Dropped)
             .count(),
         closed,
+        closed_at,
         shelved: record.shelved.clone(),
         entries,
         sketches: record.sketches.clone(),
@@ -4794,6 +4837,66 @@ mod tests {
         let mut marked = one.clone();
         marked.entries[0].dropped = Some(T0.into());
         assert_eq!(entry_states(start, &marked), vec![(1, EntryState::Running)]);
+    }
+
+    #[test]
+    fn a_closed_cycle_closed_at_its_latest_settle() {
+        let closed_at = |log: &str, record: &CycleRecord| view_cycle_in(log, record).closed_at;
+        let log = "\
+2026-11-01T00:00:00Z  a  arc-start  brief.md
+2026-11-01T00:00:00Z  b  arc-start  brief.md
+2026-11-01T01:00:00Z  a  302d43b5d1  joined
+2026-11-01T05:00:00Z  b  9ac1e0f2aa  joined
+";
+        // Open: no close time, whatever has settled.
+        let open = of(vec![linked(1, &[], Some(("a", T0))), linked(2, &[1], None)]);
+        assert_eq!(closed_at(log, &open), None);
+        let json = serde_json::to_value(view_cycle_in(log, &open)).unwrap();
+        assert!(json.get("closed_at").is_none());
+
+        // The last settle a join: the later join's line.
+        let joins = of(vec![
+            linked(1, &[], Some(("a", T0))),
+            linked(2, &[], Some(("b", T0))),
+        ]);
+        assert_eq!(
+            closed_at(log, &joins).as_deref(),
+            Some("2026-11-01T05:00:00Z")
+        );
+
+        // The last settle a drop by hand: the drop's own time.
+        let mut dropped = open.clone();
+        dropped.entries[1].dropped = Some(T2.into());
+        assert_eq!(closed_at(log, &dropped).as_deref(), Some(T2));
+
+        // A dropped sketch that was the last thing pending closes it then.
+        let mut sketched = joins.clone();
+        let mut late = sketch("A", true);
+        late.dropped = Some("2026-11-03T00:00:00Z".into());
+        sketched.sketches = vec![late];
+        assert_eq!(
+            closed_at(log, &sketched).as_deref(),
+            Some("2026-11-03T00:00:00Z")
+        );
+
+        // A discard settles at its line, and a redone join at the redo.
+        let more = format!(
+            "{log}2026-11-06T00:00:00Z  b  undone  reversed join (operation 4)\n\
+             2026-11-07T00:00:00Z  b  redone  re-applied join (operation 4)\n"
+        );
+        assert_eq!(
+            closed_at(&more, &joins).as_deref(),
+            Some("2026-11-07T00:00:00Z")
+        );
+        let discarded = "\
+2026-11-01T00:00:00Z  a  arc-start  brief.md
+2026-11-04T00:00:00Z  a  discarded
+";
+        let one = of(vec![linked(1, &[], Some(("a", T0)))]);
+        assert_eq!(
+            closed_at(discarded, &one).as_deref(),
+            Some("2026-11-04T00:00:00Z")
+        );
     }
 
     #[test]

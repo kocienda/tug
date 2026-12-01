@@ -90,6 +90,7 @@ import { deliverSessionSearchAnswer } from "./lib/session-search-answers";
 import { deliverArcSearchAnswer } from "./lib/arc-search-answers";
 import { deliverSketchSearchAnswer } from "./lib/sketch-search-answers";
 import { sketchCitationStore } from "./lib/sketch-citation-store";
+import { cycleCitationStore } from "./lib/cycle-citation-store";
 import { arcReadStore } from "./lib/arc-read-store";
 import { deliverScrubShareAnswer } from "./lib/share-scrub";
 import {
@@ -125,6 +126,7 @@ import {
   decodeResolveSessionsOk,
   decodeResolveArcsOk,
   decodeResolveSketchesOk,
+  decodeResolveCyclesOk,
   decodeReadArcOk,
   decodeScrubShareTextErr,
   decodeScrubShareTextOk,
@@ -1958,6 +1960,22 @@ export function registerStoreTailActions(): void {
   registerAction("resolve_sketches_err", (payload) => {
     console.warn("resolve_sketches_err", payload.message);
     sketchCitationStore.applyFailed();
+  });
+
+  // resolve_cycles_ok / _err: the machine's answer to "which of these cited
+  // cycle ids do you hold, and what are they?" — the read behind a cycle chip
+  // and its reference line.
+  registerAction("resolve_cycles_ok", (payload) => {
+    const decoded = decodeResolveCyclesOk(payload);
+    if (decoded === null) {
+      console.warn("resolve_cycles_ok: undecodable payload", payload);
+      return;
+    }
+    cycleCitationStore.applyResolved(decoded);
+  });
+  registerAction("resolve_cycles_err", (payload) => {
+    console.warn("resolve_cycles_err", payload.message);
+    cycleCitationStore.applyFailed();
   });
 
   // search_sessions_ok / _err: the answer to a composer's `@` session search.

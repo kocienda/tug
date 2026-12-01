@@ -79,6 +79,7 @@ import {
 import { CycleSketchSeal, CycleSketchSide } from "@/components/tugways/cycle-surface/cycle-sketch";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
+import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 
 export interface CycleLedgerProps {
@@ -265,9 +266,14 @@ export function CycleLedger({
         {/* What stays put while the cycle's lines pass under: its own line. */}
         <div className="tug-cycle-ledger-pin" data-slot="cycle-surface-pin">
           <div className="tug-cycle-ledger-head" data-slot="cycle-surface-header">
-            <span className="tug-cycle-ledger-name" data-slot="cycle-surface-name" title={read.name}>
-              {read.name}
-            </span>
+            <CycleNameAtom
+              className="tug-cycle-ledger-name"
+              data-slot="cycle-surface-name"
+              title={read.name}
+              id={read.id}
+              name={read.name}
+              projectDir={read.projectDir}
+            />
             {read.project !== undefined ? (
               <span className="tug-cycle-ledger-project" data-slot="cycle-surface-project" title={read.project}>
                 {read.project}

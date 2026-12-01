@@ -9,6 +9,11 @@
  * live arc or a branchless one whose owner key a cycle's entry carries is
  * drawn in its cycle and left out of the loose lists.
  *
+ * At the card's foot, three folds: the shelved cycles, then the closed ones
+ * where something landed (Completed), then the closed ones where nothing did
+ * (Dropped). A closed cycle comes from the frame's list apart from its open
+ * cycles, so no other surface meets one.
+ *
  * Everything here is pure. It reads no store and holds no React; the card
  * memoizes one pass per snapshot.
  *
@@ -25,6 +30,7 @@ import { projectCycles } from "@/lib/cycle-store";
 import { cycleLandedText } from "@/components/tugways/cards/session-cycle-shade-model";
 import type {
   ArcChangesetEntry,
+  CycleWire,
   DocumentArcEntry,
   ProjectChangeset,
   WorkspacesChangesetSnapshot,
@@ -252,6 +258,32 @@ export interface ShelvedCycle {
   landedText: string;
 }
 
+/** One closed cycle, as its row in the Completed or Dropped fold reads. */
+export interface ClosedCycle {
+  id: string;
+  name: string;
+  /** The project the cycle is in, as the header of a drawn cycle names it. */
+  project: string;
+  /** The checkout the cycle belongs to. */
+  dir: string;
+  /** How much landed: "1 of 2 landed". */
+  landedText: string;
+  /** When the cycle closed: the latest time any of its entries settled. */
+  closedAt: string;
+  /** The cycle whole, for the read-only ledger a pressed row opens. */
+  cycle: CycleWire;
+}
+
+/** A project's closed cycles the frame counted and did not send. */
+export interface ClosedMore {
+  /** The project, as a row names it. */
+  project: string;
+  /** Its checkout. */
+  dir: string;
+  /** How many closed cycles were left out. */
+  count: number;
+}
+
 /** Everything the card draws, in the order it draws it. */
 export interface ArcsCardProjection {
   /** The cycles, in the order the frame sends them: most recently changed first. */
@@ -266,6 +298,15 @@ export interface ArcsCardProjection {
   plans: readonly DocumentArcRow[];
   /** The shelved cycles, in frame order, for the disclosure at the card's foot. */
   shelved: readonly ShelvedCycle[];
+  /** The closed cycles where at least one entry landed, newest closed first. */
+  completed: readonly ClosedCycle[];
+  /** The closed cycles where no entry landed, newest closed first. */
+  dropped: readonly ClosedCycle[];
+  /**
+   * Each project's closed cycles past the frame's cap. The frame counts them
+   * without saying which landed, so the count belongs to neither fold alone.
+   */
+  closedMore: readonly ClosedMore[];
   /** Nothing at all to draw: the card shows its one `None` line. */
   empty: boolean;
 }
@@ -283,6 +324,11 @@ export interface ArcsCardProjection {
  * shelved cycle is left out of the cycles and listed apart: it is not in
  * view until it is unshelved, and its arcs stay its own rather than fall to
  * the loose list.
+ *
+ * A closed cycle is Completed when at least one of its entries landed and
+ * Dropped when none did: the split is by the cycle, so a cycle with one entry
+ * landed and the rest dropped is Completed. Both lists are newest closed
+ * first across every project.
  */
 export function projectArcsCard(
   snapshot: WorkspacesChangesetSnapshot,
@@ -333,6 +379,38 @@ export function projectArcsCard(
 
   const arcs = allArcs.filter((row) => !drawn.has(row.ownerId));
   const plans = allPlans.filter((row) => !drawn.has(row.entry.owner_id));
+
+  const closed: ClosedCycle[] = [];
+  const closedMore: ClosedMore[] = [];
+  const counted = new Set<string>();
+  for (const project of snapshot.projects) {
+    for (const cycle of project.closed_cycles ?? []) {
+      if (seen.has(cycle.id)) continue;
+      seen.add(cycle.id);
+      if (cycle.entries.length === 0) continue;
+      closed.push({
+        id: cycle.id,
+        name: cycle.name,
+        project: project.display_name,
+        dir: cycle.project_dir,
+        landedText: cycleLandedText(cycle.landed, cycle.entries.length),
+        // A server that sends closed cycles sends when each closed; the
+        // record's last change stands in for one that does not.
+        closedAt: cycle.closed_at ?? cycle.updated,
+        cycle,
+      });
+    }
+    const more = project.closed_more ?? 0;
+    if (more > 0 && !counted.has(project.project_dir)) {
+      counted.add(project.project_dir);
+      closedMore.push({ project: project.display_name, dir: project.project_dir, count: more });
+    }
+  }
+  // Newest closed first; the sort is stable, so frame order breaks a tie.
+  closed.sort((a, b) => (a.closedAt < b.closedAt ? 1 : a.closedAt > b.closedAt ? -1 : 0));
+  const completed = closed.filter((c) => c.cycle.landed > 0);
+  const dropped = closed.filter((c) => c.cycle.landed === 0);
+
   return {
     cycles,
     dirs,
@@ -343,7 +421,16 @@ export function projectArcsCard(
     arcs,
     plans,
     shelved,
-    empty: cycles.length === 0 && arcs.length === 0 && plans.length === 0 && shelved.length === 0,
+    completed,
+    dropped,
+    closedMore,
+    empty:
+      cycles.length === 0 &&
+      arcs.length === 0 &&
+      plans.length === 0 &&
+      shelved.length === 0 &&
+      completed.length === 0 &&
+      dropped.length === 0,
   };
 }
 

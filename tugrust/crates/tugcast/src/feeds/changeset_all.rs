@@ -328,6 +328,8 @@ pub(crate) async fn compose_aggregate(
             unattributed_draft,
             document_arcs: Vec::new(),
             cycles: Vec::new(),
+            closed_cycles: Vec::new(),
+            closed_more: 0,
         });
     }
 
@@ -422,7 +424,10 @@ async fn attach_arcs_per_repo(
         }
         projects[index].document_arcs =
             super::changeset::document_arc_entries(project_dir, ledger).await;
-        projects[index].cycles = super::changeset::cycle_entries(project_dir, ledger).await;
+        let lists = super::changeset::cycle_entries(project_dir, ledger).await;
+        projects[index].cycles = lists.open;
+        projects[index].closed_cycles = lists.closed;
+        projects[index].closed_more = lists.closed_more;
     }
 }
 
@@ -515,6 +520,8 @@ mod tests {
             unattributed_draft: None,
             document_arcs: Vec::new(),
             cycles: Vec::new(),
+            closed_cycles: Vec::new(),
+            closed_more: 0,
         }
     }
 

@@ -24,6 +24,7 @@ import {
   parseAtomMentionSegments,
   wrapArcMention,
   wrapAtomMention,
+  wrapCycleMention,
   wrapSessionMention,
   wrapSketchMention,
   type AtomMentionSegment,
@@ -297,5 +298,23 @@ describe("the typed `@arc:` and `@sketch:` markers", () => {
   test("a backtick in the value falls back to the bare value", () => {
     expect(wrapArcMention("tug/a`b")).toBe("tug/a`b");
     expect(wrapSketchMention("a`b")).toBe("a`b");
+  });
+});
+
+describe("the typed `@cycle:` marker", () => {
+  test("wraps with its own prefix and parses back to its type", () => {
+    expect(wrapCycleMention("7a1b2c3d")).toBe("`@cycle:7a1b2c3d`");
+    expect(
+      parseAtomMentionSegments("read `@cycle:7a1b2c3d` and `@sketch:0a1b2c3d`"),
+    ).toEqual<AtomMentionSegment[]>([
+      { kind: "text", text: "read " },
+      { kind: "mention", value: "7a1b2c3d", atomType: "cycle" },
+      { kind: "text", text: " and " },
+      { kind: "mention", value: "0a1b2c3d", atomType: "sketch" },
+    ]);
+  });
+
+  test("a backtick in the value falls back to the bare value", () => {
+    expect(wrapCycleMention("a`b")).toBe("a`b");
   });
 });

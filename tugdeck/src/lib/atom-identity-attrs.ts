@@ -66,6 +66,14 @@ export interface AtomSketchRef {
   projectDir: string;
 }
 
+/**
+ * The checkout a cycle atom's cycle belongs to. The id alone finds the cycle
+ * anywhere on the machine, as a sketch's does.
+ */
+export interface AtomCycleRef {
+  projectDir: string;
+}
+
 /** The identity an atom publishes — the shape `AtomSegment` already carries. */
 export interface AtomIdentity {
   type: string;
@@ -79,6 +87,8 @@ export interface AtomIdentity {
   arc?: AtomArcRef;
   /** The checkout a sketch atom's sketch belongs to. */
   sketch?: AtomSketchRef;
+  /** The checkout a cycle atom's cycle belongs to. */
+  cycle?: AtomCycleRef;
 }
 
 /**
@@ -99,6 +109,7 @@ export interface AtomIdentityAttrs {
   "data-atom-arc-project-dir"?: string;
   "data-atom-arc-created"?: string;
   "data-atom-sketch-project-dir"?: string;
+  "data-atom-cycle-project-dir"?: string;
 }
 
 /**
@@ -139,6 +150,9 @@ export function atomIdentityAttrs(atom: AtomIdentity): AtomIdentityAttrs {
   }
   if (atom.sketch !== undefined && atom.sketch.projectDir !== "") {
     attrs["data-atom-sketch-project-dir"] = atom.sketch.projectDir;
+  }
+  if (atom.cycle !== undefined && atom.cycle.projectDir !== "") {
+    attrs["data-atom-cycle-project-dir"] = atom.cycle.projectDir;
   }
   return attrs;
 }

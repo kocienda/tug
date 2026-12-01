@@ -44,6 +44,7 @@ export const CONTROL_ACTIONS = [
   // Supervisor: arc and sketch records.
   "search_arcs",
   "resolve_sketches",
+  "resolve_cycles",
   "search_sketches",
   "read_arc",
 

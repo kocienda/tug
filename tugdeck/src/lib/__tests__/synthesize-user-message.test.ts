@@ -960,3 +960,58 @@ describe("synthesizeUserMessageFromBlocks — the typed `@arc:` and `@sketch:` m
     ]);
   });
 });
+
+describe("synthesizeUserMessageFromBlocks — the typed `@cycle:` marker", () => {
+  test("re-mints a cycle atom wearing `cycle:<id>` when no block names it", () => {
+    const store = createAtomBytesStore();
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "read `@cycle:7a1b2c3d`" }],
+      store,
+    );
+    expect(synth.text).toBe(`read ${C}`);
+    expect(synth.atoms).toEqual([
+      { kind: "atom", type: "cycle", label: "cycle:7a1b2c3d", value: "7a1b2c3d" },
+    ]);
+  });
+
+  test("the cycle block is stripped among the others and puts back the name and checkout", () => {
+    const store = createAtomBytesStore();
+    const wire = buildWirePayload(
+      `${C} beside ${C}`,
+      [
+        { kind: "atom", type: "cycle", label: "cycle:7a1b2c3d", value: "7a1b2c3d" },
+        { kind: "atom", type: "sketch", label: "sketch:0a1b2c3d", value: "0a1b2c3d" },
+      ],
+      store,
+      {
+        sketchVerdict: () => ({ verdict: "here", projectDir: "/u/src/tug", versions: 1 }),
+        cycleVerdict: () => ({
+          verdict: "elsewhere",
+          name: "Search, \"v2\"",
+          projectDir: "/u/src/eucit",
+          landed: 0,
+          entries: 1,
+          state: "shelved",
+        }),
+      },
+    );
+    const synth = synthesizeUserMessageFromBlocks(wire.content, store);
+    expect(synth.text).toBe(`${C} beside ${C}`);
+    expect(synth.atoms).toEqual([
+      {
+        kind: "atom",
+        type: "cycle",
+        label: "Search, \"v2\"",
+        value: "7a1b2c3d",
+        cycle: { projectDir: "/u/src/eucit" },
+      },
+      {
+        kind: "atom",
+        type: "sketch",
+        label: "sketch:0a1b2c3d",
+        value: "0a1b2c3d",
+        sketch: { projectDir: "/u/src/tug" },
+      },
+    ]);
+  });
+});

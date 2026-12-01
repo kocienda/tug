@@ -53,8 +53,10 @@ import { sessionVerdictAskKey } from "./session-atom";
 import type { SessionRefVerdict } from "./session-ref-block";
 import type { ArcRefFate, ArcRefVerdict } from "./arc-ref-block";
 import type { SketchRefVerdict } from "./sketch-ref-block";
+import type { CycleRefStateWord, CycleRefVerdict } from "./cycle-ref-block";
 import { arcCitationStore } from "./arc-citation-store";
 import { sketchCitationStore } from "./sketch-citation-store";
+import { cycleCitationStore } from "./cycle-citation-store";
 import { arcAtomName } from "./record-atom-shape";
 import { putImageBytes, synthesizeUserMessageFromBlocks } from "./synthesize-user-message";
 import {
@@ -327,6 +329,38 @@ function sketchAtomVerdict(
     projectDir: answer.projectDir,
     ...(answer.arc !== undefined ? { arc: answer.arc.name } : {}),
     versions: answer.versions.length,
+  };
+}
+
+/**
+ * What the client knows about one cycle atom, for the cycle reference block.
+ * The server's `projectDir` is the gateway's canonical form of the checkout
+ * that holds the cycle, compared with the card's workspace key ([L29]).
+ */
+function cycleAtomVerdict(
+  atom: AtomSegment,
+  composerKey: string | undefined,
+): {
+  verdict: CycleRefVerdict;
+  name?: string;
+  projectDir?: string;
+  landed?: number;
+  entries?: number;
+  state?: CycleRefStateWord;
+} {
+  const answer = cycleCitationStore.getAnswer(atom.value);
+  if (answer.status === "missing") return { verdict: "absent" };
+  if (answer.status === "pending") return { verdict: "unverified" };
+  return {
+    verdict:
+      composerKey !== undefined && answer.projectDir === composerKey
+        ? "here"
+        : "elsewhere",
+    ...(answer.name !== "" ? { name: answer.name } : {}),
+    projectDir: answer.projectDir,
+    landed: answer.landed,
+    entries: answer.entries,
+    state: answer.state,
   };
 }
 
@@ -1054,6 +1088,7 @@ export class CodeSessionStore extends Subscribable {
       sessionVerdict: sessionAtomVerdict,
       arcVerdict: (atom) => arcAtomVerdict(atom, this.projectKey),
       sketchVerdict: (atom) => sketchAtomVerdict(atom, this.projectKey),
+      cycleVerdict: (atom) => cycleAtomVerdict(atom, this.projectKey),
     });
     // A leading command atom is sent as a clean `/name` for claude to
     // expand (no `@`-mention marker), so `wire.content` can't round-trip the
@@ -1662,6 +1697,7 @@ export class CodeSessionStore extends Subscribable {
       sessionVerdict: sessionAtomVerdict,
       arcVerdict: (atom) => arcAtomVerdict(atom, this.projectKey),
       sketchVerdict: (atom) => sketchAtomVerdict(atom, this.projectKey),
+      cycleVerdict: (atom) => cycleAtomVerdict(atom, this.projectKey),
     });
     const synth = synthesizeUserMessageFromBlocks(wire.content, this.atomBytesStore, {
       atomIdAt: wire.atomIdAt,

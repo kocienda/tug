@@ -1795,6 +1795,8 @@ fn draft_session_snapshot(
             unattributed_draft: None,
             document_arcs: vec![],
             cycles: vec![],
+            closed_cycles: vec![],
+            closed_more: 0,
         }],
     }
 }

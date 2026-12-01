@@ -127,10 +127,11 @@ import type { AtomBytesStore } from "./atom-bytes-store";
 import {
   wrapArcMention,
   wrapAtomMention,
+  wrapCycleMention,
   wrapSessionMention,
   wrapSketchMention,
 } from "./atom-mention-marker";
-import { isArcAtomType, isSketchAtomType } from "./record-atom-shape";
+import { isArcAtomType, isCycleAtomType, isSketchAtomType } from "./record-atom-shape";
 import { commandWireText } from "./command-atom";
 import { isSessionAtomType } from "./session-atom-shape";
 import {
@@ -149,6 +150,12 @@ import {
   type SketchRefEntry,
   type SketchRefVerdict,
 } from "./sketch-ref-block";
+import {
+  buildCycleRefBlock,
+  type CycleRefEntry,
+  type CycleRefStateWord,
+  type CycleRefVerdict,
+} from "./cycle-ref-block";
 
 // ---------------------------------------------------------------------------
 // Public type
@@ -205,6 +212,15 @@ export interface WirePayloadOptions {
     arc?: string;
     versions?: number;
   };
+  /** What the client knows about one cycle atom; omitted, `unverified`. */
+  cycleVerdict?: (atom: AtomSegment) => {
+    verdict: CycleRefVerdict;
+    name?: string;
+    projectDir?: string;
+    landed?: number;
+    entries?: number;
+    state?: CycleRefStateWord;
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -240,10 +256,11 @@ export function buildWirePayload(
   // rows. Keyed by `value`, which is the spelling the marker carries, so two
   // chips naming one session earn one line rather than two.
   const sessionAtoms = new Map<string, AtomSegment>();
-  // Distinct arc and sketch atoms, collected the same way, for their own
-  // reference blocks.
+  // Distinct arc, sketch and cycle atoms, collected the same way, for their
+  // own reference blocks.
   const arcAtoms = new Map<string, AtomSegment>();
   const sketchAtoms = new Map<string, AtomSegment>();
+  const cycleAtoms = new Map<string, AtomSegment>();
 
   function flushText(): void {
     if (textBuf.length > 0) {
@@ -332,6 +349,12 @@ export function buildWirePayload(
       if (!sketchAtoms.has(atom.value)) sketchAtoms.set(atom.value, atom);
       continue;
     }
+    // A cycle id is spelled like a short sha too.
+    if (isCycleAtomType(atom.type)) {
+      textBuf += wrapCycleMention(atom.value);
+      if (!cycleAtoms.has(atom.value)) cycleAtoms.set(atom.value, atom);
+      continue;
+    }
     // Non-image, bytes-less, or otherwise not promoted to an image
     // block — substitute the atom's value into the current text run
     // wrapped as a backtick-`@` mention marker so the atom's position
@@ -364,8 +387,9 @@ export function buildWirePayload(
   const refBlock = buildSessionRefBlock(refEntries);
   if (refBlock !== null) content.push({ type: "text", text: refBlock });
 
-  // The arc block, then the sketch block, each only when there is a
-  // reference of its kind, so a message with neither is byte-identical.
+  // The arc block, the sketch block, then the cycle block, each only when
+  // there is a reference of its kind, so a message with none is
+  // byte-identical.
   const arcEntries: ArcRefEntry[] = [];
   for (const atom of arcAtoms.values()) {
     const answer = options?.arcVerdict?.(atom);
@@ -399,6 +423,26 @@ export function buildWirePayload(
   }
   const sketchBlock = buildSketchRefBlock(sketchEntries);
   if (sketchBlock !== null) content.push({ type: "text", text: sketchBlock });
+
+  const cycleEntries: CycleRefEntry[] = [];
+  for (const atom of cycleAtoms.values()) {
+    const answer = options?.cycleVerdict?.(atom);
+    const projectDir = answer?.projectDir ?? atom.cycle?.projectDir;
+    // The store's name is the cycle's current one; the chip's label is the
+    // name it wore when it was picked up, which is the next best thing.
+    const name = answer?.name ?? (atom.label !== `cycle:${atom.value}` ? atom.label : undefined);
+    cycleEntries.push({
+      value: atom.value,
+      verdict: answer?.verdict ?? "unverified",
+      ...(name !== undefined && name !== "" ? { name } : {}),
+      ...(projectDir !== undefined ? { projectDir } : {}),
+      ...(answer?.landed !== undefined ? { landed: answer.landed } : {}),
+      ...(answer?.entries !== undefined ? { entries: answer.entries } : {}),
+      ...(answer?.state !== undefined ? { state: answer.state } : {}),
+    });
+  }
+  const cycleBlock = buildCycleRefBlock(cycleEntries);
+  if (cycleBlock !== null) content.push({ type: "text", text: cycleBlock });
 
   return {
     content,

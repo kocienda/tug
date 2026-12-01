@@ -291,3 +291,44 @@
   font-size: var(--tug-font-size-2xs);
   color: var(--tug7-element-global-text-normal-caution-rest);
 }
+
+/* ── Completed and Dropped ──────────────────────────────────────────────────
+   The folds of closed cycles after Shelved. Each is the Shelved fold in its
+   head, its rule and its type; a row is a press that opens the cycle's whole
+   ledger beneath it, and carries no control. */
+.arcs-closed-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The row is the whole press: its name, project, what landed and when. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-closed-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-width: 0;
+  padding-block: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.arcs-closed-ledger {
+  min-width: 0;
+  padding-block-end: var(--tug-space-sm);
+  padding-inline: var(--tug-space-md);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-closed-more {
+  padding-block: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
+  font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}

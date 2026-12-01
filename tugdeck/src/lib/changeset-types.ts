@@ -1109,6 +1109,14 @@ export interface ProjectChangeset extends ChangesetSnapshot {
    * from a server older than cycles.
    */
   cycles?: CycleWire[];
+  /**
+   * The repository's most recent closed cycles, newest closed first, at most
+   * twenty, each whole. A list apart from `cycles`, so a surface drawing open
+   * cycles never meets one. Absent when there are none.
+   */
+  closed_cycles?: CycleWire[];
+  /** How many closed cycles `closed_cycles` left out past its cap; absent when none. */
+  closed_more?: number;
 }
 
 /**
@@ -1469,6 +1477,8 @@ export interface CycleWire {
   run_total?: number;
   /** When the cycle was shelved, while it is: set aside whole, and drawn in no tray. */
   shelved?: string;
+  /** When the cycle closed, on a closed cycle: the latest time any entry settled. */
+  closed_at?: string;
   /** The keeper's log, newest first, at most fifty acts. */
   acts?: CycleActWire[];
   /** The keeper's note that work landed ahead of a brief. */

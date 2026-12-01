@@ -400,6 +400,9 @@ function mapMessageStrings(m: Message, f: (s: string) => string): Message {
           ...(atom.sketch !== undefined
             ? { sketch: mapStrings(atom.sketch, f) as typeof atom.sketch }
             : {}),
+          ...(atom.cycle !== undefined
+            ? { cycle: mapStrings(atom.cycle, f) as typeof atom.cycle }
+            : {}),
         })),
       };
     case "assistant_text":

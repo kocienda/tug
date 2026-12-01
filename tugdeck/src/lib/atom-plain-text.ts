@@ -62,7 +62,13 @@
 import { chipDisplayLabel, COMMIT_ATOM_TYPE } from "./command-atom";
 import { commitAtomLabel } from "./commit-format";
 import { isSessionAtomType } from "./session-atom-shape";
-import { arcAtomName, isArcAtomType, isSketchAtomType } from "./record-atom-shape";
+import {
+  arcAtomName,
+  cycleAtomText,
+  isArcAtomType,
+  isCycleAtomType,
+  isSketchAtomType,
+} from "./record-atom-shape";
 
 /** The atom fields the spelling is decided from — `AtomSegment`'s own three. */
 export interface AtomPlainTextInput {
@@ -89,6 +95,8 @@ export function atomPlainText(atom: AtomPlainTextInput): string {
   // An arc is the prose scanner's own `arc:<name>`; a sketch is `sketch:<id>`.
   if (isArcAtomType(type)) return `arc:${arcAtomName(value)}`;
   if (isSketchAtomType(type)) return `sketch:${value}`;
+  // A cycle is `cycle:<id>`: its name is a label, and only the id finds it.
+  if (isCycleAtomType(type)) return cycleAtomText(value);
   // The leading `/` the chip is drawn with — `chipDisplayLabel`'s one special
   // case, folded in here as an arm rather than standing beside the table.
   if (type === "command") return chipDisplayLabel(type, label, value);

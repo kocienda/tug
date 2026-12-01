@@ -1,6 +1,7 @@
 //! The record family of CONTROL actions: `search_arcs`, `resolve_sketches`
 //! and `search_sketches` — the reads behind an `@`-completion of an arc or a
-//! sketch, and behind a cited sketch's chip — and `read_arc`, one arc's whole
+//! sketch, and behind a cited sketch's chip — `resolve_cycles`, the read
+//! behind a cited cycle's chip and its reference line, and `read_arc`, one arc's whole
 //! record, which is how a surface that draws an arc opens it to its steps
 //! whether the arc is running or ended long ago.
 //!
@@ -21,7 +22,7 @@ use tugcore::instance::Paths;
 /// The most rows a search answers with.
 const SEARCH_LIMIT: usize = 20;
 
-/// The most ids one `resolve_sketches` may ask after.
+/// The most ids one `resolve_sketches` or `resolve_cycles` may ask after.
 const MAX_IDS: usize = 512;
 
 /// A search request: the project it was typed in, the fragment typed, and the
@@ -46,19 +47,19 @@ fn parse_search_payload(verb: &str, payload: &[u8]) -> Result<SearchRequest, Str
     })
 }
 
-fn parse_resolve_sketches_payload(payload: &[u8]) -> Result<(String, Vec<String>), String> {
-    let value: serde_json::Value = serde_json::from_slice(payload)
-        .map_err(|_| "resolve_sketches payload is not valid JSON".to_owned())?;
+fn parse_resolve_payload(verb: &str, payload: &[u8]) -> Result<(String, Vec<String>), String> {
+    let value: serde_json::Value =
+        serde_json::from_slice(payload).map_err(|_| format!("{verb} payload is not valid JSON"))?;
     let project_dir = value
         .get("project_dir")
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "resolve_sketches payload is missing project_dir".to_owned())?
+        .ok_or_else(|| format!("{verb} payload is missing project_dir"))?
         .to_owned();
     let ids = value
         .get("ids")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| "resolve_sketches payload is missing ids".to_owned())?
+        .ok_or_else(|| format!("{verb} payload is missing ids"))?
         .iter()
         .filter_map(|v| v.as_str())
         .map(str::trim)
@@ -411,6 +412,60 @@ pub(super) fn resolve_sketches_body(
     })
 }
 
+/// The `resolve_cycles_ok` body: each asked id in exactly one of `found` and
+/// `missing`. An id is looked for under every checkout on this machine, so a
+/// cycle the feed's cap left out, or one of another project, still answers;
+/// when two hold it, the asking project's copy answers, else the first. Each
+/// found cycle is read against its own checkout's arc log, so its landed count
+/// and its state are the ones every surface shows.
+pub(super) fn resolve_cycles_body(
+    paths: &Paths,
+    project_dir: &str,
+    ids: &[String],
+) -> serde_json::Value {
+    // [L29]: compared through the gateway, the form a cycle record stores.
+    let here = crate::path_resolver::CanonicalPath::from_raw(Path::new(project_dir));
+    let here = here.as_str();
+    let mut found = Vec::new();
+    let mut missing = Vec::new();
+    for id in ids {
+        let mut records = tugarc_core::cycle::find_cycle(paths, id);
+        if records.is_empty() {
+            missing.push(id.clone());
+            continue;
+        }
+        let pick = records
+            .iter()
+            .position(|(_, r)| r.project_dir == here)
+            .unwrap_or(0);
+        let (_, record) = records.swap_remove(pick);
+        let view = tugarc_core::cycle::view_cycle(paths, &record);
+        // Closed is derived from the entries and wins over a shelf mark: a
+        // cycle whose work is finished is finished wherever it was set aside.
+        let state = if view.closed {
+            "closed"
+        } else if view.shelved.is_some() {
+            "shelved"
+        } else {
+            "open"
+        };
+        found.push(serde_json::json!({
+            "id": view.id,
+            "name": view.name,
+            "project_dir": view.project_dir,
+            "landed": view.landed,
+            "entries": view.entries.len(),
+            "state": state,
+        }));
+    }
+    serde_json::json!({
+        "action": "resolve_cycles_ok",
+        "project_dir": project_dir,
+        "found": found,
+        "missing": missing,
+    })
+}
+
 /// The `search_sketches_ok` body: this checkout's sketches, the most recently
 /// written first, at most [`SEARCH_LIMIT`], matching `query`
 /// case-insensitively against the id, the arc's name or the want.
@@ -589,10 +644,19 @@ impl AgentSupervisor {
                 }
                 Err(message) => Ok(refusal(verb, message, request_id_of(payload).as_deref())),
             },
-            ControlAction::ResolveSketches => match parse_resolve_sketches_payload(payload) {
+            ControlAction::ResolveSketches => match parse_resolve_payload(verb, payload) {
                 Ok((project_dir, ids)) => {
                     tokio::task::spawn_blocking(move || {
                         resolve_sketches_body(&Paths::from_env(), &project_dir, &ids)
+                    })
+                    .await
+                }
+                Err(message) => Ok(refusal(verb, message, None)),
+            },
+            ControlAction::ResolveCycles => match parse_resolve_payload(verb, payload) {
+                Ok((project_dir, ids)) => {
+                    tokio::task::spawn_blocking(move || {
+                        resolve_cycles_body(&Paths::from_env(), &project_dir, &ids)
                     })
                     .await
                 }
@@ -823,6 +887,34 @@ mod tests {
         assert_eq!(found[0]["project_dir"], s.project());
         assert_eq!(found[0]["arc"]["name"], "drawn");
         assert_eq!(found[0]["versions"].as_array().unwrap().len(), 1);
+        assert_eq!(body["missing"], serde_json::json!(["00ff00ff"]));
+    }
+
+    #[test]
+    fn resolve_cycles_answers_a_present_and_an_absent_id() {
+        use tugarc_core::cycle::create_cycle;
+        let s = scratch();
+        let id = create_cycle(&s.paths, &s.repo, "Finished work", None)
+            .unwrap()
+            .id;
+
+        // Asked from another checkout: the cycle is found where it lives.
+        let elsewhere = tempfile::tempdir().unwrap();
+        let ids = vec![id.clone(), "00ff00ff".to_owned()];
+        let body = resolve_cycles_body(&s.paths, elsewhere.path().to_str().unwrap(), &ids);
+        assert_eq!(body["action"], "resolve_cycles_ok");
+        assert_eq!(
+            body["found"],
+            serde_json::json!([{
+                "id": id,
+                "name": "Finished work",
+                "project_dir": s.project(),
+                "landed": 0,
+                "entries": 0,
+                "state": "open",
+            }]),
+            "{body}"
+        );
         assert_eq!(body["missing"], serde_json::json!(["00ff00ff"]));
     }
 

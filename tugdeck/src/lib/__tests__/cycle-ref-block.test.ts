@@ -1,0 +1,103 @@
+/**
+ * Pin the cycle reference block: one line per verdict and state, `null` for
+ * nothing, and a parse that recovers the name and the checkout from what the
+ * builder wrote, as `sketch-ref-block.test.ts` pins the sketch's.
+ */
+
+import { describe, expect, test } from "bun:test";
+
+import {
+  buildCycleRefBlock,
+  isCycleRefBlock,
+  parseCycleRefBlock,
+  CYCLE_REFS_MARKER,
+} from "@/lib/cycle-ref-block";
+
+const HEADING =
+  "Cycle references in this message (read one with the command shown; do not guess at what a reference means):";
+
+describe("buildCycleRefBlock", () => {
+  test("no entries is no block", () => {
+    expect(buildCycleRefBlock([])).toBeNull();
+  });
+
+  test("each verdict and state says itself", () => {
+    const block = buildCycleRefBlock([
+      {
+        value: "7a1b2c3d",
+        verdict: "here",
+        name: "Finished work",
+        projectDir: "/u/src/tug",
+        landed: 2,
+        entries: 3,
+        state: "closed",
+      },
+      {
+        value: "1a2b3c4d",
+        verdict: "elsewhere",
+        name: "Search",
+        projectDir: "/u/src/eucit",
+        landed: 0,
+        entries: 2,
+        state: "open",
+      },
+      {
+        value: "2a2b3c4d",
+        verdict: "here",
+        name: "Later",
+        projectDir: "/u/src/tug",
+        landed: 1,
+        entries: 4,
+        state: "shelved",
+      },
+      { value: "00ff00ff", verdict: "absent" },
+      { value: "12ab34cd", verdict: "unverified", name: "Pending" },
+      { value: "13ab34cd", verdict: "unverified" },
+    ]);
+    expect(block).toBe(
+      [
+        CYCLE_REFS_MARKER,
+        HEADING,
+        "- @cycle:7a1b2c3d — name \"Finished work\", project /u/src/tug, 2 of 3 landed, closed, verdict: here — read: tugtool cycle show 7a1b2c3d",
+        "- @cycle:1a2b3c4d — name \"Search\", project /u/src/eucit, 0 of 2 landed, open, verdict: elsewhere — read: tugtool cycle show 1a2b3c4d",
+        "- @cycle:2a2b3c4d — name \"Later\", project /u/src/tug, 1 of 4 landed, shelved, verdict: here — read: tugtool cycle show 2a2b3c4d",
+        "- @cycle:00ff00ff — verdict: absent — this cycle is not on this machine",
+        "- @cycle:12ab34cd — name \"Pending\", verdict: unverified — check: tugtool cycle show 12ab34cd",
+        "- @cycle:13ab34cd — verdict: unverified — check: tugtool cycle show 13ab34cd",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("parseCycleRefBlock", () => {
+  test("recovers the name and the checkout the builder wrote", () => {
+    const block = buildCycleRefBlock([
+      {
+        value: "7a1b2c3d",
+        verdict: "here",
+        name: "Ship it, \"now\"",
+        projectDir: "/u/src/my, repo",
+        landed: 1,
+        entries: 1,
+        state: "closed",
+      },
+      { value: "00ff00ff", verdict: "absent" },
+      { value: "12ab34cd", verdict: "unverified", name: "Pending" },
+    ])!;
+    expect(isCycleRefBlock(block)).toBe(true);
+    expect(parseCycleRefBlock(block)).toEqual([
+      {
+        value: "7a1b2c3d",
+        name: "Ship it, \"now\"",
+        projectDir: "/u/src/my, repo",
+        verdict: "here",
+      },
+      { value: "00ff00ff", verdict: "absent" },
+      { value: "12ab34cd", name: "Pending", verdict: "unverified" },
+    ]);
+  });
+
+  test("a block of another kind parses to nothing", () => {
+    expect(parseCycleRefBlock("<!-- tug:sketch-refs -->\n- @sketch:0a1b2c3d — verdict: absent")).toEqual([]);
+  });
+});
