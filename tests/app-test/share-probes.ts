@@ -54,8 +54,8 @@ const ACTION_ORDER: readonly ShareActionName[] = ["preview", "copy", "save", "sh
 export const RENDERING = `${CARD} [data-testid="session-share-rendering"]`;
 export const BULLETIN = ".tug-pane-bulletin";
 
-/** The Format choice's segment for `value` (`pdf`, `png` or `markdown`). */
-export function formatChoice(value: "pdf" | "png" | "markdown"): string {
+/** The Format choice's segment for `value` (`pdf`, `png`, `markdown` or `rtf`). */
+export function formatChoice(value: "pdf" | "png" | "markdown" | "rtf"): string {
   return `${CARD} [data-testid="session-share-format"] [data-choice-value="${value}"]`;
 }
 export const ENTRY_REGION = `${CARD} [data-slot="session-card-entry-region"]`;
