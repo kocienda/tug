@@ -41,7 +41,7 @@ export interface AdjustSample {
   mapTop: number;
   /** The scroller's scroll height less its client height. */
   overflow: number;
-  /** How many asset rows the scroller holds: what a change of view changes. */
+  /** How many asset rows the scroller holds: what a chevron press changes. */
   rows: number;
 }
 
@@ -112,14 +112,18 @@ export function expectHeldForBeat(samples: readonly AdjustSample[], beatMs: numb
   }
 }
 
-/** The heights after the press move monotonically: one direction, never back. */
+/**
+ * The heights after the press move monotonically: one direction, never back.
+ * A step of a pixel or less is the body view's frame rounding to whole
+ * pixels as a move starts, never a movement of its own.
+ */
 export function expectOneMovement(samples: readonly AdjustSample[], label: string): void {
   const after = samples.filter((s) => s.t >= 0).map((s) => s.height);
   let direction = 0;
   let runs = 0;
   for (let i = 1; i < after.length; i++) {
     const d = after[i]! - after[i - 1]!;
-    if (Math.abs(d) <= 0.5) continue;
+    if (Math.abs(d) <= 1) continue;
     const sign = Math.sign(d);
     if (sign !== direction) runs += 1;
     direction = sign;

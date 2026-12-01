@@ -76,6 +76,40 @@ describe("cycleAdjustWant", () => {
   });
 });
 
+describe("cycleAdjustWant on a host that fits its content both ways", () => {
+  test("nothing open: everything the scroller holds, below the rest when that is less", () => {
+    expect(
+      cycleAdjustWant({ all: 120, pinned: 100, span: 0, open: false, rest: 400, room: 900, content: 150, fit: true }),
+    ).toEqual({ height: 150, whole: false });
+  });
+
+  test("nothing open: everything the scroller holds, above the rest, held to the room", () => {
+    expect(
+      cycleAdjustWant({ all: 400, pinned: 100, span: 0, open: false, rest: 200, room: 500, content: 640, fit: true }),
+    ).toEqual({ height: 500, whole: false });
+  });
+
+  test("open and everything fits in less than the rest: the whole content, not the rest", () => {
+    expect(cycleAdjustWant({ all: 150, pinned: 80, span: 60, open: true, rest: 260, room: 600, fit: true })).toEqual({
+      height: 150,
+      whole: true,
+    });
+  });
+
+  test("open and the content does not fit: the open rows under the pin, below the rest when that is less", () => {
+    expect(cycleAdjustWant({ all: 1200, pinned: 80, span: 100, open: true, rest: 400, room: 600, fit: true })).toEqual({
+      height: 180,
+      whole: false,
+    });
+  });
+
+  test("a leading row with no rest kept: what holds from the row to the end", () => {
+    expect(
+      cycleAdjustWant({ all: 700, pinned: 120, span: 200, open: true, rest: 500, room: 900, below: 260, fit: true }),
+    ).toEqual({ height: 380, whole: false });
+  });
+});
+
 describe("cycleAdjustWant with a leading row", () => {
   test("stands at what holds from the open row to the end, below its rest", () => {
     expect(

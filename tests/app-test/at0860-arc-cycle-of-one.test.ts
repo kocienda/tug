@@ -9,8 +9,8 @@
  *
  *   1. The raised shade's body is the cycle body, named by the brief's title:
  *      the map reads seal `A` to tile `1`, and under it one line, the entry,
- *      closed and headed by the brief's title. The sketch is its seal and
- *      has no row.
+ *      headed by the brief's title. The entry runs in this session, so the
+ *      shade rises with it open. The sketch is its seal and has no row.
  *   2. A press on the seal raises the sketch's reading, which shows the
  *      arc's record as written, without its heading or its `Source:` line:
  *      what is wanted leads, in the text's full ink, and the approach and
@@ -213,7 +213,7 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         expect(rest.tiles, "and its one entry, running here").toEqual([`1, ${BRIEF_TITLE} · Running in this session`]);
         expect(rest.assets, "one line stands under the map: the entry").toEqual(["e1"]);
         expect(rest.sketchRows, "the sketch is its seal, and has no row").toBe(0);
-        expect(rest.opened, "closed").toEqual([]);
+        expect(rest.opened, "running here, it rises open").toEqual(["e1"]);
         expect(rest.headline, "the entry is headed by the brief's title").toBe(BRIEF_TITLE);
 
         // ── The sketch's reading shows the record as written ──────────────

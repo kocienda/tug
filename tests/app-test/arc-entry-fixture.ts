@@ -4,7 +4,8 @@
  *
  * The shade draws the cycle body for every bound arc: the cycle that holds
  * it, or, while none does, the cycle of one it is about to be. The arc is the
- * one line under the map there, closed until it is pressed. The line draws
+ * one line under the map there, open as the shade rises while the arc runs
+ * in the card's session, and closed otherwise until it is pressed. The line draws
  * the arc's title, its track and its reading; opening it shows the arc's
  * live ledger and, in its foot, the arc, its session, its brief and its
  * verbs. A test whose arc is on no cycle finds it as entry 1.

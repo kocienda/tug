@@ -27,6 +27,21 @@ describe("ArcShadeController", () => {
     expect(c.getSnapshot()).toBe(null);
   });
 
+  it("counts each kind's rises, and nothing else", () => {
+    const c = new ArcShadeController();
+    expect(c.risesOf("cycle")).toBe(0);
+    c.raise("cycle");
+    c.raise("cycle");
+    expect(c.risesOf("cycle")).toBe(1);
+    c.raise("time");
+    expect(c.risesOf("cycle")).toBe(1);
+    expect(c.risesOf("time")).toBe(1);
+    c.lower();
+    expect(c.risesOf("cycle")).toBe(1);
+    c.toggle("cycle");
+    expect(c.risesOf("cycle")).toBe(2);
+  });
+
   it("holds one kind at a time, whichever is raised", () => {
     const c = new ArcShadeController();
     for (const kind of SHADE_KINDS) {

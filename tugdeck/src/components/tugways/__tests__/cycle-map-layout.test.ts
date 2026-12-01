@@ -16,6 +16,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   CYCLE_MAP_MEASURES,
+  CYCLE_MAP_WIRE_GAP,
   cycleMapFans,
   cycleMapGeometry,
   cycleMapCols,
@@ -588,12 +589,13 @@ describe("cycle-map-layout — geometry of blocks", () => {
     }
   });
 
-  it("ends a wire on a block's frame at its middle height, and starts one there", () => {
+  it("ends a wire short of a block's frame at its middle height, and starts one there", () => {
     const into = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
     const frame = into.blocks[0]!;
     const stroke = into.strokes[0]!;
-    expect(stroke.path.endsWith(`${frame.left - 5} ${midOf(frame)}`)).toBe(true);
-    expect(stroke.head.startsWith(`M ${frame.left} ${midOf(frame)} `)).toBe(true);
+    const tip = frame.left - CYCLE_MAP_WIRE_GAP;
+    expect(stroke.path.endsWith(`${tip - 5} ${midOf(frame)}`)).toBe(true);
+    expect(stroke.head.startsWith(`M ${tip} ${midOf(frame)} `)).toBe(true);
     expect(stroke.toAll).toEqual(span(1, 16));
     expect(stroke.fromAll).toEqual([-1]);
 
@@ -921,12 +923,27 @@ describe("cycle-map-layout — the lineage link", () => {
       const box = g.boxes.find((x) => x.n === b)!;
       const link = g.strokes.find((s) => s.to === b)!;
       const y = box.top + box.height / 2;
-      expect(link.path.endsWith(` L ${box.left - 5} ${y}`)).toBe(true);
-      expect(link.head.startsWith(`M ${box.left} ${y} `)).toBe(true);
-      // A wire into a tile still ends at its column's edge.
+      const tip = box.left - CYCLE_MAP_WIRE_GAP;
+      expect(link.path.endsWith(` L ${tip - 5} ${y}`)).toBe(true);
+      expect(link.head.startsWith(`M ${tip} ${y} `)).toBe(true);
+      // A wire into a tile ends the same gap short of its column's edge.
       const tile = g.boxes.find((x) => x.n === 2)!;
       const wire = g.strokes.find((s) => s.to === 2 && s.from === 1)!;
-      expect(wire.head.startsWith(`M ${tile.left} `)).toBe(true);
+      expect(wire.head.startsWith(`M ${tile.left - CYCLE_MAP_WIRE_GAP} `)).toBe(true);
+    }
+  });
+
+  it("stops every arrowhead clear of the chosen mark, at either size", () => {
+    // The chosen ring is 1 px wide and stands 1 px out (`cycle-map.css`).
+    const ringReach = 2;
+    expect(CYCLE_MAP_WIRE_GAP).toBeGreaterThan(ringReach);
+    for (const size of ["full", "compact"] as const) {
+      const g = cycleMapGeometry(layoutCycleMap(sealCycleMap(two, ["A", "B"], new Map([["B", "A"]])).entries), size);
+      for (const stroke of g.strokes) {
+        const box = g.boxes.find((x) => x.n === stroke.to)!;
+        const tipX = Number(stroke.head.split(" ")[1]);
+        expect(box.left - tipX, `${size}: the head into ${stroke.to} stops short of its ring`).toBeGreaterThan(ringReach);
+      }
     }
   });
 });

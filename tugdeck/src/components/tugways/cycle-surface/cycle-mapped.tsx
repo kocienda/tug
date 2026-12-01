@@ -4,8 +4,9 @@
  *
  * The header is the cycle's name, then Shelve and Drop All, then how much has
  * landed as a count, then the chevron that lowers the shade, on the focus
- * seat the shade's frame keeps for it. Under it the map, `CycleMap` at full
- * size and wrapped to the shade's width, is the only drawing of the cycle:
+ * seat the shade's frame keeps for it. Under it the map, `CycleMap` at its
+ * compact size, whose numbers and letters sit at the scale of the shade's own
+ * text, and wrapped to the shade's width, is the only drawing of the cycle:
  * every arc is a tile and every sketch a seal, and each is drawn once. The
  * map's leading pad is taken up, so its first mark starts on the gutter the
  * name and the line start on.
@@ -14,9 +15,14 @@
  * first, then a running one, the first ready, the first waiting. A press on a
  * tile puts that arc on the line and opens its steps; a press on the tile of
  * the arc already on the line, or on the line, opens and closes them; a press
- * on the map's ground returns the line to the arc in hand, closed. One arc is
+ * on the map's ground returns the line to the shade's rest. One arc is
  * selected at a time. A press on a seal raises that sketch's reading as a
  * popover hung from the seal, and leaves the line as it is.
+ *
+ * The rest is where the surface starts, drawn at once with no beat: the
+ * session's own running arc open to its steps, or with none running the arc
+ * in hand, closed. Its host mounts it afresh at each rise, so each rise
+ * starts there.
  *
  * The map is the door to an arc that is not in hand, so every tile and seal
  * is a stop in the shade's Tab walk, after the header's controls and before
@@ -62,7 +68,6 @@ import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CycleArcLine } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import {
-  CYCLE_SHADE_REST,
   cycleCountWords,
   cycleKeeperTrouble,
   cycleMapLead,
@@ -70,6 +75,7 @@ import {
   cycleShadeChosen,
   cycleShadeKeeps,
   cycleShadeLine,
+  cycleShadeRest,
   pressCycleShadeGround,
   pressCycleShadeLine,
   pressCycleShadeTile,
@@ -168,9 +174,12 @@ export function CycleMapped({
   // tile; what is drawn follows, at once with no adjusting host and at the
   // beat's end under one, so the line never changes under the pointer a beat
   // before the shade makes room for it.
-  const [picked, setPicked] = useState<CycleShadePick>(CYCLE_SHADE_REST);
-  const [drawn, setDrawn] = useState<CycleShadePick>(CYCLE_SHADE_REST);
-  const pickedRef = useRef<CycleShadePick>(CYCLE_SHADE_REST);
+  // Both start at the shade's rest, read once at mount: what the read does
+  // after that moves nothing.
+  const [rest] = useState<CycleShadePick>(() => cycleShadeRest(read));
+  const [picked, setPicked] = useState<CycleShadePick>(rest);
+  const [drawn, setDrawn] = useState<CycleShadePick>(rest);
+  const pickedRef = useRef<CycleShadePick>(rest);
   // One slot for the line: a later press inside the beat takes the earlier
   // one's place, and the change it runs draws what is picked by then.
   const slot = useRef({}).current;
@@ -257,7 +266,7 @@ export function CycleMapped({
     }
     pick(pressCycleShadeTile(read, pickedRef.current, key));
   };
-  const pressGround = (): void => pick(pressCycleShadeGround());
+  const pressGround = (): void => pick(pressCycleShadeGround(read));
   const pressLine = (): void => pick(pressCycleShadeLine(pickedRef.current));
 
   // The map pads itself, and its first mark stands further in still when it
@@ -415,7 +424,7 @@ export function CycleMapped({
               tiles={mapTiles}
               sketches={mapSketches}
               wrap
-              size="full"
+              size="compact"
               chosen={chosen}
               onPress={pressOnMap}
               onClear={pressGround}

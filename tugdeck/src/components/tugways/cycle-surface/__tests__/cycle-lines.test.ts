@@ -26,6 +26,8 @@ import {
   cycleMapLead,
   cycleNoArcWords,
   CYCLE_SHADE_REST,
+  CYCLE_SHADE_REST_OPEN,
+  cycleShadeRest,
   cycleShadeChosen,
   cycleShadeKeeps,
   cycleShadeLine,
@@ -443,10 +445,21 @@ describe("the shade's one line", () => {
   ];
   const read = { ...readOf(entries), now: here };
 
-  test("at rest the line is the arc in hand, closed, and no tile is selected", () => {
+  test("with no arc of its session running, the shade rests on the arc in hand, closed, and no tile is selected", () => {
+    const notMine = { ...readOf(entries), now: null };
+    expect(cycleShadeRest(notMine)).toBe(CYCLE_SHADE_REST);
     expect(cycleShadeLine(read, CYCLE_SHADE_REST.shown)?.n).toBe(2);
     expect(CYCLE_SHADE_REST.open).toBe(false);
     expect(cycleShadeChosen(read, CYCLE_SHADE_REST)).toBeNull();
+  });
+
+  test("with its session's own arc running, the shade rests on that arc, open to its steps", () => {
+    expect(cycleShadeRest(read)).toBe(CYCLE_SHADE_REST_OPEN);
+    expect(cycleShadeLine(read, CYCLE_SHADE_REST_OPEN.shown)?.n).toBe(2);
+    expect(CYCLE_SHADE_REST_OPEN.open).toBe(true);
+    expect(cycleShadeChosen(read, CYCLE_SHADE_REST_OPEN)).toBe(entryKey(2));
+    // Its tile closes it, as it closes any open line.
+    expect(pressCycleShadeTile(read, CYCLE_SHADE_REST_OPEN, entryKey(2))).toEqual(CYCLE_SHADE_REST);
   });
 
   test("a press on another arc's tile puts that arc on the line and opens it", () => {
@@ -482,9 +495,10 @@ describe("the shade's one line", () => {
     expect(pressCycleShadeLine(CYCLE_SHADE_REST)).toEqual({ shown: null, open: true });
   });
 
-  test("a press on the map's ground returns the line to the arc in hand, closed", () => {
-    expect(pressCycleShadeGround()).toEqual(CYCLE_SHADE_REST);
-    expect(cycleShadeLine(read, pressCycleShadeGround().shown)?.n).toBe(2);
+  test("a press on the map's ground returns the line to the shade's rest", () => {
+    expect(pressCycleShadeGround(read)).toBe(CYCLE_SHADE_REST_OPEN);
+    expect(cycleShadeLine(read, pressCycleShadeGround(read).shown)?.n).toBe(2);
+    expect(pressCycleShadeGround({ now: null })).toBe(CYCLE_SHADE_REST);
   });
 
   test("a key that is no arc of the cycle, as a seal's is, leaves the line alone", () => {
@@ -492,10 +506,11 @@ describe("the shade's one line", () => {
     expect(pressCycleShadeTile(read, moved, "sA")).toBe(moved);
   });
 
-  test("an arc the cycle no longer holds leaves the line to the arc in hand", () => {
+  test("an arc the cycle no longer holds leaves the line to the shade's rest", () => {
     const moved = pressCycleShadeTile(read, CYCLE_SHADE_REST, entryKey(5));
     const without = { ...readOf(entries.slice(0, 4)), now: here };
-    expect(cycleShadeKeeps(without, moved)).toEqual(CYCLE_SHADE_REST);
+    expect(cycleShadeKeeps(without, moved)).toBe(CYCLE_SHADE_REST_OPEN);
+    expect(cycleShadeKeeps({ ...without, now: null }, moved)).toBe(CYCLE_SHADE_REST);
     expect(cycleShadeKeeps(read, moved)).toBe(moved);
     expect(cycleShadeKeeps(without, CYCLE_SHADE_REST)).toBe(CYCLE_SHADE_REST);
   });

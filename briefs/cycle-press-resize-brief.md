@@ -47,9 +47,13 @@ Paths are under `tugdeck/src/` unless they say otherwise.
 
 **[B01] The view control stands at the trailing edge, with space under it.** It is the card's one control above the cycles; right-aligned it sits over the counts and chevrons it governs, and the space under it is the card's section measure, so it stops crowding the first cycle's header [F01].
 
+*Resolved by the base, 2026-12-01:* `7af0be73a` removed the card's three views and their control, so this decision has nothing left to place; the chevron is the card's only control over a cycle's lines.
+
 **[B02] Every press on the card that changes what it shows waits the beat, then resizes the card and its rail once.** This is the rule of `briefs/cycle-click-then-adjust-brief.md`, restated as covering the whole card: the arc rows, the chevron, the view control, the Shelved fold [F04], and the Completed and Dropped folds when `briefs/cycle-finished-work-brief.md` lands. A press that changes nothing visible moves nothing.
 
 **[B03] A press fits the card to its content, in both directions.** Larger when a press opens more than the card shows, up to the room the rail can give; smaller when it closes, down to the height of what the card then shows, even when that is less than its rail share. The height a press freed goes to the card's neighbours. With no room to grow the card scrolls and nothing moves, as today. This reverses the settle's floor at the rail share [F03].
+
+*Resolved in the work, 2026-12-01:* the fit stops at the card's own least height, 240 px in its size policy, which the rail holds every member to; below the rail share is what this decision reverses, not the card's declared minimum. The reading [B04] asked for, on the user's release deck, found the cause this decision names: after an arc-row press the card held at its rail share, taller than its content, and filled the difference with blank room at the scroller's end so the opened arc could lead. So a leading arc keeps no rest floor either: the card stands at what holds from the arc to its end.
 
 **[B09] Only the user's own acts resize the card.** A change in the data (an arc starting, a step landing, a cycle closing) never moves the card or its rail: the card keeps the height it has, and scrolls or shows blank space until the next press. Between presses the card stays where the last act left it, which is the rail share until a press fits it.
 

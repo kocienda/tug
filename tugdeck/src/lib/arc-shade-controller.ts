@@ -56,9 +56,19 @@ export function readingShadeOf(raised: RaisedShade): ReadingShadeKind | null {
  */
 export class ArcShadeController extends Subscribable {
   private raised: RaisedShade = null;
+  private readonly rises = new Map<ShadeKind, number>();
 
   /** The raised shade's kind, or `null` when none is up. */
   getSnapshot = (): RaisedShade => this.raised;
+
+  /**
+   * How many times the shade of this kind has risen. A shade whose body
+   * starts at a rest of its own keys that body by it, so each rise mounts it
+   * afresh, in the commit the shade rises in.
+   */
+  risesOf(kind: ShadeKind): number {
+    return this.rises.get(kind) ?? 0;
+  }
 
   /** Whether any shade is up. */
   anyRaised(): boolean {
@@ -96,6 +106,7 @@ export class ArcShadeController extends Subscribable {
   private commit(next: RaisedShade): void {
     if (next === this.raised) return;
     this.raised = next;
+    if (next !== null) this.rises.set(next, this.risesOf(next) + 1);
     this.notifyCatching((err) => {
       console.error("ArcShadeController listener threw:", err);
     });

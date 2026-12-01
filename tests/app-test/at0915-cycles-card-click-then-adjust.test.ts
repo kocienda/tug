@@ -4,11 +4,13 @@
  * with.
  *
  * A press inside the card never moves a member of its rail for a beat; then
- * the card makes one movement to the height that shows what the press
- * opened, growing into the card below it, and back to the rail's division
- * when that closes. The height is a passing ask of the shell and is never
- * written to the stored shares; a sash the hand drags drops it, and no beat
- * that no press started moves a seam. With several cycles on the card, two
+ * the card makes one movement to the height of what it then shows, in both
+ * directions: growing into the card below it when the press opened more
+ * than it shows, and shrinking below the rail's division when the press
+ * closed it to less, with no blank room left under its content. The height
+ * is a passing ask of the shell and is never written to the stored shares; a
+ * sash the hand drags drops it, no beat that no press started moves a seam,
+ * and the next press fits the card again. With several cycles on the card, two
  * presses inside one beat end in one movement, sized for the cycle last
  * pressed. Every reading is taken frame by frame: a recorder in the shell
  * page reads every member's pane rect, and one in the card's page reads its
@@ -37,19 +39,22 @@
  *   2. An arc leads: in the opened cycle, a press on entry 3's line holds
  *      the rail for the beat, ends in one movement, and leaves the opened
  *      arc inside the card's scroller, just under its cycle's own line, with
- *      the lines above it scrolled out of sight.
+ *      the lines above it scrolled out of sight and no blank room under the
+ *      card's content.
  *   3. Close: a press on that line and one on the chevron, inside one beat.
- *      Nothing moves at first, then every member returns to within a pixel
- *      of its pre-press rect in one movement, the cycle is back to its arc
- *      in hand, and the shares are still what they were.
+ *      Nothing moves at first, then the card shrinks in one movement to the
+ *      height of its content, below the rail's division, the cycle is back
+ *      to its arc in hand, and the shares are still what they were.
  *   4. Two cycles: a press on a line in the first cycle and, inside the
  *      beat, one in the second end in one movement, after which the second
  *      cycle's opened arc stands inside the scroller. Two more presses close
  *      them.
- *   5. The hand wins: after an adjustment, a sash drag on the rail commits
- *      shares from where the panes stand, a press-free beat moves no seam,
- *      and folding the cycle back leaves the rail where the hand put it.
+ *   5. The hand wins until the next press: after an adjustment, a sash drag
+ *      on the rail commits shares from where the panes stand and a
+ *      press-free beat moves no seam; folding the cycle back is a press, so
+ *      it fits the card to its content again, and the hand's shares stand.
  *
+ * @family at0915-cycles-card
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
@@ -339,6 +344,50 @@ async function railSettled(app: App): Promise<void> {
   await new Promise<void>((r) => setTimeout(r, SETTLE_TAIL_MS));
 }
 
+/**
+ * The card's scroller against its content: its height, where its content
+ * ends (without any room a leading row was given), how far it is scrolled,
+ * and the room at its end.
+ */
+interface CardFit {
+  client: number;
+  content: number;
+  scrollTop: number;
+  leadRoom: number;
+}
+
+const cardFit = (card: BodyApp): Promise<CardFit> =>
+  card.evalJS<CardFit>(
+    `(() => {
+       const root = document.querySelector(${JSON.stringify(CARD)});
+       const last = root.lastElementChild;
+       const given = root.dataset.cycleLeadBase !== undefined;
+       const pad = parseFloat(getComputedStyle(root).paddingBlockEnd) || 0;
+       const base = given ? Number(root.dataset.cycleLeadBase) : pad;
+       const end = last ? last.getBoundingClientRect().bottom - root.getBoundingClientRect().top + root.scrollTop : 0;
+       return { client: root.clientHeight, content: end + base, scrollTop: root.scrollTop, leadRoom: pad - base };
+     })()`,
+  );
+
+/** The Arcs card's declared least height (`arcs-card-registration.tsx`), which the rail holds every member to. */
+const ARCS_MIN_HEIGHT = 240;
+
+/**
+ * The card stands at its content: nothing to scroll, and no blank room under
+ * it, unless its content is shorter than the card's own least height, where
+ * it stands at that least.
+ */
+async function expectFitted(app: App, card: BodyApp, label: string): Promise<CardFit> {
+  const fit = await cardFit(card);
+  const pane = (await railRead(app)).dashes!.height;
+  note(`at0915 ${label} fit`, JSON.stringify({ ...fit, pane }));
+  expect(fit.content - fit.client, `${label}: the card's ${fit.client} px show all ${fit.content} px of its content`).toBeLessThanOrEqual(2);
+  if (Math.abs(pane - ARCS_MIN_HEIGHT) > EPSILON) {
+    expect(fit.client - fit.content, `${label}: the card's ${fit.client} px leave no blank room under its ${fit.content} px of content`).toBeLessThanOrEqual(2);
+  }
+  return fit;
+}
+
 /** Whether `selector`'s row stands wholly inside the card's scroller. */
 const rowInView = (card: BodyApp, selector: string): Promise<boolean> =>
   card.evalJS<boolean>(
@@ -418,12 +467,6 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
           card.evalJS<number>(
             `document.querySelectorAll(${JSON.stringify(`${surfaceOf(cycleId)} [data-slot="cycle-arc-line"]`)}).length`,
           );
-        const expectAtRest = async (label: string): Promise<void> => {
-          const now = await railRead(app);
-          for (const m of MEMBERS) {
-            expect(sameRect(now[m], rest[m], EPSILON), `${label}: ${m} is back at its rest ${JSON.stringify(rest[m])}, not ${JSON.stringify(now[m])}`).toBe(true);
-          }
-        };
         expect(await linesOf(cycleA), "at a glance the first cycle shows its one arc in hand").toBe(1);
 
         // 1. Open: the chevron shows a line for every arc.
@@ -457,16 +500,24 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
           { timeoutMs: 5_000 },
         );
         expect(await railShares(app), "the stored shares are untouched by an opened arc").toEqual(sharesAtRest);
+        const led = await cardFit(card);
+        note("at0915 arc fit", JSON.stringify(led));
+        expect(led.leadRoom, "the leading arc is given no blank room to make up the rail's division").toBeLessThanOrEqual(1);
+        expect(led.content - led.scrollTop, "the card's content runs to its bottom, with no blank room under it").toBeGreaterThanOrEqual(led.client - 2);
 
         // 3. Close: the arc and its cycle, two presses inside one beat. The
-        // cycle is back to its arc in hand, and the rail to its rest.
+        // cycle is back to its arc in hand, and the card to the height of
+        // what it then shows, below the rail's division.
         const closing = await pressAndRecord(app, card, [lineOf(cycleA, 3), chevronOf(cycleA)], pinOf(cycleA), beatMs, "close");
         expectOneMovement(closing.card, "close, in the card");
         const preClose = expectRailHeld(closing.rail.filter((s) => s.t < beatMs / 2), beatMs / 2, "close");
         expectRailOneMovement(closing.rail, preClose, "close");
         note("at0915 closed", JSON.stringify(await railRead(app)));
         expect(await linesOf(cycleA), "the cycle is back to its one arc in hand").toBe(1);
-        await expectAtRest("closed");
+        await expectFitted(app, card, "closed");
+        const closed = await railRead(app);
+        expect(closed.dashes!.height, "the closed card shrank below the rail's division").toBeLessThan(rest.dashes!.height - EPSILON);
+        expect(closed.jots!.height, "and the card below took what it freed").toBeGreaterThan(rest.jots!.height + EPSILON);
         expect(await railShares(app), "the stored shares are still untouched").toEqual(sharesAtRest);
 
         // 4. Two cycles: two presses inside the beat, one movement, sized for the second.
@@ -481,7 +532,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         expect(openRows, "one arc is open in each cycle").toEqual(["1:e1", "1:e1"]);
         const twoClosed = await pressAndRecord(app, card, [lineOf(cycleA, 1), lineOf(cycleB, 1)], pinOf(cycleB), beatMs, "two cycles close");
         expectOneMovement(twoClosed.card, "two cycles close, in the card");
-        await expectAtRest("after two cycles closed");
+        await expectFitted(app, card, "after two cycles closed");
 
         // 5. The hand wins.
         await pressAndRecord(app, card, [chevronOf(cycleA)], pinOf(cycleA), beatMs, "open for the hand");
@@ -504,13 +555,11 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         for (const m of MEMBERS) {
           expect(sameRect(held[m], dragged[m], EPSILON), `${m} stands where the hand left it with no press`).toBe(true);
         }
-        // Folding the cycle back returns nothing: the hand's division is the rest now.
+        // Folding the cycle back is a press, so it fits the card again,
+        // whatever height the hand dragged it to; the hand's shares stand.
         await pressAndRecord(app, card, [chevronOf(cycleA)], pinOf(cycleA), beatMs, "close after the hand");
-        const afterHand = await railRead(app);
-        note("at0915 after the hand", JSON.stringify(afterHand));
-        for (const m of MEMBERS) {
-          expect(sameRect(afterHand[m], dragged[m], EPSILON), `${m} stands where the hand left it after the cycle folded back`).toBe(true);
-        }
+        note("at0915 after the hand", JSON.stringify(await railRead(app)));
+        await expectFitted(app, card, "after the hand");
         expect(await railShares(app), "the hand's shares stand").toEqual(sharesDragged);
       } finally {
         await app.close();

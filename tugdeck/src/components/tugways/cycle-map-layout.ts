@@ -608,7 +608,7 @@ export function cycleMapRows<T extends CycleMapSource>(
 // Geometry
 // ---------------------------------------------------------------------------
 
-/** The two sizes the map is drawn at: a surface's own, and a sidebar's. */
+/** The two sizes the map is drawn at: the larger, and the compact one the Session card's shade draws. */
 export type CycleMapSize = "full" | "compact";
 
 /** A size's measures, in px. */
@@ -629,6 +629,13 @@ export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>
   full: { colW: 108, rowH: 58, tileW: 64, tileH: 42, pad: 10, blockPad: 4 },
   compact: { colW: 68, rowH: 38, tileW: 44, tileH: 28, pad: 6, blockPad: 3 },
 };
+
+/**
+ * How far short of the shape it points at a wire's arrowhead stops, in px, at
+ * either size: past the chosen mark's reach (a 1 px ring 1 px out, in
+ * `cycle-map.css`) by one pixel more, so a head and the ring never meet.
+ */
+export const CYCLE_MAP_WIRE_GAP = 3;
 
 /** Where one tile or seal is drawn. A seal is a square the tile's height, at the tile's right edge. */
 export interface CycleMapBox {
@@ -730,7 +737,7 @@ function wirePath(
     const seat = seats[i]!;
     const last = i === seats.length - 1;
     const intoBlock = last && toBlock !== undefined;
-    const toX = (intoBlock ? toBlock.frame.left : columns.left(seat.col)) - (last ? 5 : 0);
+    const toX = (intoBlock ? toBlock.frame.left : columns.left(seat.col)) - (last ? 5 + CYCLE_MAP_WIRE_GAP : 0);
     const toY = intoBlock ? toBlock.mid : yOf(d, seat);
     const mid = (x + toX) / 2;
     path += ` C ${mid} ${y} ${mid} ${toY} ${toX} ${toY}`;
@@ -753,7 +760,8 @@ function wireHead(
   toBlock: BlockEnd | undefined,
 ): string {
   const end = seats[seats.length - 1]!;
-  const x = toBlock === undefined ? columns.left(end.col) + endInset(d, toSeal) : toBlock.frame.left;
+  // The tip stops short of the shape, clear of the chosen mark around it.
+  const x = (toBlock === undefined ? columns.left(end.col) + endInset(d, toSeal) : toBlock.frame.left) - CYCLE_MAP_WIRE_GAP;
   const y = toBlock === undefined ? yOf(d, end) : toBlock.mid;
   return `M ${x} ${y} L ${x - 6} ${y - 3.5} L ${x - 6} ${y + 3.5} Z`;
 }

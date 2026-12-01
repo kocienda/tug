@@ -150,7 +150,6 @@ export function CycleLedger({
   // what is picked by then.
   const slot = useRef({}).current;
   const pick = (next: { all: boolean; open: string | null }): void => {
-    const wasAll = pickedRef.current.all;
     pickedRef.current = next;
     setAllPicked(next.all);
     setChosen(next.open);
@@ -159,10 +158,7 @@ export function CycleLedger({
       setOpened(pickedRef.current.open);
     };
     if (adjust === undefined) draw();
-    // A cycle that is opened, or was until this press, stands the card at
-    // everything it holds once no arc is open: more than its rest for an
-    // opened one, and its rest again for one folded back.
-    else adjust.hold(rootRef.current, draw, slot, next.all || wasAll);
+    else adjust.hold(rootRef.current, draw, slot);
   };
   const pressChevron = (): void => {
     const now = pickedRef.current;

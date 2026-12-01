@@ -44,6 +44,7 @@ import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks"
 import type { ArcShadeController } from "@/lib/arc-shade-controller";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { CardIdContext } from "@/lib/card-id-context";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import { useSessionFields } from "@/lib/code-session-store/hooks/use-session-fields";
 import { useTaskListState } from "@/lib/code-session-store/hooks/use-task-list-state";
@@ -120,6 +121,10 @@ export function SessionArcShadeContent({
   const cycle = useShadeCycle(snap.tugSessionId, fact);
   const form = cycleShadeForm(cycle);
   const lower = useCallback(() => controller.lower("cycle"), [controller]);
+  // How many times the cycle's shade has risen. The cycle body is keyed by
+  // it, so each rise mounts the body at its rest, in the commit the shade
+  // rises in and so in the height it rises at ([L02]).
+  const rises = useSyncExternalStore(controller.subscribe, () => controller.risesOf("cycle"));
   // This session's own arc, as its line in the cycle body holds it: the
   // arc's live ledger where its steps would stand, and its verbs in its
   // foot, so nothing about stopping, joining or landing an arc is lost by
@@ -143,11 +148,12 @@ export function SessionArcShadeContent({
   return (
     <div ref={rootRef} data-slot="session-arc-shade-content" data-form={form}>
       {form === "several" && cycle !== null ? (
-        // Keyed by the cycle, so a card that comes to show another cycle
-        // starts with nothing selected. The stand-in's key is its arc's, so
-        // the attach that puts the arc on its real cycle starts it afresh.
+        // Keyed by the cycle and the rise, so each rise, and a card that
+        // comes to show another cycle, starts at the shade's rest. The
+        // stand-in's key is its arc's, so the attach that puts the arc on its
+        // real cycle starts it afresh.
         <SessionCycleShade
-          key={cycle.id}
+          key={`${cycle.id}:${rises}`}
           cycle={cycle}
           sessionId={snap.tugSessionId}
           boundOwnerId={fact?.ownerId ?? null}

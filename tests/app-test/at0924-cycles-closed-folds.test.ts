@@ -216,7 +216,8 @@ describe.skipIf(!SHOULD_RUN)("AT0924: closed cycles stand in Completed and Dropp
         // ── Opened, each has its cycle's row ──────────────────────────────
         await rail.click(`${RAIL} [data-slot="arcs-completed-head"]`);
         await rail.click(`${RAIL} [data-slot="arcs-dropped-head"]`);
-        await until(`r.completed?.open && r.dropped?.open`);
+        // The heads show the press at once; the rows follow at the beat's end.
+        await until(`r.completed?.open && r.dropped?.open && r.completed.rows.length > 0 && r.dropped.rows.length > 0`);
         const listed = await card();
         note("at0924 listed", JSON.stringify(listed));
         const landed = listed.completed?.rows[0];

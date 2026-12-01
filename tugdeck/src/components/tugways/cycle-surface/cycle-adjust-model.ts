@@ -25,8 +25,10 @@ export const CYCLE_ADJUST_MOVE_MS = 350;
 export const CYCLE_ADJUST_RECORD_WAIT_MS = 1000;
 /** The least of its rows a host shows when none is open, if it has that much. */
 export const CYCLE_LIST_FLOOR_PX = 150;
-/** The least the wrapped map keeps when it gives height away: one line of marks. */
+/** The least the wrapped map keeps when it gives height away: one line of marks, at the full size. */
 export const CYCLE_MAP_FLOOR_PX = 96;
+/** The same least at the compact size, in the same proportion to its row. */
+export const CYCLE_MAP_COMPACT_FLOOR_PX = 64;
 /** The least of the transcript the Session card's cycle shade leaves showing. */
 export const CYCLE_SHADE_TRANSCRIPT_FLOOR_PX = 72;
 
@@ -57,11 +59,17 @@ export interface CycleAdjustInputs {
    */
   keepRest?: boolean;
   /**
-   * Everything the scroller holds, for a settle that follows a change of
-   * view on a host that fits one: with no row open the host then stands at
-   * it, up to its room. Absent, a host with no row open keeps its rest.
+   * Everything the scroller holds, for a settle on a host that fits its
+   * content: with no row open the host then stands at it, up to its room.
+   * Absent, a host with no row open keeps its rest.
    */
   content?: number;
+  /**
+   * Whether the host fits its content both ways: its rest is no floor, so a
+   * press that closes something stands it at what it then shows, below its
+   * rest when that is less, and with no row open it stands at `content`.
+   */
+  fit?: boolean;
 }
 
 export interface CycleAdjustWant {
@@ -74,26 +82,29 @@ export interface CycleAdjustWant {
 /**
  * The height a scroller wants after a press. With no row open it is the
  * height at rest, or more when what is pinned to its top would otherwise
- * leave its rows less than `CYCLE_LIST_FLOOR_PX`, or, after a change of view
- * (`content`), everything the scroller holds, up to the room. With one open it is
+ * leave its rows less than `CYCLE_LIST_FLOOR_PX`, or more again for the
+ * `content` it is given, up to the room. With one open it is
  * everything the scroller holds, when that fits in the room there is;
  * otherwise the open rows alone, under whatever is pinned, up to the room.
- * Never less than the rest: the host's rest is the least it stands at. A
- * host whose open row leads stands at what holds from that row to the end,
- * so the row comes to the top, below its rest when that is less: the rest
- * comes back when the row closes.
+ * Never less than the rest, unless the host `fit`s: then the height is what
+ * the scroller shows, smaller or larger than the rest alike. A host whose
+ * open row leads stands at what holds from that row to the end, so the row
+ * comes to the top, below its rest when that is less: the rest comes back
+ * when the row closes.
  */
 export function cycleAdjustWant(i: CycleAdjustInputs): CycleAdjustWant {
+  const floor = i.fit === true ? 0 : i.rest;
   if (!i.open) {
+    if (i.fit === true && i.content !== undefined) return { height: Math.min(i.room, i.content), whole: false };
     const least = i.pinned + Math.min(i.all - i.pinned, CYCLE_LIST_FLOOR_PX);
     return { height: Math.min(i.room, Math.max(i.rest, least, i.content ?? 0)), whole: false };
   }
   if (i.below !== undefined) {
-    const floor = i.keepRest === true ? i.rest : 0;
-    return { height: Math.min(i.room, Math.max(floor, i.pinned + i.below)), whole: false };
+    const leadFloor = i.keepRest === true ? i.rest : 0;
+    return { height: Math.min(i.room, Math.max(leadFloor, i.pinned + i.below)), whole: false };
   }
-  if (i.all <= i.room) return { height: Math.max(i.rest, i.all), whole: true };
-  return { height: Math.min(i.room, Math.max(i.rest, i.pinned + i.span)), whole: false };
+  if (i.all <= i.room) return { height: Math.max(floor, i.all), whole: true };
+  return { height: Math.min(i.room, Math.max(floor, i.pinned + i.span)), whole: false };
 }
 
 /**

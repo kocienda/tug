@@ -1,18 +1,17 @@
 /**
  * at0900-cycle-tile-steps-stay-inside.test.ts — a running tile's steps stay
  * inside the tile on the Session card's cycle shade, whose map is drawn at
- * full size. The Cycles & Arcs card, where this was read at the compact
- * size, no longer draws a map; the guarantee is the map's, and is asserted
- * where the map stands now.
+ * its compact size. The guarantee is the map's, and is asserted where the
+ * map stands now.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open: entry 1's arc has thirteen steps,
  * entry 2's has seven. A running tile draws its arc's own track (`TugArcTrack`),
  * the strip every surface whose subject is the arc draws, shrunk to the room
- * the tile's number leaves (`fit`); the tile keeps its full-size 64 px, so
+ * the tile's number leaves (`fit`); the tile keeps its compact 44 px, so
  * the map never grows for a long plan. What is asserted is:
  *
- *   - each tile is drawn at the full-size measure, never widened for its track;
+ *   - each tile is drawn at the compact measure, never widened for its track;
  *   - each tile draws one track, with a tick a step: thirteen and seven;
  *   - no cell of either track passes the tile's inner right edge;
  *   - the mark the work is in breathes: the track's own animation runs on it.
@@ -204,7 +203,7 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () =
           [long!, 13],
           [short!, 7],
         ] as const) {
-          expect(reading.width, `${steps} steps: the tile keeps its full-size width`).toBeLessThanOrEqual(64.5);
+          expect(reading.width, `${steps} steps: the tile keeps its compact width`).toBeLessThanOrEqual(44.5);
           expect(reading.tracks, `${steps} steps: the tile draws the arc's track`).toBe(1);
           expect(reading.ticks, `${steps} steps: a tick a step`).toBe(steps);
           expect(reading.markRight, `${steps} steps: no cell passes the tile's edge`).toBeLessThanOrEqual(

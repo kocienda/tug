@@ -196,7 +196,11 @@ import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
 import { layoutPxOf } from "@/lib/page-zoom-store";
 import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
-import { useCycleAdjust, type CycleAdjustHost } from "@/components/tugways/cycle-surface/cycle-adjust";
+import {
+  useCycleAdjust,
+  type CycleAdjustHost,
+  type CycleAdjustPort,
+} from "@/components/tugways/cycle-surface/cycle-adjust";
 
 /** The card's focus group — every stop it offers lives here. */
 const ARCS_FOCUS_GROUP = "arcs-card";
@@ -240,7 +244,9 @@ export { arcRowWaiting, resolveBindTarget, type BindTarget } from "./arc-row-ver
 class CockpitRowsDataSource implements TugListViewDataSource {
   constructor(
     readonly items: readonly ArcsCardItem[],
-    /** The owner keys of the loose arcs whose steps are showing. */
+    /** The owner keys of the loose arcs whose fold is picked: the cue shows it at once. */
+    readonly picked: ReadonlySet<string>,
+    /** The owner keys of the loose arcs whose steps are drawn, at the beat's end. */
     readonly expanded: ReadonlySet<string>,
     /** Flip one arc's bit, by the same owner key the rows are identified by. */
     readonly toggle: (ownerId: string) => void,
@@ -302,7 +308,8 @@ function ArcRowCell({
   const steps = entry.steps ?? [];
   // The fold's hover, in the plural the count takes.
   const foldWord = `${steps.length} step${steps.length === 1 ? "" : "s"}`;
-  const expanded = dataSource.expanded.has(row.ownerId);
+  const expanded = dataSource.picked.has(row.ownerId);
+  const drawn = dataSource.expanded.has(row.ownerId);
   // Every verb the arc offers, in the row under the block — and the same
   // housekeeping verbs again on the row's second button ([B08]).
   const verbs = useArcRowVerbs(row, activatable);
@@ -324,6 +331,7 @@ function ArcRowCell({
       density="compact"
       data-slot="arcs-row"
       data-arc={entry.display_name}
+      data-owner={row.ownerId}
       // What this arc's join reads as, on the row itself. The register band
       // below carries the same word in its own `data-word`, but a READY row
       // draws no band at all — so the row is the one element that states the
@@ -438,7 +446,7 @@ function ArcRowCell({
             about one arc's steps. Structure rather than appearance: the rows
             mount while open and unmount when folded, so an arc nobody has
             opened costs no ledger DOM at all. */}
-        {expanded && steps.length > 0 ? (
+        {drawn && steps.length > 0 ? (
           <span className="arcs-steps" data-slot="arcs-steps">
             <ArcStepItems steps={steps} live={model.live} />
           </span>
@@ -563,29 +571,20 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
 }
 
 /**
- * The card's cycles: one `CycleSurface` each, above the loose arcs. Mounted
- * only while there is a cycle.
+ * Click, then adjust, for the whole card: one port every press on the card
+ * goes through, the cycles' and the folds' and the loose arcs' alike.
  */
-function ArcsCycles({
-  cardId,
-  cycles,
-  dirs,
-  rows,
-}: {
-  cardId: string;
-  cycles: readonly CycleRead[];
-  dirs: ReadonlyMap<string, string>;
-  rows: CycleEntryRows;
-}): React.ReactElement {
-  // Click, then adjust. The card is a member of a rail, and its height is the
-  // rail's division; a beat after a press that changes what is open it asks
-  // the shell for the height that shows what the press opened, and the shell
-  // pays it out of its neighbours' slack, the card below first. The ask is
-  // never stored, and the card is told its room (`railRoomOf`) before it asks,
-  // so the scroll starts in the frame the rail starts to move. With no room
-  // (the card alone on its rail, or loose) the card scrolls and nothing
-  // moves. One port serves every cycle on the card: the subject is the cycle
-  // last pressed, so two presses inside one beat end in one movement.
+function useArcsAdjust(cardId: string): CycleAdjustPort {
+  // The card is a member of a rail, and its height is the rail's division; a
+  // beat after a press that changes what the card shows it asks the shell
+  // for the height of what it then shows, and the shell pays it out of its
+  // neighbours' slack, the card below first, or gives what it frees back to
+  // them. The ask is never stored, and the card is told its room
+  // (`railRoomOf`) before it asks, so the scroll starts in the frame the rail
+  // starts to move. With no room (the card alone on its rail, or loose) the
+  // card scrolls and nothing moves. One port serves every press on the card:
+  // the subject is the element last pressed, so two presses inside one beat
+  // end in one movement.
   //
   // The chrome — the member's height less its scroller's — is read at the
   // first settle from rest and kept while the adjustment stands: a frame
@@ -630,8 +629,55 @@ function ArcsCycles({
     }),
     [cardId],
   );
-  const adjust = useCycleAdjust(adjustHost);
+  return useCycleAdjust(adjustHost);
+}
 
+/**
+ * A press's two readings on the card, for a choice the card holds itself (a
+ * fold, a loose arc's steps): what is picked shows at once on the control
+ * pressed, and what is drawn follows at the beat's end, so the card's content
+ * and its height change together and nothing moves under the pointer a beat
+ * before the card makes room for it. `pick` takes the next value from the
+ * one picked last, and names the element pressed as the subject.
+ */
+function useHeldChoice<T>(
+  initial: T,
+  adjust: CycleAdjustPort,
+): readonly [picked: T, drawn: T, pick: (next: (prev: T) => T, subject: HTMLElement | null) => void] {
+  const [picked, setPicked] = useState(initial);
+  const [drawn, setDrawn] = useState(initial);
+  const pickedRef = useRef(initial);
+  // One slot per choice: a later press of it inside the beat takes the
+  // earlier one's place, and a press of another choice runs too.
+  const slot = useRef({}).current;
+  const pick = useCallback(
+    (next: (prev: T) => T, subject: HTMLElement | null) => {
+      pickedRef.current = next(pickedRef.current);
+      setPicked(pickedRef.current);
+      adjust.hold(subject, () => setDrawn(pickedRef.current), slot);
+    },
+    [adjust, slot],
+  );
+  return [picked, drawn, pick] as const;
+}
+
+/**
+ * The card's cycles: one `CycleSurface` each, above the loose arcs. Mounted
+ * only while there is a cycle.
+ */
+function ArcsCycles({
+  cardId,
+  cycles,
+  dirs,
+  rows,
+  adjust,
+}: {
+  cardId: string;
+  cycles: readonly CycleRead[];
+  dirs: ReadonlyMap<string, string>;
+  rows: CycleEntryRows;
+  adjust: CycleAdjustPort;
+}): React.ReactElement {
   const cyclesRef = useRef<HTMLDivElement | null>(null);
 
   // Start leaves the ready entry's arc command in the prompt of the Session
@@ -741,18 +787,26 @@ function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement 
  * folded by default and shows its count; whether it is open is the card's
  * own view scope, as an arc's fold is, and closing the card forgets it.
  */
-function ArcsShelved({ shelved }: { shelved: readonly ShelvedCycle[] }): React.ReactElement {
-  const [open, setOpen] = useState(false);
+function ArcsShelved({
+  shelved,
+  adjust,
+}: {
+  shelved: readonly ShelvedCycle[];
+  adjust: CycleAdjustPort;
+}): React.ReactElement {
+  // The head shows the press at once; the rows follow at the beat's end.
+  const [picked, open, pick] = useHeldChoice(false, adjust);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   return (
-    <div className="arcs-shelved" data-slot="arcs-shelved" data-open={open || undefined}>
+    <div className="arcs-shelved" data-slot="arcs-shelved" data-open={open || undefined} ref={rootRef}>
       <button
         type="button"
         className="arcs-shelved-head"
         data-slot="arcs-shelved-head"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-expanded={picked}
+        onClick={() => pick((o) => !o, rootRef.current)}
       >
-        <TugDisclosure expanded={open} size={14} />
+        <TugDisclosure expanded={picked} size={14} />
         <span className="arcs-shelved-title">Shelved</span>
         <span className="arcs-shelved-count" data-slot="arcs-shelved-count">{shelved.length}</span>
       </button>
@@ -767,7 +821,7 @@ function ArcsShelved({ shelved }: { shelved: readonly ShelvedCycle[] }): React.R
  * arc verb is passed, so the ledger draws none; a closed cycle is a record,
  * and nothing undrops.
  */
-function ArcsClosedLedger({ cycle }: { cycle: ClosedCycle }): React.ReactElement {
+function ArcsClosedLedger({ cycle, adjust }: { cycle: ClosedCycle; adjust: CycleAdjustPort }): React.ReactElement {
   const snapshot = useChangesetAll();
   const followedSession = useFollowedSessionId();
   const read = useMemo(
@@ -783,7 +837,7 @@ function ArcsClosedLedger({ cycle }: { cycle: ClosedCycle }): React.ReactElement
   const markSeen = useCallback((ids: readonly string[]) => markCycleSeen(cycle.id, ids), [cycle.id]);
   return (
     <div className="arcs-closed-ledger" data-slot="arcs-closed-ledger">
-      <CycleLedger read={read} whole seen={seen} onSeen={markSeen} onOpenSession={openCitedSession} />
+      <CycleLedger read={read} whole seen={seen} onSeen={markSeen} onOpenSession={openCitedSession} adjust={adjust} />
     </div>
   );
 }
@@ -797,11 +851,15 @@ function ArcsClosedLedger({ cycle }: { cycle: ClosedCycle }): React.ReactElement
 function ArcsClosedRow({
   cycle,
   open,
+  picked,
   onToggle,
+  adjust,
 }: {
   cycle: ClosedCycle;
   open: boolean;
+  picked: boolean;
   onToggle: (id: string) => void;
+  adjust: CycleAdjustPort;
 }): React.ReactElement {
   return (
     <div className="arcs-closed-item" data-slot="arcs-closed-item" data-cycle={cycle.id} data-open={open || undefined}>
@@ -809,7 +867,7 @@ function ArcsClosedRow({
         type="button"
         className="arcs-closed-row"
         data-slot="arcs-closed-row"
-        aria-expanded={open}
+        aria-expanded={picked}
         onClick={() => onToggle(cycle.id)}
       >
         <span className="arcs-shelved-line">
@@ -832,7 +890,7 @@ function ArcsClosedRow({
           </span>
         </span>
       </button>
-      {open ? <ArcsClosedLedger cycle={cycle} /> : null}
+      {open ? <ArcsClosedLedger cycle={cycle} adjust={adjust} /> : null}
     </div>
   );
 }
@@ -850,24 +908,32 @@ function ArcsClosed({
   title,
   cycles,
   more,
+  adjust,
 }: {
   slot: "completed" | "dropped";
   title: string;
   cycles: readonly ClosedCycle[];
   more: readonly ClosedMore[];
+  adjust: CycleAdjustPort;
 }): React.ReactElement {
-  const [open, setOpen] = useState(false);
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const toggle = useCallback((id: string) => {
-    setOpened((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }, []);
+  // The fold and each closed cycle's row show the press at once; what they
+  // open follows at the beat's end.
+  const [picked, open, pick] = useHeldChoice(false, adjust);
+  const [pickedRows, opened, pickRow] = useHeldChoice<ReadonlySet<string>>(new Set(), adjust);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const toggle = useCallback(
+    (id: string) => {
+      const row = rootRef.current?.querySelector<HTMLElement>(`[data-slot="arcs-closed-item"][data-cycle="${CSS.escape(id)}"]`);
+      pickRow((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }, row ?? rootRef.current);
+    },
+    [pickRow],
+  );
   // An opened ledger's brief atom opens the brief, as it does in an open
   // cycle; the fold mounts the layer itself because it stands outside both.
-  const rootRef = useRef<HTMLDivElement | null>(null);
   useAnnotationClicks(rootRef, {});
   return (
     <div
@@ -880,16 +946,23 @@ function ArcsClosed({
         type="button"
         className="arcs-shelved-head"
         data-slot={`arcs-${slot}-head`}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-expanded={picked}
+        onClick={() => pick((o) => !o, rootRef.current)}
       >
-        <TugDisclosure expanded={open} size={14} />
+        <TugDisclosure expanded={picked} size={14} />
         <span className="arcs-shelved-title">{title}</span>
         <span className="arcs-shelved-count" data-slot={`arcs-${slot}-count`}>{cycles.length}</span>
       </button>
       {open
         ? cycles.map((cycle) => (
-            <ArcsClosedRow key={cycle.id} cycle={cycle} open={opened.has(cycle.id)} onToggle={toggle} />
+            <ArcsClosedRow
+              key={cycle.id}
+              cycle={cycle}
+              open={opened.has(cycle.id)}
+              picked={pickedRows.has(cycle.id)}
+              onToggle={toggle}
+              adjust={adjust}
+            />
           ))
         : null}
       {open
@@ -925,18 +998,27 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   // the snapshot, would drop a bit held inside it, and a rail card that
   // re-projects on every beat would be a row folding itself shut while you
   // read it.
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const toggle = useCallback((ownerId: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(ownerId)) next.add(ownerId);
-      return next;
-    });
-  }, []);
+  //
+  // Every press on the card goes through one port, so it waits the beat and
+  // then fits the card: the cue shows the press at once, and the steps are
+  // drawn at the beat's end.
+  const adjust = useArcsAdjust(cardId);
+  const [picked, expanded, pickExpanded] = useHeldChoice<ReadonlySet<string>>(new Set(), adjust);
+  const toggle = useCallback(
+    (ownerId: string) => {
+      const row = document.querySelector<HTMLElement>(`[data-slot="arcs-row"][data-owner="${CSS.escape(ownerId)}"]`);
+      pickExpanded((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(ownerId)) next.add(ownerId);
+        return next;
+      }, row);
+    },
+    [pickExpanded],
+  );
   const items = useMemo(() => listArcsCard(projection), [projection]);
   const dataSource = useMemo(
-    () => new CockpitRowsDataSource(items, expanded, toggle),
-    [items, expanded, toggle],
+    () => new CockpitRowsDataSource(items, picked, expanded, toggle),
+    [items, picked, expanded, toggle],
   );
   // Whether the keyboard has a row to walk onto: the loose arcs and the
   // paperwork. A card of cycles alone has surfaces and no list.
@@ -1001,7 +1083,13 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
           data-card-content=""
         >
           {projection.cycles.length > 0 ? (
-            <ArcsCycles cardId={cardId} cycles={projection.cycles} dirs={projection.dirs} rows={projection.rows} />
+            <ArcsCycles
+              cardId={cardId}
+              cycles={projection.cycles}
+              dirs={projection.dirs}
+              rows={projection.rows}
+              adjust={adjust}
+            />
           ) : null}
           {listed ? (
             <TugListView<CockpitRowsDataSource>
@@ -1016,17 +1104,24 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               className="arcs-list"
             />
           ) : null}
-          {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} /> : null}
+          {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} adjust={adjust} /> : null}
           {projection.completed.length > 0 ? (
             <ArcsClosed
               slot="completed"
               title="Completed"
               cycles={projection.completed}
               more={projection.dropped.length > 0 ? [] : projection.closedMore}
+              adjust={adjust}
             />
           ) : null}
           {projection.dropped.length > 0 ? (
-            <ArcsClosed slot="dropped" title="Dropped" cycles={projection.dropped} more={projection.closedMore} />
+            <ArcsClosed
+              slot="dropped"
+              title="Dropped"
+              cycles={projection.dropped}
+              more={projection.closedMore}
+              adjust={adjust}
+            />
           ) : null}
         </div>
       </ArcVerbsHost>

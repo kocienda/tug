@@ -194,8 +194,19 @@ export interface CycleShadePick {
   open: boolean;
 }
 
-/** The shade as it rises: the arc in hand on the line, closed. */
+/** The shade's rest with no arc of its session running: the arc in hand on the line, closed. */
 export const CYCLE_SHADE_REST: CycleShadePick = { shown: null, open: false };
+
+/** The shade's rest while its session's own arc runs: that arc on the line, open to its steps. */
+export const CYCLE_SHADE_REST_OPEN: CycleShadePick = { shown: null, open: true };
+
+/**
+ * The shade as it rises, and what a press on the map's ground returns it to.
+ * While the session's own arc is running it is the arc in hand, so the line
+ * shows it open to its steps; otherwise the arc in hand stands closed.
+ */
+export const cycleShadeRest = (read: Pick<CycleRead, "now">): CycleShadePick =>
+  read.now !== null ? CYCLE_SHADE_REST_OPEN : CYCLE_SHADE_REST;
 
 /**
  * The arc on the shade's line: the one a tile press put there while the
@@ -224,16 +235,17 @@ export function pressCycleShadeTile(
   return read.entries.some((e) => e.key === key) ? { shown: key, open: true } : pick;
 }
 
-/** The pick after a press on the map's ground: the arc in hand, closed. */
-export const pressCycleShadeGround = (): CycleShadePick => CYCLE_SHADE_REST;
+/** The pick after a press on the map's ground: the shade's rest, see {@link cycleShadeRest}. */
+export const pressCycleShadeGround = (read: Pick<CycleRead, "now">): CycleShadePick => cycleShadeRest(read);
 
 /** The pick after a press on the line itself: its steps open and close. */
 export const pressCycleShadeLine = (pick: CycleShadePick): CycleShadePick => ({ shown: pick.shown, open: !pick.open });
 
 /**
  * The one map tile drawn as selected: the arc on the line, once a press put
- * it there or opened it. The arc in hand at rest marks no tile, and a seal is
- * never selected: its press raises a reading and leaves the line alone.
+ * it there or opened it, or once the shade rose with it open. The arc in hand
+ * closed marks no tile, and a seal is never selected: its press raises a
+ * reading and leaves the line alone.
  */
 export function cycleShadeChosen(
   read: Pick<CycleRead, "entries" | "now" | "next">,
@@ -245,11 +257,11 @@ export function cycleShadeChosen(
 
 /**
  * The pick the read still supports: an arc the cycle no longer holds leaves
- * the line to the arc in hand, closed.
+ * the line to the shade's rest.
  */
-export function cycleShadeKeeps(read: Pick<CycleRead, "entries">, pick: CycleShadePick): CycleShadePick {
+export function cycleShadeKeeps(read: Pick<CycleRead, "entries" | "now">, pick: CycleShadePick): CycleShadePick {
   if (pick.shown === null || read.entries.some((e) => e.key === pick.shown)) return pick;
-  return CYCLE_SHADE_REST;
+  return cycleShadeRest(read);
 }
 
 /**

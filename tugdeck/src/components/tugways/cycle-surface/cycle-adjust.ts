@@ -29,6 +29,8 @@ import {
   CYCLE_ADJUST_RECORD_WAIT_MS,
   CycleAdjustBeat,
   cycleAdjustWant,
+  CYCLE_MAP_COMPACT_FLOOR_PX,
+  CYCLE_MAP_FLOOR_PX,
   cycleMapGive,
 } from "@/components/tugways/cycle-surface/cycle-adjust-model";
 import { arcReadStore } from "@/lib/arc-read-store";
@@ -58,11 +60,12 @@ export interface CycleAdjustHost {
    */
   leads?: boolean;
   /**
-   * Whether a change of view fits: with no row open, the settle after a
-   * change routed through `hold` with `fit` stands the host at everything
-   * its scroller holds, up to its room. A view changes what every surface
-   * in the scroller shows, so the height that serves it is the whole
-   * content's, not the pressed surface's.
+   * Whether every press fits the host to its content, both ways: the rest is
+   * no floor. With no row open the settle stands the host at everything its
+   * scroller holds, up to its room, below its rest when that is less; with a
+   * row open it stands at what that row needs, smaller than the rest alike,
+   * and a leading row is given no room at the scroller's end to make up a
+   * rest. The height a press freed goes to the host's neighbours.
    */
   fits?: boolean;
 }
@@ -76,11 +79,9 @@ export interface CycleAdjustPort {
    * `slot` takes the earlier one's place, and holds in different slots all
    * run, in the order they were last held: one card draws several cycles
    * through one port, and a pick in one must not drop a pick in another, nor
-   * a change of view. Absent, the slot is the surface. With `fit`, the
-   * change is a change of view: on a host that `fits`, the settle that
-   * follows stands it at its whole content.
+   * a fold's. Absent, the slot is the surface.
    */
-  hold(surface: HTMLElement | null, change: () => void, slot?: unknown, fit?: boolean): void;
+  hold(surface: HTMLElement | null, change: () => void, slot?: unknown): void;
   /** Drop a pending beat and any wait, applying what was held and moving nothing. */
   cancel(): void;
   /** Cancel, lift the map's squeeze, and put the host back at rest at once. */
@@ -130,7 +131,7 @@ export function squeezeMap(surface: HTMLElement, short: number): number {
   map.style.maxBlockSize = held === "" ? `${own}px` : held;
   void map.offsetHeight;
   map.style.transition = "";
-  const give = cycleMapGive(short, own);
+  const give = cycleMapGive(short, own, map.dataset.size === "compact" ? CYCLE_MAP_COMPACT_FLOOR_PX : CYCLE_MAP_FLOOR_PX);
   map.style.maxBlockSize = `${own - give}px`;
   map.dataset.cycleOwn = String(own);
   const mark = map.querySelector<HTMLElement>("[data-chosen]");
@@ -269,7 +270,7 @@ function leadTo(scroller: HTMLElement, top: number, height: number): void {
  * leaves the subject, and on one whose pin stands above it the give leaves
  * the chrome, so the scroller gains it with no change to the host.
  */
-function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: number, fit: boolean): void {
+function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: number): void {
   if (!surface.isConnected) return;
   const scroller = host.scroller(surface);
   if (scroller === null) return;
@@ -281,18 +282,20 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
   const room = spans.room - chrome;
   // Whether the pin stands inside the scroller (the card, where it is sticky
   // and the rows pass under it) or above it (the shade's list). Read from
-  // the pin, never the map: the Active and Pending views draw a strip in its
-  // place, and a rail surface read as the shade's leads its row to under the
-  // pin and asks for a height below its rest.
+  // the pin, never the map: the card draws no map, and a rail surface read
+  // as the shade's leads its row to under the pin and asks for a height
+  // below its rest.
   const pinEl = surface.querySelector<HTMLElement>(PIN);
   const inside = pinEl !== null && scroller.contains(pinEl);
   const pinned = inside ? m.pin : 0;
   const lead = host.leads === true && m.open;
+  const fit = host.fits === true;
   surface.style.setProperty(CYCLE_ADJUST_MOVE_PROPERTY, `${moveMs}ms`);
   const give = squeezeMap(surface, m.open ? pinned + m.span - room : 0);
-  // After a change of view with no row open: everything the scroller holds,
-  // read once the map has its own height back.
-  const content = fit && host.fits === true && !m.open ? { content: Math.ceil(contentEnd(scroller)) } : {};
+  // On a host that fits, with no row open: everything the scroller holds,
+  // read once the map has its own height back and any lead room is lifted.
+  if (fit && !m.open) setLeadRoom(scroller, 0);
+  const content = fit && !m.open ? { content: Math.ceil(contentEnd(scroller)) } : {};
   const want = inside
     ? cycleAdjustWant({
         all: m.all - give,
@@ -301,7 +304,8 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
         open: m.open,
         rest,
         room,
-        ...(lead ? { below: m.below, keepRest: true } : {}),
+        fit,
+        ...(lead ? { below: m.below, keepRest: !fit } : {}),
         ...content,
       })
     : (() => {
@@ -313,11 +317,18 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
           open: m.open,
           rest: rest + give,
           room: room + give,
+          fit,
           ...(lead ? { below: m.below } : {}),
           ...content,
         });
       })();
-  if (!m.open && want.height + chrome <= spans.rest + 0.5) host.grant(null, moveMs);
+  // Nothing open at the rest hands the host back its rest. A host that fits
+  // stands below its rest by asking for it, so only its rest exactly is a
+  // hand-back.
+  const atRest = fit
+    ? Math.abs(want.height + chrome - spans.rest) <= 0.5
+    : want.height + chrome <= spans.rest + 0.5;
+  if (!m.open && atRest) host.grant(null, moveMs);
   else host.grant(want.height + chrome, moveMs);
   if (lead && !inside) {
     leadTo(scroller, m.firstOpenTop, want.height);
@@ -327,8 +338,8 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
     // Under the pin, which holds the scroller's top while the rows pass
     // under it. When what follows the row is too short for the scroller to
     // reach it, the scroller is given the room it lacks at its end. A
-    // scroller standing taller than the height it is moving to (a card a
-    // change of view fitted) cannot scroll that far yet, so the scroll
+    // scroller standing taller than the height it is moving to (a card an
+    // earlier press fitted larger) cannot scroll that far yet, so the scroll
     // follows the height down.
     const top = Math.max(0, m.firstOpenTop - pinned);
     setLeadRoom(scroller, Math.ceil(top + want.height - contentEnd(scroller)));
@@ -347,8 +358,8 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
 
 /**
  * Click, then adjust, for one host. Returns a stable port: a surface calls
- * `press` from the commit that changed what is open, a host routes a change
- * of view through `hold`, and the host's own gestures call `cancel` or
+ * `press` from the commit that changed what is open, a host routes a choice
+ * of its own (a fold) through `hold`, and the host's own gestures call `cancel` or
  * `reset`. One port serves every surface its host draws; the subject is the
  * surface last named.
  */
@@ -358,8 +369,6 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
   const subjectRef = useRef<HTMLElement | null>(null);
   const beatRef = useRef<CycleAdjustBeat | null>(null);
   const heldRef = useRef(new Map<unknown, () => void>());
-  // Whether a change of view is held or has run since the last settle.
-  const fitRef = useRef(false);
   useLayoutEffect(() => {
     hostRef.current = host;
     optsRef.current = opts;
@@ -382,7 +391,6 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
       heldRef.current.clear();
       for (const each of changes) each();
       delete subjectRef.current?.dataset[PENDING];
-      fitRef.current = false;
     };
     return {
       press: (surface) => {
@@ -390,13 +398,12 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
         pending();
         beatRef.current?.press();
       },
-      hold: (surface, change, slot, fit) => {
+      hold: (surface, change, slot) => {
         name(surface);
         if (beatRef.current === null) {
           change();
           return;
         }
-        if (fit === true) fitRef.current = true;
         pending();
         const held = heldRef.current;
         const key = slot ?? surface;
@@ -439,9 +446,7 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
         const subject = subjectRef.current;
         if (subject === null) return;
         delete subject.dataset[PENDING];
-        const fit = fitRef.current;
-        fitRef.current = false;
-        settleSubject(subject, hostRef.current, moveMs(), fit);
+        settleSubject(subject, hostRef.current, moveMs());
       },
     });
     beatRef.current = beat;

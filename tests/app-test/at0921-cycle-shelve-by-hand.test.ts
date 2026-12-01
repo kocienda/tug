@@ -245,7 +245,8 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         expect(shelved.shelf, "the card has a Shelved disclosure, folded, with its count").toEqual({ open: false, count: "1", rows: [] });
         expect(shelved.shelfLast, "at the card's foot").toBe(true);
         await rail.click(shelfHead);
-        await until(`r.shelf !== null && r.shelf.open`);
+        // The head shows the press at once; the row follows at the beat's end.
+        await until(`r.shelf !== null && r.shelf.open && r.shelf.rows.length > 0`);
         const listed = await card();
         note("at0921 listed", JSON.stringify(listed.shelf));
         expect(listed.shelf?.rows.length, "open, it has one row").toBe(1);
