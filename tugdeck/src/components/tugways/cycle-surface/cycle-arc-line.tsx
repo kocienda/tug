@@ -51,11 +51,11 @@ import "./cycle-surface.css";
 import "./cycle-arc-line.css";
 
 import React from "react";
-import { Play } from "lucide-react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
 import { ArcStepItems } from "@/components/tugways/arc-step-list";
 import { CycleEntryMark } from "@/components/tugways/cycle-entry-mark";
+import { CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
   cycleArcNotes,
@@ -298,15 +298,7 @@ export function CycleArcOpen({ entry, read, headed, steps, record }: CycleArcOpe
             edge with its word, and every other verb rides the trailing edge. */}
         <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
           {entry.state === "ready" && onStart !== undefined ? (
-            <TugPushButton
-              size="xs"
-              subtype="icon-text"
-              emphasis="outlined"
-              icon={<Play />}
-              onClick={() => onStart(entry)}
-            >
-              Start
-            </TugPushButton>
+            <CycleStartButton entry={entry} read={read} onStart={onStart} />
           ) : null}
           {verbRow !== null && verbRow !== undefined && verbRow !== false ? (
             <div className="tug-cycle-arc-verbs-host">{verbRow}</div>

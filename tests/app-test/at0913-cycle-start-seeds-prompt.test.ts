@@ -19,7 +19,19 @@
  *   3. The press rings the pane of the card the command landed in ([P04]).
  *   4. Nothing was sent: the session has no turn in flight and none queued.
  *
+ * The second test presses the same Start in the Cycles & Arcs sidebar card,
+ * which follows card A. That card is a body of its own, so its Start reaches
+ * card A's prompt through the shell (`seed-command-in-card`) rather than on
+ * its own page, the path the shade's Start takes. The same draft lands, the
+ * same card is rung, and nothing is sent.
+ *
+ * Its Start also carries a menu of its own, read before the press: a
+ * right-click offers Run in New Session, Copy Command and Copy Command as
+ * Plain Text, and nothing else. Each copy is read off the system pasteboard,
+ * and after the press Run in New Session opens a second Session card.
+ *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-start-button.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
@@ -32,6 +44,7 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
+import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
 import { waitForRing } from "./card-chrome-fixture";
 import { restoreSettled } from "./overlay-fixture";
@@ -67,6 +80,9 @@ const FOOT = `${LIST} [data-slot="cycle-arc-foot"]`;
 const START = `${FOOT} [data-slot="cycle-arc-verbs"] button`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
+/** The Cycles & Arcs card's line for the ready entry, and the verbs in its foot. */
+const RAIL_LINE = '.arcs-section [data-slot="arcs-cycles"] [data-slot="cycle-arc-line"]';
+const RAIL_START = '.arcs-section [data-slot="arcs-cycles"] [data-slot="cycle-arc-verbs"] button';
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -222,7 +238,144 @@ describe.skipIf(!SHOULD_RUN)("AT0913: Start leaves the arc command in the prompt
     },
     TEST_TIMEOUT_MS,
   );
+
+  test(
+    "a press on Start in the Cycles & Arcs card seeds the followed Session card's prompt and sends nothing",
+    async () => {
+      const tugbankPath = mkTempTugbank();
+      seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      const app = await launchTugApp({
+        testName: "at0913-cycle-start-seeds-prompt-sidebar",
+        env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
+      });
+      try {
+        await app.seedDeckState({ state: sessionCardShape({ width: 900, height: 900 }), focusCardId: "A" });
+        await app.waitForCondition<boolean>(
+          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+          { timeoutMs: 30_000 },
+        );
+        await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
+        await app.awaitEngineReady("A", { timeoutMs: 30_000 });
+        await restoreSettled(app, "A");
+        await app.dispatchControlAction("toggle-arcs");
+        const rail = kindBody(app, "dashes");
+
+        // ── The sidebar's line for the ready entry, opened to its Start ───
+        await rail.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(RAIL_LINE)}) !== null`, {
+          timeoutMs: 30_000,
+        });
+        await rail.click(RAIL_LINE);
+        await rail.waitForCondition<boolean>(
+          `Array.from(document.querySelectorAll(${JSON.stringify(RAIL_START)})).some((b) => (b.textContent ?? "").trim() === "Start")`,
+          { timeoutMs: 8_000 },
+        );
+        const before = await app.body("A").evalJS<PromptReading>(readPrompt());
+        note("at0913 sidebar prompt before", JSON.stringify(before));
+        expect(before.atoms, "the composer starts with no command in it").toEqual([]);
+
+        // ── Start's own menu: one run and the two copies ──────────────────
+        const COMMAND = `/arc ${DERIVED} @${BRIEF}`;
+        const items = await openStartMenu(rail);
+        note("at0913 Start's menu", JSON.stringify(items));
+        expect(items, "Start's menu is the run and the two copies").toEqual([
+          "run-command-in-new-session",
+          "copy-command",
+          "copy-command-as-plain-text",
+        ]);
+        setPasteboard("at0913-sentinel");
+        await pickRailItem(rail, "copy-command-as-plain-text");
+        expect(await pasteboardOff("at0913-sentinel"), "the plain copy is the bare command").toBe(COMMAND);
+        await openStartMenu(rail);
+        setPasteboard("at0913-sentinel");
+        await pickRailItem(rail, "copy-command");
+        expect(await pasteboardOff("at0913-sentinel"), "the copy is the command, backticked").toBe("`" + COMMAND + "`");
+
+        // ── Start, pressed in another card, lands in card A's prompt ──────
+        await rail.evalJS<boolean>(
+          `(() => {
+             const start = Array.from(document.querySelectorAll(${JSON.stringify(RAIL_START)})).find((b) => (b.textContent ?? "").trim() === "Start");
+             start?.click();
+             return start !== undefined;
+           })()`,
+        );
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(PROMPT)})?.querySelector('img[data-atom-type="command"]') != null`,
+          { timeoutMs: 8_000 },
+        );
+        const seeded = await app.body("A").evalJS<PromptReading>(readPrompt());
+        note("at0913 sidebar prompt after Start", JSON.stringify(seeded));
+        expect(seeded.atoms[0], "the draft leads with the arc command's chip").toBe("command:arc");
+        expect(seeded.text, "then the name /arc derives from the brief's path").toContain(DERIVED);
+
+        // ── The card the command landed in is rung, and nothing was sent ──
+        await waitForRing(app, "A");
+        const facts = await app.body("A").evalJS<{ activeTurnKey: string | null; queuedTurnKeys: string[] }>(
+          `window.__tug.turnFacts("A")`,
+        );
+        note("at0913 sidebar turn facts after Start", JSON.stringify(facts));
+        expect(facts.activeTurnKey, "no turn is in flight").toBeNull();
+        expect(facts.queuedTurnKeys, "and none is queued").toEqual([]);
+
+        // ── Run in New Session opens a second Session card ────────────────
+        // card-dom: shell — the deck's cards: one placeholder per card in the shell.
+        const COUNT_CARDS = `document.querySelectorAll('[data-card-id]').length`;
+        const cardsBefore = await app.evalJS<number>(COUNT_CARDS);
+        await openStartMenu(rail);
+        await pickRailItem(rail, "run-command-in-new-session");
+        await app.waitForCondition<boolean>(`${COUNT_CARDS} > ${cardsBefore}`, { timeoutMs: 15_000 });
+      } finally {
+        await app.close();
+        rmTempTugbank(tugbankPath);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
 });
+
+type RailBody = ReturnType<typeof kindBody>;
+
+/** Right-click the sidebar's Start; the action of each row its menu opens with, in order. */
+async function openStartMenu(rail: RailBody): Promise<string[]> {
+  const start = '.arcs-section [data-slot="arcs-cycles"] [data-slot="cycle-arc-start"] button';
+  await rail.nativeRightClickAtElement(start);
+  await rail.waitForCondition<boolean>(`document.querySelector('[data-item-action="copy-command"]') !== null`, {
+    timeoutMs: 6_000,
+  });
+  return rail.evalJS<string[]>(
+    `Array.from(document.querySelectorAll('[data-item-action]')).map((el) => el.getAttribute("data-item-action") ?? "")`,
+  );
+}
+
+/** Click a row of the open menu by the action it dispatches, and wait for the menu to go. */
+async function pickRailItem(rail: RailBody, action: string): Promise<void> {
+  const point = await rail.evalJS<{ x: number; y: number } | null>(
+    `(() => {
+       const item = document.querySelector('[data-item-action=${JSON.stringify(action)}]');
+       if (item === null) return null;
+       const r = item.getBoundingClientRect();
+       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+     })()`,
+  );
+  expect(point, `the menu has a ${action} row`).not.toBeNull();
+  await rail.nativeClick(point as { x: number; y: number });
+  await rail.waitForCondition<boolean>(`document.querySelector('[data-item-action]') === null`, { timeoutMs: 6_000 });
+}
+
+/** Put `text` on the system pasteboard: a copy is read as a change from it. */
+function setPasteboard(text: string): void {
+  Bun.spawnSync(["pbcopy"], { stdin: Buffer.from(text) });
+}
+
+/** The pasteboard once it has moved off `sentinel`, or the sentinel after 3 s. */
+async function pasteboardOff(sentinel: string): Promise<string> {
+  const deadline = Date.now() + 3_000;
+  let seen = Bun.spawnSync(["pbpaste"]).stdout.toString();
+  while (seen === sentinel && Date.now() < deadline) {
+    await Bun.sleep(50);
+    seen = Bun.spawnSync(["pbpaste"]).stdout.toString();
+  }
+  return seen;
+}
 
 /** The script that reads the composer: its text, and each atom as `type:value`. */
 function readPrompt(): string {

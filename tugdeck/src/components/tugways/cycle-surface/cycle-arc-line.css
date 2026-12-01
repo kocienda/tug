@@ -244,6 +244,11 @@
   display: none;
 }
 
+/* Start's wrapper hosts its menu; the button is what is laid out. */
+.tug-cycle-arc-start {
+  display: inline-flex;
+}
+
 .tug-cycle-arc-verbs-host {
   flex: 1 1 auto;
   display: flex;

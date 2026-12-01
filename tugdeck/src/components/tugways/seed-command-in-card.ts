@@ -5,8 +5,12 @@
  * in a card's composer for the user to send. Inside the card's own page that
  * is the path a clicked slash command takes (`seedSlashCommand` over the
  * card's prompt target): the card comes forward and the draft is parked. From
- * another page the same act is asked of the card over the bus
- * (`card.seedCommand`), and the card's page runs it as its own.
+ * the shell the same act is asked of the card over the bus
+ * (`card.seedCommand`), and the card's page runs it as its own. From another
+ * card's body — the Cycles & Arcs card's Start, whose card is a body of its
+ * own — neither works: a body holds no other card's session, and the bus lets
+ * a body address only its own card. So a body asks the shell
+ * (`seed-command-in-card`), which is the hub that can reach the card.
  *
  * Either way the card is activated and its pane rung from the pressing page,
  * because the answer to the press is a card somewhere else on the deck and
@@ -24,6 +28,10 @@ import { cardServicesStore } from "@/lib/card-services-store";
 import { flashCardPane } from "@/lib/flash-pane-border";
 import { mayDeferCommitInView, transferFocusForActivation } from "@/focus-transfer";
 import { getCardDeck } from "@/lib/deck-store-registry";
+import { dispatchCommand } from "@/command-dispatch";
+
+/** The shell's command a body asks a card's seed of. */
+export const SEED_COMMAND_IN_CARD = "seed-command-in-card";
 
 /**
  * Seed `/name args` in the prompt of `cardId`, a card this page holds. False
@@ -45,15 +53,27 @@ export function seedCommandHere(cardId: string, name: string, args: string): boo
  * activated and its pane rung.
  */
 export function seedCommandInCard(cardId: string, name: string, args: string): boolean {
-  let seeded: boolean;
-  if (cardId !== page.cardId && bodyCardsStore.has(cardId)) {
-    cardSeedCommand.dispatch({ name, args }, { card: cardId });
-    seeded = true;
-  } else {
-    seeded = seedCommandHere(cardId, name, args);
+  // Another card, from a body: only the shell can reach it, and the shell
+  // fronts and rings it there.
+  if (page.isBody && cardId !== page.cardId) {
+    return dispatchCommand(SEED_COMMAND_IN_CARD, { cardId, name, args });
   }
+  const seeded = deliverSeedCommand(cardId, name, args);
   if (seeded) activateAndRing(cardId);
   return seeded;
+}
+
+/**
+ * Hand `/name args` to `cardId`'s page without fronting it: over the bus when
+ * the card is a body, here when this page holds it. The shell's
+ * `seed-command-in-card` fronts and rings the card itself, then calls this.
+ */
+export function deliverSeedCommand(cardId: string, name: string, args: string): boolean {
+  if (cardId !== page.cardId && bodyCardsStore.has(cardId)) {
+    cardSeedCommand.dispatch({ name, args }, { card: cardId });
+    return true;
+  }
+  return seedCommandHere(cardId, name, args);
 }
 
 /** Bring `cardId` forward on this page's deck and ring the pane that holds it. */

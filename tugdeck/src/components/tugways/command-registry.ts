@@ -2933,6 +2933,15 @@ export const COMMANDS: readonly CommandEntry[] = [
     parameterized: true,
   },
   {
+    // Its door is a cycle's Start in the Cycles & Arcs card, a body: leave
+    // the arc command in the followed Session card's prompt, which only the
+    // shell can reach from another body.
+    id: "seed-command-in-card",
+    title: "Seed Command in Card",
+    routing: "registry",
+    internal: true,
+  },
+  {
     // Its door is an Arcs card row: front the card working the arc and open
     // its Changes shade.
     id: "reveal-session-changes",

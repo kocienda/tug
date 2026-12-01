@@ -77,6 +77,7 @@ import {
 } from "./lib/card-session-binding-store";
 import { arcPressStore } from "./lib/arc-press-store";
 import { bodyCardsStore } from "./lib/body-cards-store";
+import { deliverSeedCommand, SEED_COMMAND_IN_CARD } from "./components/tugways/seed-command-in-card";
 import { sessionNameStore } from "./lib/session-name-store";
 import {
   identityKeyForSession,
@@ -1195,6 +1196,21 @@ function wireActionDispatch(
     if (!focusSessionCard("reveal-session-changes", cardId)) return;
     sendToCardContent(cardId, TUG_ACTIONS.REVEAL_CHANGES);
   });
+  // seed-command-in-card: a body's Start (the Cycles & Arcs card's) leaving a
+  // slash command in another card's prompt, unsent. A body can address only
+  // its own card, so the shell is asked: front and ring the card, then hand
+  // the command to its page.
+  registerAction(SEED_COMMAND_IN_CARD, (payload) => {
+    const { name, args } = payload;
+    if (typeof name !== "string" || typeof args !== "string") {
+      console.warn(`${SEED_COMMAND_IN_CARD}: missing or invalid name/args`, payload);
+      return;
+    }
+    if (!focusSessionCard(SEED_COMMAND_IN_CARD, payload.cardId)) return;
+    if (!deliverSeedCommand(payload.cardId, name, args)) {
+      console.warn(`${SEED_COMMAND_IN_CARD}: card "${payload.cardId}" has no session to take it`);
+    }
+  });
   // reveal-settings: open or raise the Settings card and show a section of
   // it. The request is parked until a Settings card is mounted — in this
   // document, or, when the card is a body, through the consumer the shell
@@ -1315,7 +1331,12 @@ function wireActionDispatch(
     // read in — a command about this project's files run against another
     // one is worse than no card at all. The origin's binding first, the
     // focused card's second, the same order the deck anchors placement in.
+    // A surface that knows the command's own project names it, and it wins:
+    // a cycle's Start names its cycle's checkout.
     const projectDir =
+      (typeof payload.projectDir === "string" && payload.projectDir !== ""
+        ? payload.projectDir
+        : undefined) ??
       (origin === null
         ? undefined
         : cardSessionBindingStore.getBinding(origin)?.projectDir) ??
