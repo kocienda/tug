@@ -282,9 +282,22 @@ describe("projectArcsCard — closed cycles", () => {
     const a = closedCycle("0000c001", "A", 1, "2026-11-20T10:00:00Z");
     const projection = projectArcsCard(withClosed([a], 7), NOBODY);
     expect(projection.closedMore).toEqual([
-      { project: DATA.projects[0]!.display_name, dir: DATA.projects[0]!.project_dir, count: 7 },
+      { project: DATA.projects[0]!.display_name, dir: DATA.projects[0]!.project_dir, count: 7, read: 1 },
     ]);
     expect(projectArcsCard(withClosed([a]), NOBODY).closedMore).toEqual([]);
+  });
+
+  test("a read page follows the frame's list, and its remainder replaces the frame's", () => {
+    const a = closedCycle("0000c001", "A", 1, "2026-11-20T10:00:00Z");
+    const b = closedCycle("0000c002", "B", 1, "2026-11-10T10:00:00Z");
+    const x = closedCycle("0000d001", "X", 0, "2026-11-01T10:00:00Z");
+    const dir = DATA.projects[0]!.project_dir;
+    const paged = projectArcsCard(withClosed([a], 7), NOBODY, new Map([[dir, { cycles: [a, b, x], more: 4, next: 4 }]]));
+    expect(paged.completed.map((r) => r.name)).toEqual(["A", "B"]);
+    expect(paged.dropped.map((r) => r.name)).toEqual(["X"]);
+    expect(paged.closedMore).toEqual([{ project: DATA.projects[0]!.display_name, dir, count: 4, read: 4 }]);
+    const done = projectArcsCard(withClosed([a], 7), NOBODY, new Map([[dir, { cycles: [b], more: 0, next: 2 }]]));
+    expect(done.closedMore).toEqual([]);
   });
 
   test("a card with only closed cycles is not empty", () => {

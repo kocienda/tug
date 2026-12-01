@@ -92,6 +92,7 @@ import { deliverSketchSearchAnswer } from "./lib/sketch-search-answers";
 import { sketchCitationStore } from "./lib/sketch-citation-store";
 import { cycleCitationStore } from "./lib/cycle-citation-store";
 import { arcReadStore } from "./lib/arc-read-store";
+import { closedCyclePagesStore } from "./lib/closed-cycle-pages-store";
 import { deliverScrubShareAnswer } from "./lib/share-scrub";
 import {
   applyAuthResultPayload,
@@ -128,6 +129,7 @@ import {
   decodeResolveSketchesOk,
   decodeResolveCyclesOk,
   decodeReadArcOk,
+  decodeReadClosedCyclesOk,
   decodeScrubShareTextErr,
   decodeScrubShareTextOk,
   decodeSearchArcsOk,
@@ -1945,6 +1947,21 @@ export function registerStoreTailActions(): void {
   registerAction("read_arc_err", (payload) => {
     console.warn("read_arc_err", payload.message);
     arcReadStore.applyFailed(typeof payload.request_id === "string" ? payload.request_id : null);
+  });
+
+  // read_closed_cycles_ok / _err: a page of a project's closed cycles past
+  // the frame's, read when the card's Completed or Dropped fold pages on.
+  registerAction("read_closed_cycles_ok", (payload) => {
+    const decoded = decodeReadClosedCyclesOk(payload);
+    if (decoded === null) {
+      console.warn("read_closed_cycles_ok: undecodable payload", payload);
+      return;
+    }
+    closedCyclePagesStore.applyPage(decoded);
+  });
+  registerAction("read_closed_cycles_err", (payload) => {
+    console.warn("read_closed_cycles_err", payload.message);
+    closedCyclePagesStore.applyFailed(typeof payload.request_id === "string" ? payload.request_id : null);
   });
 
   // resolve_sketches_ok / _err: the machine's answer to "which of these cited

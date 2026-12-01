@@ -28,6 +28,7 @@ import {
 import { compareArcEntries } from "@/lib/arc-order";
 import { projectCycles } from "@/lib/cycle-store";
 import { cycleLandedText } from "@/components/tugways/cards/session-cycle-shade-model";
+import type { ClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type {
   ArcChangesetEntry,
   CycleWire,
@@ -274,14 +275,16 @@ export interface ClosedCycle {
   cycle: CycleWire;
 }
 
-/** A project's closed cycles the frame counted and did not send. */
+/** A project's closed cycles that are counted and not yet read. */
 export interface ClosedMore {
   /** The project, as a row names it. */
   project: string;
   /** Its checkout. */
   dir: string;
-  /** How many closed cycles were left out. */
+  /** How many closed cycles are not yet read. */
   count: number;
+  /** How many of its closed cycles are read, the frame's and every page's: where the next page starts. */
+  read: number;
 }
 
 /** Everything the card draws, in the order it draws it. */
@@ -329,10 +332,16 @@ export interface ArcsCardProjection {
  * Dropped when none did: the split is by the cycle, so a cycle with one entry
  * landed and the rest dropped is Completed. Both lists are newest closed
  * first across every project.
+ *
+ * `pages` are the closed cycles read past the frame's, a page at a time
+ * (`closed-cycle-pages-store.ts`). Each project's pages follow its frame
+ * list, and its count of what is not yet read is the last page's when one
+ * has been read.
  */
 export function projectArcsCard(
   snapshot: WorkspacesChangesetSnapshot,
   followed: ArcsCardSession,
+  pages: ReadonlyMap<string, ClosedCyclePages> = new Map(),
 ): ArcsCardProjection {
   const allArcs = arcRowsFromSnapshot(snapshot);
   const allPlans = documentArcRowsFromSnapshot(snapshot);
@@ -384,7 +393,9 @@ export function projectArcsCard(
   const closedMore: ClosedMore[] = [];
   const counted = new Set<string>();
   for (const project of snapshot.projects) {
-    for (const cycle of project.closed_cycles ?? []) {
+    const sent = project.closed_cycles ?? [];
+    const paged = pages.get(project.project_dir);
+    for (const cycle of [...sent, ...(paged?.cycles ?? [])]) {
       if (seen.has(cycle.id)) continue;
       seen.add(cycle.id);
       if (cycle.entries.length === 0) continue;
@@ -400,10 +411,15 @@ export function projectArcsCard(
         cycle,
       });
     }
-    const more = project.closed_more ?? 0;
+    const more = paged !== undefined ? paged.more : (project.closed_more ?? 0);
     if (more > 0 && !counted.has(project.project_dir)) {
       counted.add(project.project_dir);
-      closedMore.push({ project: project.display_name, dir: project.project_dir, count: more });
+      closedMore.push({
+        project: project.display_name,
+        dir: project.project_dir,
+        count: more,
+        read: paged !== undefined ? paged.next : sent.length,
+      });
     }
   }
   // Newest closed first; the sort is stable, so frame order breaks a tie.

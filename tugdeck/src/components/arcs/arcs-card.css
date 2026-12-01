@@ -318,8 +318,7 @@
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .arcs-closed-more {
+  display: flex;
   padding-block: var(--tug-space-xs);
   padding-inline: var(--tug-space-md);
-  font-size: var(--tug-font-size-2xs);
-  color: var(--tug7-element-global-text-normal-muted-rest);
 }

@@ -592,6 +592,64 @@ pub(super) fn read_arc_body(
     body
 }
 
+/// A `read_closed_cycles` request: the project, where the page starts in its
+/// newest-closed-first order, how many it holds, and the asker's id.
+struct ClosedPageRequest {
+    project_dir: String,
+    offset: usize,
+    limit: usize,
+    request_id: Option<String>,
+}
+
+/// The most a page of closed cycles holds, whatever the asker asks for.
+const MAX_CLOSED_PAGE: usize = 50;
+
+fn parse_closed_page_payload(payload: &[u8]) -> Result<ClosedPageRequest, String> {
+    let value: serde_json::Value = serde_json::from_slice(payload)
+        .map_err(|_| "read_closed_cycles payload is not valid JSON".to_owned())?;
+    let project_dir = value
+        .get("project_dir")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| "read_closed_cycles payload is missing project_dir".to_owned())?;
+    let count = |key: &str| value.get(key).and_then(|v| v.as_u64()).map(|n| n as usize);
+    Ok(ClosedPageRequest {
+        project_dir,
+        offset: count("offset").unwrap_or(0),
+        limit: count("limit").unwrap_or(20).clamp(1, MAX_CLOSED_PAGE),
+        request_id: value
+            .get("request_id")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned),
+    })
+}
+
+/// The `read_closed_cycles_ok` body: one page of a project's closed cycles,
+/// in the order the frame sends its first ones, and how many follow it. A
+/// project that is no checkout answers with an empty page, so the asker
+/// settles rather than waits.
+fn read_closed_cycles_body(
+    paths: &Paths,
+    root: Option<&Path>,
+    request: &ClosedPageRequest,
+) -> serde_json::Value {
+    let (cycles, more) = match root {
+        Some(root) => {
+            crate::feeds::changeset::closed_cycles_page(paths, root, request.offset, request.limit)
+        }
+        None => (Vec::new(), 0),
+    };
+    serde_json::json!({
+        "action": "read_closed_cycles_ok",
+        "request_id": request.request_id,
+        "project_dir": request.project_dir,
+        "offset": request.offset,
+        "cycles": cycles,
+        "more": more,
+    })
+}
+
 /// The `<verb>_err` frame a malformed ask is answered with, so the deck can
 /// settle what it held pending rather than wait on a reply that never comes.
 fn refusal(verb: &str, message: String, request_id: Option<&str>) -> serde_json::Value {
@@ -688,6 +746,18 @@ impl AgentSupervisor {
                             request.created.as_deref(),
                             request.request_id.as_deref(),
                         )
+                    })
+                    .await
+                }
+                Err(message) => Ok(refusal(verb, message, request_id_of(payload).as_deref())),
+            },
+            ControlAction::ReadClosedCycles => match parse_closed_page_payload(payload) {
+                Ok(request) => {
+                    let root =
+                        crate::feeds::attribution::repo_root_for(Path::new(&request.project_dir))
+                            .await;
+                    tokio::task::spawn_blocking(move || {
+                        read_closed_cycles_body(&Paths::from_env(), root.as_deref(), &request)
                     })
                     .await
                 }

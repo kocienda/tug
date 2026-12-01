@@ -147,6 +147,19 @@ export function cycleLedgerLines(
   return all ? [...read.entries].sort((a, b) => a.n - b.n) : cycleArcsInHand(read, "rail", running);
 }
 
+/**
+ * Whether opening the cycle to every arc shows an arc its arcs in hand do
+ * not. The in-hand lines are always among the whole ledger's, so a whole
+ * ledger no longer than them shows nothing new: a cycle whose one arc is
+ * running has nothing for the chevron to open.
+ */
+export function cycleLedgerOpensMore(
+  read: Pick<CycleRead, "entries" | "now" | "next">,
+  running: CycleRunningLines = CYCLE_RUNNING_LINES,
+): boolean {
+  return cycleLedgerLines(read, true, running).length > cycleLedgerLines(read, false, running).length;
+}
+
 /** The count on the card's chevron: how many have landed of how many there are, as `3/4`. */
 export const cycleCountWords = (read: Pick<CycleRead, "landed" | "total">): string => `${read.landed}/${read.total}`;
 

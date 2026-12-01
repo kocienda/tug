@@ -2429,6 +2429,7 @@ impl AgentSupervisor {
             | A::ResolveCycles
             | A::SearchSketches
             | A::ReadArc
+            | A::ReadClosedCycles
             | A::CycleConfirmWant
             | A::CycleKeepFollowing
             | A::CycleDrop

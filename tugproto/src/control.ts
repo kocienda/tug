@@ -47,6 +47,7 @@ export const CONTROL_ACTIONS = [
   "resolve_cycles",
   "search_sketches",
   "read_arc",
+  "read_closed_cycles",
 
   // Supervisor: a cycle's sketch lineage, written from a cycle surface.
   "cycle_confirm_want",

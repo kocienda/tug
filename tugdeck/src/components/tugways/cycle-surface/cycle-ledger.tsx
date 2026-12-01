@@ -61,6 +61,7 @@ import {
   cycleKeeperTrouble,
   cycleLedgerKeeps,
   cycleLedgerLines,
+  cycleLedgerOpensMore,
   cycleNoArcWords,
 } from "@/components/tugways/cycle-surface/cycle-lines";
 import {
@@ -248,6 +249,14 @@ export function CycleLedger({
   const trouble = cycleKeeperTrouble(read.keeper);
   const chevronDot = cycleChevronDot(read, seen, lines);
   const housekeeping = whole && (shelving || dropAll !== null || refusal !== null);
+  // The chevron is a control only while pressing it changes what shows:
+  // more arcs than the ones in hand, or the Shelve and Drop All row. A cycle
+  // whose one arc is running has neither, and its count stands alone.
+  const opens =
+    cycleLedgerOpensMore(read) ||
+    (onShelve !== undefined && cycleMayShelve(read)) ||
+    dropAll !== null ||
+    refusal !== null;
   return (
     <CycleHostPartsContext.Provider value={hostParts}>
       <div
@@ -287,8 +296,9 @@ export function CycleLedger({
                 />
               ))}
             </span>
-            {wholeAlways ? (
-              // Every arc has a line already, so the count has nothing to open.
+            {wholeAlways || (!opens && !allPicked) ? (
+              // Every arc has a line already, or opening would show nothing
+              // more, so the count has nothing to open.
               <span className="tug-cycle-ledger-count tug-cycle-ledger-tally" data-slot="cycle-surface-landed">
                 {cycleCountWords(read)}
               </span>

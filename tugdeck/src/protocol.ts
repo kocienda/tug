@@ -16,6 +16,7 @@
 import type { InboundMessage, ReplayWindow } from "@tugproto/inbound";
 import type { ControlAction } from "@tugproto/control";
 import type { ReplayRequestReason } from "./lib/reload-reasons";
+import type { CycleWire } from "./lib/changeset-types";
 
 /** Feed identifiers for different data streams (open u8 namespace) */
 export const FeedId = {
@@ -2070,6 +2071,53 @@ export function decodeSearchArcsOk(payload: unknown): SearchArcsOk | null {
     requestId: typeof obj.request_id === "string" ? obj.request_id : null,
     projectDir: obj.project_dir,
     arcs,
+  };
+}
+
+/**
+ * Build a `read_closed_cycles` CONTROL request frame — "give me `limit` of
+ * this project's closed cycles from `offset`, newest closed first." The
+ * frame sends a project's first closed cycles; this reads the ones past
+ * them, a page at a time. The response is `read_closed_cycles_ok`.
+ */
+export function encodeReadClosedCycles(projectDir: string, offset: number, limit: number, requestId: string): Frame {
+  return controlFrame("read_closed_cycles", { project_dir: projectDir, offset, limit, request_id: requestId });
+}
+
+/** The decoded `read_closed_cycles_ok` CONTROL response: one page of a project's closed cycles. */
+export interface ReadClosedCyclesOk {
+  projectDir: string;
+  /** Where the page starts in the project's newest-closed-first order. */
+  offset: number;
+  cycles: readonly CycleWire[];
+  /** How many closed cycles follow the page. */
+  more: number;
+}
+
+/**
+ * Type guard + decoder for `read_closed_cycles_ok`. A frame with no project
+ * is refused; a cycle with no id or no entries list is dropped, since it
+ * cannot be drawn.
+ */
+export function decodeReadClosedCyclesOk(payload: unknown): ReadClosedCyclesOk | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const obj = payload as Record<string, unknown>;
+  if (obj.action !== "read_closed_cycles_ok") return null;
+  if (typeof obj.project_dir !== "string" || obj.project_dir.length === 0) return null;
+  const cycles: CycleWire[] = [];
+  if (Array.isArray(obj.cycles)) {
+    for (const cycle of obj.cycles) {
+      if (typeof cycle !== "object" || cycle === null) continue;
+      const c = cycle as Record<string, unknown>;
+      if (typeof c.id !== "string" || !Array.isArray(c.entries)) continue;
+      cycles.push(cycle as CycleWire);
+    }
+  }
+  return {
+    projectDir: obj.project_dir,
+    offset: typeof obj.offset === "number" ? obj.offset : 0,
+    cycles,
+    more: typeof obj.more === "number" ? obj.more : 0,
   };
 }
 

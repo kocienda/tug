@@ -18,6 +18,7 @@ import {
   cycleKeeperTrouble,
   cycleLedgerKeeps,
   cycleLedgerLines,
+  cycleLedgerOpensMore,
   cycleLineDot,
   cycleLineMark,
   cycleLineMuted,
@@ -398,6 +399,13 @@ describe("the card's ledger", () => {
 
   test("an opened cycle shows every entry in number order, landed and dropped included", () => {
     expect(numbers(cycleLedgerLines(cycle, true))).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test("the chevron opens more only when every arc is more than the arcs in hand", () => {
+    expect(cycleLedgerOpensMore(cycle)).toBe(true);
+    expect(cycleLedgerOpensMore(readOf([entry(1, "running")]))).toBe(false);
+    expect(cycleLedgerOpensMore(readOf([entry(1, "ready")]))).toBe(false);
+    expect(cycleLedgerOpensMore(readOf([entry(1, "joined"), entry(2, "running")]))).toBe(true);
   });
 
   test("the running-lines switch reaches a cycle that is not opened, and no other", () => {

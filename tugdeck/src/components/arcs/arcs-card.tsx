@@ -123,6 +123,7 @@ import "./arcs-card.css";
 import React, {
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -186,6 +187,7 @@ import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { CLOSED_PAGE_SIZE, closedCyclePagesStore, useClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type { ClosedCycle, ClosedMore, ShelvedCycle } from "./arcs-projection";
 import { sendCycleProposal } from "@/lib/cycle-proposal";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
@@ -666,13 +668,11 @@ function useHeldChoice<T>(
  * only while there is a cycle.
  */
 function ArcsCycles({
-  cardId,
   cycles,
   dirs,
   rows,
   adjust,
 }: {
-  cardId: string;
   cycles: readonly CycleRead[];
   dirs: ReadonlyMap<string, string>;
   rows: CycleEntryRows;
@@ -899,9 +899,14 @@ function ArcsClosedRow({
  * A fold of closed cycles at the card's foot, Completed or Dropped: built as
  * Shelved is, folded by default with its count beside its title, and mounted
  * only while it has a cycle. Which rows are open, and whether the fold is,
- * is the card's own view scope; closing the card forgets it. When the frame
- * counted closed cycles it did not send, the fold given `more` ends in one
- * line per project naming how many and the command that lists them all.
+ * is the card's own view scope; closing the card forgets it.
+ *
+ * A fold shows twenty rows at a time and ends in Show More while it holds
+ * more, or a project has closed cycles not yet read. A project can close
+ * hundreds, so the frame sends its twenty most recent and the rest are read
+ * a page at a time, one page ahead of the rows shown, so a press of Show
+ * More draws rows already held and resizes the card with them at the beat.
+ * The count is how many are held, with a `+` while some are not yet read.
  */
 function ArcsClosed({
   slot,
@@ -920,6 +925,7 @@ function ArcsClosed({
   // open follows at the beat's end.
   const [picked, open, pick] = useHeldChoice(false, adjust);
   const [pickedRows, opened, pickRow] = useHeldChoice<ReadonlySet<string>>(new Set(), adjust);
+  const [, shown, pickShown] = useHeldChoice(CLOSED_PAGE_SIZE, adjust);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const toggle = useCallback(
     (id: string) => {
@@ -935,6 +941,18 @@ function ArcsClosed({
   // An opened ledger's brief atom opens the brief, as it does in an open
   // cycle; the fold mounts the layer itself because it stands outside both.
   useAnnotationClicks(rootRef, {});
+  // Keep a page ahead of the rows shown: once the fold is open and holds
+  // fewer than the next press would show, ask each project with cycles not
+  // yet read for its next page. The store asks once per project at a time.
+  useEffect(() => {
+    if (!open || cycles.length >= shown + CLOSED_PAGE_SIZE) return;
+    for (const m of more) closedCyclePagesStore.request(m.dir, m.read);
+  }, [open, shown, cycles.length, more]);
+  const unread = more.length > 0;
+  const pressMore = (): void => {
+    const foot = rootRef.current?.querySelector<HTMLElement>(`[data-slot="arcs-${slot}-more"]`);
+    pickShown((n) => n + CLOSED_PAGE_SIZE, foot ?? rootRef.current);
+  };
   return (
     <div
       className="arcs-shelved arcs-closed"
@@ -951,10 +969,10 @@ function ArcsClosed({
       >
         <TugDisclosure expanded={picked} size={14} />
         <span className="arcs-shelved-title">{title}</span>
-        <span className="arcs-shelved-count" data-slot={`arcs-${slot}-count`}>{cycles.length}</span>
+        <span className="arcs-shelved-count" data-slot={`arcs-${slot}-count`}>{unread ? `${cycles.length}+` : cycles.length}</span>
       </button>
       {open
-        ? cycles.map((cycle) => (
+        ? cycles.slice(0, shown).map((cycle) => (
             <ArcsClosedRow
               key={cycle.id}
               cycle={cycle}
@@ -965,14 +983,19 @@ function ArcsClosed({
             />
           ))
         : null}
-      {open
-        ? more.map((m) => (
-            <span key={m.dir} className="arcs-closed-more" data-slot="arcs-closed-more">
-              {`${m.count} more in ${m.project}: `}
-              <code>tugtool cycle list --all</code>
-            </span>
-          ))
-        : null}
+      {open && (cycles.length > shown || unread) ? (
+        <div className="arcs-closed-more" data-slot={`arcs-${slot}-more`}>
+          <TugPushButton
+            size="2xs"
+            subtype="text"
+            emphasis="ghost"
+            disabled={cycles.length <= shown}
+            onClick={pressMore}
+          >
+            {cycles.length > shown ? "Show More" : "Reading…"}
+          </TugPushButton>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -985,10 +1008,12 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   // Here and elsewhere are read through the session's line, which moves on
   // its own beat.
   const lines = useSyncExternalStore(sessionLineStore.subscribe, sessionLineStore.getVersion);
+  // Closed cycles read past the frame's, a page at a time, by the folds.
+  const pages = useClosedCyclePages();
   const projection = useMemo(
-    () => projectArcsCard(snapshot, { session: followedSession }),
+    () => projectArcsCard(snapshot, { session: followedSession }, pages),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `lines` is the invalidation key: here and elsewhere are read from the line store
-    [snapshot, followedSession, lines],
+    [snapshot, followedSession, lines, pages],
   );
   // Which arcs are showing their steps. Card-local view scope: closing the
   // card forgets every fold, which is the right lifetime for a reading. The
@@ -1084,7 +1109,6 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
         >
           {projection.cycles.length > 0 ? (
             <ArcsCycles
-              cardId={cardId}
               cycles={projection.cycles}
               dirs={projection.dirs}
               rows={projection.rows}
@@ -1110,7 +1134,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               slot="completed"
               title="Completed"
               cycles={projection.completed}
-              more={projection.dropped.length > 0 ? [] : projection.closedMore}
+              more={projection.closedMore}
               adjust={adjust}
             />
           ) : null}

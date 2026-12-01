@@ -2168,13 +2168,7 @@ fn cycle_lists_in(
         .iter()
         .map(|record| tugarc_core::cycle::view_cycle_in(&log, record))
         .partition(|view| view.closed);
-    let mut closed: Vec<_> = closed
-        .into_iter()
-        .filter(|view| !view.entries.is_empty())
-        .collect();
-    // Newest closed first; the sort is stable, so cycles that closed at the
-    // same moment keep the record order.
-    closed.sort_by(|a, b| b.closed_at.cmp(&a.closed_at));
+    let closed = newest_closed_first(closed);
     let closed_more = closed.len().saturating_sub(MAX_WIRE_CLOSED_CYCLES) as u32;
     let wire = |view| cycle_wire(paths, root, view, bound_by_arc, callsign_by_arc);
     CycleLists {
@@ -2186,6 +2180,56 @@ fn cycle_lists_in(
             .collect(),
         closed_more,
     }
+}
+
+/// The closed cycles holding at least one entry, newest closed first. The
+/// sort is stable, so cycles that closed at the same moment keep the record
+/// order; the frame's list and every page past it read this one order.
+fn newest_closed_first(
+    closed: Vec<tugarc_core::cycle::CycleView>,
+) -> Vec<tugarc_core::cycle::CycleView> {
+    let mut closed: Vec<_> = closed
+        .into_iter()
+        .filter(|view| !view.entries.is_empty())
+        .collect();
+    closed.sort_by(|a, b| b.closed_at.cmp(&a.closed_at));
+    closed
+}
+
+/// One page of a checkout's closed cycles: up to `limit` of them from
+/// `offset` in the frame's order, newest closed first, and how many follow
+/// the page. It is the read behind the card's "Show more", so a project with
+/// hundreds of closed cycles never sends them all in every frame. A closed
+/// cycle names no live session, so the page carries none.
+pub(crate) fn closed_cycles_page(
+    paths: &Paths,
+    root: &Path,
+    offset: usize,
+    limit: usize,
+) -> (Vec<CycleWire>, u32) {
+    if arcs_hidden_for(root) {
+        return (Vec::new(), 0);
+    }
+    let records = tugarc_core::cycle::cycles(paths, root);
+    let log_path = tugtool_core::paths::arc_log_path_at(paths, root);
+    let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    let closed = newest_closed_first(
+        records
+            .iter()
+            .map(|record| tugarc_core::cycle::view_cycle_in(&log, record))
+            .filter(|view| view.closed)
+            .collect(),
+    );
+    let total = closed.len();
+    let none = HashMap::new();
+    let page: Vec<CycleWire> = closed
+        .into_iter()
+        .skip(offset)
+        .take(limit)
+        .map(|view| cycle_wire(paths, root, view, &none, &none))
+        .collect();
+    let after = total.saturating_sub(offset.saturating_add(page.len())) as u32;
+    (page, after)
 }
 
 /// One cycle view on the wire. The live session — the owner key, the bound
@@ -6140,6 +6184,28 @@ Some context.
         assert_eq!(lists.open.len(), 1, "the open list is unchanged");
         assert_eq!(lists.closed.len(), 20, "the first twenty go whole");
         assert_eq!(lists.closed_more, 2, "and the rest are counted");
+
+        // A page past the frame's twenty reads on in the same order.
+        let (page, more) = closed_cycles_page(&paths, &root, 20, 20);
+        assert_eq!(page.len(), 2, "the page holds the two the frame left out");
+        assert_eq!(more, 0, "and nothing follows it");
+        let last = lists.closed.last().unwrap().closed_at.clone();
+        assert!(
+            page.iter().all(|c| c.closed_at <= last),
+            "older than every cycle the frame sent"
+        );
+        let (page, more) = closed_cycles_page(&paths, &root, 0, 5);
+        assert_eq!(
+            page.iter().map(|c| c.id.clone()).collect::<Vec<_>>(),
+            lists
+                .closed
+                .iter()
+                .take(5)
+                .map(|c| c.id.clone())
+                .collect::<Vec<_>>(),
+            "the first page is the frame's first five",
+        );
+        assert_eq!(more, 17);
         let order: Vec<&str> = lists.closed.iter().map(|c| c.name.as_str()).collect();
         let want: Vec<String> = (2..22).rev().map(|i| format!("Closed {i}")).collect();
         assert_eq!(order, want, "newest closed first");

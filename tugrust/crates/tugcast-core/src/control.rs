@@ -80,6 +80,7 @@ control_actions! {
     ResolveCycles => "resolve_cycles",
     SearchSketches => "search_sketches",
     ReadArc => "read_arc",
+    ReadClosedCycles => "read_closed_cycles",
 
     // Supervisor: a cycle's sketch lineage, written from a cycle surface.
     CycleConfirmWant => "cycle_confirm_want",
