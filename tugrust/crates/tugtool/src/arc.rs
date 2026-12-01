@@ -781,18 +781,42 @@ fn status_lines(data: &ops::ArcStatus, waiting: Option<&serde_json::Value>) -> V
     {
         lines.push(format!("Waiting: {sentence}"));
     }
-    lines.push(format!("Branch: {}", data.branch));
-    lines.push(format!("Base: {}", data.base_branch));
-    lines.push(format!("Rounds: {}", data.rounds));
-    lines.push(format!(
-        "Worktree: {}{}",
-        data.worktree,
-        if data.worktree_dirty {
-            " (uncommitted changes)"
-        } else {
-            ""
+    if let Some(stage) = &data.arc_stage {
+        lines.push(format!("Arc stage: {stage}"));
+    }
+    if let Some(stop) = &data.stopped {
+        lines.push(format!("Stopped: in {} — {}", stop.stage, stop.reason));
+    }
+    match (&data.branch, &data.base_branch, &data.worktree) {
+        (Some(branch), Some(base), Some(worktree)) => {
+            lines.push(format!("Branch: {branch}"));
+            lines.push(format!("Base: {base}"));
+            lines.push(format!("Rounds: {}", data.rounds));
+            lines.push(format!(
+                "Worktree: {worktree}{}",
+                if data.worktree_dirty {
+                    " (uncommitted changes)"
+                } else {
+                    ""
+                }
+            ));
         }
-    ));
+        // An arc that is its documents and its record: the branch and the
+        // worktree are made when its implement stage is seated, so there are
+        // no rounds to count and no tree to report on.
+        _ => {
+            lines.push("Branch: none yet (made when the implement stage is seated)".to_string());
+            for (label, path) in [
+                ("Brief", &data.documents.brief),
+                ("Plan", &data.documents.plan),
+                ("Tasks", &data.documents.tasks),
+            ] {
+                if let Some(path) = path {
+                    lines.push(format!("{label}: {path}"));
+                }
+            }
+        }
+    }
     if let Some(fit) = &data.fit {
         let head: String = fit.head.chars().take(9).collect();
         lines.push(if fit.current {
@@ -2469,10 +2493,14 @@ fn red_checks_of(paths: &Paths, arc: &ops::ArcStatus) -> Vec<String> {
     if !ledger.is_file() {
         return Vec::new();
     }
+    // An arc with no branch has no head a verify could have recorded against.
+    let (Some(worktree), Some(branch)) = (&arc.worktree, &arc.branch) else {
+        return Vec::new();
+    };
     let Some(head) = tugcore::git_command()
         .arg("-C")
-        .arg(&arc.worktree)
-        .args(["rev-parse", &arc.branch])
+        .arg(worktree)
+        .args(["rev-parse", branch])
         .output()
         .ok()
         .filter(|out| out.status.success())
@@ -2482,11 +2510,7 @@ fn red_checks_of(paths: &Paths, arc: &ops::ArcStatus) -> Vec<String> {
     };
     tugtool_core::test_ledger::open_ledger(ledger)
         .and_then(|conn| {
-            tugtool_core::test_ledger::red_checks_at(
-                &conn,
-                std::path::Path::new(&arc.worktree),
-                &head,
-            )
+            tugtool_core::test_ledger::red_checks_at(&conn, std::path::Path::new(worktree), &head)
         })
         .unwrap_or_default()
 }
@@ -3603,15 +3627,17 @@ mod tests {
         ops::ArcStatus {
             name: "demo".to_string(),
             id: "tugarc/demo#1".to_string(),
-            branch: "tugarc/demo".to_string(),
-            base_branch: "main".to_string(),
+            branch: Some("tugarc/demo".to_string()),
+            base_branch: Some("main".to_string()),
             stage: "implementing".to_string(),
             rounds: 3,
-            worktree: "/proj/.tug/worktrees/demo".to_string(),
+            worktree: Some("/proj/.tug/worktrees/demo".to_string()),
             worktree_dirty: false,
             draft: false,
             join_journal_phase: None,
             bound_session: Some("seg-1".to_string()),
+            arc_stage: Some("implement".to_string()),
+            stopped: None,
             step_current: Some(3),
             step_total: Some(8),
             run_position: Some(3),
@@ -3671,6 +3697,43 @@ mod tests {
         let lines = status_lines(&data, None);
         assert!(lines.contains(&"Session: none (unbound)".to_string()));
         assert!(!lines.iter().any(|line| line.starts_with("Waiting")));
+    }
+
+    /// An arc with no branch prints what it has — its stage, its stop, its
+    /// documents — and says the branch is not made yet, in place of a base, a
+    /// round count and a worktree it does not have.
+    #[test]
+    fn a_branchless_arc_prints_its_record_and_documents_and_no_tree() {
+        let mut data = bound_status();
+        data.stage = "paperwork".to_string();
+        data.branch = None;
+        data.base_branch = None;
+        data.worktree = None;
+        data.rounds = 0;
+        data.arc_stage = Some("devise".to_string());
+        data.stopped = Some(ops::ArcStatusStop {
+            stage: "devise".to_string(),
+            reason: "needs a decision".to_string(),
+        });
+        data.documents.brief = Some("/proj/.tug/arcs/demo/brief.md".to_string());
+
+        let lines = status_lines(&data, None);
+        assert!(lines.contains(&"Stage: paperwork".to_string()));
+        assert!(lines.contains(&"Arc stage: devise".to_string()));
+        assert!(lines.contains(&"Stopped: in devise — needs a decision".to_string()));
+        assert!(
+            lines.contains(
+                &"Branch: none yet (made when the implement stage is seated)".to_string()
+            )
+        );
+        assert!(lines.contains(&"Brief: /proj/.tug/arcs/demo/brief.md".to_string()));
+        assert!(
+            !lines.iter().any(|line| line.starts_with("Base: ")
+                || line.starts_with("Rounds: ")
+                || line.starts_with("Worktree: ")),
+            "{lines:#?}"
+        );
+        assert!(lines.contains(&"Session: seg-1".to_string()));
     }
 
     /// All five outcomes, so the one that means "work is required" cannot be

@@ -91,7 +91,7 @@ Then run the **cold-reader test**: could a fresh session, given only this docume
 
 ### 5. Hand the review to the wheel
 
-**This stage runs under an arc.** The prompt that seated you carries a `where` line — `where: worktree <abs path> · session <id> bound · stage devise` — naming the arc's worktree and the seat it is bound to. That is the whole of your coordinates: the runner composed it from the records it owns and checked all four of them immediately before sending it, so there is nothing to probe for and nothing to confirm. The wheel handles the hand-off itself:
+**This stage runs under an arc.** The prompt that seated you carries a `where` line — `where: checkout <abs path> · session <id> bound · stage devise` — naming the checkout the arc's documents live in and the seat the arc is bound to. The arc has no branch and no worktree yet: both are made when its implement stage is seated, and this stage writes only under `.tug/arcs/<name>/` in that checkout. That is the whole of your coordinates: the runner composed it from the records it owns and checked all four of them immediately before sending it, so there is nothing to probe for and nothing to confirm. The wheel handles the hand-off itself:
 
 - Finish at the natural end — a written plan, lint-clean, at the path you were given — and stop there.
 - **Do not review it, on any model, including Opus.** The review is the arc's *next stage*: its own fresh session, on the model the project declared for it, reading the plan cold. That cold read is the point, and reviewing inline destroys it by handing the review the author's context.

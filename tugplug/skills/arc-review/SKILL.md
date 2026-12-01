@@ -25,7 +25,7 @@ disallowed-tools: Task, Write, AskUserQuestion
 
 ### 0. Read the `where` line
 
-The prompt that seated you carries one: `where: worktree <abs path> · session <id> bound · stage review`. That is the arc's worktree and the seat it is bound to. Read it and start reading the plan. The runner composed it from the records it owns and ran `arc doctor`'s five-record comparison against them immediately before sending it, so there is nothing here to probe for, nothing to confirm, and nothing to say about having done either.
+The prompt that seated you carries one: `where: checkout <abs path> · session <id> bound · stage review`. That is the checkout the arc's documents live in and the seat the arc is bound to. The arc has no branch and no worktree yet: both are made when its implement stage is seated, and the plan this stage reads is under `.tug/arcs/<name>/` in that checkout. Read it and start reading the plan. The runner composed it from the records it owns and ran `arc doctor`'s five-record comparison against them immediately before sending it, so there is nothing here to probe for, nothing to confirm, and nothing to say about having done either.
 
 **With no `where` line above, stop and say so.** This skill is a stage of a planned arc rather than a standalone command, and `/arc` is the one door into it: it sharpens the idea with the user, writes the brief, and decides there that the arc is planned — the arc then devises the plan and hands it here. A plain arc, whose door settled the steps itself, has no devise stage and no review stage at all. There is no path from here that ends anywhere else — the stamp this stage writes is read by a runner, and with no runner watching it there is nothing behind the gesture.
 

@@ -236,7 +236,7 @@ Join's other stops — a conflict, a missing draft, a named blocker — stay sto
 
 ## What never gets said
 
-A stage's first words are about the work. The wheel already handed it the `where` line — the arc's worktree, the seat it is bound to, the stage it is, the step in hand — and ran the five-record comparison against those records immediately before sending it, so a stage that opens by confirming any of it is reporting a fact it was given, spent on a reader who cannot act on it and did not ask.
+A stage's first words are about the work. The wheel already handed it the `where` line — the place it works in, the seat the arc is bound to, the stage it is, the step in hand — and ran the five-record comparison against those records immediately before sending it, so a stage that opens by confirming any of it is reporting a fact it was given, spent on a reader who cannot act on it and did not ask.
 
 These three sentences are the banned shape, verbatim, and everything cut from the same cloth with them:
 
