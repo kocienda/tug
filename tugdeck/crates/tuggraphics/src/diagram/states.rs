@@ -71,6 +71,10 @@ const ROW_GAP: f64 = 66.0;
 const ROW_SPARE: f64 = 30.0;
 /// The gap between two side states beneath one state.
 const SIDE_GAP: f64 = 16.0;
+/// How far beyond the side row a return that goes round runs, and how far
+/// past its target's far edge it turns in.
+const ROUND_CLEAR: f64 = 16.0;
+const ROUND_IN: f64 = 12.0;
 /// How far a label beside its arrow stands from it.
 const BESIDE: f64 = 6.0;
 /// The first lane's height over the main line, and the pitch between
@@ -444,6 +448,23 @@ fn layout_on(
         let s = &sides[c];
         s.iter().map(|&i| len[i]).sum::<f64>() + SIDE_GAP * s.len().saturating_sub(1) as f64
     };
+    // A return from a side state runs along the side row, which a side state
+    // in a column it crosses, or beneath its target, would stand in. Such a
+    // return goes round instead: out of its source's far edge, along a
+    // channel beyond the side row, in through the gap beside its target's
+    // column, and into the target's far edge from close by.
+    let round: Vec<bool> = spec
+        .transitions
+        .iter()
+        .enumerate()
+        .map(|(k, tr)| {
+            let (u, j) = (col_of(tr.from), col_of(tr.to));
+            moves[k] == Move::Back
+                && (u.min(j)..=u.max(j))
+                    .filter(|&c| c != u)
+                    .any(|c| !sides[c].is_empty())
+        })
+        .collect();
     // The transitions between the rows in each column, in the order they
     // stand.
     let verticals: Vec<Vec<usize>> = (0..main.len())
@@ -456,7 +477,10 @@ fn layout_on(
         .collect();
     let col_len: Vec<f64> = (0..main.len())
         .map(|c| {
-            let chips = verticals[c].iter().map(|&k| chip_len(k)).fold(0.0, f64::max);
+            let chips = verticals[c]
+                .iter()
+                .map(|&k| chip_len(k))
+                .fold(0.0, f64::max);
             // Down the page, two labelled arrows between a state and its
             // side state stack: each label stands past its own arrow, so
             // the column holds both labels and the step between the arrows.
@@ -487,8 +511,7 @@ fn layout_on(
         // label on the way.
         for (k, tr) in spec.transitions.iter().enumerate() {
             let (u, j) = (col_of(tr.from), col_of(tr.to));
-            if moves[k] == Move::Back && u.min(j) == c - 1 && u.max(j) == c && chip_len(k) > 0.0
-            {
+            if moves[k] == Move::Back && u.min(j) == c - 1 && u.max(j) == c && chip_len(k) > 0.0 {
                 between = between.max(len[tr.from] / 2.0 + chip_len(k) + BACK_SPARE);
             }
         }
@@ -569,6 +592,7 @@ fn layout_on(
     let mut nears: Vec<Port> = Vec::new();
     let mut fars: Vec<Port> = Vec::new();
     let mut flanks: Vec<Port> = Vec::new();
+    let mut outs: Vec<Port> = Vec::new();
     if starts_on_top {
         nears.push(Port {
             state: spec.start,
@@ -638,11 +662,19 @@ fn layout_on(
                     rank: if u < j { (0, -u) } else { (2, -u) },
                     of: PortOf::To(k),
                 });
-                flanks.push(Port {
-                    state: tr.from,
-                    rank: (if j > u { 1 } else { 0 }, (j - u).abs()),
-                    of: PortOf::From(k),
-                });
+                if round[k] {
+                    outs.push(Port {
+                        state: tr.from,
+                        rank: (0, j),
+                        of: PortOf::From(k),
+                    });
+                } else {
+                    flanks.push(Port {
+                        state: tr.from,
+                        rank: (if j > u { 1 } else { 0 }, (j - u).abs()),
+                        of: PortOf::From(k),
+                    });
+                }
             }
         }
     }
@@ -652,6 +684,7 @@ fn layout_on(
     };
     let nears = place(nears, PORT_STEP, edge_along);
     let fars = place(fars, PORT_STEP, edge_along);
+    let outs = place(outs, PORT_STEP, edge_along);
     // A flank holds the ends leaving it on one side; the two sides are
     // spread apart.
     let mut back: Vec<Port> = Vec::new();
@@ -669,6 +702,26 @@ fn layout_on(
     };
     let mut flank = place(back, FLANK_STEP, edge_across);
     flank.extend(place(on, FLANK_STEP, edge_across));
+
+    // Each column's reach along the line, its side states included, and the
+    // channels beyond the side row, one per return that goes round.
+    let col_reach = |c: usize| {
+        let r = at_span(main[c]);
+        sides[c].iter().fold((r.a0, r.a1()), |(lo, hi), &s| {
+            let r = at_span(s);
+            (lo.min(r.a0), hi.max(r.a1()))
+        })
+    };
+    let side_far = (0..n)
+        .filter(|&s| spec.states[s].under.is_some())
+        .map(|s| at_span(s).c1())
+        .fold(side_c, f64::max);
+    let mut channel: Vec<f64> = vec![0.0; spec.transitions.len()];
+    let mut reach = side_far + ROUND_CLEAR;
+    for k in (0..spec.transitions.len()).filter(|&k| round[k]) {
+        channel[k] = (reach + chip_depth(k) / 2.0).round();
+        reach += chip_depth(k) + ROUND_CLEAR;
+    }
 
     // Each transition's path and where its chip sits.
     let mut paths: Vec<Vec<Pt>> = Vec::new();
@@ -733,8 +786,11 @@ fn layout_on(
                     pts.reverse();
                 }
                 let c = col_of(tr.from);
-                let labelled: Vec<usize> =
-                    verticals[c].iter().copied().filter(|&v| labelled(v)).collect();
+                let labelled: Vec<usize> = verticals[c]
+                    .iter()
+                    .copied()
+                    .filter(|&v| labelled(v))
+                    .collect();
                 // Two labels in one gap stand beside their arrows, each on
                 // its outer side, so neither covers the other's arrow.
                 if let [p0, q0] = labelled[..] {
@@ -762,14 +818,40 @@ fn layout_on(
                 }
             }
             Move::Back => {
-                let onward = b.a0 > a.a0;
-                let sa = if onward { a.a1() } else { a.a0 };
-                let c = at(&flank, PortOf::From(k)).unwrap_or(a.c_mid());
-                let ta = at(&fars, PortOf::To(k)).unwrap_or(b.a_mid());
-                (
-                    vec![axis.pt(sa, c), axis.pt(ta, c), axis.pt(ta, b.c1())],
-                    axis.pt(((sa + ta) / 2.0).round(), c),
-                )
+                if round[k] {
+                    let (u, j) = (col_of(tr.from), col_of(tr.to));
+                    let sa = at(&outs, PortOf::From(k)).unwrap_or(a.a_mid());
+                    let ta = at(&fars, PortOf::To(k)).unwrap_or(b.a_mid());
+                    // The gap between the target's column and the next one
+                    // toward the source.
+                    let g = if u > j {
+                        (col_reach(j).1 + col_reach(j + 1).0) / 2.0
+                    } else {
+                        (col_reach(j - 1).1 + col_reach(j).0) / 2.0
+                    }
+                    .round();
+                    let (cf, ci) = (channel[k], b.c1() + ROUND_IN);
+                    (
+                        vec![
+                            axis.pt(sa, a.c1()),
+                            axis.pt(sa, cf),
+                            axis.pt(g, cf),
+                            axis.pt(g, ci),
+                            axis.pt(ta, ci),
+                            axis.pt(ta, b.c1()),
+                        ],
+                        axis.pt(((sa + g) / 2.0).round(), cf),
+                    )
+                } else {
+                    let onward = b.a0 > a.a0;
+                    let sa = if onward { a.a1() } else { a.a0 };
+                    let c = at(&flank, PortOf::From(k)).unwrap_or(a.c_mid());
+                    let ta = at(&fars, PortOf::To(k)).unwrap_or(b.a_mid());
+                    (
+                        vec![axis.pt(sa, c), axis.pt(ta, c), axis.pt(ta, b.c1())],
+                        axis.pt(((sa + ta) / 2.0).round(), c),
+                    )
+                }
             }
         };
         paths.push(pts);
@@ -801,6 +883,15 @@ fn layout_on(
             .enumerate()
             .filter_map(|(k, c)| c.map(|c| chip_rect(k, c))),
     );
+    // A channel beyond the side row is part of the figure, labelled or not.
+    for (_, pts) in paths.iter().enumerate().filter(|(k, _)| round[*k]) {
+        extents.extend(pts.iter().map(|p| Rect {
+            x: p.0,
+            y: p.1,
+            w: 0.0,
+            h: 0.0,
+        }));
+    }
     let first = extents
         .iter()
         .map(|r| axis.span(r).a0)

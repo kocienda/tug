@@ -973,6 +973,53 @@ fn states(states: &str, transitions: &str) -> String {
 
 const ABCS: &str = r#"[{"id": "a", "name": "A"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C"}, {"id": "s", "name": "S", "under": "a"}]"#;
 
+/// Sixteen transitions, all laid within the figure's other budgets: the count
+/// alone is not what crowds a states figure.
+#[test]
+fn a_states_figure_takes_as_many_transitions_as_it_can_lay() {
+    let main = ["a", "b", "c", "d", "e", "f"];
+    let mut states: Vec<String> = main
+        .iter()
+        .map(|m| format!(r#"{{"id": "{m}", "name": "{m}"}}"#))
+        .collect();
+    let mut moves: Vec<String> = main
+        .windows(2)
+        .map(|w| format!(r#"{{"from": "{}", "to": "{}", "label": "on"}}"#, w[0], w[1]))
+        .collect();
+    for m in &main[..5] {
+        states.push(format!(
+            r#"{{"id": "{m}x", "name": "{m}x", "under": "{m}"}}"#
+        ));
+        moves.push(format!(
+            r#"{{"from": "{m}", "to": "{m}x", "label": "out"}}"#
+        ));
+        moves.push(format!(
+            r#"{{"from": "{m}x", "to": "{m}", "label": "back"}}"#
+        ));
+    }
+    moves.push(r#"{"from": "a", "to": "f", "label": "skip"}"#.into());
+    assert_eq!(moves.len(), 16);
+    let source = format!(
+        r#"{{"tugdiagram": 1, "form": "states", "title": "t", "orient": "vertical", "states": [{}], "transitions": [{}]}}"#,
+        states.join(", "),
+        moves.join(", ")
+    );
+    assert_eq!(warnings(&source), Vec::new());
+}
+
+/// A return from a side state whose way along the side row holds another
+/// side state goes round it, across the page and down it alike.
+#[test]
+fn a_blocked_return_goes_round_the_side_states_in_its_way() {
+    for orient in ["horizontal", "vertical"] {
+        let source = format!(
+            r#"{{"tugdiagram": 1, "form": "states", "title": "t", "orient": "{orient}", "states": [{{"id": "a", "name": "A"}}, {{"id": "b", "name": "B"}}, {{"id": "c", "name": "C"}}, {{"id": "d", "name": "D"}}, {{"id": "w", "name": "W", "under": "a"}}, {{"id": "s", "name": "S", "under": "b"}}, {{"id": "x", "name": "X", "under": "d"}}], "transitions": [{{"from": "a", "to": "b"}}, {{"from": "b", "to": "c"}}, {{"from": "c", "to": "d"}}, {{"from": "a", "to": "w", "label": "waits"}}, {{"from": "w", "to": "a", "label": "joins"}}, {{"from": "b", "to": "s", "label": "stops"}}, {{"from": "s", "to": "b", "label": "resumes"}}, {{"from": "d", "to": "x", "label": "drops"}}, {{"from": "x", "to": "a", "label": "again"}}]}}"#
+        );
+        assert_eq!(warnings(&source), Vec::new(), "{orient}");
+        assert_eq!(laid_source(&source).crossings, 0, "{orient}");
+    }
+}
+
 #[test]
 fn a_state_transition_is_placed_by_where_its_two_ends_stand() {
     use tuggraphics::draw::ColourRole;
@@ -1038,9 +1085,15 @@ fn a_vertical_states_figure_keeps_every_placement_rule_turned_a_quarter() {
     line.sort_by(|p, q| p.1.total_cmp(&q.1));
     let (a, b, c, s) = (line[0], line[1], line[2], boxes[3]);
     let mid = |r: (f64, f64, f64, f64)| (r.0 + r.2) / 2.0;
-    assert!((mid(a) - mid(b)).abs() <= 1.0 && (mid(b) - mid(c)).abs() <= 1.0, "{line:?}");
+    assert!(
+        (mid(a) - mid(b)).abs() <= 1.0 && (mid(b) - mid(c)).abs() <= 1.0,
+        "{line:?}"
+    );
     assert!(a.3 < b.1 && b.3 < c.1, "{line:?} runs down");
-    assert!(s.0 > a.2 && s.1 < a.3 && s.3 > a.1, "{s:?} stands right of {a:?}");
+    assert!(
+        s.0 > a.2 && s.1 < a.3 && s.3 > a.1,
+        "{s:?} stands right of {a:?}"
+    );
     let one = |role| {
         let paths = edge_paths(&laid, role);
         assert_eq!(paths.len(), 1, "{role:?}: {paths:?}");
@@ -1048,7 +1101,10 @@ fn a_vertical_states_figure_keeps_every_placement_rule_turned_a_quarter() {
     };
     // Back to the first state: down the left, in a lane of its own.
     let over = one(ColourRole::Good);
-    assert!(over.0 < a.0 && over.0 < c.0, "{over:?} runs left of the line");
+    assert!(
+        over.0 < a.0 && over.0 < c.0,
+        "{over:?} runs left of the line"
+    );
     assert!(over.1 > a.1 && over.3 < c.3, "{over:?} from {c:?} to {a:?}");
     // To the side state and back: two straight arrows across the gap.
     let out = one(ColourRole::Bad);
@@ -1061,7 +1117,10 @@ fn a_vertical_states_figure_keeps_every_placement_rule_turned_a_quarter() {
     // From the side state to another: out of its lower end, down beside
     // the line, and into the target's right edge.
     let back = one(ColourRole::Outside);
-    assert!(back.1 >= s.3 && back.2 > s.0 && back.2 < s.2, "{back:?} leaves {s:?}");
+    assert!(
+        back.1 >= s.3 && back.2 > s.0 && back.2 < s.2,
+        "{back:?} leaves {s:?}"
+    );
     assert!(back.0 > b.2 && back.0 <= b.2 + 11.0, "{back:?} into {b:?}");
     assert!(back.3 > b.1 && back.3 < b.3, "{back:?} into {b:?}");
 }
@@ -1075,9 +1134,15 @@ fn a_row_of_states(count: usize, name: &str, orient: Option<&str>) -> String {
     let steps: Vec<String> = (1..count)
         .map(|i| format!(r#"{{"from": "m{}", "to": "m{i}"}}"#, i - 1))
         .collect();
-    let source = states(&format!("[{}]", main.join(", ")), &format!("[{}]", steps.join(", ")));
+    let source = states(
+        &format!("[{}]", main.join(", ")),
+        &format!("[{}]", steps.join(", ")),
+    );
     match orient {
-        Some(o) => source.replace(r#""title": "t","#, &format!(r#""title": "t", "orient": "{o}","#)),
+        Some(o) => source.replace(
+            r#""title": "t","#,
+            &format!(r#""title": "t", "orient": "{o}","#),
+        ),
         None => source,
     }
 }
@@ -1087,7 +1152,9 @@ fn a_row_of_states(count: usize, name: &str, orient: Option<&str>) -> String {
 fn runs_down(laid: &diagram::Laid) -> bool {
     let boxes = flow_boxes(laid);
     let mid = |r: &(f64, f64, f64, f64)| (r.0 + r.2) / 2.0;
-    boxes.windows(2).all(|p| (mid(&p[0]) - mid(&p[1])).abs() <= 1.0)
+    boxes
+        .windows(2)
+        .all(|p| (mid(&p[0]) - mid(&p[1])).abs() <= 1.0)
 }
 
 #[test]
@@ -1103,11 +1170,19 @@ fn a_states_figure_with_no_orient_runs_across_when_it_fits_and_down_when_it_does
     let wide = a_row_of_states(7, "a state with a long name", None);
     let laid = laid_source(&wide);
     assert!(runs_down(&laid), "a wide figure stayed across the page");
-    assert!(laid.program.frame.0 <= diagram::MAX_W, "{}", laid.program.frame.0);
+    assert!(
+        laid.program.frame.0 <= diagram::MAX_W,
+        "{}",
+        laid.program.frame.0
+    );
     assert_eq!(warnings(&wide), Vec::new());
     // Down the page the line holds nine; a tenth is warned of.
     let w = warnings(&a_row_of_states(10, "a state with a long name", None));
-    has(&w, "/states", "10 states on the main line; it reads well with at most 9");
+    has(
+        &w,
+        "/states",
+        "10 states on the main line; it reads well with at most 9",
+    );
 }
 
 #[test]
@@ -1119,7 +1194,11 @@ fn a_pinned_orient_is_never_overruled() {
     assert!(!runs_down(&laid));
     let w = warnings(&wide);
     has(&w, "", "px wide, past the 1040 px");
-    has(&w, "/states", "7 states on the main line; it reads well with at most 6");
+    has(
+        &w,
+        "/states",
+        "7 states on the main line; it reads well with at most 6",
+    );
     // Pinned down, a narrow figure runs down all the same.
     let narrow = a_row_of_states(4, "S", Some("vertical"));
     assert!(runs_down(&laid_source(&narrow)));
@@ -1208,7 +1287,10 @@ fn a_states_figure_may_pin_its_orient_and_a_wrong_one_is_left_out() {
     };
     let plain = states(r#"[{"id": "a", "name": "A"}]"#, "[]");
     assert_eq!(orient_of(&plain), None);
-    assert_eq!(orient_of(&with(r#""horizontal""#)), Some(Orient::Horizontal));
+    assert_eq!(
+        orient_of(&with(r#""horizontal""#)),
+        Some(Orient::Horizontal)
+    );
     assert_eq!(orient_of(&with(r#""vertical""#)), Some(Orient::Vertical));
     assert_eq!(warnings(&with(r#""vertical""#)), Vec::new());
     for wrong in [r#""sideways""#, "true", r#""Vertical""#] {
@@ -1221,10 +1303,10 @@ fn a_states_figure_may_pin_its_orient_and_a_wrong_one_is_left_out() {
         );
     }
     // Every other form leaves it unread, as any field it does not have.
-    let w = warnings(&flow(r#"[[{"id": "a", "name": "A"}]]"#, "[]").replace(
-        r#""title": "t","#,
-        r#""title": "t", "orient": "vertical","#,
-    ));
+    let w = warnings(
+        &flow(r#"[[{"id": "a", "name": "A"}]]"#, "[]")
+            .replace(r#""title": "t","#, r#""title": "t", "orient": "vertical","#),
+    );
     has(&w, "/orient", "unknown field \"orient\" is ignored");
 }
 

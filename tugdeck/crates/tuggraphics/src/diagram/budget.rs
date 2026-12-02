@@ -37,13 +37,14 @@ pub const STACK_CELLS: usize = 24;
 pub const STACK_BLOCKS: usize = 4;
 pub const STACK_ACROSS: usize = 4;
 /// The most states on a `states` figure's main line, side states beneath
-/// one state, transitions, and lanes over the top.
+/// one state, and lanes over the top. A transition count has no budget: what
+/// crowds a states figure is where its transitions run (a lane, a state they
+/// pass through, the width), and each of those is checked where it is laid.
 pub const STATES_MAIN: usize = 6;
 /// The most states on a main line that runs down the page, where a state
 /// costs its height rather than its name's width.
 pub const STATES_MAIN_DOWN: usize = 9;
 pub const STATES_UNDER: usize = 1;
-pub const STATES_TRANSITIONS: usize = 12;
 pub const STATES_LANES: usize = 3;
 /// The most levels and nodes a `tree` should hold.
 pub const TREE_LEVELS: usize = 4;
@@ -169,12 +170,6 @@ pub(crate) fn check(spec: &Spec) -> Vec<ChartError> {
                     STATES_UNDER,
                 );
             }
-            over(
-                "/transitions".into(),
-                "transitions",
-                s.transitions.len(),
-                STATES_TRANSITIONS,
-            );
             let lanes = s.moves().iter().filter(|m| **m == Move::Over).count();
             over(
                 "/transitions".into(),
