@@ -121,6 +121,12 @@ pub struct ArcFacts {
     /// rather than a response. The stage did not run, so nothing its
     /// documents say is its answer; the arc stops and says why.
     pub stage_api_error: bool,
+    /// The stage's most recent turn was refused at the account's usage limit,
+    /// with the reset time and window the refusal carried. Like an API error
+    /// the stage did not run, but its cause and its cure are both known: the
+    /// arc stops for the limit, and the runner records the reset beside the
+    /// stop so the receipt can say when the work can resume.
+    pub stage_usage_limit: Option<tugarc_core::arc::ArcLimit>,
     /// The stage's most recent turn was cancelled by the user — they took the
     /// card back mid-stage.
     ///
@@ -648,6 +654,7 @@ pub fn arc_action(record: &ArcRecord, facts: &ArcFacts) -> Option<ArcAction> {
         && facts.stage_continues
         && facts.stage_turn_ended
         && !facts.stage_api_error
+        && facts.stage_usage_limit.is_none()
         && stage == Some(ArcStage::Implement)
     {
         if let Some(ArcAction::Prompt { kind, .. }) = continue_prompt(facts) {
@@ -725,7 +732,17 @@ pub fn arc_action(record: &ArcRecord, facts: &ArcFacts) -> Option<ArcAction> {
     //
     // Which turn failed decides the reason, because the user's fix differs: a
     // failed `/compact` is retried, a failed step is waited out.
+    //
+    // A turn refused at the usage limit is the one failure whose cure is
+    // known — the limit resets at a time the refusal named — so it is read
+    // first and stops under its own reason, which the auto-resume answers.
     if let Some(stage) = stage {
+        if facts.stage_usage_limit.is_some() {
+            return Some(ArcAction::Stop {
+                stage,
+                reason: ArcStopReason::UsageLimit,
+            });
+        }
         if facts.stage_api_error {
             return Some(ArcAction::Stop {
                 stage,
@@ -1102,6 +1119,7 @@ mod tests {
                 })
                 .collect(),
             notes: Vec::new(),
+            limit: None,
             asked_choices: Vec::new(),
             asked: Default::default(),
             answer: None,
@@ -1132,6 +1150,7 @@ mod tests {
             stopped_stage_moved: false,
             stage_turn_ended: true,
             stage_api_error: false,
+            stage_usage_limit: None,
             stage_turn_cancelled: false,
             stage_seated: true,
             stage_session_current: true,
@@ -1682,6 +1701,49 @@ mod tests {
                 reason: ArcStopReason::ApiError,
             })
         );
+    }
+
+    /// **A turn refused at the usage limit stops the arc for the limit.** It
+    /// is read ahead of the API-error arm — a refusal is a known cause with a
+    /// known cure, which the auto-resume answers — and ahead of a cancel, for
+    /// the same reason the API error is.
+    #[test]
+    fn a_usage_limit_stops_the_arc_under_its_own_reason() {
+        let limit = tugarc_core::arc::ArcLimit {
+            resets_at: Some(1793074200),
+            rate_limit_type: Some("five_hour".into()),
+        };
+        for stage in [ArcStage::Devise, ArcStage::Implement, ArcStage::Audit] {
+            let mut facts = facts();
+            facts.stage_usage_limit = Some(limit.clone());
+            facts.stage_api_error = true;
+            facts.stage_turn_cancelled = true;
+            assert_eq!(
+                arc_action(&record(&[stage]), &facts),
+                Some(ArcAction::Stop {
+                    stage,
+                    reason: ArcStopReason::UsageLimit,
+                }),
+                "{stage:?}"
+            );
+        }
+        // A refusal with no quota still stops for the limit.
+        let mut facts = facts();
+        facts.stage_usage_limit = Some(tugarc_core::arc::ArcLimit::default());
+        assert_eq!(
+            arc_action(&record(&[ArcStage::Implement]), &facts),
+            Some(ArcAction::Stop {
+                stage: ArcStage::Implement,
+                reason: ArcStopReason::UsageLimit,
+            })
+        );
+        // A refused stage is not one the held-boundary arm prompts past.
+        let mut held = held_boundary();
+        held.stage_usage_limit = Some(limit);
+        assert!(!matches!(
+            arc_action(&record(&[ArcStage::Implement]), &held),
+            Some(ArcAction::Prompt { .. })
+        ));
     }
 
     #[test]

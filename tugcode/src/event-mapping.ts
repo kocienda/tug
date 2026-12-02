@@ -18,6 +18,7 @@ import type {
   CompactBoundary,
   RateLimitEvent,
   RateLimitInfo,
+  TurnUsageLimit,
   ToolProgress,
   ControlRequestCancel,
   SystemMetadata,
@@ -65,6 +66,32 @@ export interface EventMappingContext {
    * carries none of its own, so its `api_error` tag takes this one.
    */
   rateLimitInfo?: RateLimitInfo;
+}
+
+/**
+ * The usage limit a frame says the turn was refused at, or `undefined`.
+ *
+ * Claude Code answers a turn refused at a usage limit with a synthetic
+ * assistant message carrying `error: "rate_limit"`, which
+ * {@link routeTopLevelEvent} tags onto that message's `content_block_start`
+ * as `api_error`. That tag is the one structured fact of the refusal, so the
+ * turn latches it from here and names it on its `turn_complete`; matching the
+ * refusal's English text instead would rest on wording that is not a
+ * contract. A quota with no reset time (`resetsAt` 0) or no window type gives
+ * a limit without that field, and a refusal with no quota at all gives an
+ * empty one: still a refusal at a limit, just one nothing can count down to.
+ */
+export function usageLimitOf(msg: OutboundMessage): TurnUsageLimit | undefined {
+  if (msg.type !== "content_block_start" || msg.kind !== "text") return undefined;
+  const apiError = msg.api_error;
+  if (apiError === undefined || apiError.error !== "rate_limit") return undefined;
+  const info = apiError.rate_limit_info;
+  return {
+    ...(info !== undefined && info.resetsAt > 0 ? { resets_at: info.resetsAt } : {}),
+    ...(info !== undefined && info.rateLimitType.length > 0
+      ? { rate_limit_type: info.rateLimitType }
+      : {}),
+  };
 }
 
 /**

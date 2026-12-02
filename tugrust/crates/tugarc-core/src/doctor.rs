@@ -1031,6 +1031,7 @@ mod tests {
                 at: "2026-09-26T00:00:00Z".to_owned(),
             }],
             notes: Vec::new(),
+            limit: None,
             asked_choices: Vec::new(),
             asked: Default::default(),
             answer: None,

@@ -2190,6 +2190,7 @@ async fn relay_session_io_tracked(
                                         entry.prompt_turns_ended = 0;
                                         entry.wake_turns_ended = 0;
                                         entry.turn_api_error = false;
+                                        entry.turn_usage_limit = None;
                                         // Without this the cancel latches
                                         // across a rotation and the next
                                         // stage stops the moment it ends its

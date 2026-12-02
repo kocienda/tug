@@ -145,6 +145,7 @@ import {
 } from "../host/declarations/lifecycle";
 import { bodyCrossingToPage } from "../host/declarations/geometry";
 import { UsageStore } from "../lib/usage-store";
+import { autoResumeStore } from "../lib/auto-resume-store";
 import { beginResizeEpisode, type ResizeEpisodeHandle } from "../lib/resize-episode";
 import { landRecorder } from "../lib/land-frame-record";
 import { CARD_FOLD_ATTR } from "../lib/folded-body";
@@ -1026,6 +1027,10 @@ async function bindBody(bind: BodyBind): Promise<void> {
   // The `/usage` panel is account-global, and a Session card's sheet reads it
   // from its own page, which asks tugcast on its own connection.
   const usageStore = new UsageStore(connection);
+  // The auto-resume offer is drawn in the card's page too, under the refused
+  // turn's notice or the arc's stop receipt, so this page reads each
+  // session's auto-resume off its own connection's sideband ([B10]).
+  autoResumeStore.attach(connection);
   if (isTestMode) {
     const surface = await import("../test-surface");
     surface.attachBodyTestSurface(deck, { usageStore });

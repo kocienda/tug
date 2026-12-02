@@ -1708,6 +1708,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
             apiError={message.apiError}
             streamingStore={streamingStore}
             streamingPath={path}
+            messageKey={message.messageKey}
           />,
         );
         continue;

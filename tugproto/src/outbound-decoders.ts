@@ -193,6 +193,7 @@ const turnComplete = obj({
   // to exactly them.
   result: lit("success", "error", "interrupted"),
   is_api_error: opt(bool),
+  usage_limit: opt(obj({ resets_at: opt(num), rate_limit_type: opt(str) })),
   telemetry: opt(turnTelemetry),
   timestamp: opt(num),
 });

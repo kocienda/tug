@@ -1,0 +1,18 @@
+/* AutoResumeOffer — the auto-resume beneath a refused turn's notice or an arc's
+   stop receipt. The frame, title and buttons are the inline dialog's own;
+   what is the offer's alone is that it sits just under the row it belongs to,
+   and that its countdown does not jitter as the digits change. */
+
+.auto-resume-offer {
+  margin-block: var(--tug-space-xs, 4px) var(--tug-space-sm, 8px);
+}
+
+.auto-resume-offer-line {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The low-battery fact under an armed countdown: quiet, on its own line. */
+.auto-resume-offer-sleep {
+  display: block;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}

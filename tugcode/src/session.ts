@@ -114,6 +114,7 @@ import {
   reportedAdditionalDirectories,
   routeTopLevelEvent,
   streamingUsageFrame,
+  usageLimitOf,
   terseWakeSummary,
 } from "./event-mapping.ts";
 
@@ -3070,6 +3071,8 @@ export class SessionManager {
     }
     for (const msg of routeResult.messages) {
       if (msg.type === "rate_limit_event") turn.rateLimitInfo = msg.rate_limit_info;
+      const usageLimit = usageLimitOf(msg);
+      if (usageLimit !== undefined) turn.usageLimit = usageLimit;
     }
 
     // `/rewind` anchor ([#step-7-1]). The live user-echo reveals the
@@ -3385,6 +3388,9 @@ export class SessionManager {
           // running: the arc reads this to stop rather than judge documents
           // the stage never touched.
           ...(routeResult.resultMetadata?.is_api_error === true ? { is_api_error: true } : {}),
+          // A turn refused at a usage limit says so, with the reset time, so
+          // tugcast can stop an arc for the limit and arm a resume at it.
+          ...(turn.usageLimit !== null ? { usage_limit: turn.usageLimit } : {}),
           ipc_version: IPC_VERSION,
         });
       }
@@ -3684,6 +3690,7 @@ export class SessionManager {
         msg_id: msgId,
         seq: this.nextSeq(),
         result: "success",
+        ...(turn.usageLimit !== null ? { usage_limit: turn.usageLimit } : {}),
         ipc_version: IPC_VERSION,
       });
     } else if (turn.interrupted) {

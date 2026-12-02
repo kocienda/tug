@@ -144,6 +144,8 @@ describe("no hand-made host channel", () => {
       "PageLoadStallReading.swift",
       // `UserDefaults` persistent domains, laid over one another when v0.9.5's stranded preferences are adopted.
       "InstanceAdoption.swift",
+      // IOKit's power-source descriptions (`IOPSGetPowerSourceDescription`), read for the battery's charge while keep-awake is held.
+      "KeepAwake.swift",
     ].map((name) => `tugapp/Sources/${name}`);
     expect(NOT_HOST_MESSAGES.every((rel) => HOST.some(({ path }) => relative(CHECKOUT, path) === rel))).toBe(true);
     expect(hits(HOST, /\[String:\s*Any\]/, NOT_HOST_MESSAGES)).toEqual([]);

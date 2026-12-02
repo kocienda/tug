@@ -69,6 +69,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private var window: MainWindow!
     private var processManager = ProcessManager()
+    /// Holds the Mac awake while an armed auto-resume waits, as tugcast asks
+    /// and the battery allows.
+    private lazy var keepAwake = KeepAwakeController { [weak self] lowBatteryFloor, hasBattery in
+        self?.processManager.sendKeepAwakeState(lowBatteryFloor: lowBatteryFloor, hasBattery: hasBattery)
+    }
     /// The window's bridge delegate. The window holds it weakly, so this
     /// is the reference that keeps it alive.
     private var bridgeHandler: BridgeHandler?
@@ -541,6 +546,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         processManager.onRaise = { [weak self] in
             DispatchQueue.main.async { self?.restoreMainWindow() }
         }
+        processManager.onKeepAwake = { [weak self] on, floor in
+            DispatchQueue.main.async { self?.keepAwake.update(on: on, batteryFloor: floor) }
+        }
         processManager.onReady = { [weak self] url, port in
             guard let self = self else { return }
             lap("onReady (tugcast port=\(port))", entering: .loadingInterface)
@@ -853,6 +861,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillTerminate(_ notification: Notification) {
         TugLog.info("quit", "terminating")
+        // The assertion dies with the process anyway; letting it go first
+        // is the record that the app did not mean to hold the Mac past quit.
+        keepAwake.releaseAll()
         // The process exits when this returns; the quit's lines are written
         // asynchronously and would otherwise be lost with it.
         TugLog.flush()

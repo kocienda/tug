@@ -115,6 +115,16 @@ impl ArcStage {
 pub enum ArcStopReason {
     Lint,
     ApiError,
+    /// The stage's turn was refused at the account's usage limit.
+    ///
+    /// Distinct from [`ArcStopReason::ApiError`] because the cause and the
+    /// cure are both known: nothing is wrong with the work or the service,
+    /// the limit resets at a time the refusal named, and resuming then picks
+    /// the stage up where it stopped. The reset time rides an `arc-limit`
+    /// line written immediately before the stop — `arc-stop` is read as
+    /// `<stage> <reason>`, so an older reader would take any extra word as
+    /// part of the reason — and the receipt reads it back.
+    UsageLimit,
     ReviewDidNotStamp,
     /// The audit stage ended its turn without marking the arc `audited`. The
     /// mark is the stage's whole product, exactly as the stamp is the
@@ -251,6 +261,7 @@ impl ArcStopReason {
     pub const ALL: &'static [ArcStopReason] = &[
         ArcStopReason::Lint,
         ArcStopReason::ApiError,
+        ArcStopReason::UsageLimit,
         ArcStopReason::ReviewDidNotStamp,
         ArcStopReason::AuditDidNotMark,
         ArcStopReason::AuditWentStale,
@@ -284,6 +295,7 @@ impl ArcStopReason {
         match self {
             ArcStopReason::Lint => "lint",
             ArcStopReason::ApiError => "api error",
+            ArcStopReason::UsageLimit => "usage limit",
             ArcStopReason::ReviewDidNotStamp => "review did not stamp",
             ArcStopReason::AuditDidNotMark => "audit did not mark",
             ArcStopReason::AuditWentStale => "audit went stale",
@@ -373,6 +385,7 @@ impl ArcStopReason {
         match self {
             ArcStopReason::Lint => "the plan does not lint",
             ArcStopReason::ApiError => "its turn ended in an API error, not a response",
+            ArcStopReason::UsageLimit => "its turn was refused at your usage limit",
             ArcStopReason::ReviewDidNotStamp => "two review rounds ended without stamping the plan",
             ArcStopReason::AuditDidNotMark => "the audit ended without marking the arc audited",
             ArcStopReason::AuditWentStale => {
@@ -488,6 +501,16 @@ pub struct ArcRecord {
     pub plan: Option<String>,
     /// Rotations in log order, current generation only.
     pub stages: Vec<ArcStageLine>,
+    /// The usage limit the arc's last stop was refused at — set by an
+    /// `arc-limit` line, written immediately before a `usage limit` stop, and
+    /// cleared by anything that picks the arc back up (a rotation, a resume, a
+    /// continue), because a running arc is no longer waiting on a limit.
+    ///
+    /// **Skew.** A reader older than the marker falls through the `_` arm and
+    /// reads a stop with no reset time, which is what a stop with no quota
+    /// already reads as; a newer reader over an older log finds no marker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<ArcLimit>,
     pub notes: Vec<String>,
     /// The answers a stage offered beside the question it stopped over, in the
     /// order it named them — one `arc-choice` line each, written straight
@@ -591,6 +614,47 @@ pub struct ArcRecord {
     pub last_activity: Option<String>,
 }
 
+/// The usage limit an arc stopped at, as its `arc-limit` line records it:
+/// when the limit resets (Unix epoch seconds) and which window it was
+/// (`five_hour`, `seven_day`, …). Either is `None` when the refusal did not
+/// carry it, which the line spells `-`, the way an `arc-stage` line spells the
+/// account default's model.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArcLimit {
+    pub resets_at: Option<u64>,
+    pub rate_limit_type: Option<String>,
+}
+
+impl ArcLimit {
+    /// The note an `arc-limit` line carries: `<resets_at> <type>`, each `-`
+    /// when absent.
+    pub fn to_note(&self) -> String {
+        format!(
+            "{} {}",
+            self.resets_at
+                .map(|at| at.to_string())
+                .unwrap_or_else(|| "-".to_owned()),
+            self.rate_limit_type.as_deref().unwrap_or("-"),
+        )
+    }
+
+    /// The inverse of [`ArcLimit::to_note`]. A field that is `-`, missing or
+    /// unparsable reads as absent rather than refusing the line, so a limit
+    /// with half its facts still records the stop it belongs to.
+    pub fn parse(note: &str) -> Self {
+        let mut fields = note.split_whitespace();
+        let resets_at = fields
+            .next()
+            .and_then(|at| at.parse::<u64>().ok())
+            .filter(|at| *at > 0);
+        let rate_limit_type = fields.next().filter(|t| *t != "-").map(str::to_owned);
+        ArcLimit {
+            resets_at,
+            rate_limit_type,
+        }
+    }
+}
+
 impl ArcRecord {
     /// The stage the arc is in — the last one rotated.
     pub fn current_stage(&self) -> Option<ArcStage> {
@@ -642,6 +706,7 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
             kind: None,
             plan: None,
             stages: Vec::new(),
+            limit: None,
             notes: Vec::new(),
             asked_choices: Vec::new(),
             asked: AskDetail::default(),
@@ -704,6 +769,7 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
                     // produce. Cleared here and only here, so the gap the
                     // marker exists to describe is exactly the gap it covers.
                     record.dispatched = None;
+                    record.limit = None;
                     // `stopping` is deliberately **not** cleared here. A stop
                     // pressed while a rotation is in flight lands its mark,
                     // and then the rotation's own `arc-stage` line arrives —
@@ -743,6 +809,7 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
                 if let Some(stage) = ArcStage::parse(note.trim()) {
                     record.stopped = None;
                     record.resume = Some(stage);
+                    record.limit = None;
                     // A resume on a finished arc reopens it. The one door
                     // that writes one is a re-audit — a done arc whose audit
                     // no longer describes its head or its base goes back to
@@ -769,6 +836,7 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
                 if ArcStage::parse(note.trim()).is_some() {
                     record.stopped = None;
                     record.resume = None;
+                    record.limit = None;
                 }
             }
             // **Skew.** A reader older than this marker falls through the `_`
@@ -788,6 +856,7 @@ pub fn read_arc_in(text: &str, arc: &str) -> Option<ArcRecord> {
             // unowned. Neither direction can invent an owner the other did not
             // intend.
             "arc-owner" => record.owner = Some(note.trim().to_owned()),
+            "arc-limit" => record.limit = Some(ArcLimit::parse(note)),
             "arc-done" => record.done = true,
             _ => {}
         }
@@ -1041,6 +1110,18 @@ pub fn append_arc_answer(
 /// standing there asking.
 pub fn append_arc_left_stopped(paths: &Paths, repo_root: &Path, arc: &str) -> Result<(), TugError> {
     append_arc_log(paths, repo_root, arc, "arc-left-stopped", "")
+}
+
+/// Append `arc-limit` — the usage limit the stop about to be written was
+/// refused at. Written immediately before that `arc-stop`, so the receipt the
+/// stop leaves can read the reset time back from the record.
+pub fn append_arc_limit(
+    paths: &Paths,
+    repo_root: &Path,
+    arc: &str,
+    limit: &ArcLimit,
+) -> Result<(), TugError> {
+    append_arc_log(paths, repo_root, arc, "arc-limit", &limit.to_note())
 }
 
 /// Append `arc-stop` — the arc stopped in `stage` for `reason`.
@@ -1379,6 +1460,42 @@ mod tests {
             log_line_at("2026-08-24T13:00:00Z", "d", "arc-done", ""),
         ]
         .concat()
+    }
+
+    /// **An `arc-limit` line is the reset a usage-limit stop waits for.** It
+    /// rides the stop it precedes, half a limit reads as half rather than
+    /// none, and anything that picks the arc back up clears it.
+    #[test]
+    fn a_usage_limit_stop_carries_its_reset_until_the_arc_moves_again() {
+        let limit = ArcLimit {
+            resets_at: Some(1793074200),
+            rate_limit_type: Some("five_hour".into()),
+        };
+        assert_eq!(limit.to_note(), "1793074200 five_hour");
+        assert_eq!(ArcLimit::parse(&limit.to_note()), limit);
+        assert_eq!(ArcLimit::parse("- -"), ArcLimit::default());
+        assert_eq!(ArcLimit::default().to_note(), "- -");
+
+        let stopped = [
+            log_line("d", "arc-start", "arc/idea.md"),
+            log_line("d", "arc-stage", "implement sess-1 -"),
+            log_line("d", "arc-limit", "1793074200 five_hour"),
+            log_line("d", "arc-stop", "implement usage limit"),
+        ]
+        .concat();
+        let record = read_arc_in(&stopped, "d").expect("an arc");
+        assert_eq!(record.limit, Some(limit));
+        assert_eq!(
+            record.stopped,
+            Some((ArcStage::Implement, "usage limit".to_owned()))
+        );
+        assert_eq!(
+            ArcStopReason::parse("usage limit"),
+            Some(ArcStopReason::UsageLimit)
+        );
+
+        let resumed = [stopped.clone(), log_line("d", "arc-resume", "implement")].concat();
+        assert_eq!(read_arc_in(&resumed, "d").expect("an arc").limit, None);
     }
 
     #[test]

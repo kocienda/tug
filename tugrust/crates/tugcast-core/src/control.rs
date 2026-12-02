@@ -73,6 +73,10 @@ control_actions! {
     ArcStop => "arc_stop",
     UnbindArc => "unbind_arc",
     ResolveArcs => "resolve_arcs",
+    // Supervisor: auto-resume after a usage limit.
+    AutoResumeCancel => "auto_resume_cancel",
+    AutoResumeArm => "auto_resume_arm",
+    AutoResumeNow => "auto_resume_now",
 
     // Supervisor: arc and sketch records.
     SearchArcs => "search_arcs",

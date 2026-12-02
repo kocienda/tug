@@ -587,6 +587,61 @@ export function putNotifyBanner(event: SessionNotifyEvent, on: boolean): void {
   putAppDefault(SESSION_NOTIFY_DOMAIN, SESSION_NOTIFY_BANNER_KEYS[event], { kind: "bool", value: on });
 }
 
+// ── Auto-resume after a usage limit ────────────────────────────────────────
+
+/**
+ * tugbank domain of the auto-resume settings. tugcast reads `enabled` at each
+ * refusal and the keep-awake pair whenever an armed resume comes or goes.
+ */
+export const AUTO_RESUME_DOMAIN = "dev.tugapp.autoresume";
+export const AUTO_RESUME_ENABLED_KEY = "enabled";
+export const AUTO_RESUME_KEEP_AWAKE_KEY = "keep_awake";
+export const AUTO_RESUME_BATTERY_FLOOR_KEY = "battery_floor";
+/** Whether the Mac has a battery: written by tugcast from Tug.app's report. */
+export const AUTO_RESUME_HAS_BATTERY_KEY = "has_battery";
+
+/** The battery level below which keep-awake lets the Mac sleep. */
+export type BatteryFloor = "20" | "10" | "5" | "never";
+export const DEFAULT_BATTERY_FLOOR: BatteryFloor = "20";
+
+/** Auto-resume is on unless set off: absent or unreadable reads as on. */
+export function parseAutoResumeEnabled(entry: TaggedValue | undefined): boolean {
+  return !(entry?.kind === "bool" && entry.value === false);
+}
+
+/** Keep-awake is off unless set on. */
+export function parseKeepAwake(entry: TaggedValue | undefined): boolean {
+  return entry?.kind === "bool" && entry.value === true;
+}
+
+/** A Mac has a battery unless Tug.app said otherwise. */
+export function parseHasBattery(entry: TaggedValue | undefined): boolean {
+  return !(entry?.kind === "bool" && entry.value === false);
+}
+
+/** The stored battery floor; anything else reads as the default. */
+export function parseBatteryFloor(entry: TaggedValue | undefined): BatteryFloor {
+  if (entry?.kind !== "string") return DEFAULT_BATTERY_FLOOR;
+  return entry.value === "20" || entry.value === "10" || entry.value === "5" || entry.value === "never"
+    ? entry.value
+    : DEFAULT_BATTERY_FLOOR;
+}
+
+/** Persist **Auto-resume after a usage limit**. */
+export function putAutoResumeEnabled(on: boolean): void {
+  putAppDefault(AUTO_RESUME_DOMAIN, AUTO_RESUME_ENABLED_KEY, { kind: "bool", value: on });
+}
+
+/** Persist **Keep the Mac awake while auto-resume is waiting**. */
+export function putKeepAwake(on: boolean): void {
+  putAppDefault(AUTO_RESUME_DOMAIN, AUTO_RESUME_KEEP_AWAKE_KEY, { kind: "bool", value: on });
+}
+
+/** Persist **Stop keeping awake below**. */
+export function putBatteryFloor(floor: BatteryFloor): void {
+  putAppDefault(AUTO_RESUME_DOMAIN, AUTO_RESUME_BATTERY_FLOOR_KEY, { kind: "string", value: floor });
+}
+
 /** tugbank domain/key holding how long a tooltip waits before it appears, in ms. */
 export const TOOLTIP_DELAY_DOMAIN = "dev.tugapp.app";
 export const TOOLTIP_DELAY_KEY = "tooltip-delay-ms";
