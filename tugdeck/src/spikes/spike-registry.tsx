@@ -33,6 +33,7 @@ import { registerCard, type CardSizePolicy } from "@/card-registry";
 import { SpikeHome, spikeComponentId } from "./spike-home";
 import { spike as slotLayoutSpike } from "./spike-slot-layout";
 import { spike as configureTugSpike } from "./spike-configure-tug";
+import { spike as loginCopySpike } from "./spike-login-copy";
 import { spike as sessionIdentitySpike } from "./spike-session-identity";
 import { spike as transcriptRegistersSpike } from "./spike-transcript-registers";
 import { spike as pinnedHeadersSpike } from "./spike-pinned-headers";
@@ -115,6 +116,7 @@ export { spikeComponentId };
 export const SPIKES: readonly SpikeDef[] = [
   slotLayoutSpike,
   configureTugSpike,
+  loginCopySpike,
   sessionIdentitySpike,
   transcriptRegistersSpike,
   pinnedHeadersSpike,

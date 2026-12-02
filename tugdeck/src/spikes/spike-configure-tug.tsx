@@ -59,14 +59,14 @@ import "./spike-configure-tug.css";
  *   error   — the action failed; a retry CTA is shown
  *   done    — satisfied
  */
-type StepStatus = "pending" | "active" | "busy" | "error" | "done";
+export type StepStatus = "pending" | "active" | "busy" | "error" | "done";
 
 interface StepCta {
   label: string;
   onClick?: () => void;
 }
 
-interface SetupStepModel {
+export interface SetupStepModel {
   key: string;
   /** Requirement / direction line — the step's heading. */
   label: string;
@@ -106,7 +106,7 @@ const DOT_SIZE = 14;
 // SetupStepRow — the bespoke spike row
 // ---------------------------------------------------------------------------
 
-function SetupStepRow({
+export function SetupStepRow({
   step,
   returnHome = false,
 }: {
