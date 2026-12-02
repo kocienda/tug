@@ -1,16 +1,15 @@
 /**
- * at0919-cycle-close-by-hand.test.ts — Drop All on a cycle opened on the
+ * at0919-cycle-close-by-hand.test.ts — Drop All on a cycle on the
  * Cycles & Arcs card: two presses drop what has not started, and the cycle
  * leaves the card.
  *
  * The control was named Close when this file was written, and stood in the
  * cycle's header, folded or open. Its name is now Drop All, and on the card
- * it stands in one quiet row at the cycle's foot, opened by the count's
- * chevron, which stands only when Drop All or Shelve applies: with the row
- * closed the cycle shows neither. What its two presses do, and the three
- * ways the first is taken back, are the same guarantee. Shelve stands beside
- * it and is read here only for where it stands. How each entry stands is
- * read from its tile on the cycle's map, which draws every entry.
+ * it is an item of the cycle's `…` options menu, `Drop All…`, offered only
+ * when Drop All applies, beside Shelve. Choosing it raises the confirm in a
+ * row at the cycle's foot. What its two presses do, and the three ways the
+ * first is taken back, are the same guarantee. How each entry stands is read
+ * from its tile on the cycle's map, which draws every entry.
  *
  * The fixture is a real cycle of two entries in a scratch project. The first
  * is carried by an open arc with one round on it; the second has no arc and
@@ -20,16 +19,15 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. While the arc is open the cycle has no chevron, so no Drop All and no
- *      Shelve: a cycle is not closed over running work.
- *   2. Once it lands the chevron stands, and opens a row with Drop All. One
- *      press names what will be dropped, "Drop entry 2", beside Drop All and
- *      Cancel, in place of Shelve; nothing is dropped yet, and the count
- *      stays on the cycle's line.
- *   3. Cancel, Escape and a press elsewhere on the cycle each put the row
- *      back, with the entry still ready.
- *   4. A cycle whose row is closed again shows neither control; opened
- *      again, the two presses take the cycle off the card.
+ *   1. While the arc is open the cycle's menu offers only the map: no Drop
+ *      All and no Shelve, so a cycle is not closed over running work.
+ *   2. Once it lands the menu offers Shelve and Drop All…. Choosing Drop All…
+ *      names what will be dropped, "Drop entry 2", beside Drop All and
+ *      Cancel; nothing is dropped yet, and the count stays on the cycle's
+ *      line.
+ *   3. Cancel, Escape and a press elsewhere on the cycle each take the
+ *      confirm down, with the entry still ready.
+ *   4. Chosen again, the confirm's Drop All takes the cycle off the card.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
@@ -49,6 +47,7 @@ import { join, resolve } from "node:path";
 import { launchTugApp, note } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
+import { CYCLE_OPTIONS_MENU, cycleOptionItem, cycleOptions, openCycleOptions } from "./cycle-rail-options-fixture";
 import {
   mkTempTugbank,
   rmTempTugbank,
@@ -76,10 +75,9 @@ const RAIL = ".arcs-section";
 const SURFACE = `${RAIL} [data-slot="cycle-surface"]`;
 const PIN = `${RAIL} [data-slot="cycle-surface-pin"]`;
 const NAME = `${PIN} [data-slot="cycle-surface-name"]`;
-const CHEVRON = `${SURFACE} [data-slot="cycle-rail-more"]`;
+const FOOT = `${SURFACE} [data-slot="cycle-rail-foot"]`;
 const CLOSE_SLOT = `${SURFACE} [data-slot="cycle-surface-drop-all"]`;
-const SHELVE = `${SURFACE} [data-slot="cycle-surface-shelve"] button`;
-const CLOSE = `${CLOSE_SLOT} button:first-child`;
+const CONFIRM = `${CLOSE_SLOT} button:first-child`;
 const CANCEL = `${CLOSE_SLOT} button:nth-child(2)`;
 
 /** This checkout — the build under test. */
@@ -133,12 +131,10 @@ interface HeaderReading {
   states: string[];
   close: string[];
   confirming: boolean;
-  shelve: number;
   words: string | null;
   landed: string | null;
   lines: number;
   refused: string | null;
-  more: number;
   foot: boolean;
 }
 
@@ -150,19 +146,17 @@ const readHeader = `(() => {
     states: Array.from(document.querySelectorAll(${JSON.stringify(`${SURFACE} .tug-cycle-map-tile`)})).map((el) => el.getAttribute("data-state") ?? ""),
     close: slot ? Array.from(slot.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) : [],
     confirming: slot?.getAttribute("data-confirming") === "true",
-    shelve: document.querySelectorAll(${JSON.stringify(SHELVE)}).length,
     words: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-drop-all-words"]`)})),
     landed: text(document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-landed"]`)})),
     lines: document.querySelectorAll(${JSON.stringify(`${SURFACE} [data-slot="cycle-arc-line"]`)}).length,
     refused: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-refused"]`)})),
-    more: document.querySelectorAll(${JSON.stringify(CHEVRON)}).length,
-    foot: document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-rail-foot"]`)}) !== null,
+    foot: document.querySelector(${JSON.stringify(FOOT)}) !== null,
   };
 })()`;
 
-describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on an opened cycle drops what has not started", () => {
+describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not started", () => {
   test(
-    "no Drop All over a running arc; then one press names the drop, three ways put it back, a two-line cycle shows no Drop All, and two presses on the opened cycle take it off the card",
+    "no Drop All over a running arc; then the menu's Drop All… names the drop, three ways take it back, and its confirm takes the cycle off the card",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -188,82 +182,80 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on an opened cycle drops what has
             .waitForCondition<boolean>(`(() => { const r = ${readHeader}; return ${condition}; })()`, { timeoutMs: 15_000 })
             .catch(() => undefined);
 
+        // The ids the cycle's `…` menu offers; the menu is closed again with
+        // Escape, which the engine's ladder spends on it.
+        const offered = async (): Promise<string[]> => {
+          await openCycleOptions(rail, SURFACE);
+          const ids = (await cycleOptions(rail)).map((o) => o.id);
+          await app.nativeKey("Escape");
+          await rail.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(CYCLE_OPTIONS_MENU)}) === null`, {
+            timeoutMs: 5000,
+          });
+          return ids;
+        };
+        const chooseDropAll = async (): Promise<void> => {
+          await openCycleOptions(rail, SURFACE);
+          await rail.nativeClickAtElement(cycleOptionItem("drop-all"));
+          await until(`r.confirming`);
+        };
+
         // ── An arc is running: no Drop All, no Shelve ─────────────────────
         await rail.waitForCondition<boolean>(`(${readHeader}).pins === 1`, { timeoutMs: 30_000 });
         const atGlance = await header();
         note("at0919 at a glance", JSON.stringify(atGlance));
         expect(atGlance.states, "the map shows the first entry running and the second ready").toEqual(["running", "ready"]);
-        expect(atGlance.more, "a cycle with an arc running has no chevron to open").toBe(0);
+        expect(await offered(), "a cycle with an arc running offers only the map").toEqual(["map"]);
         expect(atGlance.close, "so no Drop All").toEqual([]);
-        expect(atGlance.shelve, "and no Shelve").toBe(0);
+        expect(atGlance.foot, "and no row at its foot").toBe(false);
 
-        // ── The arc lands: Drop All stands ────────────────────────────────
+        // ── The arc lands: Drop All and Shelve are offered ─────────────────
         const joined = run(["arc", "join", ARC_NAME, "--json"]);
         note("at0919 join", joined.slice(0, 200));
-        await until(`r.more === 1`);
-        await rail.click(CHEVRON);
-        await until(`r.close.length === 1`);
+        await until(`r.states.join() === "joined,ready"`);
         const landed = await header();
         note("at0919 landed", JSON.stringify(landed));
         expect(landed.states, "one entry landed, one never started").toEqual(["joined", "ready"]);
-        expect(landed.close, "the opened cycle has Drop All").toEqual(["Drop All"]);
-        expect(landed.shelve, "with Shelve beside it").toBe(1);
+        expect(await offered(), "the menu offers Shelve and Drop All after the map").toEqual(["map", "shelve", "drop-all"]);
         expect(landed.confirming, "and no confirm is up").toBe(false);
         expect(landed.landed, "the cycle's line counts what landed").toBe("1/2");
 
-        // ── First press: the confirm, and nothing dropped ─────────────────
-        await rail.click(CLOSE);
-        await until(`r.confirming`);
+        // ── Drop All…: the confirm, and nothing dropped ───────────────────
+        await chooseDropAll();
         const asked = await header();
         note("at0919 asked", JSON.stringify(asked));
         expect(asked.words, "the confirm names what will be dropped").toBe("Drop entry 2");
         expect(asked.close, "beside Drop All and Cancel").toEqual(["Drop All", "Cancel"]);
-        expect(asked.shelve, "and Shelve steps aside").toBe(0);
         expect(asked.landed, "the count stays on the cycle's line").toBe("1/2");
         expect(asked.states, "nothing is dropped by the first press").toEqual(["joined", "ready"]);
 
         // ── Cancel, Escape, and a press elsewhere on the cycle ────────────
         const restored = async (how: string): Promise<void> => {
-          await until(`!r.confirming && r.close.length === 1`);
+          await until(`!r.confirming && !r.foot`);
           const back = await header();
           note(`at0919 after ${how}`, JSON.stringify(back));
           expect(back.confirming, `${how} takes the confirm down`).toBe(false);
-          expect(back.close, `${how} leaves Drop All`).toEqual(["Drop All"]);
-          expect(back.words, `${how} takes the line away`).toBeNull();
-          expect(back.shelve, `${how} brings Shelve back`).toBe(1);
+          expect(back.foot, `${how} takes the row away`).toBe(false);
+          expect(back.words, `${how} takes the words away`).toBeNull();
           expect(back.states, `${how} drops nothing`).toEqual(["joined", "ready"]);
+          expect(back.lines, `${how} leaves the cycle unfolded`).toBeGreaterThan(0);
         };
         await rail.click(CANCEL);
         await restored("Cancel");
 
-        await rail.click(CLOSE);
-        await until(`r.confirming`);
+        await chooseDropAll();
         // The real key, so the press walks the engine's Escape ladder: the
         // confirm is taken down by its place on the focus mode stack.
         await app.nativeKey("Escape");
         await restored("Escape");
 
-        await rail.click(CLOSE);
-        await until(`r.confirming`);
+        await chooseDropAll();
         await rail.click(NAME);
         await restored("a press on the cycle's name");
 
-        // ── With the row closed, neither; opened, two presses close it ────
-        await rail.click(CHEVRON);
-        await until(`!r.foot`);
-        const folded = await header();
-        note("at0919 row closed", JSON.stringify(folded));
-        expect(folded.foot, "the row is closed").toBe(false);
-        expect(folded.states, "the map still draws both entries").toEqual(["joined", "ready"]);
-        expect(folded.close, "a cycle with its row closed has no Drop All").toEqual([]);
-        expect(folded.shelve, "and no Shelve").toBe(0);
-
-        await rail.click(CHEVRON);
-        await until(`r.foot && r.close.length === 1`);
-        await rail.click(CLOSE);
-        await until(`r.confirming`);
+        // ── Chosen again, the confirm's Drop All takes the cycle off ───────
+        await chooseDropAll();
         expect((await header()).words, "the confirm names the same drop").toBe("Drop entry 2");
-        await rail.click(CLOSE);
+        await rail.click(CONFIRM);
         await until(`r.pins === 0`);
         const closed = await header();
         note("at0919 closed", JSON.stringify(closed));

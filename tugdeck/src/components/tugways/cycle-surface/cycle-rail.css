@@ -10,9 +10,8 @@
  * | Element                                          | Surface                                           | Role       | Context |
  * |--------------------------------------------------|---------------------------------------------------|------------|---------|
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -project, -more, -tally, -words (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -kind, -project, -tally, -words (color); -kind (border-color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border) |
- * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative | -more:focus-visible (outline) |
  *
  * Every class in the Context column is `.tug-cycle-rail` plus the suffix
  * shown. A cycle stands on the card's own ground, the content surface, and
@@ -66,13 +65,31 @@
   background-color: var(--tug7-surface-global-primary-normal-content-rest);
 }
 
-/* The name line: the name, the project, and the count at the trailing
-   edge, with its chevron when it has a row to open. */
+/* The name line: the badge, the name, the project, and the count and the
+   `…` options button at the trailing edge. A press on it, off that button,
+   folds the cycle to this line or unfolds it. */
 .tug-cycle-rail-head {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
+  cursor: pointer;
+}
+
+/* The ringed CYCLE badge that leads the name line: it says what the row is
+   among the card's cycles, loose arcs and folds. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-kind {
+  flex: none;
+  padding: 0 6px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 999px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* The name gives way first, and is cut. */
@@ -108,64 +125,23 @@
   min-width: 0;
 }
 
-/* The count and its chevron: one control, which opens Shelve and Drop All. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-more {
+/* The `…` button for the cycle's options, at the trailing edge: it keeps
+   its size, and its own hit area reaches the gutter. */
+.tug-cycle-rail-options {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--tug-space-2xs);
-  margin: 0;
   margin-inline-end: calc(-1 * var(--tug-space-xs));
-  padding: 2px var(--tug-space-xs);
-  border: 0;
-  border-radius: var(--tug-radius-sm, 4px);
-  background: none;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font: inherit;
-  font-size: var(--tug-font-size-xs);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
+  cursor: default;
 }
 
-.tug-cycle-rail-more:hover {
-  background: var(--tug7-surface-highlight-primary-normal-hover-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-more:focus-visible {
-  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
-  outline-offset: -2px;
-}
-
-/* The count alone, where it has no row to open. */
+/* The count. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-cycle-rail-tally {
   flex: none;
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;
-}
-
-/* The chevron points down once the row is picked open: at the press, a beat
-   before the row follows. */
-.tug-cycle-rail-chevron {
-  flex: none;
-  transition: transform 120ms ease;
-}
-
-.tug-cycle-rail-more[data-picked] .tug-cycle-rail-chevron {
-  transform: rotate(90deg);
-}
-
-body[data-tug-motion="off"] .tug-cycle-rail-chevron {
-  transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tug-cycle-rail-chevron {
-    transition: none;
-  }
 }
 
 /* The keeper's one caution line, under the name line. */

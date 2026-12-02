@@ -225,12 +225,6 @@ export const pressCycleCardLine = (open: readonly string[], key: string, shift: 
 export const cycleCardKeeps = (read: Pick<CycleRead, "entries">, open: readonly string[]): readonly string[] =>
   cycleLedgerKeeps(read.entries, open);
 
-/** What the card's chevron does, said for a reader who cannot see it: it opens Shelve and Drop All. */
-export function cycleCardChevronName(read: Pick<CycleRead, "landed" | "total" | "name">, open: boolean): string {
-  const landed = `${read.landed} of ${read.total} landed`;
-  return open ? `${read.name}: ${landed}. Hide Shelve and Drop All` : `${read.name}: ${landed}. Show Shelve and Drop All`;
-}
-
 // ---------------------------------------------------------------------------
 // The shade: the map, and one line under it
 // ---------------------------------------------------------------------------

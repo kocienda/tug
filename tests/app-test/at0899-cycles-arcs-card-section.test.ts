@@ -27,18 +27,23 @@
  *     in hand; there is no view choice of the cycle's own, no strip and no
  *     row for a sketch;
  *   - a cycle is no row of the card's list of loose arcs;
- *   - the chevron opens the row of Shelve and Drop All at the cycle's foot,
- *     and opens no line;
+ *   - the name line's `…` menu offers Hide Map, Shelve and Drop All…, and
+ *     Drop All… raises its confirm in a row at the cycle's foot, which
+ *     Cancel takes down; it opens no line;
  *   - a press on a tile opens that arc on a line and reveals it: on a card
  *     too short to show it, the card scrolls, the cycle's name line stays at
  *     the top of the card, opaque, and the opened line ends below it and in
  *     view;
  *   - the card has one vertical scroller: the card root is the only element
  *     inside it that can scroll up and down;
- *   - a second press on the tile closes the arc and takes its line away, and
- *     a second press on the chevron closes the row;
+ *   - a second press on the tile closes the arc and takes its line away;
  *   - a press with Shift opens an arc beside the one open, each on its own
- *     line, and a press with Shift on an open arc closes them all.
+ *     line, and a press with Shift on an open arc closes them all;
+ *   - the name line leads with the ringed CYCLE badge;
+ *   - the menu's Hide Map puts the map away and leaves the arc in hand's
+ *     line, and Show Map brings it back;
+ *   - a press on the name line folds the cycle to that line, map and lines
+ *     put away, and a second press unfolds it.
  *
  * The cycle's own parts on the card are read into the `cycles-arcs-card`
  * style census once its row is opened.
@@ -69,6 +74,7 @@ import { launchTugApp, note } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
 import { censusRead, expectCensus } from "./_harness/style-census";
+import { chooseCycleOption, cycleOptionItem, cycleOptions, cycleOptionsButton, openCycleOptions } from "./cycle-rail-options-fixture";
 import {
   mkTempTugbank,
   rmTempTugbank,
@@ -92,7 +98,7 @@ const CYCLE_NAME = "at0899-cycle";
 const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
 const PIN = `${SURFACE} [data-slot="cycle-surface-pin"]`;
-const CHEVRON = `${SURFACE} [data-slot="cycle-rail-more"]`;
+const OPTIONS = cycleOptionsButton(SURFACE);
 const FOOT = `${SURFACE} [data-slot="cycle-rail-foot"]`;
 const MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
 const SEALS = `${MAP} .tug-cycle-map-seal:not([data-carried])`;
@@ -161,7 +167,7 @@ afterAll(() => {
 
 describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its arc in hand on the Cycles & Arcs card", () => {
   test(
-    "a cycle is a name line, a map and its arc in hand, the chevron opens Shelve and Drop All, a tile press reveals its arc under the pinned name line, and second presses close both",
+    "a cycle is a name line, a map and its arc in hand, the `…` menu offers the map, Shelve and Drop All, a tile press reveals its arc under the pinned name line, a second press closes it, and the name line folds the cycle",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -195,7 +201,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
           seals: string[];
           tiles: string[];
           count: string;
-          expanded: string | null;
+          options: number;
           entries: string[];
           states: string[];
           titles: string[];
@@ -218,7 +224,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
              seals: all(${JSON.stringify(SEALS)}).map((el) => (el.getAttribute("data-key") ?? "").slice(1)),
              tiles: all(${JSON.stringify(TILES)}).map((el) => (el.getAttribute("data-key") ?? "") + ":" + (el.getAttribute("data-state") ?? "")),
              count: text(${JSON.stringify(`${PIN} [data-slot="cycle-surface-landed"]`)}),
-             expanded: document.querySelector(${JSON.stringify(CHEVRON)})?.getAttribute("aria-expanded") ?? null,
+             options: all(${JSON.stringify(OPTIONS)}).length,
              entries: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-asset") ?? ""),
              states: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-state") ?? ""),
              titles: all(${JSON.stringify(`${ENTRIES} [data-slot="cycle-arc-title"]`)}).map((el) => (el.textContent ?? "").trim()),
@@ -245,26 +251,31 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         ]);
         expect(glance.seals, "its one sketch is a seal on the map").toEqual(["A"]);
         expect(glance.count, "the count says how many have landed of how many there are").toBe("0/3");
-        expect(glance.expanded, "the chevron's row is not opened").toBe("false");
+        expect(glance.options, "the name line has its `…` options button").toBe(1);
         expect(glance.entries, "the one line is the arc in hand: the first ready entry").toEqual(["e1"]);
         expect(glance.states, "which is ready").toEqual(["ready"]);
         expect(glance.titles, "and is headed by its brief's title").toEqual(["at0899 brief one"]);
         expect(glance.sketchRows, "a sketch has no row").toBe(0);
         expect(glance.views, "no view choice of the cycle's own").toBe(0);
         expect(glance.strips, "and no strip").toBe(0);
-        expect(glance.foot, "with the chevron's row closed there is no housekeeping row").toBe(0);
+        expect(glance.foot, "with no confirm up there is no row at the foot").toBe(0);
         expect(glance.cells, "a cycle is no row of the list of loose arcs").toBe(0);
 
-        // ── The chevron opens Shelve and Drop All, and no line ─────────────
-        await card.click(CHEVRON);
+        // ── The `…` menu offers the map, Shelve and Drop All ───────────────
+        await openCycleOptions(card, SURFACE);
+        expect(await cycleOptions(card), "the menu offers the map, then Shelve and Drop All").toEqual([
+          { id: "map", label: "Hide Map" },
+          { id: "shelve", label: "Shelve" },
+          { id: "drop-all", label: "Drop All…" },
+        ]);
+        await card.nativeClickAtElement(cycleOptionItem("drop-all"));
         await card.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(FOOT)}).length === 1`,
           { timeoutMs: 10000 },
         );
         const opened = await card.evalJS<Glance>(readGlance);
         note(`opened: ${JSON.stringify(opened)}`);
-        expect(opened.expanded, "the chevron says its row is open").toBe("true");
-        expect(opened.foot, "the cycle has its housekeeping row").toBe(1);
+        expect(opened.foot, "Drop All… raises its confirm in a row at the cycle's foot").toBe(1);
         expect(opened.entries, "and its lines are as they were").toEqual(["e1"]);
         expect(opened.sketchRows, "and still no row for a sketch").toBe(0);
 
@@ -280,15 +291,15 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
             { selector: SEALS },
             { selector: tileOf(1) },
             { selector: `${SURFACE} [data-slot="cycle-map-well"]` },
-            { selector: CHEVRON },
+            // The `…` button is a TugIconButton, read here only for where it
+            // stands: its look a moment after its menu closes is passing.
             { selector: `${SURFACE} [data-slot="cycle-surface-list"]` },
             { selector: entryRow(1) },
             { selector: lineOf(1) },
             { selector: `${lineOf(1)} .tug-cycle-arc-number` },
             { selector: `${lineOf(1)} [data-slot="cycle-arc-title"]` },
-            // The housekeeping row of a cycle with no arc running.
+            // The Drop All confirm's row at the cycle's foot.
             { selector: FOOT },
-            { selector: `${SURFACE} [data-slot="cycle-surface-shelve"]` },
             { selector: `${SURFACE} [data-slot="cycle-surface-drop-all"]` },
             // The Shelved disclosure's head, folded, at the card's foot.
             { selector: `${CARD} [data-slot="arcs-shelved"]` },
@@ -297,6 +308,12 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         );
 
         // ── A press on a tile reveals its arc, under the pinned name line ──
+        // Cancel takes the confirm down first, with nothing dropped.
+        await card.nativeClickAtElement(`${SURFACE} [data-slot="cycle-surface-drop-all"] button:last-child`);
+        await card.waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(FOOT)}).length === 0`,
+          { timeoutMs: 10000 },
+        );
         // The card is far shorter than its rail here, so it is held to the
         // height of a short sidebar: the opened line starts out of view.
         await card.evalJS<boolean>(
@@ -387,24 +404,18 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         note(`vertical scrollers: ${JSON.stringify(scrollers)}`);
         expect(scrollers, "the card root is the only vertical scroller").toEqual(["root"]);
 
-        // ── Second presses close the arc and the row ───────────────────────
+        // ── A second press closes the arc ──────────────────────────────────
         await card.click(tileOf(3));
         await card.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 1`,
-          { timeoutMs: 10000 },
-        );
-        await card.click(CHEVRON);
-        await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(FOOT)}).length === 0`,
           { timeoutMs: 10000 },
         );
         const folded = await card.evalJS<Glance>(readGlance);
         note(`closed again: ${JSON.stringify(folded)}`);
         expect(folded.entries, "the closed arc's line is gone, and the arc in hand is the one line").toEqual(["e1"]);
         expect(folded.open, "nothing is open").toEqual([]);
-        expect(folded.expanded, "the chevron says its row is closed").toBe("false");
         expect(folded.project, "the cycle still names its project").toBe(basename(projectDir()));
-        expect(folded.foot, "and its housekeeping row is gone").toBe(0);
+        expect(folded.foot, "and no row stands at its foot").toBe(0);
 
         // ── Shift opens an arc beside the others, and on an open arc closes them all
         const openOf = `Array.from(document.querySelectorAll(${JSON.stringify(`${ENTRIES}[data-open="true"]`)})).map((el) => el.getAttribute("data-asset")).join(",")`;
@@ -421,6 +432,30 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         const none = await card.evalJS<Glance>(readGlance);
         expect(none.entries, "a Shift press on an open arc closes them all, back to the arc in hand").toEqual(["e1"]);
         expect(none.open, "nothing is open").toEqual([]);
+
+        // ── The badge, the map toggle, and the fold ────────────────────────
+        const parts = `({ map: document.querySelectorAll(${JSON.stringify(MAP)}).length, lines: document.querySelectorAll(${JSON.stringify(ENTRIES)}).length })`;
+        const badge = await card.evalJS<string | null>(
+          `document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-rail-kind"]`)})?.textContent ?? null`,
+        );
+        expect(badge, "the name line leads with the CYCLE badge").toBe("Cycle");
+        await chooseCycleOption(card, SURFACE, "map");
+        await card.waitForCondition<boolean>(`${parts}.map === 0`, { timeoutMs: 10000 });
+        const away = await card.evalJS<{ map: number; lines: number }>(parts);
+        expect(away, "the map is put away and the arc in hand keeps its line").toEqual({ map: 0, lines: 1 });
+        await openCycleOptions(card, SURFACE);
+        expect((await cycleOptions(card))[0], "with the map away the menu offers it back").toEqual({ id: "map", label: "Show Map" });
+        await card.nativeClickAtElement(cycleOptionItem("map"));
+        await card.waitForCondition<boolean>(`${parts}.map === 1`, { timeoutMs: 10000 });
+        const NAME_LINE = `${PIN} [data-slot="cycle-surface-project"]`;
+        await card.click(NAME_LINE);
+        await card.waitForCondition<boolean>(`${parts}.map === 0 && ${parts}.lines === 0`, { timeoutMs: 10000 });
+        expect(
+          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(PIN)}).length`),
+          "a folded cycle keeps its name line",
+        ).toBe(1);
+        await card.click(NAME_LINE);
+        await card.waitForCondition<boolean>(`${parts}.map === 1 && ${parts}.lines === 1`, { timeoutMs: 10000 });
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

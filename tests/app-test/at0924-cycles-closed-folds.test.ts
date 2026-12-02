@@ -122,7 +122,7 @@ interface FoldReading {
   count: string;
   rows: { id: string; name: string; project: string; landed: string; when: string; buttons: number; open: boolean }[];
   /** The opened row's cycle: its tiles' states, every other button's words, its chevron, its open lines, and any sentence under its map. */
-  ledger: { states: string[]; buttons: string[]; more: boolean; lines: number; rest: string | null } | null;
+  ledger: { states: string[]; buttons: string[]; options: number; lines: number; rest: string | null } | null;
 }
 
 interface CardReading {
@@ -157,7 +157,7 @@ const readCard = `(() => {
         ? {
             states: Array.from(ledger.querySelectorAll(".tug-cycle-map-tile")).map((a) => a.getAttribute("data-state") ?? ""),
             buttons: Array.from(ledger.querySelectorAll("button:not(.tug-cycle-map-tile):not(.tug-cycle-map-seal)")).map((b) => text(b)),
-            more: ledger.querySelector('[data-slot="cycle-rail-more"]') !== null,
+            options: ledger.querySelectorAll('[data-slot="cycle-rail-options"]').length,
             lines: ledger.querySelectorAll('[data-slot="cycle-surface-asset"][data-kind="entry"]').length,
             rest: ledger.querySelector('[data-slot="cycle-rail-rest"]')?.textContent ?? null,
           }
@@ -259,7 +259,7 @@ describe.skipIf(!SHOULD_RUN)("AT0924: closed cycles stand in Completed and Dropp
         for (const fold of [pressed.completed, pressed.dropped]) {
           const controls = (fold?.ledger?.buttons ?? []).filter((words) => CONTROLS.includes(words));
           expect(controls, "an opened closed cycle draws no control").toEqual([]);
-          expect(fold?.ledger?.more, "a closed cycle's name line has no chevron").toBe(false);
+          expect(fold?.ledger?.options, "a closed cycle keeps its `…` menu, for the map alone").toBe(1);
         }
       } finally {
         await app.close();

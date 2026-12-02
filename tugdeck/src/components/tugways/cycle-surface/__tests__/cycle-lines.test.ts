@@ -12,7 +12,6 @@ import {
   cycleArcNotes,
   cycleArcStandsWords,
   cycleArcsInHand,
-  cycleCardChevronName,
   cycleCardKeeps,
   cycleCardLines,
   cycleCountWords,
@@ -446,12 +445,6 @@ describe("the card's map: lines in hand and lines pressed open", () => {
     const open = [e1, e3];
     expect(cycleCardKeeps(cycle, open)).toBe(open);
     expect(cycleCardKeeps(readOf([entry(1, "joined"), entry(2, "running")]), open)).toEqual([e1]);
-  });
-
-  test("the card's chevron says it shows or hides Shelve and Drop All", () => {
-    const named = { name: "Search", landed: 1, total: 3 };
-    expect(cycleCardChevronName(named, false)).toBe("Search: 1 of 3 landed. Show Shelve and Drop All");
-    expect(cycleCardChevronName(named, true)).toBe("Search: 1 of 3 landed. Hide Shelve and Drop All");
   });
 });
 

@@ -4,11 +4,10 @@
  * dropped, and Unshelve in the card's Shelved disclosure brings it back
  * whole.
  *
- * Shelve stood in the cycle's header, folded or open. On the card it now
- * stands in the row at the cycle's foot, opened by the count's chevron, and
- * with the row closed the cycle shows neither it nor Drop All. What the
- * press does is the same guarantee. How each entry stands is read from its
- * tile on the cycle's map, which draws every entry.
+ * Shelve stood in the cycle's header, folded or open. On the card it is now
+ * an item of the cycle's `…` options menu, offered before Drop All… when
+ * they apply. What the press does is the same guarantee. How each entry
+ * stands is read from its tile on the cycle's map, which draws every entry.
  *
  * The fixture is a real cycle of two entries in a scratch project, with no
  * arc opened: the first entry reads ready and the second waits on it. A
@@ -17,9 +16,9 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. A cycle with no arc running, its row opened by its chevron, has
- *      Shelve before Drop All; with the row closed it shows neither.
- *   2. One press on an opened cycle's Shelve takes that cycle off the card:
+ *   1. A cycle with no arc running offers, after the map, Shelve and then
+ *      Drop All… in its `…` menu.
+ *   2. Choosing Shelve takes that cycle off the card:
  *      no confirm is raised, the writer refuses nothing, and the other cycle
  *      stays.
  *   3. Nothing was dropped: the record says shelved and `cycle list` leaves
@@ -50,6 +49,7 @@ import { resolve } from "node:path";
 import { launchTugApp, note } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
+import { CYCLE_OPTIONS_MENU, chooseCycleOption, cycleOptions, openCycleOptions } from "./cycle-rail-options-fixture";
 import {
   mkTempTugbank,
   rmTempTugbank,
@@ -138,12 +138,10 @@ interface CardReading {
 
 describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of view and drops nothing", () => {
   test(
-    "Shelve stands before Drop All in an opened row and not with the row closed; one press takes the cycle off the card; unshelved, it is back whole",
+    "the menu offers Shelve before Drop All; choosing it takes the cycle off the card; unshelved, it is back whole",
     async () => {
       const surface = `${RAIL} [data-slot="cycle-surface"][data-cycle="${cycleId}"]`;
       const pin = surface;
-      const shelve = `${surface} [data-slot="cycle-surface-shelve"] button`;
-      const chevron = `${surface} [data-slot="cycle-rail-more"]`;
       const shelfHead = `${RAIL} [data-slot="arcs-shelved-head"]`;
       const unshelve = `${RAIL} [data-slot="arcs-shelved-row"][data-cycle="${cycleId}"] button`;
       const readCard = `(() => {
@@ -206,28 +204,24 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
 
         // ── No arc running: Shelve stands before Drop All ─────────────────
         await rail.waitForCondition<boolean>(`(${readCard}).cycles.length === 2`, { timeoutMs: 30_000 });
-        await rail.click(chevron);
-        await until(`r.controls.length === 2`);
         const open = await card();
         note("at0921 open", JSON.stringify(open));
         expect(open.cycles.sort(), "the card draws both cycles").toEqual([cycleId, otherId].sort());
         expect(open.states, "one entry is ready and one waits on it").toEqual(["ready", "waiting"]);
-        expect(open.controls, "the opened cycle has Shelve, then Drop All").toEqual(["Shelve", "Drop All"]);
+        await openCycleOptions(rail, surface);
+        expect((await cycleOptions(rail)).map((o) => o.label), "the menu offers the map, then Shelve, then Drop All…").toEqual([
+          "Hide Map",
+          "Shelve",
+          "Drop All…",
+        ]);
+        await app.nativeKey("Escape");
+        await rail.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(CYCLE_OPTIONS_MENU)}) === null`, {
+          timeoutMs: 5000,
+        });
         expect(open.shelf, "with nothing shelved the card has no Shelved disclosure").toBeNull();
 
-        // ── With the row closed, neither ──────────────────────────────────
-        await rail.click(chevron);
-        await until(`r.folded`);
-        const folded = await card();
-        note("at0921 row closed", JSON.stringify(folded));
-        expect(folded.folded, "the row is closed").toBe(true);
-        expect(folded.states, "the map still draws both entries").toEqual(["ready", "waiting"]);
-        expect(folded.controls, "a cycle with its row closed has neither").toEqual([]);
-        await rail.click(chevron);
-        await until(`!r.folded && r.controls.length === 2`);
-
-        // ── One press: the cycle leaves the card ──────────────────────────
-        await rail.click(shelve);
+        // ── Shelve: the cycle leaves the card ─────────────────────────────
+        await chooseCycleOption(rail, surface, "shelve");
         await until(`!r.cycles.includes(${JSON.stringify(cycleId)}) || r.confirming || r.refused !== null`);
         const shelved = await card();
         note("at0921 shelved", JSON.stringify(shelved));

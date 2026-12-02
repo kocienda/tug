@@ -2,8 +2,11 @@
  * CycleRail — one cycle on the Cycles & Arcs sidebar card: its name line,
  * its map, and lines for the work in hand.
  *
- * The name line is the cycle's name, its project, and how much has landed as
- * a count. It holds the top of the card's scroller while the cycle passes
+ * The name line is a ringed CYCLE badge, the cycle's name, its project, and
+ * how much has landed as a count, then a `…` button for the cycle's options.
+ * A press on the line, off that button, folds the cycle to that line or
+ * unfolds it, through the same beat. The name line holds the top of the
+ * card's scroller while the cycle passes
  * under it; the map does not, so a cycle with a tall wrapped map never eats a
  * short card. Under it the map, the same `CycleMapWell` the Session card's
  * shade draws, is the one drawing of the cycle: every arc a tile and every
@@ -18,12 +21,13 @@
  * press on a seal raises that sketch's reading beside the sidebar, at full
  * size, and changes nothing else.
  *
- * The count wears a chevron only when Shelve or Drop All applies, or a
- * refusal of either stands, and the chevron opens one quiet row holding
- * them. Drop All takes two presses: the first replaces the row with the
- * words for what will be dropped beside Drop All and Cancel, and Cancel,
- * Escape or a press anywhere else on the cycle puts the row back. A refusal
- * of either is said there, in the writer's words. The keeper speaks in one
+ * The `…` menu holds the cycle's options: Hide Map or Show Map, which puts
+ * the map away and leaves the lines, then Shelve and Drop All when they
+ * apply. Drop All takes two presses: its menu item raises a row at the
+ * cycle's foot with the words for what will be dropped beside Drop All and
+ * Cancel, and Cancel, Escape or a press anywhere else on the cycle takes it
+ * down. A refusal of either is said in that row, in the writer's words, and
+ * stands until the refusal clears. The keeper speaks in one
  * caution line under the name line, and only when its last run failed or it
  * could not make a change.
  *
@@ -49,12 +53,11 @@ import "./cycle-surface.css";
 import "./cycle-rail.css";
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CycleArcLine } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import {
-  cycleCardChevronName,
   cycleCardKeeps,
   cycleCardLines,
   cycleCountWords,
@@ -78,6 +81,8 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSketchSide } from "@/components/tugways/cycle-surface/cycle-sketch";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugIconButton } from "@/components/tugways/tug-icon-button";
+import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/internal/tug-popup-menu";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
@@ -120,15 +125,19 @@ interface Reading {
   anchor: HTMLElement;
 }
 
-/** What a press picks: the open arcs, and whether the Shelve and Drop All row is open. */
+/**
+ * What a press picks: the open arcs, whether the cycle is folded to its name
+ * line, and whether its map is put away.
+ */
 interface RailPick {
   open: readonly string[];
-  foot: boolean;
+  folded: boolean;
+  mapHidden: boolean;
 }
 
 /** No arc open: one array, so an unchanged choice keeps its identity. */
 const NONE_OPEN: readonly string[] = [];
-const REST: RailPick = { open: NONE_OPEN, foot: false };
+const REST: RailPick = { open: NONE_OPEN, folded: false, mapHidden: false };
 
 export function CycleRail({
   read,
@@ -147,7 +156,7 @@ export function CycleRail({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const wellRef = useRef<HTMLDivElement | null>(null);
   // Two readings of each choice. What is picked shows at once, on the tile,
-  // the line and the chevron; what is drawn follows, at once with no
+  // the line and the menu; what is drawn follows, at once with no
   // adjusting host and at the beat's end under one, so nothing moves under
   // the pointer a beat before the card makes room for it.
   const [picked, setPicked] = useState<RailPick>(REST);
@@ -238,15 +247,41 @@ export function CycleRail({
   const mayShelve = onShelve !== undefined && cycleMayShelve(read);
   // What the writer refused of the cycle itself: a Drop All or a Shelve.
   const refusal = useCycleDropRefusal(read.id, CYCLE_ITSELF);
-  // The chevron stands only while it has a row to open.
-  const opens = mayShelve || dropAll !== null || refusal !== null;
-  const foot = drawn.foot && opens;
   const [confirmUp, setConfirmUp] = useState(false);
-  const confirming = confirmUp && dropAll !== null && foot;
-  const shelving = mayShelve && !confirming;
-  const pressChevron = (): void => {
+  const confirming = confirmUp && dropAll !== null;
+  // A press on the name line folds the cycle to that line, or unfolds it.
+  // The `…` menu is a control of its own, and a press on it, or in the menu
+  // it raises (whose events travel the React tree back through here), is its;
+  // while Drop All is being confirmed a press here only takes the confirm
+  // down, which the cycle's own press does.
+  const pressHead = (event: React.MouseEvent<HTMLDivElement>): void => {
+    if (confirming) return;
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+    if (event.target instanceof Element && event.target.closest("button") !== null) return;
     const now = pickedRef.current;
-    pick({ ...now, foot: !now.foot });
+    if (!now.folded) setReading(null);
+    pick({ ...now, folded: !now.folded });
+  };
+  const folded = drawn.folded;
+  // The map's own control: it puts the map away and leaves the lines, so a
+  // cycle can stand as its name line and its arcs in hand.
+  const pressMap = (): void => {
+    const now = pickedRef.current;
+    if (!now.mapHidden) setReading(null);
+    pick({ ...now, mapHidden: !now.mapHidden });
+  };
+  const mapHidden = drawn.mapHidden;
+  // The cycle's options: the map, then what can be done to the cycle itself.
+  const menuItems: TugPopupMenuEntry[] = [
+    { id: "map", label: picked.mapHidden ? "Show Map" : "Hide Map" },
+    ...(mayShelve || dropAll !== null ? [{ type: "separator" } as const] : []),
+    ...(mayShelve ? [{ id: "shelve", label: "Shelve" }] : []),
+    ...(dropAll !== null ? [{ id: "drop-all", label: "Drop All…" }] : []),
+  ];
+  const chooseOption = (id: string): void => {
+    if (id === "map") pressMap();
+    else if (id === "shelve") onShelve?.();
+    else if (id === "drop-all") setConfirmUp(true);
   };
   const pressDropAll = (): void => {
     if (!confirming) {
@@ -267,7 +302,8 @@ export function CycleRail({
   };
 
   const trouble = cycleKeeperTrouble(read.keeper);
-  const footPicked = picked.foot && opens;
+  // The foot stands only for the Drop All confirm and a refusal.
+  const foot = !folded && (confirming || refusal !== null);
   return (
     <CycleHostPartsContext.Provider value={hostParts}>
       <div
@@ -275,12 +311,22 @@ export function CycleRail({
         data-slot="cycle-surface"
         data-cycle={read.id}
         data-host="rail"
+        data-folded={folded || undefined}
         ref={rootRef}
         onClick={pressCycle}
       >
         {/* What stays put while the cycle passes under: its name line. */}
         <div className="tug-cycle-rail-pin" data-slot="cycle-surface-pin">
-          <div className="tug-cycle-rail-head" data-slot="cycle-surface-header">
+          <div
+            className="tug-cycle-rail-head"
+            data-slot="cycle-surface-header"
+            data-folded={picked.folded || undefined}
+            title={picked.folded ? "Show the cycle" : "Fold the cycle to its name"}
+            onClick={pressHead}
+          >
+            <span className="tug-cycle-rail-kind" data-slot="cycle-rail-kind" aria-hidden="true">
+              Cycle
+            </span>
             <CycleNameAtom
               className="tug-cycle-rail-name"
               data-slot="cycle-surface-name"
@@ -296,31 +342,32 @@ export function CycleRail({
             ) : (
               <span className="tug-cycle-rail-spacer" />
             )}
-            {opens ? (
-              <button
-                type="button"
-                className="tug-cycle-rail-more"
-                data-slot="cycle-rail-more"
-                data-picked={footPicked || undefined}
-                aria-expanded={footPicked}
-                aria-label={cycleCardChevronName(read, footPicked)}
-                onClick={pressChevron}
-              >
-                <span className="tug-cycle-rail-count" data-slot="cycle-surface-landed">
-                  {cycleCountWords(read)}
-                </span>
-                <ChevronRight className="tug-cycle-rail-chevron" size={12} aria-hidden />
-              </button>
-            ) : (
-              <span
-                className="tug-cycle-rail-count tug-cycle-rail-tally"
-                data-slot="cycle-surface-landed"
-                title={read.landedText}
-                aria-label={read.landedText}
-              >
-                {cycleCountWords(read)}
-              </span>
-            )}
+            <span
+              className="tug-cycle-rail-count tug-cycle-rail-tally"
+              data-slot="cycle-surface-landed"
+              title={read.landedText}
+              aria-label={read.landedText}
+            >
+              {cycleCountWords(read)}
+            </span>
+            {/* The cycle's options. The span keeps the trigger's and the
+                menu's own presses from reaching the name line's fold. */}
+            <span
+              className="tug-cycle-rail-options"
+              data-slot="cycle-rail-options"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <TugPopupMenu
+                trigger={
+                  <TugIconButton icon={<MoreHorizontal />} aria-label={`Options for ${read.name}`} size="2xs" />
+                }
+                align="end"
+                items={menuItems}
+                onSelect={chooseOption}
+                data-testid="cycle-rail-options-menu"
+              />
+            </span>
           </div>
           {trouble !== undefined ? (
             <span className="tug-cycle-rail-keeper tug-cycle-surface-note" data-slot="cycle-rail-keeper" role="status">
@@ -328,14 +375,17 @@ export function CycleRail({
             </span>
           ) : null}
         </div>
-        <CycleMapWell
-          read={read}
-          seen={seen}
-          chosen={chosen}
-          onPress={pressOnMap}
-          onClear={pressGround}
-          wellRef={wellRef}
-        />
+        {folded || mapHidden ? null : (
+          <CycleMapWell
+            read={read}
+            seen={seen}
+            chosen={chosen}
+            onPress={pressOnMap}
+            onClear={pressGround}
+            wellRef={wellRef}
+          />
+        )}
+        {folded ? null : (
         <div className="tug-cycle-rail-lines" data-slot="cycle-surface-list">
           {lines.length > 0 ? (
             lines.map((entry) => (
@@ -356,6 +406,7 @@ export function CycleRail({
             </span>
           )}
         </div>
+        )}
         {foot ? (
           <div className="tug-cycle-rail-foot" data-slot="cycle-rail-foot" data-confirming={confirming || undefined}>
             <div className="tug-cycle-rail-foot-row">
@@ -364,30 +415,20 @@ export function CycleRail({
                   {cycleDropAllWords(dropAll)}
                 </span>
               ) : null}
-              {/* One press, and the cycle is out of view with nothing dropped. */}
-              {shelving ? (
-                <span data-slot="cycle-surface-shelve">
-                  <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onShelve?.()}>
-                    Shelve
-                  </TugPushButton>
-                </span>
-              ) : null}
-              {dropAll !== null ? (
+              {confirming ? (
                 <span className="tug-cycle-rail-drop-all" data-slot="cycle-surface-drop-all" data-confirming={confirming || undefined}>
                   <TugPushButton
                     size="2xs"
                     subtype="text"
-                    emphasis={confirming ? "outlined" : "ghost"}
-                    {...(confirming ? { role: "danger" } : {})}
+                    emphasis="outlined"
+                    role="danger"
                     onClick={pressDropAll}
                   >
                     Drop All
                   </TugPushButton>
-                  {confirming ? (
-                    <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => setConfirmUp(false)}>
-                      Cancel
-                    </TugPushButton>
-                  ) : null}
+                  <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => setConfirmUp(false)}>
+                    Cancel
+                  </TugPushButton>
                 </span>
               ) : null}
             </div>
