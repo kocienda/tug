@@ -1,0 +1,258 @@
+/* @tug-pairings: none — spike scaffolding; the header, the map, the arc's
+ * line, the step rows, the atoms and the buttons draw from their components'
+ * own stylesheets [L20] */
+
+/* spike-cycle-arc-room — three arrangements of what an open arc shows on the
+   cycle shade. Nothing here is production styling. */
+
+.sp-car-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-md) var(--tug-space-lg);
+}
+
+.sp-car-frames {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xl);
+  --sp-car-width: 100%;
+}
+
+/* The deck's Card Width presets: Slim, Comfy and Wide content widths. */
+.sp-car-frames[data-width="675"] {
+  --sp-car-width: 675px;
+}
+
+.sp-car-frames[data-width="800"] {
+  --sp-car-width: 800px;
+}
+
+.sp-car-frames[data-width="1230"] {
+  --sp-car-width: 1230px;
+}
+
+.sp-car-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  inline-size: var(--sp-car-width);
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.sp-car-frame figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tug-space-2xs) var(--tug-space-md);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-car-frame figcaption strong {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tugx-block-text-color);
+}
+
+/* The frame's height, at the caption's trailing edge. */
+.sp-car-height {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The shade: the content surface the shipped shade stands on, and the
+   container the arrangements measure. */
+.sp-car-shade {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  border: 1px solid var(--tugx-block-hairline);
+  border-radius: var(--tugx-block-radius);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  --tugx-ambient-surface: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* The spike's shade holds no height, so its line is not a scroller. */
+.sp-car-shade .tug-cycle-mapped-line {
+  overflow: visible;
+}
+
+/* The pin's top pad clears the shade's grip, which the spike has none of. */
+.sp-car-shade .tug-cycle-mapped-pin {
+  padding-block-start: var(--tug-space-md);
+}
+
+/* What the line opens to: stepped in under the arc's title, as shipped. */
+.sp-car-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-section);
+  min-width: 0;
+  padding-block: var(--tug-space-xs) var(--tugx-cycle-surface-section);
+  padding-inline-start: var(--tugx-cycle-surface-indent);
+  font-size: var(--tug-font-size-sm);
+}
+
+.sp-car-work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-gap);
+  min-width: 0;
+}
+
+/* Finished steps, hidden: the rows go and the rest keep their numbers. */
+.sp-car-open[data-finished="hidden"] .arc-step-list-item[data-status="done"] {
+  display: none;
+}
+
+.sp-car-finished {
+  font-size: var(--tug-font-size-xs);
+}
+
+.sp-car-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-section);
+  min-width: 0;
+}
+
+/* The links, as shipped: a small-cap name in one column, the atom in the next. */
+.sp-car-links {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--tug-space-xs) var(--tug-space-md);
+  min-width: 0;
+  margin: 0;
+}
+
+.sp-car-link {
+  display: contents;
+}
+
+.sp-car-link dd {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Bare links: no names, one atom a line. Each line may shrink to the panel,
+   and the brief's name is the one that gives way, cut in the middle. */
+.sp-car-links[data-bare] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-xs);
+}
+
+.sp-car-links[data-bare] .sp-car-link {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-inline-size: 100%;
+}
+
+.sp-car-brief .tug-atom-ref {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-inline-size: 100%;
+}
+
+.sp-car-brief .tug-atom-ref-label {
+  display: flex;
+  min-width: 0;
+}
+
+/* The measured middle cut needs the name free to wrap, so an overflow shows
+   as a second line for it to cut back to one. */
+.sp-car-brief .tug-label {
+  min-width: 0;
+  white-space: normal;
+}
+
+/* The verbs, as shipped: the next step leads, the rest ride the trailing edge. */
+.sp-car-verbs {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.sp-car-verbs-rest {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  margin-inline-start: auto;
+}
+
+/* ---- Beside: the steps lead, and a panel holds the trailing edge -------- */
+
+@container (min-width: 560px) {
+  .sp-car-open[data-arrangement="beside"] {
+    flex-direction: row;
+    align-items: stretch;
+    gap: var(--tug-space-xl);
+  }
+
+  .sp-car-open[data-arrangement="beside"] .sp-car-work {
+    flex: 1 1 0;
+  }
+
+  /* The panel is as wide as its widest atom, and its verbs stand at its
+     foot, so Stop is on the last step's line whatever the step count. */
+  .sp-car-open[data-arrangement="beside"] .sp-car-foot {
+    flex: 0 1 auto;
+    justify-content: space-between;
+    max-inline-size: 45%;
+    padding-inline-start: var(--tug-space-xl);
+    border-inline-start: 1px solid var(--tugx-block-hairline);
+  }
+}
+
+/* ---- Columns: the steps fill the width, and one foot line under them ---- */
+
+/* As many columns as hold 260 px each, up to three. */
+.sp-car-open[data-arrangement="columns"] .tug-popup-list-scroller {
+  columns: 260px 3;
+  column-gap: var(--tug-space-xl);
+}
+
+.sp-car-open[data-arrangement="columns"] .arc-step-list-item {
+  break-inside: avoid;
+}
+
+.sp-car-open[data-arrangement="columns"] .sp-car-foot {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-sm) var(--tug-space-xl);
+}
+
+/* The links run along one line, each name beside its atom. */
+.sp-car-open[data-arrangement="columns"] .sp-car-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tug-space-xs) var(--tug-space-lg);
+}
+
+.sp-car-open[data-arrangement="columns"] .sp-car-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* The verbs hold the line's trailing edge, Stop first. */
+.sp-car-open[data-arrangement="columns"] .sp-car-verbs {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  gap: var(--tug-space-md);
+}
+
+.sp-car-open[data-arrangement="columns"] .sp-car-verbs-rest {
+  margin-inline-start: 0;
+}

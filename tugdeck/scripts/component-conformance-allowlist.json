@@ -3,6 +3,7 @@
     "tugdeck/src/components/chrome/card-title-bar.tsx": "opens internal/tug-popup-menu under its own icon triggers, which the public popup button's fixed outlined trigger cannot draw",
     "tugdeck/src/components/devtools/log-inspector.tsx": "opens internal/tug-popup-menu with a callback onSelect, where the public popup button dispatches through the chain",
     "tugdeck/src/components/cards/cards-space-header.tsx": "opens internal/tug-popup-menu, the menu the public popup button wraps",
+    "tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx": "opens internal/tug-popup-menu under its own `…` icon trigger, which the public popup button's fixed outlined trigger cannot draw",
     "tugdeck/src/components/overview/overview-card.tsx": "shares the list-view window machinery (internal/list-view-page-navigation) with TugListView",
     "tugdeck/src/components/overview/overview-window.ts": "shares the list-view window machinery (internal/list-view-window) with TugListView",
     "tugdeck/src/components/overview/use-overview-window.ts": "shares the list-view window machinery (internal/list-view-window, list-view-keyed-ledger, list-view-height-persist) with TugListView",
