@@ -34,7 +34,7 @@
    measures each host sets, and the small text parts the arc line, what an
    arc opens to and a sketch's reading are made of.
 
-   The drawings' own rules are in `cycle-ledger.css` and `cycle-mapped.css`.
+   The drawings' own rules are in `cycle-rail.css` and `cycle-mapped.css`.
 
    Laws: [L06] tone is a class and CSS; [L16] pairings declared; [L19]
    component authoring guide; [L20] owns `--tugx-cycle-surface-*`. */
@@ -52,7 +52,7 @@
    number and the small space after it, to stand under the arc's title, and
    its parts stand a section apart. The shade has the width, so its gutter
    is wider; nothing else differs. */
-.tug-cycle-ledger {
+.tug-cycle-rail {
   --tugx-cycle-surface-gutter: var(--tug-space-lg);
   --tugx-cycle-surface-number: 18px;
   --tugx-cycle-surface-indent: calc(var(--tugx-cycle-surface-number) + var(--tug-space-sm));

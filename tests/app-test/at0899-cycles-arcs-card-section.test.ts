@@ -1,16 +1,17 @@
 /**
  * at0899-cycles-arcs-card-section.test.ts — a cycle on the Cycles & Arcs
- * card is a ledger: its own line over a line for the arc in hand, the count
- * and chevron showing a line for every arc, the cycle's line holding the top
- * of the card while its lines pass under, and the card still one vertical
- * scroller.
+ * card is its name line, its map, and a line for the arc in hand: the name
+ * line holds the top of the card while the cycle passes under it, a tile
+ * press opens an arc on a line of its own, the count's chevron opens Shelve
+ * and Drop All, and the card is still one vertical scroller.
  *
- * The card drew a map, three views, a folded strip and a row per sketch.
- * Those parts are removed, and their assertions with them: the views and
- * their one-line strip, the map on the card, the fold strip, and sketch
- * rows. What is kept is asserted in its new place: a cycle is a surface and
- * no row of the list, its header names its project, a press that opens an
- * arc reveals it under what is pinned, and the card has one scroller.
+ * The card drew a map, three views, a folded strip and a row per sketch;
+ * then a ledger with no map and a chevron that showed a line for every
+ * arc. The map is back, the same map the Session card's shade draws, and
+ * the views, the strip and sketch rows stay gone. What each drawing
+ * guaranteed is asserted on this one: a cycle is a surface and no row of
+ * the list, its header names its project, a press that opens an arc
+ * reveals it under what is pinned, and the card has one scroller.
  *
  * The fixture is a real cycle, written through the verbs that write one in
  * life: `tugtool sketch record` keeps a sketch, `tugtool cycle create` opens
@@ -21,31 +22,36 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   - at a glance a cycle is two lines: its own, with its name, its project,
- *     a seal per sketch and the count, and the one arc in hand; there is no
- *     map, no view choice of the cycle's own, no strip and no row for a
- *     sketch;
+ *   - a cycle is its name line, with its name, its project and the count;
+ *     its map, with a tile per entry and a seal per sketch; and the one arc
+ *     in hand; there is no view choice of the cycle's own, no strip and no
+ *     row for a sketch;
  *   - a cycle is no row of the card's list of loose arcs;
- *   - the chevron shows a line for every entry in number order, and the row
- *     of Shelve and Drop All at the cycle's foot;
- *   - a press on a line opens that arc and reveals it: on a card too short
- *     to show it, the card scrolls, the cycle's own line stays at the top of
- *     the card, opaque, and the opened line ends below it and in view;
+ *   - the chevron opens the row of Shelve and Drop All at the cycle's foot,
+ *     and opens no line;
+ *   - a press on a tile opens that arc on a line and reveals it: on a card
+ *     too short to show it, the card scrolls, the cycle's name line stays at
+ *     the top of the card, opaque, and the opened line ends below it and in
+ *     view;
  *   - the card has one vertical scroller: the card root is the only element
  *     inside it that can scroll up and down;
- *   - a second press on the chevron returns to the two lines, and closes an
- *     arc that lost its line.
+ *   - a second press on the tile closes the arc and takes its line away, and
+ *     a second press on the chevron closes the row;
+ *   - a press with Shift opens an arc beside the one open, each on its own
+ *     line, and a press with Shift on an open arc closes them all.
  *
- * The ledger's own parts on the card are read into the `cycles-arcs-card`
- * style census once the cycle is opened.
+ * The cycle's own parts on the card are read into the `cycles-arcs-card`
+ * style census once its row is opened.
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/arcs/arcs-projection.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
@@ -86,8 +92,12 @@ const CYCLE_NAME = "at0899-cycle";
 const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
 const PIN = `${SURFACE} [data-slot="cycle-surface-pin"]`;
-const CHEVRON = `${SURFACE} [data-slot="cycle-ledger-all"]`;
-const SEALS = `${SURFACE} [data-slot="cycle-sketch-seal"]`;
+const CHEVRON = `${SURFACE} [data-slot="cycle-rail-more"]`;
+const FOOT = `${SURFACE} [data-slot="cycle-rail-foot"]`;
+const MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
+const SEALS = `${MAP} .tug-cycle-map-seal:not([data-carried])`;
+const TILES = `${MAP} .tug-cycle-map-tile`;
+const tileOf = (n: number): string => `${TILES}[data-key="e${n}"]`;
 const ASSETS = `${SURFACE} [data-slot="cycle-surface-asset"]`;
 const ENTRIES = `${ASSETS}[data-kind="entry"]`;
 const entryRow = (n: number): string => `${ENTRIES}[data-asset="e${n}"]`;
@@ -149,9 +159,9 @@ afterAll(() => {
   rmScratchSession(fixtureDir);
 });
 
-describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs card", () => {
+describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its arc in hand on the Cycles & Arcs card", () => {
   test(
-    "a cycle is two lines, the chevron shows every arc, a line press reveals its arc under the pinned cycle line, and a second chevron press returns to two lines",
+    "a cycle is a name line, a map and its arc in hand, the chevron opens Shelve and Drop All, a tile press reveals its arc under the pinned name line, and second presses close both",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -172,7 +182,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
         await app.dispatchControlAction("toggle-arcs");
         const card = kindBody(app, "dashes");
 
-        // ── At a glance: two lines ─────────────────────────────────────────
+        // ── At a glance: the name line, the map, the arc in hand ───────────
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(SURFACE)}) !== null`,
           { timeoutMs: 30000 },
@@ -180,10 +190,10 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
         interface Glance {
           surfaces: number;
           host: string | null;
-          all: boolean;
           name: string;
           project: string;
           seals: string[];
+          tiles: string[];
           count: string;
           expanded: string | null;
           entries: string[];
@@ -203,11 +213,11 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
            return {
              surfaces: all(${JSON.stringify(SURFACE)}).length,
              host: document.querySelector(${JSON.stringify(SURFACE)})?.getAttribute("data-host") ?? null,
-             all: document.querySelector(${JSON.stringify(SURFACE)})?.getAttribute("data-all") === "true",
              name: text(${JSON.stringify(`${PIN} [data-slot="cycle-surface-name"]`)}),
              project: text(${JSON.stringify(`${PIN} [data-slot="cycle-surface-project"]`)}),
-             seals: all(${JSON.stringify(SEALS)}).map((el) => el.getAttribute("data-letter") ?? ""),
-             count: text(${JSON.stringify(`${CHEVRON} [data-slot="cycle-surface-landed"]`)}),
+             seals: all(${JSON.stringify(SEALS)}).map((el) => (el.getAttribute("data-key") ?? "").slice(1)),
+             tiles: all(${JSON.stringify(TILES)}).map((el) => (el.getAttribute("data-key") ?? "") + ":" + (el.getAttribute("data-state") ?? "")),
+             count: text(${JSON.stringify(`${PIN} [data-slot="cycle-surface-landed"]`)}),
              expanded: document.querySelector(${JSON.stringify(CHEVRON)})?.getAttribute("aria-expanded") ?? null,
              entries: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-asset") ?? ""),
              states: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-state") ?? ""),
@@ -217,7 +227,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
              maps: all(${JSON.stringify(`${CARD} .tug-cycle-map`)}).length,
              views: all(${JSON.stringify(`${SURFACE} [data-slot="tug-choice-group"]`)}).length,
              strips: all(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-strip"]`)}).length,
-             foot: all(${JSON.stringify(`${SURFACE} [data-slot="cycle-ledger-foot"]`)}).length,
+             foot: all(${JSON.stringify(FOOT)}).length,
              cells: all(${JSON.stringify(`${CARD} .tug-list-view-cell`)}).length,
            };
          })()`;
@@ -225,46 +235,40 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
         note(`glance: ${JSON.stringify(glance)}`);
         expect(glance.surfaces, "one cycle, one surface").toBe(1);
         expect(glance.host, "the card is the rail host").toBe("rail");
-        expect(glance.name, "the cycle's line names the cycle").toBe(CYCLE_NAME);
+        expect(glance.name, "the name line names the cycle").toBe(CYCLE_NAME);
         expect(glance.project, "and the cycle's project").toBe(basename(projectDir()));
-        expect(glance.seals, "its one sketch is a seal on that line").toEqual(["A"]);
+        expect(glance.maps, "the card draws the cycle's map").toBe(1);
+        expect(glance.tiles, "a tile per entry: the first ready, the others waiting on it").toEqual([
+          "e1:ready",
+          "e2:waiting",
+          "e3:waiting",
+        ]);
+        expect(glance.seals, "its one sketch is a seal on the map").toEqual(["A"]);
         expect(glance.count, "the count says how many have landed of how many there are").toBe("0/3");
-        expect(glance.expanded, "the cycle is not opened").toBe("false");
-        expect(glance.entries, "line two is the arc in hand: the first ready entry").toEqual(["e1"]);
+        expect(glance.expanded, "the chevron's row is not opened").toBe("false");
+        expect(glance.entries, "the one line is the arc in hand: the first ready entry").toEqual(["e1"]);
         expect(glance.states, "which is ready").toEqual(["ready"]);
         expect(glance.titles, "and is headed by its brief's title").toEqual(["at0899 brief one"]);
         expect(glance.sketchRows, "a sketch has no row").toBe(0);
-        expect(glance.maps, "the card draws no map").toBe(0);
         expect(glance.views, "no view choice of the cycle's own").toBe(0);
         expect(glance.strips, "and no strip").toBe(0);
-        expect(glance.foot, "a two-line cycle has no housekeeping row").toBe(0);
+        expect(glance.foot, "with the chevron's row closed there is no housekeeping row").toBe(0);
         expect(glance.cells, "a cycle is no row of the list of loose arcs").toBe(0);
 
-        // ── The chevron shows a line for every arc ─────────────────────────
+        // ── The chevron opens Shelve and Drop All, and no line ─────────────
         await card.click(CHEVRON);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 3`,
+          `document.querySelectorAll(${JSON.stringify(FOOT)}).length === 1`,
           { timeoutMs: 10000 },
         );
         const opened = await card.evalJS<Glance>(readGlance);
         note(`opened: ${JSON.stringify(opened)}`);
-        expect(opened.all, "the surface says it shows every arc").toBe(true);
-        expect(opened.expanded, "and so does the chevron").toBe("true");
-        expect(opened.entries, "one line per entry, in number order").toEqual(["e1", "e2", "e3"]);
-        expect(opened.states, "the first entry is ready and the others wait on it").toEqual([
-          "ready",
-          "waiting",
-          "waiting",
-        ]);
-        expect(opened.titles, "each line is headed by its brief's title").toEqual([
-          "at0899 brief one",
-          "at0899 brief two",
-          "at0899 brief three",
-        ]);
-        expect(opened.foot, "an opened cycle has its housekeeping row").toBe(1);
+        expect(opened.expanded, "the chevron says its row is open").toBe("true");
+        expect(opened.foot, "the cycle has its housekeeping row").toBe(1);
+        expect(opened.entries, "and its lines are as they were").toEqual(["e1"]);
         expect(opened.sketchRows, "and still no row for a sketch").toBe(0);
 
-        // ── The ledger's parts on the card, in the style census ────────────
+        // ── The cycle's parts on the card, in the style census ─────────────
         expectCensus(
           "cycles-arcs-card",
           await censusRead(card, [
@@ -274,6 +278,8 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
             { selector: `${PIN} [data-slot="cycle-surface-name"]` },
             { selector: `${PIN} [data-slot="cycle-surface-project"]` },
             { selector: SEALS },
+            { selector: tileOf(1) },
+            { selector: `${SURFACE} [data-slot="cycle-map-well"]` },
             { selector: CHEVRON },
             { selector: `${SURFACE} [data-slot="cycle-surface-list"]` },
             { selector: entryRow(1) },
@@ -281,7 +287,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
             { selector: `${lineOf(1)} .tug-cycle-arc-number` },
             { selector: `${lineOf(1)} [data-slot="cycle-arc-title"]` },
             // The housekeeping row of a cycle with no arc running.
-            { selector: `${SURFACE} [data-slot="cycle-ledger-foot"]` },
+            { selector: FOOT },
             { selector: `${SURFACE} [data-slot="cycle-surface-shelve"]` },
             { selector: `${SURFACE} [data-slot="cycle-surface-drop-all"]` },
             // The Shelved disclosure's head, folded, at the card's foot.
@@ -290,9 +296,9 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
           ]),
         );
 
-        // ── A press on a line reveals its arc, under the pinned cycle line ─
+        // ── A press on a tile reveals its arc, under the pinned name line ──
         // The card is far shorter than its rail here, so it is held to the
-        // height of a short sidebar: the pressed line starts out of view.
+        // height of a short sidebar: the opened line starts out of view.
         await card.evalJS<boolean>(
           `(() => {
              const root = document.querySelector(${JSON.stringify(CARD)});
@@ -303,7 +309,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
              return true;
            })()`,
         );
-        await card.click(lineOf(3));
+        await card.click(tileOf(3));
         const under = `(() => {
           const pin = document.querySelector(${JSON.stringify(PIN)});
           const row = document.querySelector(${JSON.stringify(entryRow(3))});
@@ -354,7 +360,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
         expect(pressed.open, "the pressed arc is open").toBe(true);
         expect(pressed.chosen, "the pressed line is the chosen one").toBe(true);
         expect(pressed.scrollTop, "the card scrolled to bring the arc into view").toBeGreaterThan(0);
-        expect(pressed.pinPosition, "the cycle's own line is pinned").toBe("sticky");
+        expect(pressed.pinPosition, "the cycle's name line is pinned").toBe("sticky");
         expect(Math.abs(pressed.pinTop), "the pin holds the top of the card").toBeLessThanOrEqual(1);
         expect(pressed.gap, "the line's top is not under the pin").toBeGreaterThanOrEqual(-1);
         expect(
@@ -381,20 +387,40 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is a ledger on the Cycles & Arcs c
         note(`vertical scrollers: ${JSON.stringify(scrollers)}`);
         expect(scrollers, "the card root is the only vertical scroller").toEqual(["root"]);
 
-        // ── A second press on the chevron returns to two lines ─────────────
-        await card.click(CHEVRON);
+        // ── Second presses close the arc and the row ───────────────────────
+        await card.click(tileOf(3));
         await card.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(ENTRIES)}).length === 1`,
           { timeoutMs: 10000 },
         );
+        await card.click(CHEVRON);
+        await card.waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(FOOT)}).length === 0`,
+          { timeoutMs: 10000 },
+        );
         const folded = await card.evalJS<Glance>(readGlance);
-        note(`two lines again: ${JSON.stringify(folded)}`);
-        expect(folded.all, "the surface is back to its lines in hand").toBe(false);
-        expect(folded.expanded, "and the chevron says so").toBe("false");
-        expect(folded.entries, "the arc in hand is the one line").toEqual(["e1"]);
-        expect(folded.open, "an arc that lost its line is closed").toEqual([]);
+        note(`closed again: ${JSON.stringify(folded)}`);
+        expect(folded.entries, "the closed arc's line is gone, and the arc in hand is the one line").toEqual(["e1"]);
+        expect(folded.open, "nothing is open").toEqual([]);
+        expect(folded.expanded, "the chevron says its row is closed").toBe("false");
         expect(folded.project, "the cycle still names its project").toBe(basename(projectDir()));
         expect(folded.foot, "and its housekeeping row is gone").toBe(0);
+
+        // ── Shift opens an arc beside the others, and on an open arc closes them all
+        const openOf = `Array.from(document.querySelectorAll(${JSON.stringify(`${ENTRIES}[data-open="true"]`)})).map((el) => el.getAttribute("data-asset")).join(",")`;
+        await card.click(tileOf(2));
+        await card.waitForCondition<boolean>(`${openOf} === "e2"`, { timeoutMs: 10000 });
+        await card.click(tileOf(3), { shiftKey: true });
+        await card.waitForCondition<boolean>(`${openOf} === "e2,e3"`, { timeoutMs: 10000 });
+        const both = await card.evalJS<Glance>(readGlance);
+        note(`shift-opened: ${JSON.stringify(both)}`);
+        expect(both.entries, "a Shift press opens the arc beside the one open, each on its line").toEqual(["e1", "e2", "e3"]);
+        expect(both.open, "both arcs are open").toEqual(["e2", "e3"]);
+        await card.click(tileOf(2), { shiftKey: true });
+        await card.waitForCondition<boolean>(`${openOf} === ""`, { timeoutMs: 10000 });
+        const none = await card.evalJS<Glance>(readGlance);
+        expect(none.entries, "a Shift press on an open arc closes them all, back to the arc in hand").toEqual(["e1"]);
+        expect(none.open, "nothing is open").toEqual([]);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

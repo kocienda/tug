@@ -1,15 +1,15 @@
 /**
  * at0920-cycle-strip-folds-many.test.ts — a cycle of many entries on the
- * Cycles & Arcs card: a glance is still two lines, the chevron's lines stay
- * inside the card's width, and its sketch's run of arcs is one range.
+ * Cycles & Arcs card: its map holds the forty-eight as one block inside the
+ * card's width, one line stands under it, and its sketch's run of arcs is
+ * one range.
  *
- * This file asserted the Pending view's strip: its tiles wrapped to the
- * card's width and folded past three lines behind a count. The views and
- * their strip are removed from the card, and those assertions with them;
- * so is the map on the card, whose block of many tiles is the shade's to
- * draw. What stands is asserted in its new place: many entries never widen
- * the card, and a sketch's arcs are written as one range, now in the head
- * of the sketch's reading.
+ * This file asserted the Pending view's strip, and then a ledger with a line
+ * per arc behind the count's chevron. The map is back on the card, the same
+ * map the shade draws, so the guarantee that many entries never widen the
+ * card is asserted on the card's map, and a sketch's arcs are still written
+ * as one range in the head of the sketch's reading, raised from its seal on
+ * the map.
  *
  * The fixture is a real cycle written through `tugtool`: one sketch and
  * forty-eight entries from it, none waiting on another and none started, so
@@ -17,10 +17,10 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. At a glance the cycle is its own line and one arc line, the first
- *      ready entry, and its count reads `0/48`.
- *   2. The chevron shows forty-eight lines in number order, each inside the
- *      card's width, with no sideways overflow.
+ *   1. The cycle is its name line, its map, and one arc line, the first
+ *      ready entry; its count reads `0/48`.
+ *   2. The card's map draws the forty-eight as one block, every tile inside
+ *      the card's width, with no sideways overflow in the map or the cycle.
  *   3. The reading of the sketch writes its arcs as the one range `1–48`,
  *      and the run ends inside the reading as the overlay draws it.
  *   4. On the Session card's shade, whose map is the cycle's one drawing,
@@ -31,11 +31,12 @@
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/tugways/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-map-layout.ts
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
  * @covers tugdeck/src/components/tugways/cycle-waits.tsx
@@ -74,9 +75,10 @@ const COUNT = 48;
 
 const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
-const CHEVRON = `${SURFACE} [data-slot="cycle-ledger-all"]`;
 const LINES = `${SURFACE} [data-slot="cycle-surface-asset"][data-kind="entry"]`;
-const SEAL = `${SURFACE} [data-slot="cycle-sketch-seal"][data-letter="A"]`;
+/** The card's map, and the sketch's seal on it. */
+const CARD_MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
+const SEAL = `${CARD_MAP} .tug-cycle-map-seal[aria-label="Sketch A"]:not([data-carried])`;
 /** The reading as the overlay draws it, beside the sidebar. */
 const PANEL = `[data-slot="tug-overlay-side-panel"]`;
 /** The Session card's shade, and the map it draws. */
@@ -119,9 +121,9 @@ afterAll(() => {
 });
 
 
-describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries stays two lines, and stays inside the card's width", () => {
+describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on the card's map, inside the card's width", () => {
   test(
-    "a glance is two lines, the chevron's forty-eight lines stay inside the card, and the sketch's arcs are one range in its reading",
+    "the card's map holds the forty-eight as one block inside the card, one line stands under it, and the sketch's arcs are one range in its reading",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -145,43 +147,51 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries stays two lines, a
           timeoutMs: 30000,
         });
 
-        interface Ledger {
+        await card.waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(`${CARD_MAP} .tug-cycle-map-tile`)}).length === ${COUNT}`,
+          { timeoutMs: 10000 },
+        );
+        const glance = await card.evalJS<{
           lines: string[];
           count: string;
+          tiles: number;
+          lefts: number;
+          blocks: number;
           inside: boolean;
+          mapSideways: number;
           sideways: number;
-        }
-        const READ_LEDGER = `(() => {
-          const surface = document.querySelector(${JSON.stringify(SURFACE)});
-          const lines = Array.from(document.querySelectorAll(${JSON.stringify(LINES)}));
-          const box = surface.getBoundingClientRect();
-          return {
-            lines: lines.map((el) => el.getAttribute("data-asset") ?? ""),
-            count: (surface.querySelector('[data-slot="cycle-surface-landed"]')?.textContent ?? "").trim(),
-            inside: lines.every((el) => el.getBoundingClientRect().left >= box.left - 0.5 && el.getBoundingClientRect().right <= box.right + 0.5),
-            sideways: surface.scrollWidth - surface.clientWidth,
-          };
-        })()`;
+        }>(
+          `(() => {
+             const surface = document.querySelector(${JSON.stringify(SURFACE)});
+             const map = document.querySelector(${JSON.stringify(CARD_MAP)});
+             const lines = Array.from(document.querySelectorAll(${JSON.stringify(LINES)}));
+             const tiles = Array.from(map.querySelectorAll(".tug-cycle-map-tile"));
+             const box = surface.getBoundingClientRect();
+             return {
+               lines: lines.map((el) => el.getAttribute("data-asset") ?? ""),
+               count: (surface.querySelector('[data-slot="cycle-surface-landed"]')?.textContent ?? "").trim(),
+               tiles: tiles.length,
+               lefts: new Set(tiles.map((t) => Math.round(t.getBoundingClientRect().left))).size,
+               blocks: map.querySelectorAll('[data-slot="cycle-map-block"]').length,
+               inside: tiles.every((t) => t.getBoundingClientRect().left >= box.left - 0.5 && t.getBoundingClientRect().right <= box.right + 0.5),
+               mapSideways: map.scrollWidth - map.clientWidth,
+               sideways: surface.scrollWidth - surface.clientWidth,
+             };
+           })()`,
+        );
+        note(`card: ${JSON.stringify(glance)}`);
 
-        // ── 1. A glance is two lines ───────────────────────────────────────
-        const glance = await card.evalJS<Ledger>(READ_LEDGER);
-        note(`glance: ${JSON.stringify(glance)}`);
+        // ── 1. The name line, the map, and one line ────────────────────────
         expect(glance.lines, "with forty-eight ready, the one arc line is the first").toEqual(["e1"]);
         expect(glance.count, "the count says how many there are").toBe(`0/${COUNT}`);
 
-        // ── 2. The chevron's lines stay inside the card's width ────────────
-        await card.click(CHEVRON);
-        await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(LINES)}).length === ${COUNT}`,
-          { timeoutMs: 10000 },
-        );
-        const opened = await card.evalJS<Ledger>(READ_LEDGER);
-        note(`opened: ${JSON.stringify({ ...opened, lines: opened.lines.length })}`);
-        expect(opened.lines, "a line for every entry, in number order").toEqual(
-          Array.from({ length: COUNT }, (_, i) => `e${i + 1}`),
-        );
-        expect(opened.inside, "every line stands inside the card's width").toBe(true);
-        expect(opened.sideways, "and the cycle has no sideways overflow").toBeLessThanOrEqual(1);
+        // ── 2. The card's map holds the forty-eight inside the card ────────
+        expect(glance.tiles, "every entry has a tile on the card's map").toBe(COUNT);
+        expect(glance.lefts, "the tiles stand side by side").toBeGreaterThan(1);
+        expect(glance.blocks, "as one block").toBe(1);
+        expect(glance.inside, "every tile stands inside the card's width").toBe(true);
+        expect(glance.mapSideways, "the map has no sideways overflow").toBeLessThanOrEqual(1);
+        expect(glance.sideways, "and neither has the cycle").toBeLessThanOrEqual(1);
 
         // ── 3. The sketch's arcs are one range, inside its reading ─────────
         const ui = await overlayReady(app);

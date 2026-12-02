@@ -25,10 +25,9 @@
    (`--tugx-cycle-surface-*`, set per host in `cycle-surface.css`): the gutter
    is the cycle's edge, and the gap parts what it shows.
 
-   Laws: [L06] the confirm's state is `data-*`, and the map's lead is a
-   custom property the component writes; [L16] pairings declared; [L19]
-   component authoring guide; [L20] reads the surface's measures and owns
-   `--tugx-cycle-mapped-lead`. */
+   Laws: [L06] the confirm's state is `data-*`; [L16] pairings declared;
+   [L19] component authoring guide; [L20] reads the surface's measures. The
+   map's placement on the gutter is `cycle-map-well.css`'s. */
 
 /* The shade holds a height, so the cycle fills it and the line under the map
    is the one scroller: the header and the map keep their size. */
@@ -114,14 +113,6 @@
   font-size: var(--tug-font-size-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* The map. It pads itself, and a leading seal stands further in still; the
-   well takes that up, so the map's first mark starts on the gutter, under
-   the name and over the line's number. */
-.tug-cycle-mapped-well {
-  min-width: 0;
-  margin-inline-start: calc(-1 * var(--tugx-cycle-mapped-lead, 0px));
 }
 
 /* The one line, and what it opens: the shade's scroller. It reaches a little

@@ -12,13 +12,12 @@ import {
   cycleArcNotes,
   cycleArcStandsWords,
   cycleArcsInHand,
-  cycleChevronDot,
-  cycleChevronName,
+  cycleCardChevronName,
+  cycleCardKeeps,
+  cycleCardLines,
   cycleCountWords,
   cycleKeeperTrouble,
   cycleLedgerKeeps,
-  cycleLedgerLines,
-  cycleLedgerOpensMore,
   cycleLedgerPress,
   cycleLineDot,
   cycleLineMark,
@@ -33,6 +32,8 @@ import {
   cycleShadeChosen,
   cycleShadeKeeps,
   cycleShadeLine,
+  pressCycleCardLine,
+  pressCycleCardTile,
   pressCycleShadeGround,
   pressCycleShadeLine,
   pressCycleShadeTile,
@@ -351,94 +352,20 @@ describe("where a dot goes", () => {
     expect(cycleLineDot(read, new Set(), entries[3]!)).toBe("stale");
     expect(cycleLineDot(read, new Set(), entries[1]!)).toBeUndefined();
   });
-
-  test("the chevron wears the dot of an arc that has no line", () => {
-    expect(cycleChevronDot(read, new Set(), [entries[1]!])).toBe("fresh");
-  });
-
-  test("once that change is seen, the chevron shows the next hidden arc's dot", () => {
-    expect(cycleChevronDot(read, new Set(["a3"]), [entries[1]!])).toBe("stale");
-  });
-
-  test("a dot on an arc that has a line is not repeated on the chevron", () => {
-    expect(cycleChevronDot(read, new Set(), [entries[1]!, entries[2]!, entries[3]!])).toBeUndefined();
-  });
-
-  test("an opened cycle shows every arc, so its chevron has no dot", () => {
-    expect(cycleChevronDot(read, new Set(), entries)).toBeUndefined();
-  });
-
-  test("a running arc with no line of its own is a dot on the chevron", () => {
-    const two = readOf([entry(1, "running"), entry(2, "running")]);
-    const shown = cycleArcsInHand(two, "rail", "first");
-    expect(cycleChevronDot(two, new Set(), shown)).toBe("running");
-    expect(cycleChevronDot(two, new Set(), cycleArcsInHand(two, "rail", "every"))).toBeUndefined();
-  });
-
-  test("something that needs the user outranks an arc that is only running", () => {
-    const two = readOf([entry(1, "running"), entry(2, "running")], {
-      acts: [],
-      pins: [],
-      stale: { landed: [9], ahead: [2] },
-    });
-    expect(cycleChevronDot(two, new Set(), [two.entries[0]!])).toBe("stale");
-  });
 });
 
-describe("the card's ledger", () => {
-  const cycle = readOf([
-    entry(3, "ready"),
-    entry(1, "joined"),
-    entry(2, "running"),
-    entry(4, "dropped"),
-    entry(5, "waiting", { openWaits: [3] }),
-  ]);
-
-  test("a cycle not opened shows the arcs in hand", () => {
-    expect(numbers(cycleLedgerLines(cycle, false))).toEqual([2]);
-  });
-
-  test("an opened cycle shows every entry in number order, landed and dropped included", () => {
-    expect(numbers(cycleLedgerLines(cycle, true))).toEqual([1, 2, 3, 4, 5]);
-  });
-
-  test("the chevron opens more only when every arc is more than the arcs in hand", () => {
-    expect(cycleLedgerOpensMore(cycle)).toBe(true);
-    expect(cycleLedgerOpensMore(readOf([entry(1, "running")]))).toBe(false);
-    expect(cycleLedgerOpensMore(readOf([entry(1, "ready")]))).toBe(false);
-    expect(cycleLedgerOpensMore(readOf([entry(1, "joined"), entry(2, "running")]))).toBe(true);
-  });
-
-  test("the running-lines switch reaches a cycle that is not opened, and no other", () => {
-    const two = readOf([entry(1, "running"), entry(2, "running"), entry(3, "waiting", { openWaits: [1] })]);
-    expect(numbers(cycleLedgerLines(two, false, "every"))).toEqual([1, 2]);
-    expect(numbers(cycleLedgerLines(two, false, "first"))).toEqual([1]);
-    expect(numbers(cycleLedgerLines(two, true, "first"))).toEqual([1, 2, 3]);
-  });
-
-  test("a cycle of one is a cycle: its one arc is its line either way", () => {
-    const one = readOf([entry(1, "ready")]);
-    expect(numbers(cycleLedgerLines(one, false))).toEqual([1]);
-    expect(numbers(cycleLedgerLines(one, true))).toEqual([1]);
-  });
-
+describe("the card's name line and its presses", () => {
   test("the count is how many landed of how many there are", () => {
     expect(cycleCountWords({ landed: 3, total: 4 })).toBe("3/4");
     expect(cycleCountWords({ landed: 0, total: 0 })).toBe("0/0");
   });
 
-  test("the chevron says what a press will do", () => {
-    const named = { name: "Search", landed: 1, total: 3 };
-    expect(cycleChevronName(named, false)).toBe("Search: 1 of 3 landed. Show every arc");
-    expect(cycleChevronName(named, true)).toBe("Search: 1 of 3 landed. Show only the arcs in hand");
-  });
-
   test("an open arc stays open while it has a line, and closes when it loses it", () => {
-    const hand = cycleLedgerLines(cycle, false);
+    const hand = [{ key: entryKey(2) }];
     const both = [entryKey(2), entryKey(5)];
     expect(cycleLedgerKeeps(hand, [entryKey(2)])).toEqual([entryKey(2)]);
     expect(cycleLedgerKeeps(hand, both)).toEqual([entryKey(2)]);
-    expect(cycleLedgerKeeps(cycleLedgerLines(cycle, true), both)).toBe(both);
+    expect(cycleLedgerKeeps([...hand, { key: entryKey(5) }], both)).toBe(both);
     expect(cycleLedgerKeeps(hand, [])).toEqual([]);
   });
 
@@ -451,6 +378,80 @@ describe("the card's ledger", () => {
     expect(cycleLedgerPress([a], b, true)).toEqual([a, b]);
     expect(cycleLedgerPress([], a, true)).toEqual([a]);
     expect(cycleLedgerPress([a, b, c], b, true)).toEqual([]);
+  });
+});
+
+describe("the card's map: lines in hand and lines pressed open", () => {
+  // 1 joined, 2 running, 3 ready, 4 running, 5 waiting.
+  const cycle = readOf([
+    entry(1, "joined"),
+    entry(2, "running"),
+    entry(3, "ready"),
+    entry(4, "running"),
+    entry(5, "waiting", { openWaits: [4] }),
+  ]);
+  const [e1, e2, e3, e4, e5] = [1, 2, 3, 4, 5].map(entryKey) as [string, string, string, string, string];
+
+  test("with nothing pressed, the lines are the arcs in hand", () => {
+    expect(numbers(cycleCardLines(cycle, [], "every"))).toEqual([2, 4]);
+    expect(numbers(cycleCardLines(cycle, [], "first"))).toEqual([2]);
+  });
+
+  test("an arc pressed open has a line, standing in number order among the arcs in hand", () => {
+    expect(numbers(cycleCardLines(cycle, [e1], "every"))).toEqual([1, 2, 4]);
+    expect(numbers(cycleCardLines(cycle, [e5, e3], "every"))).toEqual([2, 3, 4, 5]);
+  });
+
+  test("an open arc in hand is one line, not two", () => {
+    expect(numbers(cycleCardLines(cycle, [e2], "every"))).toEqual([2, 4]);
+  });
+
+  test("a key the cycle does not hold draws no line", () => {
+    expect(numbers(cycleCardLines(cycle, ["e9", "sA"], "every"))).toEqual([2, 4]);
+  });
+
+  test("a plain press on a closed tile opens that arc alone", () => {
+    expect(pressCycleCardTile(cycle, [], e1, false)).toEqual([e1]);
+    expect(pressCycleCardTile(cycle, [e1, e2], e5, false)).toEqual([e5]);
+  });
+
+  test("a plain press on an open arc's tile closes it: a line not in hand goes, a line in hand stays closed", () => {
+    const closed = pressCycleCardTile(cycle, [e1], e1, false);
+    expect(closed).toEqual([]);
+    expect(numbers(cycleCardLines(cycle, closed, "every"))).toEqual([2, 4]);
+    const hand = pressCycleCardTile(cycle, [e2], e2, false);
+    expect(hand).toEqual([]);
+    expect(numbers(cycleCardLines(cycle, hand, "every"))).toEqual([2, 4]);
+  });
+
+  test("Shift on a closed tile opens it beside the others; Shift on an open tile closes them all", () => {
+    expect(pressCycleCardTile(cycle, [e1], e3, true)).toEqual([e1, e3]);
+    expect(pressCycleCardTile(cycle, [e1, e3, e4], e3, true)).toEqual([]);
+  });
+
+  test("a press on a seal, or on a tile the cycle no longer holds, leaves the open arcs as they are", () => {
+    const open = [e1, e2];
+    expect(pressCycleCardTile(cycle, open, "sA", false)).toBe(open);
+    expect(pressCycleCardTile(cycle, open, "e9", true)).toBe(open);
+  });
+
+  test("a press on a line follows the tile's rule", () => {
+    expect(pressCycleCardLine([], e2, false)).toEqual([e2]);
+    expect(pressCycleCardLine([e2], e2, false)).toEqual([]);
+    expect(pressCycleCardLine([e2], e4, true)).toEqual([e2, e4]);
+    expect(pressCycleCardLine([e2, e4], e4, true)).toEqual([]);
+  });
+
+  test("an arc that left the cycle is closed; nothing closed gives back the same array", () => {
+    const open = [e1, e3];
+    expect(cycleCardKeeps(cycle, open)).toBe(open);
+    expect(cycleCardKeeps(readOf([entry(1, "joined"), entry(2, "running")]), open)).toEqual([e1]);
+  });
+
+  test("the card's chevron says it shows or hides Shelve and Drop All", () => {
+    const named = { name: "Search", landed: 1, total: 3 };
+    expect(cycleCardChevronName(named, false)).toBe("Search: 1 of 3 landed. Show Shelve and Drop All");
+    expect(cycleCardChevronName(named, true)).toBe("Search: 1 of 3 landed. Hide Shelve and Drop All");
   });
 });
 

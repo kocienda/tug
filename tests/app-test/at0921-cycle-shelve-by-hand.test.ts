@@ -5,10 +5,10 @@
  * whole.
  *
  * Shelve stood in the cycle's header, folded or open. On the card it now
- * stands in the row at the foot of a cycle opened by its chevron, and a
- * two-line cycle shows neither it nor Drop All: that a folded cycle kept the
- * control is reversed, and asserted here the other way. What the press does
- * is the same guarantee.
+ * stands in the row at the cycle's foot, opened by the count's chevron, and
+ * with the row closed the cycle shows neither it nor Drop All. What the
+ * press does is the same guarantee. How each entry stands is read from its
+ * tile on the cycle's map, which draws every entry.
  *
  * The fixture is a real cycle of two entries in a scratch project, with no
  * arc opened: the first entry reads ready and the second waits on it. A
@@ -17,8 +17,8 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. A cycle with no arc running, opened by its chevron, has Shelve
- *      before Drop All; back at its two lines it shows neither.
+ *   1. A cycle with no arc running, its row opened by its chevron, has
+ *      Shelve before Drop All; with the row closed it shows neither.
  *   2. One press on an opened cycle's Shelve takes that cycle off the card:
  *      no confirm is raised, the writer refuses nothing, and the other cycle
  *      stays.
@@ -32,8 +32,8 @@
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/arcs-projection.ts
@@ -138,12 +138,12 @@ interface CardReading {
 
 describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of view and drops nothing", () => {
   test(
-    "Shelve stands before Drop All on an opened cycle and not on a two-line one; one press takes the cycle off the card; unshelved, it is back whole",
+    "Shelve stands before Drop All in an opened row and not with the row closed; one press takes the cycle off the card; unshelved, it is back whole",
     async () => {
       const surface = `${RAIL} [data-slot="cycle-surface"][data-cycle="${cycleId}"]`;
       const pin = surface;
       const shelve = `${surface} [data-slot="cycle-surface-shelve"] button`;
-      const chevron = `${surface} [data-slot="cycle-ledger-all"]`;
+      const chevron = `${surface} [data-slot="cycle-rail-more"]`;
       const shelfHead = `${RAIL} [data-slot="arcs-shelved-head"]`;
       const unshelve = `${RAIL} [data-slot="arcs-shelved-row"][data-cycle="${cycleId}"] button`;
       const readCard = `(() => {
@@ -156,8 +156,8 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
             : [],
           confirming: pin?.querySelector('[data-slot="cycle-surface-drop-all"]')?.getAttribute("data-confirming") === "true",
           refused: text(document.querySelector(${JSON.stringify(`${RAIL} [data-slot="cycle-surface-refused"]`)})),
-          folded: document.querySelector(${JSON.stringify(surface)})?.getAttribute("data-all") !== "true",
-          states: Array.from(document.querySelectorAll(${JSON.stringify(`${surface} [data-slot="cycle-surface-asset"][data-kind="entry"]`)})).map((el) => el.getAttribute("data-state") ?? ""),
+          folded: document.querySelector(${JSON.stringify(`${surface} [data-slot="cycle-rail-foot"]`)}) === null,
+          states: Array.from(document.querySelectorAll(${JSON.stringify(`${surface} .tug-cycle-map-tile`)})).map((el) => el.getAttribute("data-state") ?? ""),
           shelf: (() => {
             const shelf = document.querySelector(${JSON.stringify(`${RAIL} [data-slot="arcs-shelved"]`)});
             if (!shelf) return null;
@@ -207,7 +207,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         // ── No arc running: Shelve stands before Drop All ─────────────────
         await rail.waitForCondition<boolean>(`(${readCard}).cycles.length === 2`, { timeoutMs: 30_000 });
         await rail.click(chevron);
-        await until(`r.states.length === 2`);
+        await until(`r.controls.length === 2`);
         const open = await card();
         note("at0921 open", JSON.stringify(open));
         expect(open.cycles.sort(), "the card draws both cycles").toEqual([cycleId, otherId].sort());
@@ -215,14 +215,14 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         expect(open.controls, "the opened cycle has Shelve, then Drop All").toEqual(["Shelve", "Drop All"]);
         expect(open.shelf, "with nothing shelved the card has no Shelved disclosure").toBeNull();
 
-        // ── A two-line cycle shows neither ────────────────────────────────
+        // ── With the row closed, neither ──────────────────────────────────
         await rail.click(chevron);
         await until(`r.folded`);
         const folded = await card();
-        note("at0921 two lines", JSON.stringify(folded));
-        expect(folded.folded, "the cycle is back to its lines in hand").toBe(true);
-        expect(folded.states, "which is the ready arc alone").toEqual(["ready"]);
-        expect(folded.controls, "a two-line cycle has neither").toEqual([]);
+        note("at0921 row closed", JSON.stringify(folded));
+        expect(folded.folded, "the row is closed").toBe(true);
+        expect(folded.states, "the map still draws both entries").toEqual(["ready", "waiting"]);
+        expect(folded.controls, "a cycle with its row closed has neither").toEqual([]);
         await rail.click(chevron);
         await until(`!r.folded && r.controls.length === 2`);
 
@@ -260,9 +260,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         // ── Unshelve: the cycle is back on the card, whole ────────────────
         await rail.click(unshelve);
         await until(`r.cycles.includes(${JSON.stringify(cycleId)})`);
-        // Whether a cycle is opened is held only while it is drawn, so the
-        // cycle comes back at its two lines and is opened to read them all.
-        await rail.click(chevron);
+        // The map draws every entry, so both are read with no press.
         await until(`r.states.length === 2`);
         const back = await card();
         note("at0921 back", JSON.stringify(back));

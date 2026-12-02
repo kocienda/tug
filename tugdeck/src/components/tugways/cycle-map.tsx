@@ -440,6 +440,7 @@ function CycleMapPlane({
               <button
                 type="button"
                 className="tug-cycle-map-seal"
+                data-key={key}
                 data-chosen={chosen.has(key) || undefined}
                 data-hue={seriesOf(sketch?.hue)}
                 data-carried={again || undefined}
@@ -466,6 +467,7 @@ function CycleMapPlane({
             <button
               type="button"
               className="tug-cycle-map-tile"
+              data-key={key}
               data-state={tile.state}
               data-chosen={chosen.has(key) || undefined}
               data-elsewhere={tile.elsewhere === true || undefined}

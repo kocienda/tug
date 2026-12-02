@@ -56,6 +56,8 @@
  * @covers tugdeck/src/components/tugways/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts

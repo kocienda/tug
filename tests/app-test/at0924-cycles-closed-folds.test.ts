@@ -1,7 +1,7 @@
 /**
  * at0924-cycles-closed-folds.test.ts — closed cycles on the Cycles & Arcs
  * card: a Completed fold and a Dropped fold after Shelved, each folded with
- * its count, and a row that opens the cycle's whole ledger with no control.
+ * its count, and a row that opens the cycle's map with no control.
  *
  * The fixture is two closed cycles in a scratch project. One is a cycle of
  * one entry whose arc landed through `tugtool arc join`, so something on it
@@ -15,16 +15,16 @@
  *      folded, each with a count of one, and no open cycle is drawn.
  *   2. Opened, each fold has one row for its cycle: its name, its project,
  *      how much landed, and when it closed. A row carries no control.
- *   3. A press on a row opens the cycle's ledger beneath it, in the All
- *      reading, with the cycle's one entry: landed in Completed, dropped in
- *      Dropped.
- *   4. The opened ledger draws no Start, Stop, Resume, Drop, Drop All or
- *      Shelve.
+ *   3. A press on a row opens the cycle beneath it, its map drawing the
+ *      cycle's one entry as a tile: landed in Completed, dropped in Dropped.
+ *   4. The opened cycle draws no Start, Stop, Resume, Drop, Drop All or
+ *      Shelve, and its name line has no chevron, even with its tile pressed
+ *      open.
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/arcs/arcs-projection.ts
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugrust/crates/tugcast/src/feeds/changeset.rs
  * @covers tugrust/crates/tugarc-core/src/cycle.rs
  */
@@ -121,8 +121,8 @@ interface FoldReading {
   open: boolean;
   count: string;
   rows: { id: string; name: string; project: string; landed: string; when: string; buttons: number; open: boolean }[];
-  /** The opened row's ledger: its entries' states and every button's words. */
-  ledger: { states: string[]; buttons: string[] } | null;
+  /** The opened row's cycle: its tiles' states, every other button's words, its chevron, its open lines, and any sentence under its map. */
+  ledger: { states: string[]; buttons: string[]; more: boolean; lines: number; rest: string | null } | null;
 }
 
 interface CardReading {
@@ -155,8 +155,11 @@ const readCard = `(() => {
       })),
       ledger: ledger
         ? {
-            states: Array.from(ledger.querySelectorAll('[data-slot="cycle-surface-asset"][data-kind="entry"]')).map((a) => a.getAttribute("data-state") ?? ""),
-            buttons: Array.from(ledger.querySelectorAll("button")).map((b) => text(b)),
+            states: Array.from(ledger.querySelectorAll(".tug-cycle-map-tile")).map((a) => a.getAttribute("data-state") ?? ""),
+            buttons: Array.from(ledger.querySelectorAll("button:not(.tug-cycle-map-tile):not(.tug-cycle-map-seal)")).map((b) => text(b)),
+            more: ledger.querySelector('[data-slot="cycle-rail-more"]') !== null,
+            lines: ledger.querySelectorAll('[data-slot="cycle-surface-asset"][data-kind="entry"]').length,
+            rest: ledger.querySelector('[data-slot="cycle-rail-rest"]')?.textContent ?? null,
           }
         : null,
     };
@@ -242,9 +245,21 @@ describe.skipIf(!SHOULD_RUN)("AT0924: closed cycles stand in Completed and Dropp
         expect(opened.completed?.rows[0]?.open, "the row reads opened").toBe(true);
         expect(opened.completed?.ledger?.states, "the ledger has the landed entry").toEqual(["joined"]);
         expect(opened.dropped?.ledger?.states, "and the dropped one").toEqual(["dropped"]);
+        expect(opened.completed?.ledger?.lines, "a closed cycle has no arc in hand, so no line stands").toBe(0);
         for (const fold of [opened.completed, opened.dropped]) {
+          expect(fold?.ledger?.rest ?? null, "a closed cycle opens to its map alone, with no sentence under it").toBeNull();
+        }
+
+        // ── A pressed tile opens its arc's line, still with no control ────
+        await rail.click(`${RAIL} [data-slot="arcs-completed"] [data-slot="arcs-closed-ledger"] .tug-cycle-map-tile[data-key="e1"]`);
+        await until(`(r.completed?.ledger?.lines ?? 0) === 1`);
+        const pressed = await card();
+        note("at0924 pressed", JSON.stringify(pressed));
+        expect(pressed.completed?.ledger?.lines, "the tile opened its arc's line").toBe(1);
+        for (const fold of [pressed.completed, pressed.dropped]) {
           const controls = (fold?.ledger?.buttons ?? []).filter((words) => CONTROLS.includes(words));
           expect(controls, "an opened closed cycle draws no control").toEqual([]);
+          expect(fold?.ledger?.more, "a closed cycle's name line has no chevron").toBe(false);
         }
       } finally {
         await app.close();

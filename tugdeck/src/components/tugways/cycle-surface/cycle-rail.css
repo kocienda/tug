@@ -1,0 +1,225 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role       | Context |
+ * |--------------------------------------------------|---------------------------------------------------|------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -project, -more, -tally, -words (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border) |
+ * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative | -more:focus-visible (outline) |
+ *
+ * Every class in the Context column is `.tug-cycle-rail` plus the suffix
+ * shown. A cycle stands on the card's own ground, the content surface, and
+ * paints that ground under its name line, which holds the top of the card's
+ * scroller. The map's tiles and seals paint themselves.
+ */
+
+/* cycle-rail.css — one cycle on the sidebar card: its name line, its map,
+   and a line for each arc in hand or pressed open.
+
+   Every inset is one of the surface's measures
+   (`--tugx-cycle-surface-*`, set per host in `cycle-surface.css`): the gutter
+   is the cycle's edge, and the gap parts what it shows.
+
+   Laws: [L06] the pick and the confirm's state are `data-*`; [L16] pairings
+   declared; [L19] component authoring guide; [L20] reads the surface's
+   measures. The map's placement on the gutter is `cycle-map-well.css`'s. */
+
+/* A cycle, on the card's ground: no box, and a hairline between one cycle
+   and the next. */
+.tug-cycle-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline: var(--tugx-cycle-surface-gutter);
+  padding-block-end: var(--tugx-cycle-surface-gutter);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail + .tug-cycle-rail {
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* The name line holds the top of the card's scroller while the cycle passes
+   under it; the map does not, so a tall map never eats a short card. The
+   sticky box is bounded by the cycle, so the hold ends where the cycle does.
+   Opaque, on the card's ground, because the cycle passes under it; it
+   reaches the cycle's edges, so a line's hover wash never shows beside it. */
+.tug-cycle-rail-pin {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-gap);
+  min-width: 0;
+  margin-inline: calc(-1 * var(--tugx-cycle-surface-gutter));
+  padding-inline: var(--tugx-cycle-surface-gutter);
+  padding-block: var(--tugx-cycle-surface-gutter) var(--tugx-cycle-surface-gap);
+  background-color: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* The name line: the name, the project, and the count at the trailing
+   edge, with its chevron when it has a row to open. */
+.tug-cycle-rail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* The name gives way first, and is cut. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* The project takes what is left between the name and the count. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-project {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tug-cycle-rail-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The count and its chevron: one control, which opens Shelve and Drop All. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-2xs);
+  margin: 0;
+  margin-inline-end: calc(-1 * var(--tug-space-xs));
+  padding: 2px var(--tug-space-xs);
+  border: 0;
+  border-radius: var(--tug-radius-sm, 4px);
+  background: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font: inherit;
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.tug-cycle-rail-more:hover {
+  background: var(--tug7-surface-highlight-primary-normal-hover-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-more:focus-visible {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: -2px;
+}
+
+/* The count alone, where it has no row to open. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-tally {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chevron points down once the row is picked open: at the press, a beat
+   before the row follows. */
+.tug-cycle-rail-chevron {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.tug-cycle-rail-more[data-picked] .tug-cycle-rail-chevron {
+  transform: rotate(90deg);
+}
+
+body[data-tug-motion="off"] .tug-cycle-rail-chevron {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tug-cycle-rail-chevron {
+    transition: none;
+  }
+}
+
+/* The keeper's one caution line, under the name line. */
+.tug-cycle-rail-keeper {
+  font-size: var(--tug-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* The arcs' lines, one under another, a gap below the map so the first arc
+   does not sit against it. */
+.tug-cycle-rail-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-block-start: var(--tugx-cycle-surface-gap);
+}
+
+/* The one quiet sentence of a cycle with no arc left to land. */
+.tug-cycle-rail-rest {
+  padding-block: var(--tug-space-xs);
+  font-size: var(--tug-font-size-xs);
+}
+
+/* Shelve and Drop All: one quiet row at the cycle's foot, its controls at
+   the trailing edge. While Drop All is being confirmed the words for what
+   will be dropped lead the row and wrap above the two buttons. */
+.tug-cycle-rail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-width: 0;
+  padding-block-start: var(--tugx-cycle-surface-gap);
+  font-size: var(--tug-font-size-xs);
+}
+
+.tug-cycle-rail-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-words {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  overflow-wrap: anywhere;
+}
+
+.tug-cycle-rail-drop-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+}

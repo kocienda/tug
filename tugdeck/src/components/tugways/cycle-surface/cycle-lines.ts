@@ -4,10 +4,10 @@
  * sketch's reading holds.
  *
  * A cycle surface draws an arc as one line: its number, its title, and how it
- * stands. The card shows the arcs in hand and keeps the rest behind its
- * chevron; the shade shows one line under its map. Both read these rules, so
- * the two surfaces cannot disagree about which arc is in hand or what its
- * line says.
+ * stands. Both surfaces draw a cycle's map; under it the card shows the arcs
+ * in hand and every arc pressed open, and the shade shows one line. Both read
+ * these rules, so the two surfaces cannot disagree about which arc is in hand
+ * or what its line says.
  *
  * Pure: no React, no DOM, no store.
  *
@@ -30,14 +30,14 @@ import type { ArcTrackModel } from "@/lib/arc-track-model";
 // Which arcs are in hand
 // ---------------------------------------------------------------------------
 
-/** The host a cycle is drawn on: the sidebar card's ledger, or the Session card's shade. */
+/** The host a cycle is drawn on: the sidebar card, or the Session card's shade. */
 export type CycleLinesHost = "rail" | "shade";
 
 /**
  * How many running arcs get a line of their own on the card. `every` gives
  * each running arc a line, so a cycle with two arcs running is three lines.
- * `first` gives only the first a line; the others stand behind the chevron,
- * which wears a dot for them.
+ * `first` gives only the first a line; the others are tiles on the map, and
+ * a press opens a line for one.
  */
 export type CycleRunningLines = "every" | "first";
 
@@ -131,43 +131,11 @@ export function cycleLineShowsTitle(
 export const cycleLineMuted = (entry: Pick<CycleReadEntry, "state">): boolean => entry.state === "dropped";
 
 // ---------------------------------------------------------------------------
-// The card's ledger: a cycle's own line, and the lines under it
+// The card: a cycle's own line, and what a press opens under its map
 // ---------------------------------------------------------------------------
 
-/**
- * The arcs with a line on the card. A cycle opened by its chevron shows a
- * line for every entry, in number order, landed and dropped ones included;
- * one that is not shows the arcs in hand.
- */
-export function cycleLedgerLines(
-  read: Pick<CycleRead, "entries" | "now" | "next">,
-  all: boolean,
-  running: CycleRunningLines = CYCLE_RUNNING_LINES,
-): readonly CycleReadEntry[] {
-  return all ? [...read.entries].sort((a, b) => a.n - b.n) : cycleArcsInHand(read, "rail", running);
-}
-
-/**
- * Whether opening the cycle to every arc shows an arc its arcs in hand do
- * not. The in-hand lines are always among the whole ledger's, so a whole
- * ledger no longer than them shows nothing new: a cycle whose one arc is
- * running has nothing for the chevron to open.
- */
-export function cycleLedgerOpensMore(
-  read: Pick<CycleRead, "entries" | "now" | "next">,
-  running: CycleRunningLines = CYCLE_RUNNING_LINES,
-): boolean {
-  return cycleLedgerLines(read, true, running).length > cycleLedgerLines(read, false, running).length;
-}
-
-/** The count on the card's chevron: how many have landed of how many there are, as `3/4`. */
+/** The count on a cycle's name line: how many have landed of how many there are, as `3/4`. */
 export const cycleCountWords = (read: Pick<CycleRead, "landed" | "total">): string => `${read.landed}/${read.total}`;
-
-/** What the card's chevron does, said for a reader who cannot see it. */
-export function cycleChevronName(read: Pick<CycleRead, "landed" | "total" | "name">, all: boolean): string {
-  const landed = `${read.landed} of ${read.total} landed`;
-  return all ? `${read.name}: ${landed}. Show only the arcs in hand` : `${read.name}: ${landed}. Show every arc`;
-}
 
 /**
  * The one caution line under a cycle's own line: the keeper's last run
@@ -185,9 +153,9 @@ export function cycleKeeperTrouble(keeper: Pick<CycleReadKeeper, "run">): string
 }
 
 /**
- * The arcs that stay open when the lines change. An arc with no line of its
- * own cannot be open, so a cycle folded back to its arcs in hand closes those
- * not among them. Nothing closed gives back the same array.
+ * The arcs that stay open when the lines change: those still among `lines`.
+ * An arc with no line of its own cannot be open. Nothing closed gives back
+ * the same array.
  */
 export function cycleLedgerKeeps(
   lines: readonly Pick<CycleReadEntry, "key">[],
@@ -206,6 +174,61 @@ export function cycleLedgerPress(open: readonly string[], key: string, extend: b
   const was = open.includes(key);
   if (extend) return was ? [] : [...open, key];
   return was ? open.filter((k) => k !== key) : [key];
+}
+
+// ---------------------------------------------------------------------------
+// The card's map: the arcs in hand, and the arcs pressed open
+// ---------------------------------------------------------------------------
+
+/**
+ * The arcs with a line under a cycle's map on the card, in number order: the
+ * arcs in hand, and every arc pressed open. An arc not in hand has a line
+ * only while it is open, so closing it takes its line away; an arc in hand
+ * keeps its line, closed. A key the cycle no longer holds draws nothing.
+ */
+export function cycleCardLines(
+  read: Pick<CycleRead, "entries" | "now" | "next">,
+  open: readonly string[],
+  running: CycleRunningLines = CYCLE_RUNNING_LINES,
+): readonly CycleReadEntry[] {
+  const hand = cycleArcsInHand(read, "rail", running);
+  return read.entries
+    .filter((e) => hand.includes(e) || open.includes(e.key))
+    .sort((a, b) => a.n - b.n);
+}
+
+/**
+ * What a press on a tile of the card's map leaves open in its cycle: the
+ * ledger's rule ({@link cycleLedgerPress}) keyed by tile, with the map's
+ * Shift. A plain press opens that arc alone or closes it; Shift opens it
+ * beside the others or, on an open arc, closes them all. A key that is not
+ * one of the cycle's entries (a seal's) leaves the open arcs as they are.
+ */
+export function pressCycleCardTile(
+  read: Pick<CycleRead, "entries">,
+  open: readonly string[],
+  key: string,
+  shift: boolean,
+): readonly string[] {
+  return read.entries.some((e) => e.key === key) ? cycleLedgerPress(open, key, shift) : open;
+}
+
+/** What a press on an arc's line under the card's map leaves open: the tile's rule, on the line's arc. */
+export const pressCycleCardLine = (open: readonly string[], key: string, shift: boolean): readonly string[] =>
+  cycleLedgerPress(open, key, shift);
+
+/**
+ * The open arcs the read still holds: an arc that left the cycle is closed.
+ * Every open arc has a line of its own on the card, so nothing else closes
+ * one. Nothing closed gives back the same array.
+ */
+export const cycleCardKeeps = (read: Pick<CycleRead, "entries">, open: readonly string[]): readonly string[] =>
+  cycleLedgerKeeps(read.entries, open);
+
+/** What the card's chevron does, said for a reader who cannot see it: it opens Shelve and Drop All. */
+export function cycleCardChevronName(read: Pick<CycleRead, "landed" | "total" | "name">, open: boolean): string {
+  const landed = `${read.landed} of ${read.total} landed`;
+  return open ? `${read.name}: ${landed}. Hide Shelve and Drop All` : `${read.name}: ${landed}. Show Shelve and Drop All`;
 }
 
 // ---------------------------------------------------------------------------
@@ -478,35 +501,3 @@ export const cycleLineDot = (
   seen: ReadonlySet<string>,
   entry: Pick<CycleReadEntry, "key" | "n">,
 ): CycleMapDot | undefined => cycleDotOf(read, seen, entry.key, entry.n);
-
-/**
- * The dot the card's chevron wears. Beside the kinds an arc's line wears, it
- * may be `running`: an arc that is running and has no line of its own.
- */
-export type CycleChevronDot = CycleMapDot | "running";
-
-/** Which dot is drawn when hidden arcs call for more than one, strongest first. */
-const CHEVRON_DOT_ORDER: readonly CycleChevronDot[] = ["fresh", "proposed", "stale", "running"];
-
-/**
- * The dot on the card's chevron: what the arcs with no line of their own
- * would have shown. `shown` is the entries that have a line now, so an
- * opened cycle, which shows them all, has no dot. A hidden arc's own dot is
- * carried up, and a hidden arc that is running is a dot by itself; something
- * that needs the user outranks one that is only running.
- */
-export function cycleChevronDot(
-  read: CycleRead,
-  seen: ReadonlySet<string>,
-  shown: readonly Pick<CycleReadEntry, "n">[],
-): CycleChevronDot | undefined {
-  const lines = new Set(shown.map((e) => e.n));
-  const dots = new Set<CycleChevronDot>();
-  for (const entry of read.entries) {
-    if (lines.has(entry.n)) continue;
-    const dot = cycleLineDot(read, seen, entry);
-    if (dot !== undefined) dots.add(dot);
-    if (entry.state === "running") dots.add("running");
-  }
-  return CHEVRON_DOT_ORDER.find((dot) => dots.has(dot));
-}

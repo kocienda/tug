@@ -5,8 +5,9 @@
  * from the record.
  *
  * Drop was on a cycle's open row, an entry's and a sketch's alike. A sketch
- * has no row now: it is a seal on the cycle's line, read beside the sidebar,
- * and its Drop is in that reading. What may be dropped, and what one press
+ * has no row now: it is a seal on the cycle's map, read beside the sidebar,
+ * and its Drop is in that reading. An entry not in hand has a line once its
+ * tile on the map is pressed open. What may be dropped, and what one press
  * does, are the same guarantee in the new place.
  *
  * The fixture is a real cycle, written through the verbs that write one in
@@ -16,12 +17,13 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   - a sketch is a seal on the cycle's line and has no row, and a line that
- *     is not open has no Drop;
+ *   - a sketch is a seal on the cycle's map and has no row, the one line
+ *     under the map is the entry in hand, and a line that is not open has
+ *     no Drop;
  *   - a sketch's reading stands beside the sidebar's pane at its full width,
  *     and the reading of a sketch an entry came from has no Drop;
- *   - an opened line of an entry that has not started has Drop, and it is a
- *     button in the tab order;
+ *   - a press on the tile of an entry that has not started opens its line,
+ *     which has Drop, a button in the tab order;
  *   - one press, with no confirm, and the entry's line reads `dropped` from
  *     the record and offers Drop no more, while the cycle stays on the card
  *     because another entry has not settled;
@@ -30,7 +32,8 @@
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
+ * @covers tugdeck/src/components/tugways/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/overlay/overlay-surface-drawer.ts
@@ -69,13 +72,14 @@ const CYCLE_NAME = "at0918-cycle";
 
 const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
-const CHEVRON = `${SURFACE} [data-slot="cycle-ledger-all"]`;
 const ASSETS = `${SURFACE} [data-slot="cycle-surface-asset"]`;
 const row = (key: string): string => `${ASSETS}[data-asset="${key}"]`;
-const line = (key: string): string => `${row(key)} [data-slot="cycle-arc-line"]`;
 const drop = (key: string): string => `${row(key)} [data-slot="cycle-surface-drop"] button`;
-const SEALS = `${SURFACE} [data-slot="cycle-sketch-seal"]`;
-const seal = (letter: string): string => `${SEALS}[data-letter="${letter}"]`;
+/** The cycle's map: a seal per sketch (once each, not where it is drawn again), and a tile per entry. */
+const MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
+const SEALS = `${MAP} .tug-cycle-map-seal:not([data-carried])`;
+const seal = (letter: string): string => `${SEALS}[data-key="s${letter}"]`;
+const tile = (key: string): string => `${MAP} .tug-cycle-map-tile[data-key="${key}"]`;
 /** The reading as the card's own page renders it, hidden: what the overlay draws from. */
 const SOURCE = `${SURFACE} [data-slot="cycle-sketch-source"]`;
 /** The reading as the overlay draws it, beside the sidebar. */
@@ -167,9 +171,8 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
           { timeoutMs: 30000 },
         );
         const ui = await overlayReady(app);
-        await card.click(CHEVRON);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(ASSETS)}).length === 2`,
+          `document.querySelectorAll(${JSON.stringify(ASSETS)}).length === 1 && document.querySelector(${JSON.stringify(tile("e2"))}) !== null`,
           { timeoutMs: 10000 },
         );
 
@@ -186,7 +189,7 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         const lineOf = (lines: Line[], key: string): Line => lines.find((r) => r.key === key)!;
         const sealsNow = (): Promise<string[]> =>
           card.evalJS<string[]>(
-            `Array.from(document.querySelectorAll(${JSON.stringify(SEALS)})).map((el) => el.getAttribute("data-letter") ?? "")`,
+            `Array.from(document.querySelectorAll(${JSON.stringify(SEALS)})).map((el) => (el.getAttribute("data-key") ?? "").slice(1))`,
           );
         /** What the hidden reading in the card's page holds. */
         const readSource = `(() => {
@@ -202,10 +205,10 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
 
         const closed = await card.evalJS<Line[]>(readLines);
         note(`closed: ${JSON.stringify(closed)}`);
-        expect(closed.map((r) => r.key), "an opened cycle has a line per entry, and no row for a sketch").toEqual(["e1", "e2"]);
-        expect(closed.map((r) => r.kind), "every line is an arc's").toEqual(["entry", "entry"]);
-        expect(closed.map((r) => r.drop), "a line that is not open has no Drop").toEqual([0, 0]);
-        expect(await sealsNow(), "each sketch is a seal on the cycle's line").toEqual(["A", "B"]);
+        expect(closed.map((r) => r.key), "the one line is the entry in hand, and a sketch has no row").toEqual(["e1"]);
+        expect(closed.map((r) => r.kind), "every line is an arc's").toEqual(["entry"]);
+        expect(closed.map((r) => r.drop), "a line that is not open has no Drop").toEqual([0]);
+        expect(await sealsNow(), "each sketch is a seal on the cycle's map").toEqual(["A", "B"]);
 
         // ── A sketch's reading stands beside the sidebar, and a sketch an
         //    entry came from has no Drop ─────────────────────────────────────
@@ -235,7 +238,7 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         await ui.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(PANEL)}) === null`, { timeoutMs: 10000 });
 
         // ── An entry that has not started: Drop, one press ─────────────────
-        await card.click(line("e2"));
+        await card.click(tile("e2"));
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(drop("e2"))}) !== null`,
           { timeoutMs: 5000 },

@@ -181,7 +181,7 @@ import {
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { CycleLedger } from "@/components/tugways/cycle-surface/cycle-ledger";
+import { CycleRail } from "@/components/tugways/cycle-surface/cycle-rail";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
@@ -815,10 +815,11 @@ function ArcsShelved({
 }
 
 /**
- * A closed cycle's whole ledger, read-only: every arc has a line, every atom
- * live and no control. No Start, Drop, Drop All, Shelve, proposal answer or
- * arc verb is passed, so the ledger draws none; a closed cycle is a record,
- * and nothing undrops.
+ * A closed cycle, read-only, in the form every cycle on the card takes: its
+ * name line, its map, and a line for each arc pressed open, every atom live
+ * and no control. No Start, Drop, Drop All, Shelve, proposal answer or arc
+ * verb is passed, so the cycle draws none and its name line has no chevron;
+ * a closed cycle is a record, and nothing undrops.
  */
 function ArcsClosedLedger({ cycle, adjust }: { cycle: ClosedCycle; adjust: CycleAdjustPort }): React.ReactElement {
   const snapshot = useChangesetAll();
@@ -836,7 +837,7 @@ function ArcsClosedLedger({ cycle, adjust }: { cycle: ClosedCycle; adjust: Cycle
   const markSeen = useCallback((ids: readonly string[]) => markCycleSeen(cycle.id, ids), [cycle.id]);
   return (
     <div className="arcs-closed-ledger" data-slot="arcs-closed-ledger">
-      <CycleLedger read={read} whole seen={seen} onSeen={markSeen} onOpenSession={openCitedSession} adjust={adjust} />
+      <CycleRail read={read} closed seen={seen} onSeen={markSeen} onOpenSession={openCitedSession} adjust={adjust} />
     </div>
   );
 }

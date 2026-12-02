@@ -5,9 +5,10 @@
  * It is the one mount point and draws nothing itself. It takes a
  * {@link CycleRead}, so the product feeds it a read made from the wire and a
  * fixture feeds it one made by hand, and hands it to the host's own drawing:
- * the sidebar card's two-line ledger (`CycleLedger`) or the shade's map with
- * one arc line under it (`CycleMapped`). Both are made of the same parts: the
- * arc line and what an arc opens to, the pressable seal and the sketch's
+ * the sidebar card's name line, map and lines for the work in hand
+ * (`CycleRail`), or the shade's map with one arc line under it
+ * (`CycleMapped`). Both draw the one map (`CycleMapWell`) and are made of the
+ * same parts: the arc line and what an arc opens to, and the sketch's
  * reading.
  *
  * What is the host's: which keeper changes have been seen, an open arc's
@@ -32,9 +33,9 @@ import "./cycle-surface.css";
 import React from "react";
 
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
-import { CycleLedger } from "@/components/tugways/cycle-surface/cycle-ledger";
 import { CycleMapped } from "@/components/tugways/cycle-surface/cycle-mapped";
 import type { CycleProposalAnswer } from "@/components/tugways/cycle-surface/cycle-parts";
+import { CycleRail } from "@/components/tugways/cycle-surface/cycle-rail";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 
 /** Which surface is drawing: the Session card's shade, or the sidebar card. */
@@ -82,9 +83,9 @@ export interface CycleSurfaceProps {
 }
 
 /**
- * One cycle, on either host: the one mount point. The sidebar card draws a
- * ledger and the shade draws the map and one arc line, both from the one
- * read and the same parts.
+ * One cycle, on either host: the one mount point. The sidebar card draws the
+ * map and the lines in hand, and the shade draws the map and one arc line,
+ * both from the one read and the same parts.
  */
 export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
   const { read, seen, onSeen, verbs, onStart, onProposal, onDrop, onDropAll, onShelve, onOpenSession, adjust } = props;
@@ -110,7 +111,7 @@ export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
     );
   }
   return (
-    <CycleLedger
+    <CycleRail
       read={read}
       seen={seen}
       onSeen={onSeen}

@@ -44,15 +44,13 @@
  * What the line shows and what a press does to it is in `cycle-lines.ts`.
  *
  * Laws: [L02] reads the drop refusal and an arc's record through their
- *       hooks; [L03] the map's lead is written in a layout effect, before
- *       paint; [L06] which arc is on the line and whether it is open are
- *       structure and are React state, while the selected tile, the map's
- *       lead and the confirm's state are `data-*`, a custom property and
- *       CSS; [L16] pairings declared; [L19] component authoring guide;
- *       [L20] reads the surface's `--tugx-cycle-surface-*` measures, owns
- *       `--tugx-cycle-mapped-lead`, and sets no token of the map, the line
- *       or the reading; [L31] a refused Drop All or Shelve says why under
- *       the header.
+ *       hooks; [L06] which arc is on the line and whether it is open are
+ *       structure and are React state, while the selected tile and the
+ *       confirm's state are `data-*` and CSS; [L16] pairings declared;
+ *       [L19] component authoring guide; [L20] reads the surface's
+ *       `--tugx-cycle-surface-*` measures and sets no token of the map
+ *       (placed by `CycleMapWell`), the line or the reading; [L31] a
+ *       refused Drop All or Shelve says why under the header.
  *
  * @module components/tugways/cycle-surface/cycle-mapped
  */
@@ -63,14 +61,13 @@ import "./cycle-mapped.css";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
-import { CycleMap } from "@/components/tugways/cycle-map";
 import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CycleArcLine } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
   cycleCountWords,
   cycleKeeperTrouble,
-  cycleMapLead,
   cycleNoArcWords,
   cycleShadeChosen,
   cycleShadeKeeps,
@@ -94,7 +91,6 @@ import {
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleSketchPopover } from "@/components/tugways/cycle-surface/cycle-sketch";
-import { cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
@@ -237,11 +233,6 @@ export function CycleMapped({
     [verbs, body, onOpenSession, onProposal, onDrop, onStart],
   );
 
-  // The map's marks, all from the read: each want's colour, the sketch each
-  // follows, and the corner dot for a change nobody has opened, a proposal
-  // waiting or a brief gone stale.
-  const { tiles: mapTiles, sketches: mapSketches } = useMemo(() => cycleMapMarks(read, seen), [read, seen]);
-
   // A sketch's reading. It changes no height and waits for nothing, and it
   // leaves the line as it is.
   const [reading, setReading] = useState<Reading | null>(null);
@@ -268,19 +259,6 @@ export function CycleMapped({
   };
   const pressGround = (): void => pick(pressCycleShadeGround(read));
   const pressLine = (): void => pick(pressCycleShadeLine(pickedRef.current));
-
-  // The map pads itself, and its first mark stands further in still when it
-  // is a seal. The well takes that up, so the first mark starts on the
-  // gutter. Read from the marks' own placement, which is inline, so nothing
-  // is laid out to learn it.
-  useLayoutEffect(() => {
-    const well = wellRef.current;
-    if (well === null) return;
-    const lefts = [...well.querySelectorAll<HTMLElement>(".tug-cycle-map-tile, .tug-cycle-map-seal")]
-      .map((el) => Number.parseFloat(el.style.left))
-      .filter((left) => Number.isFinite(left));
-    well.style.setProperty("--tugx-cycle-mapped-lead", `${cycleMapLead(lefts)}px`);
-  });
 
   // Drop All, and its confirm. What it would drop is read from the cycle as
   // it stands, so a confirm left up over a cycle that changed names the
@@ -418,19 +396,15 @@ export function CycleMapped({
               {trouble}
             </span>
           ) : null}
-          <div className="tug-cycle-mapped-well" data-slot="cycle-mapped-well" ref={wellRef}>
-            <CycleMap
-              className="tug-cycle-surface-map"
-              tiles={mapTiles}
-              sketches={mapSketches}
-              wrap
-              size="compact"
-              chosen={chosen}
-              onPress={pressOnMap}
-              onClear={pressGround}
-              {...(mapFocus !== undefined ? { focus: mapFocus } : {})}
-            />
-          </div>
+          <CycleMapWell
+            read={read}
+            seen={seen}
+            chosen={chosen}
+            onPress={pressOnMap}
+            onClear={pressGround}
+            wellRef={wellRef}
+            {...(mapFocus !== undefined ? { focus: mapFocus } : {})}
+          />
         </div>
         <div className="tug-cycle-mapped-line" data-slot="cycle-surface-list">
           {line !== null ? (

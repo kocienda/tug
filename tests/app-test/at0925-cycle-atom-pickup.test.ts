@@ -27,7 +27,7 @@
  *
  * @covers tugdeck/src/components/tugways/cycle-name-atom.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-ledger.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/lib/cycle-atom.ts
  * @covers tugdeck/src/lib/cycle-ref-block.ts
