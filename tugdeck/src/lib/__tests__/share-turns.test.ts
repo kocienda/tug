@@ -37,6 +37,7 @@ import {
   shareOfferRuns,
   shareSignature,
   shareTurnNumbers,
+  shareTurnTokens,
   shareEntryAddresses,
   shareSelectionLine,
   toggleTurn,
@@ -684,6 +685,7 @@ describe("decodeShareRenderDocument", () => {
     modelName: null,
     turns: [{ turnKey: "t1", origin: "user", messages: [] }],
     turnNumbers: [1],
+    turnTokens: [{ tokens: 4200, agentTokens: 0 }],
     offerRuns: [],
   };
 
@@ -699,6 +701,9 @@ describe("decodeShareRenderDocument", () => {
     expect(decodeShareRenderDocument("not json")).toBeNull();
     expect(decodeShareRenderDocument(JSON.stringify({ ...doc, toolMode: "some" }))).toBeNull();
     expect(decodeShareRenderDocument(JSON.stringify({ ...doc, turnNumbers: [] }))).toBeNull();
+    expect(decodeShareRenderDocument(JSON.stringify({ ...doc, turnTokens: undefined }))).toBeNull();
+    expect(decodeShareRenderDocument(JSON.stringify({ ...doc, turnTokens: [] }))).toBeNull();
+    expect(decodeShareRenderDocument(JSON.stringify({ ...doc, turnTokens: [{ tokens: "4.2K" }] }))).toBeNull();
     expect(decodeShareRenderDocument(JSON.stringify({ ...doc, header: { title: "t" } }))).toBeNull();
   });
 });
@@ -717,6 +722,7 @@ describe("decodeShareDocument", () => {
     modelName: null,
     turns: [{ turnKey: "t1", origin: "user", messages: [] }],
     turnNumbers: [1],
+    turnTokens: [{ tokens: 4200, agentTokens: 0 }],
     offerRuns: [],
   };
   const spec = '{"tugchart": 1, "form": "sparkline", "values": [1, 2, 3]}';
@@ -774,6 +780,26 @@ describe("the render document", () => {
     expect(shareTurnNumbers(slice, transcript, snapshotAt(40))).toEqual([41, 43]);
   });
 
+  test("each picked turn keeps the token figure the card shows, not its window", () => {
+    const usage = (input: number) => ({
+      inputTokens: input,
+      outputTokens: 0,
+      cacheReadInputTokens: 0,
+      cacheCreationInputTokens: 0,
+    });
+    const costed = [
+      { ...transcript[0]!, cost: usage(200_000) },
+      { ...transcript[1]!, cost: usage(204_200) },
+      { ...transcript[2]!, cost: usage(212_900) },
+    ] as unknown as TurnEntry[];
+    const snapshot = { ...snapshotAt(null), sessionInitTokens: 20_000, jobs: [] } as unknown as CodeSessionSnapshot;
+    const slice = buildShareSlice(costed, whole(costed, "c", "a"), "summaries");
+    expect(shareTurnTokens(slice, costed, snapshot)).toEqual([
+      { tokens: 180_000, agentTokens: 0 },
+      { tokens: 8_700, agentTokens: 0 },
+    ]);
+  });
+
   test("an ink turn keeps its own #s or #r number", () => {
     const mixed = [
       turn("s1", "shell", 1, [shellExchange("x1", "ls", "", 0)]),
@@ -794,6 +820,7 @@ describe("the render document", () => {
       modelName: "claude-x",
       slice,
       turnNumbers: shareTurnNumbers(slice, transcript, snapshotAt(null)),
+      turnTokens: [{ tokens: 4200, agentTokens: 0 }],
       offerRuns: [],
       charts: { tables: ["h1"], opens: [{ hash: "h2", anchor: "hit|3||||", report: null }] },
     });
@@ -855,6 +882,7 @@ describe("a share of runnable offers", () => {
       modelName: null,
       slice,
       turnNumbers: [1],
+      turnTokens: [{ tokens: 0, agentTokens: 0 }],
       offerRuns: [run("m#0#00000000")],
       charts: { tables: [], opens: [] },
     });

@@ -52,6 +52,7 @@ import {
   shareHeader,
   shareSignature,
   shareTurnNumbers,
+  shareTurnTokens,
 } from "./share-turns";
 import type { ShareArtifact, ShareTurnsStore } from "./share-turns-store";
 import type { RunOfferRun } from "./run-offer-store";
@@ -186,6 +187,7 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
       modelName: ctx.modelName(),
       slice: applied.slice,
       turnNumbers: shareTurnNumbers(applied.slice, snapshot.transcript, snapshot),
+      turnTokens: shareTurnTokens(applied.slice, snapshot.transcript, snapshot),
       offerRuns: appliedRuns,
       charts: appliedCharts,
     });

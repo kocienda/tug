@@ -135,6 +135,8 @@ function mount(doc: ShareRenderDocument): void {
   expansion.seed({ overrides: shareExpansionOverrides(doc.turns, doc.toolMode) });
   const turnNumbers = new Map<string, number>();
   doc.turns.forEach((turn, i) => turnNumbers.set(turn.turnKey, doc.turnNumbers[i]!));
+  const turnTokens = new Map<string, { tokens: number; agentTokens: number }>();
+  doc.turns.forEach((turn, i) => turnTokens.set(turn.turnKey, doc.turnTokens[i]!));
   // The card's runs, as they were when the share was made, so each offer
   // draws its result under it.
   const offerRuns = new RunOfferStore();
@@ -156,6 +158,7 @@ function mount(doc: ShareRenderDocument): void {
         sessionMetadataStore,
         expansion,
         turnNumbers,
+        turnTokens,
         offerRuns,
       }),
     );

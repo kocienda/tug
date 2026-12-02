@@ -117,6 +117,7 @@ import {
   selectableEntryKeys,
   shareHeader,
   shareTurnNumbers,
+  shareTurnTokens,
   shareOfferRuns,
   type ShareToolMode,
 } from "./lib/share-turns";
@@ -4573,6 +4574,7 @@ function pageStoreSurfaceMethods() {
         modelName: services.sessionMetadataStore.getSnapshot().model,
         slice,
         turnNumbers: shareTurnNumbers(slice, snapshot.transcript, snapshot),
+        turnTokens: shareTurnTokens(slice, snapshot.transcript, snapshot),
         offerRuns: shareOfferRuns(slice, services.shellSessionStore.offers.runs()),
         charts: captureChartShareState(),
       });

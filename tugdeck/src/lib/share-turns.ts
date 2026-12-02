@@ -42,6 +42,8 @@ import { sessionDisplayTitle } from "@/lib/session-identity";
 import { stripAnsi } from "@/lib/ansi/strip-ansi";
 import { composeShellShareText } from "@/lib/shell-share";
 import { turnNumberAt, walkTurnGroups } from "@/lib/session-transcript-data-source";
+import { deriveContextWindows } from "@/lib/code-session-store/end-state";
+import { agentTokensForTurn } from "@/lib/code-session-store/select-jobs";
 import { turnEntryToMarkdown } from "@/lib/turn-entry-markdown";
 import type { ToolCallMode } from "@/lib/turn-entry-markdown";
 import { readChartShareState, type ChartShareState } from "@/lib/chart/chart-share-state";
@@ -636,6 +638,8 @@ export interface ShareRenderDocument {
   turns: TurnEntry[];
   /** Each turn's number in the card, parallel to `turns`. */
   turnNumbers: number[];
+  /** Each turn's token figures in the card, parallel to `turns`. */
+  turnTokens: ShareTurnTokens[];
   /** The settled runs of the offers in the slice's messages, scrubbed, so the
    *  render shows each result under its offer as the card does. */
   offerRuns: RunOfferRun[];
@@ -675,6 +679,46 @@ export function shareTurnNumbers(
   });
 }
 
+/** The token figures a turn's footer shows in the card it came from. */
+export interface ShareTurnTokens {
+  /** The signed change the turn made to the context window. */
+  tokens: number;
+  /** What the turn's subagents spent, in contexts of their own. */
+  agentTokens: number;
+}
+
+/**
+ * The token figures each slice turn wears in the card, parallel to `slice`:
+ * the per-turn delta `window(N) − window(N−1)` walked over the whole of
+ * `transcript`, and the agent spend read from the turn's messages in
+ * `transcript` against `snapshot`'s jobs. A share page holds only the picked
+ * turns, so walking its own snapshot would difference each turn against the
+ * previous *picked* turn, and the first against nothing, showing the whole
+ * context window as one turn's spend. A slice turn the transcript does not
+ * hold reads zeros.
+ */
+export function shareTurnTokens(
+  slice: ReadonlyArray<TurnEntry>,
+  transcript: ReadonlyArray<TurnEntry>,
+  snapshot: CodeSessionSnapshot,
+): ShareTurnTokens[] {
+  const windows = deriveContextWindows(
+    transcript.map((t) => t.cost),
+    snapshot.sessionInitTokens ?? 0,
+    transcript.map((t) => t.compactionPostTotal ?? null),
+  );
+  const indexByKey = new Map<string, number>();
+  transcript.forEach((turn, index) => indexByKey.set(turn.turnKey, index));
+  return slice.map((turn) => {
+    const index = indexByKey.get(turn.turnKey);
+    if (index === undefined) return { tokens: 0, agentTokens: 0 };
+    return {
+      tokens: windows[index]?.perTurn ?? 0,
+      agentTokens: agentTokensForTurn(transcript[index]!.messages, snapshot.jobs),
+    };
+  });
+}
+
 /** The render document for a (scrubbed) slice and its header. */
 export function buildShareRenderDocument(input: {
   theme: string;
@@ -683,6 +727,7 @@ export function buildShareRenderDocument(input: {
   modelName: string | null;
   slice: TurnEntry[];
   turnNumbers: number[];
+  turnTokens: ShareTurnTokens[];
   offerRuns: RunOfferRun[];
   charts: ChartShareState;
 }): ShareRenderDocument {
@@ -695,6 +740,7 @@ export function buildShareRenderDocument(input: {
     modelName: input.modelName,
     turns: input.slice,
     turnNumbers: input.turnNumbers,
+    turnTokens: input.turnTokens,
     offerRuns: input.offerRuns,
     charts: input.charts,
   };
@@ -753,6 +799,10 @@ function readTurnsDocument(value: Record<string, unknown>): ShareRenderDocument 
     }
   }
   if (!value.turnNumbers.every((n) => typeof n === "number" && Number.isInteger(n))) return null;
+  if (!Array.isArray(value.turnTokens) || value.turnTokens.length !== value.turns.length) return null;
+  for (const t of value.turnTokens) {
+    if (!isRecord(t) || typeof t.tokens !== "number" || typeof t.agentTokens !== "number") return null;
+  }
   if (!Array.isArray(value.offerRuns)) return null;
   for (const run of value.offerRuns) {
     if (

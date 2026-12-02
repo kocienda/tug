@@ -29,6 +29,7 @@ import type { ToolBlockExpansionState } from "../components/tugways/blocks/expan
 import {
   SessionShareTranscript,
   ShareTurnNumberContext,
+  ShareTurnTokensContext,
 } from "../components/tugways/cards/session-card-transcript";
 import type { CodeSessionStore } from "../lib/code-session-store";
 import type { RunOfferStore } from "../lib/run-offer-store";
@@ -44,6 +45,8 @@ export interface ShareRootProps {
   sessionMetadataStore: SessionMetadataStore;
   expansion: ToolBlockExpansionState;
   turnNumbers: ReadonlyMap<string, number>;
+  /** Each turn's footer token figures in the card, by `turnKey`. */
+  turnTokens: ReadonlyMap<string, { tokens: number; agentTokens: number }>;
   /** The runs the card's offers had, drawn under them. */
   offerRuns: RunOfferStore;
 }
@@ -59,6 +62,7 @@ export function ShareRoot({
   sessionMetadataStore,
   expansion,
   turnNumbers,
+  turnTokens,
   offerRuns,
 }: ShareRootProps): React.ReactElement {
   const facts = factsLine(header);
@@ -68,6 +72,7 @@ export function ShareRoot({
         <ResponderChainProvider>
           <ToolBlockExpansionContext.Provider value={expansion}>
             <ShareTurnNumberContext.Provider value={turnNumbers}>
+            <ShareTurnTokensContext.Provider value={turnTokens}>
             <RunOfferRunsContext.Provider value={offerRuns}>
             <AnnotationUnanswerableContext.Provider value={true}>
             <SharePictureContext.Provider value={true}>
@@ -84,6 +89,7 @@ export function ShareRoot({
             </SharePictureContext.Provider>
             </AnnotationUnanswerableContext.Provider>
             </RunOfferRunsContext.Provider>
+            </ShareTurnTokensContext.Provider>
             </ShareTurnNumberContext.Provider>
           </ToolBlockExpansionContext.Provider>
         </ResponderChainProvider>
