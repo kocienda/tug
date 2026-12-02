@@ -92,7 +92,7 @@
  */
 
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { CircleCheck, Rocket } from "lucide-react";
+import { CircleCheck, Info, Rocket } from "lucide-react";
 import {
   type ReactElement,
   type ReactNode,
@@ -130,7 +130,6 @@ import {
   closeConfigureTugOnDemand,
 } from "@/lib/configure-tug-request-store";
 import { requestLogout } from "@/lib/logout-store";
-import { copyTextFrom } from "@/lib/copy-text";
 import {
   PAID_LOGIN_DOMAIN,
   PAID_LOGIN_CONFIRMED_KEY,
@@ -147,9 +146,6 @@ import { useNetworkPath } from "@/lib/network-path-store";
 import { formatBytes } from "@/lib/transfer-rate";
 import {
   signedInRowCopy,
-  logoutActionFor,
-  logoutStepSentence,
-  ANT_LOGOUT_COMMAND,
   pendingOpenStepCopy,
   claudeInstalledCopy,
   claudeTooOldCopy,
@@ -163,10 +159,12 @@ import {
   deriveProbingHold,
   deriveConfigureTugRequired,
   deriveFirstRunComplete,
-  shellAuthVarsNote,
+  shellAuthVarsCopy,
   CONFIGURE_TUG_PROBE_DEADLINE_MS,
 } from "./configure-tug-copy";
 import { TugPushButton } from "./tug-push-button";
+import { TugIconButton } from "./tug-icon-button";
+import { TugPopover, TugPopoverContent, TugPopoverTrigger } from "./tug-popover";
 import { TugFileChooser, useFileChooserHost } from "./tug-file-chooser";
 import { TugStepRow, type TugStepRowStatus } from "./tug-step-row";
 import { TugProgressIndicator } from "./tug-progress-indicator";
@@ -226,6 +224,48 @@ function ClaudeHeldBytes(): ReactElement {
     return authStore.subscribe(paint);
   }, [el]);
   return <span ref={setEl} data-testid="configure-tug-held" />;
+}
+
+/**
+ * An (i) beside a row's line that opens a short explanation — the why behind
+ * a what the row states in a few words. The popover is raised above the
+ * wizard's own modal tier (it portals beside the dialog, not inside it) and
+ * leaves focus on the button, so the dialog's focus jail never fights it.
+ */
+function InfoButton({
+  label,
+  paragraphs,
+}: {
+  label: string;
+  paragraphs: readonly string[];
+}): ReactElement {
+  return (
+    <TugPopover>
+      <TugPopoverTrigger asChild>
+        <TugIconButton
+          icon={<Info size={18} />}
+          aria-label={label}
+          size="sm"
+          emphasis="ghost"
+          data-testid="configure-tug-info-button"
+        />
+      </TugPopoverTrigger>
+      <TugPopoverContent
+        side="bottom"
+        align="start"
+        sideOffset={8}
+        arrow
+        className="configure-tug-info-popover"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <div className="configure-tug-info" data-testid="configure-tug-info">
+          {paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
+      </TugPopoverContent>
+    </TugPopover>
+  );
 }
 
 /**
@@ -906,23 +946,13 @@ export function ConfigureTug(): ReactElement {
   const offlineSignIn = authOfflineCopy(
     loggedOutOffline ? "logged_out_offline" : "probe_failed",
   );
-  const signInWayOut: Partial<Step> = (() => {
-    const action = logoutActionFor(account);
-    const copy = signedInRowCopy(account);
-    const step = logoutStepSentence(account);
-    const detail = step ? `${copy.detail ?? ""} ${step}`.trim() : copy.detail;
-    if (action === "offer_command") {
-      return {
-        detail,
-        secondaryCta: {
-          label: "Copy Logout Command",
-          onClick: () => void copyTextFrom(null, ANT_LOGOUT_COMMAND),
-        },
-      };
-    }
-    if (action === "explain") return { detail };
-    return { secondaryCta: { label: "Log Out…", onClick: requestLogout } };
-  })();
+  // Every login offers Log Out… ([B02]). The row says what the login is; the
+  // alert Log Out opens says how to undo it — Logout owns the confirm for a
+  // subscription, the `ant` CLI's command (with Copy) for a Console profile,
+  // and where a key, token or helper is set for those.
+  const signInWayOut: Partial<Step> = {
+    secondaryCta: { label: "Log Out…", onClick: requestLogout },
+  };
   // A confirmed pay-per-token login is revocable here ([B08]): forgetting it
   // makes the next session ask again before it bills per token.
   const signInRevoke: Partial<Step> =
@@ -932,7 +962,7 @@ export function ConfigureTug(): ReactElement {
           body: () => (
             <>
               <span className="configure-tug-step-note">
-                You confirmed that sessions may run on a pay-per-token login.
+                You allowed this.
               </span>
               <TugPushButton
                 size="sm"
@@ -940,11 +970,17 @@ export function ConfigureTug(): ReactElement {
                 neverDefaultButton
                 onClick={() => void revokePaidLogin()}
               >
-                Forget Confirmation
+                Ask Again
               </TugPushButton>
             </>
           ),
         };
+  // The shell's auth variables ([B05]): named on the sign-in row when the user
+  // came to look, or when Tug finds no login the shell may well have. The line
+  // says Tug doesn't use them; the (i) beside it says why. Nothing to press
+  // beyond that, because the shell is the user's to edit.
+  const shellCopy = shellAuthVarsCopy(shellAuthVars);
+  const showShellNote = shellCopy !== null && (showingOnDemand || !effectiveLoggedIn);
   const signInStep: Step = claudeMissing
     ? { key: "signin", status: "pending", label: "Log in to Claude" }
     : claudeTooOld && !effectiveLoggedIn && !signingIn
@@ -952,15 +988,15 @@ export function ConfigureTug(): ReactElement {
           key: "signin",
           status: "pending",
           label: "Log in to Claude",
-          detail: `Waiting for Claude Code ${MIN_CLAUDE_CODE_VERSION} or later.`,
+          detail: "After the update.",
         }
     : signingIn
       ? {
           key: "signin",
           status: "busy",
           label: "Log in to Claude",
-          detail: "Use your browser to log in…",
-          cta: { label: "Logging in…", onClick: handleSignIn },
+          detail: "Finish in your browser.",
+          cta: { label: "Logging In…", onClick: handleSignIn },
         }
       : (probeFailed || loggedOutOffline) && !effectiveLoggedIn
         ? // Two readings, one row. Either Tug could not tell (`probe_failed`)
@@ -995,25 +1031,21 @@ export function ConfigureTug(): ReactElement {
               key: "signin",
               status: "error",
               label: "Log in to Claude",
-              detail: "Log-in didn't finish. The browser may have been closed.",
+              detail: "Login didn’t finish.",
               cta: { label: "Try Again", onClick: handleSignIn },
             }
             : {
               key: "signin",
               status: "active",
               label: "Log in to Claude",
-              detail: "Sessions run on your Claude subscription.",
+              // The shell's line takes the generic one's place: it is the one
+              // thing worth knowing before pressing Log In.
+              ...(showShellNote ? {} : { detail: "Uses your Claude plan." }),
               cta: { label: "Log In", onClick: handleSignIn },
             };
 
-  // The shell's auth variables ([B05]): named on the sign-in row when the user
-  // came to look, or when Tug finds no login the shell may well have. Sessions
-  // strip them and `claude` in a shell uses them, so the two can disagree about
-  // whether you are logged in; the note says so and offers nothing to press,
-  // because the shell is the user's to edit.
-  const shellNote = shellAuthVarsNote(shellAuthVars);
   const signInRow: Step =
-    shellNote === null || (!showingOnDemand && effectiveLoggedIn)
+    !showShellNote || shellCopy === null
       ? signInStep
       : {
           ...signInStep,
@@ -1023,8 +1055,12 @@ export function ConfigureTug(): ReactElement {
                 className="configure-tug-step-note"
                 data-testid="configure-tug-shell-auth-note"
               >
-                {shellNote}
+                {shellCopy.line}
               </span>
+              <InfoButton
+                label="Why Tug doesn’t use your shell’s login"
+                paragraphs={shellCopy.info}
+              />
               {signInStep.body?.(returnHome)}
             </>
           ),

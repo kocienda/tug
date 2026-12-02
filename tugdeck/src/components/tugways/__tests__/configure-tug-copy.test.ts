@@ -34,25 +34,38 @@ import {
   deriveProbingHold,
   deriveConfigureTugRequired,
   deriveFirstRunComplete,
-  shellAuthVarsNote,
+  shellAuthVarsCopy,
+  PAID_LOGIN_DETAIL,
+  planName,
 } from "../configure-tug-copy";
 
 describe("the shell's auth variables", () => {
   test("no variable, no note", () => {
-    expect(shellAuthVarsNote([])).toBeNull();
+    expect(shellAuthVarsCopy([])).toBeNull();
   });
 
-  test("names the variable and the difference it makes", () => {
-    expect(shellAuthVarsNote(["ANTHROPIC_API_KEY"])).toBe(
-      "Your shell sets ANTHROPIC_API_KEY. Tug's sessions ignore it, but claude run in a shell uses it, so it may be logged in differently from your sessions.",
-    );
+  test("an API key: the line says what, the (i) says why and what differs", () => {
+    expect(shellAuthVarsCopy(["ANTHROPIC_API_KEY"])).toEqual({
+      line: "Tug doesn’t use the API key your shell sets.",
+      info: [
+        "Your shell sets ANTHROPIC_API_KEY. Tug leaves it out of your sessions, so they run on your Claude plan and aren’t billed per token to that key.",
+        "claude in a terminal still uses it, so it may be logged in to a different account.",
+      ],
+    });
   });
 
-  test("names every variable the shell sets", () => {
+  test("anything else is a login, and the (i) names every variable the shell sets", () => {
     expect(
-      shellAuthVarsNote(["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]),
-    ).toBe(
-      "Your shell sets ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN. Tug's sessions ignore them, but claude run in a shell uses them, so it may be logged in differently from your sessions.",
+      shellAuthVarsCopy(["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]),
+    ).toEqual({
+      line: "Tug doesn’t use the Claude login your shell sets.",
+      info: [
+        "Your shell sets ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN. Tug leaves them out of your sessions, so they run on the login you make here.",
+        "claude in a terminal still uses them, so it may be logged in to a different account.",
+      ],
+    });
+    expect(shellAuthVarsCopy(["CLAUDE_CODE_OAUTH_TOKEN"])?.line).toBe(
+      "Tug doesn’t use the Claude login your shell sets.",
     );
   });
 });
@@ -193,48 +206,58 @@ describe("signedInRowCopy", () => {
   test("a subscription reads as its email and plan", () => {
     expect(
       signedInRowCopy({ email: "a@b.com", loginSource: "subscription", subscriptionType: "max" }),
-    ).toEqual({ label: "Logged in as a@b.com", detail: "Claude Max plan" });
+    ).toEqual({ label: "Logged in as a@b.com", detail: "Claude Max" });
     expect(signedInRowCopy({ email: null, loginSource: "subscription" })).toEqual({
-      label: "Logged in with your Claude subscription",
-      detail: "Your Claude subscription",
+      label: "Logged in to Claude",
+      detail: undefined,
     });
   });
 
-  test("every other source says where it lives, that it is not the subscription, and who it bills", () => {
+  test("every other source names what it is and that it is billed per token, not to the plan", () => {
     expect(signedInRowCopy({ email: null, loginSource: "console_profile", profile })).toEqual({
-      label: `Logged in through the "default" Console profile`,
-      detail:
-        "Set up by Anthropic's ant CLI, in /Users/u/.config/anthropic. This is not your Claude subscription: it is billed per token to its Console organization.",
+      label: "Logged in with Console profile “default”",
+      detail: "Billed per token, not your Claude plan.",
     });
     expect(
       signedInRowCopy({ email: null, loginSource: "environment_key", apiKeySource: "ANTHROPIC_API_KEY" }),
     ).toEqual({
       label: "Logged in with an API key",
-      detail:
-        "Set by ANTHROPIC_API_KEY in Claude Code's settings. This is not your Claude subscription: it is billed per token to the organization that owns the key.",
+      detail: PAID_LOGIN_DETAIL,
     });
     expect(signedInRowCopy({ email: null, loginSource: "environment_token" }).label).toBe(
       "Logged in with an auth token",
     );
-    expect(signedInRowCopy({ email: null, loginSource: "settings_helper" }).detail).toBe(
-      "Claude Code's settings run an apiKeyHelper command to get a key. This is not your Claude subscription: it is billed per token to the organization that owns the key.",
-    );
-  });
-
-  test("unknown is said plainly, with what the CLI reported", () => {
-    expect(signedInRowCopy({ email: null, loginSource: "unknown", authMethod: "oauth_token" })).toEqual({
-      label: "Logged in through a login Tug can't identify",
-      detail: `Tug can't tell which login Claude Code is using (it reports "oauth_token"). It may not be your Claude subscription, and it may be billed per token.`,
+    expect(signedInRowCopy({ email: null, loginSource: "settings_helper" })).toEqual({
+      label: "Logged in with a key helper",
+      detail: PAID_LOGIN_DETAIL,
     });
   });
 
-  test("a source outranking a stored subscription says so", () => {
+  test("unknown is said plainly, and says it may be billed per token", () => {
+    expect(signedInRowCopy({ email: null, loginSource: "unknown", authMethod: "oauth_token" })).toEqual({
+      label: "Logged in to Claude",
+      detail: "Tug can’t tell which account. It may be billed per token.",
+    });
+  });
+
+  test("a source outranking a stored subscription still says it is not the plan", () => {
+    // The row no longer names the override in its own sentence ([B04] is
+    // carried by "not your Claude plan" here, and in full by the Log Out
+    // confirm and the still-logged-in alert, pinned below).
     expect(
       signedInRowCopy({ email: null, loginSource: "settings_helper", subscriptionStored: true }).detail,
-    ).toContain("Your stored subscription login is being overridden by it.");
+    ).toBe(PAID_LOGIN_DETAIL);
     expect(
       signedInRowCopy({ email: "a@b.com", loginSource: "subscription", subscriptionStored: true }).detail,
-    ).not.toContain("overridden");
+    ).toBeUndefined();
+  });
+});
+
+describe("planName", () => {
+  test("is the plan label without the word plan", () => {
+    expect(planName("max")).toBe("Claude Max");
+    expect(planName("startup")).toBe("Claude Startup");
+    expect(planName(null)).toBeUndefined();
   });
 });
 
@@ -802,8 +825,8 @@ describe("deriveFirstRunComplete", () => {
 describe("authOfflineCopy", () => {
   test("an unanswered probe says it does not know, rather than that you are signed out", () => {
     const copy = authOfflineCopy("probe_failed");
-    expect(copy.label).toBe("Can't check your login right now");
-    expect(copy.detail).toContain("got no answer");
+    expect(copy.label).toBe("Couldn’t check your login");
+    expect(copy.detail).toBe("Claude Code didn’t answer.");
     // The claim Tug does not have must not appear in the row that is about
     // not having it.
     expect(copy.label).not.toContain("logged out");
@@ -812,9 +835,8 @@ describe("authOfflineCopy", () => {
 
   test("a known logout while offline names the network as the reason", () => {
     const copy = authOfflineCopy("logged_out_offline");
-    expect(copy.label).toBe("Can't log in right now");
-    expect(copy.detail).toContain("network connection");
-    expect(copy.detail).toContain("browser");
+    expect(copy.label).toBe("Log in to Claude");
+    expect(copy.detail).toBe("You’re offline.");
   });
 
   test("both readings keep a button, because the user has no other retry", () => {
@@ -823,8 +845,8 @@ describe("authOfflineCopy", () => {
     }
   });
 
-  test("both readings say what is still possible or why it is not — never a bare failure", () => {
-    expect(authOfflineCopy("probe_failed").detail).toContain("existing sessions");
+  test("both readings say why — never a bare failure", () => {
+    expect(authOfflineCopy("probe_failed").detail).toContain("didn’t answer");
     expect(authOfflineCopy("logged_out_offline").detail).toContain("offline");
   });
 });

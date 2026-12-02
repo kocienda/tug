@@ -38,7 +38,6 @@ import {
   logoutActionFor,
   logoutStepSentence,
   MIN_CLAUDE_CODE_VERSION,
-  shellAuthVarsNote,
   signedInRowCopy,
   type LoginFacts,
 } from "@/components/tugways/configure-tug-copy";
@@ -165,7 +164,9 @@ const SHELL_KEY_INFO = [
 
 const offline = authOfflineCopy("logged_out_offline");
 const probeFailed = authOfflineCopy("probe_failed");
-const SHELL_NOTE = shellAuthVarsNote(["ANTHROPIC_API_KEY"]) ?? "";
+/** The shell note as it shipped before the rewrite; the helper that wrote it is gone. */
+const SHELL_NOTE =
+  "Your shell sets ANTHROPIC_API_KEY. Tug's sessions ignore it, but claude run in a shell uses it, so it may be logged in differently from your sessions.";
 
 // ---------------------------------------------------------------------------
 // The states, now and proposed

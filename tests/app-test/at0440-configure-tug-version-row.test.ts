@@ -356,7 +356,7 @@ describe.skipIf(!SHOULD_RUN)("AT0440: the install row reports its version", () =
         // Code…" on it. An earlier revision did exactly that for twelve
         // seconds, which is what this tight budget holds the line on.
         await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_LABEL)}.indexOf("Can't check your login") !== -1`,
+          `${text(SIGNIN_LABEL)}.indexOf("Couldn’t check your login") !== -1`,
           { timeoutMs: 5000 },
         );
         const label = await overlay.evalJS<string>(text(SIGNIN_LABEL));
@@ -366,7 +366,7 @@ describe.skipIf(!SHOULD_RUN)("AT0440: the install row reports its version", () =
 
         // The claim Tug does not have must not be on screen.
         expect(label, "the row says what it does not know").toContain(
-          "Can't check your login",
+          "Couldn’t check your login",
         );
         expect(
           `${label} ${detail}`.toLowerCase(),
