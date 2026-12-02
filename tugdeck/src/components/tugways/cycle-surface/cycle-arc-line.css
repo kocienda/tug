@@ -4,6 +4,7 @@
   --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative
 } */
 
 /**
@@ -15,6 +16,8 @@
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -line:focus-visible (outline) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -divider::before, the shade's divider (background) |
+ * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -divider:hover::before, -divider:focus-visible::before (background) |
  *
  * Every class in the Context column is `.tug-cycle-arc` plus the suffix
  * shown. An arc's line stands on its host's ground, which both hosts paint as
@@ -264,4 +267,127 @@
 .tug-cycle-arc-drop {
   flex: none;
   margin-inline-start: auto;
+}
+
+/* ---- The shade: the work leads, and a panel holds the trailing edge ----
+
+   The room and the main column are transparent wherever the panel does not
+   stand, so the sidebar card's opening, and the shade's below the
+   threshold, are the one column above. The opening is the container its
+   own width is measured from. */
+.tug-cycle-arc-room,
+.tug-cycle-arc-main {
+  display: contents;
+}
+
+/* The divider stands only where the panel does. */
+.tug-cycle-arc-divider {
+  display: none;
+}
+
+.tug-cycle-arc-open[data-host="shade"] {
+  container: tug-cycle-arc-open / inline-size;
+}
+
+/* The brief's name on the shade: a size smaller, and cut in the middle. The
+   measured cut needs the name free to wrap, so an overflow shows as a second
+   line for it to cut back to one; the atom is nowrap everywhere else. */
+.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-atom-ref {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-inline-size: 100%;
+}
+
+.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-atom-ref-label {
+  display: flex;
+  min-width: 0;
+}
+
+.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-label {
+  min-width: 0;
+  white-space: normal;
+}
+
+@container tug-cycle-arc-open (min-width: 560px) {
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-main {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
+    min-width: 240px;
+  }
+
+  /* The divider: a line down the middle of a gap as wide as the space the
+     two columns stood apart by, all of which takes the pointer. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider {
+    position: relative;
+    display: block;
+    flex: none;
+    inline-size: calc(2 * var(--tug-space-xl));
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+
+  /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(50% - 0.5px);
+    inline-size: 1px;
+    background: var(--tug7-element-global-border-normal-muted-rest);
+  }
+
+  /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider:hover::before,
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider:focus-visible::before {
+    inset-inline-start: calc(50% - 1px);
+    inline-size: 2px;
+    background: var(--tug7-element-tone-border-normal-accent-rest);
+  }
+
+  /* The panel is as wide as its widest atom, up to 45% of the opening, and
+     its verbs stand at its foot, so the next step is on the last step's
+     line whatever the step count. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-foot {
+    flex: 0 1 auto;
+    justify-content: space-between;
+    max-inline-size: 45%;
+  }
+
+  /* Moved, the divider sets the panel's share of the opening; the steps
+     and the panel each keep the width `cycle-arc-split.ts` holds them to. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room[data-split] > .tug-cycle-arc-foot {
+    flex: 0 1 calc(var(--tugx-cycle-arc-split) * 100%);
+    min-inline-size: 160px;
+    max-inline-size: none;
+  }
+
+  /* The links stand bare, one atom a line: each says what it is. Each line
+     may shrink to the panel, and the brief's name is the one that gives. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--tug-space-xs);
+  }
+
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-inline-size: 100%;
+  }
+
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about dt {
+    display: none;
+  }
 }
