@@ -22,8 +22,8 @@
  *
  * On the shade, where both fit, the work stands at the leading edge and a
  * panel holds the trailing edge behind a divider: what the arc is made of at
- * its top, unnamed, and the verbs at its foot, so the next step sits on the
- * last step's line. The panel is as wide as its contents, up to 45% of the
+ * its top, unnamed. Under both, the verbs keep their row the opening's whole
+ * width, as in one column. The panel is as wide as its contents, up to 45% of the
  * width, until the divider is moved: dragged, or stepped with the arrow
  * keys, it sets the panel's share, which the card keeps
  * (`cycle-arc-split.ts`), and a double press gives the contents back their
@@ -251,12 +251,12 @@ export function CycleArcLine({
 /** The custom property the panel's share is written to, on the room. */
 const SPLIT_PROPERTY = "--tugx-cycle-arc-split";
 
-/** The panel's share of the room, as laid out now, or null when it is not beside. */
+/** The panel's share of the room, as laid out now, or null when it is not beside. The panel is the links' cell. */
 function measuredSplit(room: HTMLElement): number | null {
-  const foot = room.querySelector<HTMLElement>(":scope > .tug-cycle-arc-foot");
+  const panel = room.querySelector<HTMLElement>(":scope > .tug-cycle-arc-foot > .tug-cycle-arc-about");
   const width = room.getBoundingClientRect().width;
-  if (foot === null || width <= 0 || getComputedStyle(room).display !== "flex") return null;
-  return foot.getBoundingClientRect().width / width;
+  if (panel === null || width <= 0 || getComputedStyle(room).display !== "grid") return null;
+  return panel.getBoundingClientRect().width / width;
 }
 
 /**
@@ -434,7 +434,8 @@ export function CycleArcOpen({ entry, read, host, headed, steps, record, focus }
   return (
     <div className="tug-cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
       {/* The room: on the shade, where both fit, the work and its notes lead
-          and the foot is a panel beside them. Elsewhere both wrappers are
+          and the foot's links are a panel beside them, its verbs a row under
+          both. Elsewhere both wrappers are
           transparent, and the opening is one column. */}
       <div className="tug-cycle-arc-room" ref={roomRef}>
         <div className="tug-cycle-arc-main">

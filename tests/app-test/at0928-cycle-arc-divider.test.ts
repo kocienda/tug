@@ -10,7 +10,8 @@
  *
  *   1. The open arc stands beside: a divider between the steps and the
  *      panel, a focusable vertical separator, and the panel as wide as its
- *      contents. Nothing is kept for the card at mount.
+ *      contents, and the verbs in a row under both, the opening's whole
+ *      width. Nothing is kept for the card at mount.
  *   2. Dragged toward the steps, the divider widens the panel, and on
  *      release the panel's share is kept for this card, beside the shade's
  *      height and under a key of its own; the shade's height is untouched.
@@ -131,6 +132,10 @@ interface Room {
   /** What the card keeps: the divider's share and the shade's height. */
   kept: number | null;
   height: number | null;
+  /** How far the verbs' row stands under the lower of the two columns, in px. */
+  verbsBelow: number;
+  /** The verbs' row's share of the room's width. */
+  verbsShare: number;
 }
 
 const room = (app: App): Promise<Room> =>
@@ -138,12 +143,14 @@ const room = (app: App): Promise<Room> =>
     `(() => {
        const divider = document.querySelector(${JSON.stringify(DIVIDER)});
        const room = divider.parentElement;
-       const foot = room.querySelector(':scope > [data-slot="cycle-arc-foot"]');
+       const foot = room.querySelector(':scope > [data-slot="cycle-arc-foot"] > [data-slot="cycle-arc-about"]');
        const kept = (key) => {
          const v = window.__tug.getTugbankValue(${JSON.stringify(DOMAIN)}, key);
          return v === null ? null : v.value;
        };
        const width = room.getBoundingClientRect().width;
+       const verbs = room.querySelector('[data-slot="cycle-arc-verbs"]').getBoundingClientRect();
+       const main = room.querySelector(':scope > .tug-cycle-arc-main').getBoundingClientRect();
        return {
          display: getComputedStyle(divider).display,
          role: divider.getAttribute("role"),
@@ -155,6 +162,8 @@ const room = (app: App): Promise<Room> =>
          footWidth: foot.getBoundingClientRect().width,
          kept: kept(${JSON.stringify(SPLIT_KEY)}),
          height: kept(${JSON.stringify(HEIGHT_KEY)}),
+         verbsBelow: verbs.top - Math.max(main.bottom, foot.getBoundingClientRect().bottom),
+         verbsShare: verbs.width / width,
        };
      })()`,
   );
@@ -209,6 +218,8 @@ describe.skipIf(!SHOULD_RUN)("AT0928: the divider in the shade's open arc", () =
         expect(rest.split, "until it is moved, the panel is as wide as its contents").toBeNull();
         expect(rest.share, "which is no more than 45% of the opening").toBeLessThanOrEqual(0.45 + 0.005);
         expect(rest.kept, "nothing is kept for the card at mount").toBeNull();
+        expect(rest.verbsBelow, "the verbs stand in a row under both columns").toBeGreaterThanOrEqual(0);
+        expect(rest.verbsShare, "the opening's whole width").toBeGreaterThan(0.99);
 
         // 2. Dragged toward the steps: the panel widens, and its share is kept.
         const box = await app.body("A").getElementBounds(DIVIDER);

@@ -310,18 +310,25 @@
 }
 
 @container tug-cycle-arc-open (min-width: 560px) {
+  /* A grid of two rows: the steps, the divider and the links side by side,
+     and under all three the verbs, the opening's whole width, as in one
+     column. The foot is transparent here, so its links and its verbs each
+     take their own cell. */
   .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room {
-    display: flex;
-    align-items: stretch;
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) auto fit-content(45%);
+    row-gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
+    align-items: start;
     min-width: 0;
   }
 
   .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-main {
-    flex: 1 1 0;
+    grid-column: 1;
+    grid-row: 1;
     display: flex;
     flex-direction: column;
     gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
-    min-width: 240px;
+    min-width: 0;
   }
 
   /* The divider: a line down the middle of a gap as wide as the space the
@@ -329,7 +336,9 @@
   .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider {
     position: relative;
     display: block;
-    flex: none;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
     inline-size: calc(2 * var(--tug-space-xl));
     cursor: col-resize;
     touch-action: none;
@@ -354,26 +363,28 @@
     background: var(--tug7-element-tone-border-normal-accent-rest);
   }
 
-  /* The panel is as wide as its widest atom, up to 45% of the opening, and
-     its verbs stand at its foot, so the next step is on the last step's
-     line whatever the step count. */
   .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-foot {
-    flex: 0 1 auto;
-    justify-content: space-between;
-    max-inline-size: 45%;
+    display: contents;
+  }
+
+  /* The verbs: the second row, under the steps and the panel both. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-verbs {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 
   /* Moved, the divider sets the panel's share of the opening; the steps
-     and the panel each keep the width `cycle-arc-split.ts` holds them to. */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room[data-split] > .tug-cycle-arc-foot {
-    flex: 0 1 calc(var(--tugx-cycle-arc-split) * 100%);
-    min-inline-size: 160px;
-    max-inline-size: none;
+     and the panel each keep the width `cycle-arc-split.ts` holds them to.
+     Until then the panel is as wide as its widest atom, up to 45%. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room[data-split] {
+    grid-template-columns: minmax(240px, 1fr) auto minmax(160px, calc(var(--tugx-cycle-arc-split) * 100%));
   }
 
   /* The links stand bare, one atom a line: each says what it is. Each line
      may shrink to the panel, and the brief's name is the one that gives. */
   .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about {
+    grid-column: 3;
+    grid-row: 1;
     display: flex;
     flex-direction: column;
     align-items: flex-start;

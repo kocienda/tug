@@ -31,7 +31,7 @@ A spike (`tugdeck/src/spikes/spike-cycle-arc-room.tsx`, Cycle Arc Room) drew the
 
 ## Decisions {#decisions}
 
-**[B01] Beside becomes the shade's open-arc layout.** At widths where both columns fit, the steps stand in one list at the leading edge. A panel at the trailing edge holds the links at its top and the verbs at its foot, behind a vertical divider. Narrower than that, it falls back to today's single column. Stacked and Columns are not shipped. This is the user's choice after seeing all three in the spike.
+**[B01] Beside becomes the shade's open-arc layout.** At widths where both columns fit, the steps stand in one list at the leading edge. A panel at the trailing edge holds the links, behind a vertical divider, and the verbs stand in a row under both columns ([B07]). Narrower than that, it falls back to today's single column. Stacked and Columns are not shipped. This is the user's choice after seeing all three in the spike.
 
 **[B02] Beside is the shade's alone; the sidebar card keeps its open arc as it is.** The user asked about the Session card's shade. The sidebar card is narrower than the two-column threshold anyway. So the layout is chosen by the host (`data-host="shade"`), not by width alone, and `CycleArcOpen` stays the one component both hosts mount ([F01]).
 
@@ -43,7 +43,7 @@ A spike (`tugdeck/src/spikes/spike-cycle-arc-room.tsx`, Cycle Arc Room) drew the
 
 **[B06] Until the user moves it, the panel is as wide as its contents, up to 45% of the width.** That is the spike's default, which the user approved. A fraction stored by a drag replaces it.
 
-**[B07] The verbs stay at the panel's foot, on the last step's line** ([F06]). With few steps the panel is no taller than the steps. With many, its links stay at the top and its verbs at the bottom.
+**[B07] The verbs stand in a row under both columns**, the opening's whole width, with the next step (Stop, Resume, Start) at the leading edge and the other verbs at the trailing edge, as in one column. This reverses [F06]'s placement at the panel's foot: the user, after seeing it shipped, asked for the row beneath the two columns.
 
 ---
 
