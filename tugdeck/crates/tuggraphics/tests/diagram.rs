@@ -1020,6 +1020,113 @@ fn a_state_transition_is_placed_by_where_its_two_ends_stand() {
 }
 
 #[test]
+fn a_vertical_states_figure_keeps_every_placement_rule_turned_a_quarter() {
+    use tuggraphics::draw::ColourRole;
+    let source = states(
+        ABCS,
+        r#"[{"from": "a", "to": "b", "label": "next"}, {"from": "c", "to": "a", "tone": "good", "label": "again"}, {"from": "a", "to": "s", "tone": "bad", "label": "fails"}, {"from": "s", "to": "a", "tone": "caution", "label": "retries"}, {"from": "s", "to": "b", "tone": "outside", "label": "skips"}]"#,
+    )
+    .replace(r#""title": "t","#, r#""title": "t", "orient": "vertical","#);
+    assert_eq!(warnings(&source), Vec::new());
+    let laid = laid_source(&source);
+    assert_eq!(laid.crossings, 0);
+    // The main line runs down the page on one middle; the side state
+    // stands to the right of its state.
+    let mut boxes = flow_boxes(&laid);
+    boxes.sort_by(|p, q| (p.0, p.1).partial_cmp(&(q.0, q.1)).unwrap());
+    let mut line: Vec<_> = boxes[..3].to_vec();
+    line.sort_by(|p, q| p.1.total_cmp(&q.1));
+    let (a, b, c, s) = (line[0], line[1], line[2], boxes[3]);
+    let mid = |r: (f64, f64, f64, f64)| (r.0 + r.2) / 2.0;
+    assert!((mid(a) - mid(b)).abs() <= 1.0 && (mid(b) - mid(c)).abs() <= 1.0, "{line:?}");
+    assert!(a.3 < b.1 && b.3 < c.1, "{line:?} runs down");
+    assert!(s.0 > a.2 && s.1 < a.3 && s.3 > a.1, "{s:?} stands right of {a:?}");
+    let one = |role| {
+        let paths = edge_paths(&laid, role);
+        assert_eq!(paths.len(), 1, "{role:?}: {paths:?}");
+        paths[0]
+    };
+    // Back to the first state: down the left, in a lane of its own.
+    let over = one(ColourRole::Good);
+    assert!(over.0 < a.0 && over.0 < c.0, "{over:?} runs left of the line");
+    assert!(over.1 > a.1 && over.3 < c.3, "{over:?} from {c:?} to {a:?}");
+    // To the side state and back: two straight arrows across the gap.
+    let out = one(ColourRole::Bad);
+    let back_up = one(ColourRole::Caution);
+    for h in [out, back_up] {
+        assert_eq!(h.1, h.3, "{h:?} is straight");
+        assert!(h.0 >= a.2 && h.2 <= s.0, "{h:?} between {a:?} and {s:?}");
+    }
+    assert_ne!(out.1, back_up.1);
+    // From the side state to another: out of its lower end, down beside
+    // the line, and into the target's right edge.
+    let back = one(ColourRole::Outside);
+    assert!(back.1 >= s.3 && back.2 > s.0 && back.2 < s.2, "{back:?} leaves {s:?}");
+    assert!(back.0 > b.2 && back.0 <= b.2 + 11.0, "{back:?} into {b:?}");
+    assert!(back.3 > b.1 && back.3 < b.3, "{back:?} into {b:?}");
+}
+
+/// A states figure of `count` states in a row, each named `name` and a
+/// number, with `orient` pinned when it is given.
+fn a_row_of_states(count: usize, name: &str, orient: Option<&str>) -> String {
+    let main: Vec<String> = (0..count)
+        .map(|i| format!(r#"{{"id": "m{i}", "name": "{name} {i}"}}"#))
+        .collect();
+    let steps: Vec<String> = (1..count)
+        .map(|i| format!(r#"{{"from": "m{}", "to": "m{i}"}}"#, i - 1))
+        .collect();
+    let source = states(&format!("[{}]", main.join(", ")), &format!("[{}]", steps.join(", ")));
+    match orient {
+        Some(o) => source.replace(r#""title": "t","#, &format!(r#""title": "t", "orient": "{o}","#)),
+        None => source,
+    }
+}
+
+/// Whether a states figure with no side states runs down the page: every
+/// state stands on one middle, one above another.
+fn runs_down(laid: &diagram::Laid) -> bool {
+    let boxes = flow_boxes(laid);
+    let mid = |r: &(f64, f64, f64, f64)| (r.0 + r.2) / 2.0;
+    boxes.windows(2).all(|p| (mid(&p[0]) - mid(&p[1])).abs() <= 1.0)
+}
+
+#[test]
+fn a_states_figure_with_no_orient_runs_across_when_it_fits_and_down_when_it_does_not() {
+    // Narrow: across the page, as every figure that fits has always been.
+    let narrow = a_row_of_states(4, "S", None);
+    let laid = laid_source(&narrow);
+    assert!(!runs_down(&laid), "a narrow figure turned down the page");
+    assert!(laid.program.frame.0 <= diagram::MAX_W);
+    assert_eq!(warnings(&narrow), Vec::new());
+    // Wide: across the page it would pass the width cap, so it runs down,
+    // and neither the width it set aside nor the across budget is warned.
+    let wide = a_row_of_states(7, "a state with a long name", None);
+    let laid = laid_source(&wide);
+    assert!(runs_down(&laid), "a wide figure stayed across the page");
+    assert!(laid.program.frame.0 <= diagram::MAX_W, "{}", laid.program.frame.0);
+    assert_eq!(warnings(&wide), Vec::new());
+    // Down the page the line holds nine; a tenth is warned of.
+    let w = warnings(&a_row_of_states(10, "a state with a long name", None));
+    has(&w, "/states", "10 states on the main line; it reads well with at most 9");
+}
+
+#[test]
+fn a_pinned_orient_is_never_overruled() {
+    // Pinned across, a wide figure stays across and is warned of as wide
+    // and as over the line's budget across the page.
+    let wide = a_row_of_states(7, "a state with a long name", Some("horizontal"));
+    let laid = laid_source(&wide);
+    assert!(!runs_down(&laid));
+    let w = warnings(&wide);
+    has(&w, "", "px wide, past the 1040 px");
+    has(&w, "/states", "7 states on the main line; it reads well with at most 6");
+    // Pinned down, a narrow figure runs down all the same.
+    let narrow = a_row_of_states(4, "S", Some("vertical"));
+    assert!(runs_down(&laid_source(&narrow)));
+    assert_eq!(warnings(&narrow), Vec::new());
+}
+
+#[test]
 fn a_short_state_many_transitions_reach_keeps_their_ends_apart() {
     use tuggraphics::draw::ColourRole;
     // Three lanes over the top all end on A, whose name is one letter.
@@ -1044,6 +1151,81 @@ fn a_short_state_many_transitions_reach_keeps_their_ends_apart() {
             "ends crowd one another: {ends:?}"
         );
     }
+}
+
+#[test]
+fn a_short_state_down_the_page_grows_taller_to_keep_its_ends_apart() {
+    use tuggraphics::draw::ColourRole;
+    // Three lanes down the left all end on A, whose name is one letter, so
+    // its left edge has to hold three ends a port's step apart.
+    let source = states(
+        r#"[{"id": "a", "name": "A"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C"}, {"id": "d", "name": "D"}]"#,
+        r#"[{"from": "b", "to": "a", "tone": "caution"}, {"from": "c", "to": "a", "tone": "good"}, {"from": "d", "to": "a", "tone": "bad"}]"#,
+    )
+    .replace(r#""title": "t","#, r#""title": "t", "orient": "vertical","#);
+    let laid = laid_source(&source);
+    let mut boxes = flow_boxes(&laid);
+    boxes.sort_by(|p, q| p.1.total_cmp(&q.1));
+    let (a, b) = (boxes[0], boxes[1]);
+    assert!(a.3 - a.1 > b.3 - b.1, "{a:?} is no taller than {b:?}");
+    // Each lane runs up into A, so its end is its topmost point.
+    let mut ends: Vec<f64> = [ColourRole::Caution, ColourRole::Good, ColourRole::Bad]
+        .into_iter()
+        .map(|role| {
+            let paths = edge_paths(&laid, role);
+            assert_eq!(paths.len(), 1, "{role:?}: {paths:?}");
+            assert!(paths[0].0 < a.0, "{:?} runs left of {a:?}", paths[0]);
+            paths[0].1
+        })
+        .collect();
+    ends.sort_by(f64::total_cmp);
+    for pair in ends.windows(2) {
+        assert!(
+            pair[1] - pair[0] >= 20.0,
+            "ends crowd one another: {ends:?}"
+        );
+    }
+    for e in &ends {
+        assert!(*e > a.1 && *e < a.3, "{e} is off {a:?}'s left edge");
+    }
+}
+
+/// The way a states spec pins its main line, as parsed.
+fn orient_of(source: &str) -> Option<tuggraphics::diagram::spec::Orient> {
+    match diagram::validate(source).unwrap().form {
+        tuggraphics::diagram::spec::Form::States(s) => s.orient,
+        other => panic!("not a states figure: {other:?}"),
+    }
+}
+
+#[test]
+fn a_states_figure_may_pin_its_orient_and_a_wrong_one_is_left_out() {
+    use tuggraphics::diagram::spec::Orient;
+    let with = |orient: &str| {
+        format!(
+            r#"{{"tugdiagram": 1, "form": "states", "title": "t", "orient": {orient}, "states": [{{"id": "a", "name": "A"}}, {{"id": "b", "name": "B"}}], "transitions": [{{"from": "a", "to": "b"}}]}}"#
+        )
+    };
+    let plain = states(r#"[{"id": "a", "name": "A"}]"#, "[]");
+    assert_eq!(orient_of(&plain), None);
+    assert_eq!(orient_of(&with(r#""horizontal""#)), Some(Orient::Horizontal));
+    assert_eq!(orient_of(&with(r#""vertical""#)), Some(Orient::Vertical));
+    assert_eq!(warnings(&with(r#""vertical""#)), Vec::new());
+    for wrong in [r#""sideways""#, "true", r#""Vertical""#] {
+        let source = with(wrong);
+        assert_eq!(orient_of(&source), None, "{wrong}");
+        has(
+            &warnings(&source),
+            "/orient",
+            "orient is one of horizontal, vertical, so it is left out",
+        );
+    }
+    // Every other form leaves it unread, as any field it does not have.
+    let w = warnings(&flow(r#"[[{"id": "a", "name": "A"}]]"#, "[]").replace(
+        r#""title": "t","#,
+        r#""title": "t", "orient": "vertical","#,
+    ));
+    has(&w, "/orient", "unknown field \"orient\" is ignored");
 }
 
 #[test]

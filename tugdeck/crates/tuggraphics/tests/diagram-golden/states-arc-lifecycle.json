@@ -1,0 +1,68 @@
+{
+  "tugdiagram": 1,
+  "form": "states",
+  "title": "Every arc runs sketch to join; a planned one is devised and reviewed first",
+  "orient": "vertical",
+  "start": "sketch",
+  "states": [
+    {
+      "id": "sketch",
+      "name": "sketch",
+      "sub": "the conversation's shape",
+      "key": 1,
+      "what": "The conversation's converged shape, kept as versions under one id.",
+      "where": "tugrust/crates/tugarc-core/src/sketch.rs"
+    },
+    {
+      "id": "brief",
+      "name": "brief",
+      "sub": "an entry on a cycle",
+      "key": 2,
+      "what": "Findings and decisions on the skeleton, recorded as an entry on the cycle.",
+      "where": "tugplug/skills/brief/SKILL.md"
+    },
+    { "id": "devise", "name": "devise", "sub": "writes the plan" },
+    {
+      "id": "review",
+      "name": "review",
+      "sub": "reads the plan cold",
+      "key": 3,
+      "what": "A fresh session reads the plan cold and stamps it.",
+      "where": "tugplug/skills/arc-review/SKILL.md"
+    },
+    {
+      "id": "implement",
+      "name": "implement",
+      "sub": "one step a turn",
+      "key": 4,
+      "what": "Walks one step a turn on the arc's worktree, committing a round per step.",
+      "where": "tugplug/skills/arc-implement/SKILL.md"
+    },
+    {
+      "id": "audit",
+      "name": "audit",
+      "sub": "reads the diff cold",
+      "key": 5,
+      "what": "Reads the whole diff cold, marks audited, and writes the join message.",
+      "where": "tugplug/skills/arc-audit/SKILL.md"
+    },
+    { "id": "joined", "name": "joined", "tone": "good", "end": true },
+    { "id": "waiting", "name": "waiting", "sub": "on another entry", "tone": "caution", "under": "brief" },
+    { "id": "stopped", "name": "stopped", "sub": "one reason, resumable", "tone": "caution", "under": "review" },
+    { "id": "discarded", "name": "discarded", "tone": "bad", "under": "implement", "end": true }
+  ],
+  "transitions": [
+    { "from": "sketch", "to": "brief" },
+    { "from": "brief", "to": "devise", "label": "/arc, planned" },
+    { "from": "devise", "to": "review" },
+    { "from": "review", "to": "implement", "label": "stamp" },
+    { "from": "implement", "to": "audit" },
+    { "from": "audit", "to": "joined", "label": "join", "tone": "good" },
+    { "from": "brief", "to": "implement", "label": "/arc with a task list" },
+    { "from": "brief", "to": "waiting", "label": "waits on an entry", "dashed": true },
+    { "from": "waiting", "to": "brief", "label": "that entry joins" },
+    { "from": "review", "to": "stopped", "label": "stops", "dashed": true },
+    { "from": "stopped", "to": "review", "label": "resume" },
+    { "from": "implement", "to": "discarded", "label": "discard", "tone": "bad", "dashed": true }
+  ]
+}
