@@ -255,7 +255,7 @@ describe.skipIf(!SHOULD_RUN)("AT0513: one pill height, on every surface", () => 
         // The resume's reveal raises the restore gate after engine ready, and
         // the gate takes the keyboard: the shell line typed under it beeped.
         await restoreSettled(app, "A");
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${ARC_NAME}`, 0);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${ARC_NAME}`);
 
         // ── 1. The Arcs card's block ───────────────────────────────────────
         await app.dispatchControlAction("toggle-arcs");

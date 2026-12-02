@@ -458,7 +458,7 @@ describe.skipIf(!SHOULD_RUN)("AT0484: the Z2 ARC instrument", () => {
         await holdStill("Stopped");
 
         // ── An arc with only a brief says the PHASE, not the git stage ────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${BRIEF_ARC}`, 1);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${BRIEF_ARC}`);
         await awaitReading(app, "Briefed");
         await holdStill("Briefed");
 
@@ -466,13 +466,13 @@ describe.skipIf(!SHOULD_RUN)("AT0484: the Z2 ARC instrument", () => {
         // The word is the last resort: a direct arc that wrote a task list
         // has a fraction to show, so only an arc with nothing to count — this
         // one, freshly created — ever reaches it.
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${LISTLESS_ARC}`, 2);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${LISTLESS_ARC}`);
         await awaitReading(app, "Cut");
         await holdStill("Cut");
         note("at0484 z2 at the listless reading", (await app.screenshot()).path);
 
         // ── Unbinding returns the reading to None and moves nothing ──────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`, 3);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(VALUE)}) === null &&
              (document.querySelector(${JSON.stringify(NONE)})?.textContent ?? "").trim() === "None"`,

@@ -393,6 +393,11 @@ function OneLineRow({
         ? { "data-cards-row-id": rowId, "data-cards-row-group": group }
         : {})}
       {...(subrow ? { "data-cards-subrow-card-id": identity.cardId } : {})}
+      // A pane row and a subrow both front their card on the click, so the
+      // press claims nothing: the click is the one focus change, and a
+      // bullseyed card is left by that click's raise or cut rather than by a
+      // settle the press started. The close box takes activation back.
+      data-no-activate=""
       leading={
         showClose ? (
           <TugIconButton
@@ -403,6 +408,7 @@ function OneLineRow({
             title={closeLabel}
             focusGroup={ROW_ACTION_FOCUS_GROUP}
             focusOrder={0}
+            data-activate=""
             onClick={(e) => {
               // Closing is not a row activation — stop it reaching the cell.
               e?.stopPropagation();
@@ -540,6 +546,11 @@ const GroupHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
       data-testid="cards-header"
       {...spaceRowAttrs(row.spaceId, here)}
       state={here ? undefined : "dimmed"}
+      // In another workspace the click goes there, so the press claims
+      // nothing and the click's cut is the one focus change, as on that
+      // workspace's own header. In the workspace on screen the click goes
+      // nowhere, and the press activates this card as it always has.
+      {...(here ? {} : { "data-no-activate": "" })}
       // The header IS the group's drag handle: a press arms the carry of the
       // whole run, and travel past the threshold engages it.
       onPointerDown={(e) => ctx.onGroupPointerDown(row.spaceId, row.group, e)}
@@ -557,19 +568,23 @@ const GroupHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
         if (row.spaceId !== ACTIVITY_SCOPE) ctx.onActivateSpace(row.spaceId);
       }}
       trailing={
-        <BlockFoldCue
-          className="cards-header-fold"
-          collapsed={row.collapsed}
-          onToggle={() => ctx.onToggleGroup(row.spaceId, row.group)}
-          collapsedLabel="Expand"
-          expandedLabel="Collapse"
-          ariaLabelExpand={`Expand ${title}`}
-          ariaLabelCollapse={`Collapse ${title}`}
-          size="2xs"
-          subtype="icon"
-          focusGroup={ROW_ACTION_FOCUS_GROUP}
-          focusOrder={0}
-        />
+        // The cue takes activation back, so a press on it activates this card
+        // as it always has, in a parked workspace's group as in this one.
+        <span className="cards-header-fold-scope" data-activate="">
+          <BlockFoldCue
+            className="cards-header-fold"
+            collapsed={row.collapsed}
+            onToggle={() => ctx.onToggleGroup(row.spaceId, row.group)}
+            collapsedLabel="Expand"
+            expandedLabel="Collapse"
+            ariaLabelExpand={`Expand ${title}`}
+            ariaLabelCollapse={`Collapse ${title}`}
+            size="2xs"
+            subtype="icon"
+            focusGroup={ROW_ACTION_FOCUS_GROUP}
+            focusOrder={0}
+          />
+        </span>
       }
     >
       <span className="cards-header-line">

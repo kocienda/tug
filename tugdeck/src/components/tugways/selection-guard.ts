@@ -40,6 +40,7 @@
 
 import { getCardDeck } from "../../lib/deck-store-registry";
 import { isDevEnv } from "../../lib/dev-env";
+import { suppressesActivation } from "../../lib/activation-policy";
 import type { DomSelectionSnapshot } from "../../layout-tree";
 
 // ---------------------------------------------------------------------------
@@ -1038,7 +1039,7 @@ class SelectionGuard {
     // e.g. close buttons, where clicking a background card's chrome must
     // not dim the frontmost card's selection.
     const targetEl = target instanceof Element ? target : (target as Node).parentElement;
-    if (targetEl?.closest("[data-no-activate]")) return;
+    if (suppressesActivation(targetEl ?? null)) return;
 
     // ---- Tracking loop ----
     //

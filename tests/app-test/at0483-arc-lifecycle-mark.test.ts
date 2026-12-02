@@ -311,7 +311,7 @@ describe.skipIf(!SHOULD_RUN)("AT0483: the compact arc register", () => {
         note("at0483 masthead at the stopped reading", (await app.screenshot()).path);
 
         // ── Unbind takes both marks away ──────────────────────────────────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`, 1);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`);
         // Two pages, waited on one after the other: the masthead's mark in
         // the shell, then the Cards row's in the standing Workspaces card.
         await app.body("A").waitForCondition<boolean>(

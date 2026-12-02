@@ -59,6 +59,7 @@ import type { CodeSessionSnapshot } from "../lib/code-session-store";
 import { deriveRestoreGateHold } from "../lib/session-card-restore-gate";
 import { readPageContent } from "../lib/rail-fit";
 import { bodyVisibilityStore } from "../lib/body-visibility-store";
+import { suppressesActivation } from "../lib/activation-policy";
 
 /** What the publisher reads, each answered fresh on every call. */
 export interface BodyPublisherSources {
@@ -362,6 +363,10 @@ export function installBodyPublisher(
   // does not take the keyboard or move the deck's first responder.
   const onPointerDown = (event: PointerEvent): void => {
     if (event.metaKey || event.button !== 0) return;
+    // A press the page marks as claiming nothing — a Workspaces row whose
+    // click fronts another card — leaves activation to its click, the same
+    // policy the shell's press reads (`lib/activation-policy.ts`).
+    if (suppressesActivation(event.target instanceof Element ? event.target : null)) return;
     publisher.pointerDown(event.target instanceof Element && event.target.closest(CHROME_PRESS_SURFACES) !== null);
   };
 

@@ -44,6 +44,7 @@ import type { CardDeck } from "@/card-deck";
 import { DRAG_MOVE_THRESHOLD_PX } from "@/lib/press-travel";
 
 import { CANVAS_BACKGROUND_ATTRIBUTE } from "@/lib/pane-frame-selectors";
+import { suppressesActivation } from "@/lib/activation-policy";
 import { page } from "@/bus/page";
 
 /**
@@ -383,7 +384,7 @@ function classify(
   } else if (event.metaKey) {
     // Mac convention: interact with a background window without raising it.
     reasons.push("meta");
-  } else if (startEl !== null && startEl.closest("[data-no-activate]") !== null) {
+  } else if (suppressesActivation(startEl)) {
     reasons.push("no-activate");
   } else if (
     startEl !== null &&
@@ -493,7 +494,7 @@ function classify(
     root.contains(startEl) &&
     startEl.closest("[data-pane-id]") !== null &&
     !event.metaKey &&
-    startEl.closest("[data-no-activate]") === null
+    !suppressesActivation(startEl)
   ) {
     if (activation === "deferred") {
       // Nothing placed to protect, and preventing the default would stop the

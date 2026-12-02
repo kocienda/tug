@@ -195,7 +195,7 @@ describe.skipIf(!SHOULD_RUN)("AT0423: the atom's arc mark", () => {
         expect(bare.citation.length).toBeGreaterThan(0);
 
         // ── Bind, for real ────────────────────────────────────────────────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${ARC_NAME}`, 0);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${ARC_NAME}`);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector('[data-slot="session-masthead"] [data-slot="session-identity-arc"]') !== null`,
           { timeoutMs: 15000 },
@@ -342,7 +342,7 @@ describe.skipIf(!SHOULD_RUN)("AT0423: the atom's arc mark", () => {
         );
 
         // ── Unbind, for real ──────────────────────────────────────────────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`, 1);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector('[data-slot="session-masthead"] [data-slot="session-identity-arc"]') === null`,
           { timeoutMs: 15000 },

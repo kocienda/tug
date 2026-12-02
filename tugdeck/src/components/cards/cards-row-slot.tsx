@@ -100,7 +100,10 @@ export function CardsRowSlot({ cardId }: { cardId: string }): React.ReactElement
 
   if (place === undefined || !place.places) return null;
   return (
-    <span className="cards-row-slot" data-testid="cards-row-slot">
+    // The row around the picker claims nothing on its press (its click fronts
+    // a card); the picker's own press activates the Workspaces card, as it
+    // always has, so its menu opens in the card that holds it.
+    <span className="cards-row-slot" data-testid="cards-row-slot" data-activate="">
       <CardSlotBadge cardId={cardId} facts={place.facts} onAssign={assign} />
     </span>
   );

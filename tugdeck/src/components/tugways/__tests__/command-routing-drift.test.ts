@@ -17,7 +17,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   COMMANDS,
@@ -815,12 +815,30 @@ describe("every registry-routed command has a body to run", () => {
   //
   // Derived from the source rather than a fixture, for the same reason
   // SWIFT_WIRES is: a remembered list is one nobody updates.
-  const dispatchSource = readFileSync(
-    join(import.meta.dir, "../../../action-dispatch.ts"),
-    "utf8",
-  );
+  const dispatchPath = join(import.meta.dir, "../../../action-dispatch.ts");
+  const dispatchSource = readFileSync(dispatchPath, "utf8");
 
   const registered = new Set<string>();
+  // A wire registered under a named constant (`registerAction(SEED_COMMAND_IN_CARD, …)`)
+  // is read from the module that exports it: the import line names the module,
+  // and the module's `export const NAME = "wire"` names the wire. A constant
+  // the scan cannot follow is collected rather than skipped, so a shape this
+  // reader does not know fails below instead of reading as a missing handler.
+  const unresolved: string[] = [];
+  for (const match of dispatchSource.matchAll(/registerAction\(\s*([A-Z][A-Z0-9_]*)\s*,/g)) {
+    const name = match[1]!;
+    const from = new RegExp(`import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*"([^"]+)"`).exec(
+      dispatchSource,
+    )?.[1];
+    const wire =
+      from === undefined || !from.startsWith(".")
+        ? undefined
+        : new RegExp(`export const ${name}\\s*=\\s*"([^"]+)"`).exec(
+            readFileSync(join(dirname(dispatchPath), `${from}.ts`), "utf8"),
+          )?.[1];
+    if (wire === undefined) unresolved.push(name);
+    else registered.add(wire);
+  }
   for (const match of dispatchSource.matchAll(
     /registerAction\(\s*(?:"([^"]+)"|TUG_ACTIONS\.([A-Z_]+))/g,
   )) {
@@ -835,6 +853,10 @@ describe("every registry-routed command has a body to run", () => {
     // A regex that stopped matching would otherwise turn this whole suite
     // green by finding nothing to contradict.
     expect(registered.size).toBeGreaterThan(20);
+  });
+
+  test("every constant a registration is keyed by resolves to its wire", () => {
+    expect(unresolved).toEqual([]);
   });
 
   for (const entry of COMMANDS.filter((c) => c.routing === "registry")) {

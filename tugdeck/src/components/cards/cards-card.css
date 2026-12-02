@@ -401,6 +401,12 @@ body {
   color: var(--tug7-element-global-text-normal-subtle-rest);
 }
 
+/* The group header's cue sits in a scope that marks it for activation and
+   draws nothing: the cue lays out as the trailing slot's own child. */
+.cards-header-fold-scope {
+  display: contents;
+}
+
 /* What the fold is hiding — ink ONLY while the group is collapsed, where it is
    the sole report of what is in there. Open, the rows themselves are the
    answer and a tally is just noise.

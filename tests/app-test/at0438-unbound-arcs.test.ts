@@ -324,7 +324,7 @@ describe.skipIf(!SHOULD_RUN)("AT0438: the always-on Arcs card", () => {
         note("at0438 arcs card, bound register", (await app.screenshot()).path);
 
         // ── Unbind: the worker's atom leaves the eyebrow ──────────────────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`, 1);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`);
         await kindBody(app, "dashes").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(WORKER)}) === null`,
           { timeoutMs: 30000 },

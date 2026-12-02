@@ -1223,11 +1223,16 @@ export function rmScratchSession(dir: string): void {
  * modal stands in it — as it would a user's. A press made in that span
  * reaches no card, so the command is typed into nothing and the wait below
  * times out on a row that was never asked for.
+ *
+ * The row it waits for is the newest one mounted, and it is told from the
+ * rows before it by a mark laid on every row already mounted when the
+ * command is typed. It never counts rows: the transcript mounts only the
+ * rows in view, so once the rows outgrow the view the oldest unmounts and a
+ * count of what is mounted stops being a count of what was run.
  */
 export async function shellAndSettle(
   app: App,
   command: string,
-  expectedIndex = 0,
   cardId = "A",
 ): Promise<void> {
   const prompt = `[data-card-id="${cardId}"] [data-slot="tug-text-editor"] .cm-content`;
@@ -1239,6 +1244,9 @@ export async function shellAndSettle(
     `document.documentElement.getAttribute("data-overlay-claim-state") !== "all"`,
     { timeoutMs: 15_000 },
   );
+  await page.evalJS<null>(
+    `(document.querySelectorAll(${JSON.stringify(rows)}).forEach(function (r) { r.setAttribute("data-at-shell-before", ""); }), null)`,
+  );
   await page.nativeClickAtElement(prompt);
   await app.nativeType(`/shell ${command}`);
   await new Promise((r) => setTimeout(r, 150));
@@ -1246,8 +1254,9 @@ export async function shellAndSettle(
   await page.waitForCondition<boolean>(
     `(function(){
        var rows = document.querySelectorAll(${JSON.stringify(rows)});
-       if (rows.length !== ${expectedIndex + 1}) return false;
-       var foot = rows[${expectedIndex}].querySelector('[data-slot="session-z1b-end-state"]');
+       var last = rows[rows.length - 1];
+       if (last === undefined || last.hasAttribute("data-at-shell-before")) return false;
+       var foot = last.querySelector('[data-slot="session-z1b-end-state"]');
        return foot !== null && foot.textContent.indexOf("exit") !== -1;
      })()`,
     { timeoutMs: 30_000 },
