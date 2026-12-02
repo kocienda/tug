@@ -613,7 +613,7 @@ describe("disposing the connection releases its Worker", () => {
 });
 
 describe("the engine in the Worker decides what Escape pops", () => {
-  test("Escape a hop after Enter cancels the send it queued rather than interrupting the turn", async () => {
+  test("Escape a hop after Enter withdraws the send it queued rather than interrupting the turn", async () => {
     const page = await workerPage();
     const store = await openStore(page, { sessionMode: "new" });
     store.send("first", []);
@@ -631,18 +631,43 @@ describe("the engine in the Worker decides what Escape pops", () => {
     }
     expect(store.getSnapshot().phase).toBe("streaming");
 
-    // Enter queues behind the running turn, and Escape follows before the
-    // mirror has heard the queue: the page still reads it empty.
+    const codeInputs = (): Record<string, unknown>[] =>
+      fake!.received
+        .filter((m): m is Uint8Array => typeof m !== "string")
+        .map((m) => decodeFrame(m.slice().buffer))
+        .filter((f) => f.feedId === FeedId.CODE_INPUT)
+        .map((f) => JSON.parse(new TextDecoder().decode(f.payload)) as Record<string, unknown>);
+
+    // Enter sends the message to claude at once, where it waits behind the
+    // running turn, and Escape follows before the mirror has heard the
+    // queue: the page still reads it empty.
     store.send("second", []);
     expect(store.getSnapshot().queuedSends).toHaveLength(0);
     store.popInteractive();
     await store.whenSettled();
 
+    // The engine popped the waiting message, not the turn: it asks claude for
+    // the message back and leaves the turn running.
+    const waiting = store.getSnapshot();
+    expect(waiting.queuedSends).toHaveLength(1);
+    expect(waiting.queuedSends[0]!.withdrawing).toBe(true);
+    expect(waiting.phase).toBe("streaming");
+    expect(waiting.interruptInFlight).toBe(false);
+    const submissionId = waiting.queuedSends[0]!.turnKey;
+    await until(
+      () => codeInputs().some((m) => m.type === "cancel_async_message" && m.submission_id === submissionId),
+      "the withdrawal",
+    );
+    expect(codeInputs().some((m) => m.type === "interrupt")).toBe(false);
+
+    // Claude answers that it had not taken the message in: the row leaves
+    // and its words are offered back.
+    await page.wire({ type: "command_lifecycle", submissionId, state: "cancelled", ipc_version: 2 });
     const snap = store.getSnapshot();
     expect(snap.queuedSends).toHaveLength(0);
     expect(snap.pendingDraftRestore?.text).toBe("second");
     expect(snap.phase).toBe("streaming");
-    expect(snap.interruptInFlight).toBe(false);
+    store.dispose();
   });
 });
 
