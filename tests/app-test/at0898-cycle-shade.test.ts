@@ -62,6 +62,7 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
  * @covers tugdeck/src/lib/cycle-store.ts
+ * @covers tugdeck/src/lib/lazy/load-tuggraphics.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -471,7 +472,12 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(picked.title).toBe("Third brief");
         expect(picked.mapHeight, "the map keeps its size").toBe(rest.mapHeight);
         // The wire into the chosen tile, from arc 1, is lit in the text's own
-        // ink, and its arrowhead stops clear of the chosen ring.
+        // ink, and its arrowhead stops clear of the chosen ring. The diagram
+        // pen draws the wires once the lazy engine has loaded.
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(`${MAP} .tug-cycle-map-wire[data-to="3"] .tug-cycle-map-wire-head`)}) !== null`,
+          { timeoutMs: 10_000 },
+        );
         const wire = await app.body("A").evalJS<{ hot: boolean; stroke: string; ink: string; left: number; tip: number }>(
           `(() => {
              const three = document.querySelector(${JSON.stringify(tile(3))});
@@ -483,7 +489,8 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                // The text's own ink, as the running tile 1 wears it; tile 3 waits, in the muted ink.
                ink: getComputedStyle(document.querySelector(${JSON.stringify(tile(1))})).color,
                left: Number.parseFloat(three.style.left),
-               tip: Number(head.split(" ")[1]),
+               // The pen's head path opens at its tip: "M<x> <y> L…".
+               tip: Number(head.slice(1).split(" ")[0]),
              };
            })()`,
         );

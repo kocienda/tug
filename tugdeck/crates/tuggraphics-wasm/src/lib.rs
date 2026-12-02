@@ -13,6 +13,9 @@
 //!   | { status: "invalid", errors: { path, message }[] }
 //! validate(source, layers) → { status: "valid" } | { status: "invalid", errors: { path, message }[] }
 //! find_text(source, layers) → string
+//! map_wires(source)
+//!   → { status: "done", wires: { line, head, width, dash: number[], origin: [cx, cy, r] }[] }
+//!   | { status: "invalid", errors: { path, message }[] }
 //! ```
 //!
 //! The work lives in plain functions returning [`serde::Serialize`] values,
@@ -117,6 +120,13 @@ pub fn validate(source: &str, layers: &str) -> Result<JsValue, JsValue> {
 #[wasm_bindgen]
 pub fn find_text(source: &str, layers: &str) -> String {
     find_text_of(source, layers)
+}
+
+/// The cycle map's routed wires, drawn by the diagram pen's connector:
+/// each wire's line and head as SVG path data, its width and its dash.
+#[wasm_bindgen]
+pub fn map_wires(source: &str) -> Result<JsValue, JsValue> {
+    to_js(&tuggraphics::map_wires(source))
 }
 
 #[cfg(test)]

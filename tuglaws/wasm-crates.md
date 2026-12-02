@@ -24,8 +24,8 @@ All WASM crates live as members of a virtual Cargo workspace at `tugdeck/crates/
 | `tugmark` | `pulldown-cmark` (pinned `=0.12.2`) | the block walk, block hashes, per-block HTML — a plain `rlib`, not a WASM crate | — the shared core: `tugmark-wasm` wraps it for the page, tugcast links it natively with its `native` feature |
 | `tugmark-wasm` | `tugmark` | `lex_blocks`, `lex_block_hashes`, `parse_to_html`, `parse_blocks_to_html` | No — Session card boot dependency |
 | `tugdiff-wasm` | `imara-diff` | `parse_unified_diff`, `two_text_diff` | Yes — first `DiffBlock` mount |
-| `tuggraphics` | — | the layer 0 drawing language (`parse_program`, `render_svg`), the measurement contract (`Measure`, `FixedMetrics`, `MeasureTable`, `fit_text`) and the layer 1 chart compiler (`validate`, `compile_with`, `compile_round`, `find_text`) — a plain `rlib`, not a WASM crate | — the shared core: `tuggraphics-wasm` wraps it for the page, and tugcast and tugtool link it natively |
-| `tuggraphics-wasm` | `tuggraphics` | `render_program`, `validate`, `compile_round`, `find_text` | Yes — first chart |
+| `tuggraphics` | — | the layer 0 drawing language (`parse_program`, `render_svg`), the measurement contract (`Measure`, `FixedMetrics`, `MeasureTable`, `fit_text`), the layer 1 chart compiler (`validate`, `compile_with`, `compile_round`, `find_text`) and the cycle map's wires drawn by the diagram pen (`map_wires`) — a plain `rlib`, not a WASM crate | — the shared core: `tuggraphics-wasm` wraps it for the page, and tugcast and tugtool link it natively |
+| `tuggraphics-wasm` | `tuggraphics` | `render_program`, `validate`, `compile_round`, `find_text`, `map_wires` | Yes — first chart, or the first cycle map's wires |
 
 ```
 tugdeck/crates/

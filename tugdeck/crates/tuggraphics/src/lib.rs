@@ -23,6 +23,7 @@ pub use chart::{
     compile_round, compile_with, find_text, validate, ChartError, CompileOpts, Compiled, Layers,
     Round,
 };
+pub use diagram::wires::{map_wires, WirePath, Wires};
 pub use draw::{
     parse_program, render_program, render_svg, DrawError, Palette, Program, RenderOpts,
 };

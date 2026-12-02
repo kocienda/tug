@@ -6,8 +6,10 @@
  * sketches, state, sentence and, while it runs, its arc's track model, and
  * each sketch's letter and want; the map
  * lays them out with `layoutCycleMap`, sizes them with `cycleMapGeometry`,
- * and draws. It reads no store and derives no state. A wire is met when the
- * tile it leaves has joined.
+ * and draws. It derives no state, and the one store it reads is the lazy
+ * graphics engine, whose diagram pen draws the wires: until the engine has
+ * loaded the map draws its marks alone. A wire is met when the tile it
+ * leaves has joined, and one still waited on is dashed.
  *
  * A host may ask for more, and a map asked for none of it draws as it always
  * has:
@@ -48,8 +50,10 @@
  * reading order from the seat's order, and Enter or Space presses it. With
  * no seat the marks are plain native buttons, as before.
  *
- * Laws: [L06] hover lights wires by writing `data-hot` on the DOM, never
- *       through React state, and a wire into a block is lit by any of its
+ * Laws: [L02] the engine's arrival reaches the map through the gesture
+ *       scope's `useSyncExternalStore`; [L06] hover lights wires by writing
+ *       `data-hot` on the DOM, never through React state, and a wire into
+ *       a block is lit by any of its
  *       tiles; state, size, selection, hue and dot are `data-*` the CSS
  *       paints; [L19] component authoring guide; [L20] composes
  *       `TugTooltip` and `TugArcTrack`, sets the track's knobs, and owns
@@ -65,6 +69,8 @@ import "./cycle-map.css";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Play, X } from "lucide-react";
 
+import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { getTuggraphicsSync, loadTuggraphics } from "@/lib/lazy/load-tuggraphics";
 import { cn } from "@/lib/utils";
 
 import {
@@ -72,6 +78,7 @@ import {
   cycleMapFollows,
   cycleMapGeometry,
   cycleMapRows,
+  drawCycleMapWires,
   entryKey,
   layoutCycleMap,
   sealCycleMap,
@@ -210,6 +217,25 @@ function MapStop({ id, group, order }: { id: string; group: string; order: numbe
   return null;
 }
 
+/**
+ * The engine's store for `useSyncExternalStore`: its snapshot is the loaded
+ * engine or null, and a subscriber is told once, when a load it started
+ * settles. A failed load tells nobody, so the map stays without wires.
+ */
+function subscribeEngine(notify: () => void): () => void {
+  if (getTuggraphicsSync() !== null) return () => {};
+  let live = true;
+  loadTuggraphics().then(
+    () => {
+      if (live) notify();
+    },
+    () => {},
+  );
+  return () => {
+    live = false;
+  };
+}
+
 /** A hue the stylesheet has a series tone for, or undefined. */
 function seriesOf(hue: number | undefined): number | undefined {
   return hue !== undefined && Number.isInteger(hue) && hue >= 1 && hue <= 8 ? hue : undefined;
@@ -249,12 +275,13 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
       sketches.map((s) => s.letter),
       follows,
       cols,
+      size,
     ).map((row) => ({
       tiles: row.sources,
       sketches: row.sketches.map((letter) => byLetter.get(letter)!),
       carried: new Set(row.carried),
     }));
-  }, [tiles, sketches, follows, cols]);
+  }, [tiles, sketches, follows, cols, size]);
 
   // The bar along a tile's foot: each want the entry came from, once. It is
   // read off the whole cycle's record of the entry, since a row drops the
@@ -383,13 +410,34 @@ function CycleMapPlane({
       follows,
     );
     return {
-      layout: layoutCycleMap(sealed.entries, cols === null ? undefined : { cols }),
+      layout: layoutCycleMap(sealed.entries, cols === null ? { size } : { cols, size }),
       letters: sealed.letters,
     };
-  }, [tiles, sketches, follows, cols]);
+  }, [tiles, sketches, follows, cols, size]);
   const geometry = useMemo(() => cycleMapGeometry(layout, size), [layout, size]);
   const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
   const byLetter = useMemo(() => new Map(sketches.map((s) => [s.letter, s])), [sketches]);
+  // A wire is met when every entry it leaves has joined.
+  const met = useMemo(
+    () => geometry.strokes.map((s) => s.fromAll.every((n) => byN.get(n)?.state === "joined")),
+    [geometry, byN],
+  );
+  // The diagram pen draws the wires, once the lazy engine has loaded; until
+  // then the plane draws its marks alone. A wire still waited on is dashed:
+  // not a met one, a sketch's, or a link, which its CSS dots.
+  const engine = useSyncExternalStore(subscribeEngine, getTuggraphicsSync);
+  const drawn = useMemo(
+    () =>
+      engine === null
+        ? null
+        : drawCycleMapWires(
+            (source) => engine.map_wires(source),
+            geometry.strokes,
+            geometry.strokes.map((s, i) => !met[i] && s.from >= 0 && s.to >= 0),
+            size,
+          ),
+    [engine, geometry, met, size],
+  );
 
   return (
     <div
@@ -407,20 +455,31 @@ function CycleMapPlane({
         />
       ))}
       <svg className="tug-cycle-map-wires" width={geometry.width} height={geometry.height} aria-hidden>
-        {geometry.strokes.map((stroke) => (
-          <g
-            key={`${stroke.from}-${stroke.to}`}
-            className="tug-cycle-map-wire"
-            data-to={stroke.toAll.join(" ")}
-            data-sketch={stroke.from < 0 || undefined}
-            data-lineage={stroke.to < 0 || undefined}
-            data-met={stroke.fromAll.every((n) => byN.get(n)?.state === "joined") || undefined}
-            data-hue={stroke.from < 0 ? seriesOf(byLetter.get(letters.get(stroke.from)!)?.hue) : undefined}
-          >
-            <path className="tug-cycle-map-wire-line" d={stroke.path} />
-            <path className="tug-cycle-map-wire-head" d={stroke.head} />
-          </g>
-        ))}
+        {geometry.strokes.map((stroke, i) => {
+          const wire = drawn?.[i];
+          if (wire === undefined || wire === null) return null;
+          const [cx, cy, r] = wire.origin;
+          return (
+            <g
+              key={`${stroke.from}-${stroke.to}`}
+              className="tug-cycle-map-wire"
+              data-to={stroke.toAll.join(" ")}
+              data-sketch={stroke.from < 0 || undefined}
+              data-lineage={stroke.to < 0 || undefined}
+              data-met={met[i] || undefined}
+              data-hue={stroke.from < 0 ? seriesOf(byLetter.get(letters.get(stroke.from)!)?.hue) : undefined}
+            >
+              <circle className="tug-cycle-map-wire-origin" cx={cx} cy={cy} r={r} />
+              <path
+                className="tug-cycle-map-wire-line"
+                d={wire.line}
+                strokeWidth={wire.width}
+                strokeDasharray={wire.dash.length > 0 ? wire.dash.join(" ") : undefined}
+              />
+              <path className="tug-cycle-map-wire-head" d={wire.head} />
+            </g>
+          );
+        })}
       </svg>
       {geometry.boxes.map((box) => {
         const place = { left: box.left, top: box.top, width: box.width, height: box.height };

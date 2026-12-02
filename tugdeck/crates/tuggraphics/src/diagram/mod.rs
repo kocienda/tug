@@ -30,6 +30,7 @@ pub mod spec;
 mod stack;
 mod states;
 mod tree;
+pub mod wires;
 mod wrap;
 
 use serde_json::{Map, Value};

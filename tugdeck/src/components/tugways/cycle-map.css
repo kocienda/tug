@@ -58,7 +58,7 @@
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] tile (border-color)                       |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | .tug-cycle-map-seal (border)                                    |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background)         |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire-line (stroke), -wire-head (fill)            |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill)            |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-met] (stroke, fill)                    |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill)                 |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill)                    |
@@ -67,7 +67,7 @@
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .tug-cycle-map-seal[data-hue] (border), .tug-cycle-map-tile-wants > span (background) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire-line (stroke), -wire-head (fill), on the shade's ground |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), on the shade's ground |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
@@ -171,48 +171,43 @@
 
 /* ---- Wires -------------------------------------------------------------- */
 
-/* A wire still waited on: dashed and quiet. */
+/* A wire still waited on: in the wires' muted ink, dashed by the pen. The
+   pen gives each wire its width and dash as attributes; a rule here that
+   set either would override them. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .tug-cycle-map-wire-line {
   fill: none;
   stroke: var(--tugx-block-text-color-muted);
-  stroke-width: var(--tugx-cycle-map-wire-width, 1.5);
-  stroke-dasharray: 4 4;
-  opacity: 0.7;
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire-head {
+.tug-cycle-map-wire-head,
+.tug-cycle-map-wire-origin {
   fill: var(--tugx-block-text-color-muted);
-  opacity: 0.7;
 }
 
 /* A wire out of an entry that has joined: solid, in the success tone. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .tug-cycle-map-wire[data-met] > .tug-cycle-map-wire-line {
   stroke: var(--tug7-element-tone-border-normal-success-rest);
-  stroke-dasharray: none;
-  opacity: 1;
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-met] > .tug-cycle-map-wire-head {
+.tug-cycle-map-wire[data-met] > .tug-cycle-map-wire-head,
+.tug-cycle-map-wire[data-met] > .tug-cycle-map-wire-origin {
   fill: var(--tug7-element-tone-border-normal-success-rest);
-  opacity: 1;
 }
 
 /* A wire from a sketch to an entry it heads: solid, in the sketch's tone. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-line {
   stroke: var(--tug7-element-tone-border-normal-data-rest);
-  stroke-dasharray: none;
-  opacity: 1;
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-head {
+.tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-head,
+.tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-origin {
   fill: var(--tug7-element-tone-border-normal-data-rest);
-  opacity: 1;
 }
 
 /* The wires out of a seal that wears its want's colour carry it. */
@@ -222,7 +217,8 @@
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-sketch][data-hue] > .tug-cycle-map-wire-head {
+.tug-cycle-map-wire[data-sketch][data-hue] > .tug-cycle-map-wire-head,
+.tug-cycle-map-wire[data-sketch][data-hue] > .tug-cycle-map-wire-origin {
   fill: var(--tugx-cycle-map-hue);
 }
 
@@ -239,13 +235,12 @@
 .tug-cycle-map-wire[data-hot] > .tug-cycle-map-wire-line {
   stroke: var(--tugx-block-text-color);
   stroke-width: var(--tugx-cycle-map-wire-hot-width, 2);
-  opacity: 1;
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-hot] > .tug-cycle-map-wire-head {
+.tug-cycle-map-wire[data-hot] > .tug-cycle-map-wire-head,
+.tug-cycle-map-wire[data-hot] > .tug-cycle-map-wire-origin {
   fill: var(--tugx-block-text-color);
-  opacity: 1;
 }
 
 /* Shift-presses have singled some assets out: the rest of the map draws

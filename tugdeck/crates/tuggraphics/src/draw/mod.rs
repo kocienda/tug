@@ -16,6 +16,7 @@ use serde::Serialize;
 
 pub use crate::measure::TypeRole;
 pub use parse::{parse_program, parse_value};
+pub(crate) use svg::path_d;
 pub use svg::{render_svg, Palette, RenderOpts};
 
 /// At most this many ops in a program.

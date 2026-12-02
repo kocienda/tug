@@ -42,6 +42,7 @@
  * @covers tugdeck/src/components/tugways/cycle-waits.tsx
  * @covers tugdeck/src/components/tugways/cycle-waits.css
  * @covers tugdeck/src/components/tugways/cycle-waits-runs.ts
+ * @covers tugdeck/src/lib/lazy/load-tuggraphics.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -224,7 +225,8 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
         await app.dispatchControlAction("toggle-arc-shade");
         await shade.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(`${SHADE_MAP} .tug-cycle-map-tile`)}).length === ${COUNT}
-             && document.querySelector(${JSON.stringify(`${SHADE_MAP} [data-slot="cycle-map-block"]`)}) !== null`,
+             && document.querySelector(${JSON.stringify(`${SHADE_MAP} [data-slot="cycle-map-block"]`)}) !== null
+             && document.querySelector(${JSON.stringify(`${SHADE_MAP} .tug-cycle-map-wire`)}) !== null`,
           { timeoutMs: 10000 },
         );
         const map = await shade.evalJS<{
