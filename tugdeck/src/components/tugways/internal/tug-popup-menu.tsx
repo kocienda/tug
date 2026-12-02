@@ -128,6 +128,13 @@ export interface TugPopupMenuItem {
    * the command registry, not here. Omit for items with no shortcut.
    */
   shortcut?: string;
+  /**
+   * Why a disabled item is unavailable ("Not on a shared sidebar"), drawn
+   * after the label in the trailing slot while `disabled` is true. A disabled
+   * row takes no pointer, so a tooltip could never say it; the reason is
+   * text on the row. Ignored on an enabled item.
+   */
+  hint?: string;
 }
 
 /** A visual separator line between menu sections. */
@@ -570,6 +577,9 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
             <span className="tug-menu-item-shortcut" aria-hidden="true">
               {item.shortcut}
             </span>
+          )}
+          {item.disabled === true && item.hint !== undefined && (
+            <span className="tug-menu-item-hint">{item.hint}</span>
           )}
         </DropdownMenuPrimitive.Item>
       );

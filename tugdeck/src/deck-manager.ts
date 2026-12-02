@@ -119,7 +119,7 @@ import {
 } from "./deck-store-selectors";
 import { resolveCloseSuccessor } from "./lib/close-successor";
 import { FocusTrail, type FocusTrailDirection } from "./lib/focus-trail";
-import { fitHeights, railNaturalOf } from "./lib/rail-fit";
+import { fitHeights, fitOneMemberShares, railNaturalOf } from "./lib/rail-fit";
 import { sidebarWidthStore } from "./lib/sidebar-width-store";
 import {
   clampRailWidth,
@@ -3777,6 +3777,37 @@ export class DeckManager implements IDeckManagerStore {
       if (Object.keys(shares).length === 0) continue;
       this.setRailShares(side, shares);
     }
+  }
+
+  /**
+   * *Resize to Fit* for one rail card: stand the card of `cardId` at the
+   * height its content asks for, read from the DOM at this moment, and leave
+   * every other member where it stood — the cards below absorb the
+   * difference, and none of them is refit (`fitOneMemberShares`). The answer
+   * goes in through `setRailShares`, the path a sash's release takes, so the
+   * division is the hand's from then on, any standing ask on the rail is
+   * dropped, and nothing re-runs it — {@link resizeSidebarsToFit}'s rule.
+   *
+   * Nothing happens for a card on no shared rail of two or more, which is
+   * where {@link railRoomOf} answers `null`, nor for a card whose content
+   * cannot be read.
+   */
+  fitRailMember(cardId: string): void {
+    if (this.railRoomOf(cardId) === null) return;
+    const run = this.getRailRunHeight();
+    if (run === null) return;
+    const state = this.deckState;
+    const componentId = state.cards.find((card) => card.id === cardId)?.componentId;
+    if (componentId === undefined) return;
+    const side = sidebarSide(state.imposition, componentId);
+    const componentIds = railMembersOf(state, side).map((member) => member.componentId);
+    const index = componentIds.indexOf(componentId);
+    const natural = railNaturalOf(componentId, run);
+    if (index < 0 || natural === null) return;
+    const members = placeMembers(state, "rail", componentIds, state.imposition.rails?.[side]?.shares);
+    const shares = fitOneMemberShares(members, index, natural, run, RAIL_SEAM_PX);
+    if (Object.keys(shares).length === 0) return;
+    this.setRailShares(side, shares);
   }
 
   /**

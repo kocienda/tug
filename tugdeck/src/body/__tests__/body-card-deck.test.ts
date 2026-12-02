@@ -20,7 +20,7 @@
  */
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { installJsdom } from "../../__tests__/jsdom-deck";
-import { cardActivate, cardAddSibling, cardClose } from "../../bus/declarations/verbs";
+import { cardActivate, cardAddSibling, cardClose, cardFitRail } from "../../bus/declarations/verbs";
 import { cardRailAsk, cardRailRoom, type CardContextValue, type CardReservationsValue } from "../../bus/declarations/card";
 import {
   deckActivateCard,
@@ -100,6 +100,7 @@ async function bodyPage(componentId = "session"): Promise<Probe> {
   const hear = (name: string) => (payload: unknown) => shellHeard.push([name, payload]);
   cardActivate.on(shell.bus).handle(hear("card.activate"));
   cardClose.on(shell.bus).handle(hear("card.close"));
+  cardFitRail.on(shell.bus).handle(hear("card.fitRail"));
   cardAddSibling.on(shell.bus).handle(hear("card.addSibling"));
   deckAddCard.on(shell.bus).handle(hear("deck.addCard"));
   deckShowSingletonCard.on(shell.bus).handle(hear("deck.showSingletonCard"));
@@ -280,6 +281,12 @@ const CARD_DECK_EVIDENCE: { [K in keyof CardDeck]-?: Evidence<CardDeck> } = {
     cardRailRoom.on(shell.bus).setFor(CARD, room);
     await flush();
     expect(d.railRoomOf(CARD)).toEqual(room);
+  },
+  // The fit reads and writes the shell's rail: the body names its card.
+  fitRailMember: async (d, { shellHeard, flush }) => {
+    d.fitRailMember(CARD);
+    await flush();
+    expect(shellHeard).toEqual([["card.fitRail", {}]]);
   },
   handlePaneClosed: async (d, { shellHeard, flush }) => {
     d.handlePaneClosed(bodyPaneId(CARD));

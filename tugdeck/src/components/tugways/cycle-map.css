@@ -128,6 +128,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-map-row-gap, var(--tug-space-xs));
+  /* A wrapped map fits its columns to its width, so it never scrolls
+     sideways. Its columns follow the width a frame late (the observer), and
+     in that frame a horizontal scrollbar would add its height to the map,
+     which a host measuring its content then (click, then adjust) would keep
+     as blank room under the cycle. */
+  overflow-x: hidden;
 }
 
 /* A want's colour, by its series number, on whatever wears it. */

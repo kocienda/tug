@@ -124,6 +124,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -182,6 +183,14 @@ import {
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleRail } from "@/components/tugways/cycle-surface/cycle-rail";
+import {
+  CYCLE_LOOKS_REST,
+  cycleLookOf,
+  withCycleLook,
+  withEveryCycleLook,
+  type CycleLook,
+  type CycleLooks,
+} from "@/components/tugways/cycle-surface/cycle-look";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
@@ -196,6 +205,9 @@ import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
 import { seedCommandInCard } from "@/components/tugways/seed-command-in-card";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
+import { paneTitleBarItemsStore } from "@/lib/pane-title-bar-items-store";
+import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
+import { useResponder } from "@/components/tugways/use-responder";
 import { layoutPxOf } from "@/lib/page-zoom-store";
 import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
 import {
@@ -662,6 +674,153 @@ function useHeldChoice<T>(
   return [picked, drawn, pick] as const;
 }
 
+/** Every cycle's fold and map on the card, and the two ways to change them. */
+interface CardCycleLooks {
+  picked: CycleLooks;
+  drawn: CycleLooks;
+  /** Change one cycle's look: its name line's press, its `…` menu's map item. */
+  pickOne(id: string, change: (look: CycleLook) => CycleLook, subject: HTMLElement | null): void;
+  /**
+   * Change every cycle in `ids` in one hold, so the card moves once for the
+   * whole press rather than once per cycle.
+   */
+  pickEvery(ids: readonly string[], change: (look: CycleLook) => CycleLook, subject: HTMLElement | null): void;
+}
+
+/**
+ * Whether each cycle is folded and its map put away, held by the card and
+ * keyed by cycle id, so a command for the whole card reaches every cycle.
+ * One held choice for all of them: a press on any cycle is drawn at the
+ * beat's end with whatever else was picked by then, and the card moves once.
+ * A cycle with no entry stands at rest, which is how one arriving later shows.
+ */
+function useCycleLooks(adjust: CycleAdjustPort): CardCycleLooks {
+  const [picked, drawn, pick] = useHeldChoice<CycleLooks>(CYCLE_LOOKS_REST, adjust);
+  return useMemo(
+    () => ({
+      picked,
+      drawn,
+      pickOne: (id, change, subject) => pick((prev) => withCycleLook(prev, id, change), subject),
+      pickEvery: (ids, change, subject) => pick((prev) => withEveryCycleLook(prev, ids, change), subject),
+    }),
+    [picked, drawn, pick],
+  );
+}
+
+/** A fold the card holds for a section: picked, drawn, and the press. */
+type HeldFold = readonly [picked: boolean, open: boolean, pick: (next: (prev: boolean) => boolean, subject: HTMLElement | null) => void];
+
+/** What the card's menu reads and changes: its cycles' looks and its foot sections' folds. */
+interface ArcsMenu {
+  cycleIds: readonly string[];
+  looks: CardCycleLooks;
+  /** The Shelved section's fold, or `null` while nothing is shelved and the section is not drawn. */
+  shelved: HeldFold | null;
+  /** The Completed section's fold, or `null` while no cycle has completed. */
+  completed: HeldFold | null;
+}
+
+/** The element a press from the menu names as its beat's subject. */
+function menuSubject(slot: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+}
+
+/**
+ * The card's own commands: a card-content responder in the card's page, and
+ * the rows its title bar's `⋯` menu shows ([L25] — the chrome draws them; this
+ * card only says they belong there).
+ *
+ * Resize to Fit stands the card at its content's height on its rail, once, by
+ * the deck's `fitRailMember`, which drops any standing ask. It answers false
+ * while the card is loose or alone on its rail (`railRoomOf` is `null`), where
+ * there is no division to write, and the row says why.
+ *
+ * Fold All and Hide All Maps set every cycle on the card at the press, in one
+ * hold, and are not modes: a cycle that arrives later stands at rest. Show
+ * Shelved and Show Completed change the same open state the sections' heads
+ * change, and each is listed only while its section is drawn. Every row's
+ * title names its next press, from the state this responder answers; the rows
+ * are published again whenever that answer moves, so the title bar redraws.
+ */
+function useArcsCommands(cardId: string, menu: ArcsMenu): ReturnType<typeof useResponder> {
+  const { cycleIds, looks, shelved, completed } = menu;
+  const hasCycles = cycleIds.length > 0;
+  const allFolded = hasCycles && cycleIds.every((id) => cycleLookOf(looks.picked, id).folded);
+  const allHidden = hasCycles && cycleIds.every((id) => cycleLookOf(looks.picked, id).mapHidden);
+  const hasShelved = shelved !== null;
+  const shelvedOpen = shelved?.[0] ?? false;
+  const hasCompleted = completed !== null;
+  const completedOpen = completed?.[0] ?? false;
+  useLayoutEffect(() => {
+    paneTitleBarItemsStore.set(cardId, [
+      {
+        commandId: TUG_ACTIONS.RESIZE_TO_FIT,
+        placement: "menu",
+        unavailableHint: "Not on a shared sidebar",
+      },
+      { commandId: TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED, placement: "menu", separatorBefore: true },
+      { commandId: TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS, placement: "menu" },
+      ...(hasShelved ? [{ commandId: TUG_ACTIONS.TOGGLE_SHELVED, placement: "menu" as const, separatorBefore: true }] : []),
+      ...(hasCompleted
+        ? [{ commandId: TUG_ACTIONS.TOGGLE_COMPLETED, placement: "menu" as const, separatorBefore: !hasShelved }]
+        : []),
+    ]);
+  }, [cardId, hasCycles, allFolded, allHidden, hasShelved, shelvedOpen, hasCompleted, completedOpen]);
+  useLayoutEffect(() => () => paneTitleBarItemsStore.set(cardId, null), [cardId]);
+  return useResponder({
+    id: `${cardId}-card-content`,
+    kind: "card-content",
+    actions: {
+      [TUG_ACTIONS.RESIZE_TO_FIT]: () => {
+        getCardDeck()?.fitRailMember(cardId);
+      },
+      [TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED]: () => {
+        if (!hasCycles) return;
+        looks.pickEvery(cycleIds, (look) => ({ ...look, folded: !allFolded }), menuSubject("cycle-surface"));
+      },
+      [TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS]: () => {
+        if (!hasCycles) return;
+        looks.pickEvery(cycleIds, (look) => ({ ...look, mapHidden: !allHidden }), menuSubject("cycle-surface"));
+      },
+      [TUG_ACTIONS.TOGGLE_SHELVED]: () => {
+        shelved?.[2]((open) => !open, menuSubject("arcs-shelved"));
+      },
+      [TUG_ACTIONS.TOGGLE_COMPLETED]: () => {
+        completed?.[2]((open) => !open, menuSubject("arcs-completed"));
+      },
+    },
+    validateAction: (action) => {
+      switch (action) {
+        case TUG_ACTIONS.RESIZE_TO_FIT:
+          return (getCardDeck()?.railRoomOf(cardId) ?? null) !== null;
+        case TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED:
+        case TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS:
+          return hasCycles;
+        case TUG_ACTIONS.TOGGLE_SHELVED:
+          return hasShelved;
+        case TUG_ACTIONS.TOGGLE_COMPLETED:
+          return hasCompleted;
+        default:
+          return true;
+      }
+    },
+    queryActionState: (action) => {
+      switch (action) {
+        case TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED:
+          return allFolded;
+        case TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS:
+          return allHidden;
+        case TUG_ACTIONS.TOGGLE_SHELVED:
+          return shelvedOpen;
+        case TUG_ACTIONS.TOGGLE_COMPLETED:
+          return completedOpen;
+        default:
+          return undefined;
+      }
+    },
+  });
+}
+
 /**
  * The card's cycles: one `CycleSurface` each, above the loose arcs. Mounted
  * only while there is a cycle.
@@ -671,11 +830,13 @@ function ArcsCycles({
   dirs,
   rows,
   adjust,
+  looks,
 }: {
   cycles: readonly CycleRead[];
   dirs: ReadonlyMap<string, string>;
   rows: CycleEntryRows;
   adjust: CycleAdjustPort;
+  looks: CardCycleLooks;
 }): React.ReactElement {
   const cyclesRef = useRef<HTMLDivElement | null>(null);
 
@@ -717,6 +878,11 @@ function ArcsCycles({
           key={read.id}
           read={read}
           adjust={adjust}
+          look={{
+            picked: cycleLookOf(looks.picked, read.id),
+            drawn: cycleLookOf(looks.drawn, read.id),
+            pick: (change, subject) => looks.pickOne(read.id, change, subject),
+          }}
           verbs={verbsOf}
           onOpenSession={openCitedSession}
           onProposal={(letter, answer) => {
@@ -788,13 +954,14 @@ function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement 
  */
 function ArcsShelved({
   shelved,
-  adjust,
+  fold,
 }: {
   shelved: readonly ShelvedCycle[];
-  adjust: CycleAdjustPort;
+  fold: HeldFold;
 }): React.ReactElement {
-  // The head shows the press at once; the rows follow at the beat's end.
-  const [picked, open, pick] = useHeldChoice(false, adjust);
+  // The head shows the press at once; the rows follow at the beat's end. The
+  // card holds the fold, so its menu's Show Shelved changes this same state.
+  const [picked, open, pick] = fold;
   const rootRef = useRef<HTMLDivElement | null>(null);
   return (
     <div className="arcs-shelved" data-slot="arcs-shelved" data-open={open || undefined} ref={rootRef}>
@@ -914,16 +1081,19 @@ function ArcsClosed({
   cycles,
   more,
   adjust,
+  fold,
 }: {
   slot: "completed" | "dropped";
   title: string;
   cycles: readonly ClosedCycle[];
   more: readonly ClosedMore[];
   adjust: CycleAdjustPort;
+  /** The section's own fold, held by the card so its menu can reach it. */
+  fold: HeldFold;
 }): React.ReactElement {
   // The fold and each closed cycle's row show the press at once; what they
   // open follows at the beat's end.
-  const [picked, open, pick] = useHeldChoice(false, adjust);
+  const [picked, open, pick] = fold;
   const [pickedRows, opened, pickRow] = useHeldChoice<ReadonlySet<string>>(new Set(), adjust);
   const [, shown, pickShown] = useHeldChoice(CLOSED_PAGE_SIZE, adjust);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -1032,6 +1202,19 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   // then fits the card: the cue shows the press at once, and the steps are
   // drawn at the beat's end.
   const adjust = useArcsAdjust(cardId);
+  const looks = useCycleLooks(adjust);
+  // The foot sections' folds, held here so the card's menu changes the same
+  // state their heads do. Closing the card forgets them, as it does every fold.
+  const shelvedFold = useHeldChoice(false, adjust);
+  const completedFold = useHeldChoice(false, adjust);
+  const droppedFold = useHeldChoice(false, adjust);
+  const cycleIds = useMemo(() => projection.cycles.map((read) => read.id), [projection.cycles]);
+  const { ResponderScope, responderRef } = useArcsCommands(cardId, {
+    cycleIds,
+    looks,
+    shelved: projection.shelved.length > 0 ? shelvedFold : null,
+    completed: projection.completed.length > 0 ? completedFold : null,
+  });
   const [picked, expanded, pickExpanded] = useHeldChoice<ReadonlySet<string>>(new Set(), adjust);
   const toggle = useCallback(
     (ownerId: string) => {
@@ -1084,22 +1267,33 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   // way in to name — the card is a fixed address to glance at, not a door.
   if (projection.empty) {
     return (
-      <div className={`${RAIL_CARD_CLASS} arcs-section`} data-slot="arcs-section">
+      <ResponderScope>
         <div
-          className={`${RAIL_CARD_CONTENT_CLASS} arcs-card-content`}
-          data-testid="arcs-card-content"
-          data-card-content=""
+          className={`${RAIL_CARD_CLASS} arcs-section`}
+          data-slot="arcs-section"
+          ref={responderRef as (el: HTMLDivElement | null) => void}
         >
-          <TugEmptyLine className="arcs-empty" data-slot="arcs-empty">
-            None
-          </TugEmptyLine>
+          <div
+            className={`${RAIL_CARD_CONTENT_CLASS} arcs-card-content`}
+            data-testid="arcs-card-content"
+            data-card-content=""
+          >
+            <TugEmptyLine className="arcs-empty" data-slot="arcs-empty">
+              None
+            </TugEmptyLine>
+          </div>
         </div>
-      </div>
+      </ResponderScope>
     );
   }
 
   return (
-    <div className={`${RAIL_CARD_CLASS} arcs-section`} data-slot="arcs-section">
+    <ResponderScope>
+    <div
+      className={`${RAIL_CARD_CLASS} arcs-section`}
+      data-slot="arcs-section"
+      ref={responderRef as (el: HTMLDivElement | null) => void}
+    >
       {/* The host of every verb on the card: one armed confirm, anchored to
           whichever row armed it, for the cycles' entries and the loose rows
           alike. */}
@@ -1117,6 +1311,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               dirs={projection.dirs}
               rows={projection.rows}
               adjust={adjust}
+              looks={looks}
             />
           ) : null}
           {listed ? (
@@ -1132,7 +1327,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               className="arcs-list"
             />
           ) : null}
-          {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} adjust={adjust} /> : null}
+          {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} fold={shelvedFold} /> : null}
           {projection.completed.length > 0 ? (
             <ArcsClosed
               slot="completed"
@@ -1140,6 +1335,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               cycles={projection.completed}
               more={projection.closedMore}
               adjust={adjust}
+              fold={completedFold}
             />
           ) : null}
           {projection.dropped.length > 0 ? (
@@ -1149,10 +1345,12 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
               cycles={projection.dropped}
               more={projection.closedMore}
               adjust={adjust}
+              fold={droppedFold}
             />
           ) : null}
         </div>
       </ArcVerbsHost>
     </div>
+    </ResponderScope>
   );
 }

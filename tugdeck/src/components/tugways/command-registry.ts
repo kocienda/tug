@@ -1627,6 +1627,53 @@ export const COMMANDS: readonly CommandEntry[] = [
     routing: "key-card",
     paneChrome: true,
   },
+  // The first row in the Cycles & Arcs card's `⋯` menu, with no chord yet.
+  // KEY-CARD routed as Clear is: the card's own card-content responder runs it
+  // in the card's page, and answers its enablement from the card's rail room.
+  {
+    id: TUG_ACTIONS.RESIZE_TO_FIT,
+    title: "Resize to Fit",
+    routing: "key-card",
+    paneChrome: true,
+  },
+  // The card-wide rows of the same menu, none with a chord yet. Each is
+  // titled for what its next press does, read from the card's own answer to
+  // its state query: true while every cycle is folded, every map put away, or
+  // the section open.
+  {
+    id: TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED,
+    title: "Fold All Cycles",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED) === true
+        ? "Unfold All Cycles"
+        : "Fold All Cycles",
+  },
+  {
+    id: TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS,
+    title: "Hide All Maps",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS) === true ? "Show All Maps" : "Hide All Maps",
+  },
+  {
+    id: TUG_ACTIONS.TOGGLE_SHELVED,
+    title: "Show Shelved",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_SHELVED) === true ? "Hide Shelved" : "Show Shelved",
+  },
+  {
+    id: TUG_ACTIONS.TOGGLE_COMPLETED,
+    title: "Show Completed",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_COMPLETED) === true ? "Hide Completed" : "Show Completed",
+  },
 
   // ---- Edit ----
   //

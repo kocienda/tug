@@ -159,6 +159,7 @@ import {
   cardActivate,
   cardAddSibling,
   cardClose,
+  cardFitRail,
   cardFlash,
   cardRefuseHold,
   commandForCard,
@@ -1555,6 +1556,10 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
       if (cardId === null) return;
       const paneId = paneOf(deck.getSnapshot(), cardId);
       if (paneId !== null) deck.removeCard(paneId, cardId);
+    }),
+    cardFitRail.handle((_payload, from) => {
+      const cardId = fromBody(from);
+      if (cardId !== null) deck.fitRailMember(cardId);
     }),
     cardAddSibling.handle(({ componentId }, from) => {
       const cardId = fromBody(from);

@@ -64,7 +64,12 @@ import {
   TugSlotBadge,
   slotBadgeCharacter,
 } from "@/components/tugways/tug-slot-badge";
-import { paneTitleBarItemsStore, type PaneTitleBarItem } from "@/lib/pane-title-bar-items-store";
+import {
+  paneTitleBarItemsStore,
+  titleBarItemLabel,
+  titleBarMenuEntries,
+  type PaneTitleBarItem,
+} from "@/lib/pane-title-bar-items-store";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import {
   refuseCardModalHold,
@@ -115,7 +120,7 @@ function TitleBarItemButton({
   );
   useSyncExternalStore(subscribe, getSnapshot);
   const entry = commandEntry(item.commandId);
-  const label = entry?.title ?? item.commandId;
+  const label = titleBarItemLabel(item, entry, commandValidationSource());
   const enabled =
     item.enabled ?? (entry !== undefined && validateCommand(entry, commandValidationSource()));
   const ItemIcon = iconNamed(item.icon);
@@ -179,14 +184,12 @@ function CardVerbMenu({
   useSyncExternalStore(subscribe, getSnapshot);
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [armed, setArmed] = useState<PaneTitleBarItem | null>(null);
-  const rows = items.map((item) => {
+  const rows = titleBarMenuEntries(items, (item) => {
     const entry = commandEntry(item.commandId);
+    const source = commandValidationSource();
     return {
-      id: item.commandId,
-      label: entry?.title ?? item.commandId,
-      disabled: !(
-        item.enabled ?? (entry !== undefined && validateCommand(entry, commandValidationSource()))
-      ),
+      label: titleBarItemLabel(item, entry, source),
+      disabled: !(item.enabled ?? (entry !== undefined && validateCommand(entry, source))),
     };
   });
   const onSelect = (id: string): void => {

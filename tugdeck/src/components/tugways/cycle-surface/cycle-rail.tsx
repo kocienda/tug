@@ -57,6 +57,7 @@ import { MoreHorizontal } from "lucide-react";
 
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CycleArcLine } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import type { CycleLook, CycleLookHold } from "@/components/tugways/cycle-surface/cycle-look";
 import {
   cycleCardKeeps,
   cycleCardLines,
@@ -117,6 +118,13 @@ export interface CycleRailProps {
    * sentence stands under the map when no line does.
    */
   closed?: boolean;
+  /**
+   * Whether the cycle is folded and its map put away, when the host holds
+   * them, so a command for the whole card can set every cycle at once. The
+   * name line's press and the `…` menu's map item change it through `pick`.
+   * Absent, the cycle holds its own.
+   */
+  look?: CycleLookHold;
 }
 
 /** The sketch being read, and the seal it was raised from. */
@@ -152,6 +160,7 @@ export function CycleRail({
   onOpenSession,
   adjust,
   closed = false,
+  look,
 }: CycleRailProps): React.ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const wellRef = useRef<HTMLDivElement | null>(null);
@@ -172,6 +181,17 @@ export function CycleRail({
     const draw = (): void => setDrawn(pickedRef.current);
     if (adjust === undefined) draw();
     else adjust.hold(rootRef.current, draw, slot);
+  };
+  // The fold and the map: the host's when it holds them, else this cycle's.
+  const pickedLook: CycleLook = look?.picked ?? picked;
+  const drawnLook: CycleLook = look?.drawn ?? drawn;
+  const changeLook = (change: (was: CycleLook) => CycleLook): void => {
+    if (look !== undefined) {
+      look.pick(change, rootRef.current);
+      return;
+    }
+    const now = pickedRef.current;
+    pick({ ...now, ...change(now) });
   };
 
   // The read moved under the open arcs: an arc that left the cycle is closed.
@@ -258,22 +278,20 @@ export function CycleRail({
     if (confirming) return;
     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     if (event.target instanceof Element && event.target.closest("button") !== null) return;
-    const now = pickedRef.current;
-    if (!now.folded) setReading(null);
-    pick({ ...now, folded: !now.folded });
+    if (!pickedLook.folded) setReading(null);
+    changeLook((was) => ({ ...was, folded: !was.folded }));
   };
-  const folded = drawn.folded;
+  const folded = drawnLook.folded;
   // The map's own control: it puts the map away and leaves the lines, so a
   // cycle can stand as its name line and its arcs in hand.
   const pressMap = (): void => {
-    const now = pickedRef.current;
-    if (!now.mapHidden) setReading(null);
-    pick({ ...now, mapHidden: !now.mapHidden });
+    if (!pickedLook.mapHidden) setReading(null);
+    changeLook((was) => ({ ...was, mapHidden: !was.mapHidden }));
   };
-  const mapHidden = drawn.mapHidden;
+  const mapHidden = drawnLook.mapHidden;
   // The cycle's options: the map, then what can be done to the cycle itself.
   const menuItems: TugPopupMenuEntry[] = [
-    { id: "map", label: picked.mapHidden ? "Show Map" : "Hide Map" },
+    { id: "map", label: pickedLook.mapHidden ? "Show Map" : "Hide Map" },
     ...(mayShelve || dropAll !== null ? [{ type: "separator" } as const] : []),
     ...(mayShelve ? [{ id: "shelve", label: "Shelve" }] : []),
     ...(dropAll !== null ? [{ id: "drop-all", label: "Drop All…" }] : []),
@@ -320,8 +338,8 @@ export function CycleRail({
           <div
             className="tug-cycle-rail-head"
             data-slot="cycle-surface-header"
-            data-folded={picked.folded || undefined}
-            title={picked.folded ? "Show the cycle" : "Fold the cycle to its name"}
+            data-folded={pickedLook.folded || undefined}
+            title={pickedLook.folded ? "Show the cycle" : "Fold the cycle to its name"}
             onClick={pressHead}
           >
             <span className="tug-cycle-rail-kind" data-slot="cycle-rail-kind" aria-hidden="true">

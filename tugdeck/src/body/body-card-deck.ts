@@ -35,7 +35,7 @@
  * @module body/body-card-deck
  */
 
-import { cardActivate, cardAddSibling, cardClose } from "../bus/declarations/verbs";
+import { cardActivate, cardAddSibling, cardClose, cardFitRail } from "../bus/declarations/verbs";
 import { NO_CARD_CONTEXT, cardRailRoom, type CardContextValue, type CardReservationsValue } from "../bus/declarations/card";
 import {
   deckActivateCard,
@@ -481,6 +481,9 @@ export class BodyCardDeck implements CardDeck {
     this.railAsk(height);
   };
   railRoomOf = (_cardId: string): RailRoom | null => cardRailRoom.getSnapshot();
+  // The fit reads the rail and writes its division, both the shell's: the
+  // body names its own card, and the shell fits it.
+  fitRailMember = (_cardId: string): void => cardFitRail.dispatch({});
   // An arrangement card raising another card — the Layout miniature's press,
   // a Cards row — names that card to the shell; activating this card itself
   // is the body's own `activate`.

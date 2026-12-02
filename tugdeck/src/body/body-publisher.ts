@@ -33,6 +33,7 @@ import {
   cardFacts,
   cardHolds,
   cardKbfPaint,
+  cardRailRoom,
   cardRestoreHold,
   type CardFactsValue,
   type RestoreHoldState,
@@ -206,12 +207,20 @@ export function readBodyCardFacts(cardId: string): CardFactsValue {
     // identity reads for the card answer from it.
     identity: ownLiveCardIdentity(cardId),
     // The pane's title-bar controls the card contributes, each with the
-    // registry's enablement asked of this page's chain, which holds the
-    // card's responders; the shell's title bar draws them from it.
+    // registry's enablement and dynamic title asked of this page's chain,
+    // which holds the card's responders; the shell's title bar draws them
+    // from it.
     titleBar:
       paneTitleBarItemsStore.get(cardId)?.map((item) => {
         const entry = commandEntry(item.commandId);
-        return { ...item, enabled: entry !== undefined && validateCommand(entry, commandValidationSource()) };
+        if (entry === undefined) return { ...item, enabled: false };
+        const source = commandValidationSource();
+        const title = entry.dynamicTitle?.(source);
+        return {
+          ...item,
+          enabled: validateCommand(entry, source),
+          ...(title !== undefined ? { title } : {}),
+        };
       }) ?? null,
   };
 }
@@ -386,6 +395,9 @@ export function installBodyPublisher(
     // crossing, where it held a resized body's page at its old height.
     followDormancy(publish),
     paneTitleBarItemsStore.subscribe(publish),
+    // The card's rail room answers a title-bar item's enablement (Resize to
+    // Fit), and it moves with the rail, not with this page's chain.
+    cardRailRoom.subscribe(publish),
     // A run's hold moves the fold guard as well as the hold itself.
     cardModalHoldStore.subscribe(publish),
     // A chord capture armed here parks the host's menu bar, which the shell pushes.

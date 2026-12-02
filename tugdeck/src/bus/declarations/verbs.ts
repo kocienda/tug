@@ -95,6 +95,13 @@ export const cardClose = defineAction({
   codec: empty,
 });
 
+/** Stand the sending body's card at its content's height on its rail (`CardDeck.fitRailMember`). */
+export const cardFitRail = defineAction({
+  id: "card.fitRail",
+  owner: "shell",
+  codec: empty,
+});
+
 /** Add a card of `componentId` to the sending body's pane. */
 export const cardAddSibling = defineAction({
   id: "card.addSibling",

@@ -418,6 +418,15 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // both here, and a test of "every menu item performs with a body first
     // responder" has nothing else to name.
     "tugapp/Sources/AppDelegate.swift": 21,
+
+    // The Cycles & Arcs card. Every surface it draws — its cycles, its loose
+    // rows, its Shelved, Completed and Dropped folds, and now its card-wide
+    // `⋯` menu — is rendered and wired here, so each test of one names it.
+    // The 21st is at0929, the one witness of the card's menu: the responder
+    // that answers its rows' enablement and titles, and the fold, map and
+    // section state the card holds so one press reaches every cycle, live in
+    // `useArcsCommands` and `ArcsBody` here and nowhere narrower.
+    "tugdeck/src/components/arcs/arcs-card.tsx": 21,
 };
 
 /**

@@ -199,6 +199,15 @@ export interface CardDeck {
    */
   railRoomOf: (cardId: string) => RailRoom | null;
 
+  /**
+   * Stand the card of `cardId` at its content's height on its rail, once, and
+   * store the division the way a sash's release does: the cards below absorb
+   * the difference, and a standing ask is dropped. Nothing happens when
+   * {@link railRoomOf} answers `null`. The deck is the shell's, so a body
+   * names its card to the shell and the shell fits it.
+   */
+  fitRailMember: (cardId: string) => void;
+
   /** Stable bound callback: close a pane (and all of its cards). */
   handlePaneClosed: (paneId: string) => void;
 

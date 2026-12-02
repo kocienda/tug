@@ -927,6 +927,28 @@ export const TUG_ACTIONS = {
   //                         relaunch stays cleared. Dispatched by the
   //                         Overview's `⋯` menu after its confirm popover;
   //                         handled by the Overview's card-content responder.
+  // RESIZE_TO_FIT:          payload — none. Stand the key card at its
+  //                         content's height on its rail, once, and store the
+  //                         division the way a sash's release does; the cards
+  //                         below absorb the difference. Dispatched by the
+  //                         Cycles & Arcs card's `⋯` menu; handled by that
+  //                         card's card-content responder, which validates it
+  //                         false when the card is on no shared rail.
+  // TOGGLE_ALL_CYCLES_FOLDED: payload — none. Fold every cycle on the
+  //                         Cycles & Arcs card to its name line, or unfold
+  //                         every one once all are folded: a one-time press,
+  //                         not a mode. Its state query answers true while
+  //                         every cycle is folded, which names the next press.
+  // TOGGLE_ALL_CYCLE_MAPS:  payload — none. Put away every cycle's map, or
+  //                         bring every one back once all are away; queried
+  //                         as the fold is.
+  // TOGGLE_SHELVED:         payload — none. Open or close the card's Shelved
+  //                         section, the same state its head changes; true
+  //                         while open. Listed only while a cycle is shelved.
+  // TOGGLE_COMPLETED:       payload — none. Open or close the card's Completed
+  //                         section, as Shelved. All four are dispatched by
+  //                         the card's `⋯` menu and handled by its
+  //                         card-content responder.
   // TOGGLE_RAIL:            payload — `value: "left" | "right"`. ⌃⌘← / ⌃⌘→.
   //                         Show/hide a whole SIDE of the deck, three-state:
   //                         hidden → show it and focus its frontmost member;
@@ -1191,6 +1213,11 @@ export const TUG_ACTIONS = {
   TOGGLE_LAYOUT:          "toggle-layout",
   TOGGLE_OVERVIEW:         "toggle-overview",
   CLEAR_OVERVIEW:         "clear-overview",
+  RESIZE_TO_FIT:          "resize-to-fit",
+  TOGGLE_ALL_CYCLES_FOLDED: "toggle-all-cycles-folded",
+  TOGGLE_ALL_CYCLE_MAPS:  "toggle-all-cycle-maps",
+  TOGGLE_SHELVED:         "toggle-shelved",
+  TOGGLE_COMPLETED:       "toggle-completed",
   TOGGLE_RAIL:            "toggle-rail",
   NEW_JOT:                "new-jot",
   EDIT_JOT:               "edit-jot",

@@ -33,6 +33,7 @@ import "./cycle-surface.css";
 import React from "react";
 
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
+import type { CycleLookHold } from "@/components/tugways/cycle-surface/cycle-look";
 import { CycleMapped } from "@/components/tugways/cycle-surface/cycle-mapped";
 import type { CycleProposalAnswer } from "@/components/tugways/cycle-surface/cycle-parts";
 import { CycleRail } from "@/components/tugways/cycle-surface/cycle-rail";
@@ -80,6 +81,11 @@ export interface CycleSurfaceProps {
    * can adjust its height a beat later. Absent, nothing is told.
    */
   adjust?: CycleAdjustPort;
+  /**
+   * The cycle's fold and map, when the sidebar card holds them. The shade
+   * takes none.
+   */
+  look?: CycleLookHold;
 }
 
 /**
@@ -123,6 +129,7 @@ export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
       {...(onShelve !== undefined ? { onShelve } : {})}
       {...(onOpenSession !== undefined ? { onOpenSession } : {})}
       {...(adjust !== undefined ? { adjust } : {})}
+      {...(props.look !== undefined ? { look: props.look } : {})}
     />
   );
 }
