@@ -17,7 +17,10 @@
  *   2. The `/commit` run between the two turns closes `STRETCH 1` with a
  *      `committed` mark.
  *   3. Opening the first turn's row shows its `Bash` call.
- *   4. A turn in flight with a pending top-level Bash call reads
+ *   4. The reading keeps one left and one right edge: the strip starts
+ *      where the summary labels start, the away time ends where every
+ *      other time ends, and the stretch heading is one unclipped run.
+ *   5. A turn in flight with a pending top-level Bash call reads
  *      `running Bash · cargo nextest` on its live row.
  *
  * The vehicle is `driveSession`, which commits deterministic turns straight
@@ -147,6 +150,42 @@ describe.skipIf(!SHOULD_RUN)("at0931: the TIME reading of a plain session", () =
         expect(reading, "the time away between turns has its own line").toContain("away, between turns");
         expect(reading, "the /commit closed the first stretch").toContain("STRETCH 1");
         expect(reading, "with a committed mark").toContain("committed");
+
+        // One left edge and one right edge, top to bottom.
+        const edges = await app.body("A").evalJS<{
+          stripLeft: number;
+          labelLeft: number;
+          legendRights: number[];
+          summaryRights: number[];
+          headingText: string;
+          headingClipped: boolean;
+        }>(
+          `(function () {
+            var b = document.querySelector(${JSON.stringify(SHADE_BODY)});
+            var r = function (el) { return el.getBoundingClientRect(); };
+            var strip = b.querySelector(".session-time-popover-strip");
+            var label = b.querySelector(".tug-popup-list-grid-summary .tug-popup-list-row-label");
+            var legend = Array.from(b.querySelectorAll(".session-time-popover-legend-value"));
+            var summary = Array.from(b.querySelectorAll(".tug-popup-list-grid-summary .tug-popup-list-row-value"));
+            var heading = b.querySelector(".session-time-stretch-heading");
+            return {
+              stripLeft: Math.round(r(strip).left),
+              labelLeft: Math.round(r(label).left),
+              legendRights: legend.map(function (e) { return Math.round(r(e).right); }),
+              summaryRights: summary.map(function (e) { return Math.round(r(e).right); }),
+              headingText: heading.textContent,
+              headingClipped: heading.scrollWidth > heading.clientWidth,
+            };
+          })()`,
+        );
+        note("at0931 edges", edges);
+        expect(Math.abs(edges.stripLeft - edges.labelLeft), "the strip starts where the summary labels start").toBeLessThanOrEqual(1);
+        const right = edges.summaryRights[0];
+        for (const x of [...edges.legendRights, ...edges.summaryRights]) {
+          expect(Math.abs(x - right), "every time ends on the value column's edge, the away time included").toBeLessThanOrEqual(1);
+        }
+        expect(edges.headingText, "the stretch heading is one run").toContain("STRETCH 1 · 1 turn · ended by a commit");
+        expect(edges.headingClipped, "and it is not cut short").toBe(false);
 
         // Open the first turn's row: its Bash call is listed.
         expect(

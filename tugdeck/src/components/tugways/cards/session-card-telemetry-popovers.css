@@ -118,7 +118,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px 12px 6px;
+  /* The list's own edges: no inset at the start, where the rows' labels
+     begin, and the scroll gutter at the end, where their values end. */
+  padding-block: 8px 6px;
+  padding-inline: 0 var(--tugx-popup-list-scroll-gutter);
   border-bottom: 1px solid var(--tug7-element-global-border-normal-default-rest);
 }
 
@@ -370,6 +373,57 @@
 
 .session-time-arc-mark {
   font-style: italic;
+}
+
+/* A stretch's heading: the stage word and its meta as one run of inline
+   text across the label and preview tracks, ellipsized as one. */
+.session-time-stretch-heading {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.session-time-stretch-heading .session-time-arc-disclose-gap {
+  margin-inline-end: 4px;
+}
+
+/* The fold row: the control that reveals earlier turns, then how many are
+   folded. Its working time sits in the value column with every other time. */
+.session-time-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.session-time-fold .session-time-fold-more {
+  flex: 0 0 auto;
+  font-family: var(--tug-font-family-sans);
+}
+
+.session-time-fold .session-time-arc-meta {
+  min-inline-size: 0;
+}
+
+/* The longest call's note: the command gives way, the turn address after
+   it does not. Right-aligned against the value, like every summary note. */
+.session-time-call-note {
+  display: flex;
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
+.session-time-call-note-command {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.session-time-call-note-turn {
+  flex: 0 0 auto;
+  white-space: pre;
 }
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */

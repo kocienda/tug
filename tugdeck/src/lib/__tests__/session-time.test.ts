@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { AWAY_GAP_MS, commandHead, computeSessionTime, runningCall } from "@/lib/session-time";
+import { AWAY_GAP_MS, SHOWN_ROWS, commandHead, computeSessionTime, runningCall } from "@/lib/session-time";
 import type {
   Message,
   ShellExchangeMessage,
@@ -250,10 +250,93 @@ describe("computeSessionTime: the turn in flight", () => {
   });
 });
 
+describe("computeSessionTime: the window", () => {
+  /** `n` user turns a minute long, ten minutes apart, the i-th `i + 1` minutes active. */
+  const turns = (n: number): TurnEntry[] =>
+    Array.from({ length: n }, (_, i) => turn("user", at(i * 10), (i + 1) * MIN));
+
+  test("the newest five rows are shown; the earlier ones fold, with their working time", () => {
+    const r = read(turns(8));
+    expect(SHOWN_ROWS).toBe(5);
+    expect(r.stretches).toHaveLength(1);
+    expect(r.stretches[0].shown).toBe(5);
+    expect(r.folded).toEqual({ rows: 3, workingMs: (1 + 2 + 3) * MIN });
+  });
+
+  test("totals stay whole whatever the list shows", () => {
+    const whole = read(turns(8));
+    const narrow = computeSessionTime({ transcript: turns(8), inflight: null, nowMs: at(600), shownRows: 2 });
+    expect(narrow.folded.rows).toBe(6);
+    expect(narrow.workingMs).toBe(whole.workingMs);
+    expect(narrow.composition).toEqual(whole.composition);
+    expect(narrow.medianTurnMs).toBe(whole.medianTurnMs);
+    expect(narrow.turns).toBe(whole.turns);
+  });
+
+  test("a short session folds nothing", () => {
+    const r = read(turns(3));
+    expect(r.stretches[0].shown).toBe(3);
+    expect(r.folded).toEqual({ rows: 0, workingMs: 0 });
+  });
+
+  test("the turn in flight counts as one of the five", () => {
+    const messages: Message[] = [userMsg(at(60))];
+    const r = read(turns(6), { activeMs: 2 * MIN, messages }, at(62));
+    const rows = r.stretches[0].rows;
+    expect(rows).toHaveLength(7);
+    expect(r.stretches[0].shown).toBe(5);
+    expect(rows[rows.length - 1].live).toBe(true);
+    expect(r.folded).toEqual({ rows: 2, workingMs: (1 + 2) * MIN });
+  });
+
+  test("a stretch shown in part says how many of its rows show; earlier stretches fold whole", () => {
+    // Three stretches, closed by long gaps: 3 rows, 4 rows, 3 rows.
+    const r = read([
+      turn("user", at(0), MIN),
+      turn("user", at(5), MIN),
+      turn("user", at(10), MIN),
+      turn("user", at(60), MIN),
+      turn("user", at(65), MIN),
+      turn("user", at(70), MIN),
+      turn("user", at(75), MIN),
+      turn("user", at(120), MIN),
+      turn("user", at(125), MIN),
+      turn("user", at(130), MIN),
+    ]);
+    expect(r.stretches.map((s) => [s.rows.length, s.shown])).toEqual([
+      [3, 0],
+      [4, 2],
+      [3, 3],
+    ]);
+    expect(r.folded).toEqual({ rows: 5, workingMs: 5 * MIN });
+    expect(r.stretches[1].workingMs).toBe(4 * MIN);
+  });
+
+  test("a load that starts past the first turn names the turn it starts at", () => {
+    expect(read(turns(2)).sinceTurn).toBeNull();
+    const partial = computeSessionTime({ transcript: turns(2), inflight: null, nowMs: at(600), turnNumberBase: 40 });
+    expect(partial.sinceTurn).toBe(41);
+  });
+});
+
 describe("commandHead", () => {
   test("reads past the call mark, cd and assignments", () => {
     expect(commandHead("# tug-call: x\ncd tugrust && RUST_LOG=1 cargo nextest run")).toBe("cargo nextest");
     expect(commandHead("just app-test x.ts")).toBe("just app-test");
     expect(commandHead("ls")).toBe("ls");
+  });
+
+  // The same cases as `tugcore::report_gaps`'s head test: the head shown is
+  // the key a command's median is looked up by.
+  test("reads past a leading cd followed by `;` as by `&&`", () => {
+    const cases: Array<[string, string]> = [
+      ["cd /Users/x/liven; cargo test -p y", "cargo test"],
+      ["cd x;cargo nextest run", "cargo nextest"],
+      ["cd a; cd b && cargo build", "cargo build"],
+      ["cd a && cd b; just test", "just test"],
+      ["cd x; FOO=1 cargo test", "cargo test"],
+      ["cd only", "cd only"],
+    ];
+    for (const [command, head] of cases) expect(commandHead(command), command).toBe(head);
   });
 });

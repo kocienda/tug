@@ -77,6 +77,7 @@ import { type ContextBreakdown } from "@/lib/code-session-store/telemetry";
 import { isInkOrigin, type Message, type TurnEntry } from "@/lib/code-session-store/types";
 import {
   computeSessionTime,
+  SHOWN_ROWS,
   type SessionStretch,
   type SessionTimeMark,
   type SessionTimeReading,
@@ -132,6 +133,7 @@ import {
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances";
 import type { TaskListState } from "@/lib/code-session-store/select-task-list";
 import {
+  STICK_THRESHOLD_PX,
   TugPopupListEmpty,
   TugPopupListFooter,
   TugPopupListFrame,
@@ -504,12 +506,123 @@ export function TimePopoverContent({
       />
     );
   }
+  return (
+    <SessionTimeView
+      transcript={transcript}
+      turnNumberBase={turnNumberBase}
+      inflight={inflight}
+      onScrollToRow={onScrollToRow}
+      runningCallMedianMs={runningCallMedianMs}
+      nowMs={nowMs}
+    />
+  );
+}
+
+/** A row held in place in its list's scroller: where it sat, measured from
+ *  the scroller's own top, so the scroller moving or resizing is not read as
+ *  the row being pushed. */
+interface RowAnchor {
+  el: HTMLElement;
+  scroller: HTMLElement;
+  offset: number;
+}
+
+function rowOffset(el: HTMLElement, scroller: HTMLElement): number {
+  return layoutRectOf(el).top - layoutRectOf(scroller).top;
+}
+
+/** Scroll the anchor's row back to where it sat. Idempotent: a second call
+ *  over an unchanged layout scrolls nothing. */
+function holdRow(a: RowAnchor): void {
+  if (!a.el.isConnected || !a.scroller.isConnected) return;
+  const pushed = rowOffset(a.el, a.scroller) - a.offset;
+  if (pushed !== 0) a.scroller.scrollTop += pushed;
+}
+
+/**
+ * A plain session's TIME reading, paged: the list opens on the newest
+ * {@link SHOWN_ROWS} rows and the fold row's control reveals that many more
+ * per press. How many are shown is content, so it is state here; the reading
+ * is computed for it. The body unmounts when the popup closes, so a reopened
+ * popup opens on five again.
+ *
+ * Revealed rows appear above the ones already shown, and those keep their
+ * place on screen: the press notes where the first shown row sits in the
+ * list's scroller, and once the new rows are laid out the scroller moves by
+ * however far that row was pushed ([L06]: scroll position is the DOM's, set
+ * in a layout effect before paint). The shade around the list may still
+ * resize after that commit (it grows with its body, and the placard clamps
+ * the frame from its own observer), so the hold is applied again on the
+ * scroller's next resize, within the frame that follows the press.
+ */
+function SessionTimeView({
+  transcript,
+  turnNumberBase,
+  inflight,
+  onScrollToRow,
+  runningCallMedianMs,
+  nowMs,
+}: {
+  transcript: ReadonlyArray<TurnEntry>;
+  turnNumberBase: number;
+  inflight: { currentTurnActiveMs: number; messages?: ReadonlyArray<Message> } | null;
+  onScrollToRow?: ScrollToRowHandler;
+  runningCallMedianMs: number | null;
+  nowMs?: number;
+}): React.ReactElement {
+  const [shownRows, setShownRows] = React.useState(SHOWN_ROWS);
+  const anchor = React.useRef<RowAnchor | null>(null);
   const reading = computeSessionTime({
     transcript,
     inflight:
       inflight === null ? null : { activeMs: inflight.currentTurnActiveMs, messages: inflight.messages ?? [] },
     nowMs: nowMs ?? Date.now(),
+    shownRows,
+    turnNumberBase,
   });
+
+  React.useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    if (a === null) return undefined;
+    holdRow(a);
+    if (typeof ResizeObserver === "undefined") return undefined;
+    // The one wait is on the thing that moves: the scroller's box. Its first
+    // report lands in the next frame's rendering steps, after any ancestor's
+    // observer has re-clamped it; the hold is released a frame later.
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      holdRow(a);
+      if (frame === 0) frame = requestAnimationFrame(() => ro.disconnect());
+    });
+    ro.observe(a.scroller);
+    return () => {
+      if (frame !== 0) cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [shownRows]);
+
+  const showMore = (from: HTMLElement | null): void => {
+    // The first turn row under the fold is the one that must not move. A
+    // stretch heading above it is not: a stretch shown in part gains its
+    // earlier rows between its heading and the rows already shown.
+    let first = from?.closest<HTMLElement>('[data-slot="tug-popup-list-row"]')?.nextElementSibling ?? null;
+    while (first instanceof HTMLElement && first.dataset.heading === "true") first = first.nextElementSibling;
+    const scroller =
+      first instanceof HTMLElement ? first.closest<HTMLElement>('[data-slot="tug-popup-list-scroller"]') : null;
+    // A list following its newest row keeps following it, which keeps the
+    // rows under the reader's eye where they were; only a list scrolled away
+    // from its foot holds the row it was showing.
+    const following =
+      scroller !== null &&
+      scroller.scrollHeight - (scroller.scrollTop + scroller.clientHeight) <= STICK_THRESHOLD_PX;
+    anchor.current =
+      first instanceof HTMLElement && scroller !== null && !following
+        ? { el: first, scroller, offset: rowOffset(first, scroller) }
+        : null;
+    setShownRows((n) => n + SHOWN_ROWS);
+  };
+
   return (
     <SessionTimeBody
       reading={reading}
@@ -518,6 +631,7 @@ export function TimePopoverContent({
       inflight={inflight}
       onScrollToRow={onScrollToRow}
       runningCallMedianMs={runningCallMedianMs}
+      onShowMore={showMore}
     />
   );
 }
@@ -635,6 +749,10 @@ function SessionTimeStrip({
               </>
             }
             labelClassName="session-time-popover-legend-label"
+            // An empty middle cell holds the percent track, so the away
+            // time ends on the value column's edge with every other time.
+            detail={null}
+            detailClassName="session-time-popover-legend-percent"
             valueClassName="session-time-popover-legend-value"
           >
             {formatTimeAlwaysHours(c.awayMs)}
@@ -656,8 +774,11 @@ function sessionMarkText(mark: SessionTimeMark): string {
   return `… away ${formatDurationMs(mark.gapMs ?? 0)}`;
 }
 
-function sessionStretchMeta(s: SessionStretch): string {
-  const turns = `${s.rows.length} turn${s.rows.length === 1 ? "" : "s"}`;
+/** A stretch's meta: its turns and how it ended. With `partial`, a stretch
+ *  the list shows in part says how many of its turns are shown. */
+function sessionStretchMeta(s: SessionStretch, partial = false): string {
+  const all = `${s.rows.length} turn${s.rows.length === 1 ? "" : "s"}`;
+  const turns = partial && s.shown < s.rows.length ? `${s.shown} of ${all}` : all;
   const mark = s.closedBy;
   const end =
     mark === null
@@ -703,6 +824,7 @@ function SessionTimeBody({
   inflight,
   onScrollToRow,
   runningCallMedianMs,
+  onShowMore,
 }: {
   reading: SessionTimeReading;
   transcript: ReadonlyArray<TurnEntry>;
@@ -710,6 +832,8 @@ function SessionTimeBody({
   inflight: { currentTurnActiveMs: number; messages?: ReadonlyArray<Message> } | null;
   onScrollToRow?: ScrollToRowHandler;
   runningCallMedianMs: number | null;
+  /** Reveal the next earlier rows; `from` is the pressed control, when known. */
+  onShowMore?: (from: HTMLElement | null) => void;
 }): React.ReactElement {
   // Which rows are opened to where their time went. Content, not
   // appearance: an open row renders more rows.
@@ -770,23 +894,57 @@ function SessionTimeBody({
   };
 
   const rows: React.ReactElement[] = [];
+  // Earlier rows fold into one row above the shown ones, with a control
+  // that reveals the next few.
+  if (reading.folded.rows > 0) {
+    const next = Math.min(SHOWN_ROWS, reading.folded.rows);
+    rows.push(
+      <TugPopupListRow
+        key="folded"
+        heading
+        label={
+          <span className="session-time-fold" data-slot="session-time-fold">
+            {onShowMore !== undefined ? (
+              <TugPushButton
+                size="2xs"
+                emphasis="ghost"
+                className="session-time-fold-more"
+                aria-label={`Show ${next} earlier turn${next === 1 ? "" : "s"}`}
+                onClick={(e) => onShowMore(e?.currentTarget ?? null)}
+              >
+                {`Show ${next} more`}
+              </TugPushButton>
+            ) : null}
+            <span className="session-time-arc-meta">
+              {`${reading.folded.rows} earlier turn${reading.folded.rows === 1 ? "" : "s"}`}
+            </span>
+          </span>
+        }
+        value={formatTimeAlwaysHours(reading.folded.workingMs)}
+      />,
+    );
+  }
   for (const st of reading.stretches) {
+    // A stretch folded whole is in the fold row's count, not the list.
+    if (st.shown === 0) continue;
     if (showHeaders) {
       rows.push(
         <TugPopupListRow
           key={`stretch-${st.n}`}
+          heading
           label={
-            <span className="session-time-arc-label">
+            <span className="session-time-stretch-heading">
               <ArcDisclose open={false} label="" onToggle={null} />
               <span className="session-time-arc-stage">{`STRETCH ${st.n}`}</span>
+              <span className="session-time-arc-meta">{` · ${sessionStretchMeta(st, true)}`}</span>
             </span>
           }
-          preview={<span className="session-time-arc-meta">{sessionStretchMeta(st)}</span>}
+          // A stretch shown in part keeps its whole subtotal.
           value={formatTimeAlwaysHours(st.workingMs)}
         />,
       );
     }
-    for (const r of st.rows) {
+    for (const r of st.rows.slice(st.rows.length - st.shown)) {
       const key = r.index < 0 ? "row-inflight" : `row-${r.index}`;
       const canOpen = !r.live && r.timed;
       const isOpen = canOpen && open.has(key);
@@ -846,7 +1004,11 @@ function SessionTimeBody({
     <TugPopupListRow
       key="session"
       label="session"
-      hint={live ? "working so far, incl. current" : "working so far"}
+      hint={[
+        live ? "working so far, incl. current" : "working so far",
+        // A partial load is labelled, not completed.
+        ...(reading.sinceTurn !== null ? [`since turn ${reading.sinceTurn}`] : []),
+      ].join(" · ")}
       value={formatTimeAlwaysHours(reading.workingMs)}
     />,
   ];
@@ -856,7 +1018,13 @@ function SessionTimeBody({
       <TugPopupListRow
         key="longest"
         label="longest call"
-        hint={`${sessionCallText(c)} · #a${c.turnIndex < 0 ? nextTurn : turnNumberBase + c.turnIndex + 1}`}
+        hint={
+          // The command clips; the turn address after it stays whole.
+          <span className="session-time-call-note">
+            <span className="session-time-call-note-command">{sessionCallText(c)}</span>
+            <span className="session-time-call-note-turn">{` · #a${c.turnIndex < 0 ? nextTurn : turnNumberBase + c.turnIndex + 1}`}</span>
+          </span>
+        }
         value={formatTimeAlwaysHours(c.ms)}
       />,
     );
@@ -915,7 +1083,12 @@ export function composeSessionTimeCopyText(
     if (st.closedBy !== null) lines.push(`\t${sessionMarkText(st.closedBy)}`);
   }
   lines.push(`turns\t${reading.turns}`);
-  lines.push(`session\t${formatTimeAlwaysHours(reading.workingMs)}`);
+  // A partial load is labelled in the copy as on screen.
+  lines.push(
+    reading.sinceTurn !== null
+      ? `session\tsince turn ${reading.sinceTurn}\t${formatTimeAlwaysHours(reading.workingMs)}`
+      : `session\t${formatTimeAlwaysHours(reading.workingMs)}`,
+  );
   if (reading.longestCall !== null) {
     lines.push(`longest call\t${sessionCallText(reading.longestCall)}\t${formatTimeAlwaysHours(reading.longestCall.ms)}`);
   }

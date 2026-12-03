@@ -26,6 +26,12 @@
  * - **The turn in flight** opens its own live row when it opens with a user
  *   message, and otherwise joins the last row as a live wake; its pending
  *   top-level call is the one running. [B13]
+ * - **The window.** The list shows the newest {@link SHOWN_ROWS} rows (the
+ *   turn in flight counting as one), and earlier rows fold into one count
+ *   and one working time. Only the list is windowed: the strip, the away
+ *   time, the summary and the copy text are over every loaded turn. When the
+ *   loaded transcript does not start at the session's first turn, the
+ *   reading names the turn it starts at.
  *
  * Pure: no JSX, no clock of its own (`nowMs` is passed in), so it is a table
  * test.
@@ -53,12 +59,15 @@ const SLOW_FACTOR = 1.5;
 /** How many of a row's longest calls it names. */
 const TOP_CALLS = 3;
 
+/** How many of the newest rows the list opens on. */
+export const SHOWN_ROWS = 5;
+
 /** The mark tugtool's hook writes as a Bash command's first line. */
 const CALL_MARK = "# tug-call: ";
 
 /**
  * A command's head: its first two words, read past the hook's call mark, any
- * leading `cd <dir> &&` and environment assignments.
+ * leading `cd <dir> &&` or `cd <dir>;` and environment assignments.
  *
  * Mirrors `tugcore::report_gaps::command_head` (with
  * `tugcore::call_id::past_call_mark` for the `# tug-call: ` line), the one
@@ -72,9 +81,12 @@ export function commandHead(command: string): string {
   }
   rest = rest.trim();
   while (rest.startsWith("cd ")) {
+    // Past the first `&&` or `;`, whichever comes first.
     const and = rest.indexOf("&&");
-    if (and < 0) break;
-    rest = rest.slice(and + 2).trim();
+    const semi = rest.indexOf(";");
+    const cut = and < 0 ? semi : semi < 0 ? and : Math.min(and, semi);
+    if (cut < 0) break;
+    rest = rest.slice(cut + (cut === and ? 2 : 1)).trim();
   }
   const words = rest.split(/\s+/).filter((w) => w.length > 0);
   let k = 0;
@@ -149,6 +161,9 @@ export interface SessionStretch {
   rows: SessionTimeRow[];
   workingMs: number;
   closedBy: SessionTimeMark | null;
+  /** How many of the stretch's rows the list shows: its last `shown` rows.
+   *  `0` when the stretch is folded whole, `rows.length` when shown whole. */
+  shown: number;
 }
 
 export interface SessionTimeReading {
@@ -170,12 +185,23 @@ export interface SessionTimeReading {
   /** All rows' active time, the turn in flight included. */
   workingMs: number;
   longestCall: SessionCall | null;
+  /** The rows the list does not show, the earliest ones, and their working
+   *  time. `rows` is `0` when every row is shown. */
+  folded: { rows: number; workingMs: number };
+  /** The session's turn number the loaded transcript starts at, when it does
+   *  not start at the first; `null` for a whole load. */
+  sinceTurn: number | null;
 }
 
 export interface SessionTimeInput {
   transcript: readonly TurnEntry[];
   inflight: { activeMs: number; messages: readonly Message[] } | null;
   nowMs: number;
+  /** How many of the newest rows to show; {@link SHOWN_ROWS} by default. */
+  shownRows?: number;
+  /** The loaded window's first turn index (`firstLoadedTurnIndex`); `0`, the
+   *  default, for a transcript loaded from the session's first turn. */
+  turnNumberBase?: number;
 }
 
 /** One turn's reading, committed or in flight. */
@@ -269,6 +295,8 @@ interface RowBuild {
 
 export function computeSessionTime(input: SessionTimeInput): SessionTimeReading {
   const { transcript, inflight, nowMs } = input;
+  const shownRows = Math.max(0, input.shownRows ?? SHOWN_ROWS);
+  const turnNumberBase = input.turnNumberBase ?? 0;
 
   // Rows and the commits between them, in transcript order.
   type Entry = { kind: "row"; row: RowBuild } | { kind: "commit"; atMs: number; sha: string | null };
@@ -395,6 +423,7 @@ export function computeSessionTime(input: SessionTimeInput): SessionTimeReading 
       rows: current,
       workingMs: current.reduce((s, r) => s + r.activeMs, 0),
       closedBy: mark,
+      shown: current.length,
     });
     current = [];
   };
@@ -415,6 +444,20 @@ export function computeSessionTime(input: SessionTimeInput): SessionTimeReading 
   }
   if (current.length > 0 || stretches.length === 0) close(null);
 
+  // The window: the newest rows are shown, from the last stretch back.
+  let left = shownRows;
+  let foldedRows = 0;
+  let foldedMs = 0;
+  for (let i = stretches.length - 1; i >= 0; i--) {
+    const st = stretches[i];
+    st.shown = Math.min(left, st.rows.length);
+    left -= st.shown;
+    for (const r of st.rows.slice(0, st.rows.length - st.shown)) {
+      foldedRows += 1;
+      foldedMs += r.activeMs;
+    }
+  }
+
   const workingMs = [...rows.values()].reduce((s, r) => s + r.activeMs, 0);
   const longestCall = allCalls.reduce<SessionCall | null>((a, c) => (a === null || c.ms > a.ms ? c : a), null);
 
@@ -433,5 +476,7 @@ export function computeSessionTime(input: SessionTimeInput): SessionTimeReading 
     slowestRow: slowest?.index ?? null,
     workingMs,
     longestCall,
+    folded: { rows: foldedRows, workingMs: foldedMs },
+    sinceTurn: turnNumberBase > 0 ? turnNumberBase + 1 : null,
   };
 }

@@ -169,17 +169,28 @@ pub fn command_head(command: &str) -> String {
 }
 
 /// Every word of a command past what [`command_head`] reads past: the hook's
-/// call mark, a leading `cd <dir> &&` and environment assignments.
+/// call mark, a leading `cd <dir> &&` or `cd <dir>;` and environment
+/// assignments. `commandHead` in tugdeck's `session-time.ts` is the same
+/// rule, so the head a reading shows is the key its median is kept under.
 pub fn command_words(command: &str) -> Vec<&str> {
     let mut rest = crate::call_id::past_call_mark(command.trim()).trim();
     while let Some(after) = rest.strip_prefix("cd ")
-        && let Some((_, tail)) = after.split_once("&&")
+        && let Some(tail) = past_cd_separator(after)
     {
         rest = tail.trim();
     }
     rest.split_whitespace()
         .skip_while(|w| is_assignment(w))
         .collect()
+}
+
+/// What follows a leading `cd`'s directory: the text past the first `&&` or
+/// `;`, whichever comes first, or `None` when there is neither.
+fn past_cd_separator(after: &str) -> Option<&str> {
+    let and = after.find("&&").map(|i| (i, 2));
+    let semi = after.find(';').map(|i| (i, 1));
+    let (i, len) = [and, semi].into_iter().flatten().min_by_key(|(i, _)| *i)?;
+    Some(&after[i + len..])
 }
 
 /// `NAME=value`, where the name is a shell variable name.
@@ -508,6 +519,18 @@ mod tests {
         );
         assert_eq!(command_head("  sleep 30"), "sleep 30");
         assert_eq!(command_head("make"), "make");
+        // A leading `cd <dir>;` is read past as `cd <dir> &&` is. The same
+        // cases are tugdeck's `commandHead` table.
+        for (command, head) in [
+            ("cd /Users/x/liven; cargo test -p y", "cargo test"),
+            ("cd x;cargo nextest run", "cargo nextest"),
+            ("cd a; cd b && cargo build", "cargo build"),
+            ("cd a && cd b; just test", "just test"),
+            ("cd x; FOO=1 cargo test", "cargo test"),
+            ("cd only", "cd only"),
+        ] {
+            assert_eq!(command_head(command), head, "{command}");
+        }
         assert_eq!(command_head("a=b"), "");
         // `2>&1` is not an assignment, and neither is a path.
         assert_eq!(command_head("./run.sh 2>&1"), "./run.sh 2>&1");

@@ -20,6 +20,10 @@
  * the row under way and falls back to the last row; `at0473-arc-cockpit` pins
  * that mechanism over the ARC shade's sixteen-step ledger.
  *
+ * The TIME log opens on its five newest turns, with the earlier ones folded
+ * above them, so the log that overflows is the one paged back to every turn:
+ * the newest row stays in view as the earlier rows arrive above it.
+ *
  * The vehicle is `driveSession`, which commits deterministic turns straight
  * into the store — no live claude, and no committed fixture is long enough to
  * overflow a ten-row cap. Twenty turns is comfortably over it.
@@ -48,6 +52,9 @@ const Z2_TIME = `${CARD} [data-priority="time"]`;
 const SHADE = `${CARD} [data-slot="session-reading-shade"][data-kind="time"]`;
 const LOG_SCROLLER = `${SHADE} .tug-popup-list-grid-scroller`;
 const LOG_ROW = '[data-slot="tug-popup-list-row"]';
+const FOLD_MORE = `${SHADE} [data-slot="session-time-fold"] button`;
+/** The turns the TIME log opens on, under one fold row for the rest. */
+const OPEN_TURNS = 5;
 
 // The same 8 as `SCROLL_TOL_PX` in `_harness/tolerances.ts`, but not that
 // tolerance: it mirrors the scroller's own stick threshold, so it follows the product.
@@ -130,10 +137,29 @@ describe.skipIf(!SHOULD_RUN)(
             `(function(){
               var el = document.querySelector(${JSON.stringify(LOG_SCROLLER)});
               return el !== null &&
-                el.querySelectorAll(${JSON.stringify(LOG_ROW)}).length === ${TURNS};
+                el.querySelectorAll(${JSON.stringify(LOG_ROW)}).length === ${OPEN_TURNS + 1};
             })()`,
             { timeoutMs: 8000 },
           );
+          // It opens on the newest turn.
+          const newest = await ui.evalJS<string>(
+            `(function(){
+              var rows = document.querySelectorAll(${JSON.stringify(`${LOG_SCROLLER} > ${LOG_ROW}`)});
+              return (rows[rows.length - 1].textContent || "").trim();
+            })()`,
+          );
+          expect(newest, "the log opens on the latest turn").toContain(`prompt ${TURNS}`);
+
+          // Page back to every turn: the log now overflows, and the newest
+          // row is still the one in view.
+          for (let shown = OPEN_TURNS; shown < TURNS; ) {
+            await ui.evalJS<null>(`document.querySelector(${JSON.stringify(FOLD_MORE)}).click(), null`);
+            shown = Math.min(TURNS, shown + OPEN_TURNS);
+            await ui.waitForCondition<boolean>(
+              `document.querySelectorAll(${JSON.stringify(`${LOG_SCROLLER} > ${LOG_ROW}`)}).length === ${shown + (shown < TURNS ? 1 : 0)}`,
+              { timeoutMs: 4000 },
+            );
+          }
 
           const opened = await ui.evalJS<{
             rows: number;
@@ -166,19 +192,19 @@ describe.skipIf(!SHOULD_RUN)(
               };
             })()`,
           );
-          note("at0543 TIME log on open", JSON.stringify(opened));
+          note("at0543 TIME log paged back", JSON.stringify(opened));
 
           // The premise: this log really does overflow its scroller. Without
           // it every assertion below would pass on a list that never had a
           // top to be stuck at, and the behaviour would be untested.
           expect(
             opened.scrollable,
-            "a twenty-turn log overflows the ten-row cap",
+            "a twenty-turn log, paged back whole, overflows its scroller",
           ).toBe(true);
           expect(opened.scrollTop).toBeGreaterThan(0);
           expect(
             opened.distanceFromBottom,
-            "the log opens at its newest row",
+            "the log holds its newest row",
           ).toBeLessThanOrEqual(STICK_TOLERANCE_PX);
           expect(opened.lastVisible, "the latest turn is in view").toBe(true);
           // And it is the log's tail that is showing, not merely some row of

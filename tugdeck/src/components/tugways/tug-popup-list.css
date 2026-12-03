@@ -385,6 +385,33 @@
   font-weight: var(--tug-font-weight-regular);
 }
 
+/* A summary row's note spans the preview and annotation tracks, so it
+   sizes neither: the annotation track fits badges alone and the preview
+   track gets the room. Right-aligned against the value; a note too long
+   for the span ellipsizes, and the value never does. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.tug-popup-list-row-note {
+  grid-column: 2 / 4;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* A heading row's label: one run of text across the label and preview
+   tracks. It spans the elastic preview track, so it sizes neither track
+   it covers, and a heading too long for the span ellipsizes. */
+.tug-popup-list-row-heading {
+  grid-column: 1 / 3;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .tug-popup-list-row-value {
   color: var(--tug7-element-global-text-normal-default-rest);

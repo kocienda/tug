@@ -144,7 +144,7 @@ export const TugPopupListFrame = React.forwardRef<
  * scroller still counts as "pinned"; scrolling up further than this
  * stops the auto-follow until the user returns to the bottom.
  */
-const STICK_THRESHOLD_PX = 8;
+export const STICK_THRESHOLD_PX = 8;
 
 export interface TugPopupListScrollerProps
   extends React.ComponentPropsWithoutRef<"div"> {
@@ -318,14 +318,29 @@ export function TugPopupListGrid({
 export interface TugPopupListRowProps {
   /** Muted left-aligned label (col 1) — an address pair, "total", etc. */
   label: React.ReactNode;
-  /** Optional preview cell (col 2); empty on summary rows. */
+  /**
+   * Optional preview cell (col 2); empty on summary rows. A row with no
+   * preview and no badge is a summary row, and its `hint` is a note that
+   * spans the preview and annotation tracks, right-aligned, so a long note
+   * never widens the annotation track the badges sit in.
+   */
   preview?: React.ReactNode;
   /** Right-aligned annotation (col 3): a badge, or a muted hint. */
   badge?: React.ReactNode;
-  /** Muted hint text for col 3 when no `badge` is supplied. */
-  hint?: string;
+  /**
+   * Muted hint text for col 3 when no `badge` is supplied; on a summary
+   * row (no `preview`, no `badge`) it spans cols 2–3 instead.
+   */
+  hint?: React.ReactNode;
   /** Right-aligned emphasized value (col 4). */
   value: string;
+  /**
+   * A heading row: the label is one run of text across the label and
+   * preview tracks (cols 1–2), so a long heading neither clips in the
+   * preview track nor widens the label track the addresses sit in.
+   * @default false
+   */
+  heading?: boolean;
 }
 
 /**
@@ -339,7 +354,31 @@ export function TugPopupListRow({
   badge,
   hint,
   value,
+  heading = false,
 }: TugPopupListRowProps): React.ReactElement {
+  // A summary row's note takes the preview's room as well as the
+  // annotation's, so the annotation track is sized by badges alone and
+  // the preview track keeps the width a prompt needs.
+  if (!heading && preview === undefined && badge === undefined && hint !== undefined) {
+    return (
+      <div className="tug-popup-list-row" data-slot="tug-popup-list-row">
+        <span className="tug-popup-list-row-label">{label}</span>
+        <span className="tug-popup-list-row-note">{hint}</span>
+        <span className="tug-popup-list-row-value">{value}</span>
+      </div>
+    );
+  }
+  if (heading) {
+    return (
+      <div className="tug-popup-list-row" data-slot="tug-popup-list-row" data-heading="true">
+        <span className="tug-popup-list-row-heading">{label}</span>
+        <span className="tug-popup-list-row-annotation">
+          {badge !== undefined ? badge : hint !== undefined ? hint : null}
+        </span>
+        <span className="tug-popup-list-row-value">{value}</span>
+      </div>
+    );
+  }
   return (
     <div className="tug-popup-list-row" data-slot="tug-popup-list-row">
       <span className="tug-popup-list-row-label">{label}</span>
