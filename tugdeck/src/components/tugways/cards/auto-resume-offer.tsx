@@ -10,7 +10,7 @@
  * |--------|---------------------------------------------------|-----------------------------|
  * | Armed  | Resumes automatically in 2h 14m (9:10 PM)          | Cancel auto-resume (asks)   |
  * | Off    | Resets at 9:10 PM                                  | Resume, Auto-Resume         |
- * | Missed | The limit reset at 9:10 PM while Tug was closed    | Resume now, Not now         |
+ * | Missed | The limit reset at 9:10 PM (or Friday at 9:10 PM)  | Resume now, Not now         |
  * | Done   | Resumed automatically at 9:11 PM                   | none                        |
  *
  * **Only the anchored row.** The host passes `matches`, which says whether

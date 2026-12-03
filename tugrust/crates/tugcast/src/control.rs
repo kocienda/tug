@@ -40,6 +40,9 @@ pub enum ControlMessage {
         #[serde(default)]
         has_battery: Option<bool>,
     },
+    /// The app saw the Mac wake from sleep. The scheduler's timer stood still
+    /// through the sleep, so this is what has it read its rows on time.
+    Woke,
 }
 
 /// Why the host app's state could not be read.
@@ -69,9 +72,9 @@ pub(crate) struct HostLink {
             std::collections::HashMap<String, tokio::sync::oneshot::Sender<serde_json::Value>>,
         >,
     >,
-    /// Where the app's power reports go: the auto-resume scheduler.
-    power: std::sync::Arc<
-        parking_lot::Mutex<Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>>,
+    /// Where the app's power and wake reports go: the auto-resume scheduler.
+    scheduler: std::sync::Arc<
+        parking_lot::Mutex<Option<mpsc::UnboundedSender<crate::auto_resume::AutoResumeEvent>>>,
     >,
 }
 
@@ -102,18 +105,31 @@ impl HostLink {
         writer.try_send(keep_awake_message(keep)).is_ok()
     }
 
-    /// Give the link the scheduler that hears the app's power reports.
-    pub(crate) fn attach_power(&self, tx: mpsc::Sender<crate::auto_resume::AutoResumeEvent>) {
-        *self.power.lock() = Some(tx);
+    /// Give the link the scheduler that hears the app's power and wake
+    /// reports.
+    pub(crate) fn attach_scheduler(
+        &self,
+        tx: mpsc::UnboundedSender<crate::auto_resume::AutoResumeEvent>,
+    ) {
+        *self.scheduler.lock() = Some(tx);
     }
 
     /// Hand the app's power report to the scheduler.
     pub(crate) fn report_power(&self, low_battery_floor: Option<u8>, has_battery: Option<bool>) {
-        if let Some(tx) = self.power.lock().clone() {
-            let _ = tx.try_send(crate::auto_resume::AutoResumeEvent::Power {
-                low_battery_floor,
-                has_battery,
-            });
+        self.tell_scheduler(crate::auto_resume::AutoResumeEvent::Power {
+            low_battery_floor,
+            has_battery,
+        });
+    }
+
+    /// Hand the app's wake notice to the scheduler.
+    pub(crate) fn report_woke(&self) {
+        self.tell_scheduler(crate::auto_resume::AutoResumeEvent::Woke);
+    }
+
+    fn tell_scheduler(&self, event: crate::auto_resume::AutoResumeEvent) {
+        if let Some(tx) = self.scheduler.lock().clone() {
+            let _ = tx.send(event);
         }
     }
 
@@ -356,6 +372,9 @@ impl ControlReader {
                             has_battery,
                         }) => {
                             host_link.report_power(low_battery_floor, has_battery);
+                        }
+                        Ok(ControlMessage::Woke) => {
+                            host_link.report_woke();
                         }
                         Err(e) => {
                             info!("Control socket: failed to parse message: {}", e);
@@ -700,8 +719,8 @@ mod tests {
         else {
             panic!("expected KeepAwakeState");
         };
-        let (power_tx, mut power_rx) = mpsc::channel(4);
-        link.attach_power(power_tx);
+        let (power_tx, mut power_rx) = mpsc::unbounded_channel();
+        link.attach_scheduler(power_tx);
         link.report_power(low_battery_floor, has_battery);
         assert_eq!(
             power_rx.try_recv().unwrap(),
@@ -718,6 +737,13 @@ mod tests {
                 has_battery: None,
             }
         ));
+        // The wake notice reaches the scheduler as its own event.
+        assert!(matches!(
+            serde_json::from_str::<ControlMessage>(r#"{"type":"woke"}"#).unwrap(),
+            ControlMessage::Woke
+        ));
+        link.report_woke();
+        assert_eq!(power_rx.try_recv().unwrap(), AutoResumeEvent::Woke);
     }
 
     #[tokio::test]

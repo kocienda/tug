@@ -176,7 +176,7 @@ impl AgentSupervisor {
             // second spelling of one fact.
             ControlAction::ArcResume => match parse_bind_arc_payload(payload) {
                 Ok(parsed) => {
-                    self.do_arc_resume(&parsed).await;
+                    let _ = self.do_arc_resume(&parsed).await;
                     Ok(())
                 }
                 Err(e) => return ControlOutcome::Error(e),
@@ -185,7 +185,7 @@ impl AgentSupervisor {
             // on the resume's own pair and the deck settles the press as one.
             ControlAction::ArcAnswer => match parse_arc_answer_payload(payload) {
                 Ok((parsed, answer)) => {
-                    self.do_arc_resume_with(&parsed, Some(answer)).await;
+                    let _ = self.do_arc_resume_with(&parsed, Some(answer)).await;
                     Ok(())
                 }
                 Err(e) => return ControlOutcome::Error(e),
@@ -441,15 +441,25 @@ impl AgentSupervisor {
     /// the answer to the press, which is what lets the button stop being
     /// pending. A refusal sends `arc_resume_err` only: nothing was mated, so
     /// there is no mating to announce.
-    pub(in crate::feeds::agent_supervisor) async fn do_arc_resume(&self, request: &BindArcPayload) {
-        self.do_arc_resume_with(request, None).await;
+    ///
+    /// Returns the refusal's reason, the one `arc_resume_err` carried, so a
+    /// caller resuming on the user's behalf knows the arc was not picked up.
+    pub(in crate::feeds::agent_supervisor) async fn do_arc_resume(
+        &self,
+        request: &BindArcPayload,
+    ) -> Result<(), String> {
+        self.do_arc_resume_with(request, None).await
     }
 
     /// [`Self::do_arc_resume`] with an answer written before the resume when
     /// the press was a choice or a sent reply — the `arc_answer` action.
     /// One handler for both, so an answered resume can never be answered on
     /// a different pair than a bare one.
-    async fn do_arc_resume_with(&self, request: &BindArcPayload, answer: Option<String>) {
+    async fn do_arc_resume_with(
+        &self,
+        request: &BindArcPayload,
+        answer: Option<String>,
+    ) -> Result<(), String> {
         let Some(ledger) = self.session_ledger.clone() else {
             Self::send_arc_resume_err(
                 &self.control_tx,
@@ -457,7 +467,7 @@ impl AgentSupervisor {
                 &request.arc,
                 "no_ledger",
             );
-            return;
+            return Err("no_ledger".to_owned());
         };
         // The gateway ([L29]) — the same resolution `bind_arc` and
         // `/api/arc` apply, so all three open the same repo for one spelling.
@@ -488,6 +498,7 @@ impl AgentSupervisor {
                     None,
                 );
                 Self::send_arc_resume_ok(&self.control_tx, &session_id, &arc_name);
+                Ok(())
             }
             Ok(crate::arc_api::ArcApiOutcome::UnknownSession) => {
                 Self::send_arc_resume_err(
@@ -496,6 +507,7 @@ impl AgentSupervisor {
                     &request.arc,
                     "unknown_session",
                 );
+                Err("unknown_session".to_owned())
             }
             Ok(crate::arc_api::ArcApiOutcome::Error(detail)) => {
                 Self::send_arc_resume_err(
@@ -504,15 +516,20 @@ impl AgentSupervisor {
                     &request.arc,
                     &detail,
                 );
+                Err(detail)
             }
-            Ok(_) => {}
+            // A resume answers Bound or refuses; any other outcome bound
+            // nothing.
+            Ok(_) => Err("unexpected outcome".to_owned()),
             Err(join_err) => {
+                let reason = format!("resume task failed: {join_err}");
                 Self::send_arc_resume_err(
                     &self.control_tx,
                     &request.tug_session_id,
                     &request.arc,
-                    &format!("resume task failed: {join_err}"),
+                    &reason,
                 );
+                Err(reason)
             }
         }
     }

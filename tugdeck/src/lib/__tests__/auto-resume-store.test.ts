@@ -11,11 +11,18 @@ import {
   autoResumeCountdown,
   autoResumeLine,
   autoResumeSleepLine,
+  resetMoment,
   parseAutoResumePayload,
 } from "../auto-resume-store";
 import { noticeOwnsAutoResume } from "@/components/tugways/cards/session-usage-limit-notice";
 import { receiptOwnsAutoResume } from "@/components/tugways/cards/session-arc-receipt-block";
 import { parseArcReceipt } from "../arc-receipt";
+import { CodeSessionStore } from "@/lib/code-session-store";
+import type { AssistantText } from "@/lib/code-session-store/types";
+import { ConnectionLifecycle } from "@/lib/connection-lifecycle";
+import type { TugConnection } from "@/connection";
+import { TestFrameChannel } from "@/lib/code-session-store/testing/mock-feed-store";
+import { FeedId } from "@/protocol";
 
 const RESET = 1_793_074_200; // 04:10 UTC
 
@@ -106,6 +113,68 @@ describe("pressing the offer", () => {
   });
 });
 
+describe("a relaunched card's notice and its stored row", () => {
+  it("the replayed refusal commits a message whose key the stored row's anchor owns", () => {
+    // After a relaunch the row comes back from the ledger as tugcast stored
+    // it, anchored on the live refusal's msg_id, and the notice comes back
+    // from the transcript's replay. The frames below are the ones tugcode's
+    // replay emits for a refused turn (its test pins that they carry
+    // claude's `message.id`, the id the live `turn_complete` carried).
+    const anchor = "msg_limit";
+    const stored = parseAutoResumePayload(frame({
+      state: "missed",
+      kind: "turn",
+      arc: null,
+      resets_at: RESET,
+      rate_limit_type: "five_hour",
+      anchor,
+      at: RESET + 900,
+    }))?.entry;
+    expect(stored?.anchor).toBe(anchor);
+
+    const conn = new TestFrameChannel();
+    const store = new CodeSessionStore({
+      conn: conn as unknown as TugConnection,
+      lifecycle: new ConnectionLifecycle(),
+      tugSessionId: "s1",
+      sessionMode: "resume",
+    });
+    const replayed: Array<Record<string, unknown>> = [
+      { type: "replay_started" },
+      { type: "add_user_message", content: [{ type: "text", text: "go on" }] },
+      {
+        type: "content_block_start",
+        msg_id: anchor,
+        block_index: 0,
+        kind: "text",
+        api_error: { error: "rate_limit", rate_limit_info: { status: "rejected", resetsAt: RESET } },
+      },
+      {
+        type: "assistant_text",
+        msg_id: anchor,
+        block_index: 0,
+        text: "You've hit your session limit · resets 4:10am",
+        is_partial: false,
+        seq: 1,
+        rev: 0,
+        status: "complete",
+      },
+      { type: "turn_complete", msg_id: anchor, result: "success", seq: 2 },
+      { type: "replay_complete", count: 1 },
+    ];
+    for (const f of replayed) {
+      conn.dispatchDecoded(FeedId.CODE_OUTPUT, { ...f, tug_session_id: "s1" });
+    }
+    const committed = store
+      .getSnapshot()
+      .transcript.flatMap((turn) => turn.messages)
+      .find((m): m is AssistantText => m.kind === "assistant_text");
+    expect(committed?.apiError?.error).toBe("rate_limit");
+    expect(committed?.messageKey.startsWith(`${anchor}-b`)).toBe(true);
+    expect(noticeOwnsAutoResume(stored!, committed!.messageKey)).toBe(true);
+  });
+});
+
 describe("what the offer says", () => {
   const now = (RESET - 2 * 3_600 - 14 * 60) * 1000;
   const line = (e: AutoResumeEntry, at = now) => autoResumeLine(e, at, "en-US", "UTC");
@@ -120,9 +189,20 @@ describe("what the offer says", () => {
     expect(line(entry({ state: "off" }))).toBe("Resets at 4:10 AM");
     expect(line(entry({ state: "off", resetsAt: null }))).toBe("");
     expect(line(entry({ state: "missed" }))).toBe(
-      "The limit reset at 4:10 AM while Tug was closed",
+      "The limit reset at 4:10 AM",
     );
     expect(line(entry({ state: "done", at: RESET + 61 }))).toBe("Resumed automatically at 4:11 AM");
+  });
+
+  it("says which day a missed reset was when it was not today, and never why it was missed", () => {
+    const later = (days: number) => (RESET + days * 86_400 + 3_600) * 1000;
+    const missed = entry({ state: "missed" });
+    expect(line(missed, later(0))).toBe("The limit reset at 4:10 AM");
+    expect(line(missed, later(3))).toBe("The limit reset Tuesday at 4:10 AM");
+    expect(line(missed, later(9))).toBe("The limit reset on Oct 27 at 4:10 AM");
+    expect(line(entry({ state: "missed", resetsAt: null }))).toBe("The limit has reset");
+    expect(resetMoment(RESET, later(1), "en-US", "UTC")).toBe("Tuesday at 4:10 AM");
+    expect(line(missed, later(3))).not.toContain("closed");
   });
 
   it("says the Mac may sleep only on an armed offer whose keep-awake was let go", () => {

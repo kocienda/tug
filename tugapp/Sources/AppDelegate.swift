@@ -74,6 +74,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private lazy var keepAwake = KeepAwakeController { [weak self] lowBatteryFloor, hasBattery in
         self?.processManager.sendKeepAwakeState(lowBatteryFloor: lowBatteryFloor, hasBattery: hasBattery)
     }
+    /// The `didWakeNotification` observer that tells tugcast the Mac woke.
+    private var wakeObserver: NSObjectProtocol?
     /// The window's bridge delegate. The window holds it weakly, so this
     /// is the reference that keeps it alive.
     private var bridgeHandler: BridgeHandler?
@@ -548,6 +550,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         processManager.onKeepAwake = { [weak self] on, floor in
             DispatchQueue.main.async { self?.keepAwake.update(on: on, batteryFloor: floor) }
+        }
+        // The Mac woke: tugcast's auto-resume timer stood still through the
+        // sleep, so tell it to read its armed resumes now.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.processManager.sendWoke()
         }
         processManager.onReady = { [weak self] url, port in
             guard let self = self else { return }

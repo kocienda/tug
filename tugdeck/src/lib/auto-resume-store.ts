@@ -167,6 +167,28 @@ export function clockTime(epochSec: number, locale?: string, timeZone?: string):
   });
 }
 
+/**
+ * When a reset happened, said against now: the clock time on the same day,
+ * the weekday and time within the week before, and the date and time
+ * further back. A missed resume can be days old, and a bare time would read
+ * as today's.
+ */
+export function resetMoment(
+  epochSec: number,
+  nowMs: number,
+  locale?: string,
+  timeZone?: string,
+): string {
+  const time = clockTime(epochSec, locale, timeZone);
+  const day = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone });
+  if (day(epochSec * 1000) === day(nowMs)) return `at ${time}`;
+  const date = new Date(epochSec * 1000);
+  if (nowMs - epochSec * 1000 < 6 * 86_400_000) {
+    return `${date.toLocaleDateString(locale, { weekday: "long", timeZone })} at ${time}`;
+  }
+  return `on ${date.toLocaleDateString(locale, { month: "short", day: "numeric", timeZone })} at ${time}`;
+}
+
 /** Time left to `targetSec`, `2h 14m`, `14m`, `45s`, or `now`. */
 export function autoResumeCountdown(targetSec: number, nowMs: number): string {
   const left = targetSec - Math.floor(nowMs / 1000);
@@ -207,9 +229,11 @@ export function autoResumeLine(
     case "off":
       return reset === null ? "" : `Resets at ${reset}`;
     case "missed":
-      return reset === null
-        ? "The limit reset while Tug was closed"
-        : `The limit reset at ${reset} while Tug was closed`;
+      // Said when, never why: a sleep, a relaunch and a session that stayed
+      // busy all end here, and the offer asks rather than posting anything.
+      return entry.resetsAt === null
+        ? "The limit has reset"
+        : `The limit reset ${resetMoment(entry.resetsAt, nowMs, locale, timeZone)}`;
     case "done":
       return `Resumed automatically at ${clockTime(entry.at, locale, timeZone)}`;
   }
@@ -218,7 +242,8 @@ export function autoResumeLine(
 /**
  * The armed offer's quiet line when keep-awake was let go for a low battery,
  * or `""`. The countdown keeps running: a resume due while the Mac sleeps
- * fires on wake.
+ * fires on wake if the Mac wakes within ten minutes of it, and is Missed,
+ * asking, if it wakes later.
  */
 export function autoResumeSleepLine(entry: AutoResumeEntry): string {
   return entry.state === "armed" && entry.macMaySleepBelow !== null

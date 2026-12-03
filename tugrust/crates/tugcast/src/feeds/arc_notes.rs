@@ -97,6 +97,11 @@ pub struct ArcNotesContext {
     pub supervisor: Arc<AgentSupervisor>,
     pub sessions: Arc<SessionLedger>,
     pub cancel: CancellationToken,
+    /// The auto-resume scheduler, told once per wake that an arc log grew,
+    /// so an arc row whose arc was picked up or ended is read again. Its own
+    /// watch would be a second one on the same files.
+    pub auto_resume_tx:
+        Option<tokio::sync::mpsc::UnboundedSender<crate::auto_resume::AutoResumeEvent>>,
 }
 
 /// Watch every project's arc log and paint each announceable line.
@@ -151,6 +156,9 @@ pub async fn run_arc_notes(ctx: ArcNotesContext) {
             }
         }
         sweep(&ctx, &floor, &mut cursors).await;
+        if let Some(tx) = ctx.auto_resume_tx.as_ref() {
+            let _ = tx.send(crate::auto_resume::AutoResumeEvent::ArcLogChanged);
+        }
     }
 }
 

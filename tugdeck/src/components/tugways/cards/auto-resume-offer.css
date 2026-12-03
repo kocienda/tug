@@ -1,3 +1,9 @@
+/* @tug-pairings:
+   - --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest  (the low-battery line, inside the inline dialog's frame)
+   Everything else the offer shows is colored by `TugInlineDialog` and its
+   buttons ([L20]); the sleep line is the one color this file sets.
+*/
+
 /* AutoResumeOffer — the auto-resume beneath a refused turn's notice or an arc's
    stop receipt. The frame, title and buttons are the inline dialog's own;
    what is the offer's alone is that it sits just under the row it belongs to,
@@ -11,7 +17,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The low-battery fact under an armed countdown: quiet, on its own line. */
+/* The low-battery fact under an armed countdown: quiet, on its own line.
+   It sits inside the inline dialog's frame, whose background is the raised
+   surface. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .auto-resume-offer-sleep {
   display: block;
   color: var(--tug7-element-global-text-normal-muted-rest);

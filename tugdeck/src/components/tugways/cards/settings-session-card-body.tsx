@@ -438,8 +438,8 @@ export function SettingsSessionCardBody() {
             />
           </div>
           <TugLabel size="sm" emphasis="calm">
-            Closing the lid still puts the Mac to sleep; the resume then waits
-            until it wakes.
+            Closing the lid still puts the Mac to sleep. A resume more than ten
+            minutes late is not sent; its offer asks instead.
           </TugLabel>
           {hasBattery ? (
             <div className="settings-session-card-row" data-testid="settings-battery-floor">

@@ -192,12 +192,13 @@ pub(crate) async fn supervisor(
     // ([P04]).
     let (turn_complete_tx, turn_complete_rx) = mpsc::channel::<String>(64);
     let (arc_tick_tx, arc_tick_rx) = mpsc::channel::<String>(64);
-    // The auto-resume scheduler's events: a refused turn, a turn opened, and
-    // the deck's presses on the offer. Its clock reads the wall clock against
-    // this process's start, which is what tells a reset missed while Tug was
-    // not running from one that passed while the Mac slept.
-    let (auto_resume_tx, auto_resume_rx) = mpsc::channel::<crate::auto_resume::AutoResumeEvent>(64);
-    let auto_resume_boot_at = crate::auto_resume::now_secs();
+    // The auto-resume scheduler's events: a refused turn, a turn opened or
+    // ended, the deck's presses on the offer, the app's power and wake
+    // reports, a session reaching Live, the arc log growing, and its settings
+    // changing. Unbounded, because a dropped event is a resume that never
+    // arms or one the user did not want.
+    let (auto_resume_tx, auto_resume_rx) =
+        mpsc::unbounded_channel::<crate::auto_resume::AutoResumeEvent>();
     let (wheel_tick_tx, wheel_tick_rx) = mpsc::channel::<String>(64);
     let (semantic_tick_tx, semantic_tick_rx) = mpsc::channel::<String>(64);
     // And the turn end alone, for the arc statement follower: an answer that
@@ -903,7 +904,22 @@ pub(crate) async fn supervisor(
     ));
 
     // Auto-resume after a usage limit: arm each refusal, fire at its reset,
-    // and publish each line's offer.
+    // and publish each line's offer. Its settings domain is watched so a
+    // change to keep-awake reaches the app at once, and the SESSION_STATE
+    // broadcast is read for each session that reaches Live.
+    let auto_resume_settings = bank_client.as_ref().map(|bank| {
+        let tx = auto_resume_tx.clone();
+        bank.on_domain_changed(move |domain, _snapshot| {
+            if domain == crate::auto_resume::AUTO_RESUME_DOMAIN {
+                let _ = tx.send(crate::auto_resume::AutoResumeEvent::SettingsChanged);
+            }
+        })
+    });
+    tokio::spawn(crate::auto_resume::forward_session_ready(
+        supervisor.session_state.sender().subscribe(),
+        auto_resume_tx.clone(),
+        cancel.clone(),
+    ));
     tokio::spawn(crate::auto_resume::run_auto_resume(
         crate::auto_resume::AutoResumeScheduler {
             host: crate::auto_resume::SupervisorHost {
@@ -913,14 +929,17 @@ pub(crate) async fn supervisor(
                 host_link: feed_router.host_link.clone(),
             },
             ledger: Arc::clone(&ledger),
-            boot_at: auto_resume_boot_at,
             keep_awake_sent: parking_lot::Mutex::new(None),
         },
         auto_resume_rx,
+        auto_resume_settings,
         cancel.clone(),
     ));
-    // Tug.app's battery reports reach the scheduler through the host link.
-    feed_router.host_link.attach_power(auto_resume_tx);
+    // Tug.app's battery and wake reports reach the scheduler through the host
+    // link.
+    feed_router
+        .host_link
+        .attach_scheduler(auto_resume_tx.clone());
 
     tokio::spawn(wheel::run_wheel(
         wheel::WheelContext {
@@ -940,6 +959,7 @@ pub(crate) async fn supervisor(
             supervisor: Arc::clone(&supervisor),
             sessions: Arc::clone(&ledger),
             cancel: cancel.clone(),
+            auto_resume_tx: Some(auto_resume_tx),
         },
     ));
 

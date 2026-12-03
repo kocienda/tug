@@ -163,7 +163,8 @@ describe.skipIf(!SHOULD_RUN)("at0913 — the auto-resume offer", () => {
         // ── Missed: ask, with Not now beside it. ──
         await card.evalJS(autoResume("missed"));
         await card.waitForCondition<boolean>(stateIs("missed"), { timeoutMs: 5_000 });
-        expect(await card.evalJS<string>(offerText)).toContain("while Tug was closed");
+        expect(await card.evalJS<string>(offerText)).toContain("The limit reset");
+        expect(await card.evalJS<string>(offerText)).not.toContain("while Tug was closed");
         await card.click('[data-testid="auto-resume-not-now"]');
         await card.click('[data-testid="auto-resume-now"]');
         expect(await card.evalJS<string[]>("window.__tug.autoResumePresses()")).toEqual([

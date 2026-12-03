@@ -33,25 +33,35 @@ impl AgentSupervisor {
     /// Resume a stopped arc on its bound session, as the receipt's Resume
     /// press does — the same handler, so the deck hears the same
     /// `bind_arc_ok` and `arc_resume_ok` — and wake the arc runner so the
-    /// stage starts on this sweep rather than the minute clock's.
-    pub(crate) async fn auto_resume_arc(&self, session: &str, project_dir: &str, arc: &str) {
+    /// stage starts on this sweep rather than the minute clock's. A refusal
+    /// is returned, and wakes nothing.
+    pub(crate) async fn auto_resume_arc(
+        &self,
+        session: &str,
+        project_dir: &str,
+        arc: &str,
+    ) -> Result<(), String> {
         self.do_arc_resume(&BindArcPayload {
             tug_session_id: session.to_owned(),
             project_dir: project_dir.to_owned(),
             arc: arc.to_owned(),
         })
-        .await;
+        .await?;
         if let Some(tx) = self.arc_tick_tx.as_ref() {
             let _ = tx.try_send(session.to_owned());
         }
+        Ok(())
     }
 
     /// Tell the scheduler something it reads: a turn refused at a limit, a
-    /// turn opened, or a press. Dropped quietly when no scheduler is wired,
-    /// which is every test that builds a bare supervisor.
+    /// turn opened or ended, a card closed, or a press. The channel is
+    /// unbounded: a dropped refusal is a resume that never arms, and a dropped
+    /// turn-opened a "continue" the user did not want. Dropped quietly only
+    /// when no scheduler is wired, which is every test that builds a bare
+    /// supervisor.
     pub(crate) fn notify_auto_resume(&self, event: AutoResumeEvent) {
         if let Some(tx) = self.auto_resume_tx.as_ref() {
-            let _ = tx.try_send(event);
+            let _ = tx.send(event);
         }
     }
 

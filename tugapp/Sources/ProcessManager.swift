@@ -755,6 +755,14 @@ class ProcessManager {
         connection.send(msg)
     }
 
+    /// Tell tugcast the Mac woke from sleep. Its auto-resume timer runs on a
+    /// clock that stands still through a sleep, so this is what has it read
+    /// its armed resumes on time.
+    func sendWoke() {
+        guard let connection = controlConnection else { return }
+        connection.send(["type": "woke"])
+    }
+
     /// Send dev_mode control message to tugcast via UDS.
     ///
     /// Pass `vitePort` so tugcast can configure its origin allowlist with the actual

@@ -4,16 +4,22 @@
 //! A turn refused at a Claude usage limit carries the time the limit resets.
 //! When auto-resume is on, the refusal arms one row in `sessions.db`'s
 //! `auto_resumes` table, keyed by the session's line so it survives a
-//! rotation and a relaunch. Every check reads each row against the wall
+//! rotation and a relaunch. Every evaluation reads each row against the wall
 //! clock through [`auto_resume_action`], which is pure, so the timing rules
 //! are tested here without a clock, a ledger or a session.
 //!
+//! The scheduler evaluates on events and never on a schedule: once at boot,
+//! then at one deadline timer set to the nearest armed row's next moment, and
+//! whenever something it reads changes — Tug.app saying the Mac woke, a
+//! session reaching Live, a turn ending, the arc log growing. The settings
+//! domain changing re-syncs keep-awake at once.
+//!
 //! The wall clock is the clock on purpose. The clock behind tokio's timers
-//! stops while macOS sleeps, so a timer armed for the reset would fire late
-//! after a sleep; comparing `now` against the reset fires on the first check
-//! after waking instead. A reset that passed while the Mac slept with Tug
-//! running is therefore fired on wake, and only one that passed before this
-//! tugcast started is asked about (`Missed`).
+//! stops while macOS sleeps, so the deadline timer fires late after a sleep by
+//! the sleep's length; the wake notice is what evaluates on time. There is no
+//! fallback tick: without Tug.app attached the timer is simply late, and a
+//! resume later than [`AUTO_RESUME_LATE_SECS`] is asked about (`Missed`)
+//! rather than fired.
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -35,23 +41,21 @@ use crate::session_ledger::SessionLedger;
 /// is not refused by a limit that has not quite reset on the server's side.
 pub const AUTO_RESUME_GRACE_SECS: u64 = 60;
 
+/// How late past its due time a resume may still fire on its own. Later than
+/// this it is Missed and asks, whatever made it late: a sleep, Tug not
+/// running, or a session that stayed busy. Wide enough for staggered resumes
+/// and a session finishing a turn, narrow enough that the user is plausibly
+/// still there.
+pub const AUTO_RESUME_LATE_SECS: u64 = 600;
+
 /// The tugbank domain and key of **Auto-resume after a usage limit**. Absent,
 /// wrongly typed and unreadable all read as on: the setting is on by default.
 pub const AUTO_RESUME_DOMAIN: &str = "dev.tugapp.autoresume";
 pub const AUTO_RESUME_ENABLED_KEY: &str = "enabled";
 
-/// How often every row is read against the wall clock.
-pub const AUTO_RESUME_CHECK: Duration = Duration::from_secs(30);
-
-/// The gap between two resumes that fall due on one check. The limit is the
+/// The gap between two resumes that fall due on one evaluation. The limit is the
 /// account's, so a burst of resumes would spend the fresh window at once.
 pub const AUTO_RESUME_STAGGER: Duration = Duration::from_secs(5);
-
-/// How long after arming an arc row its arc may not yet show the limit. The
-/// arc runner writes the arc's `usage limit` stop on the sweep the refused
-/// turn's end wakes, which is moments after the refusal arms the row here; a
-/// check in that gap must not read the arc as picked up already.
-pub const AUTO_RESUME_ARC_SETTLE_SECS: u64 = 120;
 
 /// What a plain session is sent: the refused prompt is already in Claude's
 /// history, and a limit can land among tool calls, where a re-send would
@@ -141,9 +145,10 @@ pub enum AutoResumeState {
     /// Waiting for the reset, and will fire on its own.
     Armed,
     /// Not armed: the user turned it off, or the setting was off at the
-    /// refusal, or the refusal named no reset time.
+    /// refusal, or the refusal named no reset time still to come.
     Off,
-    /// The reset passed while Tug was not running; the offer asks.
+    /// The resume fell due more than [`AUTO_RESUME_LATE_SECS`] ago without
+    /// firing; the offer asks.
     Missed,
     /// It fired.
     Done,
@@ -222,24 +227,24 @@ pub enum AutoResumeAction {
     Fire,
     /// Nothing yet.
     Wait,
-    /// The reset passed before this tugcast started: ask rather than fire.
+    /// The resume is too late to fire on its own: ask rather than fire.
     MarkMissed,
     /// The row is over: remove it.
     Drop,
 }
 
-/// Decide a row against the wall clock. `now` and `boot_at` are epoch
-/// seconds; `boot_at` is when this tugcast started.
+/// Decide a row against the wall clock. `now` is epoch seconds.
 ///
 /// A closed line or a cancelling act drops the row whatever its state, since
 /// the offer it backs no longer applies. Only an armed row moves on its own:
-/// once due, it is marked missed when its due time fell before this tugcast
-/// started, and otherwise fires as soon as the session is live and idle.
+/// once due, it fires as soon as the session is live and idle, for up to
+/// [`AUTO_RESUME_LATE_SECS`]; past that it is marked missed. Why it is late
+/// is not read, so a sleep, a relaunch and a session that stayed busy all end
+/// the same way: asked, never fired unasked.
 pub fn auto_resume_action(
     row: &AutoResumeRow,
     facts: &AutoResumeFacts,
     now: u64,
-    boot_at: u64,
 ) -> AutoResumeAction {
     if !facts.line_open || facts.cancelled {
         return AutoResumeAction::Drop;
@@ -254,11 +259,7 @@ pub fn auto_resume_action(
     if now < due {
         return AutoResumeAction::Wait;
     }
-    // Missed means the reset passed while Tug was not running to see it: due
-    // before this tugcast started, on a row armed before it started too. A
-    // row armed again after boot over a reset already past is the user asking
-    // for the resume, and fires.
-    if due < boot_at && row.armed_at < boot_at {
+    if now > due.saturating_add(AUTO_RESUME_LATE_SECS) {
         return AutoResumeAction::MarkMissed;
     }
     if !facts.live || facts.busy {
@@ -306,6 +307,39 @@ pub enum AutoResumeEvent {
         low_battery_floor: Option<u8>,
         has_battery: Option<bool>,
     },
+    /// Tug.app says the Mac woke: the deadline timer's clock stood still
+    /// through the sleep, so every row is read again now.
+    Woke,
+    /// `session` reached Live and can take a turn: a due row waiting on it
+    /// may fire.
+    SessionReady { session: String },
+    /// A turn ended on `session`: a due row waiting on it may fire.
+    TurnEnded { session: String },
+    /// An arc log grew: an arc row whose arc was picked up or ended goes.
+    ArcLogChanged,
+    /// The auto-resume settings domain changed: keep-awake follows it now.
+    SettingsChanged,
+    /// The arc runner wrote a `usage limit` stop for `arc`, bound on
+    /// `session`: the line's row is the arc's. Sent after the stop is in the
+    /// arc's log, so the row never reads its arc as already picked up.
+    ArcLimitStopped {
+        session: String,
+        project_dir: String,
+        arc: String,
+        resets_at: Option<u64>,
+        rate_limit_type: Option<String>,
+    },
+}
+
+impl AutoResumeEvent {
+    /// Whether this event changes a fact a row is decided on, so every row
+    /// is read again after it.
+    fn evaluates(&self) -> bool {
+        matches!(
+            self,
+            Self::Woke | Self::SessionReady { .. } | Self::TurnEnded { .. } | Self::ArcLogChanged
+        )
+    }
 }
 
 /// The refused turn's `msg_id`, from its `turn_complete` payload: the anchor
@@ -368,15 +402,16 @@ pub(crate) trait AutoResumeHost: Send + Sync {
         project_dir: &str,
         arc: &str,
     ) -> impl Future<Output = bool> + Send;
-    /// Send a plain session its "continue".
-    fn send_continue(&self, session: &str) -> impl Future<Output = ()> + Send;
-    /// Resume an arc on its bound session.
+    /// Send a plain session its "continue". `Err` when the session did not
+    /// take the turn.
+    fn send_continue(&self, session: &str) -> impl Future<Output = Result<(), String>> + Send;
+    /// Resume an arc on its bound session. `Err` carries the refusal.
     fn resume_arc(
         &self,
         session: &str,
         project_dir: &str,
         arc: &str,
-    ) -> impl Future<Output = ()> + Send;
+    ) -> impl Future<Output = Result<(), String>> + Send;
     /// Publish a line's state to the session's card.
     fn publish(&self, session: &str, payload: &[u8]);
     /// The **Auto-resume after a usage limit** setting, read at each refusal.
@@ -395,8 +430,6 @@ pub(crate) trait AutoResumeHost: Send + Sync {
 pub(crate) struct AutoResumeScheduler<H> {
     pub host: H,
     pub ledger: Arc<SessionLedger>,
-    /// When this tugcast started, in epoch seconds.
-    pub boot_at: u64,
     /// What Tug.app was last told about keep-awake, so it is told only when
     /// that changes.
     pub keep_awake_sent: parking_lot::Mutex<Option<KeepAwake>>,
@@ -458,6 +491,13 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
                 self.publish(&session, None);
             }
             AutoResumeEvent::Press { session, press } => self.press(&session, press, now).await,
+            AutoResumeEvent::ArcLimitStopped {
+                session,
+                project_dir,
+                arc,
+                resets_at,
+                rate_limit_type,
+            } => self.arc_stopped(&session, project_dir, arc, resets_at, rate_limit_type, now),
             AutoResumeEvent::Power {
                 low_battery_floor,
                 has_battery,
@@ -467,6 +507,13 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
                 }
                 self.power(low_battery_floor);
             }
+            // Read in the evaluation that follows, or, for the settings, in
+            // the keep-awake sync below.
+            AutoResumeEvent::Woke
+            | AutoResumeEvent::SessionReady { .. }
+            | AutoResumeEvent::TurnEnded { .. }
+            | AutoResumeEvent::ArcLogChanged
+            | AutoResumeEvent::SettingsChanged => {}
         }
         self.sync_keep_awake();
     }
@@ -486,7 +533,8 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
 
     /// Tell Tug.app whether to keep the Mac awake, when that has changed: on
     /// while the setting is on and a resume is armed. The setting is read on
-    /// every sync, so a change to it reaches the app by the next check.
+    /// every sync, and a change to it is an event of its own, so it reaches
+    /// the app at once.
     pub fn sync_keep_awake(&self) {
         let Ok(rows) = self.ledger.list_auto_resumes() else {
             return;
@@ -502,8 +550,38 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
         }
     }
 
-    /// A refusal arms the line's row, replacing any earlier one: Armed when
-    /// the setting is on and the refusal named a reset, Off otherwise.
+    /// The state a new row for `resets_at` takes: Armed when the setting is
+    /// on and the due time is still to come, Off otherwise. A due time
+    /// already passed gives nothing to wait for, so a resume refused again
+    /// before the limit has really reset stops after one try. And a row that
+    /// is Off for the same reset stays Off: the user's cancel answered that
+    /// limit, not one turn. A later reset is a new limit and arms as before.
+    fn new_state(
+        &self,
+        prior: Option<&AutoResumeRow>,
+        resets_at: Option<u64>,
+        now: u64,
+    ) -> AutoResumeState {
+        let kept_off = prior.is_some_and(|prior| {
+            prior.state == AutoResumeState::Off && prior.resets_at == resets_at
+        });
+        let due_ahead = resets_at
+            .map(|at| at.saturating_add(AUTO_RESUME_GRACE_SECS))
+            .is_some_and(|due| due > now);
+        if !kept_off && due_ahead && self.host.enabled() {
+            AutoResumeState::Armed
+        } else {
+            AutoResumeState::Off
+        }
+    }
+
+    /// A refusal arms the line's turn row, replacing any earlier one, in the
+    /// state [`Self::new_state`] decides. Whether the row is an arc's is the
+    /// arc's stop to say, never the card's binding: a refusal on an
+    /// arc-bound card outside a running stage has no arc stop coming, and
+    /// keeps its offer under the notice. When the stop came first, the line
+    /// already holds the arc's row for this reset, and the refusal only
+    /// gives it the notice's anchor.
     fn arm(
         &self,
         session: &str,
@@ -519,20 +597,29 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
             );
             return;
         };
-        let state = if resets_at.is_some() && self.host.enabled() {
-            AutoResumeState::Armed
-        } else {
-            AutoResumeState::Off
-        };
+        let prior = self.ledger.auto_resume_for_session(session).ok().flatten();
+        if let Some(prior) = prior
+            .as_ref()
+            .filter(|p| p.kind == AutoResumeKind::Arc && p.resets_at == resets_at)
+        {
+            let row = AutoResumeRow {
+                session_id: session.to_owned(),
+                anchor,
+                rate_limit_type: prior.rate_limit_type.clone().or(rate_limit_type),
+                ..prior.clone()
+            };
+            if let Err(err) = self.ledger.upsert_auto_resume(&row) {
+                warn!(error = %err, "auto_resume anchor write failed");
+            }
+            self.publish_line_of(session);
+            return;
+        }
+        let state = self.new_state(prior.as_ref(), resets_at, now);
         let row = AutoResumeRow {
             line_id: String::new(),
             session_id: session.to_owned(),
-            kind: if owner.arc_name.is_some() {
-                AutoResumeKind::Arc
-            } else {
-                AutoResumeKind::Turn
-            },
-            arc_name: owner.arc_name,
+            kind: AutoResumeKind::Turn,
+            arc_name: None,
             project_dir: owner.project_dir,
             resets_at,
             rate_limit_type,
@@ -547,6 +634,50 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
         self.publish_line_of(session);
     }
 
+    /// The arc runner stopped `arc` at its usage limit: the line's row is
+    /// the arc's. A row for the same reset — the refusal's, when it came
+    /// first — becomes the arc's and keeps its state, since that was decided
+    /// at the refusal. With none, the stop arms the row itself, as a refusal
+    /// would, so the order the two arrive in does not matter.
+    fn arc_stopped(
+        &self,
+        session: &str,
+        project_dir: String,
+        arc: String,
+        resets_at: Option<u64>,
+        rate_limit_type: Option<String>,
+        now: u64,
+    ) {
+        let prior = self.ledger.auto_resume_for_session(session).ok().flatten();
+        let row = match prior.as_ref().filter(|p| p.resets_at == resets_at) {
+            Some(prior) => AutoResumeRow {
+                session_id: session.to_owned(),
+                kind: AutoResumeKind::Arc,
+                arc_name: Some(arc),
+                project_dir,
+                rate_limit_type: prior.rate_limit_type.clone().or(rate_limit_type),
+                ..prior.clone()
+            },
+            None => AutoResumeRow {
+                line_id: String::new(),
+                session_id: session.to_owned(),
+                kind: AutoResumeKind::Arc,
+                arc_name: Some(arc),
+                project_dir,
+                resets_at,
+                rate_limit_type,
+                anchor: String::new(),
+                state: self.new_state(prior.as_ref(), resets_at, now),
+                armed_at: now,
+            },
+        };
+        if let Err(err) = self.ledger.upsert_auto_resume(&row) {
+            warn!(error = %err, "auto_resume arc row write failed");
+            return;
+        }
+        self.publish_line_of(session);
+    }
+
     async fn press(&self, session: &str, press: AutoResumePress, now: u64) {
         let Some(row) = self.ledger.auto_resume_for_session(session).ok().flatten() else {
             // Nothing to press: say so, so a stale offer clears.
@@ -555,6 +686,11 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
         };
         match press {
             AutoResumePress::Cancel => self.move_to(&row, session, AutoResumeState::Off, now),
+            // Asked for over a reset already past: nothing to count down to,
+            // so it resumes now.
+            AutoResumePress::Arm if row.due_at().is_some_and(|due| due <= now) => {
+                self.fire(&row, now).await;
+            }
             AutoResumePress::Arm if row.resets_at.is_some() => {
                 self.move_to(&row, session, AutoResumeState::Armed, now);
             }
@@ -572,7 +708,9 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
     }
 
     /// Resume the row's work, marking it Done first so the turn the resume
-    /// opens does not read as the user's cancelling act.
+    /// opens does not read as the user's cancelling act. Done means the
+    /// resume was accepted: a refused one moves the row to Off, where the
+    /// offer says Resume again rather than claiming it worked.
     async fn fire(&self, row: &AutoResumeRow, now: u64) {
         let target = self.target(row);
         if let Err(err) =
@@ -589,11 +727,20 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
             session = %target,
             kind = row.kind.as_str(),
         );
-        match (row.kind, row.arc_name.as_deref()) {
+        let outcome = match (row.kind, row.arc_name.as_deref()) {
             (AutoResumeKind::Arc, Some(arc)) => {
-                self.host.resume_arc(&target, &row.project_dir, arc).await;
+                self.host.resume_arc(&target, &row.project_dir, arc).await
             }
             _ => self.host.send_continue(&target).await,
+        };
+        if let Err(reason) = outcome {
+            warn!(
+                session = %target,
+                kind = row.kind.as_str(),
+                reason = %reason,
+                "auto_resume: the resume was refused; the offer goes back to Off",
+            );
+            self.move_to(row, &target, AutoResumeState::Off, now);
         }
     }
 
@@ -614,8 +761,7 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
             let cancelled = match (row.kind, row.arc_name.as_deref(), row.state) {
                 (_, _, AutoResumeState::Done) => false,
                 (AutoResumeKind::Arc, Some(arc), _) => {
-                    now >= row.armed_at.saturating_add(AUTO_RESUME_ARC_SETTLE_SECS)
-                        && !self.host.arc_waiting_on_limit(&row.project_dir, arc).await
+                    !self.host.arc_waiting_on_limit(&row.project_dir, arc).await
                 }
                 _ => false,
             };
@@ -625,7 +771,7 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
                 busy,
                 cancelled,
             };
-            match auto_resume_action(&row, &facts, now, self.boot_at) {
+            match auto_resume_action(&row, &facts, now) {
                 AutoResumeAction::Wait => {}
                 AutoResumeAction::MarkMissed => {
                     self.move_to(&row, &target, AutoResumeState::Missed, now);
@@ -647,28 +793,111 @@ impl<H: AutoResumeHost> AutoResumeScheduler<H> {
         }
         self.sync_keep_awake();
     }
+
+    /// The next wall-clock second an armed row's decision changes on its own,
+    /// after `now`: its due time, or, once due and still waiting on its
+    /// session, the edge of the late window where it turns Missed. `None`
+    /// when no row is armed, and then nothing is timed.
+    pub fn next_deadline(&self, now: u64) -> Option<u64> {
+        let rows = self.ledger.list_auto_resumes().ok()?;
+        next_deadline(&rows, now)
+    }
 }
 
-/// The scheduler's loop: a check at once — which is where a reset missed
-/// while Tug was not running is marked — then one on every tick of the
-/// clock, and an event whenever one arrives.
+/// [`AutoResumeScheduler::next_deadline`] over rows already read.
+pub fn next_deadline(rows: &[AutoResumeRow], now: u64) -> Option<u64> {
+    rows.iter()
+        .filter(|row| row.state == AutoResumeState::Armed)
+        .filter_map(AutoResumeRow::due_at)
+        .map(|due| {
+            if now < due {
+                due
+            } else {
+                due.saturating_add(AUTO_RESUME_LATE_SECS).saturating_add(1)
+            }
+        })
+        .filter(|at| *at > now)
+        .min()
+}
+
+/// The scheduler's loop. One evaluation at boot, which is where a reset
+/// missed while Tug was not running is marked; then an evaluation at the
+/// deadline timer and after every event that changes what a row is decided
+/// on. Nothing wakes on a schedule to look.
+///
+/// `_settings` is the tugbank subscription that sends
+/// [`AutoResumeEvent::SettingsChanged`], held here for as long as the loop
+/// runs, since dropping it unregisters the callback.
 pub(crate) async fn run_auto_resume<H: AutoResumeHost>(
     scheduler: AutoResumeScheduler<H>,
-    mut events: mpsc::Receiver<AutoResumeEvent>,
+    mut events: mpsc::UnboundedReceiver<AutoResumeEvent>,
+    _settings: Option<tugbank_core::CallbackHandle>,
     cancel: CancellationToken,
 ) {
-    let mut clock = tokio::time::interval(AUTO_RESUME_CHECK);
-    clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    scheduler.check(now_secs(), AUTO_RESUME_STAGGER).await;
     loop {
+        let wait = scheduler
+            .next_deadline(now_secs())
+            .map(|at| Duration::from_secs(at.saturating_sub(now_secs())));
+        let deadline = async {
+            match wait {
+                Some(wait) => tokio::time::sleep(wait).await,
+                None => std::future::pending().await,
+            }
+        };
         tokio::select! {
             () = cancel.cancelled() => break,
             event = events.recv() => match event {
-                Some(event) => scheduler.handle(event, now_secs()).await,
+                Some(event) => {
+                    let evaluates = event.evaluates();
+                    scheduler.handle(event, now_secs()).await;
+                    if evaluates {
+                        scheduler.check(now_secs(), AUTO_RESUME_STAGGER).await;
+                    }
+                }
                 None => break,
             },
-            _ = clock.tick() => scheduler.check(now_secs(), AUTO_RESUME_STAGGER).await,
+            () = deadline => scheduler.check(now_secs(), AUTO_RESUME_STAGGER).await,
         }
     }
+}
+
+/// Hand the scheduler each session that reaches Live, read off the
+/// SESSION_STATE broadcast the supervisor already publishes at that edge. A
+/// lagged receiver has missed edges it cannot name, so it asks for an
+/// evaluation of every row instead.
+pub(crate) async fn forward_session_ready(
+    mut states: tokio::sync::broadcast::Receiver<Frame>,
+    tx: mpsc::UnboundedSender<AutoResumeEvent>,
+    cancel: CancellationToken,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        let frame = tokio::select! {
+            () = cancel.cancelled() => return,
+            frame = states.recv() => frame,
+        };
+        let event = match frame {
+            Ok(frame) => match session_ready(&frame.payload) {
+                Some(session) => AutoResumeEvent::SessionReady { session },
+                None => continue,
+            },
+            Err(RecvError::Lagged(_)) => AutoResumeEvent::Woke,
+            Err(RecvError::Closed) => return,
+        };
+        if tx.send(event).is_err() {
+            return;
+        }
+    }
+}
+
+/// The session a SESSION_STATE payload says reached Live.
+fn session_ready(payload: &[u8]) -> Option<String> {
+    let value = serde_json::from_slice::<serde_json::Value>(payload).ok()?;
+    if value.get("state")?.as_str()? != "live" {
+        return None;
+    }
+    value.get("tug_session_id")?.as_str().map(str::to_owned)
 }
 
 /// The production host: the supervisor for sessions, the arc log for arcs,
@@ -697,7 +926,7 @@ impl AutoResumeHost for SupervisorHost {
         .unwrap_or(false)
     }
 
-    async fn send_continue(&self, session: &str) {
+    async fn send_continue(&self, session: &str) -> Result<(), String> {
         // The wheel's own delivery: the opener on CODE_OUTPUT so the card
         // draws the row, the submission through the dispatcher, and Tug's
         // record that it was not the user who typed it.
@@ -712,8 +941,9 @@ impl AutoResumeHost for SupervisorHost {
                 Some(&submission_id),
             ),
         ));
-        self.supervisor
-            .dispatch_one(Frame::new(
+        let accepted = self
+            .supervisor
+            .dispatch_accepted(Frame::new(
                 FeedId::CODE_INPUT,
                 crate::feeds::base_motion::user_message_payload(
                     session,
@@ -722,15 +952,19 @@ impl AutoResumeHost for SupervisorHost {
                 ),
             ))
             .await;
+        if !accepted {
+            return Err("the session did not take the turn".to_owned());
+        }
         self.supervisor
             .sessions_recorder
             .record_wheel_prompt(session, AUTO_RESUME_PROMPT);
+        Ok(())
     }
 
-    async fn resume_arc(&self, session: &str, project_dir: &str, arc: &str) {
+    async fn resume_arc(&self, session: &str, project_dir: &str, arc: &str) -> Result<(), String> {
         self.supervisor
             .auto_resume_arc(session, project_dir, arc)
-            .await;
+            .await
     }
 
     fn publish(&self, session: &str, payload: &[u8]) {
@@ -786,7 +1020,6 @@ mod tests {
     use super::*;
 
     const RESET: u64 = 1_793_074_200;
-    const BOOT: u64 = RESET - 3_600;
 
     fn row(state: AutoResumeState) -> AutoResumeRow {
         AutoResumeRow {
@@ -820,7 +1053,7 @@ mod tests {
     fn an_armed_row_fires_once_its_reset_and_grace_have_passed() {
         let r = row(AutoResumeState::Armed);
         assert_eq!(
-            auto_resume_action(&r, &ready(), due(), BOOT),
+            auto_resume_action(&r, &ready(), due()),
             AutoResumeAction::Fire
         );
     }
@@ -829,33 +1062,51 @@ mod tests {
     fn an_armed_row_waits_until_the_grace_after_its_reset() {
         let r = row(AutoResumeState::Armed);
         assert_eq!(
-            auto_resume_action(&r, &ready(), RESET - 1, BOOT),
+            auto_resume_action(&r, &ready(), RESET - 1),
             AutoResumeAction::Wait
         );
         assert_eq!(
-            auto_resume_action(&r, &ready(), due() - 1, BOOT),
+            auto_resume_action(&r, &ready(), due() - 1),
             AutoResumeAction::Wait
         );
     }
 
     #[test]
-    fn a_reset_that_passed_before_tugcast_started_is_missed() {
+    fn a_resume_fires_on_its_own_only_within_the_late_window() {
+        // A check that comes late, as a sleep or a relaunch makes it, still
+        // fires up to the window's edge; one past it asks instead.
         let r = row(AutoResumeState::Armed);
-        let boot = due() + 1;
         assert_eq!(
-            auto_resume_action(&r, &ready(), boot + 30, boot),
+            auto_resume_action(&r, &ready(), due() + AUTO_RESUME_LATE_SECS),
+            AutoResumeAction::Fire
+        );
+        assert_eq!(
+            auto_resume_action(&r, &ready(), due() + AUTO_RESUME_LATE_SECS + 1),
             AutoResumeAction::MarkMissed
         );
     }
 
     #[test]
-    fn a_reset_that_passed_while_the_mac_slept_with_tug_running_fires_on_wake() {
-        // Tug started before the reset and the first check after it comes
-        // hours late, as a sleep makes it: that fires, it does not ask.
+    fn a_reset_that_passed_over_a_long_sleep_is_missed_not_fired_on_wake() {
+        // The long weekend: the Mac slept through the reset and wakes days
+        // later. Nothing fires unasked.
         let r = row(AutoResumeState::Armed);
         assert_eq!(
-            auto_resume_action(&r, &ready(), due() + 6 * 3_600, BOOT),
-            AutoResumeAction::Fire
+            auto_resume_action(&r, &ready(), due() + 3 * 86_400),
+            AutoResumeAction::MarkMissed
+        );
+    }
+
+    #[test]
+    fn a_session_that_stayed_busy_past_the_window_is_missed_too() {
+        let r = row(AutoResumeState::Armed);
+        let busy = AutoResumeFacts {
+            busy: true,
+            ..ready()
+        };
+        assert_eq!(
+            auto_resume_action(&r, &busy, due() + AUTO_RESUME_LATE_SECS + 1),
+            AutoResumeAction::MarkMissed
         );
     }
 
@@ -870,14 +1121,8 @@ mod tests {
             busy: true,
             ..ready()
         };
-        assert_eq!(
-            auto_resume_action(&r, &down, due(), BOOT),
-            AutoResumeAction::Wait
-        );
-        assert_eq!(
-            auto_resume_action(&r, &busy, due(), BOOT),
-            AutoResumeAction::Wait
-        );
+        assert_eq!(auto_resume_action(&r, &down, due()), AutoResumeAction::Wait);
+        assert_eq!(auto_resume_action(&r, &busy, due()), AutoResumeAction::Wait);
     }
 
     #[test]
@@ -893,7 +1138,7 @@ mod tests {
             AutoResumeState::Done,
         ] {
             assert_eq!(
-                auto_resume_action(&row(state), &cancelled, due(), BOOT),
+                auto_resume_action(&row(state), &cancelled, due()),
                 AutoResumeAction::Drop,
                 "{state:?}"
             );
@@ -907,7 +1152,7 @@ mod tests {
             ..ready()
         };
         assert_eq!(
-            auto_resume_action(&row(AutoResumeState::Armed), &closed, RESET - 10, BOOT),
+            auto_resume_action(&row(AutoResumeState::Armed), &closed, RESET - 10),
             AutoResumeAction::Drop
         );
     }
@@ -920,7 +1165,7 @@ mod tests {
             AutoResumeState::Done,
         ] {
             assert_eq!(
-                auto_resume_action(&row(state), &ready(), due() + 10, BOOT),
+                auto_resume_action(&row(state), &ready(), due() + 10),
                 AutoResumeAction::Wait,
                 "{state:?}"
             );
@@ -934,7 +1179,7 @@ mod tests {
             ..row(AutoResumeState::Armed)
         };
         assert_eq!(
-            auto_resume_action(&r, &ready(), due(), BOOT),
+            auto_resume_action(&r, &ready(), due()),
             AutoResumeAction::Drop
         );
     }
@@ -949,10 +1194,13 @@ mod tests {
         disabled: bool,
         /// Whether arcs still read as stopped at their limit.
         arc_picked_up: bool,
+        /// Whether a resume is refused, as a session gone or an arc that
+        /// will not bind refuses it.
+        refuse: bool,
         acts: std::sync::Mutex<Vec<String>>,
         published: std::sync::Mutex<Vec<(String, serde_json::Value)>>,
         /// The keep-awake setting, and whether the app is attached to hear it.
-        keep_awake_on: bool,
+        keep_awake_on: std::sync::atomic::AtomicBool,
         no_app: bool,
         keep_awake: std::sync::Mutex<Vec<KeepAwake>>,
     }
@@ -978,17 +1226,30 @@ mod tests {
         async fn arc_waiting_on_limit(&self, _project_dir: &str, _arc: &str) -> bool {
             !self.arc_picked_up
         }
-        async fn send_continue(&self, session: &str) {
+        async fn send_continue(&self, session: &str) -> Result<(), String> {
             self.acts
                 .lock()
                 .unwrap()
                 .push(format!("continue {session}"));
+            if self.refuse {
+                return Err("refused".into());
+            }
+            Ok(())
         }
-        async fn resume_arc(&self, session: &str, _project_dir: &str, arc: &str) {
+        async fn resume_arc(
+            &self,
+            session: &str,
+            _project_dir: &str,
+            arc: &str,
+        ) -> Result<(), String> {
             self.acts
                 .lock()
                 .unwrap()
                 .push(format!("resume {arc} on {session}"));
+            if self.refuse {
+                return Err("unknown_session".into());
+            }
+            Ok(())
         }
         fn publish(&self, session: &str, payload: &[u8]) {
             self.published
@@ -1000,7 +1261,7 @@ mod tests {
             !self.disabled
         }
         fn keep_awake_setting(&self) -> (bool, Option<u8>) {
-            (self.keep_awake_on, Some(10))
+            (self.keep_awake_on.load(Ordering::Relaxed), Some(10))
         }
         fn send_keep_awake(&self, keep: KeepAwake) -> bool {
             if self.no_app {
@@ -1028,7 +1289,6 @@ mod tests {
         AutoResumeScheduler {
             host,
             ledger,
-            boot_at: BOOT,
             keep_awake_sent: parking_lot::Mutex::new(None),
         }
     }
@@ -1133,7 +1393,7 @@ mod tests {
         // ledger row is still there, which is why the close is its own event
         // rather than a fact the clock could read.
         let s = scheduler(FakeHost {
-            keep_awake_on: true,
+            keep_awake_on: true.into(),
             ..FakeHost::default()
         });
         s.handle(refused(Some(RESET)), NOW).await;
@@ -1159,12 +1419,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_reset_missed_before_boot_is_marked_and_asked_not_fired() {
-        let mut s = scheduler(FakeHost::default());
+    async fn a_resume_checked_past_the_late_window_is_marked_and_asked_not_fired() {
+        // Whether Tug was closed or the Mac asleep, the first check after the
+        // reset comes an hour late.
+        let s = scheduler(FakeHost::default());
         s.handle(refused(Some(RESET)), NOW).await;
-        // This tugcast started after the reset had come and gone.
-        s.boot_at = due() + 3_600;
-        s.check(s.boot_at + 5, Duration::ZERO).await;
+        s.check(due() + 3_600, Duration::ZERO).await;
         assert!(s.host.acts().is_empty());
         assert_eq!(stored(&s).unwrap().state, AutoResumeState::Missed);
         assert_eq!(s.host.last_state(), "missed");
@@ -1172,7 +1432,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_presses_move_the_offer_between_its_states() {
-        let mut s = scheduler(FakeHost::default());
+        let s = scheduler(FakeHost::default());
         s.handle(refused(Some(RESET)), NOW).await;
         let press = |press| AutoResumeEvent::Press {
             session: "s1".into(),
@@ -1187,10 +1447,8 @@ mod tests {
             "an Off row never fires on its own"
         );
 
-        // Armed again after a boot that came after the reset: the user asked
-        // for it, so it fires rather than being marked missed.
-        s.boot_at = due() + 10;
-        s.handle(press(AutoResumePress::Arm), due() + 20).await;
+        // Armed again before the reset: it counts down and fires.
+        s.handle(press(AutoResumePress::Arm), NOW + 2).await;
         assert_eq!(stored(&s).unwrap().state, AutoResumeState::Armed);
         s.check(due() + 30, Duration::ZERO).await;
         assert_eq!(s.host.acts(), vec!["continue s1"]);
@@ -1201,40 +1459,116 @@ mod tests {
         assert_eq!(stored(&s).unwrap().state, AutoResumeState::Done);
     }
 
-    #[tokio::test]
-    async fn an_arc_row_resumes_its_arc_and_drops_once_the_arc_is_picked_up() {
-        let s = scheduler(FakeHost::default());
+    fn arc_stop(resets_at: Option<u64>) -> AutoResumeEvent {
+        AutoResumeEvent::ArcLimitStopped {
+            session: "s1".into(),
+            project_dir: "/proj".into(),
+            arc: "gpu-wedge".into(),
+            resets_at,
+            rate_limit_type: Some("five_hour".into()),
+        }
+    }
+
+    fn bound(s: &AutoResumeScheduler<FakeHost>) {
         s.ledger
             .set_arc_binding("s1", Some(("arc-id", "gpu-wedge")))
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_arcs_stop_after_the_refusal_makes_the_row_the_arcs() {
+        let s = scheduler(FakeHost::default());
+        bound(&s);
         s.handle(refused(Some(RESET)), NOW).await;
+        assert_eq!(
+            stored(&s).unwrap().kind,
+            AutoResumeKind::Turn,
+            "a refusal alone arms a turn row, whatever the card's binding"
+        );
+        s.handle(arc_stop(Some(RESET)), NOW + 2).await;
         let row = stored(&s).unwrap();
         assert_eq!(row.kind, AutoResumeKind::Arc);
         assert_eq!(row.arc_name.as_deref(), Some("gpu-wedge"));
+        assert_eq!(row.state, AutoResumeState::Armed);
+        assert_eq!(row.anchor, "msg-9", "the refusal's anchor is kept");
+        assert_eq!(
+            s.host.published.lock().unwrap().last().unwrap().1["kind"],
+            "arc"
+        );
         s.check(due(), Duration::ZERO).await;
         assert_eq!(s.host.acts(), vec!["resume gpu-wedge on s1"]);
+    }
 
-        // An arc resumed by hand before its reset: past the settle, the arc
-        // no longer waits on the limit, and the row goes.
-        let by_hand = scheduler(FakeHost {
+    #[tokio::test]
+    async fn the_arcs_stop_before_the_refusal_makes_the_same_row() {
+        let s = scheduler(FakeHost::default());
+        bound(&s);
+        s.handle(arc_stop(Some(RESET)), NOW).await;
+        let row = stored(&s).expect("the stop arms the row itself");
+        assert_eq!(row.kind, AutoResumeKind::Arc);
+        assert_eq!(row.state, AutoResumeState::Armed);
+        s.handle(refused(Some(RESET)), NOW + 2).await;
+        let row = stored(&s).unwrap();
+        assert_eq!(
+            row.kind,
+            AutoResumeKind::Arc,
+            "the late refusal keeps the arc's row"
+        );
+        assert_eq!(row.arc_name.as_deref(), Some("gpu-wedge"));
+        assert_eq!(row.state, AutoResumeState::Armed);
+        assert_eq!(row.anchor, "msg-9");
+        s.check(due(), Duration::ZERO).await;
+        assert_eq!(s.host.acts(), vec!["resume gpu-wedge on s1"]);
+    }
+
+    #[tokio::test]
+    async fn the_arcs_stop_keeps_a_row_the_user_turned_off() {
+        let s = scheduler(FakeHost::default());
+        s.handle(refused(Some(RESET)), NOW).await;
+        let cancel = AutoResumeEvent::Press {
+            session: "s1".into(),
+            press: AutoResumePress::Cancel,
+        };
+        s.handle(cancel, NOW + 1).await;
+        s.handle(arc_stop(Some(RESET)), NOW + 2).await;
+        let row = stored(&s).unwrap();
+        assert_eq!(row.kind, AutoResumeKind::Arc);
+        assert_eq!(row.state, AutoResumeState::Off);
+    }
+
+    #[tokio::test]
+    async fn a_refusal_on_an_arc_bound_card_outside_a_stage_keeps_its_turn_offer() {
+        // No stage is running, so no arc stop comes: the row stays a turn's,
+        // drawn under the notice, and no arc reading drops it.
+        let s = scheduler(FakeHost {
             arc_picked_up: true,
             ..FakeHost::default()
         });
-        by_hand
-            .ledger
-            .set_arc_binding("s1", Some(("arc-id", "gpu-wedge")))
-            .unwrap();
-        by_hand.handle(refused(Some(RESET)), NOW).await;
-        by_hand.check(NOW + 1, Duration::ZERO).await;
-        assert!(
-            stored(&by_hand).is_some(),
-            "the stop may not be written yet"
-        );
-        by_hand
-            .check(NOW + AUTO_RESUME_ARC_SETTLE_SECS, Duration::ZERO)
-            .await;
-        assert!(stored(&by_hand).is_none());
-        assert!(by_hand.host.acts().is_empty());
+        bound(&s);
+        s.handle(refused(Some(RESET)), NOW).await;
+        s.check(NOW + 300, Duration::ZERO).await;
+        let row = stored(&s).expect("the offer stays");
+        assert_eq!(row.kind, AutoResumeKind::Turn);
+        assert_eq!(row.arc_name, None);
+        s.check(due(), Duration::ZERO).await;
+        assert_eq!(s.host.acts(), vec!["continue s1"]);
+    }
+
+    #[tokio::test]
+    async fn an_arc_resumed_by_hand_drops_its_row_at_the_next_reading() {
+        // The row is the arc's only once the stop is in the arc's log, so
+        // there is no gap to wait out: an arc no longer stopped at its limit
+        // was picked up, and the row goes.
+        let s = scheduler(FakeHost {
+            arc_picked_up: true,
+            ..FakeHost::default()
+        });
+        bound(&s);
+        s.handle(refused(Some(RESET)), NOW).await;
+        s.handle(arc_stop(Some(RESET)), NOW + 1).await;
+        s.check(NOW + 2, Duration::ZERO).await;
+        assert!(stored(&s).is_none());
+        assert!(s.host.acts().is_empty());
     }
 
     #[test]
@@ -1248,21 +1582,273 @@ mod tests {
         assert_eq!(none["state"], "none");
     }
 
+    #[tokio::test]
+    async fn a_refusal_whose_due_time_has_passed_arms_nothing() {
+        // A resume refused again because the limit has not really reset
+        // names a reset already behind it: it stops after the one try.
+        let s = scheduler(FakeHost::default());
+        s.handle(refused(Some(NOW - AUTO_RESUME_GRACE_SECS)), NOW)
+            .await;
+        assert_eq!(stored(&s).unwrap().state, AutoResumeState::Off);
+        assert_eq!(s.host.last_state(), "off");
+        s.check(NOW + 30, Duration::ZERO).await;
+        assert!(s.host.acts().is_empty(), "nothing re-fires");
+    }
+
+    #[tokio::test]
+    async fn a_refusal_for_the_reset_the_user_turned_off_keeps_it_off() {
+        let s = scheduler(FakeHost::default());
+        s.handle(refused(Some(RESET)), NOW).await;
+        s.handle(
+            AutoResumeEvent::Press {
+                session: "s1".into(),
+                press: AutoResumePress::Cancel,
+            },
+            NOW + 1,
+        )
+        .await;
+        // A turn the user opened is refused again at the same limit: the
+        // cancel answered the limit, so the offer stays off, drawn under the
+        // new notice.
+        s.handle(
+            AutoResumeEvent::Refused {
+                session: "s1".into(),
+                resets_at: Some(RESET),
+                rate_limit_type: Some("five_hour".into()),
+                anchor: "msg-10".into(),
+            },
+            NOW + 5,
+        )
+        .await;
+        let row = stored(&s).unwrap();
+        assert_eq!(row.state, AutoResumeState::Off);
+        assert_eq!(row.anchor, "msg-10");
+
+        // A later reset is a new limit, and arms.
+        s.handle(refused(Some(RESET + 18_000)), NOW + 10).await;
+        assert_eq!(stored(&s).unwrap().state, AutoResumeState::Armed);
+    }
+
+    #[tokio::test]
+    async fn auto_resume_pressed_on_a_reset_already_past_resumes_now() {
+        let s = scheduler(FakeHost::default());
+        s.handle(refused(Some(RESET)), NOW).await;
+        let press = |press| AutoResumeEvent::Press {
+            session: "s1".into(),
+            press,
+        };
+        s.handle(press(AutoResumePress::Cancel), NOW + 1).await;
+        s.handle(press(AutoResumePress::Arm), due() + 3_600).await;
+        assert_eq!(s.host.acts(), vec!["continue s1"]);
+        assert_eq!(stored(&s).unwrap().state, AutoResumeState::Done);
+    }
+
+    #[tokio::test]
+    async fn a_refused_resume_goes_back_to_off_and_offers_resume_again() {
+        let s = scheduler(FakeHost {
+            refuse: true,
+            ..FakeHost::default()
+        });
+        s.handle(refused(Some(RESET)), NOW).await;
+        s.check(due(), Duration::ZERO).await;
+        assert_eq!(s.host.acts(), vec!["continue s1"], "it was tried once");
+        assert_eq!(stored(&s).unwrap().state, AutoResumeState::Off);
+        assert_eq!(s.host.last_state(), "off");
+        s.check(due() + 30, Duration::ZERO).await;
+        assert_eq!(
+            s.host.acts().len(),
+            1,
+            "an Off row never fires again on its own"
+        );
+
+        // The same for an arc whose resume will not bind.
+        let arc = scheduler(FakeHost {
+            refuse: true,
+            ..FakeHost::default()
+        });
+        bound(&arc);
+        arc.handle(refused(Some(RESET)), NOW).await;
+        arc.handle(arc_stop(Some(RESET)), NOW).await;
+        arc.check(due(), Duration::ZERO).await;
+        assert_eq!(arc.host.acts(), vec!["resume gpu-wedge on s1"]);
+        assert_eq!(stored(&arc).unwrap().state, AutoResumeState::Off);
+    }
+
+    // ── a relaunch: the row from the ledger file, read by a new process ─────
+
+    /// A ledger file holding the row a refused turn armed before the
+    /// relaunch, anchored on that turn's `msg_id`, as the live supervisor
+    /// hands it over. The tugcast that armed it is gone when this returns.
+    async fn ledger_armed_before_relaunch(dir: &std::path::Path) -> std::path::PathBuf {
+        let path = dir.join("sessions.db");
+        let ledger = Arc::new(
+            SessionLedger::open_with_claude_home(&path, tugcore::claude_home::ClaudeHome::at(dir))
+                .unwrap(),
+        );
+        ledger
+            .record_spawn("s1", "ws", "/proj", "card-1", 0, "line-1", None)
+            .unwrap();
+        let before = AutoResumeScheduler {
+            host: FakeHost::default(),
+            ledger,
+            keep_awake_sent: parking_lot::Mutex::new(None),
+        };
+        let refused_turn = br#"{"type":"turn_complete","msg_id":"msg_limit","result":"success","usage_limit":{"resets_at":1793074200,"rate_limit_type":"five_hour"}}"#;
+        let limit = crate::feeds::agent_supervisor::turn_usage_limit(refused_turn).unwrap();
+        before
+            .handle(
+                AutoResumeEvent::Refused {
+                    session: "s1".into(),
+                    resets_at: limit.resets_at,
+                    rate_limit_type: limit.rate_limit_type,
+                    anchor: refusal_anchor(refused_turn),
+                },
+                NOW,
+            )
+            .await;
+        path
+    }
+
+    fn reopened(dir: &std::path::Path, path: &std::path::Path) -> AutoResumeScheduler<FakeHost> {
+        let ledger = Arc::new(
+            SessionLedger::open_with_claude_home(path, tugcore::claude_home::ClaudeHome::at(dir))
+                .unwrap(),
+        );
+        let host = FakeHost::default();
+        host.live.lock().unwrap().push("s1".into());
+        AutoResumeScheduler {
+            host,
+            ledger,
+            keep_awake_sent: parking_lot::Mutex::new(None),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_relaunch_reads_the_row_back_with_the_refused_turns_anchor() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = ledger_armed_before_relaunch(dir.path()).await;
+        let s = reopened(dir.path(), &path);
+        let row = stored(&s).expect("the row outlives the process");
+        assert_eq!(row.state, AutoResumeState::Armed);
+        assert_eq!(row.resets_at, Some(RESET));
+        assert_eq!(row.anchor, "msg_limit");
+        // What a card opened after the relaunch is sent: the offer anchored
+        // on the message the replayed notice is keyed on.
+        let replay: serde_json::Value =
+            serde_json::from_slice(&auto_resume_payload(Some(&row))).unwrap();
+        assert_eq!(replay["anchor"], "msg_limit");
+        assert_eq!(replay["state"], "armed");
+        assert_eq!(s.next_deadline(NOW), Some(due()));
+
+        s.check(due() + 30, Duration::ZERO).await;
+        assert_eq!(s.host.acts(), vec!["continue s1"]);
+        assert_eq!(stored(&s).unwrap().state, AutoResumeState::Done);
+    }
+
+    #[tokio::test]
+    async fn a_relaunch_past_the_late_window_asks_and_fires_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = ledger_armed_before_relaunch(dir.path()).await;
+        let s = reopened(dir.path(), &path);
+        s.check(due() + AUTO_RESUME_LATE_SECS + 1, Duration::ZERO)
+            .await;
+        assert!(s.host.acts().is_empty());
+        let row = stored(&s).unwrap();
+        assert_eq!(row.state, AutoResumeState::Missed);
+        assert_eq!(
+            row.anchor, "msg_limit",
+            "the Missed offer finds its notice too"
+        );
+        assert_eq!(s.host.last_state(), "missed");
+    }
+
+    // ── events in place of a clock ──────────────────────────────────────────
+
     #[test]
-    fn a_row_armed_after_boot_over_a_past_reset_fires_rather_than_asks() {
-        let r = AutoResumeRow {
-            armed_at: BOOT + 10,
+    fn the_deadline_is_the_nearest_armed_rows_due_time() {
+        let later = AutoResumeRow {
+            line_id: "line-2".into(),
+            resets_at: Some(RESET + 3_600),
             ..row(AutoResumeState::Armed)
         };
-        let boot = due() + 1;
-        let rearmed = AutoResumeRow {
-            armed_at: boot + 5,
-            ..r
-        };
+        let rows = [later, row(AutoResumeState::Armed)];
+        assert_eq!(next_deadline(&rows, NOW), Some(due()));
+    }
+
+    #[test]
+    fn a_due_row_still_waiting_is_timed_to_the_edge_of_its_late_window() {
+        // Due, but its session is busy: the next moment its decision changes
+        // on its own is where it turns Missed, which also lets go of
+        // keep-awake.
+        let rows = [row(AutoResumeState::Armed)];
         assert_eq!(
-            auto_resume_action(&rearmed, &ready(), boot + 30, boot),
-            AutoResumeAction::Fire
+            next_deadline(&rows, due() + 5),
+            Some(due() + AUTO_RESUME_LATE_SECS + 1)
         );
+    }
+
+    #[test]
+    fn nothing_is_timed_without_an_armed_row() {
+        let rows = [
+            row(AutoResumeState::Off),
+            row(AutoResumeState::Missed),
+            row(AutoResumeState::Done),
+        ];
+        assert_eq!(next_deadline(&rows, NOW), None);
+        assert_eq!(next_deadline(&[], NOW), None);
+        // Past its late window an armed row is not timed again: the next
+        // evaluation marks it, and a deadline in the past would spin.
+        let stale = [row(AutoResumeState::Armed)];
+        assert_eq!(
+            next_deadline(&stale, due() + AUTO_RESUME_LATE_SECS + 1),
+            None
+        );
+    }
+
+    #[test]
+    fn a_session_reaching_live_is_read_off_its_state_frame() {
+        assert_eq!(
+            session_ready(br#"{"tug_session_id":"s1","state":"live","detail":null}"#),
+            Some("s1".to_owned())
+        );
+        assert_eq!(
+            session_ready(br#"{"tug_session_id":"s1","state":"spawning"}"#),
+            None
+        );
+        assert_eq!(session_ready(b"not json"), None);
+    }
+
+    #[test]
+    fn only_the_events_that_change_a_rows_facts_evaluate_every_row() {
+        let session = || "s1".to_owned();
+        assert!(AutoResumeEvent::Woke.evaluates());
+        assert!(AutoResumeEvent::SessionReady { session: session() }.evaluates());
+        assert!(AutoResumeEvent::TurnEnded { session: session() }.evaluates());
+        assert!(AutoResumeEvent::ArcLogChanged.evaluates());
+        assert!(!AutoResumeEvent::SettingsChanged.evaluates());
+        assert!(!AutoResumeEvent::TurnOpened { session: session() }.evaluates());
+    }
+
+    #[tokio::test]
+    async fn a_settings_change_reaches_keep_awake_at_once() {
+        let s = scheduler(FakeHost {
+            keep_awake_on: true.into(),
+            ..FakeHost::default()
+        });
+        s.handle(refused(Some(RESET)), NOW).await;
+        assert_eq!(
+            s.host.keep_awake.lock().unwrap().last().map(|k| k.on),
+            Some(true)
+        );
+        // The user turns keep-awake off: the app hears it on the change, not
+        // at some later evaluation.
+        s.host.keep_awake_on.store(false, Ordering::Relaxed);
+        s.handle(AutoResumeEvent::SettingsChanged, NOW + 1).await;
+        assert_eq!(
+            s.host.keep_awake.lock().unwrap().last().map(|k| k.on),
+            Some(false)
+        );
+        assert!(s.host.acts().is_empty(), "a settings change fires nothing");
     }
 
     // ── keep-awake ──────────────────────────────────────────────────────────
@@ -1303,7 +1889,7 @@ mod tests {
     #[tokio::test]
     async fn the_app_is_told_to_keep_awake_while_a_row_is_armed_and_only_on_a_change() {
         let s = scheduler(FakeHost {
-            keep_awake_on: true,
+            keep_awake_on: true.into(),
             ..FakeHost::default()
         });
         s.check(NOW, Duration::ZERO).await;
@@ -1328,7 +1914,7 @@ mod tests {
     #[tokio::test]
     async fn an_app_not_yet_attached_is_told_on_a_later_sync() {
         let s = scheduler(FakeHost {
-            keep_awake_on: true,
+            keep_awake_on: true.into(),
             no_app: true,
             ..FakeHost::default()
         });

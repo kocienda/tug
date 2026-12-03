@@ -1693,6 +1693,40 @@ describe("translateJsonlEntry — direct unit tests", () => {
     });
   });
 
+  test("a refused turn replayed after a relaunch keys its notice on the id the live turn_complete carried", async () => {
+    // The auto-resume row's anchor is the live refusal's `turn_complete`
+    // msg_id, which is claude's `message.id` for the synthetic limit
+    // message. A reopened card draws the notice from the replayed frames,
+    // so the replay must key the notice's text block and the turn's end on
+    // the same id, or the stored row's offer would find no notice to own.
+    const jsonl = makeJsonl([
+      userEntry([{ type: "text", text: "go on" }]),
+      {
+        type: "assistant",
+        error: "rate_limit",
+        isApiErrorMessage: true,
+        apiErrorParams: {
+          rate_limit_info: { status: "rejected", resetsAt: 1793074200, rateLimitType: "five_hour" },
+        },
+        message: {
+          id: "msg_limit",
+          model: "<synthetic>",
+          role: "assistant",
+          stop_reason: "stop_sequence",
+          content: [{ type: "text", text: "You've hit your session limit · resets 9:10pm" }],
+        },
+      },
+    ]);
+    const out = await collectSession({ kind: "ok", jsonl });
+    const start = out.find(
+      (m) => m.type === "content_block_start" && (m as { api_error?: unknown }).api_error !== undefined,
+    ) as { msg_id: string; block_index: number } | undefined;
+    expect(start?.msg_id).toBe("msg_limit");
+    expect(start?.block_index).toBe(0);
+    const ends = out.filter(isTurnComplete);
+    expect(ends.map((m) => m.msg_id)).toEqual(["msg_limit"]);
+  });
+
   test("an ordinary assistant entry's text block carries no api_error", () => {
     const ctx = makeTranslateContext();
     const out = translateJsonlEntry(

@@ -4010,8 +4010,9 @@ async fn finish(
         // A stop for the usage limit records the limit first, so the receipt
         // the stop leaves — composed from the record — can say when it resets,
         // and a transcript reopened weeks later still can with no live frame.
-        if reason == ArcStopReason::UsageLimit {
-            let limit = reading.facts.stage_usage_limit.clone().unwrap_or_default();
+        let limit = (reason == ArcStopReason::UsageLimit)
+            .then(|| reading.facts.stage_usage_limit.clone().unwrap_or_default());
+        if let Some(limit) = limit.clone() {
             let outcome = tokio::task::spawn_blocking({
                 let (project, name) = (arc.project.clone(), arc.name.clone());
                 move || append_arc_limit(&Paths::from_env(), &project, &name, &limit)
@@ -4042,6 +4043,20 @@ async fn finish(
             },
         )
         .await;
+        // With the stop in the arc's log, the auto-resume scheduler is told
+        // the line's row is this arc's. The order against the refusal does
+        // not matter: the scheduler makes the row either way.
+        if let Some(limit) = limit {
+            ctx.supervisor.notify_auto_resume(
+                crate::auto_resume::AutoResumeEvent::ArcLimitStopped {
+                    session: arc.session.as_str().to_owned(),
+                    project_dir: arc.project.to_string_lossy().into_owned(),
+                    arc: arc.name.clone(),
+                    resets_at: limit.resets_at,
+                    rate_limit_type: limit.rate_limit_type,
+                },
+            );
+        }
         // The eviction, through the same helper the user stop takes ([P11]).
         evict_for_stop(
             state,

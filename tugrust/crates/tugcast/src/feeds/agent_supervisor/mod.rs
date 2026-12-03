@@ -559,7 +559,7 @@ pub struct AgentSupervisor {
     pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
     /// The auto-resume scheduler: a turn refused at a usage limit, a turn
     /// opened, and the deck's presses, each forwarded as an event.
-    pub auto_resume_tx: Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>,
+    pub auto_resume_tx: Option<mpsc::UnboundedSender<crate::auto_resume::AutoResumeEvent>>,
     /// The wheel itself, for the stoppers that live here rather than in the
     /// arc engine ([P03]).
     ///
@@ -592,7 +592,7 @@ pub struct SupervisorDeps {
     pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
     /// The auto-resume scheduler: a turn refused at a usage limit, a turn
     /// opened, and the deck's presses, each forwarded as an event.
-    pub auto_resume_tx: Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>,
+    pub auto_resume_tx: Option<mpsc::UnboundedSender<crate::auto_resume::AutoResumeEvent>>,
     pub wheel: Option<Arc<crate::wheel::WheelState>>,
     /// The process's page registry. A fresh, empty one by default.
     pub(crate) pages: Arc<crate::pages::PageRegistry>,
@@ -3766,13 +3766,22 @@ impl AgentSupervisor {
 
     /// Dispatch a single CODE_INPUT frame. Extracted from `dispatcher_task` so
     /// tests can exercise the routing logic without spinning up a task + mpsc.
-    pub async fn dispatch_one(&self, mut frame: Frame) {
+    pub async fn dispatch_one(&self, frame: Frame) {
+        self.dispatch_accepted(frame).await;
+    }
+
+    /// [`Self::dispatch_one`], saying whether the frame will reach claude:
+    /// forwarded to a live session, or queued for one spawning. False for
+    /// every refusal — no such session, a ledger write that failed, a
+    /// session in a terminal state, a full queue. A caller that sent the
+    /// turn on the user's behalf reads it to know the turn was taken.
+    pub async fn dispatch_accepted(&self, mut frame: Frame) -> bool {
         // Extract `tug_session_id` from the payload.
         let tug_session_id = match parse_tug_session_id(&frame.payload) {
             Some(id) => TugSessionId::new(id),
             None => {
                 warn!("dispatcher: CODE_INPUT frame missing tug_session_id, dropping");
-                return;
+                return false;
             }
         };
 
@@ -3796,7 +3805,7 @@ impl AgentSupervisor {
             let _ = self
                 .control_tx
                 .send(build_session_unknown_frame(&tug_session_id));
-            return;
+            return false;
         };
 
         // ── user_message intercept ──────────────────────────────────────────
@@ -3943,7 +3952,7 @@ impl AgentSupervisor {
                     let _ = self
                         .control_tx
                         .send(build_ledger_failure_frame(&tug_session_id));
-                    return;
+                    return false;
                 }
             }
         }
@@ -4112,6 +4121,7 @@ impl AgentSupervisor {
             // The cost of a lost write is one landing told twice.
             warn!(%err, line = %line, "dispatcher: could not advance the landing watermark");
         }
+        accepted
     }
 
     /// Open a **provisional** job at a launching `tool_use` the deck would
@@ -5095,6 +5105,14 @@ impl AgentSupervisor {
                                 if let Some(tx) = self.wheel_tick_tx.as_ref() {
                                     let _ = tx.try_send(id.to_string());
                                 }
+                                // And for the auto-resume scheduler: a due
+                                // resume waiting on this session may fire now
+                                // that it is idle.
+                                self.notify_auto_resume(
+                                    crate::auto_resume::AutoResumeEvent::TurnEnded {
+                                        session: id.to_string(),
+                                    },
+                                );
                                 // And for the arc statement follower: the
                                 // answer that ended is read for the run of
                                 // arcs it states.
@@ -9468,11 +9486,11 @@ mod tests {
     ) -> (
         Arc<AgentSupervisor>,
         mpsc::Sender<Frame>,
-        mpsc::Receiver<crate::auto_resume::AutoResumeEvent>,
+        mpsc::UnboundedReceiver<crate::auto_resume::AutoResumeEvent>,
         CancellationToken,
         tokio::task::JoinHandle<()>,
     ) {
-        let (auto_resume_tx, auto_resume_rx) = mpsc::channel(8);
+        let (auto_resume_tx, auto_resume_rx) = mpsc::unbounded_channel();
         let ((sup, _state_rx, _meta_rx, _control_rx), register_rx) =
             make_supervisor_with_spawner_config(
                 stall_spawner_factory(),
@@ -9509,10 +9527,21 @@ mod tests {
             br#"{"tug_session_id":"sess-refused","type":"turn_complete","msg_id":"refused","seq":1,"usage_limit":{"resets_at":1793074200,"rate_limit_type":"five_hour"}}"#,
         )
         .await;
-        let event = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
-            .await
-            .expect("an auto-resume event")
-            .expect("the channel is open");
+        // Every turn end is told too, so the scheduler can fire a resume
+        // waiting on this session; the answered turn tells nothing more.
+        let event = loop {
+            let event = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
+                .await
+                .expect("an auto-resume event")
+                .expect("the channel is open");
+            if event
+                != (AutoResumeEvent::TurnEnded {
+                    session: "sess-refused".into(),
+                })
+            {
+                break event;
+            }
+        };
         assert_eq!(
             event,
             AutoResumeEvent::Refused {

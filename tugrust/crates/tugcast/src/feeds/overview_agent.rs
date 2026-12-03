@@ -440,7 +440,7 @@ Address, Arc, Arc log, Arc shade, Arcs (sidebar), Artifact ladder, Atom, Audit, 
 
 The feature guide's headings, separated by semicolons, are:
 
-Tug: what it does and how to use it; Setup; The window: canvas, deck, cards; Fit and Flow; Stack and split; Addresses; Moving cards; Fold and Bullseye; Workspaces; Zoom and themes; Session cards; The masthead; The transcript; Charts and diagrams; Sharing turns; The status row; The prompt entry; Slash commands and the command picker; Model and permission mode; Narration and questions; Notifications; Other cards; Sidebar cards; One graphical language; Attributed edits and commits; Claims and hints; The Changes tab; Edits with receipts; Arcs; Opening an arc; The stages; Stops and resumes; Replay: main keeps moving; The join; The arc shade; Arcs from the command line; Keyboard shortcuts; Getting help.
+Tug: what it does and how to use it; Setup; The window: canvas, deck, cards; Fit and Flow; Stack and split; Addresses; Moving cards; Fold and Bullseye; Workspaces; Zoom and themes; Session cards; The masthead; The transcript; Charts and diagrams; Sharing turns; The status row; The prompt entry; Slash commands and the command picker; Model and permission mode; Narration and questions; Notifications; Usage limits and auto-resume; Other cards; Sidebar cards; One graphical language; Attributed edits and commits; Claims and hints; The Changes tab; Edits with receipts; Arcs; Opening an arc; The stages; Stops and resumes; Replay: main keeps moving; The join; The arc shade; Arcs from the command line; Keyboard shortcuts; Getting help.
 
 The recipes' headings, separated by semicolons, are:
 
