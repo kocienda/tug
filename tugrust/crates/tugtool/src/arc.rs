@@ -568,10 +568,26 @@ fn run_join(
     let repo = arc_repo_root()?;
     let previewing = opts.preview;
     let captured = (!previewing).then(|| capture_owner_key(&repo, name));
-    let data = ops::join_in(paths, &repo, name, opts).map_err(|e| name_the_hand_door(e, name))?;
-    // Only a real join that landed tore the arc down.
+    // Every instance is told the arc is gone at the first beat that says it
+    // has ended: after the integrate, before the teardown that ends in the
+    // `joined` line ([`ops::join_beat_ends_the_arc`]). Told only once the
+    // verb returned, a card stayed bound for the whole teardown, in which a
+    // runner could seat a stage on it for an arc that was going.
+    let told = std::cell::Cell::new(false);
+    let data = ops::join_in_with_progress(paths, &repo, name, opts, |beat, status| {
+        if let Some(owner_key) = captured.as_deref()
+            && ops::join_beat_ends_the_arc(beat, status)
+            && !told.replace(true)
+        {
+            broadcast_arc_gone(&repo, owner_key, ArcGone::Joined);
+        }
+    })
+    .map_err(|e| name_the_hand_door(e, name))?;
+    // Only a real join that landed tore the arc down, and one that landed
+    // without passing an ending beat is still told, after the fact.
     if !data.previewed
         && data.conflicts.is_empty()
+        && !told.get()
         && let Some(owner_key) = captured
     {
         broadcast_arc_gone(&repo, &owner_key, ArcGone::Joined);

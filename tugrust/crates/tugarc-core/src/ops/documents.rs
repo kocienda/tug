@@ -243,7 +243,15 @@ fn read_back(paths: &Paths, root: &Path, name: &str) -> Result<crate::arc::ArcRe
 ///
 /// Idempotent by construction: a reopened arc is no longer done, and a second
 /// call on one is a no-op.
+///
+/// **A join in flight answers `false` before anything is read.** The join is
+/// taking the arc's branch and worktree down, so the tips are moving under
+/// it, and a resume line written now would land after `joined` and start a
+/// fresh record of an arc that has ended.
 pub fn reopen_stale_audit(paths: &Paths, root: &Path, name: &str) -> Result<bool, ArcError> {
+    if super::join_in_flight(paths, root, name) {
+        return Ok(false);
+    }
     let Some(record) = crate::arc::read_arc(paths, root, name) else {
         return Ok(false);
     };
@@ -271,8 +279,13 @@ pub fn reopen_stale_audit(paths: &Paths, root: &Path, name: &str) -> Result<bool
 /// a conflict, and verified the fit green. What is left is the record, and
 /// this writes it: a fresh `audited` mark carrying the live pair, so the arc
 /// reads ready again with no turn spent on it. Returns whether it wrote;
-/// an arc that is not done, or whose audit already stands, is left alone.
+/// an arc that is not done, or whose audit already stands, is left alone, and
+/// so is one whose join is in flight, for the reason [`reopen_stale_audit`]
+/// gives.
 pub fn restamp_audit(paths: &Paths, root: &Path, name: &str) -> Result<bool, ArcError> {
+    if super::join_in_flight(paths, root, name) {
+        return Ok(false);
+    }
     let Some(record) = crate::arc::read_arc(paths, root, name) else {
         return Ok(false);
     };

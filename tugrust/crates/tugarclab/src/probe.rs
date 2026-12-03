@@ -42,6 +42,16 @@ pub enum Probe {
     /// A process whose command line contains `pattern` is running — the
     /// quiet re-stamp's verify, while a scenario needs it to be.
     Process { pattern: String },
+    /// The arc log has a line for `arc` whose marker begins `then`, written
+    /// after a line for `arc` whose marker is `first` — a line past a
+    /// terminal one, which is what restarts a record. Read under
+    /// [`Probe::absent`] it is the proof that nothing wrote to an arc after
+    /// it ended.
+    After {
+        arc: String,
+        first: String,
+        then: String,
+    },
     /// `inner` still does not hold after `after_secs` — the negative reading,
     /// for "no conflict turn was injected".
     Absent { inner: Box<Probe>, after_secs: u64 },
@@ -117,6 +127,14 @@ impl Probe {
         }
     }
 
+    pub fn after(arc: &str, first: &str, then: &str) -> Self {
+        Probe::After {
+            arc: arc.to_string(),
+            first: first.to_string(),
+            then: then.to_string(),
+        }
+    }
+
     pub fn absent(inner: Probe, after_secs: u64) -> Self {
         Probe::Absent {
             inner: Box::new(inner),
@@ -135,6 +153,7 @@ impl Probe {
             Probe::BaseLog { contains } => format!("base log ∋ {contains}"),
             Probe::Stage { arc, stage } => format!("stage {arc} = {stage}"),
             Probe::Process { pattern } => format!("process ∋ {pattern}"),
+            Probe::After { arc, first, then } => format!("arc-log {arc} {then}* after {first}"),
             Probe::Absent { inner, after_secs } => {
                 format!("absent after {after_secs}s: {}", inner.label())
             }
@@ -193,6 +212,14 @@ impl Probe {
                 needle = sh_str(&format!("\"stage\": \"{stage}\"")),
             ),
             Probe::Process { pattern } => format!("pgrep -f -- {} >/dev/null", sh_str(pattern)),
+            // Fields split on whitespace: the stamp, the arc, the marker.
+            Probe::After { arc, first, then } => format!(
+                "awk -v a={arc} -v f={first} -v t={then} '$2 == a {{ if (seen && index($3, t) == 1) found = 1; if ($3 == f) seen = 1 }} END {{ exit !found }}' {log}",
+                arc = sh_str(arc),
+                first = sh_str(first),
+                then = sh_str(then),
+                log = sh(env.arc_log),
+            ),
             Probe::Absent { inner, .. } => inner.shell(env)?,
         })
     }
@@ -284,6 +311,51 @@ mod tests {
     #[test]
     fn a_quote_in_a_needle_is_closed_around() {
         assert_eq!(sh_str("it's"), "'it'\\''s'");
+    }
+
+    /// The after-probe reads the log itself: a line before the terminal one
+    /// is no evidence, one after it is, and another arc's lines are neither.
+    #[test]
+    fn an_after_probe_holds_only_for_a_line_past_the_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("arc-log.md");
+        let run = |body: &str, then: &str| {
+            std::fs::write(&log, body).unwrap();
+            let none = |_: &str| None;
+            let shell = Probe::after("rb", "joined", then)
+                .shell(&ProbeEnv {
+                    repo: dir.path(),
+                    arc_log: &log,
+                    tugtool: Path::new("/bin/tugtool"),
+                    session_of: &none,
+                })
+                .unwrap();
+            std::process::Command::new("sh")
+                .args(["-c", &shell])
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", dir.path())
+                .status()
+                .unwrap()
+                .success()
+        };
+        let ended =
+            "t1  rb  created  \nt2  rb  arc-done  \nt3  rb  joined  abc\nt4  ra  created  \n";
+        assert!(
+            !run(ended, "created"),
+            "a created before joined, or another arc's, is not after"
+        );
+        assert!(
+            !run(ended, "arc-"),
+            "the arc-done before joined is not after"
+        );
+        let revived = format!("{ended}t5  rb  arc-stage  audit s -\nt6  rb  created  \n");
+        assert!(run(&revived, "created"));
+        assert!(run(&revived, "arc-"));
+        assert_eq!(
+            Probe::after("rb", "joined", "created").label(),
+            "arc-log rb created* after joined"
+        );
     }
 
     #[test]

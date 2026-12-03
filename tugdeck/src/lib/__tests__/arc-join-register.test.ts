@@ -502,16 +502,20 @@ describe("a live arc holds the offer", () => {
     expect(reg(reconciled(), { run: undefined })?.line).toBe("Ready to join to main");
   });
 
-  test("an audit that has signed off does not go on holding its own offer", () => {
-    // `derive_stage` returns `audited` for a declared `audited` and nothing
-    // else, and that is the same declaration [P05]'s gate arms the join on. So
-    // the record is still live here — `arc-done` lands a tick or more later,
-    // and on a run whose arc was stopped and resumed it may never land — while
-    // the server has already made the offer. Holding it shut over that window
-    // would be this arm telling the user to wait for a stage that is finished.
+  test("an audit that has signed off still waits for the arc to be done", () => {
+    // The audit writes its mark mid-turn, and the wheel stays live until
+    // `arc-done` follows it. A join pressed in that window landed the work
+    // while the wheel was still running, and the wheel re-seated an audit
+    // over an empty copy of the arc. So the server holds the offer until the
+    // arc is done, and the register reads the window as a wait — in words
+    // that do not claim the audit is still deciding.
     const signed = reg(reconciled(), { stage: "audited", run: { stage: "audit" } });
-    expect(signed?.line).toBe("Ready to join to main");
-    expect(signed?.word).toBe("ready");
+    expect(signed?.phase).toBe("in_flight");
+    expect(signed?.line).toBe("imposer2 is finishing its audit — the join opens when it is done");
+    expect(signed?.word).toBe("finishing");
+    // The same mark under a finished wheel is the offer.
+    const done = reg(reconciled(), { stage: "audited", run: { stage: "audit", done: true } });
+    expect(done?.line).toBe("Ready to join to main");
   });
 
   test("a record with no rotated stage names nothing, because nothing is seated", () => {

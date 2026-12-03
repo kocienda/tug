@@ -286,6 +286,47 @@ impl Lab {
         Ok(())
     }
 
+    /// Write the record of a Wheel arc whose audit has marked and whose stage
+    /// has not ended: `arc-start`, `arc-kind plain`, the audit stage seated on
+    /// the arc's own session, and the `audited` mark on the live tips. No
+    /// `arc-done` — once the session has ended a turn the runner reads it idle
+    /// and writes `arc-done` one settle later, and a join pressed before then
+    /// is refused.
+    /// The audit stage is seated before the mark, so the runner never reads
+    /// a live arc with no stage and opens one.
+    pub fn audit(&mut self, name: &str) -> Result<(), String> {
+        let session = self.seat(name)?.session.clone();
+        let paths = tugcore::instance::Paths::from_env();
+        let root = &self.project.root;
+        let document = format!(".tug/arcs/{name}/idea.md");
+        tugarc_core::append_arc_start(&paths, root, name, &document)
+            .map_err(|e| format!("arc-start {name}: {e}"))?;
+        tugarc_core::append_arc_kind(&paths, root, name, tugarc_core::ArcKind::Plain)
+            .map_err(|e| format!("arc-kind {name}: {e}"))?;
+        tugarc_core::append_arc_stage(
+            &paths,
+            root,
+            name,
+            tugarc_core::ArcStage::Audit,
+            &session,
+            None,
+        )
+        .map_err(|e| format!("arc-stage {name}: {e}"))?;
+        tugarc_core::mark_in(
+            &paths,
+            root,
+            name,
+            tugarc_core::MarkStage::Audited,
+            Some("audited by the arc lab"),
+        )
+        .map_err(|e| format!("audited {name}: {e}"))?;
+        self.timeline.act(
+            name,
+            "audited on the live tips; the wheel still live".to_string(),
+        );
+        Ok(())
+    }
+
     /// `tugtool arc mark <name> audited` — what a re-audit leaves when it
     /// finds the work in good shape.
     pub fn mark_audited(&mut self, name: &str) -> Result<(), String> {
@@ -475,6 +516,7 @@ impl Lab {
                 Act::LandRefused { arc, says } => self.land_refused(arc, says)?,
                 Act::Discard(arc) => self.discard(arc)?,
                 Act::Finish(arc) => self.finish(arc)?,
+                Act::Audit(arc) => self.audit(arc)?,
                 Act::MarkAudited(arc) => self.mark_audited(arc)?,
                 Act::Stop(arc) => self.stop(arc)?,
                 Act::Unbind(arc) => self.unbind(arc)?,

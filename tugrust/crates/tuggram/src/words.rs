@@ -1180,14 +1180,19 @@ mod tests {
         let shell = fake_shell(dir.path());
         let pids = dir.path().join("pids");
         // The shell's own pid, then a background sleeper's, then a wait that
-        // outlasts the deadline — a profile that never comes back.
+        // outlasts the deadline — a profile that never comes back. The pids
+        // are moved into place whole, so a kill can never leave half a line,
+        // and the deadline is long enough that a loaded machine's spawn still
+        // reaches the `wait` before it: the test is about what the kill
+        // reaches, not about how fast a shell starts.
         let script = format!(
-            "echo $$ > {p}; sleep 30 & echo $! >> {p}; wait",
+            "echo $$ > {p}.part; sleep 30 & echo $! >> {p}.part; mv {p}.part {p}; wait",
             p = pids.display()
         );
-        let out = run_interrogation_within(&shell, &script, None, Duration::from_millis(500));
+        let out = run_interrogation_within(&shell, &script, None, Duration::from_secs(3));
         assert_eq!(out, None);
-        let written = std::fs::read_to_string(&pids).unwrap();
+        let written = std::fs::read_to_string(&pids)
+            .expect("the profile wrote both pids before its deadline");
         let pids: Vec<libc::pid_t> = written.lines().map(|l| l.trim().parse().unwrap()).collect();
         assert_eq!(pids.len(), 2, "{written:?}");
         // The shell was reaped before the call returned. The sleeper, now an

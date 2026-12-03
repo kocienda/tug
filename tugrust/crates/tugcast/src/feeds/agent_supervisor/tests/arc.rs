@@ -463,6 +463,46 @@ async fn joining_a_arc_sweeps_its_draft_and_bindings_after_the_branch_is_gone() 
         ledger.get("sess-1").unwrap().unwrap().arc_id.is_none(),
         "the binding to the landed arc was released"
     );
+    assert!(
+        !ledger
+            .bound_session_by_arc()
+            .unwrap()
+            .contains_key(&owner_key),
+        "no live session is bound to the joined arc"
+    );
+}
+
+/// **A join lets go of its card at the first beat that ends the arc.** The
+/// squash does not release it, since a join can still be refused at its
+/// integrate; the teardown's start does, which comes before the `joined`
+/// line, so no runner reading the binding through the teardown finds the
+/// card on an arc that is going.
+#[test]
+fn a_join_unbinds_its_card_at_the_teardown_beat() {
+    use crate::feeds::agent_supervisor::control::unbind_at_ending_beat;
+    use std::sync::atomic::AtomicBool;
+    let ledger = crate::session_ledger::SessionLedger::open_in_memory().unwrap();
+    seed_live_session(&ledger, "sess-1", "card-1", "/p");
+    ledger
+        .set_arc_binding("sess-1", Some(("tugarc/demo#1", "demo")))
+        .unwrap();
+    let done = AtomicBool::new(false);
+
+    unbind_at_ending_beat(&ledger, "tugarc/demo#1", "squash", "start", &done);
+    unbind_at_ending_beat(&ledger, "tugarc/demo#1", "squash", "done", &done);
+    assert!(
+        ledger
+            .bound_session_by_arc()
+            .unwrap()
+            .contains_key("tugarc/demo#1"),
+        "the integrate does not release the card"
+    );
+
+    unbind_at_ending_beat(&ledger, "tugarc/demo#1", "teardown", "start", &done);
+    assert!(
+        ledger.bound_session_by_arc().unwrap().is_empty(),
+        "the teardown's start does"
+    );
 }
 
 /// A join is a commit made through Tug, so it records a `commit` fact

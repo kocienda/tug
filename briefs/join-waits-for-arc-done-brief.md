@@ -35,6 +35,8 @@ It has happened more than once. The instance investigated is `liven-script-refin
 
 **[F10] The card stayed bound after the join.** The re-audit was seated on the same card, so the binding outlived the arc's terminal line. Whether the join is meant to clear it, and where, was not read. **(inferred from [F01])**
 
+Read since: it was an unbind that lost a race, not a missing one. Both join paths clear the binding: the card's join calls `forget_arc` in `tugcast/src/feeds/agent_supervisor/control/changeset.rs`, which runs `clear_arc_bindings_for_arc` with the owner key captured before the teardown, and the bare verb's `run_join` in `tugtool/src/arc.rs` broadcasts `arc_gone` to every live instance, which clears the same rows. Both did it only after the join returned, and the join writes `joined` last, after the worktree is removed and the branch deleted, so the arc read as bound for the whole teardown. The runner's sweep took a reading inside that window and seated the re-audit from it. By the time the incident was read, no session in `release-main`'s ledger was bound to the arc any more, so the late unbind had landed. Both paths now let go of the card at the join's first beat after the integrate (`join_beat_ends_the_arc`), before the teardown and its terminal line, and the runner's re-read before a dispatch stays as the backstop. A discard has the same shape: it opens its op, removes the worktree and deletes the branch, and writes `discarded` last, with its unbind after the verb returns. It has no beats to hang an earlier unbind on, so the runner reads its open op instead (`discard_in_flight`, which matches the op to the branch's `tugid` so a crashed discard on an earlier arc of the name parks nothing) and stands down for it exactly as it does for a join. **(verified by reading)**
+
 ---
 
 ## Decisions {#decisions}
@@ -47,18 +49,22 @@ It has happened more than once. The instance investigated is `liven-script-refin
 
 **[B04] A join in flight parks everything else that acts on the arc.** The runner skips an arc whose join journal exists, the base-motion engine reads the journal before the detail, and `reopen_stale_audit` and `restamp_audit` refuse under a journal. [B01] closes the window the user hit; this closes it for any path that reaches a join another way, such as a stopped arc landed by hand while a resume is racing.
 
+As built, the base-motion engine cannot read the journal strictly before the detail, because `arc_detail_entries_in` reads every arc of a repository in one batch. So the journal is read for each arc straight after that batch and before any of the arc's own reads (its tips, its declarations, its replay setting), and an arc under a journal leaves the pass there. The journal is read again at the top of each arc's turn in the loop, so a join that opens after the batch is still caught before the engine speaks, replays, re-stamps or seats anything.
+
 **[B05] A dispatch never resurrects an arc.** Immediately before dispatching, the runner re-reads the record and drops the rotation if the record is gone or terminal. An audit stage never calls `create_in`: an audit with no branch has nothing to audit, and that is a stop with a sentence, never a fresh worktree. Creating a seat stays with the stages that open one.
 
 **[B06] A joined or discarded arc lets go of its card.** The terminal line clears the session's arc binding, so no stage can be seated on a card for an arc that has ended. If the join already does this somewhere, the work is to find why it did not hold in [F10].
 
 **[B07] The hold must be short.** Holding the offer until `arc-done` is only acceptable if `arc-done` follows the turn's end promptly. The runner writes it on the turn-end wake when the audit is declared and the session is quiet with no open jobs, with no wait on an unrelated tick.
 
+Measured, and it holds as it is. The turn's end wakes the runner, whose sweep reads the session idle and the mark current and decides `done`; `settle_gate` holds that reading for `idle_settle` (5 s by default) and arms its own re-sweep, which writes `arc-done`. Across every audit that ended in `release-main`'s tugcast logs for 2026-12-02 and 2026-12-03 (nineteen endings), `arc-done` was written 5.03 to 5.16 s after the first idle reading, and the last busy reading before that one fell 1.2 to 9.2 s earlier, never on the minute clock. So the 8 to 16 s of [F05] is the audit turn's own closing prose after its mark plus the 5 s settle, and nothing in the runner waits on an unrelated tick. The settle stays: it exists so a decision is never made in the gap between a turn ending and its wake.
+
 ---
 
 ## Open Questions {#open-questions}
 
-- **What the 8 to 16 seconds in [F05] are made of.** It may be the audit turn's own closing prose after the mark, in which case the runner is already prompt and [B07] is met; or a wait inside the runner. In [F01] at least 4 seconds passed between the turn's last update and the join with no `arc-done`. Reading how the runner's done decision is woken, and timing one audit's turn end against its `arc-done`, settles it.
-- **Whether [F10] is a missing unbind or an unbind that lost a race.** Reading the join's teardown and the ledger's binding writes settles it.
+- **What the 8 to 16 seconds in [F05] are made of.** Settled under [B07]: the audit turn's closing prose after its mark, then the 5 s settle. The runner waits on no clock.
+- **Whether [F10] is a missing unbind or an unbind that lost a race.** Settled under [F10]: an unbind that lost a race.
 
 ---
 

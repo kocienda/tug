@@ -1835,6 +1835,19 @@ impl AgentSupervisor {
         let beat_tx = self.control_tx.clone();
         let beat_project_dir = project_dir.to_string();
         let beat_arc = request.arc.clone();
+        // The card lets go of the arc at the first beat that says it has
+        // ended, which is after the integrate and before the `joined` line
+        // ([`tugarc_core::ops::join_beat_ends_the_arc`]). Clearing it only
+        // once the verb returns leaves the whole teardown in which the
+        // runner reads the arc as bound and can seat a stage on this card
+        // for an arc that is going. `forget_arc` below still sweeps the
+        // bindings and the draft once the join returns; the clear is
+        // idempotent.
+        let unbind = (!request.preview)
+            .then(|| self.ledger_handle())
+            .flatten()
+            .map(|handle| (Arc::clone(handle.ledger()), owner_key.clone()));
+        let unbound = std::sync::atomic::AtomicBool::new(false);
         let result = tokio::task::spawn_blocking(move || {
             tugarc_core::join_in_with_progress(
                 &Paths::from_env(),
@@ -1842,6 +1855,13 @@ impl AgentSupervisor {
                 &arc,
                 opts,
                 |beat, status| {
+                    if let Some((ledger, owner_key)) = unbind.as_ref()
+                    {
+                        // LEDGER-SYNC: already on the blocking pool, inside
+                        // the join, and the clear has to land before the
+                        // teardown goes on.
+                        unbind_at_ending_beat(ledger, owner_key, beat, status, &unbound);
+                    }
                     Self::send_changeset_join_land_delta(
                         &beat_tx,
                         &beat_project_dir,
@@ -2859,5 +2879,29 @@ impl AgentSupervisor {
             "detail": detail,
         });
         send_control(control_tx, body);
+    }
+}
+
+/// Release every binding to the arc at the first join beat that says it has
+/// ended ([`tugarc_core::ops::join_beat_ends_the_arc`]), and at no other.
+///
+/// `done` keeps it to one clear per join: a `--continue` sends a later
+/// phase's beat first, and every phase after the first would only clear an
+/// empty set again.
+pub(crate) fn unbind_at_ending_beat(
+    ledger: &crate::session_ledger::SessionLedger,
+    owner_key: &str,
+    beat: &str,
+    status: &str,
+    done: &std::sync::atomic::AtomicBool,
+) {
+    if tugarc_core::ops::join_beat_ends_the_arc(beat, status)
+        && !done.swap(true, std::sync::atomic::Ordering::Relaxed)
+    {
+        log_ledger_err(
+            "clear_arc_bindings_for_arc",
+            owner_key,
+            ledger.clear_arc_bindings_for_arc(owner_key),
+        );
     }
 }

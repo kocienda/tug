@@ -929,6 +929,37 @@ fn clock_ran_out(last_motion_at: Option<Instant>, now: Instant, timeout: Option<
 
 async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>>, arc: &BoundArc) {
     let key = arc_key(arc);
+    // **A join in flight parks the wheel.** Between the join's integrate and
+    // its terminal line the branch is being squashed onto the base and torn
+    // down, so every reading below would be of an arc mid-removal: a marked
+    // arc whose head and base both moved reads as a stale audit, and the
+    // re-audit rotation it would dispatch recreates the arc the join is
+    // ending. Nothing here acts — no clock, no stop, no prompt — until the
+    // journal closes, at which point the record is terminal and the arc is no
+    // longer one the runner drives.
+    //
+    // A discard part-way through its teardown is the same window by another
+    // gesture ([`tugarc_core::ops::discard_in_flight`]): the record reads live
+    // while the worktree and the branch are being removed under it.
+    {
+        let (project, name) = (arc.project.clone(), arc.name.clone());
+        let paths = Arc::clone(&ctx.paths);
+        let joining = tokio::task::spawn_blocking(move || {
+            tugarc_core::join_in_flight(&paths, &project, &name)
+                || tugarc_core::ops::discard_in_flight(&paths, &project, &name)
+        })
+        .await
+        .unwrap_or(false);
+        if joining {
+            debug!(
+                target: "dev::session-lifecycle",
+                event = "arc.join_in_flight",
+                arc = %arc.name,
+                "a join or a discard holds the arc; the tick decides nothing",
+            );
+            return;
+        }
+    }
     let Some(session) = session_snapshot(ctx, &arc.session).await else {
         // No snapshot is no facts, and no facts used to be no clock: the arc
         // sat, and every tick returned here having decided nothing and having
@@ -2451,14 +2482,21 @@ fn with_reaudit(place: String, stage: ArcStage, reading: &ArcReading) -> String 
 
 /// The seat a stage is handed on its `where` line — made, not computed.
 ///
-/// An implement or audit stage works in the arc's worktree, so the dispatch
-/// makes it before it writes the line that names it: `create_in` is
-/// idempotent on a present branch and worktree, runs the project's
-/// `post_create` on a fresh one, and returns the path it left standing,
-/// which is the path the clause names. A line composed from `worktree_path`
-/// alone was a promise — the `arc-unification` join removed the stage's own
-/// `arc create` and nothing took its place, so every first implement stage
-/// opened on a worktree that did not exist and died of it.
+/// An implement stage works in the arc's worktree, so the dispatch makes it
+/// before it writes the line that names it: `create_in` is idempotent on a
+/// present branch and worktree, runs the project's `post_create` on a fresh
+/// one, and returns the path it left standing, which is the path the clause
+/// names. A line composed from `worktree_path` alone was a promise — the
+/// `arc-unification` join removed the stage's own `arc create` and nothing
+/// took its place, so every first implement stage opened on a worktree that
+/// did not exist and died of it.
+///
+/// **An audit never makes its seat.** It reads work that is already there,
+/// so an audit whose branch or worktree is gone has nothing to audit, and a
+/// seat made for it would be an empty arc cut fresh from the base — which is
+/// exactly what a re-audit dispatched over a just-joined arc did. It is an
+/// `Err` with a sentence, and the arc stops as seat unavailable. Creating a
+/// seat stays with the stage that opens one.
 ///
 /// Devise and review make nothing. They write documents at
 /// `.tug/arcs/<name>/`, which is not in the worktree, and a seat made at
@@ -2476,10 +2514,10 @@ fn with_reaudit(place: String, stage: ArcStage, reading: &ArcReading) -> String 
 /// a branch whose worktree is gone is to delete the branch and cut a fresh
 /// one from the base, which is right for a half-built arc and a silent
 /// destruction of the work for one that has been walked. The dispatch calls
-/// this before every implement and audit prompt, so the question is asked
-/// here rather than regretted after: a branch carrying rounds with no
-/// worktree is an `Err`, and the arc stops with the sentence that says how
-/// to get the seat back.
+/// this before every implement prompt, so the question is asked here rather
+/// than regretted after: a branch carrying rounds with no worktree is an
+/// `Err`, and the arc stops with the sentence that says how to get the seat
+/// back.
 fn seat_for(
     paths: &tugcore::instance::Paths,
     project: &Path,
@@ -2487,7 +2525,7 @@ fn seat_for(
     stage: ArcStage,
 ) -> Result<PathBuf, String> {
     match stage {
-        ArcStage::Implement | ArcStage::Audit => {
+        ArcStage::Implement => {
             let rounds = tugarc_core::ops::rounds_a_rebuild_would_lose(project, name);
             if rounds > 0 {
                 return Err(format!(
@@ -2500,6 +2538,25 @@ fn seat_for(
             tugarc_core::ops::create_in(paths, project, name, None, false, None)
                 .map(|outcome| PathBuf::from(outcome.worktree))
                 .map_err(|e| e.to_string())
+        }
+        ArcStage::Audit => {
+            let worktree = tugarc_core::ops::worktree_path(project, name);
+            let branch = tugarc_core::ops::branch_exists(project, &format!("tugarc/{name}"));
+            if branch && worktree.is_dir() {
+                return Ok(worktree);
+            }
+            let missing = match (branch, worktree.is_dir()) {
+                (false, false) => "its branch and its worktree are",
+                (false, true) => "its branch is",
+                _ => "its worktree is",
+            };
+            Err(format!(
+                "the audit has nothing to read: {missing} gone, and an audit never makes a \
+                 seat, since one made here would be an empty arc cut from the base. If the \
+                 arc was joined or discarded, there is nothing left to audit; if its worktree \
+                 was removed by hand, re-attach it with `git worktree add .tug/worktrees/{name} \
+                 tugarc/{name}` from the project root and run the arc again."
+            ))
         }
         ArcStage::Devise | ArcStage::Review => Ok(project.to_path_buf()),
     }
@@ -2531,6 +2588,46 @@ async fn seat_or_stop(ctx: &ArcContext, arc: &BoundArc, stage: ArcStage) -> Opti
             None
         }
     }
+}
+
+/// Why the arc is no longer the runner's to act on, read fresh, or `None`
+/// while it still is.
+///
+/// A tick reads the record once and acts on that reading later, after awaits
+/// that let anything else happen — a join among them. So every act that
+/// writes to the arc log or sends a session anything asks this first,
+/// immediately before it does. The order matters as much as the asking: the
+/// arc log is read by name, and any `arc-` line written after a terminal one
+/// starts a fresh record, so a dispatch line appended over a joined arc *is*
+/// the arc recreated — which is how an audit came to be seated on an empty
+/// copy of an arc its user had just joined.
+///
+/// A journal open is the join between its integrate and its end; a record
+/// gone is an arc that has joined or been discarded; a `done` record is one
+/// whose wheel has ended. None of the three is the wheel's to dispatch onto.
+fn ended_reason(paths: &Paths, project: &Path, name: &str) -> Option<&'static str> {
+    if tugarc_core::join_in_flight(paths, project, name) {
+        return Some("a join is in flight");
+    }
+    if tugarc_core::ops::discard_in_flight(paths, project, name) {
+        return Some("a discard is in flight");
+    }
+    match read_arc(paths, project, name) {
+        None => Some("the arc has ended"),
+        Some(record) if record.done => Some("the arc is done"),
+        Some(_) => None,
+    }
+}
+
+/// [`ended_reason`] off the blocking pool. A task that did not finish reads as
+/// ended: the cost of skipping one dispatch is a tick, and the cost of
+/// dispatching over an ended arc is the arc recreated.
+async fn arc_ended_or_joining(ctx: &ArcContext, arc: &BoundArc) -> Option<&'static str> {
+    let (project, name) = (arc.project.clone(), arc.name.clone());
+    let paths = Arc::clone(&ctx.paths);
+    tokio::task::spawn_blocking(move || ended_reason(&paths, &project, &name))
+        .await
+        .unwrap_or(Some("the record could not be read"))
 }
 
 /// What the doctor's comparison left for the caller to act on.
@@ -2681,6 +2778,15 @@ async fn deliver_prompt(
             event = "arc.prompt_skipped",
             arc = %arc.name,
             reason = "record moved under the tick",
+        );
+        return;
+    }
+    if let Some(reason) = arc_ended_or_joining(ctx, arc).await {
+        info!(
+            target: "dev::session-lifecycle",
+            event = "arc.prompt_skipped",
+            arc = %arc.name,
+            reason,
         );
         return;
     }
@@ -2940,6 +3046,18 @@ async fn rotate(
         );
         return;
     }
+    // Before the seat, because a seat that cannot be made writes a stop line,
+    // and any line over an ended arc recreates it ([`ended_reason`]).
+    if let Some(reason) = arc_ended_or_joining(ctx, arc).await {
+        info!(
+            target: "dev::session-lifecycle",
+            event = "arc.rotate_skipped",
+            arc = %arc.name,
+            stage = rotation.stage.as_str(),
+            reason,
+        );
+        return;
+    }
 
     // **The seat exists before anything names it.** An implement or audit
     // stage is about to be handed its worktree as a fact, so the worktree is
@@ -3075,6 +3193,20 @@ async fn rotate(
         ));
 
     let dispatched_at = reading.record.stages.len();
+    // **The last look before the first line.** The seat and the doctor took
+    // awaits of their own, and a join can begin and end inside them; the
+    // owner and dispatch lines below are the first this rotation writes, and
+    // over an arc that has ended they would be the arc recreated.
+    if let Some(reason) = arc_ended_or_joining(ctx, arc).await {
+        info!(
+            target: "dev::session-lifecycle",
+            event = "arc.rotate_skipped",
+            arc = %arc.name,
+            stage = rotation.stage.as_str(),
+            reason,
+        );
+        return;
+    }
     // **The seat's owner, before the seat exists.** The arc log is shared
     // across every instance over one checkout, so a second tugcast reads this
     // arc and — unable to snapshot a session living in this process — cannot
@@ -3479,6 +3611,16 @@ async fn continue_stage(
             arc = %arc.name,
             stage = stage.as_str(),
             reason = "the resume was already answered",
+        );
+        return;
+    }
+    if let Some(reason) = arc_ended_or_joining(ctx, arc).await {
+        info!(
+            target: "dev::session-lifecycle",
+            event = "arc.continue_skipped",
+            arc = %arc.name,
+            stage = stage.as_str(),
+            reason,
         );
         return;
     }
@@ -6786,6 +6928,283 @@ Some context.
             texts.iter().any(|t| t.contains(&where_line)),
             "the where line names the seat the dispatch made: {texts:?}"
         );
+    }
+
+    /// A plain arc ready for its implement dispatch, in a git project — the
+    /// fixture the seat tests share.
+    fn plain_arc_at_implement(root: &Path) {
+        git_project(root);
+        project_with_document(root, ".tug/arcs/demo/brief.md");
+        std::fs::write(
+            root.join(".tugtool/config.toml"),
+            "[tugtool.arc]\nidle_settle_secs = 0\ndocs = \"arc\"\n",
+        )
+        .unwrap();
+        tugarc_core::arc::append_arc_start(
+            &Paths::from_env(),
+            root,
+            "demo",
+            ".tug/arcs/demo/brief.md",
+        )
+        .unwrap();
+        tugarc_core::arc::append_arc_kind(
+            &Paths::from_env(),
+            root,
+            "demo",
+            tugarc_core::arc::ArcKind::Plain,
+        )
+        .unwrap();
+    }
+
+    /// The arc log's lines for `demo`, in order, as their markers.
+    fn demo_markers(root: &Path) -> Vec<String> {
+        let path = tugtool_core::paths::arc_log_path_at(&Paths::from_env(), root);
+        std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .lines()
+            .filter_map(tugarc_core::split_log_line)
+            .filter(|(_, name, _, _)| *name == "demo")
+            .map(|(_, _, marker, note)| format!("{marker} {note}"))
+            .collect()
+    }
+
+    /// **An audit that marked is done one settle after its turn ends, on the
+    /// settle's own wake.** The hold on the join lasts until `arc-done`, so
+    /// that line has to follow the turn end promptly: the turn-end sweep
+    /// holds the idle reading and arms the re-sweep, and the re-sweep the
+    /// settle sends writes `done`. No clock tick is involved; the harness has
+    /// no clock, and the second sweep runs only because the settle's channel
+    /// delivered.
+    #[tokio::test(start_paused = true)]
+    async fn a_marked_audit_is_done_one_settle_after_its_turn_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        plain_arc_at_implement(root);
+        with_settle(root, 5);
+        let paths = Paths::from_env();
+        tugarc_core::ops::create_in(&paths, root, "demo", None, false, None).unwrap();
+        tugarc_core::arc::append_arc_stage(&paths, root, "demo", ArcStage::Audit, "claude-1", None)
+            .unwrap();
+        tugarc_core::mark_in(&paths, root, "demo", tugarc_core::MarkStage::Audited, None).unwrap();
+
+        let (mut ctx, _entry, _register_rx) = harness(root).await;
+        let (settle_tx, mut settle_rx) = mpsc::channel::<String>(4);
+        ctx.settle = Some(settle_tx);
+        let state = Arc::new(Mutex::new(HashMap::new()));
+
+        // The turn-end sweep: idle, marked, no jobs. It holds the reading.
+        sweep(&ctx, &state).await;
+        assert!(
+            !read_arc(&paths, root, "demo").expect("the record").done,
+            "the turn-end reading is held, not spent"
+        );
+
+        // The settle sends its own wake once its window has run.
+        let woke = tokio::time::timeout(Duration::from_secs(6), settle_rx.recv())
+            .await
+            .expect("the settle wakes the runner within one settle");
+        assert_eq!(woke.as_deref(), Some("claude-1"));
+
+        // That wake's sweep reads the same session a settle later and writes
+        // `done`. The window is aged by the settle the paused clock just ran,
+        // since it is kept on the wall clock.
+        age_the_settle(&state, Duration::from_secs(5)).await;
+        sweep(&ctx, &state).await;
+        assert!(
+            read_arc(&paths, root, "demo").expect("the record").done,
+            "the settle's re-sweep writes arc-done"
+        );
+    }
+
+    /// **A join in flight parks the wheel.** Between a join's integrate and
+    /// its terminal line the arc is being torn down, and a tick that read it
+    /// would dispatch onto an arc that is ending. With a join journal open
+    /// the tick decides nothing: no seat is made, no line is written, and no
+    /// prompt goes out.
+    #[tokio::test]
+    async fn a_tick_under_a_join_in_flight_dispatches_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        plain_arc_at_implement(root);
+        let paths = Paths::from_env();
+        let head = String::from_utf8(
+            tugcore::test_fixtures::git::command()
+                .arg("-C")
+                .arg(root)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap()
+        .trim()
+        .to_string();
+        let seq = tugarc_core::oplog::record_begin(
+            &paths,
+            root,
+            tugarc_core::OpVerb::Join,
+            "demo",
+            tugarc_core::OpBefore {
+                base_branch: "main".to_string(),
+                base_tip: head.clone(),
+                arc_tip: head.clone(),
+                worktree: tugarc_core::ops::worktree_path(root, "demo")
+                    .to_string_lossy()
+                    .into_owned(),
+                config: tugarc_core::OpConfig {
+                    tugbase: Some("main".to_string()),
+                    description: None,
+                    tugid: None,
+                },
+            },
+            &[],
+        )
+        .unwrap();
+        tugarc_core::oplog::record_join_progress(
+            &paths,
+            root,
+            seq,
+            tugarc_core::JoinProgress {
+                phase: tugarc_core::JoinPhase::Integrated,
+                commit_hash: head,
+                strategy: "squash".to_string(),
+                message: None,
+            },
+        )
+        .unwrap();
+        assert!(tugarc_core::join_in_flight(&paths, root, "demo"));
+        let before = demo_markers(root);
+
+        let (ctx, entry, _register_rx) = harness(root).await;
+        let state = Arc::new(Mutex::new(HashMap::new()));
+        sweep(&ctx, &state).await;
+
+        let record = read_arc(&paths, root, "demo").expect("the arc record");
+        assert_eq!(record.dispatched, None, "nothing was dispatched");
+        assert_eq!(record.stopped, None, "and nothing was stopped");
+        assert_eq!(demo_markers(root), before, "the tick wrote no line");
+        assert!(
+            !tugarc_core::ops::worktree_path(root, "demo").exists(),
+            "no seat was made"
+        );
+        assert!(
+            prompt_texts(&queued(&entry).await).is_empty(),
+            "no prompt was sent"
+        );
+    }
+
+    /// **A dispatch never resurrects an arc.** A tick reads the record and
+    /// rotates on that reading after awaits of its own; an arc that ended in
+    /// between — joined, or done — is not dispatched onto. A joined arc's log
+    /// gains no line after its terminal one, so no `created` and no
+    /// `arc-dispatch` recreate it; a done arc is seated nowhere.
+    #[tokio::test]
+    async fn a_rotation_over_an_arc_that_ended_after_its_reading_seats_nothing() {
+        for ending in ["joined", "done"] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            plain_arc_at_implement(root);
+            let paths = Paths::from_env();
+            let (ctx, entry, _register_rx) = harness(root).await;
+            let state = Arc::new(Mutex::new(HashMap::new()));
+            let arc = bound_arcs(&ctx).await.into_iter().next().expect("the bound arc");
+            let reading = read(
+                &paths,
+                root,
+                "demo",
+                &snapshot(true, true, None),
+                TickMemory::default(),
+            )
+            .expect("the reading, taken while the arc is live");
+
+            match ending {
+                "joined" => tugarc_core::append_arc_log(
+                    &paths,
+                    root,
+                    "demo",
+                    "abc1234",
+                    "joined via card",
+                )
+                .unwrap(),
+                _ => tugarc_core::arc::append_arc_done(&paths, root, "demo").unwrap(),
+            }
+            let after_ending = demo_markers(root);
+
+            rotate(
+                &ctx,
+                &state,
+                &arc,
+                &arc_key(&arc),
+                &reading,
+                &Rotation {
+                    stage: ArcStage::Implement,
+                    steps: None,
+                    note: None,
+                },
+            )
+            .await;
+
+            assert_eq!(
+                demo_markers(root),
+                after_ending,
+                "{ending}: the rotation wrote no line after the arc ended"
+            );
+            assert!(
+                !tugarc_core::ops::worktree_path(root, "demo").exists(),
+                "{ending}: no seat was made"
+            );
+            assert!(
+                prompt_texts(&queued(&entry).await).is_empty(),
+                "{ending}: no prompt was sent"
+            );
+        }
+    }
+
+    /// **An audit never makes its seat.** An audit dispatched for an arc with
+    /// no branch and no worktree has nothing to read, so it stops as seat
+    /// unavailable with a sentence saying so, and the branch an idempotent
+    /// create would have cut from the base is never made.
+    #[tokio::test]
+    async fn an_audit_with_no_branch_stops_instead_of_making_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        plain_arc_at_implement(root);
+        let paths = Paths::from_env();
+
+        let refused = seat_for(&paths, root, "demo", ArcStage::Audit).unwrap_err();
+        assert!(refused.contains("nothing to read"), "{refused}");
+        assert!(!tugarc_core::ops::branch_exists(root, "tugarc/demo"));
+
+        let (ctx, entry, _register_rx) = harness(root).await;
+        let arc = bound_arcs(&ctx).await.into_iter().next().expect("the bound arc");
+        assert_eq!(seat_or_stop(&ctx, &arc, ArcStage::Audit).await, None);
+
+        let record = read_arc(&paths, root, "demo").expect("the arc record");
+        assert_eq!(
+            record.stopped,
+            Some((
+                ArcStage::Audit,
+                ArcStopReason::SeatUnavailable.as_str().to_string()
+            ))
+        );
+        assert!(
+            record
+                .notes
+                .last()
+                .is_some_and(|note| note.contains("nothing to read")),
+            "{:?}",
+            record.notes
+        );
+        assert!(
+            !tugarc_core::ops::branch_exists(root, "tugarc/demo"),
+            "no branch was cut"
+        );
+        assert!(!tugarc_core::ops::worktree_path(root, "demo").exists());
+        assert!(
+            !demo_markers(root).iter().any(|line| line.starts_with("created")),
+            "and no `created` line was written"
+        );
+        assert!(prompt_texts(&queued(&entry).await).is_empty());
     }
 
     /// A seat that cannot be made is a stop with a receipt, never a `where`

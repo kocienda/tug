@@ -420,19 +420,33 @@ describe.skipIf(!SHOULD_RUN)("at0619 — the live dot in the composer chip", () 
         // describes what anybody saw. A synchronous post-keystroke read lands
         // between the DOM mutation and the layer's measure frame and reports a
         // whole character of offset that never reached the screen.
+        //
+        // The task after the frame is not the last word either: the next
+        // native keystroke is a task of its own, and it can run between the
+        // frame and the read. It moves the chip a character in the DOM, and
+        // the layer answers it in the frame after, so a read taken then is the
+        // same unpainted state one keystroke later. So every mutation bumps a
+        // generation, and a read whose frame a later mutation overtook is not
+        // taken: it waits a frame more and reads then.
         await app.body("A").evalJS<null>(`(function(){
-          window.__at0619 = { samples: [], armed: false };
+          window.__at0619 = { samples: [], armed: false, gen: 0 };
           var cm = document.querySelector(${JSON.stringify(COMPOSER)});
-          var obs = new MutationObserver(function(){
-            if (window.__at0619.armed) return;
-            window.__at0619.armed = true;
+          function afterPaint(){
             requestAnimationFrame(function(){
+              var painted = window.__at0619.gen;
               setTimeout(function(){
+                if (window.__at0619.gen !== painted) { afterPaint(); return; }
                 window.__at0619.armed = false;
                 var o = ${READ_OFFSET};
                 if (o !== null) window.__at0619.samples.push(o);
               }, 0);
             });
+          }
+          var obs = new MutationObserver(function(){
+            window.__at0619.gen += 1;
+            if (window.__at0619.armed) return;
+            window.__at0619.armed = true;
+            afterPaint();
           });
           obs.observe(cm, { childList: true, subtree: true, characterData: true });
           window.__at0619.stop = function(){ obs.disconnect(); };

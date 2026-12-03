@@ -1919,12 +1919,14 @@ mod tests {
 
     // ── the audit's gate, over a real arc log ───────────────────────────
 
-    /// **The offer waits for the audit.** A finished run under a live wheel
-    /// is recorded and not yet offered; `built` does not offer it; `audited`
-    /// does. A stop is not an escape from this (see the test below), only
-    /// the unaudited join is, and that is the user's act.
+    /// **The offer waits for the arc to be done.** A finished run under a
+    /// live wheel is recorded and not yet offered; `built` does not offer it;
+    /// nor does `audited`, which the audit writes mid-turn while its stage can
+    /// still change the tree. `arc-done` after the mark does. A stop is not an
+    /// escape from this (see the test below), only the unaudited join is, and
+    /// that is the user's act.
     #[test]
-    fn a_live_wheel_holds_the_offer_until_the_audit() {
+    fn a_live_wheel_holds_the_offer_until_the_arc_is_done() {
         let (_temp, root, paths) = wheeled_arc("audit-gate-arc");
         let detail = arc_detail_entry_in(&paths, &root, "audit-gate-arc").unwrap();
         assert!(
@@ -1945,18 +1947,26 @@ mod tests {
         );
 
         mark_in(&paths, &root, "audit-gate-arc", MarkStage::Audited, None).unwrap();
+        let audited = arc_detail_entry_in(&paths, &root, "audit-gate-arc").unwrap();
+        assert!(
+            !audited.join_ready,
+            "the audit's mark stands, but its stage has not ended"
+        );
+        assert_eq!(audited.stage, "audited");
+
+        crate::arc::append_arc_done(&paths, &root, "audit-gate-arc").unwrap();
         assert!(
             arc_detail_entry_in(&paths, &root, "audit-gate-arc")
                 .unwrap()
                 .join_ready,
-            "the audit's declaration is the one that arms it"
+            "the audit's mark under a finished wheel is what arms it"
         );
     }
 
     /// **An audit is relative to a head and a base.** The mark stamps both
-    /// from the live tips, the arc is ready while they stand, and a round
-    /// after the audit — or the base moving — makes it `audit-stale` and takes
-    /// the offer down, with no declaration from anyone.
+    /// from the live tips, the finished arc is ready while they stand, and a
+    /// round after the audit — or the base moving — makes it `audit-stale`
+    /// and takes the offer down, with no declaration from anyone.
     #[test]
     fn an_audit_goes_stale_when_its_head_or_its_base_moves() {
         let read = |root: &Path, paths: &Paths, name: &str| {
@@ -1965,6 +1975,7 @@ mod tests {
 
         let (_temp, root, paths) = wheeled_arc("stale-head-arc");
         mark_in(&paths, &root, "stale-head-arc", MarkStage::Audited, None).unwrap();
+        crate::arc::append_arc_done(&paths, &root, "stale-head-arc").unwrap();
         let fresh = read(&root, &paths, "stale-head-arc");
         assert!(fresh.join_ready, "fresh: ready");
         assert_eq!(fresh.stage, "audited");
@@ -1996,6 +2007,7 @@ mod tests {
 
         let (_temp, root, paths) = wheeled_arc("stale-base-arc");
         mark_in(&paths, &root, "stale-base-arc", MarkStage::Audited, None).unwrap();
+        crate::arc::append_arc_done(&paths, &root, "stale-base-arc").unwrap();
         assert!(read(&root, &paths, "stale-base-arc").join_ready);
         fs::write(root.join("base.txt"), "the base moved\n").unwrap();
         commit_all(&root, "base moves");
@@ -2140,6 +2152,113 @@ mod tests {
         assert!(log_text(&paths, &root).contains("re-stamped"));
     }
 
+    /// Open a join journal on `name` the way the join does: an op begun,
+    /// and its integrate recorded.
+    fn open_join_journal(paths: &Paths, root: &Path, name: &str) {
+        use crate::oplog::{
+            JoinPhase, JoinProgress, OpBefore, OpConfig, OpVerb, record_begin,
+            record_join_progress,
+        };
+        let before = OpBefore {
+            base_branch: "main".to_string(),
+            base_tip: "0".repeat(40),
+            arc_tip: "0".repeat(40),
+            worktree: "/nowhere".to_string(),
+            config: OpConfig::default(),
+        };
+        let seq = record_begin(paths, root, OpVerb::Join, name, before, &[]).unwrap();
+        record_join_progress(
+            paths,
+            root,
+            seq,
+            JoinProgress {
+                phase: JoinPhase::Integrated,
+                commit_hash: "abc1234".to_string(),
+                strategy: "squash".to_string(),
+                message: None,
+            },
+        )
+        .unwrap();
+        assert!(crate::ops::join_in_flight(paths, root, name));
+    }
+
+    /// **A join in flight reopens nothing.** A stale audit under an open
+    /// join journal is left alone: the join is taking the arc down, and a
+    /// resume line written after its `joined` would start a fresh record.
+    #[test]
+    fn a_stale_audit_under_a_join_reopens_nothing() {
+        let (_temp, root, paths) = wheeled_arc("joining-arc");
+        mark_in(&paths, &root, "joining-arc", MarkStage::Audited, None).unwrap();
+        crate::arc::append_arc_done(&paths, &root, "joining-arc").unwrap();
+        fs::write(root.join("base.txt"), "the base moved\n").unwrap();
+        commit_all(&root, "base moves");
+        open_join_journal(&paths, &root, "joining-arc");
+
+        assert!(!crate::ops::reopen_stale_audit(&paths, &root, "joining-arc").unwrap());
+        let record = crate::arc::read_arc(&paths, &root, "joining-arc").unwrap();
+        assert!(record.done, "the record is untouched");
+        assert!(!log_text(&paths, &root).contains("arc-resume"));
+    }
+
+    /// **A join in flight re-stamps nothing.** The same stale-on-base arc
+    /// that [`a_restamped_audit_stands_on_the_live_tips`] re-stamps is left
+    /// alone while a join holds it.
+    #[test]
+    fn a_stale_audit_under_a_join_is_not_restamped() {
+        let (_temp, root, paths) = wheeled_arc("joining-restamp");
+        mark_in(&paths, &root, "joining-restamp", MarkStage::Audited, None).unwrap();
+        crate::arc::append_arc_done(&paths, &root, "joining-restamp").unwrap();
+        fs::write(root.join("base.txt"), "the base moved\n").unwrap();
+        commit_all(&root, "base moves");
+        open_join_journal(&paths, &root, "joining-restamp");
+
+        assert!(!crate::ops::restamp_audit(&paths, &root, "joining-restamp").unwrap());
+        assert!(!log_text(&paths, &root).contains("re-stamped"));
+    }
+
+    /// **A discard part-way through its teardown is in flight, and only
+    /// that discard.** Its open op counts while the branch it was opened on
+    /// still stands, and after the branch is gone; an open op left on an
+    /// earlier arc of the same name does not park a later one, and a discard
+    /// that completes is no longer in flight.
+    #[test]
+    fn a_discard_is_in_flight_from_its_op_to_its_close() {
+        let (_temp, root, paths) = wheeled_arc("discarding");
+        crate::ops::ensure_arc_id(&root, "discarding").unwrap();
+        assert!(!crate::ops::discard_in_flight(&paths, &root, "discarding"));
+
+        let before = crate::oplog::capture_before(&root, "discarding").unwrap();
+        crate::oplog::record_begin(
+            &paths,
+            &root,
+            crate::oplog::OpVerb::Discard,
+            "discarding",
+            before,
+            &[],
+        )
+        .unwrap();
+        assert!(crate::ops::discard_in_flight(&paths, &root, "discarding"));
+
+        let key = "branch.tugarc/discarding.tugid";
+        git_output(&root, &["config", key, "a-later-arc"]).unwrap();
+        assert!(
+            !crate::ops::discard_in_flight(&paths, &root, "discarding"),
+            "an earlier arc's open op does not park a later arc of the name"
+        );
+        git_output(&root, &["config", "--unset", key]).unwrap();
+        assert!(
+            crate::ops::discard_in_flight(&paths, &root, "discarding"),
+            "with no branch id left, an open discard is this one's tail"
+        );
+
+        let (_temp, root, paths) = wheeled_arc("discarded");
+        crate::ops::discard_in(&paths, &root, "discarded", None).unwrap();
+        assert!(
+            !crate::ops::discard_in_flight(&paths, &root, "discarded"),
+            "a discard that completed is not in flight"
+        );
+    }
+
     /// **A stopped wheel holds the offer until the audit marks.** An arc
     /// stopped *before* its audit is the same fact as one stopped in it: the
     /// audit did not mark. A wheel that broke cannot leave finished work
@@ -2263,6 +2382,17 @@ mod tests {
 
         // And both move together when the audit declares.
         mark_in(&paths, &root, "audit-agree-arc", MarkStage::Audited, None).unwrap();
+        let feed = arc_detail_entry_in(&paths, &root, "audit-agree-arc").unwrap();
+        let cli = status_in(&paths, &root, "audit-agree-arc").unwrap();
+        assert!(
+            !feed.join_ready,
+            "the mark stands under a live wheel, which is not yet an offer"
+        );
+        assert_eq!(cli.stage, feed.stage);
+        assert_eq!(cli.stage, "audited");
+
+        // And again when the arc is done, which is what offers it.
+        crate::arc::append_arc_done(&paths, &root, "audit-agree-arc").unwrap();
         let feed = arc_detail_entry_in(&paths, &root, "audit-agree-arc").unwrap();
         let cli = status_in(&paths, &root, "audit-agree-arc").unwrap();
         assert!(feed.join_ready);

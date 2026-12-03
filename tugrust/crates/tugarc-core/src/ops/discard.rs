@@ -143,6 +143,31 @@ fn documents_fate(
     }
 }
 
+/// Whether a discard of `name` is part-way through its teardown: its op is
+/// open, and the arc it was opened on is still the one the branch names.
+///
+/// A discard records its op before it removes the worktree and deletes the
+/// branch, and writes `discarded` only after both, so for that whole window
+/// the arc's record still reads live while its seat is going. A reader that
+/// would seat a stage or write a line stands down here, as it does for a
+/// join ([`super::join_in_flight`]).
+///
+/// The op's `tugid` must match the branch's, so an open op a crash left
+/// behind on an earlier arc of the same name never parks a later one. Once
+/// the branch is deleted it has no `tugid` to compare, and an open discard
+/// with no branch is this one's tail, between the delete and the line.
+pub fn discard_in_flight(paths: &Paths, repo: &Path, name: &str) -> bool {
+    let repo = main_repo_root(repo);
+    let Some(op) = crate::oplog::newest_incomplete(paths, &repo, name, crate::oplog::OpVerb::Discard)
+    else {
+        return false;
+    };
+    match super::git::config_get(&repo, &super::tugid_config_key(name)) {
+        None => true,
+        Some(id) => op.before.config.tugid.as_deref() == Some(id.as_str()),
+    }
+}
+
 /// Release an arc in `repo_root`: tear down its worktree + branch without
 /// merging.
 pub fn discard_in(

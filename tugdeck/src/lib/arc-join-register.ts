@@ -333,7 +333,9 @@ function staleLead(
  *    stopped is not being offered.
  * 9. **the arc is still running** — beside 8 and for the same reason: a live
  *    wheel means a stage is seated, and the audit commits fixup rounds, so
- *    the tree the join would land is still moving.
+ *    the tree the join would land is still moving. That holds after the
+ *    audit's mark too: the mark is written mid-turn, and the server offers
+ *    nothing until `arc-done` ends the wheel.
  * 10. **the arc stopped before its audit marked** — the stop *means* nothing
  *    audited the tree, so the server holds `join_ready` shut, and this arm
  *    says why, as a wait on a person rather than as readiness.
@@ -551,22 +553,23 @@ export function arcJoinRegister(
   // and everything below it makes an offer. A running audit is a fact about
   // the work, so it is said whoever is holding the arc.
   //
-  // **Two things it does not speak over.** An arc whose derived stage is
-  // already `audited` has had the audit sign off — `derive_stage` returns that
-  // word only for a declared `audited`, which is the same declaration [P05]'s
-  // gate arms the join on — so holding the offer shut there would deny an
-  // offer the server has already made, for as long as `arc-done` takes to
-  // land. And a record carrying no rotated stage has no seat to name: there is
-  // nothing running to wait for, and the sentence below would interpolate the
-  // absence into the user's face.
+  // **An audit that has signed off is still running.** The audit writes its
+  // mark mid-turn, and the stage that could still change the tree ends only
+  // when `arc-done` lands. The server holds `join_ready` shut until it does,
+  // so this arm speaks over an `audited` stage too — as the arc finishing,
+  // since "is being audited" would be untrue once the mark stands. A record
+  // carrying no rotated stage is the one thing it does not speak over: it has
+  // no seat to name, nothing running to wait for, and the sentence below
+  // would interpolate the absence into the user's face.
   const runStage = run?.stage ?? "";
-  if (
-    run !== null &&
-    run.done !== true &&
-    (run.stopped ?? "") === "" &&
-    runStage !== "" &&
-    input.stage !== "audited"
-  ) {
+  if (run !== null && run.done !== true && (run.stopped ?? "") === "" && runStage !== "") {
+    if (input.stage === "audited") {
+      return {
+        phase: "in_flight",
+        line: `${arc} is finishing its audit — the join opens when it is done`,
+        word: "finishing",
+      };
+    }
     return run.stage === "audit"
       ? {
           phase: "in_flight",
@@ -586,7 +589,8 @@ export function arcJoinRegister(
   // the register already defines for work that has stopped for somebody. The
   // join stays possible (`/arc-join` lands an unaudited branch, and its
   // receipt says so); what this line never does is call it ready. A derived
-  // `audited` stage outranks it for the same reason it outranks the arm above.
+  // `audited` stage outranks it: a stop after the mark leaves the wheel
+  // stopped, and the server answers a stopped wheel from the mark alone.
   // Two sentences, because the two stops read differently on the arc track —
   // one lights the audit cell, the other the stage the stop landed in — and
   // the register is where "the audit is what is owed" gets said for the

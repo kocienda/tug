@@ -8,7 +8,7 @@ use std::time::Duration;
 use tugcore::instance::Paths;
 
 use super::{
-    ArcDetail, BRANCH_PREFIX, arc_base, arc_detail_entry_in, arc_owner_key, arc_tips,
+    ArcDetail, ArcStageWord, BRANCH_PREFIX, arc_base, arc_detail_entry_in, arc_owner_key, arc_tips,
     branch_exists, branch_name, commit_worktree_dirt, config_get, current_branch,
     dirty_tracked_paths, documents_dir, fit_fact, git_output, git_paths_or_empty, git_stdout,
     git_write, git_write_on_the_merits, listing_error, main_repo_root, reconcile_branches,
@@ -194,6 +194,22 @@ pub struct JoinRemedy {
 /// reads the right state directory without paying for a git process.
 pub fn join_in_flight(paths: &Paths, repo: &Path, name: &str) -> bool {
     crate::oplog::join_in_flight(paths, &main_repo_root(repo), name).is_some()
+}
+
+/// Whether a join beat says the arc has ended: the integrate has landed and
+/// the teardown that ends in the `joined` line is starting.
+///
+/// The first of these is the moment to let go of the arc's card. The
+/// integrate is recorded before any of them, so from here the join is
+/// finished by a `--continue` rather than undone, and the arc will not run
+/// again; the `joined` line comes only after the worktree is removed and the
+/// branch deleted. A binding cleared at the terminal line, or after the verb
+/// returns, leaves the whole teardown in which a runner can read the arc as
+/// bound and seat a stage on a card for an arc that is going. Each phase's
+/// `start` qualifies, because a `--continue` resumes at a later phase and
+/// never sends the earlier ones.
+pub fn join_beat_ends_the_arc(beat: &str, status: &str) -> bool {
+    status == "start" && matches!(beat, "teardown" | "release" | "record")
 }
 
 /// Whether `git` here supports `git merge-tree --write-tree` (git ≥ 2.38).
@@ -772,6 +788,15 @@ fn not_ready_detail(name: &str, base_branch: &str, detail: &ArcDetail) -> (&'sta
             "The audit is stale",
             format!(
                 "Cannot join: arc '{name}' no longer matches what its audit read, because the arc and '{base_branch}' both moved or the mark does not say what it covered; it re-audits before it joins."
+            ),
+        ),
+        // A current mark under a live wheel: the audit signed off, and its
+        // stage has not ended. The arc is ready when it is done, and the
+        // join opens then — saying it was never audited would be untrue.
+        None if detail.stage_word == ArcStageWord::Audited => (
+            "The audit is finishing",
+            format!(
+                "Cannot join: arc '{name}' is finishing its audit; the join opens when the arc is done."
             ),
         ),
         None => (
@@ -2969,6 +2994,45 @@ mod tests {
             ],
             "every beat, paired, in the order the join performs them"
         );
+    }
+
+    /// **The arc lets go of its card before its terminal line.** The first
+    /// beat that says the arc has ended comes after the integrate is
+    /// journaled and before the `joined` line, which is the window a binding
+    /// cleared at that beat closes.
+    #[serial(tug_repo_universe)]
+    #[test]
+    fn the_first_ending_beat_precedes_the_joined_line() {
+        let temp = TempDir::new().unwrap();
+        let (_base, universe, _universe, paths) = base_with_universe(&temp);
+        create_in(&paths, &universe, "ender", None, false, Some("feature")).unwrap();
+        let worktree = universe.join(".tug/worktrees/ender");
+        fs::write(worktree.join("landed.txt"), "from the arc\n").unwrap();
+        commit_in(&paths, &universe, "ender", "r1", None, None).unwrap();
+        let log = arc_log_path(&temp.path().join("state"), &universe);
+
+        let seen = std::cell::RefCell::new(None::<(bool, bool)>);
+        join_in_with_progress(&paths, &universe, "ender", mechanics(), |beat, status| {
+            if join_beat_ends_the_arc(beat, status) && seen.borrow().is_none() {
+                let text = fs::read_to_string(&log).unwrap_or_default();
+                *seen.borrow_mut() = Some((
+                    join_in_flight(&paths, &universe, "ender"),
+                    text.contains("joined"),
+                ));
+            }
+        })
+        .unwrap();
+        assert_eq!(
+            *seen.borrow(),
+            Some((true, false)),
+            "at the first ending beat the integrate is journaled and no terminal line is written"
+        );
+        assert!(
+            fs::read_to_string(&log).unwrap().contains("joined"),
+            "and the terminal line follows"
+        );
+        assert!(!join_beat_ends_the_arc("squash", "start"));
+        assert!(!join_beat_ends_the_arc("teardown", "done"));
     }
 
     /// The whole join runs inside the universe: the preflight reads the
@@ -6329,12 +6393,33 @@ mod tests {
         );
     }
 
-    /// A current audit is what the join lands on.
+    /// **A current audit is what the join lands on, once the arc is done.**
+    /// The mark is written mid-turn and the wheel stays live until `arc-done`
+    /// follows it; a join pressed between the two is refused in a sentence of
+    /// its own — the arc was audited, and is finishing — and the preview says
+    /// the same. The terminal line opens it.
     #[test]
     #[serial]
-    fn a_current_audit_joins() {
+    fn a_current_audit_joins_once_the_arc_is_done() {
         let (_temp, root, paths) = wheeled_arc("ready-join");
         mark_in(&paths, &root, "ready-join", MarkStage::Audited, None).unwrap();
+        let base_before = head_sha(&root);
+
+        let why = not_ready_refusal(join_in(&paths, &root, "ready-join", mechanics()));
+        assert_eq!(
+            why,
+            "Cannot join: arc 'ready-join' is finishing its audit; the join opens when the arc is done."
+        );
+        assert_eq!(head_sha(&root), base_before, "a refused join lands nothing");
+        assert!(
+            join_preflight_in(&paths, &root, "ready-join")
+                .unwrap()
+                .iter()
+                .any(|b| b.kind == "not-ready" && b.detail == why),
+            "the preview and the act say the same thing"
+        );
+
+        crate::arc::append_arc_done(&paths, &root, "ready-join").unwrap();
         let landed = join_in(&paths, &root, "ready-join", mechanics()).unwrap();
         assert!(landed.commit_hash.is_some());
     }

@@ -14,6 +14,8 @@ mod telemetry;
 #[cfg(test)]
 pub(super) use arc::{BindArcPayload, parse_bind_arc_payload};
 #[cfg(test)]
+pub(super) use changeset::unbind_at_ending_beat;
+#[cfg(test)]
 pub(super) use changeset::{
     ChangesetCommitPayload, changeset_commit_message, parse_changeset_claim_payload,
     parse_changeset_commit_payload, parse_changeset_delete_documents_payload,

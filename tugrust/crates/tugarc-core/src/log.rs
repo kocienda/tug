@@ -1080,13 +1080,18 @@ pub fn read_declarations(paths: &Paths, repo_root: &Path, arc: &str) -> ArcDecla
 /// the inputs are facts the arc already recorded, so a run that narrates
 /// nothing still arms the arc.
 ///
-/// **Under a live wheel there is exactly one way to be armed: `audited`.**
-/// Every arc — plain and planned alike — ends in an audit, and the audit is by
-/// design a stage that commits fixup rounds. So an offer made before it is an
-/// offer to land work a stage is still changing, and the Changes shade read
-/// **Ready to join** through the whole of one on 2026-09-02. `run_complete`
-/// and `built` are not retired, only deferred: a run whose last step closed
-/// still records `run_complete`, it simply is not *offered* yet.
+/// **Under a live wheel there is no way to be armed.** Every arc — plain and
+/// planned alike — ends in an audit, and the audit is by design a stage that
+/// commits fixup rounds. So an offer made before it is an offer to land work
+/// a stage is still changing, and the Changes shade read **Ready to join**
+/// through the whole of one on 2026-09-02. Nor does the audit's own mark arm
+/// a live wheel: the mark is written mid-turn, and the wheel stays live until
+/// `arc-done` follows it. A join pressed in that window landed the work, and
+/// the wheel, still reading the arc as its own, re-seated an audit over an
+/// empty copy of the arc it recreated. The arc is ready when it is done.
+/// `run_complete` and `built` are not retired, only deferred: a run whose
+/// last step closed still records `run_complete`, it simply is not *offered*
+/// yet.
 ///
 /// `wheel` is the caller's reading of the arc record ([`WheelReading`]).
 /// [`WheelReading::Live`] is a record that exists, is not `done`, and carries
@@ -1113,10 +1118,10 @@ pub fn read_declarations(paths: &Paths, repo_root: &Path, arc: &str) -> ArcDecla
 ///
 /// An arc mid-step satisfies neither 1 nor 3, so an open step is never ready.
 ///
-/// **An `audited` mark answers for itself, wheel or no wheel.** It is ready
-/// exactly while the arc head and base tip it was made against are the live
-/// `tips` ([`audit_current`]); either moving makes it audit-stale, and the
-/// other arms do not rescue it.
+/// **An `audited` mark answers for itself once no wheel is live.** Under a
+/// stopped wheel or none, it is ready exactly while the arc head and base tip
+/// it was made against are the live `tips` ([`audit_current`]); either moving
+/// makes it audit-stale, and the other arms do not rescue it.
 ///
 /// Dirt is measured over *tracked* paths only: the join's preamble commits
 /// tracked changes, so an untracked scratch file must not hold the arc hostage
@@ -1179,17 +1184,22 @@ pub fn join_ready(
     if joining || rounds < 1 || worktree_dirty_tracked {
         return false;
     }
-    // A standing audit is the whole answer, whoever is driving: the audit
-    // vouched for one head on one base, and is current only while both still
-    // stand. This holds with the wheel off too, because an arc whose run
-    // finished reads `Off` the moment its record goes `done` — exactly when
-    // the base is most likely to move under it — and the pre-wheel arms below
-    // would otherwise call it ready over a tree nobody audited.
+    // A standing audit vouched for one head on one base, and is current only
+    // while both still stand. It is the answer for a stopped wheel and for no
+    // wheel at all — an arc whose run finished reads `Off` the moment its
+    // record goes `done`, exactly when the base is most likely to move under
+    // it, and the pre-wheel arms below would otherwise call it ready over a
+    // tree nobody audited. It is not the answer under a live wheel: the mark
+    // says the audit signed off on a tree, and only `arc-done` says the stage
+    // that could still change that tree has ended. A join pressed between the
+    // two lands the work and leaves the still-running wheel to re-seat itself
+    // over an arc that no longer exists.
     if matches!(decls.latest, Some(ArcDeclaration::Audited)) {
-        return audit_current(decls, tips);
+        return wheel != WheelReading::Live && audit_current(decls, tips);
     }
     match wheel {
-        // The audit's own declaration, and nothing else — answered above.
+        // Nothing arms a live wheel, and only the audit's declaration a
+        // stopped one — both answered above.
         // Not `run_complete`, not `built`: the implement stage declares
         // `built` itself, and the stage that may still change the code runs
         // after it. A stop in any stage is the same reading: the audit did not
@@ -2425,13 +2435,16 @@ mod tests {
         }
     }
 
-    /// **A live wheel arms on `audited` and on nothing else.** The implement
+    /// **A live wheel arms on nothing, not even `audited`.** The implement
     /// stage declares `built` itself, and the audit — a stage that commits
     /// fixup rounds by design — runs after it. An offer standing over that
     /// window is an offer to land work a stage is still changing, which is
-    /// what the Changes shade did for the length of one audit.
+    /// what the Changes shade did for the length of one audit. And the
+    /// audit's mark is written mid-turn, before `arc-done`: a join pressed
+    /// between the two landed the work while the wheel was still live, and
+    /// the wheel re-seated an audit over an empty copy of the arc.
     #[test]
-    fn a_live_wheel_arms_the_join_only_on_audited() {
+    fn a_live_wheel_never_arms_the_join() {
         assert!(
             !join_ready(
                 3,
@@ -2456,15 +2469,33 @@ mod tests {
             ),
             "and neither is `built`, which the implement stage declares itself"
         );
-        assert!(join_ready(
-            3,
-            false,
-            false,
-            &armed_three_ways(Some(ArcDeclaration::Audited)),
-            true,
-            WheelReading::Live,
-            &here()
-        ));
+        assert!(
+            !join_ready(
+                3,
+                false,
+                false,
+                &armed_three_ways(Some(ArcDeclaration::Audited)),
+                true,
+                WheelReading::Live,
+                &here()
+            ),
+            "nor a current `audited` mark, until `arc-done` ends the wheel"
+        );
+        // The same mark is ready the moment the wheel is no longer live.
+        for wheel in [WheelReading::Stopped, WheelReading::Off] {
+            assert!(
+                join_ready(
+                    3,
+                    false,
+                    false,
+                    &armed_three_ways(Some(ArcDeclaration::Audited)),
+                    true,
+                    wheel,
+                    &here()
+                ),
+                "{wheel:?}"
+            );
+        }
     }
 
     /// **A wheel that is off restores every arm, verbatim.** No record or a
@@ -2574,8 +2605,9 @@ mod tests {
     /// **Ready is derived from the audited pair, not latched from the mark.**
     /// Fresh is ready; a base that moved, or a head that moved because a
     /// round landed after the audit, is audit-stale and not ready — under a
-    /// live wheel, a stopped one, and an off one alike, since a finished arc
-    /// reads `Off` the moment its record goes done.
+    /// stopped wheel and an off one alike, since a finished arc reads `Off`
+    /// the moment its record goes done. A live wheel is never ready, fresh or
+    /// stale.
     #[test]
     fn an_audit_is_ready_only_while_its_pair_stands() {
         let audited = armed_three_ways(Some(ArcDeclaration::Audited));
@@ -2588,8 +2620,9 @@ mod tests {
             ..here()
         };
         for wheel in [WheelReading::Live, WheelReading::Stopped, WheelReading::Off] {
-            assert!(
+            assert_eq!(
                 join_ready(3, false, false, &audited, true, wheel, &here()),
+                wheel != WheelReading::Live,
                 "{wheel:?}: fresh"
             );
             assert!(

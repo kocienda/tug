@@ -1680,18 +1680,27 @@ async fn evaluate_workspace(
 
     // The whole enumeration is synchronous git, so it goes to the blocking pool
     // in one hop — the same discipline `arc_entries` uses.
+    //
+    // An arc whose join is in flight leaves the pass here, before any of its
+    // own reads: the join is taking its branch and worktree down, so its tips
+    // and its stage are moving under the reading, and nothing this engine
+    // does — a crossing spoken, a replay, a re-stamp, a seated audit — is
+    // anything but a race with the join. The journal is read again at the
+    // top of each arc's turn in the loop below, so a join that opens after
+    // this enumeration is caught there.
     let dir = repo_dir.clone();
     let Ok((autoreplay, cache_learned, arcs)) = tokio::task::spawn_blocking(move || {
         let autoreplay = read_autoreplay(&dir);
         let cache_learned = tugarc_core::resolve::rr_cache_learned(&dir);
-        let arcs: Vec<ArcReading> = tugarc_core::arc_detail_entries_in(&Paths::from_env(), &dir)
+        let paths = Paths::from_env();
+        let arcs: Vec<ArcReading> = tugarc_core::arc_detail_entries_in(&paths, &dir)
             .into_iter()
+            .filter(|detail| !tugarc_core::join_in_flight(&paths, &dir, &detail.name))
             .map(|detail| ArcReading {
                 base_tip: rev_parse(&dir, &detail.base),
-                join_journal: tugarc_core::join_in_flight(&Paths::from_env(), &dir, &detail.name),
                 arc_autoreplay: read_arc_autoreplay(&dir, &detail.name),
                 audit_base_only: tugarc_core::log::audit_stale_on_base_only(
-                    &tugarc_core::read_declarations(&Paths::from_env(), &dir, &detail.name),
+                    &tugarc_core::read_declarations(&paths, &dir, &detail.name),
                     &tugarc_core::ops::live_tips(&dir, &detail.name),
                 ),
                 detail,
@@ -1706,6 +1715,15 @@ async fn evaluate_workspace(
 
     for reading in arcs {
         let detail = &reading.detail;
+        let (dir, name) = (repo_dir.clone(), detail.name.clone());
+        let joining = tokio::task::spawn_blocking(move || {
+            tugarc_core::join_in_flight(&Paths::from_env(), &dir, &name)
+        })
+        .await
+        .unwrap_or(true);
+        if joining {
+            continue;
+        }
         let owner_key = detail.owner_key.clone();
         let session = bound_session(&ctx.supervisor_ledger, &bound_by_arc, &owner_key).await;
 
@@ -1751,7 +1769,9 @@ async fn evaluate_workspace(
             arc_autoreplay: reading.arc_autoreplay,
             base_ahead: detail.base_ahead,
             worktree_dirty: detail.worktree_dirty,
-            join_journal: reading.join_journal,
+            // Never true here: an arc under a join left the pass above. The
+            // decision keeps its own gate, so it stands alone.
+            join_journal: false,
             mid_plan: detail.stage_word == tugarc_core::ops::ArcStageWord::Implementing,
             session,
             in_flight,
@@ -1948,7 +1968,6 @@ async fn evaluate_workspace(
 struct ArcReading {
     detail: tugarc_core::ArcDetail,
     base_tip: String,
-    join_journal: bool,
     arc_autoreplay: bool,
     /// The audit went stale on the base alone (`audit_stale_on_base_only`).
     audit_base_only: bool,
@@ -4473,6 +4492,63 @@ mod tests {
             rows.iter()
                 .all(|r| row_line(&r.output, "run") == Some(wait.run_id.as_str()))
         );
+        cancel.cancel();
+    }
+
+    /// **A join in flight leaves the arc out of the pass.** The same stale,
+    /// clean, bound arc the quiet path re-stamps is untouched while a join
+    /// journal is open on it: no replay, no wait written, no re-stamp, and no
+    /// audit seated.
+    #[tokio::test]
+    #[serial]
+    async fn a_stale_audit_under_a_join_is_left_out_of_the_pass() {
+        let repo = repo_with_a_stale_audit("true", false);
+        let paths = Paths::from_env();
+        let seq = tugarc_core::oplog::record_begin(
+            &paths,
+            repo.path(),
+            tugarc_core::oplog::OpVerb::Join,
+            "demo",
+            tugarc_core::oplog::OpBefore {
+                base_branch: "main".to_string(),
+                base_tip: repo.tip("main"),
+                arc_tip: repo.tip("tugarc/demo"),
+                worktree: repo.worktree().display().to_string(),
+                config: tugarc_core::oplog::OpConfig::default(),
+            },
+            &[],
+        )
+        .unwrap();
+        tugarc_core::oplog::record_join_progress(
+            &paths,
+            repo.path(),
+            seq,
+            tugarc_core::oplog::JoinProgress {
+                phase: tugarc_core::oplog::JoinPhase::Integrated,
+                commit_hash: repo.tip("main"),
+                strategy: "squash".to_string(),
+                message: None,
+            },
+        )
+        .unwrap();
+        INK_LOG.lock().clear();
+        let before = repo.tip("tugarc/demo");
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        register(&registry, repo.path(), &cancel);
+        let bump = Arc::new(Notify::new());
+        let ctx = bound_context(&registry, &bump, &cancel, &repo);
+        let board = Arc::new(ConflictBoard::default());
+        let state: Arc<Mutex<HashMap<String, ArcState>>> = Arc::new(Mutex::new(HashMap::new()));
+
+        evaluate_workspace(&ctx, &board, &state, repo.path().to_path_buf()).await;
+        assert!(!board.restamping("tugarc/demo"), "no quiet path was started");
+        assert!(board.quiet_fact("tugarc/demo").is_none(), "no wait was published");
+        assert!(ink_log().is_empty(), "nothing was written to the card");
+        assert!(state.lock().get("tugarc/demo").is_none());
+        assert_eq!(repo.tip("tugarc/demo"), before, "no replay");
+        let record = tugarc_core::read_arc(&paths, repo.path(), "demo").expect("the record");
+        assert!(record.done && record.resume.is_none(), "no audit was seated");
         cancel.cancel();
     }
 

@@ -193,11 +193,14 @@ export function withTurnEndUnseen(key: SessionPhaseKey, unseen: boolean): Sessio
  * Whether the Wheel is still walking `fact`'s arc — the whole input to the
  * `wheel` key.
  *
- * The same reading the join register makes of a live wheel: a run record
- * with a rotated stage that is neither done nor stopped, on an arc whose
- * audit has not signed off. Each of those three is the Wheel handing the
- * session back, which is the one moment a quiet session is at rest. A
- * hand-driven arc carries no run record and never reads as driven.
+ * A run record with a rotated stage that is neither done nor stopped, on an
+ * arc whose audit has not signed off. Each of those three is the Wheel
+ * handing the session back, which is the one moment a quiet session is at
+ * rest. This is not the join register's reading: the register goes on
+ * holding the offer over a signed-off audit until `arc-done` ends the wheel,
+ * because the join waits for the arc to be done, while a session whose audit
+ * has marked and whose turn has ended has nothing left to do and is at rest.
+ * A hand-driven arc carries no run record and never reads as driven.
  *
  * Pure, so the rule is a unit test rather than a claim about a running app.
  */

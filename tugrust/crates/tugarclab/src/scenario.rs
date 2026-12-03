@@ -60,6 +60,14 @@ pub enum Act {
     /// record would have the runner seat a stage on the arc's headless session
     /// — and a finished one is what a stale audit reopens.
     Finish(&'static str),
+    /// Make the arc a Wheel arc whose audit has marked and whose stage has not
+    /// ended: `arc-start`, `arc-kind plain`, the audit stage seated on the
+    /// arc's own session, and the `audited` mark on the live tips — with no
+    /// `arc-done`. The instance's runner owns the rest: once the seated
+    /// session has ended a turn — a [`Act::Say`] is the audit's turn — it
+    /// reads the session idle and writes `arc-done` one settle later, and
+    /// until then the join waits.
+    Audit(&'static str),
     /// `tugtool arc mark <arc> audited`: what a re-audit leaves when the work
     /// is in good shape.
     MarkAudited(&'static str),
@@ -1019,6 +1027,130 @@ fn hung_verify_ends_at_deadline() -> LabScenario {
     }
 }
 
+/// The sentence a join pressed under a live wheel is refused with.
+const FINISHING: &str = "is finishing its audit; the join opens when the arc is done";
+
+/// A join pressed between the audit's mark and `arc-done` is refused
+/// with the sentence that says the arc is finishing, and the same press is
+/// admitted once the runner has written `arc-done`. The mark is current the
+/// whole time, so nothing but the live wheel holds the join.
+fn join_waits_for_done() -> LabScenario {
+    LabScenario {
+        name: "join_waits_for_done",
+        why: "a join pressed between the audited mark and arc-done is refused; after arc-done it lands",
+        files: ten_lines(),
+        surfaces: whole_tree(&["true"]),
+        acts: vec![
+            Act::Arc("rb"),
+            Act::Round {
+                arc: "rb",
+                subject: "b edits g",
+                edits: vec![("g.txt", Edit::Write("g by b\n".to_string()))],
+            },
+            Act::Audit("rb"),
+            Act::LandRefused {
+                arc: "rb",
+                says: FINISHING,
+            },
+            Act::Say {
+                arc: "rb",
+                text: "Reply with the single word pong and do nothing else.",
+            },
+            Act::Expect(Probe::arc_log_marker("rb", "arc-done")),
+            Act::Land("rb"),
+            Act::Expect(Probe::base_log("lab lands rb")),
+            Act::Expect(Probe::arc_log("rb", "joined")),
+            Act::Expect(Probe::absent(Probe::after("rb", "joined", "created"), 10)),
+        ],
+    }
+}
+
+/// A runner tick during a join dispatches nothing. The arc's
+/// card is handed a turn and the join is pressed while it runs, so the
+/// turn's end wakes the runner over an arc being torn down; a second turn
+/// after the join is the card's next wake. Neither writes a line past
+/// `joined`, so the record is never restarted.
+fn tick_during_join() -> LabScenario {
+    LabScenario {
+        name: "tick_during_join",
+        why: "a turn ends while the arc joins; the runner writes nothing past joined",
+        files: ten_lines(),
+        surfaces: whole_tree(&["true"]),
+        acts: vec![
+            Act::Arc("rb"),
+            Act::Round {
+                arc: "rb",
+                subject: "b edits g",
+                edits: vec![("g.txt", Edit::Write("g by b\n".to_string()))],
+            },
+            Act::Audit("rb"),
+            Act::Say {
+                arc: "rb",
+                text: "Reply with the single word ping and do nothing else.",
+            },
+            Act::Expect(Probe::arc_log_marker("rb", "arc-done")),
+            Act::Say {
+                arc: "rb",
+                text: "Reply with a short paragraph about git merges, then stop.",
+            },
+            Act::Land("rb"),
+            Act::Expect(Probe::arc_log("rb", "joined")),
+            Act::Expect(Probe::transcript(
+                "rb",
+                "[arc-lab] Reply with a short paragraph",
+            )),
+            Act::Say {
+                arc: "rb",
+                text: "Reply with the single word pong and do nothing else.",
+            },
+            Act::Expect(Probe::transcript(
+                "rb",
+                "[arc-lab] Reply with the single word pong",
+            )),
+            Act::Expect(Probe::absent(Probe::after("rb", "joined", "created"), 15)),
+            Act::Expect(Probe::absent(Probe::after("rb", "joined", "arc-"), 1)),
+        ],
+    }
+}
+
+/// A stale-audit wake during a join reopens nothing. The join's own
+/// squash moves the base under two finished arcs: the sibling `ra`, which
+/// base motion replays and re-stamps — the proof the wake ran — and `rb`,
+/// the arc being joined, whose audit the moved base also stales. Under the
+/// join that wake leaves `rb` alone: no re-audit is seated and no line is
+/// written past `joined`.
+fn stale_wake_during_join() -> LabScenario {
+    LabScenario {
+        name: "stale_wake_during_join",
+        why: "the join's base move wakes base motion; the joining arc is not reopened",
+        files: ten_lines(),
+        surfaces: whole_tree(&["true"]),
+        acts: vec![
+            Act::Arc("ra"),
+            Act::Arc("rb"),
+            Act::Round {
+                arc: "ra",
+                subject: "a edits f",
+                edits: vec![("f.txt", Edit::Write(edit(&lines(10), 1, "a one")))],
+            },
+            Act::Round {
+                arc: "rb",
+                subject: "b edits g",
+                edits: vec![("g.txt", Edit::Write("g by b\n".to_string()))],
+            },
+            Act::Finish("ra"),
+            Act::Finish("rb"),
+            Act::Land("rb"),
+            Act::Expect(Probe::base_log("lab lands rb")),
+            Act::Expect(Probe::arc_log_marker("ra", "replayed")),
+            Act::Expect(Probe::stage("ra", "audited")),
+            Act::Expect(Probe::absent(Probe::reaudit("rb"), 10)),
+            Act::Expect(Probe::absent(Probe::after("rb", "joined", "arc-"), 1)),
+            Act::Expect(Probe::absent(Probe::after("rb", "joined", "created"), 1)),
+        ],
+    }
+}
+
 /// Every scenario, in the order `--list` prints them.
 pub fn scenarios() -> Vec<LabScenario> {
     vec![
@@ -1047,6 +1179,9 @@ pub fn scenarios() -> Vec<LabScenario> {
         press_during_restamp_refuses(),
         dirty_worktree_waits(),
         hung_verify_ends_at_deadline(),
+        join_waits_for_done(),
+        tick_during_join(),
+        stale_wake_during_join(),
     ]
 }
 
@@ -1102,6 +1237,7 @@ mod tests {
                     Act::Land(arc)
                     | Act::LandUnaudited(arc)
                     | Act::Finish(arc)
+                    | Act::Audit(arc)
                     | Act::MarkAudited(arc)
                     | Act::Stop(arc)
                     | Act::Unbind(arc)
