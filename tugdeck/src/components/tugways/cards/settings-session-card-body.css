@@ -53,6 +53,17 @@
   gap: var(--tug-space-md);
 }
 
+/* The battery floor: a label and a choice group, centred on each other
+   (the popup row above aligns to the bottom edge, which drops a label
+   below the middle of the taller group). */
+.settings-session-card-floor-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--tug-space-md);
+}
+
 /* The TugPopupButton applies the className we pass directly to the
    trigger TugButton, so `.settings-session-card-popup-*` selects the
    button itself (no descendant). We pin a `min-width` per popup so

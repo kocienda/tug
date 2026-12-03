@@ -442,7 +442,7 @@ export function SettingsSessionCardBody() {
             minutes late is not sent; its offer asks instead.
           </TugLabel>
           {hasBattery ? (
-            <div className="settings-session-card-row" data-testid="settings-battery-floor">
+            <div className="settings-session-card-floor-row" data-testid="settings-battery-floor">
               <span className="settings-session-card-slider-label">Stop keeping awake below</span>
               <TugChoiceGroup
                 size="sm"
