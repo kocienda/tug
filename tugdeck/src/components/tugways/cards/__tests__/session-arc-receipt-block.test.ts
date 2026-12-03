@@ -141,9 +141,21 @@ describe("parsing a stopped arc", () => {
       guessed: [],
       tried: null,
       terminal: false,
+      limitResetsAt: null,
     });
     // The stages it did walk are still the record, and still parsed.
     expect(parsed?.stages).toHaveLength(2);
+  });
+
+  it("reads a usage-limit stop's reset line, and never as the stage's words", () => {
+    const parsed = parseArcReceipt(
+      [
+        "arc stopped · demo · in implement — its turn was refused at your usage limit",
+        "limit resets 1793074200",
+      ].join("\n"),
+    );
+    expect(parsed?.stop?.limitResetsAt).toBe(1_793_074_200);
+    expect(parsed?.stop?.said).toBeNull();
   });
 
   it("never reads a marked line as the stage's own words", () => {

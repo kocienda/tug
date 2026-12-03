@@ -80,6 +80,10 @@ class ProcessManager {
     /// off to this copy and asks it to restore its window and come forward.
     var onRaise: (() -> Void)?
 
+    /// Called when tugcast asks for keep-awake: whether an armed auto-resume
+    /// wants the Mac awake, and the battery floor (nil for Never).
+    var onKeepAwake: ((Bool, Int?) -> Void)?
+
     /// Called on every respawn from `respawnFailureThreshold` onward, with
     /// the attempt count and the last exit code. The backoff is unchanged by
     /// it — this only reports.
@@ -661,6 +665,9 @@ class ProcessManager {
         case "raise":
             TugLog.info("tugcast", "raise")
             onRaise?()
+        case "keep_awake":
+            let on = msg.data["on"] as? Bool ?? false
+            onKeepAwake?(on, msg.data["battery_floor"] as? Int)
         case "shutdown":
             guard restartDecision == .pending else {
                 TugLog.info("quiesce", "ignoring duplicate shutdown signal (decision already set)")
@@ -732,6 +739,18 @@ class ProcessManager {
         var msg: [String: Any] = ["type": "tell", "action": action]
         for (key, value) in params {
             msg[key] = value
+        }
+        connection.send(msg)
+    }
+
+    /// Tell tugcast what the keep-awake hold is doing: the floor it was let
+    /// go below for a low battery (nil when it was not), and whether the Mac
+    /// has a battery at all.
+    func sendKeepAwakeState(lowBatteryFloor: Int?, hasBattery: Bool) {
+        guard let connection = controlConnection else { return }
+        var msg: [String: Any] = ["type": "keep_awake_state", "has_battery": hasBattery]
+        if let floor = lowBatteryFloor {
+            msg["low_battery_floor"] = floor
         }
         connection.send(msg)
     }

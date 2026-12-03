@@ -1431,17 +1431,17 @@ else
     record_payload="$(
         {
             # One row per copy, each under the plain file name: repeats add
-            # to one file's history. A copy is a screen-taker when its
-            # position falls in FG_QUEUE's span of FILES.
+            # to the history of one file. A copy is a screen-taker when its
+            # position falls in the span of FILES that FG_QUEUE takes.
             fg_from=$(( ${#BG_QUEUE[@]} + ${#MOTION_QUEUE[@]} ))
             for row in ${RESULT_ROWS[@]+"${RESULT_ROWS[@]}"}; do
                 IFS=':' read -r status file rpassed rtotal rsecs rpos _rord <<< "$row"
                 # The ledger knows no OVERTIME: it is a red with its real time.
                 [ "$status" = OVERTIME ] && status=FAIL
-                # A stopped run's reds were run on a wedged GPU service, which
+                # The reds of a stopped run ran on a wedged GPU service, which
                 # says nothing about the file: a machine state, not a red.
                 if [ -n "$HALT_REASON" ]; then
-                    case "$status" in PASS|SKIP) ;; *) status=STALLED ;; esac
+                    case "$status" in (PASS|SKIP) ;; (*) status=STALLED ;; esac
                 fi
                 fg=false
                 [ "$rpos" -ge "$fg_from" ] && fg=true

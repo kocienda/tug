@@ -59,7 +59,33 @@ import {
   type AiConfigBaseline,
 } from "@/lib/ai-config";
 import { createNumberFormatter } from "@/lib/tug-format";
+import { useTugbankValue } from "@/lib/use-tugbank-value";
+import {
+  AUTO_RESUME_BATTERY_FLOOR_KEY,
+  AUTO_RESUME_DOMAIN,
+  AUTO_RESUME_ENABLED_KEY,
+  AUTO_RESUME_HAS_BATTERY_KEY,
+  AUTO_RESUME_KEEP_AWAKE_KEY,
+  type BatteryFloor,
+  DEFAULT_BATTERY_FLOOR,
+  parseAutoResumeEnabled,
+  parseBatteryFloor,
+  parseHasBattery,
+  parseKeepAwake,
+  putAutoResumeEnabled,
+  putBatteryFloor,
+  putKeepAwake,
+} from "@/settings-api";
+
 import "./settings-session-card-body.css";
+
+/** The keep-awake battery floor's choices, highest first. */
+const BATTERY_FLOOR_CHOICES: { value: BatteryFloor; label: string }[] = [
+  { value: "20", label: "20%" },
+  { value: "10", label: "10%" },
+  { value: "5", label: "5%" },
+  { value: "never", label: "Never" },
+];
 
 /**
  * Two-decimal formatter for the magnification slider's value input.
@@ -177,6 +203,34 @@ export function SettingsSessionCardBody() {
   const returnKeyId = useId();
   const enterKeyId = useId();
   const transcriptMagnificationSliderId = useId();
+  const autoResumeId = useId();
+  const keepAwakeId = useId();
+  const batteryFloorId = useId();
+  const autoResume = useTugbankValue(
+    AUTO_RESUME_DOMAIN,
+    AUTO_RESUME_ENABLED_KEY,
+    parseAutoResumeEnabled,
+    true,
+  );
+  const keepAwake = useTugbankValue(
+    AUTO_RESUME_DOMAIN,
+    AUTO_RESUME_KEEP_AWAKE_KEY,
+    parseKeepAwake,
+    false,
+  );
+  const batteryFloor = useTugbankValue(
+    AUTO_RESUME_DOMAIN,
+    AUTO_RESUME_BATTERY_FLOOR_KEY,
+    parseBatteryFloor,
+    DEFAULT_BATTERY_FLOOR,
+  );
+  // The floor means nothing on a Mac with no battery, so the row goes.
+  const hasBattery = useTugbankValue(
+    AUTO_RESUME_DOMAIN,
+    AUTO_RESUME_HAS_BATTERY_KEY,
+    parseHasBattery,
+    true,
+  );
 
   const { ResponderScope, responderRef } = useResponderForm({
     setValueString: {
@@ -194,12 +248,16 @@ export function SettingsSessionCardBody() {
       [activeLineGutterId]: (v: boolean) =>
         editorStore.set({ highlightActiveLineGutter: v }),
       [softTabsId]: (v: boolean) => editorStore.set({ softTabs: v }),
+      [autoResumeId]: (v: boolean) => putAutoResumeEnabled(v),
+      [keepAwakeId]: (v: boolean) => putKeepAwake(v),
     },
     selectValue: {
       [returnKeyId]: (v: string) =>
         editorStore.set({ returnKeyAction: v as "submit" | "newline" }),
       [enterKeyId]: (v: string) =>
         editorStore.set({ numpadEnterAction: v as "submit" | "newline" }),
+      [batteryFloorId]: (v: string) =>
+        putBatteryFloor(parseBatteryFloor({ kind: "string", value: v })),
     },
   });
 
@@ -354,6 +412,48 @@ export function SettingsSessionCardBody() {
               ))}
             </div>
           </div>
+        </TugSettingsGroup>
+
+        <TugSettingsGroup
+          label="Usage Limits"
+          className="settings-session-card-group"
+          data-testid="settings-auto-resume-group"
+        >
+          {/* When a usage limit refuses a turn, tugcast arms a resume at the
+              reset; these are what it reads ([B03], [B11]). */}
+          <div className="settings-session-card-switches">
+            <TugSwitch
+              label="Auto-resume after a usage limit"
+              checked={autoResume}
+              senderId={autoResumeId}
+              size="md"
+              data-testid="settings-auto-resume"
+            />
+            <TugSwitch
+              label="Keep the Mac awake while auto-resume is waiting"
+              checked={keepAwake}
+              senderId={keepAwakeId}
+              size="md"
+              data-testid="settings-keep-awake"
+            />
+          </div>
+          <TugLabel size="sm" emphasis="calm">
+            Closing the lid still puts the Mac to sleep; the resume then waits
+            until it wakes.
+          </TugLabel>
+          {hasBattery ? (
+            <div className="settings-session-card-row" data-testid="settings-battery-floor">
+              <span className="settings-session-card-slider-label">Stop keeping awake below</span>
+              <TugChoiceGroup
+                size="sm"
+                senderId={batteryFloorId}
+                value={batteryFloor}
+                disabled={!keepAwake}
+                aria-label="Stop keeping awake below"
+                items={BATTERY_FLOOR_CHOICES}
+              />
+            </div>
+          ) : null}
         </TugSettingsGroup>
 
         <TugSettingsGroup

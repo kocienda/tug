@@ -192,6 +192,12 @@ pub(crate) async fn supervisor(
     // ([P04]).
     let (turn_complete_tx, turn_complete_rx) = mpsc::channel::<String>(64);
     let (arc_tick_tx, arc_tick_rx) = mpsc::channel::<String>(64);
+    // The auto-resume scheduler's events: a refused turn, a turn opened, and
+    // the deck's presses on the offer. Its clock reads the wall clock against
+    // this process's start, which is what tells a reset missed while Tug was
+    // not running from one that passed while the Mac slept.
+    let (auto_resume_tx, auto_resume_rx) = mpsc::channel::<crate::auto_resume::AutoResumeEvent>(64);
+    let auto_resume_boot_at = crate::auto_resume::now_secs();
     let (wheel_tick_tx, wheel_tick_rx) = mpsc::channel::<String>(64);
     let (semantic_tick_tx, semantic_tick_rx) = mpsc::channel::<String>(64);
     // And the turn end alone, for the arc statement follower: an answer that
@@ -232,6 +238,7 @@ pub(crate) async fn supervisor(
             wheel_tick_tx: Some(wheel_tick_tx),
             semantic_tick_tx: Some(semantic_tick_tx),
             statement_tick_tx: Some(statement_tick_tx),
+            auto_resume_tx: Some(auto_resume_tx.clone()),
             wheel: Some(Arc::clone(&wheel_state)),
             pages: Arc::clone(&pages),
         },
@@ -894,6 +901,26 @@ pub(crate) async fn supervisor(
         arc_tick_rx,
         changeset_all_rx.clone(),
     ));
+
+    // Auto-resume after a usage limit: arm each refusal, fire at its reset,
+    // and publish each line's offer.
+    tokio::spawn(crate::auto_resume::run_auto_resume(
+        crate::auto_resume::AutoResumeScheduler {
+            host: crate::auto_resume::SupervisorHost {
+                supervisor: Arc::clone(&supervisor),
+                paths: Arc::new(Paths::from_env()),
+                bank: bank_client.clone(),
+                host_link: feed_router.host_link.clone(),
+            },
+            ledger: Arc::clone(&ledger),
+            boot_at: auto_resume_boot_at,
+            keep_awake_sent: parking_lot::Mutex::new(None),
+        },
+        auto_resume_rx,
+        cancel.clone(),
+    ));
+    // Tug.app's battery reports reach the scheduler through the host link.
+    feed_router.host_link.attach_power(auto_resume_tx);
 
     tokio::spawn(wheel::run_wheel(
         wheel::WheelContext {

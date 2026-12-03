@@ -32,6 +32,14 @@ pub enum ControlMessage {
         #[serde(default)]
         state: serde_json::Value,
     },
+    /// The app's keep-awake hold: whether it let go for a low battery, and
+    /// below which floor — the fact an armed offer says in a quiet line.
+    KeepAwakeState {
+        #[serde(default)]
+        low_battery_floor: Option<u8>,
+        #[serde(default)]
+        has_battery: Option<bool>,
+    },
 }
 
 /// Why the host app's state could not be read.
@@ -61,6 +69,10 @@ pub(crate) struct HostLink {
             std::collections::HashMap<String, tokio::sync::oneshot::Sender<serde_json::Value>>,
         >,
     >,
+    /// Where the app's power reports go: the auto-resume scheduler.
+    power: std::sync::Arc<
+        parking_lot::Mutex<Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>>,
+    >,
 }
 
 impl HostLink {
@@ -78,6 +90,31 @@ impl HostLink {
         };
         let message = serde_json::json!({ "type": "raise" }).to_string();
         writer.try_send(message).is_ok()
+    }
+
+    /// Tell the app whether to keep the Mac awake for an armed auto-resume,
+    /// and below which charge to stop. The app holds the assertion and reads
+    /// the battery; false when there is no app to tell.
+    pub(crate) fn keep_awake(&self, keep: crate::auto_resume::KeepAwake) -> bool {
+        let Some(writer) = self.writer.lock().clone() else {
+            return false;
+        };
+        writer.try_send(keep_awake_message(keep)).is_ok()
+    }
+
+    /// Give the link the scheduler that hears the app's power reports.
+    pub(crate) fn attach_power(&self, tx: mpsc::Sender<crate::auto_resume::AutoResumeEvent>) {
+        *self.power.lock() = Some(tx);
+    }
+
+    /// Hand the app's power report to the scheduler.
+    pub(crate) fn report_power(&self, low_battery_floor: Option<u8>, has_battery: Option<bool>) {
+        if let Some(tx) = self.power.lock().clone() {
+            let _ = tx.try_send(crate::auto_resume::AutoResumeEvent::Power {
+                low_battery_floor,
+                has_battery,
+            });
+        }
     }
 
     /// Ask the app for its run-loop and dispatch state, waiting at most `wait`.
@@ -116,6 +153,17 @@ impl HostLink {
             let _ = tx.send(state);
         }
     }
+}
+
+/// The `keep_awake` line the app reads: `battery_floor` is a percentage, or
+/// null for Never.
+pub(crate) fn keep_awake_message(keep: crate::auto_resume::KeepAwake) -> String {
+    serde_json::json!({
+        "type": "keep_awake",
+        "on": keep.on,
+        "battery_floor": keep.battery_floor,
+    })
+    .to_string()
 }
 
 /// Control socket writer half
@@ -302,6 +350,12 @@ impl ControlReader {
                         }
                         Ok(ControlMessage::HostState { id, state }) => {
                             host_link.settle(&id, state);
+                        }
+                        Ok(ControlMessage::KeepAwakeState {
+                            low_battery_floor,
+                            has_battery,
+                        }) => {
+                            host_link.report_power(low_battery_floor, has_battery);
                         }
                         Err(e) => {
                             info!("Control socket: failed to parse message: {}", e);
@@ -612,6 +666,58 @@ mod tests {
             }
             other => panic!("expected HostState, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn keep_awake_goes_to_the_app_and_its_power_report_to_the_scheduler() {
+        use crate::auto_resume::{AutoResumeEvent, KeepAwake};
+        let link = HostLink::default();
+        let keep = KeepAwake {
+            on: true,
+            battery_floor: Some(20),
+        };
+        assert!(!link.keep_awake(keep), "no app to tell");
+        let (tx, mut rx) = mpsc::channel::<String>(4);
+        link.attach(tx);
+        assert!(link.keep_awake(keep));
+        let line: serde_json::Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(
+            line,
+            serde_json::json!({"type": "keep_awake", "on": true, "battery_floor": 20})
+        );
+        let never: serde_json::Value = serde_json::from_str(&keep_awake_message(KeepAwake {
+            on: false,
+            battery_floor: None,
+        }))
+        .unwrap();
+        assert!(never["battery_floor"].is_null());
+
+        let report = r#"{"type":"keep_awake_state","low_battery_floor":20,"has_battery":true}"#;
+        let ControlMessage::KeepAwakeState {
+            low_battery_floor,
+            has_battery,
+        } = serde_json::from_str::<ControlMessage>(report).unwrap()
+        else {
+            panic!("expected KeepAwakeState");
+        };
+        let (power_tx, mut power_rx) = mpsc::channel(4);
+        link.attach_power(power_tx);
+        link.report_power(low_battery_floor, has_battery);
+        assert_eq!(
+            power_rx.try_recv().unwrap(),
+            AutoResumeEvent::Power {
+                low_battery_floor: Some(20),
+                has_battery: Some(true),
+            }
+        );
+        let held = r#"{"type":"keep_awake_state"}"#;
+        assert!(matches!(
+            serde_json::from_str::<ControlMessage>(held).unwrap(),
+            ControlMessage::KeepAwakeState {
+                low_battery_floor: None,
+                has_battery: None,
+            }
+        ));
     }
 
     #[tokio::test]

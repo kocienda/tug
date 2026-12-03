@@ -293,6 +293,13 @@ pub struct LedgerEntry {
     /// `is_api_error`) — the stage did not run. Overwritten at every turn end,
     /// reset when a `session_init` names a different claude session.
     pub turn_api_error: bool,
+    /// The most recent turn was refused at a usage limit (`turn_complete`
+    /// with `usage_limit`), with the reset time and window when the refusal
+    /// carried them. Cleared when the next turn opens and overwritten at every
+    /// turn end, so it names the refusal only while that refusal is the
+    /// session's last word; reset when a `session_init` names a different
+    /// claude session.
+    pub turn_usage_limit: Option<TurnUsageLimit>,
     /// The most recent turn was cancelled **by the user** (`turn_cancelled`
     /// with no `is_recovery` marker). Overwritten at every turn end, reset
     /// when a `session_init` names a different claude session.
@@ -557,6 +564,7 @@ impl LedgerEntry {
             prompt_turns_ended: 0,
             wake_turns_ended: 0,
             turn_api_error: false,
+            turn_usage_limit: None,
             turn_cancelled: false,
             step_closed_this_turn: None,
             open_jobs: std::collections::BTreeMap::new(),
@@ -992,6 +1000,9 @@ impl TurnLatchEdit<'_> {
             self.entry.turn_id = id;
         }
         self.entry.turn_active = true;
+        // A new turn is a new answer: the refusal the last one ended in no
+        // longer describes the session.
+        self.entry.turn_usage_limit = None;
     }
 
     /// Close the latch. The turn's id is kept, so the row still names the

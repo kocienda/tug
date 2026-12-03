@@ -150,6 +150,7 @@ import { postToHost } from "./host/channel";
 import { bodyDelaysToHost, type BodyDelays } from "./host/declarations/lifecycle";
 import { holdMakeAhead } from "./lib/body-make-ahead";
 import { getCardCloseGuard } from "./lib/card-close-guard";
+import { autoResumeStore } from "./lib/auto-resume-store";
 import { cycleCitationStore } from "./lib/cycle-citation-store";
 import { getSessionLedgerStore } from "./lib/session-ledger-store";
 import {
@@ -751,6 +752,9 @@ const hostBodyDelays: { -readonly [K in keyof BodyDelays]: BodyDelays[K] } = {
   readyDeadlineMs: null,
   contentPaintDelayMs: null,
 };
+
+/** The auto-resume presses held by `captureAutoResumePresses`, oldest first. */
+const autoResumePressLog: string[] = [];
 
 /**
  * Reveal outcomes in settle order, oldest first — see
@@ -2244,6 +2248,22 @@ export interface TugTestSurface {
    * banner app-test to mount / clear the banner without a live claude limit.
    */
   ingestRateLimit(info: RateLimitInfo): void;
+
+  /**
+   * Apply an `auto_resume` sideband payload to this page's auto-resume store,
+   * as if tugcast's scheduler had published it — the offer's four states
+   * without a live usage limit or a reset to wait for.
+   */
+  ingestAutoResume(payload: Record<string, unknown>): void;
+
+  /**
+   * Hold this page's auto-resume presses instead of sending them, so a test
+   * reads what a press would have asked of the scheduler.
+   */
+  captureAutoResumePresses(): void;
+
+  /** The presses held since {@link captureAutoResumePresses}, oldest first. */
+  autoResumePresses(): string[];
 
   /**
    * Drive the app-level, account-global usage store with a `UsageSnapshot` as
@@ -4056,6 +4076,8 @@ export function createTugTestSurface(deck: DeckManager): TugTestSurface {
       deck.getRateLimitStore()._ingestForTest(info);
     },
 
+    ...autoResumeSurfaceMethods(),
+
     ingestUsage(payload: unknown): void {
       deck.getUsageStore()._ingestForTest(payload);
     },
@@ -4335,6 +4357,32 @@ export function attachTugTestSurface(deck: DeckManager): void {
       deckTrace.enable(true);
     }
   }
+}
+
+/**
+ * The auto-resume store's test hooks, on whichever page draws the offer: the
+ * shell's, and a body's, where a session card actually renders — each page
+ * holds its own store.
+ */
+function autoResumeSurfaceMethods() {
+  return {
+    ingestAutoResume(payload: Record<string, unknown>): void {
+      autoResumeStore.ingest(payload);
+    },
+
+    captureAutoResumePresses(): void {
+      autoResumePressLog.length = 0;
+      autoResumeStore._setSinkForTest(() => ({
+        sendControlFrame: (action, payload) => {
+          autoResumePressLog.push(`${action} ${String(payload.tug_session_id)}`);
+        },
+      }));
+    },
+
+    autoResumePresses(): string[] {
+      return [...autoResumePressLog];
+    },
+  };
 }
 
 /** A body page's `window.__tug`: the view methods over its one card. */
@@ -4662,6 +4710,7 @@ export function attachBodyTestSurface(deck: ViewSurfaceStore, stores: { usageSto
     ...createViewSurfaceMethods(deck),
     ...overviewSurfaceMethods(),
     ...pageStoreSurfaceMethods(),
+    ...autoResumeSurfaceMethods(),
     ingestUsage(payload: unknown): void {
       if (stores.usageStore === undefined) throw new Error("ingestUsage: this page holds no usage store");
       stores.usageStore._ingestForTest(payload);

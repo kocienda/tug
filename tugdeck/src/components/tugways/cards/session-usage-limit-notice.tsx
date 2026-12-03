@@ -13,6 +13,11 @@
  * When the tag carries no reset time, the message line is Claude Code's own
  * text, read from the streaming store like any assistant prose.
  *
+ * Beneath it stands the auto-resume offer ([B10]) when the scheduler's entry
+ * for the session is this refusal's — the notice whose message the refusal
+ * was. An arc's entry is drawn on its stop receipt instead, so in an arc
+ * session this notice stays passive.
+ *
  * Laws: [L02] store via `useSyncExternalStore`, [L06] appearance via CSS.
  */
 
@@ -26,17 +31,31 @@ import type { PropertyStore } from "@/lib/property-store";
 import { TugInlineAlert } from "@/components/tugways/tug-inline-alert";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { usageLimitResetLine, usageLimitTitle } from "@/lib/rate-limit";
+import type { AutoResumeEntry } from "@/lib/auto-resume-store";
+import { AutoResumeOffer } from "./auto-resume-offer";
+
+/**
+ * Whether an auto-resume entry is this notice's: a plain session's entry,
+ * anchored on the refused message, whose key is `<msg_id>-b<index>`. Pure and
+ * exported for the deck's tests.
+ */
+export function noticeOwnsAutoResume(entry: AutoResumeEntry, messageKey: string): boolean {
+  return entry.kind === "turn" && entry.anchor.length > 0 && messageKey.startsWith(`${entry.anchor}-b`);
+}
 
 export interface SessionUsageLimitNoticeProps {
   apiError: AssistantApiError;
   streamingStore: PropertyStore;
   streamingPath: string;
+  /** The refused message's key, which the auto-resume entry is anchored on. */
+  messageKey: string;
 }
 
 export const SessionUsageLimitNotice: React.FC<SessionUsageLimitNoticeProps> = ({
   apiError,
   streamingStore,
   streamingPath,
+  messageKey,
 }) => {
   const subscribe = React.useCallback(
     (onStoreChange: () => void) =>
@@ -49,14 +68,21 @@ export const SessionUsageLimitNotice: React.FC<SessionUsageLimitNoticeProps> = (
   });
   const info = apiError.rate_limit_info;
   const resetLine = usageLimitResetLine(info?.resetsAt, Date.now());
+  const matches = React.useCallback(
+    (entry: AutoResumeEntry) => noticeOwnsAutoResume(entry, messageKey),
+    [messageKey],
+  );
   return (
-    <TugInlineAlert
-      className="session-usage-limit-notice"
-      title={usageLimitTitle(info?.rateLimitType)}
-      message={resetLine ?? (claudeText.length > 0 ? claudeText : undefined)}
-      icon={<Hourglass />}
-      tone="caution"
-      accent
-    />
+    <>
+      <TugInlineAlert
+        className="session-usage-limit-notice"
+        title={usageLimitTitle(info?.rateLimitType)}
+        message={resetLine ?? (claudeText.length > 0 ? claudeText : undefined)}
+        icon={<Hourglass />}
+        tone="caution"
+        accent
+      />
+      <AutoResumeOffer matches={matches} />
+    </>
   );
 };

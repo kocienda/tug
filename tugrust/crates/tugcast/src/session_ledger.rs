@@ -150,6 +150,7 @@ use tugcast_core::{OverviewAuthor, OverviewPost};
 use tugcore::changes_schema::CHANGES_SCHEMA_VERSION;
 use tugcore::claude_home::{ClaudeHome, encode_project_dir};
 
+use crate::auto_resume::{AutoResumeKind, AutoResumeRow, AutoResumeState};
 use crate::background_session::is_background_card_id;
 use crate::ledger_integrity;
 use crate::path_resolver::resolve_to_claude_form;
@@ -2001,6 +2002,40 @@ impl SessionLedger {
             FOR EACH ROW
             BEGIN
                 DELETE FROM wheel_prompts WHERE line_id = OLD.line_id;
+            END;
+
+            -- One armed (or settled) auto-resume per line: the refusal a
+            -- usage limit made, when its limit resets, and where the offer
+            -- stands. Keyed by LINE, as `wheel_prompts` is, so the row
+            -- outlives a rotation and a relaunch. The scheduler in
+            -- `auto_resume.rs` is the only writer; it decides each row with
+            -- the pure `auto_resume_action`.
+            CREATE TABLE IF NOT EXISTS auto_resumes (
+                line_id         TEXT PRIMARY KEY,
+                session_id      TEXT NOT NULL,
+                kind            TEXT NOT NULL,   -- 'turn' | 'arc'
+                arc_name        TEXT,
+                project_dir     TEXT NOT NULL,
+                resets_at       INTEGER,         -- epoch seconds
+                rate_limit_type TEXT,
+                anchor          TEXT NOT NULL,
+                state           TEXT NOT NULL,   -- 'armed' | 'off' | 'missed' | 'done'
+                armed_at        INTEGER NOT NULL -- epoch seconds
+            );
+
+            CREATE TRIGGER IF NOT EXISTS auto_resumes_cascade_delete_on_line
+            AFTER DELETE ON lines
+            FOR EACH ROW
+            BEGIN
+                DELETE FROM auto_resumes WHERE line_id = OLD.line_id;
+            END;
+
+            -- A trashed session takes the offer it was refused on with it.
+            CREATE TRIGGER IF NOT EXISTS auto_resumes_cascade_delete_on_session
+            AFTER DELETE ON sessions
+            FOR EACH ROW
+            BEGIN
+                DELETE FROM auto_resumes WHERE session_id = OLD.session_id;
             END;
 
             -- Per-turn telemetry — cost + multi-clock timing block,
@@ -6973,6 +7008,144 @@ impl SessionLedger {
             .query_map(params![session_id], |row| row.get::<_, String>(0))?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows)
+    }
+
+    // ── auto_resumes: the refusals armed to resume at their reset ──────────
+
+    /// Arm (or re-arm) the line's auto-resume from a refusal on
+    /// `row.session_id`. The row is filed against that session's **line**,
+    /// resolved here, and replaces whatever row the line had: a resume refused
+    /// again arms a fresh row from the new refusal. `row.line_id` is ignored.
+    ///
+    /// Answers `false` when no session row carries the session id.
+    pub fn upsert_auto_resume(&self, row: &AutoResumeRow) -> Result<bool, LedgerError> {
+        let conn = self.db.lock();
+        let n = conn.execute(
+            "INSERT OR REPLACE INTO auto_resumes
+                (line_id, session_id, kind, arc_name, project_dir, resets_at,
+                 rate_limit_type, anchor, state, armed_at)
+             SELECT line_id, session_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+             FROM sessions WHERE session_id = ?1",
+            params![
+                row.session_id,
+                row.kind.as_str(),
+                row.arc_name,
+                row.project_dir,
+                row.resets_at.map(|at| at as i64),
+                row.rate_limit_type,
+                row.anchor,
+                row.state.as_str(),
+                row.armed_at as i64,
+            ],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Every auto-resume row, oldest armed first. A row whose stored kind or
+    /// state is not one this build knows is skipped rather than guessed at.
+    pub fn list_auto_resumes(&self) -> Result<Vec<AutoResumeRow>, LedgerError> {
+        let conn = self.db.lock();
+        let mut stmt = conn.prepare(
+            "SELECT line_id, session_id, kind, arc_name, project_dir, resets_at,
+                    rate_limit_type, anchor, state, armed_at
+             FROM auto_resumes ORDER BY armed_at ASC, line_id ASC",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, Option<String>>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, Option<i64>>(5)?,
+                    r.get::<_, Option<String>>(6)?,
+                    r.get::<_, String>(7)?,
+                    r.get::<_, String>(8)?,
+                    r.get::<_, i64>(9)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(
+                |(
+                    line_id,
+                    session_id,
+                    kind,
+                    arc_name,
+                    project_dir,
+                    resets_at,
+                    rate_limit_type,
+                    anchor,
+                    state,
+                    armed_at,
+                )| {
+                    Some(AutoResumeRow {
+                        line_id,
+                        session_id,
+                        kind: AutoResumeKind::parse(&kind)?,
+                        arc_name,
+                        project_dir,
+                        resets_at: resets_at.and_then(|at| u64::try_from(at).ok()),
+                        rate_limit_type,
+                        anchor,
+                        state: AutoResumeState::parse(&state)?,
+                        armed_at: u64::try_from(armed_at).unwrap_or(0),
+                    })
+                },
+            )
+            .collect())
+    }
+
+    /// The auto-resume row of the line `session_id` is a segment of, if it
+    /// has one — what a card opening on any segment of the line replays.
+    pub fn auto_resume_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Option<AutoResumeRow>, LedgerError> {
+        let line = {
+            let conn = self.db.lock();
+            conn.query_row(
+                "SELECT line_id FROM sessions WHERE session_id = ?1",
+                params![session_id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+        };
+        let Some(line) = line else {
+            return Ok(None);
+        };
+        Ok(self
+            .list_auto_resumes()?
+            .into_iter()
+            .find(|row| row.line_id == line))
+    }
+
+    /// Move the line's row to `state`, stamping `at` as when it moved.
+    /// Answers `false` when the line has no row.
+    pub fn set_auto_resume_state(
+        &self,
+        line_id: &str,
+        state: AutoResumeState,
+        at: u64,
+    ) -> Result<bool, LedgerError> {
+        let conn = self.db.lock();
+        let n = conn.execute(
+            "UPDATE auto_resumes SET state = ?2, armed_at = ?3 WHERE line_id = ?1",
+            params![line_id, state.as_str(), at as i64],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Remove the line's row. Answers `false` when it had none.
+    pub fn delete_auto_resume(&self, line_id: &str) -> Result<bool, LedgerError> {
+        let conn = self.db.lock();
+        let n = conn.execute(
+            "DELETE FROM auto_resumes WHERE line_id = ?1",
+            params![line_id],
+        )?;
+        Ok(n > 0)
     }
 
     /// Upsert one `turn_telemetry` row. Idempotent on
@@ -17051,6 +17224,123 @@ mod tests {
             l.list_wheel_prompts_for_line("s1").unwrap(),
             vec!["/compact"]
         );
+    }
+
+    #[test]
+    fn an_auto_resume_round_trips_against_the_line() {
+        let l = fresh();
+        l.record_spawn("s1", "ws", "/proj", "card-1", millis(0), "line-1", None)
+            .unwrap();
+        let row = AutoResumeRow {
+            line_id: String::new(),
+            session_id: "s1".into(),
+            kind: AutoResumeKind::Arc,
+            arc_name: Some("gpu-wedge".into()),
+            project_dir: "/proj".into(),
+            resets_at: Some(1_793_074_200),
+            rate_limit_type: Some("five_hour".into()),
+            anchor: "receipt-1".into(),
+            state: AutoResumeState::Armed,
+            armed_at: 1_793_070_000,
+        };
+        assert!(l.upsert_auto_resume(&row).unwrap());
+        let stored = l.list_auto_resumes().unwrap();
+        assert_eq!(
+            stored,
+            vec![AutoResumeRow {
+                line_id: "line-1".into(),
+                ..row.clone()
+            }]
+        );
+
+        assert!(
+            l.set_auto_resume_state("line-1", AutoResumeState::Missed, 1_793_080_000)
+                .unwrap()
+        );
+        let moved = &l.list_auto_resumes().unwrap()[0];
+        assert_eq!(moved.state, AutoResumeState::Missed);
+        assert_eq!(moved.armed_at, 1_793_080_000);
+
+        assert!(l.delete_auto_resume("line-1").unwrap());
+        assert!(l.list_auto_resumes().unwrap().is_empty());
+        assert!(!l.delete_auto_resume("line-1").unwrap());
+    }
+
+    #[test]
+    fn a_fresh_refusal_on_a_rotated_line_replaces_its_auto_resume() {
+        let l = fresh();
+        l.record_spawn("s1", "ws", "/proj", "card-1", millis(0), "line-1", None)
+            .unwrap();
+        l.record_spawn("s2", "ws", "/proj", "card-1", millis(0), "line-1", None)
+            .unwrap();
+        let first = AutoResumeRow {
+            line_id: String::new(),
+            session_id: "s1".into(),
+            kind: AutoResumeKind::Turn,
+            arc_name: None,
+            project_dir: "/proj".into(),
+            resets_at: Some(100),
+            rate_limit_type: None,
+            anchor: "notice-1".into(),
+            state: AutoResumeState::Armed,
+            armed_at: 10,
+        };
+        l.upsert_auto_resume(&first).unwrap();
+        let again = AutoResumeRow {
+            session_id: "s2".into(),
+            resets_at: Some(900),
+            rate_limit_type: Some("seven_day".into()),
+            anchor: "notice-2".into(),
+            armed_at: 200,
+            ..first
+        };
+        l.upsert_auto_resume(&again).unwrap();
+        let rows = l.list_auto_resumes().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].session_id, "s2");
+        assert_eq!(rows[0].resets_at, Some(900));
+        assert_eq!(rows[0].anchor, "notice-2");
+    }
+
+    #[test]
+    fn an_auto_resume_for_an_unknown_session_is_not_armed() {
+        let l = fresh();
+        let row = AutoResumeRow {
+            line_id: String::new(),
+            session_id: "nobody".into(),
+            kind: AutoResumeKind::Turn,
+            arc_name: None,
+            project_dir: "/proj".into(),
+            resets_at: None,
+            rate_limit_type: None,
+            anchor: "notice-1".into(),
+            state: AutoResumeState::Off,
+            armed_at: 0,
+        };
+        assert!(!l.upsert_auto_resume(&row).unwrap());
+        assert!(l.list_auto_resumes().unwrap().is_empty());
+    }
+
+    #[test]
+    fn trashing_the_refused_session_removes_its_auto_resume() {
+        let l = fresh();
+        seed_live(&l, "s1", "ws", "card-1", millis(0));
+        let row = AutoResumeRow {
+            line_id: String::new(),
+            session_id: "s1".into(),
+            kind: AutoResumeKind::Turn,
+            arc_name: None,
+            project_dir: "/proj".into(),
+            resets_at: Some(100),
+            rate_limit_type: None,
+            anchor: "notice-1".into(),
+            state: AutoResumeState::Armed,
+            armed_at: 10,
+        };
+        assert!(l.upsert_auto_resume(&row).unwrap());
+        l.mark_closed("s1").unwrap();
+        l.trash("s1").unwrap();
+        assert!(l.list_auto_resumes().unwrap().is_empty());
     }
 
     #[test]

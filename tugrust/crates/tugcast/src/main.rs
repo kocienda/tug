@@ -2,6 +2,7 @@ mod actions;
 mod arc_api;
 mod attachments;
 mod auth;
+mod auto_resume;
 mod background_session;
 mod boot;
 mod changes_journal;

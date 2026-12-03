@@ -5,6 +5,7 @@ import {
   parseToolInputProgress,
   payloadHexPreview,
   routeTopLevelEvent,
+  usageLimitOf,
 } from "../event-mapping.ts";
 import type { WireStreamPayload } from "../claude-wire.ts";
 import type { EventMappingContext } from "../event-mapping.ts";
@@ -1486,6 +1487,46 @@ describe("routeTopLevelEvent surfaces messageId from assistant snapshot", () => 
       (m: any) => m.type === "content_block_start",
     ) as any;
     expect(start.api_error).toEqual({ error: "rate_limit", rate_limit_info: quota });
+    // The turn latches the refusal off that block and names it on its
+    // `turn_complete`, so tugcast learns the turn was refused at a limit and
+    // when the limit resets.
+    expect(usageLimitOf(start)).toEqual({
+      resets_at: 1793074200,
+      rate_limit_type: "five_hour",
+    });
+  });
+
+  test("a refusal with no quota is still a usage limit, with nothing to count down to", () => {
+    const event = {
+      type: "assistant",
+      error: "rate_limit",
+      message: {
+        id: "msg_limit",
+        model: "<synthetic>",
+        content: [{ type: "text", text: "You've hit your session limit" }],
+      },
+    };
+    const result = routeTopLevelEvent(event, baseCtx);
+    const start = result.messages.find(
+      (m: any) => m.type === "content_block_start",
+    ) as any;
+    expect(usageLimitOf(start)).toEqual({});
+  });
+
+  test("another synthetic error is not a usage limit", () => {
+    const event = {
+      type: "assistant",
+      error: "billing_error",
+      message: {
+        id: "msg_billing",
+        model: "<synthetic>",
+        content: [{ type: "text", text: "Credit balance is too low" }],
+      },
+    };
+    const result = routeTopLevelEvent(event, baseCtx);
+    for (const msg of result.messages) {
+      expect(usageLimitOf(msg)).toBeUndefined();
+    }
   });
 
   test("an ordinary synthetic message carries no api_error", () => {

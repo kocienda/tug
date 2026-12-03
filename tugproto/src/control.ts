@@ -41,6 +41,11 @@ export const CONTROL_ACTIONS = [
   "unbind_arc",
   "resolve_arcs",
 
+  // Supervisor: auto-resume after a usage limit.
+  "auto_resume_cancel",
+  "auto_resume_arm",
+  "auto_resume_now",
+
   // Supervisor: arc and sketch records.
   "search_arcs",
   "resolve_sketches",

@@ -6,6 +6,7 @@ import type {
   ContentBlock,
   OutboundMessage,
   RateLimitInfo,
+  TurnUsageLimit,
   ToolInputProgress,
 } from "./types.ts";
 import { IPC_VERSION } from "./types.ts";
@@ -282,6 +283,12 @@ export class ActiveTurn {
    * carries no quota of its own; the mapper tags that message with this.
    */
   rateLimitInfo: RateLimitInfo | null = null;
+  /**
+   * The usage limit this turn was refused at — latched from the synthetic
+   * `rate_limit` message's tagged text block ({@link usageLimitOf}) and named
+   * on the turn's `turn_complete`. `null` on every turn that was answered.
+   */
+  usageLimit: TurnUsageLimit | null = null;
   /** The MAIN lane's streaming-text revision counter (see {@link LaneState.rev}). */
   get rev(): number {
     return this.laneFor(MAIN_LANE).rev;

@@ -441,7 +441,7 @@ impl AgentSupervisor {
     /// the answer to the press, which is what lets the button stop being
     /// pending. A refusal sends `arc_resume_err` only: nothing was mated, so
     /// there is no mating to announce.
-    async fn do_arc_resume(&self, request: &BindArcPayload) {
+    pub(in crate::feeds::agent_supervisor) async fn do_arc_resume(&self, request: &BindArcPayload) {
         self.do_arc_resume_with(request, None).await;
     }
 

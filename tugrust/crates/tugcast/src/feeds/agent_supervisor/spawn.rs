@@ -1052,6 +1052,19 @@ impl AgentSupervisor {
         if let Some(frame) = rate_limit_frame {
             self.session_sideband.publish_tagged(frame);
         }
+        // The line's auto-resume, if a refusal armed one: durable in the
+        // ledger rather than in a slot, so a card opened after a relaunch
+        // draws the offer it left — a Missed row most of all ([B09], [B10]).
+        if let Some(ledger) = self.session_ledger.as_ref() {
+            match ledger.auto_resume_for_session(tug_session_id.as_str()) {
+                Ok(Some(row)) => self.session_sideband.publish(
+                    tug_session_id.as_str(),
+                    &crate::auto_resume::auto_resume_payload(Some(&row)),
+                ),
+                Ok(None) => {}
+                Err(err) => warn!(error = %err, "auto_resume replay read failed"),
+            }
+        }
 
         // Eager spawn: transition Idle→Spawning and launch the tugcode
         // subprocess now, before the ack goes out. Resume failures

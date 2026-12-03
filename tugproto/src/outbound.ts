@@ -250,6 +250,13 @@ export interface TurnComplete {
   /** The turn's result was an API error rather than a response; absent otherwise. */
   is_api_error?: boolean;
   /**
+   * The turn was refused at a usage limit: Claude Code answered it with a
+   * synthetic `rate_limit` error message instead of a reply. Absent on every
+   * other turn. tugcast reads it to stop an arc for the limit and to arm an
+   * automatic resume at the reset.
+   */
+  usage_limit?: TurnUsageLimit;
+  /**
    * Optional per-turn telemetry payload. Populated only on replay
    * (tugcast supervisor attaches it from the SessionLedger when
    * resuming a session). Live `turn_complete` frames from tugcode
@@ -438,6 +445,17 @@ export interface ContentBlockStartText {
 export interface AssistantApiError {
   error: string;
   rate_limit_info?: RateLimitInfo;
+}
+
+/**
+ * What a turn refused at a usage limit knows about the limit: when it resets
+ * (Unix epoch seconds) and which window it was (`"five_hour"`, `"seven_day"`,
+ * …), both from the turn's latest `rate_limit_event`. Either is absent when
+ * the refusal arrived with no quota to read it from.
+ */
+export interface TurnUsageLimit {
+  resets_at?: number;
+  rate_limit_type?: string;
 }
 
 export interface ContentBlockStartThinking {

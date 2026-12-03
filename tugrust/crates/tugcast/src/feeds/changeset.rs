@@ -7998,6 +7998,7 @@ Some context.
                 },
             ],
             notes: Vec::new(),
+            limit: None,
             asked_choices: Vec::new(),
             asked: Default::default(),
             answer: None,

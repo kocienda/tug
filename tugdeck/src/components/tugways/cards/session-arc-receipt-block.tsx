@@ -91,6 +91,8 @@ import {
   type ArcReceiptStage,
   type ParsedArcReceipt,
 } from "@/lib/arc-receipt";
+import type { AutoResumeEntry } from "@/lib/auto-resume-store";
+import { AutoResumeOffer } from "./auto-resume-offer";
 
 // The parser lives in `lib/arc-receipt.ts`; re-exported as part of this
 // block's vocabulary.
@@ -404,6 +406,21 @@ export function arcReceiptPresentation(
 }
 
 /**
+ * Whether an auto-resume entry belongs to this receipt ([B10]): an arc's
+ * entry for this arc, waiting on the reset this stop names. A receipt from an
+ * earlier limit names an earlier reset and stays plain. Pure and exported for
+ * the deck's tests.
+ */
+export function receiptOwnsAutoResume(entry: AutoResumeEntry, parsed: ParsedArcReceipt): boolean {
+  return (
+    entry.kind === "arc" &&
+    entry.arc === parsed.arc &&
+    entry.resetsAt !== null &&
+    entry.resetsAt === parsed.stop?.limitResetsAt
+  );
+}
+
+/**
  * The offer itself: `TugInlineDialog` carrying one **Resume**.
  *
  * **The title says what the button does** ([P11]). "Resume this arc" and a
@@ -682,7 +699,14 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
               requestId={`arc-ask/${props.message.exchangeId}`}
             />
           ) : offer?.kind === "resume" ? (
-            <ArcResumeOffer arc={parsed.arc} />
+            parsed.stop?.limitResetsAt != null ? (
+              <AutoResumeOffer
+                matches={(entry) => receiptOwnsAutoResume(entry, parsed)}
+                fallback={<ArcResumeOffer arc={parsed.arc} />}
+              />
+            ) : (
+              <ArcResumeOffer arc={parsed.arc} />
+            )
           ) : null}
         </div>
       </BlockChrome>

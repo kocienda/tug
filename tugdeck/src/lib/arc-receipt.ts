@@ -73,6 +73,13 @@ export interface ParsedArcReceipt {
     guessed: string[];
     tried: string | null;
     terminal: boolean;
+    /**
+     * When the usage limit a `usage limit` stop was refused at resets, in
+     * epoch seconds — the receipt's `limit resets <epoch>` line, which the
+     * server writes for that stop alone. `null` on every other stop and on
+     * a limit stop whose refusal named no reset.
+     */
+    limitResetsAt: number | null;
   } | null;
   /**
    * A pick-up's stage and the fact that undid the stop, or `null` on the other
@@ -150,6 +157,8 @@ export const CHOICE_PREFIX = "choice · ";
 export const FOUND_PREFIX = "found · ";
 export const GUESSED_PREFIX = "guessed · ";
 export const TRIED_PREFIX = "tried · ";
+/** A usage-limit stop's reset line, as the server's receipt writes it. */
+export const LIMIT_RESETS_PREFIX = "limit resets ";
 export const DOES_PREFIX = "does · ";
 export const RECOMMENDED_PREFIX = "recommended · ";
 
@@ -209,6 +218,7 @@ export function parseArcReceipt(output: string): ParsedArcReceipt | null {
             guessed: [],
             tried: null,
             terminal: false,
+            limitResetsAt: null,
           }
         : null,
     resumed:
@@ -237,6 +247,11 @@ export function parseArcReceipt(output: string): ParsedArcReceipt | null {
         model: stage[2] ?? "",
         sessionId: stage[3] ?? "",
       });
+      continue;
+    }
+    if (parsed.stop !== null && line.startsWith(LIMIT_RESETS_PREFIX)) {
+      const at = Number(line.slice(LIMIT_RESETS_PREFIX.length).trim());
+      if (Number.isFinite(at) && at > 0) parsed.stop.limitResetsAt = at;
       continue;
     }
     if (parsed.stop !== null && line === TERMINAL_LINE) {

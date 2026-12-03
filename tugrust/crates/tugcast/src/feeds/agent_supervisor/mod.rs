@@ -66,6 +66,7 @@ pub const BOUNDED_QUEUE_CAP: usize = 256;
 pub type ClientId = u64;
 
 mod arc_block;
+mod auto_resume;
 mod bounded_queue;
 mod control;
 #[cfg(test)]
@@ -556,6 +557,9 @@ pub struct AgentSupervisor {
     /// when it ended, and the channel is unbounded: every tick is a turn of
     /// its own, so none may be coalesced or dropped.
     pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
+    /// The auto-resume scheduler: a turn refused at a usage limit, a turn
+    /// opened, and the deck's presses, each forwarded as an event.
+    pub auto_resume_tx: Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>,
     /// The wheel itself, for the stoppers that live here rather than in the
     /// arc engine ([P03]).
     ///
@@ -586,6 +590,9 @@ pub struct SupervisorDeps {
     pub wheel_tick_tx: Option<mpsc::Sender<String>>,
     pub semantic_tick_tx: Option<mpsc::Sender<String>>,
     pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
+    /// The auto-resume scheduler: a turn refused at a usage limit, a turn
+    /// opened, and the deck's presses, each forwarded as an event.
+    pub auto_resume_tx: Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>,
     pub wheel: Option<Arc<crate::wheel::WheelState>>,
     /// The process's page registry. A fresh, empty one by default.
     pub(crate) pages: Arc<crate::pages::PageRegistry>,
@@ -1141,6 +1148,41 @@ pub(crate) fn turn_ended_in_api_error(payload: &[u8]) -> bool {
     };
     value.get("type").and_then(|t| t.as_str()) == Some("turn_complete")
         && value.get("is_api_error").and_then(|v| v.as_bool()) == Some(true)
+}
+
+/// What a turn refused at a usage limit says about the limit: when it resets
+/// (Unix epoch seconds) and which window it was (`five_hour`, `seven_day`, …).
+/// Either is `None` when the refusal arrived with no quota to read it from —
+/// still a refusal at a limit, just one nothing can count down to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TurnUsageLimit {
+    pub resets_at: Option<u64>,
+    pub rate_limit_type: Option<String>,
+}
+
+/// The usage limit a `turn_complete` says its turn was refused at, or `None`.
+///
+/// tugcode names the refusal structurally — the synthetic `rate_limit` message
+/// Claude Code answers a refused turn with — rather than leaving tugcast to
+/// match the refusal's English text, which is not a contract. A reset time of
+/// zero is no reset time, and a window type that is empty is none.
+pub(crate) fn turn_usage_limit(payload: &[u8]) -> Option<TurnUsageLimit> {
+    let value = serde_json::from_slice::<serde_json::Value>(payload).ok()?;
+    if value.get("type").and_then(|t| t.as_str()) != Some("turn_complete") {
+        return None;
+    }
+    let limit = value.get("usage_limit")?.as_object()?;
+    Some(TurnUsageLimit {
+        resets_at: limit
+            .get("resets_at")
+            .and_then(|v| v.as_u64())
+            .filter(|at| *at > 0),
+        rate_limit_type: limit
+            .get("rate_limit_type")
+            .and_then(|v| v.as_str())
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned),
+    })
 }
 
 /// A `turn_cancelled` the **user** caused — tugcode leaves the frame unmarked
@@ -2190,6 +2232,7 @@ impl AgentSupervisor {
             wheel_tick_tx,
             semantic_tick_tx,
             statement_tick_tx,
+            auto_resume_tx,
             wheel,
             pages,
         } = deps;
@@ -2225,6 +2268,7 @@ impl AgentSupervisor {
             wheel_tick_tx,
             semantic_tick_tx,
             statement_tick_tx,
+            auto_resume_tx,
             wheel,
             pages,
         };
@@ -2424,6 +2468,9 @@ impl AgentSupervisor {
             | A::ArcStop
             | A::UnbindArc
             | A::ResolveArcs => self.handle_arc_control(action, payload).await,
+            A::AutoResumeCancel | A::AutoResumeArm | A::AutoResumeNow => {
+                self.handle_auto_resume_control(action, payload)
+            }
             A::SearchArcs
             | A::ResolveSketches
             | A::ResolveCycles
@@ -2877,6 +2924,15 @@ impl AgentSupervisor {
         for target in &targets {
             self.do_close_session(card_id, target).await;
         }
+        // A card that closes takes its line's auto-resume with it ([B08]):
+        // nobody is left to resume, and an armed row would otherwise wait on
+        // a session that never comes back, holding the Mac awake for it. The
+        // ledger keeps the closed segment's row, so the scheduler still finds
+        // the line from the id. A reap and the startup demote are not closes
+        // and never come through here.
+        self.notify_auto_resume(crate::auto_resume::AutoResumeEvent::LineClosed {
+            session: tug_session_id.as_str().to_owned(),
+        });
 
         // And the rows. A bridge that was torn down closed the one row its
         // own `claude_session_id` named; a segment the line wore under a
@@ -3864,6 +3920,12 @@ impl AgentSupervisor {
                         entry.touch_turn();
                     })
                     .await;
+                    // A typed turn on a line waiting on an auto-resume
+                    // cancels it ([B08]); the scheduler spares a row it has
+                    // already fired, whose own "continue" lands here too.
+                    self.notify_auto_resume(crate::auto_resume::AutoResumeEvent::TurnOpened {
+                        session: tug_session_id.as_str().to_owned(),
+                    });
                     // A door prompt binds with the keystroke, so the card
                     // reads `ARC` before the door's first tool call rather
                     // than after its last one. Anything else is untouched.
@@ -4779,6 +4841,9 @@ impl AgentSupervisor {
                     // cancelled turn and an API-error turn state nothing.
                     let mut turn_may_state = false;
                     let mut latch_entry = None;
+                    // The usage limit the turn that ended was refused at, if
+                    // it was, for the auto-resume scheduler.
+                    let mut refused = None;
                     if is_turn_end(&frame.payload) || is_wake_started(&frame.payload) {
                         let entry_arc = {
                             let ledger = self.ledger.lock().await;
@@ -4828,10 +4893,13 @@ impl AgentSupervisor {
                                     }
                                     entry.turn_opener = None;
                                     entry.turn_api_error = turn_ended_in_api_error(&frame.payload);
+                                    entry.turn_usage_limit = turn_usage_limit(&frame.payload);
+                                    refused = entry.turn_usage_limit.clone();
                                     entry.turn_cancelled =
                                         turn_ended_in_user_cancel(&frame.payload);
-                                    turn_may_state =
-                                        !entry.turn_api_error && !entry.turn_cancelled;
+                                    turn_may_state = !entry.turn_api_error
+                                        && entry.turn_usage_limit.is_none()
+                                        && !entry.turn_cancelled;
                                     // No turn, no clock ([B02]).
                                     entry.turn_last_frame_at = None;
                                     // The turn boundary the arc demands has
@@ -4849,6 +4917,19 @@ impl AgentSupervisor {
                                 }
                             })
                             .await;
+                            // A refused turn arms (or records) its resume at
+                            // the reset ([B03]), anchored on the turn the
+                            // deck draws the refusal in.
+                            if let Some(limit) = refused.take() {
+                                self.notify_auto_resume(
+                                    crate::auto_resume::AutoResumeEvent::Refused {
+                                        session: id.as_str().to_owned(),
+                                        resets_at: limit.resets_at,
+                                        rate_limit_type: limit.rate_limit_type,
+                                        anchor: crate::auto_resume::refusal_anchor(&frame.payload),
+                                    },
+                                );
+                            }
                             // The card's cycle learns the latch's id from the
                             // frame that opens it ([P02]). A payload that does
                             // not parse is forwarded untouched.
@@ -6432,6 +6513,28 @@ mod tests {
         assert!(turn_ended_in_api_error(errored));
         assert!(!turn_ended_in_api_error(clean));
         assert!(!turn_ended_in_api_error(other));
+    }
+
+    /// A refused turn's `usage_limit` reads back with its reset and window; a
+    /// zero reset or an empty window is no value, an empty object is still a
+    /// refusal, and a turn without the field — or a frame that is not a
+    /// `turn_complete` — is no refusal at all.
+    #[test]
+    fn a_turn_complete_names_the_usage_limit_it_was_refused_at() {
+        let refused = br#"{"type":"turn_complete","msg_id":"m","seq":1,"result":"success","usage_limit":{"resets_at":1793074200,"rate_limit_type":"five_hour"}}"#;
+        assert_eq!(
+            turn_usage_limit(refused),
+            Some(TurnUsageLimit {
+                resets_at: Some(1793074200),
+                rate_limit_type: Some("five_hour".into()),
+            })
+        );
+        let bare = br#"{"type":"turn_complete","msg_id":"m","seq":1,"result":"success","usage_limit":{"resets_at":0,"rate_limit_type":""}}"#;
+        assert_eq!(turn_usage_limit(bare), Some(TurnUsageLimit::default()));
+        let answered = br#"{"type":"turn_complete","msg_id":"m","seq":1,"result":"success"}"#;
+        assert_eq!(turn_usage_limit(answered), None);
+        let other = br#"{"type":"assistant_text","usage_limit":{"resets_at":5}}"#;
+        assert_eq!(turn_usage_limit(other), None);
     }
 
     /// A card on an arc with a live arc record, seated in `review`, and the
@@ -9355,6 +9458,126 @@ mod tests {
         })
         .await;
         assert!(rx.try_recv().is_err(), "one turn end, one tick");
+        cancel.cancel();
+        let _ = merger.await;
+    }
+
+    /// A supervisor whose merger feeds the auto-resume scheduler's channel.
+    async fn merger_with_auto_resume(
+        session: &'static str,
+    ) -> (
+        Arc<AgentSupervisor>,
+        mpsc::Sender<Frame>,
+        mpsc::Receiver<crate::auto_resume::AutoResumeEvent>,
+        CancellationToken,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let (auto_resume_tx, auto_resume_rx) = mpsc::channel(8);
+        let ((sup, _state_rx, _meta_rx, _control_rx), register_rx) =
+            make_supervisor_with_spawner_config(
+                stall_spawner_factory(),
+                AgentSupervisorConfig::default(),
+                SupervisorDeps {
+                    auto_resume_tx: Some(auto_resume_tx),
+                    ..Default::default()
+                },
+            );
+        let sup = Arc::new(sup);
+        let cancel = CancellationToken::new();
+        let merger = tokio::spawn(Arc::clone(&sup).merger_task(register_rx, cancel.clone()));
+        let id = TugSessionId::new(session);
+        insert_ledger_entry(&sup, &id).await;
+        let (tx, rx) = mpsc::channel::<Frame>(8);
+        sup.merger_register_tx.send((id, rx)).await.unwrap();
+        (sup, tx, auto_resume_rx, cancel, merger)
+    }
+
+    /// A turn refused at a usage limit is told to the auto-resume scheduler
+    /// with its reset and the turn it was drawn in; a turn that was answered
+    /// tells it nothing.
+    #[tokio::test]
+    async fn a_refused_turn_end_is_told_to_the_auto_resume_scheduler() {
+        use crate::auto_resume::AutoResumeEvent;
+        let (_sup, tx, mut rx, cancel, merger) = merger_with_auto_resume("sess-refused").await;
+        send_frame(
+            &tx,
+            br#"{"tug_session_id":"sess-refused","type":"turn_complete","msg_id":"answered","seq":0}"#,
+        )
+        .await;
+        send_frame(
+            &tx,
+            br#"{"tug_session_id":"sess-refused","type":"turn_complete","msg_id":"refused","seq":1,"usage_limit":{"resets_at":1793074200,"rate_limit_type":"five_hour"}}"#,
+        )
+        .await;
+        let event = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
+            .await
+            .expect("an auto-resume event")
+            .expect("the channel is open");
+        assert_eq!(
+            event,
+            AutoResumeEvent::Refused {
+                session: "sess-refused".into(),
+                resets_at: Some(1_793_074_200),
+                rate_limit_type: Some("five_hour".into()),
+                anchor: "refused".into(),
+            },
+            "the answered turn sent nothing ahead of the refused one"
+        );
+        cancel.cancel();
+        let _ = merger.await;
+    }
+
+    /// The offer's three presses name a session and are forwarded to the
+    /// scheduler as presses; a payload with no session is refused.
+    #[tokio::test]
+    async fn the_auto_resume_presses_are_forwarded_to_the_scheduler() {
+        use crate::auto_resume::{AutoResumeEvent, AutoResumePress};
+        let (sup, _tx, mut rx, cancel, merger) = merger_with_auto_resume("sess-press").await;
+        for (action, press) in [
+            ("auto_resume_cancel", AutoResumePress::Cancel),
+            ("auto_resume_arm", AutoResumePress::Arm),
+            ("auto_resume_now", AutoResumePress::Now),
+        ] {
+            let outcome = sup
+                .handle_control(action, br#"{"tug_session_id":"sess-press"}"#, 0)
+                .await;
+            assert!(matches!(outcome, ControlOutcome::Handled), "{action}");
+            assert_eq!(
+                rx.try_recv().unwrap(),
+                AutoResumeEvent::Press {
+                    session: "sess-press".into(),
+                    press,
+                }
+            );
+        }
+        let outcome = sup.handle_control("auto_resume_now", b"{}", 0).await;
+        assert!(matches!(outcome, ControlOutcome::Error(_)));
+        assert!(rx.try_recv().is_err());
+        cancel.cancel();
+        let _ = merger.await;
+    }
+
+    /// A card's close tells the scheduler its line closed, so the line's
+    /// auto-resume goes with the card rather than waiting on a session that
+    /// never comes back.
+    #[tokio::test]
+    async fn a_card_close_is_told_to_the_auto_resume_scheduler() {
+        use crate::auto_resume::AutoResumeEvent;
+        let (sup, _tx, mut rx, cancel, merger) = merger_with_auto_resume("sess-closed").await;
+        let outcome = sup
+            .handle_control(
+                "close_session",
+                br#"{"card_id":"card-1","tug_session_id":"sess-closed"}"#,
+                0,
+            )
+            .await;
+        assert!(matches!(outcome, ControlOutcome::Handled));
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            AutoResumeEvent::LineClosed {
+                session: "sess-closed".into(),
+            }
+        );
         cancel.cancel();
         let _ = merger.await;
     }

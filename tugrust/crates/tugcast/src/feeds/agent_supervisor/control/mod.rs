@@ -2,7 +2,7 @@
 //! to, one module per family. Each carries its own `impl AgentSupervisor`
 //! block, its payload parsers, and its reply helpers.
 
-mod arc;
+pub(super) mod arc;
 mod changeset;
 mod deck;
 mod records;

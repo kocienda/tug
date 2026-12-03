@@ -44,9 +44,9 @@ use tokio::sync::{Mutex, mpsc, watch};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 use tugarc_core::arc::{
-    ArcRecord, ArcStage, ArcStopReason, append_arc_continue, append_arc_dispatch, append_arc_done,
-    append_arc_note, append_arc_owner, append_arc_plan, append_arc_resume, append_arc_stop,
-    read_arc, stage_model,
+    ArcLimit, ArcRecord, ArcStage, ArcStopReason, append_arc_continue, append_arc_dispatch,
+    append_arc_done, append_arc_limit, append_arc_note, append_arc_owner, append_arc_plan,
+    append_arc_resume, append_arc_stop, read_arc, stage_model,
 };
 use tugarc_core::log::append_arc_log;
 use tugcast_core::protocol::{FeedId, Frame, TugSessionId};
@@ -978,8 +978,8 @@ async fn evaluate(ctx: &ArcContext, state: &Arc<Mutex<HashMap<String, ArcState>>
     // — is retired here as well as written away below, because the predicate
     // reads this value: left standing it would cost a rotation for a turn
     // nobody took.
-    let compaction_never_happened =
-        memory.compact_turn_just_ended && (session.api_error || session.turn_cancelled);
+    let compaction_never_happened = memory.compact_turn_just_ended
+        && (session.api_error || session.usage_limit.is_some() || session.turn_cancelled);
     let memory = TickMemory {
         compacted_since_below: memory.compacted_since_below && !compaction_never_happened,
         yield_compacted: memory.yield_compacted && !compaction_never_happened,
@@ -1825,6 +1825,9 @@ struct SessionSnapshot {
     turn_ended: bool,
     /// Its most recent turn ended in an API error rather than a response.
     api_error: bool,
+    /// Its most recent turn was refused at the usage limit, with the reset
+    /// time and window the refusal carried.
+    usage_limit: Option<ArcLimit>,
     /// Its most recent turn was cancelled by the user.
     turn_cancelled: bool,
     /// How many turns the seated claude session has ended, of every opener —
@@ -1884,6 +1887,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
         wake_turns_ended,
         open_jobs,
         api_error,
+        usage_limit,
         turn_cancelled,
         claude_session_id,
         context_window,
@@ -1953,6 +1957,10 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
             entry.wake_turns_ended,
             entry.open_jobs.len(),
             entry.turn_api_error,
+            entry.turn_usage_limit.as_ref().map(|limit| ArcLimit {
+                resets_at: limit.resets_at,
+                rate_limit_type: limit.rate_limit_type.clone(),
+            }),
             entry.turn_cancelled,
             entry.claude_session_id.clone(),
             entry.context_window_tokens,
@@ -1997,6 +2005,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
         wake_turns_ended,
         open_jobs,
         api_error,
+        usage_limit,
         turn_cancelled,
         stage_seated,
         open_job_facts,
@@ -2230,6 +2239,7 @@ fn read(
         session_idle: session.idle,
         stage_turn_ended: session.turn_ended,
         stage_api_error: session.api_error,
+        stage_usage_limit: session.usage_limit.clone(),
         stage_turn_cancelled: session.turn_cancelled,
         stage_seated: session.stage_seated,
         stage_session_current,
@@ -3738,6 +3748,12 @@ fn format_arc_receipt(record: &ArcRecord) -> String {
 /// `parseArcReceipt` matches the same bytes.
 const ARC_RECEIPT_CHOICE_PREFIX: &str = "choice · ";
 
+/// The mark a usage-limit stop's reset time carries on its receipt:
+/// `limit resets <epoch seconds>`. Marked, and a number rather than a clock
+/// time, so the card formats it in the user's own locale and reads it from the
+/// frozen text alone; a receipt with no reset time writes no such line.
+const ARC_RECEIPT_LIMIT_PREFIX: &str = "limit resets ";
+
 /// The marks the rest of an ask's decision carries on its receipt, each a
 /// line of its own after the question: what was verified, what is guessed,
 /// what was tried, what a choice does (straight after that choice), and the
@@ -3795,11 +3811,17 @@ fn format_arc_stop_receipt(record: &ArcRecord, stage: ArcStage, reason: ArcStopR
         (ArcStopReason::NeedsDecision, Some(_)) => ask_decision_lines(record),
         _ => String::new(),
     };
+    // A usage-limit stop says when the limit resets, from the `arc-limit` line
+    // written just before it.
+    let limit = match (reason, record.limit.as_ref().and_then(|l| l.resets_at)) {
+        (ArcStopReason::UsageLimit, Some(at)) => format!("\n{ARC_RECEIPT_LIMIT_PREFIX}{at}"),
+        _ => String::new(),
+    };
     format!(
         "arc stopped · {} · in {} — {}{terminal}",
         record.arc,
         stage.as_str(),
-        format_args!("{}{asked}{choices}", reason.sentence()),
+        format_args!("{}{asked}{choices}{limit}", reason.sentence()),
     )
 }
 
@@ -3919,6 +3941,7 @@ pub(crate) async fn stop_arc_for_session(
             plan: None,
             stages: Vec::new(),
             notes: Vec::new(),
+            limit: None,
             asked_choices: Vec::new(),
             asked: Default::default(),
             answer: None,
@@ -3984,6 +4007,18 @@ async fn finish(
     // a fact about a wheel that is still waiting.
     clear_wait(&arc.seat);
     if let Some((stage, reason)) = stopped {
+        // A stop for the usage limit records the limit first, so the receipt
+        // the stop leaves — composed from the record — can say when it resets,
+        // and a transcript reopened weeks later still can with no live frame.
+        if reason == ArcStopReason::UsageLimit {
+            let limit = reading.facts.stage_usage_limit.clone().unwrap_or_default();
+            let outcome = tokio::task::spawn_blocking({
+                let (project, name) = (arc.project.clone(), arc.name.clone());
+                move || append_arc_limit(&Paths::from_env(), &project, &name, &limit)
+            })
+            .await;
+            report_append(&arc.project, &arc.name, "arc-limit", outcome);
+        }
         stop_arc_for_session(
             &ctx.supervisor,
             &ctx.wheel,
@@ -4241,6 +4276,7 @@ Some context.
             open_jobs: 0,
             open_job_facts: Vec::new(),
             api_error: false,
+            usage_limit: None,
             turn_cancelled: false,
             // A seated stage is the ordinary case; the taken-card tests build
             // their own.
@@ -7297,6 +7333,7 @@ Some context.
             plan: Some("arc/foo.md".to_owned()),
             stages,
             notes: Vec::new(),
+            limit: None,
             asked_choices: Vec::new(),
             asked: Default::default(),
             answer: None,
@@ -7481,6 +7518,34 @@ Some context.
         assert_eq!(
             format_arc_stop_receipt(&record, ArcStage::Implement, ArcStopReason::CardTaken),
             "arc stopped · foo · in implement — you took the card back"
+        );
+    }
+
+    /// A usage-limit stop's receipt says when the limit resets, as epoch
+    /// seconds on a marked line of its own, from the `arc-limit` line the stop
+    /// wrote first; with no reset time on the record it says the sentence
+    /// alone.
+    #[test]
+    fn a_usage_limit_receipt_carries_the_reset_time() {
+        let mut record = done_record(vec![stage_line(ArcStage::Implement, None, "claude-a")]);
+        record.limit = Some(ArcLimit {
+            resets_at: Some(1793074200),
+            rate_limit_type: Some("five_hour".into()),
+        });
+        assert_eq!(
+            format_arc_stop_receipt(&record, ArcStage::Implement, ArcStopReason::UsageLimit),
+            "arc stopped · foo · in implement — its turn was refused at your usage limit\n\
+             limit resets 1793074200"
+        );
+        // Another reason over the same record says nothing about a limit.
+        assert_eq!(
+            format_arc_stop_receipt(&record, ArcStage::Implement, ArcStopReason::ApiError),
+            "arc stopped · foo · in implement — its turn ended in an API error, not a response"
+        );
+        record.limit = Some(ArcLimit::default());
+        assert_eq!(
+            format_arc_stop_receipt(&record, ArcStage::Implement, ArcStopReason::UsageLimit),
+            "arc stopped · foo · in implement — its turn was refused at your usage limit"
         );
     }
 
