@@ -1429,6 +1429,7 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
         ref={attachCardRoot}
         className={`${RAIL_CARD_CLASS} jots-card`}
         data-testid="jots-card"
+        data-crossing-scroller=""
         data-jots-card-id={cardId}
         // Focusable root so `transferFocusForActivation` → `applyBagFocus` has
         // a target to land the ring on when the card is focused.

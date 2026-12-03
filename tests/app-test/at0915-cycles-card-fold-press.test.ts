@@ -17,11 +17,18 @@
  *   2. Fold: a second press holds the beat, moves once, and the card stands at
  *      what it then shows, or at its own least height when that is more.
  *
+ * Each press carries both rail cards on a crossing under a cover of their last
+ * frame, and each cover is split at the card's scroller: its bottom edge rides
+ * the moving edge. Unsplit, the old face's bottom border stood mid-card while
+ * the card grew, a stray line across its rows.
+ *
  * @family at0915-cycles-card
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust.ts
+ * @covers tugdeck/src/components/jots/jots-card.tsx
+ * @covers tugdeck/src/lib/crossing-band.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -186,6 +193,30 @@ async function expectFitted(app: App, card: BodyApp, label: string): Promise<num
   return pane;
 }
 
+/** The crossing account the host keeps of a body's last crossing (`CrossingAccount.json`). */
+interface CrossingAccount {
+  planId: number;
+  cover: string | null;
+  split: { splitY: number; follows: boolean; centerY: number | null } | null;
+}
+
+/**
+ * Each rail card the press carried under a cover had its cover split at its
+ * scroller's bottom, so the old face's bottom edge rode the moving edge.
+ */
+async function expectSplitCovers(app: App, label: string): Promise<void> {
+  const bodies = await app.bodies();
+  for (const componentId of ["dashes", "jots"]) {
+    const body = bodies.find((b) => b.componentId === componentId);
+    const crossing = (body as unknown as { crossing: CrossingAccount | null } | undefined)?.crossing ?? null;
+    note(`at0915 ${label} ${componentId} crossing`, JSON.stringify(crossing));
+    expect(crossing, `${label}: the press carried the ${componentId} card on a crossing`).not.toBeNull();
+    expect(crossing?.cover, `${label}: the ${componentId} card crossed under a cover`).not.toBeNull();
+    expect(crossing?.split, `${label}: the ${componentId} card's cover split at its scroller`).not.toBeNull();
+    expect(crossing?.split?.follows, `${label}: the ${componentId} card's tail is its bottom chrome`).toBe(false);
+  }
+}
+
 /** For every frame inside the beat the card's height is its pre-press height. */
 function expectHeldForBeat(samples: readonly AdjustSample[], beatMs: number, label: string): void {
   const before = samples.filter((s) => s.t < 0);
@@ -215,6 +246,7 @@ async function press(app: App, card: BodyApp, beatMs: number, label: string, row
   expectFrames(samples);
   expectHeldForBeat(samples, beatMs, label);
   expectOneMovement(samples, label);
+  await expectSplitCovers(app, label);
   return samples;
 }
 

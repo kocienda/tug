@@ -1271,6 +1271,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
         <div
           className={`${RAIL_CARD_CLASS} arcs-section`}
           data-slot="arcs-section"
+          data-crossing-scroller=""
           ref={responderRef as (el: HTMLDivElement | null) => void}
         >
           <div
@@ -1292,6 +1293,10 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
     <div
       className={`${RAIL_CARD_CLASS} arcs-section`}
       data-slot="arcs-section"
+      // The card's one scroller, named for the host: a crossing's cover is
+      // split at its bottom, so the old face's bottom edge rides the moving
+      // edge instead of standing mid-card while the card grows.
+      data-crossing-scroller=""
       ref={responderRef as (el: HTMLDivElement | null) => void}
     >
       {/* The host of every verb on the card: one armed confirm, anchored to
