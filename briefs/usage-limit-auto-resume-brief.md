@@ -73,9 +73,13 @@ With no reset time on the refusal there is nothing to count down to, so the offe
 
 **[B07] Each decision is a pure function, read against the wall clock.** `auto_resume_action(row, facts, now, boot_at)` decides Fire, Wait, MarkMissed or Drop, and is tested like `arc_action`. The scheduler checks every 30 s by comparing `SystemTime::now()` with `resets_at + 60 s`. A timer that sleeps until the deadline was rejected, because the clock behind tokio's timers stops while macOS sleeps, so it would fire late after a sleep. When several sessions fall due together, they are spaced a few seconds apart, because the limit is shared across the account.
 
+**[B07a] The 30 s check is withdrawn (2026-12-03).** The product does not poll. The scheduler evaluates on events only: one deadline timer for the nearest due row, a wake notice from Tug.app for the sleep the timer's clock cannot see, and the session, arc-log and settings changes it otherwise read on the tick. The shape is sketch `eebe7692`.
+
 **[B08] A resume fires only when the session is live and idle, and anything the user does first cancels it.** A typed turn on the line, a manual Resume, the arc being stopped by hand, discarded or joined, or the session closing or being trashed each remove the row. A resume refused at a limit again (a weekly limit, say) arms a fresh row from the new refusal, with no special case.
 
 **[B09] A reset that passed while Tug was not running asks rather than fires.** At boot, any armed row whose due time is earlier than this tugcast's start is marked Missed, and the offer asks (**Resume now** / **Not now**). This was the user's choice.
+
+**[B09a] Any late resume asks, whatever made it late (2026-12-03).** A reset that passed while the Mac slept with Tug running no longer fires on wake: a resume fires on its own only close to its due time, and past that it is Missed and asks on its row, quietly. Nobody returns from days away to a run of unasked "continue" turns. The window is in sketch `eebe7692`.
 
 **[B10] The deck reads the scheduler's state beside the frozen notice and never writes into it.** tugcast publishes each session's auto-resume state on SESSION_SIDEBAND and sends it again when a card connects, the same way `latest_rate_limit` is sent. A new `AutoResumeStore` reads it through `useSyncExternalStore` [L02]. A shared `AutoResumeOffer` mounts in both `SessionUsageLimitNotice` and the arc stop receipt (in place of `ArcResumeOffer`). Only the row whose `anchor` matches gets controls, so older notices further up the transcript stay plain. This follows the ask-receipt precedent ([F08]). In an arc session, the receipt holds the controls and the usage notice above it stays passive. The countdown is a text node updated by a timer through a ref, not React state [L06]. The cancel confirmation uses the card's existing confirm pattern.
 
@@ -100,7 +104,7 @@ Keep-awake is off by default because it costs battery, and the user asked for a 
 
 ## Open Questions {#open-questions}
 
-- **Is a night asleep the same as Tug being quit?** [B09] asks only when Tug was not running at the reset. A reset that passes while the Mac sleeps with Tug running fires on wake, possibly hours late and without asking. If that reads wrong, the rule becomes "more than N hours overdue → Missed" whatever the cause. This needs the user's call.
+- **Is a night asleep the same as Tug being quit?** [B09] asks only when Tug was not running at the reset. A reset that passes while the Mac sleeps with Tug running fires on wake, possibly hours late and without asking. If that reads wrong, the rule becomes "more than N hours overdue → Missed" whatever the cause. **Settled 2026-12-03: it is not the same, and it must not fire. See [B09a].**
 - **What does an arc hitting a limit do today?** [F04] has two possible readings. A recorded refusal frame, or one real refusal, settles which, and that tells the arc work whether it is fixing a misclassified stop or a misread silence. [B01] and [B02] make the behaviour well-defined either way, so this changes the tests rather than the design.
 
 ---
