@@ -301,9 +301,9 @@ describe("cycleArcNotes", () => {
     );
   });
 
-  test("an arc no list named says it is not counted", () => {
+  test("an unlisted arc says it is not part of the planned work", () => {
     expect(cycleArcNotes({}, entry(4, "joined", { unlisted: true }))).toEqual({
-      unlisted: "No list named this arc. It is not counted in the run.",
+      unlisted: "Not part of this cycle's planned work: it was added when the arc opened.",
     });
   });
 });

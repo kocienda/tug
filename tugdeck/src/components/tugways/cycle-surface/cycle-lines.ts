@@ -459,7 +459,7 @@ export function cycleArcNotes(
           stale: `${stale.landed.length === 1 ? "Arc" : "Arcs"} ${stale.landed.join(", ")} landed on no list after this brief was last changed. The brief may need another look.`,
         }
       : {}),
-    ...(entry.unlisted === true ? { unlisted: "No list named this arc. It is not counted in the run." } : {}),
+    ...(entry.unlisted === true ? { unlisted: "Not part of this cycle's planned work: it was added when the arc opened." } : {}),
   };
 }
 

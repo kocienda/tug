@@ -1461,15 +1461,18 @@ pub struct QueueArc<'a> {
 ///    for this name with another brief is refused rather than guessed past.
 ///    An entry that was dropped, or whose arc was a generation since
 ///    discarded, holds the name no longer, so a reused name is free.
-/// 3. The brief is on a cycle: a free entry nobody queued takes the arc; a
+/// 3. An entry queued under the arc's name, on the same brief, whose arc was
+///    a generation since discarded: the arc is that work run again, and
+///    refills it, so it stays listed.
+/// 4. The brief is on a cycle: a free entry nobody queued takes the arc; a
 ///    sketch the brief wrote up, or the latest entry holding it, gives the
 ///    letters of a new entry. An entry queued under another name is never
 ///    taken.
-/// 4. The sketch is on a cycle: a new entry from its letter.
-/// 5. Otherwise a new cycle named `name`, with the sketch as A and the arc's
+/// 5. The sketch is on a cycle: a new entry from its letter.
+/// 6. Otherwise a new cycle named `name`, with the sketch as A and the arc's
 ///    entry as 1.
 ///
-/// An entry added by rules 3 and 4 was on nobody's list, so it is unlisted
+/// An entry added by rules 4 and 5 was on nobody's list, so it is unlisted
 /// and waits on nothing.
 ///
 /// A placement that moved anything grounds every held statement naming the
@@ -1538,6 +1541,22 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
                     e.n, record.id, req.arc, e.brief, brief.path
                 )));
             }
+            return fill(paths, repo, &record.id, e.n, req.arc, &log);
+        }
+    }
+
+    // An arc opened again on the brief its discarded generation was queued
+    // with is the same planned work run again: it refills that entry, which
+    // stays listed, rather than leaving it to read dropped beside a new
+    // unlisted one.
+    for record in &all {
+        let retried = record.entries.iter().find(|e| {
+            e.arc_name.as_deref() == Some(req.arc)
+                && e.dropped.is_none()
+                && e.brief_id == brief.id
+                && is_discarded(&log, e)
+        });
+        if let Some(e) = retried {
             return fill(paths, repo, &record.id, e.n, req.arc, &log);
         }
     }
@@ -5826,6 +5845,55 @@ mod tests {
             (placed.n, placed.outcome),
             (Some(4), Outcome::Filled),
             "a dropped entry no longer holds the name"
+        );
+    }
+
+    #[test]
+    fn an_arc_opened_again_after_a_discard_refills_its_listed_entry() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let by = By::none();
+        queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "retry",
+                brief: "briefs/retry.md",
+                cycle: Some(&id),
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: vec!["A".into()],
+                by: &by,
+            },
+        )
+        .unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  retry  arc-start  briefs/retry.md",
+        );
+        let first = place_arc(&paths, &repo, place("retry", "briefs/retry.md", &by)).unwrap();
+        assert_eq!((first.n, first.outcome), (Some(1), Outcome::Filled));
+        log_append(&paths, &repo, "2026-11-01T00:00:30Z  retry  discarded");
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:05:00Z  retry  arc-start  briefs/retry.md",
+        );
+        let again = place_arc(&paths, &repo, place("retry", "briefs/retry.md", &by)).unwrap();
+        assert_eq!(
+            (again.n, again.outcome),
+            (Some(1), Outcome::Filled),
+            "the same work run again refills its entry"
+        );
+        let record = load(&paths, &repo, &id).unwrap();
+        assert_eq!(record.entries.len(), 1, "no unlisted entry is added beside it");
+        assert!(record.entries[0].listed);
+        assert_eq!(
+            record.entries[0].arc.as_ref().and_then(|a| a.created.as_deref()),
+            Some("2026-11-01T00:05:00Z"),
+            "the entry links the new generation"
         );
     }
 
