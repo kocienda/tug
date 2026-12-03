@@ -115,6 +115,23 @@ pub struct FileResult {
     /// Whether the file ran from the foreground queue.
     #[serde(default)]
     pub foreground: bool,
+    /// A red file's failures, as the report's `Failures:` section names them.
+    /// They ride the payload so the run can also be recorded where `tugtool
+    /// test last` reads it ([`crate::test_ledger::apptest_run`]); this ledger
+    /// keeps the file's status and counts, not its failures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<FileFailure>,
+}
+
+/// One failure of a red app-test file: the test's title, the assertion's
+/// message, and where in the test file it failed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FileFailure {
+    pub title: String,
+    #[serde(default)]
+    pub message: String,
+    #[serde(default)]
+    pub location: String,
 }
 
 /// A whole run, ready to record.
@@ -735,6 +752,7 @@ mod tests {
             total: 3,
             secs: 20,
             foreground: false,
+            failures: Vec::new(),
         }
     }
 

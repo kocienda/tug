@@ -268,6 +268,7 @@ impl Project {
                 total: 1,
                 secs,
                 foreground: false,
+                failures: Vec::new(),
             }],
         };
         apptest_ledger::record_run(&mut conn, &run).unwrap();

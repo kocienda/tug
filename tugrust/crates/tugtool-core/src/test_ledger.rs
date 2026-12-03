@@ -20,13 +20,13 @@
 
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 
 use crate::apptest_ledger::resolve_base_root;
 
 /// Current on-disk schema version, stamped into `PRAGMA user_version`.
-pub const TEST_RESULTS_SCHEMA_VERSION: i64 = 3;
+pub const TEST_RESULTS_SCHEMA_VERSION: i64 = 4;
 
 /// Registered migrations, each keyed by the on-disk version it upgrades
 /// *from*. A schema change adds an entry here and bumps
@@ -39,6 +39,27 @@ const TEST_RESULTS_MIGRATIONS: &[(i64, &str)] = &[
     // the `checks` table (created by the DDL that follows every migration)
     // keeps one row per check a verify ran.
     (2, "ALTER TABLE runs ADD COLUMN input_key TEXT;"),
+    // v3 → v4: a check remembers the checkout it ran in, so a verify reads
+    // its own worktree's history, and a carried check names the real run it
+    // rests on. A ledger coming from before v3 has no `checks` table yet, so
+    // the v3 shape is made first and then grown.
+    (
+        3,
+        "CREATE TABLE IF NOT EXISTS checks (
+             id          INTEGER PRIMARY KEY,
+             recorded_at INTEGER NOT NULL,
+             base_root   TEXT    NOT NULL,
+             head_sha    TEXT    NOT NULL,
+             command     TEXT    NOT NULL,
+             input_key   TEXT    NOT NULL,
+             exit_code   INTEGER,
+             status      TEXT    NOT NULL,
+             wall_secs   REAL    NOT NULL,
+             tool_use_id TEXT
+         );
+         ALTER TABLE checks ADD COLUMN run_root TEXT;
+         ALTER TABLE checks ADD COLUMN rests_on INTEGER;",
+    ),
 ];
 
 /// How many runs are kept per base root. Older runs are deleted at record
@@ -117,9 +138,12 @@ const CREATE_TEST_RESULTS_SQL: &str = "
         exit_code   INTEGER,
         status      TEXT    NOT NULL,
         wall_secs   REAL    NOT NULL,
-        tool_use_id TEXT
+        tool_use_id TEXT,
+        run_root    TEXT,
+        rests_on    INTEGER
     );
     CREATE INDEX IF NOT EXISTS checks_by_command ON checks (base_root, command, input_key, id);
+    CREATE INDEX IF NOT EXISTS checks_by_checkout ON checks (run_root, command, id);
 ";
 
 #[derive(Debug, thiserror::Error)]
@@ -394,6 +418,87 @@ pub fn verdict_of(exit_code: i64, failed: i64) -> &'static str {
     }
 }
 
+/// The suite an app-test run is recorded under in this ledger.
+pub const APPTEST_SUITE: &str = "app-test";
+
+/// One app-test run as this ledger records it, so `tugtool test last` names
+/// a red file's failures the way it names a unit suite's, and `--call <id>`
+/// reads them back from a verify that ran the app-test check without running
+/// the batch again.
+///
+/// Each file is one junit file. A file whose status is not `PASS` or `SKIP`
+/// is red: it contributes one failure row per failure the report named, each
+/// under the file with the test's title, its message and its location, or
+/// one row naming its status when the report named none (an `OVERTIME`, an
+/// `ERR`, a `STALLED` file). A red file counts as many failed tests as it
+/// failed, and at least one. The run's exit code is 0 only for a `PASS` run.
+pub fn apptest_run(
+    record: &crate::apptest_ledger::RunRecord,
+    tool_use_id: Option<String>,
+    input_key: Option<String>,
+) -> (TestRun, JunitRun) {
+    let mut doc = JunitRun::default();
+    for file in &record.files {
+        let red = !matches!(file.status.as_str(), "PASS" | "SKIP");
+        let failed = if red {
+            (file.total - file.passed).max(1)
+        } else {
+            0
+        };
+        doc.tests += file.total;
+        doc.failed += failed;
+        if file.status == "SKIP" {
+            doc.skipped += 1;
+        }
+        doc.files.push(JunitFile {
+            file: file.file.clone(),
+            tests: file.total,
+            failed,
+            secs: file.secs as f64,
+        });
+        if !red {
+            continue;
+        }
+        if file.failures.is_empty() {
+            doc.failures.push(JunitFailure {
+                file: file.file.clone(),
+                name: file.status.clone(),
+                classname: file.file.clone(),
+                message: format!(
+                    "ended {} with {} of {} passed",
+                    file.status, file.passed, file.total
+                ),
+                detail: String::new(),
+            });
+        }
+        for failure in &file.failures {
+            doc.failures.push(JunitFailure {
+                file: file.file.clone(),
+                name: failure.title.clone(),
+                classname: file.file.clone(),
+                message: failure.message.clone(),
+                detail: failure.location.clone(),
+            });
+        }
+    }
+    let run = TestRun {
+        started_at: record.started_at,
+        ended_at: record.ended_at,
+        run_root: record.run_root.clone(),
+        branch: record.branch.clone(),
+        head_sha: record.head_sha.clone(),
+        dirty: record.dirty,
+        suite: APPTEST_SUITE.to_string(),
+        session_id: None,
+        tool_use_id,
+        input_key,
+        command: format!("app-test ({})", record.selection),
+        exit_code: if record.verdict == "PASS" { 0 } else { 1 },
+        wall_secs: record.wall_secs as f64,
+    };
+    (run, doc)
+}
+
 /// Record one run and its document, then prune this base root's history back
 /// to [`MAX_RUNS_PER_ROOT`]. `junit` is `None` when no document was readable;
 /// the run is still recorded, with no per-test rows, so a reader can say the
@@ -483,6 +588,9 @@ pub mod check_status {
     pub const TIMED_OUT: &str = "timed-out";
     /// Never began, because the deadline had already passed.
     pub const NOT_STARTED: &str = "not-started";
+    /// Not run, because nothing it reads moved since a green run it rests on.
+    /// Green, and never the run itself: `rests_on` names that run.
+    pub const CARRIED: &str = "carried";
 }
 
 /// One check a verify ran, ready to record: the unit verify plans and
@@ -495,7 +603,8 @@ pub struct CheckRun {
     /// arc worktree and its base share one record.
     pub run_root: String,
     pub head_sha: String,
-    /// The expanded command, exactly as verify compares and runs it.
+    /// The command's identity, exactly as verify compares it: expanded but
+    /// for `{moved}`, which differs from verify to verify by design.
     pub command: String,
     /// The content key of the check's inputs, the same before and after it ran.
     pub input_key: String,
@@ -505,6 +614,8 @@ pub struct CheckRun {
     pub status: String,
     pub wall_secs: f64,
     pub tool_use_id: Option<String>,
+    /// The id of the real run a carried check rests on; `None` for a run.
+    pub rests_on: Option<i64>,
 }
 
 /// A recorded check, as the read that lets a verify rely on it returns it.
@@ -520,6 +631,11 @@ pub struct RecordedCheck {
     pub status: String,
     pub wall_secs: f64,
     pub tool_use_id: Option<String>,
+    /// The checkout the check was recorded from; `None` on rows from before
+    /// it was kept.
+    pub run_root: Option<String>,
+    /// The real run a carried row rests on.
+    pub rests_on: Option<i64>,
 }
 
 /// Record one check, then prune this base root's checks back to
@@ -530,8 +646,8 @@ pub fn record_check(conn: &mut Connection, check: &CheckRun) -> Result<i64, Test
     tx.execute(
         "INSERT INTO checks
             (recorded_at, base_root, head_sha, command, input_key, exit_code,
-             status, wall_secs, tool_use_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             status, wall_secs, tool_use_id, run_root, rests_on)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             check.recorded_at,
             base_root,
@@ -542,6 +658,8 @@ pub fn record_check(conn: &mut Connection, check: &CheckRun) -> Result<i64, Test
             check.status,
             check.wall_secs,
             check.tool_use_id,
+            check.run_root,
+            check.rests_on,
         ],
     )?;
     let id = tx.last_insert_rowid();
@@ -576,61 +694,133 @@ pub fn red_checks_at(
           WHERE c.base_root = ?1 AND c.head_sha = ?2
             AND c.id = (SELECT MAX(id) FROM checks
                          WHERE base_root = ?1 AND head_sha = ?2 AND command = c.command)
-            AND c.status <> ?3
+            AND c.status NOT IN (?3, ?4)
           ORDER BY c.id",
     )?;
     let commands = stmt
-        .query_map(params![base_root, head_sha, check_status::PASS], |row| {
-            row.get(0)
-        })?
+        .query_map(
+            params![
+                base_root,
+                head_sha,
+                check_status::PASS,
+                check_status::CARRIED
+            ],
+            |row| row.get(0),
+        )?
         .collect::<rusqlite::Result<Vec<String>>>()?;
     Ok(commands)
 }
 
-/// The newest check a verify may rely on instead of running `command`: green
-/// and completed, the same expanded command, the same content key, under the
-/// same base root, and recorded within [`CHECK_REUSE_SECS`] of `now`. A red,
-/// timed-out or not-started row never answers, however recent.
-pub fn reusable_check(
+/// A check's standing in one checkout's record: the newest row its command
+/// has there, whatever it says, and the newest green one with the real run
+/// it rests on.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CheckHistory {
+    /// The newest row of the command recorded from this checkout.
+    pub newest: Option<RecordedCheck>,
+    /// The newest green row — a pass that exited 0, or a carry — whose real
+    /// run is within [`CHECK_REUSE_SECS`] of now, with that run.
+    pub last_green: Option<GreenCheck>,
+}
+
+/// A green row and the real run it stands for: the row itself when it is a
+/// pass, the run its `rests_on` names when it is a carry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GreenCheck {
+    pub row: RecordedCheck,
+    pub run: RecordedCheck,
+}
+
+impl CheckHistory {
+    /// True when the newest row is itself the last green one: no red, no
+    /// timed-out and no not-started row came after it.
+    pub fn newest_is_green(&self) -> bool {
+        match (&self.newest, &self.last_green) {
+            (Some(newest), Some(green)) => newest.id == green.row.id,
+            _ => false,
+        }
+    }
+}
+
+const CHECK_COLUMNS: &str = "id, recorded_at, head_sha, command, input_key, exit_code, status,
+     wall_secs, tool_use_id, run_root, rests_on";
+
+fn recorded_check(row: &rusqlite::Row<'_>) -> rusqlite::Result<RecordedCheck> {
+    Ok(RecordedCheck {
+        id: row.get(0)?,
+        recorded_at: row.get(1)?,
+        head_sha: row.get(2)?,
+        command: row.get(3)?,
+        input_key: row.get(4)?,
+        exit_code: row.get(5)?,
+        status: row.get(6)?,
+        wall_secs: row.get(7)?,
+        tool_use_id: row.get(8)?,
+        run_root: row.get(9)?,
+        rests_on: row.get(10)?,
+    })
+}
+
+/// What the record holds of `command` recorded from the checkout `run_root`,
+/// as of `now`. A carried row's green rests on the run it names, so the
+/// reuse window is measured from that run, never from the carry — a chain of
+/// carries always ends at a real run inside the window. A carry whose run is
+/// gone, red, or out of the window leaves no last green at all.
+pub fn check_history(
     conn: &Connection,
     run_root: &Path,
     command: &str,
-    input_key: &str,
     now: i64,
-) -> Result<Option<RecordedCheck>, TestLedgerError> {
-    let base_root = resolve_base_root(run_root);
-    let mut stmt = conn.prepare(
-        "SELECT id, recorded_at, head_sha, command, input_key, exit_code, status,
-                wall_secs, tool_use_id
-           FROM checks
-          WHERE base_root = ?1 AND command = ?2 AND input_key = ?3
-            AND status = ?4 AND exit_code = 0 AND recorded_at >= ?5
-          ORDER BY id DESC
-          LIMIT 1",
-    )?;
-    let mut rows = stmt.query_map(
-        params![
-            base_root,
-            command,
-            input_key,
-            check_status::PASS,
-            now - CHECK_REUSE_SECS
-        ],
-        |row| {
-            Ok(RecordedCheck {
-                id: row.get(0)?,
-                recorded_at: row.get(1)?,
-                head_sha: row.get(2)?,
-                command: row.get(3)?,
-                input_key: row.get(4)?,
-                exit_code: row.get(5)?,
-                status: row.get(6)?,
-                wall_secs: row.get(7)?,
-                tool_use_id: row.get(8)?,
-            })
-        },
-    )?;
-    Ok(rows.next().transpose()?)
+) -> Result<CheckHistory, TestLedgerError> {
+    let run_root = run_root.to_string_lossy();
+    let newest = conn
+        .query_row(
+            &format!(
+                "SELECT {CHECK_COLUMNS} FROM checks
+                  WHERE run_root = ?1 AND command = ?2
+                  ORDER BY id DESC LIMIT 1"
+            ),
+            params![run_root, command],
+            recorded_check,
+        )
+        .optional()?;
+    let green_row = conn
+        .query_row(
+            &format!(
+                "SELECT {CHECK_COLUMNS} FROM checks
+                  WHERE run_root = ?1 AND command = ?2
+                    AND ((status = ?3 AND exit_code = 0) OR status = ?4)
+                  ORDER BY id DESC LIMIT 1"
+            ),
+            params![run_root, command, check_status::PASS, check_status::CARRIED],
+            recorded_check,
+        )
+        .optional()?;
+    let last_green = match green_row {
+        None => None,
+        Some(row) => {
+            let run = if row.status == check_status::CARRIED {
+                match row.rests_on {
+                    Some(id) => conn
+                        .query_row(
+                            &format!(
+                                "SELECT {CHECK_COLUMNS} FROM checks
+                                  WHERE id = ?1 AND status = ?2 AND exit_code = 0"
+                            ),
+                            params![id, check_status::PASS],
+                            recorded_check,
+                        )
+                        .optional()?,
+                    None => None,
+                }
+            } else {
+                Some(row.clone())
+            };
+            run.filter(|run| run.recorded_at >= now - CHECK_REUSE_SECS)
+                .map(|run| GreenCheck { row, run })
+        }
+    };
+    Ok(CheckHistory { newest, last_green })
 }
 
 /// A suite's latest recorded run, as `test last` reads it.
@@ -1241,9 +1431,13 @@ assertion `left == right` failed
         let path = dir.path().join("test_results.db");
         {
             let conn = Connection::open(&path).unwrap();
+            // A v1 ledger is the runs, files and failures tables, before
+            // either the call column or the checks table existed.
+            let (v1, _) = CREATE_TEST_RESULTS_SQL
+                .split_once("    CREATE TABLE IF NOT EXISTS checks")
+                .unwrap();
             conn.execute_batch(
-                &CREATE_TEST_RESULTS_SQL
-                    .replace("        tool_use_id TEXT,\n", "")
+                &v1.replace("        tool_use_id TEXT,\n", "")
                     .replace("        input_key   TEXT,\n", "")
                     .replace(
                         "    CREATE INDEX IF NOT EXISTS runs_by_call ON runs (tool_use_id, id);\n",
@@ -1298,6 +1492,7 @@ assertion `left == right` failed
             status: status.to_string(),
             wall_secs: 66.0,
             tool_use_id: Some("toolu_01A".into()),
+            rests_on: None,
         }
     }
 
@@ -1413,106 +1608,99 @@ assertion `left == right` failed
         assert_eq!(reds(&conn, "def5678"), ["just test-ts"]);
     }
 
-    /// Only a green, completed check over the same command and the same key
-    /// answers, and the newest such row is the one returned.
+    /// A check's history in one checkout: the newest row whatever it says,
+    /// the newest green one, a red after a green leaves the newest not green,
+    /// and another checkout's or another command's rows are not this one's.
     #[test]
-    fn only_a_green_check_over_the_same_command_and_key_is_reusable() {
+    fn a_checks_history_is_its_newest_row_and_its_newest_green_one() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().to_string_lossy().into_owned();
         let mut conn = ledger(dir.path());
         let now = 10_000;
         let cmd = "cd tugrust && cargo nextest run";
-        let reuse = |conn: &Connection, cmd: &str, key: &str| {
-            reusable_check(conn, Path::new(&root), cmd, key, now).unwrap()
+        let history =
+            |conn: &Connection, root: &str| check_history(conn, Path::new(root), cmd, now).unwrap();
+        let mine = |status: &str, exit: Option<i64>, at: i64| CheckRun {
+            run_root: root.clone(),
+            ..check(&root, "k", status, exit, at)
         };
 
-        assert_eq!(
-            reuse(&conn, cmd, "k"),
-            None,
-            "an empty ledger answers nothing"
-        );
+        assert_eq!(history(&conn, &root), CheckHistory::default());
 
-        for (status, exit) in [
-            (check_status::FAIL, Some(1)),
-            (check_status::TIMED_OUT, Some(137)),
-            (check_status::NOT_STARTED, None),
-            // A row that says pass over a non-zero exit is not green either.
-            (check_status::PASS, Some(1)),
-        ] {
-            record_check(&mut conn, &check(&root, "k", status, exit, now - 10)).unwrap();
-        }
-        assert_eq!(reuse(&conn, cmd, "k"), None, "no red row answers");
+        // A pass over a non-zero exit is not green.
+        record_check(&mut conn, &mine(check_status::PASS, Some(1), now - 30)).unwrap();
+        assert!(history(&conn, &root).last_green.is_none());
 
-        let first = record_check(
-            &mut conn,
-            &check(&root, "k", check_status::PASS, Some(0), now - 20),
-        )
-        .unwrap();
-        let second = record_check(
-            &mut conn,
-            &check(&root, "k", check_status::PASS, Some(0), now - 5),
-        )
-        .unwrap();
-        assert!(first < second);
-        let hit = reuse(&conn, cmd, "k").expect("a green row answers");
-        assert_eq!(hit.id, second, "the newest green row");
-        assert_eq!(hit.head_sha, "abc1234");
+        let green = record_check(&mut conn, &mine(check_status::PASS, Some(0), now - 20)).unwrap();
+        let h = history(&conn, &root);
+        assert!(h.newest_is_green());
+        let found = h.last_green.unwrap();
+        assert_eq!((found.row.id, found.run.id), (green, green));
 
-        assert_eq!(reuse(&conn, cmd, "other-key"), None, "a moved key misses");
-        assert_eq!(
-            reuse(&conn, "cd tugrust && cargo nextest run -p x", "k"),
-            None,
-            "another command misses"
-        );
+        let red = record_check(&mut conn, &mine(check_status::FAIL, Some(1), now - 10)).unwrap();
+        let h = history(&conn, &root);
+        assert_eq!(h.newest.as_ref().map(|r| r.id), Some(red));
+        assert!(!h.newest_is_green(), "a red after the green is the newest");
+        assert_eq!(h.last_green.map(|g| g.row.id), Some(green));
+
+        // Rows from another checkout, or with no checkout at all, are not
+        // this one's.
         let elsewhere = dir.path().join("elsewhere");
         std::fs::create_dir_all(&elsewhere).unwrap();
         assert_eq!(
-            reusable_check(&conn, &elsewhere, cmd, "k", now).unwrap(),
-            None,
-            "another checkout misses"
+            history(&conn, &elsewhere.to_string_lossy()),
+            CheckHistory::default()
+        );
+        assert_eq!(
+            check_history(&conn, Path::new(&root), "another command", now).unwrap(),
+            CheckHistory::default()
         );
     }
 
-    /// A green row older than the reuse window never answers.
+    /// A carry stands for the real run it rests on: the window is measured
+    /// from that run, and a carry whose run is gone or too old is no green.
     #[test]
-    fn an_old_green_check_is_not_reusable() {
+    fn a_carry_rests_on_its_real_run_and_its_window() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().to_string_lossy().into_owned();
         let mut conn = ledger(dir.path());
         let now = 1_000_000;
         let cmd = "cd tugrust && cargo nextest run";
-        record_check(
+        let mine = |status: &str, at: i64, rests_on: Option<i64>| CheckRun {
+            run_root: root.clone(),
+            rests_on,
+            ..check(&root, "k", status, Some(0), at)
+        };
+        let history = |conn: &Connection| check_history(conn, Path::new(&root), cmd, now).unwrap();
+
+        let run = record_check(
             &mut conn,
-            &check(
-                &root,
-                "k",
-                check_status::PASS,
-                Some(0),
-                now - CHECK_REUSE_SECS - 1,
-            ),
+            &mine(check_status::PASS, now - CHECK_REUSE_SECS, None),
         )
         .unwrap();
+        let carry =
+            record_check(&mut conn, &mine(check_status::CARRIED, now - 5, Some(run))).unwrap();
+        let h = history(&conn);
+        assert!(h.newest_is_green(), "a carry is green");
+        let green = h.last_green.unwrap();
+        assert_eq!((green.row.id, green.run.id), (carry, run));
         assert_eq!(
-            reusable_check(&conn, Path::new(&root), cmd, "k", now).unwrap(),
-            None
+            red_checks_at(&conn, Path::new(&root), "abc1234").unwrap(),
+            Vec::<String>::new(),
+            "a carry is never read as a red"
         );
+
+        // A second later the real run is out of the window, carry or not.
+        let later = check_history(&conn, Path::new(&root), cmd, now + 1).unwrap();
+        assert!(later.last_green.is_none(), "the window is the run's");
+
+        // A carry that names no run that is there is no green.
         record_check(
             &mut conn,
-            &check(
-                &root,
-                "k",
-                check_status::PASS,
-                Some(0),
-                now - CHECK_REUSE_SECS,
-            ),
+            &mine(check_status::CARRIED, now - 1, Some(9_999)),
         )
         .unwrap();
-        assert!(
-            reusable_check(&conn, Path::new(&root), cmd, "k", now)
-                .unwrap()
-                .is_some(),
-            "a row exactly at the limit still answers"
-        );
+        assert!(history(&conn).last_green.is_none());
     }
 
     #[test]

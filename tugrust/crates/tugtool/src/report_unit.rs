@@ -1093,6 +1093,7 @@ mod tests {
             title: None,
             message: None,
             relied_on: None,
+            ..Default::default()
         };
         let surface = |name: &str, commands: Vec<CommandResult>| SurfaceResult {
             name: name.into(),
@@ -1168,6 +1169,7 @@ mod tests {
                 title: Some("tugtool::hook a_dark_runner_is_refused".into()),
                 message: Some("assertion failed: denied".into()),
                 relied_on: None,
+                ..Default::default()
             }],
             borrowed_from: vec![],
             red: true,

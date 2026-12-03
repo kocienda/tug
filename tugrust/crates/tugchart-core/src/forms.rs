@@ -481,9 +481,11 @@ mod tests {
     /// each form's row in its guidance file carries every word in `said`.
     #[test]
     fn the_guidance_names_every_word_a_form_is_said_by() {
-        let plugin = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tugplug");
-        let charts = std::fs::read_to_string(plugin.join("graphics.md")).unwrap();
-        let diagrams = std::fs::read_to_string(plugin.join("diagrams.md")).unwrap();
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let charts =
+            std::fs::read_to_string(manifest.join("../../../tugplug/graphics.md")).unwrap();
+        let diagrams =
+            std::fs::read_to_string(manifest.join("../../../tugplug/diagrams.md")).unwrap();
         for form in &FORMS {
             let text = match form.kind {
                 FormKind::Chart => &charts,

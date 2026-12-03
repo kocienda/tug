@@ -1445,10 +1445,26 @@ else
                 fi
                 fg=false
                 [ "$rpos" -ge "$fg_from" ] && fg=true
+                # A red file's failures, from the rows the report's
+                # `Failures:` section prints, so the run is recorded where
+                # `tugtool test last --failures` names them.
+                rfails="$(
+                    for d in ${FAIL_DETAILS[@]+"${FAIL_DETAILS[@]}"}; do
+                        dpos="${d%%"$US"*}"; rest="${d#*"$US"}"
+                        [ "$dpos" = "$rpos" ] || continue
+                        dtitle="${rest%%"$US"*}"; rest="${rest#*"$US"}"
+                        jq -n --arg title "$dtitle" \
+                              --arg message "${rest%%"$US"*}" \
+                              --arg location "${rest##*"$US"}" \
+                              '{title:$title,message:$message,location:$location}'
+                    done | jq -s '.'
+                )"
+                [ -n "$rfails" ] || rfails='[]'
                 jq -n --arg file "$file" --arg status "$status" \
                       --argjson passed "$rpassed" --argjson total "$rtotal" \
                       --argjson secs "$rsecs" --argjson foreground "$fg" \
-                      '{file:$file,status:$status,passed:$passed,total:$total,secs:$secs,foreground:$foreground}'
+                      --argjson failures "$rfails" \
+                      '{file:$file,status:$status,passed:$passed,total:$total,secs:$secs,foreground:$foreground,failures:$failures}'
             done
         } | jq -s \
             --argjson startedAt "$START_EPOCH" --argjson endedAt "$END_EPOCH" \

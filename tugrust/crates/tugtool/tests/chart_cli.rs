@@ -256,6 +256,7 @@ fn seed_apptest_run(db: &Path, root: &Path, at: i64, file: &str, status: &str) {
             total: 1,
             secs: 5,
             foreground: false,
+            failures: Vec::new(),
         }],
     };
     apptest_ledger::record_run(&mut conn, &run).unwrap();

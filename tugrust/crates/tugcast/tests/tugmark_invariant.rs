@@ -38,12 +38,10 @@ use html5ever::tokenizer::{
 use serde_json::Value;
 use tugmark::{Highlight, render_blocks};
 
-fn deck_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tugdeck")
-}
-
+/// A deck file, named by its path from this crate so the `rust` surface's
+/// read guard (`tugtool-core/tests/rust_surface_reads.rs`) sees the file.
 fn read_json(rel: &str) -> Value {
-    let path = deck_dir().join(rel);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(rel);
     let text =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()))
@@ -59,7 +57,7 @@ struct Policy {
 }
 
 fn policy() -> Policy {
-    let list = read_json("src/lib/markdown/sanitize-allowlist.json");
+    let list = read_json("../../../tugdeck/src/lib/markdown/sanitize-allowlist.json");
     let set = |key: &str| -> HashSet<String> {
         list[key]
             .as_array()
@@ -224,7 +222,7 @@ fn violations(policy: &Policy, html: &str) -> Vec<String> {
 #[test]
 fn every_golden_block_holds_the_invariant() {
     let policy = policy();
-    let golden = read_json("crates/tugmark/corpus/golden.json");
+    let golden = read_json("../../../tugdeck/crates/tugmark/corpus/golden.json");
     let mut checked = 0;
     let mut failures = Vec::new();
     for case in golden["cases"].as_array().unwrap() {
@@ -247,7 +245,7 @@ fn every_golden_block_holds_the_invariant() {
 #[test]
 fn every_dompurify_payload_holds_the_invariant() {
     let policy = policy();
-    let fixtures = read_json("crates/tugmark/corpus/dompurify/payloads.json");
+    let fixtures = read_json("../../../tugdeck/crates/tugmark/corpus/dompurify/payloads.json");
     let cases = fixtures["cases"].as_array().unwrap();
     assert!(
         cases.len() > 200,
@@ -352,7 +350,7 @@ impl Mulberry32 {
 /// cut short, spliced with a hazard, uppercased, or left whole. The draws are
 /// made in the order the recorded `sample` was made, over code points.
 fn fuzz_cases(seed: u32, count: usize) -> Vec<String> {
-    let alphabet = read_json("crates/tugmark/corpus/fuzz/atoms.json");
+    let alphabet = read_json("../../../tugdeck/crates/tugmark/corpus/fuzz/atoms.json");
     let strings = |key: &str| -> Vec<String> {
         alphabet[key]
             .as_array()
@@ -402,7 +400,7 @@ fn env_number(name: &str, default: u32) -> u32 {
 
 #[test]
 fn a_seed_builds_the_recorded_sample() {
-    let sample = &read_json("crates/tugmark/corpus/fuzz/atoms.json")["sample"];
+    let sample = &read_json("../../../tugdeck/crates/tugmark/corpus/fuzz/atoms.json")["sample"];
     let expected: Vec<String> = sample["cases"]
         .as_array()
         .unwrap()

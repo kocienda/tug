@@ -2934,6 +2934,7 @@ mod tests {
             title: None,
             message: None,
             relied_on: None,
+            ..Default::default()
         }
     }
 

@@ -13,13 +13,14 @@
 //! resolution rules below can be stated without their error cases.
 
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 use tugcore::instance::Paths;
-use tugtool_core::config::{Config, Surface, check_inputs};
-use tugtool_core::test_ledger::{self, CheckRun, RecordedCheck, check_status};
+use tugtool_core::config::file_name_filter_admits;
+use tugtool_core::config::{Check, Config, Surface, check_reads};
+use tugtool_core::test_ledger::{self, CheckHistory, CheckRun, GreenCheck, check_status};
 
 use crate::error::ArcError;
 
@@ -83,6 +84,13 @@ pub struct PlannedCommand {
     /// The surface that already ran this exact expanded string earlier in the
     /// run, when one did. The runner skips it and the report says so.
     pub already_run_for: Option<String>,
+    /// The repo-relative prefixes this check is keyed by — its own `reads`,
+    /// else its declarer's `inputs`. Empty is the whole tree.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reads: Vec<String>,
+    /// The file-name patterns that narrow `reads`. Empty admits every file.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub only: Vec<String>,
 }
 
 /// Whether a declared path claims a touched path.
@@ -130,7 +138,9 @@ pub fn shell_quote(path: &str) -> String {
     format!("'{}'", path.replace('\'', "'\\''"))
 }
 
-/// Substitute the three placeholders into a declared command.
+/// Substitute the three placeholders into a declared command. `{moved}` is
+/// left in place: it names a check's reaching paths, which only the run knows,
+/// and the command as compared against the record keeps it unexpanded.
 ///
 /// `{paths}` is the *running* surface's touched paths — for a borrowed
 /// command, the borrower's rather than the lender's, because a borrowed
@@ -209,7 +219,7 @@ pub fn plan_verification(
                 .find(|s| s.name == *lender)
                 .map(|s| (lender.clone(), s.check.clone()))
         });
-        let declared: Vec<(String, String)> =
+        let declared: Vec<(String, Check)> =
             surface
                 .check
                 .iter()
@@ -221,7 +231,8 @@ pub fn plan_verification(
 
         let mut commands = Vec::new();
         for (declared_by, command) in declared {
-            let expanded = expand(&command, base, head, &paths);
+            let expanded = expand(&command.run, base, head, &paths);
+            let reads = check_reads(surfaces, &declared_by, &command).to_vec();
             let already_run_for = ran_by
                 .iter()
                 .find(|(cmd, _)| *cmd == expanded)
@@ -233,6 +244,8 @@ pub fn plan_verification(
                 command: expanded,
                 declared_by,
                 already_run_for,
+                reads,
+                only: command.only.clone(),
             });
         }
 
@@ -272,6 +285,10 @@ pub struct VerifyReport {
     /// already green on record over the same input bytes. Counted apart from
     /// `checked`, so a receipt never passes a skip off as a run.
     pub relied: usize,
+    /// How many checks were carried on the record inside surfaces that ran
+    /// at least one other check — the per-check carries `relied` does not
+    /// already count.
+    pub carried: usize,
     /// Why the record could not be read or written, when it could not. The
     /// verify then ran every check and recorded what it could; this says so
     /// rather than failing a verify over its memo.
@@ -328,9 +345,10 @@ pub struct SurfaceResult {
 }
 
 /// One command's outcome.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct CommandResult {
-    /// The expanded string handed to `sh -c`.
+    /// The command as declared and as the record compares it: expanded, but
+    /// for `{moved}`, which only the run fills in.
     pub command: String,
     /// The surface whose `check` list declared it.
     pub declared_by: String,
@@ -338,8 +356,9 @@ pub struct CommandResult {
     /// the same surface, or any command after a deadline passed —
     /// `timed-out`, a check that was still running at the run's deadline and
     /// was killed, or `not-started`, the check the deadline had already
-    /// passed before, which ran nothing — or `recorded`, a check in a surface
-    /// the verify relied on the record for, which carries the record's exit.
+    /// passed before, which ran nothing — or `recorded`, a check carried on
+    /// the record because nothing it reads moved, which carries the record's
+    /// exit.
     pub status: String,
     /// The process exit code, when it ran.
     pub exit_code: Option<i32>,
@@ -352,10 +371,35 @@ pub struct CommandResult {
     pub total: Option<u64>,
     pub title: Option<String>,
     pub message: Option<String>,
-    /// The recorded green run this check relied on, when its surface was
-    /// skipped: when it ran, at which head, and how long it took.
+    /// The real green run a carried check rests on: when it ran, at which
+    /// head, and how long it took.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relied_on: Option<ReliedOn>,
+    /// The head of the check's last green row, which `moved` is counted
+    /// from; `None` when the check had no green row to diff from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since_head: Option<String>,
+    /// How many paths in the whole tree moved since `since_head`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved: Option<usize>,
+    /// The moved paths this check reads — the ones that reached it, and the
+    /// paths `{moved}` named when it ran. Empty on a carry: that is the carry's
+    /// justification.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reaching: Vec<String>,
+}
+
+impl CommandResult {
+    /// A result that ran nothing and recorded nothing.
+    fn idle(planned: PlannedCommand, status: &str) -> Self {
+        Self {
+            command: planned.command,
+            declared_by: planned.declared_by,
+            status: status.to_string(),
+            already_run_for: planned.already_run_for,
+            ..Self::default()
+        }
+    }
 }
 
 /// The recorded check a skipped one relied on.
@@ -397,13 +441,19 @@ pub struct VerifyHooks<'a> {
 
 /// Where a verify keeps its record of checks, and whether it may rely on it.
 ///
-/// A surface is skipped whole, never in part, and only when every one of its
-/// checks, own and borrowed, has a green, completed row in the record with the
-/// same expanded command and the same content key over that check's inputs,
-/// from within [`test_ledger::CHECK_REUSE_SECS`]. A surface that runs is keyed
-/// before and after, and each check is recorded only when the two keys agree,
-/// so a check that rewrote its own inputs never vouches for bytes it did not
-/// read.
+/// Each check is decided on its own, from its own history in this worktree.
+/// It is carried, and runs nothing, only when its newest row is green, the
+/// real run that green rests on is within [`test_ledger::CHECK_REUSE_SECS`],
+/// git can diff that row's head against the tree being verified, none of the
+/// paths that moved since falls under what the check reads (its own `reads`
+/// and `only`, else its declarer's `inputs`; a moved `.tugtool/config.toml`
+/// reaches every check), and the content key over what it reads is the key
+/// the row recorded. Everything else runs: no row, a red newest row, a
+/// changed command, an undiffable head. A carried check is recorded as
+/// carried, naming the run it rests on, so the chain always ends at a run. A
+/// check that runs is keyed before and after, and is recorded only when the
+/// two keys agree, so a check that rewrote its own inputs never vouches for
+/// bytes it did not read.
 #[derive(Debug, Clone)]
 pub struct VerifyMemo {
     /// The test results ledger.
@@ -419,12 +469,14 @@ pub struct VerifyMemo {
 /// read and write a check.
 struct MemoRun<'a> {
     worktree: &'a Path,
-    surfaces: &'a [Surface],
     conn: rusqlite::Connection,
     head: String,
     fresh: bool,
     tool_use_id: Option<String>,
     note: Option<String>,
+    /// The paths moved since each head a check's last green ran at, by head;
+    /// `None` for a head git could not diff against.
+    moved: HashMap<String, Option<Vec<String>>>,
 }
 
 impl MemoRun<'_> {
@@ -435,11 +487,10 @@ impl MemoRun<'_> {
             .unwrap_or(0)
     }
 
-    /// The key over the inputs a check declared by `declared_by` reads, or
-    /// `None` — a miss that also records nothing — when it cannot be computed.
-    fn key(&mut self, declared_by: &str) -> Option<String> {
-        let inputs = check_inputs(self.surfaces, declared_by).to_vec();
-        match crate::input_key::input_key(self.worktree, &inputs) {
+    /// The key over what a check reads — `reads` filtered by `only` — or
+    /// `None`, a miss that also records nothing, when it cannot be computed.
+    fn key(&mut self, reads: &[String], only: &[String]) -> Option<String> {
+        match crate::input_key::input_key_only(self.worktree, reads, only) {
             Ok(key) => Some(key),
             Err(e) => {
                 self.note
@@ -449,25 +500,38 @@ impl MemoRun<'_> {
         }
     }
 
-    fn lookup(&mut self, command: &str, key: &str) -> Option<RecordedCheck> {
-        match test_ledger::reusable_check(&self.conn, self.worktree, command, key, Self::now()) {
+    /// What this worktree's record holds of `command`; nothing when it
+    /// cannot be read, which runs the check.
+    fn history(&mut self, command: &str) -> CheckHistory {
+        match test_ledger::check_history(&self.conn, self.worktree, command, Self::now()) {
             Ok(found) => found,
             Err(e) => {
                 self.note
                     .get_or_insert_with(|| format!("the record could not be read: {e}"));
-                None
+                CheckHistory::default()
             }
         }
     }
 
-    fn record(
-        &mut self,
-        command: &str,
-        key: String,
-        exit_code: Option<i64>,
-        status: &str,
-        secs: f64,
-    ) {
+    /// The paths moved since `head`, once per head.
+    fn moved_since(&mut self, head: &str) -> Option<Vec<String>> {
+        if let Some(found) = self.moved.get(head) {
+            return found.clone();
+        }
+        let found = moved_paths(self.worktree, head).ok();
+        self.moved.insert(head.to_string(), found.clone());
+        found
+    }
+
+    fn record(&mut self, command: &str, key: String, ended: Ended) {
+        let (exit_code, status, secs, rests_on) = match ended {
+            Ended::Ran {
+                exit_code,
+                status,
+                secs,
+            } => (Some(exit_code), status, secs, None),
+            Ended::Carried { rests_on } => (Some(0), check_status::CARRIED, 0.0, Some(rests_on)),
+        };
         let check = CheckRun {
             recorded_at: Self::now(),
             run_root: self.worktree.to_string_lossy().into_owned(),
@@ -478,11 +542,130 @@ impl MemoRun<'_> {
             status: status.to_string(),
             wall_secs: secs,
             tool_use_id: self.tool_use_id.clone(),
+            rests_on,
         };
         if let Err(e) = test_ledger::record_check(&mut self.conn, &check) {
             self.note
                 .get_or_insert_with(|| format!("a check could not be recorded: {e}"));
         }
+    }
+}
+
+/// How a recorded check ended: run, with its exit and status, or carried on
+/// the real run `rests_on`.
+enum Ended {
+    Ran {
+        exit_code: i64,
+        status: &'static str,
+        secs: f64,
+    },
+    Carried {
+        rests_on: i64,
+    },
+}
+
+/// Every path whose bytes in the worktree differ from `head`'s tree: tracked
+/// changes, committed or not, additions and deletions alike, and files git
+/// neither tracks nor ignores. Renames count as a deletion and an addition.
+/// An error when `head` is not a commit git can find.
+fn moved_paths(worktree: &Path, head: &str) -> Result<Vec<String>, ArcError> {
+    crate::ops::git_stdout(
+        worktree,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{head}^{{commit}}"),
+        ],
+    )?;
+    // Both listings come through tugchanges-core's `-z` door, so a path is
+    // the bytes git holds and never a quoted spelling of them.
+    let read = |args: &[&str]| {
+        tugchanges_core::git::read_paths(worktree, args)
+            .map_err(|e| ArcError::git("git could not list the moved paths", args, e.to_string()))
+    };
+    let tracked = read(&["diff", "--name-only", "--no-renames", head, "--"])?;
+    let untracked = read(&["ls-files", "--others", "--exclude-standard"])?;
+    let mut seen = HashSet::new();
+    Ok(tracked
+        .into_iter()
+        .chain(untracked)
+        .filter(|p| seen.insert(p.clone()))
+        .collect())
+}
+
+/// The project config: a change to it reaches every check, because it can
+/// change what any check is.
+const CONFIG_PATH: &str = ".tugtool/config.toml";
+
+/// Whether a moved path reaches a check: it is the project config, or it
+/// falls under the check's reads (the whole tree when it has none) and its
+/// file name passes the check's `only`.
+fn reaches(planned: &PlannedCommand, path: &str) -> bool {
+    if path == CONFIG_PATH {
+        return true;
+    }
+    (planned.reads.is_empty() || planned.reads.iter().any(|read| claims(read, path)))
+        && file_name_filter_admits(&planned.only, path)
+}
+
+/// Fill `{moved}` with `paths`, shell-quoted.
+fn expand_moved(command: &str, paths: &[String]) -> String {
+    if !command.contains("{moved}") {
+        return command.to_string();
+    }
+    let quoted = paths
+        .iter()
+        .map(|p| shell_quote(p))
+        .collect::<Vec<_>>()
+        .join(" ");
+    command.replace("{moved}", &quoted)
+}
+
+/// What the record says of one check, as its surface starts: whether it is
+/// carried, and on what; the moved paths that reach it; and the head they
+/// were counted from.
+struct Standing {
+    carry: Option<GreenCheck>,
+    since_head: Option<String>,
+    moved: Option<usize>,
+    reaching: Option<Vec<String>>,
+}
+
+impl Standing {
+    const NONE: Standing = Standing {
+        carry: None,
+        since_head: None,
+        moved: None,
+        reaching: None,
+    };
+}
+
+/// Decide one check against its history: carry it only on the justification
+/// [`VerifyMemo`] states, and otherwise say what reached it.
+fn standing(m: &mut MemoRun<'_>, planned: &PlannedCommand, key: Option<&str>) -> Standing {
+    let history = m.history(&planned.command);
+    let newest_is_green = history.newest_is_green();
+    let Some(green) = history.last_green else {
+        return Standing::NONE;
+    };
+    let Some(moved) = m.moved_since(&green.row.head_sha) else {
+        return Standing::NONE;
+    };
+    let reaching: Vec<String> = moved
+        .iter()
+        .filter(|p| reaches(planned, p))
+        .cloned()
+        .collect();
+    let carries = !m.fresh
+        && newest_is_green
+        && reaching.is_empty()
+        && key.is_some_and(|k| k == green.row.input_key);
+    Standing {
+        since_head: Some(green.row.head_sha.clone()),
+        moved: Some(moved.len()),
+        reaching: Some(reaching),
+        carry: carries.then_some(green),
     }
 }
 
@@ -514,15 +697,23 @@ pub enum VerifyEvent<'a> {
 /// killed and reads `timed-out`, and every command after it, in any surface,
 /// is `not-reached`.
 ///
-/// With a `memo`, each surface is keyed as it starts: a surface every one of
-/// whose checks is green on record over the same command and key runs nothing
-/// and reads `relied_on_record`; any other runs whole, each check seeing its
-/// key in [`test_ledger::CHECK_INPUT_KEY_ENV`], and each check is recorded
-/// once it ends, when its key after is the key it started from.
+/// With a `memo`, each check is decided on its own as its surface starts, by
+/// the rule [`VerifyMemo`] states: a carried check reads `recorded` and is
+/// recorded as carried; any other runs, seeing its key in
+/// [`test_ledger::CHECK_INPUT_KEY_ENV`], and is recorded once it ends, when
+/// its key after is the key it started from. A surface whose every check was
+/// carried reads `relied_on_record`.
+///
+/// `{moved}` runs as the check's reaching paths when it has a green row to
+/// count them from and some reached it; otherwise — no green row, nothing
+/// reached a check that runs for another reason, `--fresh`, or no memo — it
+/// is `arc_paths`, the arc's whole path list, so a selection that has never
+/// been green runs whole.
 #[allow(clippy::too_many_arguments)]
 fn run_plans(
     worktree: &Path,
     plans: Vec<SurfacePlan>,
+    arc_paths: &[String],
     quiet: bool,
     deadline: Option<Instant>,
     wrap: &dyn Fn(&str) -> String,
@@ -537,20 +728,24 @@ fn run_plans(
     watch(VerifyEvent::Planned(&planned));
     let mut results = Vec::new();
     let mut expired = false;
+    // The strings this verify actually ran, so a repeat is skipped only
+    // behind a real run of the same string and never behind a carry.
+    let mut ran: HashSet<String> = HashSet::new();
     for plan in plans {
         watch(VerifyEvent::Started(&plan.name));
 
-        // Each check's key as the surface starts, over the inputs of the
-        // surface that declared it; one computation per declaring surface.
+        // Each check's key as the surface starts, over what that check reads;
+        // one computation per distinct declaration of reads.
         let keys: Vec<Option<String>> = match memo.as_deref_mut() {
             Some(m) if !expired => {
-                let mut by_declarer: HashMap<String, Option<String>> = HashMap::new();
+                let mut by_reads: HashMap<(Vec<String>, Vec<String>), Option<String>> =
+                    HashMap::new();
                 plan.commands
                     .iter()
                     .map(|c| {
-                        by_declarer
-                            .entry(c.declared_by.clone())
-                            .or_insert_with(|| m.key(&c.declared_by))
+                        by_reads
+                            .entry((c.reads.clone(), c.only.clone()))
+                            .or_insert_with(|| m.key(&c.reads, &c.only))
                             .clone()
                     })
                     .collect()
@@ -558,92 +753,71 @@ fn run_plans(
             _ => vec![None; plan.commands.len()],
         };
 
-        // Rely on the record only when every check, own and borrowed, hits.
-        let relied: Option<Vec<RecordedCheck>> = match memo.as_deref_mut() {
-            Some(m) if !m.fresh && !expired && !plan.commands.is_empty() => plan
+        let standings: Vec<Standing> = match memo.as_deref_mut() {
+            Some(m) if !expired => plan
                 .commands
                 .iter()
                 .zip(&keys)
-                .map(|(c, key)| key.as_deref().and_then(|k| m.lookup(&c.command, k)))
+                .map(|(c, key)| standing(m, c, key.as_deref()))
                 .collect(),
-            _ => None,
+            _ => plan.commands.iter().map(|_| Standing::NONE).collect(),
         };
-        if let Some(rows) = relied {
-            let commands: Vec<CommandResult> = plan
-                .commands
-                .into_iter()
-                .zip(rows)
-                .map(|(planned, row)| CommandResult {
-                    command: planned.command,
-                    declared_by: planned.declared_by,
-                    status: "recorded".to_string(),
-                    exit_code: row.exit_code.map(|c| c as i32),
-                    already_run_for: planned.already_run_for,
-                    passed: None,
-                    total: None,
-                    title: None,
-                    message: None,
-                    relied_on: Some(ReliedOn {
-                        recorded_at: row.recorded_at,
-                        head: row.head_sha,
-                        wall_secs: row.wall_secs,
-                    }),
-                })
-                .collect();
-            let result = SurfaceResult {
-                name: plan.name,
-                paths: plan.paths,
-                passed: None,
-                total: None,
-                title: None,
-                message: None,
-                commands,
-                borrowed_from: plan.borrowed_from,
-                red: false,
-                relied_on_record: true,
-            };
-            watch(VerifyEvent::Finished(&result));
-            results.push(result);
-            continue;
-        }
+        let relied_on_record =
+            !plan.commands.is_empty() && standings.iter().all(|s| s.carry.is_some());
 
         let mut commands = Vec::new();
         let mut red = false;
-        for (planned, key) in plan.commands.into_iter().zip(keys) {
-            if red || expired {
+        for ((planned, key), standing) in plan.commands.into_iter().zip(keys).zip(standings) {
+            let Standing {
+                carry,
+                since_head,
+                moved,
+                reaching,
+            } = standing;
+            if let Some(green) = carry {
+                if let (Some(m), Some(key)) = (memo.as_deref_mut(), key) {
+                    m.record(
+                        &planned.command,
+                        key,
+                        Ended::Carried {
+                            rests_on: green.run.id,
+                        },
+                    );
+                }
                 commands.push(CommandResult {
-                    command: planned.command,
-                    declared_by: planned.declared_by,
-                    status: "not-reached".to_string(),
-                    exit_code: None,
-                    already_run_for: planned.already_run_for,
-                    passed: None,
-                    total: None,
-                    title: None,
-                    message: None,
-                    relied_on: None,
+                    status: "recorded".to_string(),
+                    exit_code: Some(0),
+                    relied_on: Some(ReliedOn {
+                        recorded_at: green.run.recorded_at,
+                        head: green.run.head_sha,
+                        wall_secs: green.run.wall_secs,
+                    }),
+                    since_head,
+                    moved,
+                    ..CommandResult::idle(planned, "recorded")
                 });
                 continue;
             }
-            if planned.already_run_for.is_some() {
-                commands.push(CommandResult {
-                    command: planned.command,
-                    declared_by: planned.declared_by,
-                    status: "already-run".to_string(),
-                    exit_code: None,
-                    already_run_for: planned.already_run_for,
-                    passed: None,
-                    total: None,
-                    title: None,
-                    message: None,
-                    relied_on: None,
-                });
+            if red || expired {
+                commands.push(CommandResult::idle(planned, "not-reached"));
+                continue;
+            }
+            let reaching = reaching.unwrap_or_default();
+            let run_moved: &[String] =
+                if reaching.is_empty() || memo.as_ref().is_none_or(|m| m.fresh) {
+                    arc_paths
+                } else {
+                    &reaching
+                };
+            let run_string = expand_moved(&planned.command, run_moved);
+            // An earlier surface that ran this very string covers it; one that
+            // only carried it covers nothing.
+            if planned.already_run_for.is_some() && ran.contains(&run_string) {
+                commands.push(CommandResult::idle(planned, "already-run"));
                 continue;
             }
             let mut cmd = Command::new("sh");
-            cmd.arg("-c")
-                .arg(wrap(&planned.command))
-                .current_dir(worktree);
+            cmd.arg("-c").arg(wrap(&run_string)).current_dir(worktree);
             // A check this verify did not key carries no key: one inherited
             // from an outer verify (this verify running inside its checks)
             // names bytes this check was never keyed over.
@@ -662,11 +836,12 @@ fn run_plans(
                 red = true;
             }
             expired |= timed_out;
+            ran.insert(run_string.clone());
             if let (Some(m), Some(before), true) =
                 (memo.as_deref_mut(), key, ended != CheckEnd::NotStarted)
             {
                 // A check that moved its own inputs vouches for nothing.
-                if m.key(&planned.declared_by).as_deref() == Some(before.as_str()) {
+                if m.key(&planned.reads, &planned.only).as_deref() == Some(before.as_str()) {
                     let status = match ended {
                         CheckEnd::Killed => check_status::TIMED_OUT,
                         _ if exit_code == 0 => check_status::PASS,
@@ -675,29 +850,31 @@ fn run_plans(
                     m.record(
                         &planned.command,
                         before,
-                        Some(i64::from(exit_code)),
-                        status,
-                        secs,
+                        Ended::Ran {
+                            exit_code: i64::from(exit_code),
+                            status,
+                            secs,
+                        },
                     );
                 }
             }
-            let child = verdict(&planned.command).unwrap_or_default();
+            let child = verdict(&run_string).unwrap_or_default();
+            let status = match ended {
+                CheckEnd::Exited => "ran",
+                CheckEnd::Killed => "timed-out",
+                CheckEnd::NotStarted => "not-started",
+            };
             commands.push(CommandResult {
-                command: planned.command,
-                declared_by: planned.declared_by,
-                status: match ended {
-                    CheckEnd::Exited => "ran",
-                    CheckEnd::Killed => "timed-out",
-                    CheckEnd::NotStarted => "not-started",
-                }
-                .to_string(),
                 exit_code: (ended != CheckEnd::NotStarted).then_some(exit_code),
                 already_run_for: None,
                 passed: child.passed,
                 total: child.total,
                 title: child.title,
                 message: child.message,
-                relied_on: None,
+                since_head,
+                moved,
+                reaching,
+                ..CommandResult::idle(planned, status)
             });
         }
         let recorded = commands.iter().filter(|c| c.total.is_some());
@@ -717,7 +894,7 @@ fn run_plans(
             commands,
             borrowed_from: plan.borrowed_from,
             red,
-            relied_on_record: false,
+            relied_on_record,
         };
         watch(VerifyEvent::Finished(&result));
         results.push(result);
@@ -953,6 +1130,7 @@ fn verify_run(
             checked: 0,
             claimed_unchecked: 0,
             relied: 0,
+            carried: 0,
             record_note: None,
             reds: Vec::new(),
             base_branch: None,
@@ -966,6 +1144,7 @@ fn verify_run(
             checked: 0,
             claimed_unchecked: 0,
             relied: 0,
+            carried: 0,
             record_note: None,
             reds: Vec::new(),
             base_branch: None,
@@ -981,6 +1160,7 @@ fn verify_run(
             checked: 0,
             claimed_unchecked: 0,
             relied: 0,
+            carried: 0,
             record_note: None,
             reds: Vec::new(),
             base_branch: None,
@@ -991,12 +1171,12 @@ fn verify_run(
                 Some(memo) => match test_ledger::open_ledger(&memo.ledger) {
                     Ok(conn) => Some(MemoRun {
                         worktree: &worktree,
-                        surfaces: &surfaces,
                         conn,
                         head: head.clone(),
                         fresh: memo.fresh,
                         tool_use_id: memo.tool_use_id.clone(),
                         note: None,
+                        moved: HashMap::new(),
                     }),
                     Err(e) => {
                         record_note = Some(format!("the record could not be opened: {e}"));
@@ -1008,6 +1188,7 @@ fn verify_run(
             let results = run_plans(
                 &worktree,
                 plans,
+                &touched,
                 false,
                 deadline,
                 hooks.wrap,
@@ -1019,16 +1200,24 @@ fn verify_run(
                 record_note.get_or_insert(note);
             }
             let relied = results.iter().filter(|r| r.relied_on_record).count();
+            let carried = results
+                .iter()
+                .filter(|r| !r.relied_on_record)
+                .flat_map(|r| r.commands.iter())
+                .filter(|c| c.status == "recorded")
+                .count();
             let checked = results
                 .iter()
                 .filter(|r| !r.commands.is_empty() && !r.relied_on_record)
                 .count();
             let claimed_unchecked = results.iter().filter(|r| r.commands.is_empty()).count();
-            let relied_tail = if relied > 0 {
-                format!(" · {relied} relied on the record")
-            } else {
-                String::new()
-            };
+            let mut relied_tail = String::new();
+            if relied > 0 {
+                relied_tail.push_str(&format!(" · {relied} relied on the record"));
+            }
+            if carried > 0 {
+                relied_tail.push_str(&format!(" · {carried} checks carried"));
+            }
             let reds: Vec<&SurfaceResult> = results.iter().filter(|r| r.red).collect();
             let expired = results
                 .iter()
@@ -1109,6 +1298,7 @@ fn verify_run(
                 checked,
                 claimed_unchecked,
                 relied,
+                carried,
                 record_note,
                 base_branch: (!red_tests.is_empty()).then(|| base_branch.clone()),
                 reds: red_tests,
@@ -1190,7 +1380,7 @@ mod tests {
         Surface {
             name: name.to_string(),
             paths: paths.iter().map(|p| p.to_string()).collect(),
-            check: check.iter().map(|c| c.to_string()).collect(),
+            check: check.iter().map(|c| Check::bare(*c)).collect(),
             checked_by: checked_by.iter().map(|c| c.to_string()).collect(),
             commit_check: Vec::new(),
             commit_check_only: Vec::new(),
@@ -1324,6 +1514,40 @@ mod tests {
         assert_eq!(plans[0].name, "prose");
         assert!(plans[0].commands.is_empty());
         assert!(plans[0].is_claimed_unchecked());
+    }
+
+    /// Each planned command carries what it is keyed by: its own `reads` and
+    /// `only` when declared, else its declarer's `inputs` — for a borrowed
+    /// command, the lender's.
+    #[test]
+    fn a_planned_command_carries_its_own_reads_or_its_declarers_inputs() {
+        let mut deck = surface("deck", &["deck/"], &["tsc"], &[]);
+        deck.inputs = vec!["deck/".to_string()];
+        deck.check.push(Check {
+            run: "lint".to_string(),
+            reads: vec!["deck/styles/".to_string()],
+            only: vec!["*.css".to_string()],
+        });
+        let mut proto = surface("proto", &["proto/"], &[], &["deck"]);
+        proto.inputs = vec!["proto/".to_string()];
+        let plans = planned(plan_verification(
+            &[deck, proto],
+            "b",
+            "h",
+            &touched(&["deck/a.ts", "proto/a.ts"]),
+        ));
+        let deck = &plans[0].commands;
+        assert_eq!(deck[0].reads, ["deck/"]);
+        assert!(deck[0].only.is_empty());
+        assert_eq!(deck[1].reads, ["deck/styles/"]);
+        assert_eq!(deck[1].only, ["*.css"]);
+        let proto = &plans[1].commands;
+        assert_eq!(proto[0].declared_by, "deck");
+        assert_eq!(
+            proto[0].reads,
+            ["deck/"],
+            "a borrowed check reads its lender's"
+        );
     }
 
     #[test]
@@ -2078,6 +2302,254 @@ mod fit_tests {
         assert!(surface_of(&second, "src").relied_on_record);
         assert!(!surface_of(&second, "docs").relied_on_record);
         assert_eq!((second.checked, second.relied), (1, 1));
+    }
+
+    /// A surface whose checks declare their own reads is decided check by
+    /// check: a change only one check reads runs that check and carries its
+    /// sibling on the record, and the surface is not relied on whole.
+    #[test]
+    fn a_change_one_check_reads_runs_that_check_and_carries_its_sibling() {
+        let state = tempfile::TempDir::new().unwrap();
+        let paths = Paths::under(state.path());
+        let ledger = state.path().join("test_results.db");
+        let code_count = state.path().join("code.count");
+        let style_count = state.path().join("style.count");
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        let config = format!(
+            "[[tugtool.arc.surface]]\nname = \"deck\"\npaths = [\"deck/\"]\ninputs = [\"deck/\"]\n\
+             check = [{{ run = {:?}, only = [\"*.ts\"] }}, {{ run = {:?}, reads = [\"deck/styles/\"] }}]\n",
+            counting(&code_count),
+            counting(&style_count)
+        );
+        let worktree = project(
+            &root,
+            &config,
+            &[("deck/a.ts", "a\n"), ("deck/styles/a.css", "a {}\n")],
+        );
+        let first = memo_verify(&paths, &root, &ledger, false);
+        assert_eq!(first.verdict, "verified");
+        assert_eq!((runs(&code_count), runs(&style_count)), (1, 1));
+
+        // A style fix: the check that reads the styles runs, the one that
+        // reads only `.ts` files is carried.
+        std::fs::write(worktree.join("deck/styles/a.css"), "/* fixed */ a {}\n").unwrap();
+        git(&worktree, &["add", "-A"]);
+        git(&worktree, &["commit", "-m", "a style fix"]);
+        let second = memo_verify(&paths, &root, &ledger, false);
+        assert_eq!(second.verdict, "verified");
+        assert_eq!((runs(&code_count), runs(&style_count)), (1, 2));
+        let deck = surface_of(&second, "deck");
+        assert!(!deck.relied_on_record, "one check ran, so the surface ran");
+        assert_eq!(deck.commands[0].status, "recorded");
+        assert!(deck.commands[0].relied_on.is_some());
+        assert_eq!(deck.commands[1].status, "ran");
+        assert_eq!((second.checked, second.relied, second.carried), (1, 0, 1));
+        assert!(
+            second.receipt.ends_with("· 1 checks carried"),
+            "{}",
+            second.receipt
+        );
+
+        // Nothing moved since: both checks are carried, and the surface is
+        // relied on whole.
+        let third = memo_verify(&paths, &root, &ledger, false);
+        assert_eq!((runs(&code_count), runs(&style_count)), (1, 2));
+        assert!(surface_of(&third, "deck").relied_on_record);
+        assert_eq!((third.relied, third.carried), (1, 0));
+
+        // A source fix moves what the `.ts` check reads and nothing the
+        // style check reads.
+        std::fs::write(worktree.join("deck/a.ts"), "b\n").unwrap();
+        git(&worktree, &["add", "-A"]);
+        git(&worktree, &["commit", "-m", "a source fix"]);
+        memo_verify(&paths, &root, &ledger, false);
+        assert_eq!((runs(&code_count), runs(&style_count)), (2, 2));
+
+        // `--fresh` runs both whatever the record says.
+        memo_verify(&paths, &root, &ledger, true);
+        assert_eq!((runs(&code_count), runs(&style_count)), (3, 3));
+    }
+
+    /// The audit's two fix rounds, replayed against a table shaped like this
+    /// project's: each check runs exactly when a path it reads moved since its
+    /// last green, a check that declares nothing runs on every fix, `{moved}`
+    /// names the reaching paths (the arc's whole list before any green), and
+    /// a change to the project config reaches every check.
+    #[test]
+    fn a_fix_runs_the_checks_it_reaches_and_carries_the_rest() {
+        let state = tempfile::TempDir::new().unwrap();
+        let paths = Paths::under(state.path());
+        let ledger = state.path().join("test_results.db");
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        let count = |name: &str| state.path().join(format!("{name}.count"));
+        let selected = state.path().join("apptest.moved");
+        let names = ["tsc", "lint", "build", "unit", "rust", "misc"];
+        let config = format!(
+            "[[tugtool.arc.surface]]\nname = \"deck\"\npaths = [\"deck/\"]\ncheck = [\
+             {{ run = {tsc:?}, reads = [\"deck/src/\"], only = [\"*.ts\", \"*.tsx\"] }}, \
+             {{ run = {lint:?}, reads = [\"deck/src/\", \"deck/styles/\"] }}, \
+             {{ run = {build:?}, reads = [\"deck/src/\", \"deck/styles/\"] }}, \
+             {{ run = {unit:?}, reads = [\"deck/src/\"], only = [\"*.ts\", \"*.tsx\"] }}, \
+             {{ run = {apptest:?}, reads = [\"deck/\"] }}]\n\n\
+             [[tugtool.arc.surface]]\nname = \"rust\"\npaths = [\"rust/\"]\ninputs = [\"rust/\"]\ncheck = [{rust:?}]\n\n\
+             [[tugtool.arc.surface]]\nname = \"misc\"\npaths = [\"misc/\"]\ncheck = [{misc:?}]\n\n\
+             [[tugtool.arc.surface]]\nname = \"project\"\npaths = [\".tugtool/\"]\ncheck = []\n",
+            tsc = counting(&count("tsc")),
+            lint = counting(&count("lint")),
+            build = counting(&count("build")),
+            unit = counting(&count("unit")),
+            apptest = format!(
+                "echo {{moved}} >> {}",
+                shell_quote(&selected.to_string_lossy())
+            ),
+            rust = counting(&count("rust")),
+            misc = counting(&count("misc")),
+        );
+        let worktree = project(
+            &root,
+            &config,
+            &[
+                ("deck/src/a.ts", "a\n"),
+                ("deck/src/b.tsx", "b\n"),
+                ("deck/styles/s.css", "s {}\n"),
+                ("rust/lib.rs", "fn r() {}\n"),
+                ("misc/notes.txt", "n\n"),
+            ],
+        );
+        let tally = || names.map(|n| runs(&count(n)));
+        let last_selection = || {
+            let text = std::fs::read_to_string(&selected).unwrap();
+            let mut words: Vec<String> = text
+                .lines()
+                .last()
+                .unwrap_or("")
+                .split_whitespace()
+                .map(str::to_string)
+                .collect();
+            words.sort();
+            words
+        };
+        let round = |edits: &[(&str, &str)], message: &str| {
+            for (path, body) in edits {
+                std::fs::write(worktree.join(path), body).unwrap();
+            }
+            git(&worktree, &["add", "-A"]);
+            git(&worktree, &["commit", "-m", message]);
+        };
+
+        // The first verify has no green row anywhere: everything runs, and
+        // `{moved}` is the arc's whole path list.
+        assert_eq!(
+            memo_verify(&paths, &root, &ledger, false).verdict,
+            "verified"
+        );
+        assert_eq!(tally(), [1, 1, 1, 1, 1, 1]);
+        assert_eq!(
+            last_selection(),
+            [
+                "deck/src/a.ts",
+                "deck/src/b.tsx",
+                "deck/styles/s.css",
+                "misc/notes.txt",
+                "rust/lib.rs"
+            ]
+        );
+
+        // A two-file source fix: every deck check reads `.ts`/`.tsx` under
+        // `deck/src/`, so each runs; the app-test selector is handed exactly
+        // the two files; `rust` is carried; `misc` declares nothing and so
+        // reads the whole tree.
+        round(
+            &[("deck/src/a.ts", "a2\n"), ("deck/src/b.tsx", "b2\n")],
+            "a source fix",
+        );
+        let source = memo_verify(&paths, &root, &ledger, false);
+        assert_eq!(source.verdict, "verified");
+        assert_eq!(tally(), [2, 2, 2, 2, 1, 2]);
+        assert_eq!(last_selection(), ["deck/src/a.ts", "deck/src/b.tsx"]);
+        let rust = &surface_of(&source, "rust").commands[0];
+        assert_eq!(rust.status, "recorded");
+        assert_eq!((rust.moved, rust.reaching.len()), (Some(2), 0));
+        let tsc = &surface_of(&source, "deck").commands[0];
+        assert_eq!(tsc.status, "ran");
+        assert_eq!(tsc.reaching, ["deck/src/a.ts", "deck/src/b.tsx"]);
+
+        // A comment-only style fix: the lint, the build and the app-tests
+        // read the stylesheet and run; the type check and the unit suite
+        // read only `.ts`/`.tsx` and are carried, as is the other surface.
+        round(&[("deck/styles/s.css", "/* a: b */ s {}\n")], "a style fix");
+        let style = memo_verify(&paths, &root, &ledger, false);
+        assert_eq!(style.verdict, "verified");
+        assert_eq!(tally(), [2, 3, 3, 2, 1, 3]);
+        assert_eq!(last_selection(), ["deck/styles/s.css"]);
+        let deck = surface_of(&style, "deck");
+        let statuses: Vec<&str> = deck.commands.iter().map(|c| c.status.as_str()).collect();
+        assert_eq!(statuses, ["recorded", "ran", "ran", "recorded", "ran"]);
+        assert_eq!(style.carried, 2, "the two carried deck checks");
+        assert_eq!(style.relied, 1, "rust is carried whole");
+
+        // Nothing moved: every check is carried, chained on the runs above.
+        let still = memo_verify(&paths, &root, &ledger, false);
+        assert_eq!(tally(), [2, 3, 3, 2, 1, 3]);
+        assert_eq!(still.relied, 3);
+
+        // A change to the project config reaches every check.
+        let config_path = worktree.join(".tugtool/config.toml");
+        let mut text = std::fs::read_to_string(&config_path).unwrap();
+        text.push_str("\n# a comment\n");
+        round(&[(".tugtool/config.toml", text.as_str())], "a config edit");
+        assert_eq!(
+            memo_verify(&paths, &root, &ledger, false).verdict,
+            "verified"
+        );
+        assert_eq!(tally(), [3, 4, 4, 3, 2, 4]);
+    }
+
+    /// The record a carry writes rests on the real run, so the carry's own
+    /// row is never the run a later carry is measured from.
+    #[test]
+    fn a_carried_check_is_recorded_as_carried_on_the_run_it_rests_on() {
+        let state = tempfile::TempDir::new().unwrap();
+        let paths = Paths::under(state.path());
+        let ledger = state.path().join("test_results.db");
+        let counter = state.path().join("src.count");
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        let command = counting(&counter);
+        let config = format!(
+            "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ninputs = [\"src/\"]\ncheck = [{command:?}]\n\n\
+             [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = []\n"
+        );
+        let worktree = project(&root, &config, &[("src/a.rs", "a\n"), ("docs/a.md", "a\n")]);
+        memo_verify(&paths, &root, &ledger, false);
+        std::fs::write(worktree.join("docs/a.md"), "b\n").unwrap();
+        git(&worktree, &["add", "-A"]);
+        git(&worktree, &["commit", "-m", "docs"]);
+        memo_verify(&paths, &root, &ledger, false);
+        assert_eq!(
+            runs(&counter),
+            1,
+            "the docs round reaches nothing src reads"
+        );
+
+        let conn = test_ledger::open_ledger(&ledger).unwrap();
+        let history =
+            test_ledger::check_history(&conn, &worktree, &command, MemoRun::now()).unwrap();
+        let newest = history.newest.expect("the carry is recorded");
+        assert_eq!(newest.status, check_status::CARRIED);
+        let green = history.last_green.expect("a carry is green");
+        assert_eq!(newest.rests_on, Some(green.run.id));
+        assert_eq!(green.run.status, check_status::PASS);
+        let head = git(&worktree, &["rev-parse", "HEAD"]).trim().to_string();
+        assert_eq!(
+            newest.head_sha, head,
+            "the carry is recorded at the head it verified"
+        );
     }
 
     /// A red verify, then a fix: the fixed surface runs again, the one that

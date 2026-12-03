@@ -266,8 +266,10 @@ pub struct Surface {
 
     /// The shell commands that check this surface, run in declaration order
     /// from the worktree root. Empty means claimed with nothing to run.
+    /// Each is a bare command string, or a table naming the command with
+    /// `run` and, beside it, what that one check reads — see [`Check`].
     #[serde(default)]
-    pub check: Vec<String>,
+    pub check: Vec<Check>,
 
     /// Other surfaces whose own `check` commands run as this surface's. One
     /// level deep: a borrowed surface may not itself borrow.
@@ -294,6 +296,131 @@ pub struct Surface {
     /// deliberate claim that nothing outside it can turn the checks red.
     #[serde(default)]
     pub inputs: Vec<String>,
+}
+
+/// One `check` command and what it reads.
+///
+/// Declared either as a bare string — `"make check"` — or as a table —
+/// `{ run = "make lint", reads = ["src/"], only = ["*.rs"] }`. `reads` and
+/// `only` narrow the bytes `tugtool arc verify` keys this one check by, so a
+/// change outside them carries the check on its last green run while its
+/// siblings run. A check that declares neither reads its surface's `inputs`
+/// (its lender's, when borrowed), and a surface with none reads the whole
+/// tree: undeclared is the safe default, never a skip.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Check {
+    /// The shell command, with its placeholders unexpanded.
+    pub run: String,
+    /// Repo-relative prefixes this check reads, by the rule `inputs` uses.
+    /// Empty falls back to the surface's `inputs`.
+    pub reads: Vec<String>,
+    /// File-name patterns (`*.ts` style, the idiom of `commit_check_only`) a
+    /// path under `reads` must match to be read. Empty means every file.
+    pub only: Vec<String>,
+}
+
+impl Check {
+    /// A check that declares nothing about what it reads.
+    pub fn bare(run: impl Into<String>) -> Self {
+        Self {
+            run: run.into(),
+            reads: Vec::new(),
+            only: Vec::new(),
+        }
+    }
+
+    /// True when the check declares neither `reads` nor `only`.
+    pub fn is_bare(&self) -> bool {
+        self.reads.is_empty() && self.only.is_empty()
+    }
+
+    /// Whether a path under the check's reads is one it reads by name: every
+    /// path when `only` is empty, else one whose file name matches a pattern.
+    pub fn reads_file(&self, path: &str) -> bool {
+        file_name_filter_admits(&self.only, path)
+    }
+}
+
+impl From<&str> for Check {
+    fn from(run: &str) -> Self {
+        Self::bare(run)
+    }
+}
+
+/// How a check is written in TOML: a bare command or a table.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum CheckDecl {
+    Bare(String),
+    Table {
+        run: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        reads: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        only: Vec<String>,
+    },
+}
+
+impl<'de> Deserialize<'de> for Check {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(match CheckDecl::deserialize(d)? {
+            CheckDecl::Bare(run) => Self::bare(run),
+            CheckDecl::Table { run, reads, only } => Self { run, reads, only },
+        })
+    }
+}
+
+/// A bare check serializes as the string it was declared as, so a report of
+/// the config reads the way the config does.
+impl Serialize for Check {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if self.is_bare() {
+            CheckDecl::Bare(self.run.clone()).serialize(s)
+        } else {
+            CheckDecl::Table {
+                run: self.run.clone(),
+                reads: self.reads.clone(),
+                only: self.only.clone(),
+            }
+            .serialize(s)
+        }
+    }
+}
+
+/// Whether a path passes a file-name filter: every path when `patterns` is
+/// empty, else one whose file name matches a pattern.
+pub fn file_name_filter_admits(patterns: &[String], path: &str) -> bool {
+    if patterns.is_empty() {
+        return true;
+    }
+    let file_name = path.rsplit('/').next().unwrap_or(path);
+    patterns
+        .iter()
+        .any(|pattern| file_name_glob_matches(pattern, file_name))
+}
+
+/// A file-name glob with `*` as its one wildcard, matching any run of
+/// characters: `*.ts` matches `a.ts` and `.ts`, not `a.tsx`.
+pub fn file_name_glob_matches(pattern: &str, name: &str) -> bool {
+    if !pattern.contains('*') {
+        return pattern == name;
+    }
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or("");
+    let Some(mut rest) = name.strip_prefix(first) else {
+        return false;
+    };
+    let parts: Vec<&str> = parts.collect();
+    let (last, middle) = parts
+        .split_last()
+        .expect("a pattern with `*` has a tail part");
+    for part in middle {
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    rest.ends_with(last)
 }
 
 /// The `[tugtool.report]` table: the commands this project runs that the
@@ -560,6 +687,10 @@ post_create = []
 # `check` runs from the worktree root, in declaration order. `{base}`, `{head}`,
 # and `{paths}` expand to the range's endpoints and to this surface's own
 # touched paths, shell-quoted. `check = []` claims the paths and runs nothing.
+# `{moved}` expands to the paths that moved since this check was last green
+# and that it reads, so a check that selects its own work (a test selector)
+# runs only what a fix could have reached; with no green run to count from it
+# is the arc's whole path list.
 # `checked_by` borrows another surface's commands, one level deep.
 #
 # `inputs` names what the checks read, by the same prefix rule as `paths`, so
@@ -567,10 +698,16 @@ post_create = []
 # within the last day. Absent means the whole tree: any change anywhere runs
 # the checks again. A borrowed command is keyed by its lender's `inputs`.
 #
+# A check may say what it alone reads, as a table in place of the string:
+# `{ run = "make lint", reads = ["src/"], only = ["*.rs"] }`. `reads` takes
+# prefixes as `inputs` does and `only` takes file-name patterns; each check is
+# carried or run on its own, so a change only one check reads runs that one.
+# A check that declares neither reads the surface's `inputs`.
+#
 # [[tugtool.arc.surface]]
 # name  = "src"
 # paths = ["src/"]
-# check = ["make check"]
+# check = ["make check", { run = "make lint", only = ["*.rs"] }]
 # inputs = ["src/", "Makefile"]
 #
 # [[tugtool.arc.surface]]
@@ -665,6 +802,19 @@ pub enum ConfigRefusal {
     /// An `inputs` entry that is empty or cannot be resolved against a repo
     /// root as written.
     IllegalInput { surface: String, input: String },
+    /// A check's `reads` entry that is empty or cannot be resolved against a
+    /// repo root as written.
+    IllegalRead {
+        surface: String,
+        check: String,
+        read: String,
+    },
+    /// A check's `only` pattern that is empty or names a directory.
+    IllegalOnly {
+        surface: String,
+        check: String,
+        pattern: String,
+    },
     /// Two surfaces claiming the same path, which no longest-prefix rule can
     /// disambiguate.
     DuplicatePath {
@@ -745,6 +895,24 @@ impl std::fmt::Display for ConfigRefusal {
                 f,
                 "surface {surface:?} declares the input {input:?} — inputs are repo-relative \
                  paths, non-empty, without `..`, and match by prefix rather than by glob"
+            ),
+            Self::IllegalRead {
+                surface,
+                check,
+                read,
+            } => write!(
+                f,
+                "surface {surface:?} check {check:?} reads {read:?} — reads are repo-relative \
+                 paths, non-empty, without `..`, and match by prefix rather than by glob"
+            ),
+            Self::IllegalOnly {
+                surface,
+                check,
+                pattern,
+            } => write!(
+                f,
+                "surface {surface:?} check {check:?} declares only {pattern:?} — an only \
+                 pattern is a non-empty file-name glob such as \"*.ts\", with no `/`"
             ),
             Self::DuplicatePath {
                 first,
@@ -907,15 +1075,31 @@ impl ArcConfig {
                 }
             }
             for input in &surface.inputs {
-                if input.trim().is_empty()
-                    || Path::new(input).is_absolute()
-                    || input.split('/').any(|c| c == "..")
-                    || input.contains(['*', '?', '['])
-                {
+                if !is_legal_prefix(input) {
                     return Err(ConfigRefusal::IllegalInput {
                         surface: surface.name.clone(),
                         input: input.clone(),
                     });
+                }
+            }
+            for check in &surface.check {
+                for read in &check.reads {
+                    if !is_legal_prefix(read) {
+                        return Err(ConfigRefusal::IllegalRead {
+                            surface: surface.name.clone(),
+                            check: check.run.clone(),
+                            read: read.clone(),
+                        });
+                    }
+                }
+                for pattern in &check.only {
+                    if pattern.trim().is_empty() || pattern.contains('/') {
+                        return Err(ConfigRefusal::IllegalOnly {
+                            surface: surface.name.clone(),
+                            check: check.run.clone(),
+                            pattern: pattern.clone(),
+                        });
+                    }
                 }
             }
         }
@@ -968,6 +1152,30 @@ pub fn check_inputs<'a>(surfaces: &'a [Surface], declared_by: &str) -> &'a [Stri
         .find(|s| s.name == declared_by)
         .map(|s| s.inputs.as_slice())
         .unwrap_or(&[])
+}
+
+/// The prefixes one check is keyed by: its own `reads` when it declares any,
+/// else [`check_inputs`] of the surface that declared it. Empty means the
+/// whole tree. The check's `only` filter narrows these further.
+pub fn check_reads<'a>(
+    surfaces: &'a [Surface],
+    declared_by: &str,
+    check: &'a Check,
+) -> &'a [String] {
+    if check.reads.is_empty() {
+        check_inputs(surfaces, declared_by)
+    } else {
+        &check.reads
+    }
+}
+
+/// A repo-relative prefix as `inputs` and `reads` take it: non-empty, not
+/// absolute, without `..`, and without glob characters.
+fn is_legal_prefix(prefix: &str) -> bool {
+    !(prefix.trim().is_empty()
+        || Path::new(prefix).is_absolute()
+        || prefix.split('/').any(|c| c == "..")
+        || prefix.contains(['*', '?', '[']))
 }
 
 impl ReportConfig {
@@ -1203,6 +1411,21 @@ mod tests {
                 "[[tugtool.arc.surface]]\nname = \"a\"\npaths = [\"x/\"]\ninputs = [\"x/*.rs\"]\n",
                 &["\"a\"", "x/*.rs"],
             ),
+            (
+                "a check reading outside the root",
+                "[[tugtool.arc.surface]]\nname = \"a\"\npaths = [\"x/\"]\ncheck = [{ run = \"lint\", reads = [\"../y/\"] }]\n",
+                &["\"a\"", "\"lint\"", "../y/"],
+            ),
+            (
+                "a check reading by glob",
+                "[[tugtool.arc.surface]]\nname = \"a\"\npaths = [\"x/\"]\ncheck = [{ run = \"lint\", reads = [\"x/*.rs\"] }]\n",
+                &["\"a\"", "x/*.rs"],
+            ),
+            (
+                "an only pattern naming a directory",
+                "[[tugtool.arc.surface]]\nname = \"a\"\npaths = [\"x/\"]\ncheck = [{ run = \"lint\", only = [\"x/*.rs\"] }]\n",
+                &["\"a\"", "only", "x/*.rs"],
+            ),
         ];
 
         for (label, toml_text, fragments) in cases {
@@ -1258,6 +1481,43 @@ mod tests {
         assert_ne!(
             check_inputs(surfaces, "docs"),
             check_inputs(surfaces, "rust")
+        );
+    }
+
+    /// A check is a bare string or a table; a table's `reads` key that one
+    /// check, and a check declaring none reads its declarer's `inputs`.
+    #[test]
+    fn a_check_declares_its_own_reads_or_falls_back_to_the_surfaces() {
+        let config: Config = toml::from_str(
+            "[[tugtool.arc.surface]]\nname = \"deck\"\npaths = [\"deck/\"]\ninputs = [\"deck/\"]\ncheck = [\"tsc\", { run = \"lint\", reads = [\"deck/src/\", \"deck/styles/\"], only = [\"*.ts\", \"*.css\"] }, { run = \"build\", only = [\"*.ts\"] }]\n",
+        )
+        .unwrap();
+        config.tugtool.arc.validate().unwrap();
+        let surfaces = &config.tugtool.arc.surfaces;
+        let checks = &surfaces[0].check;
+        assert_eq!(checks[0], Check::bare("tsc"));
+        assert_eq!(check_reads(surfaces, "deck", &checks[0]), ["deck/"]);
+        assert_eq!(
+            check_reads(surfaces, "deck", &checks[1]),
+            ["deck/src/", "deck/styles/"]
+        );
+        assert!(checks[1].reads_file("deck/src/a.ts"));
+        assert!(checks[1].reads_file("deck/styles/a.css"));
+        assert!(!checks[1].reads_file("deck/src/a.tsx"));
+        // `only` with no `reads` narrows the surface's inputs by name.
+        assert_eq!(check_reads(surfaces, "deck", &checks[2]), ["deck/"]);
+        assert!(checks[2].reads_file("deck/a.ts") && !checks[2].reads_file("deck/a.md"));
+
+        // A bare check reports as the string it was declared as; a table as
+        // a table, carrying only what it declared.
+        let json = serde_json::to_value(checks).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!([
+                "tsc",
+                {"run": "lint", "reads": ["deck/src/", "deck/styles/"], "only": ["*.ts", "*.css"]},
+                {"run": "build", "only": ["*.ts"]}
+            ])
         );
     }
 
@@ -1638,7 +1898,7 @@ mod tests {
         assert_eq!(surfaces.len(), 1);
         assert_eq!(surfaces[0].name, "deck");
         assert_eq!(surfaces[0].paths, vec!["tugdeck/".to_string()]);
-        assert_eq!(surfaces[0].check, vec!["bunx tsc --noEmit".to_string()]);
+        assert_eq!(surfaces[0].check, vec![Check::bare("bunx tsc --noEmit")]);
         assert!(surfaces[0].checked_by.is_empty());
         config.tugtool.arc.validate().expect("a legal table loads");
     }

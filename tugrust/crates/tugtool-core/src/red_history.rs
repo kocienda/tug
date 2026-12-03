@@ -385,6 +385,7 @@ mod tests {
                     total: 1,
                     secs: 5,
                     foreground: false,
+                    failures: Vec::new(),
                 })
                 .collect(),
         };

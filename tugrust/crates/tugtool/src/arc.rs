@@ -1319,6 +1319,40 @@ fn verify_verdicts() -> impl FnMut(&str) -> Option<tugarc_core::surfaces::ChildV
     }
 }
 
+/// How many moved paths reached a check, out of how many moved: "none of 3
+/// moved paths reach it", "2 of 14 moved paths reach it".
+fn moved_text(moved: Option<usize>, reaching: usize) -> String {
+    let moved = moved.unwrap_or(0);
+    let noun = if moved == 1 { "path" } else { "paths" };
+    if reaching == 0 {
+        format!("none of {moved} moved {noun} reach it")
+    } else {
+        format!("{reaching} of {moved} moved {noun} reach it")
+    }
+}
+
+/// The first few reaching paths, for a report line.
+fn reaching_text(reaching: &[String]) -> String {
+    const SHOWN: usize = 3;
+    if reaching.is_empty() {
+        return String::new();
+    }
+    let mut text = format!(
+        " ({}",
+        reaching
+            .iter()
+            .take(SHOWN)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    if reaching.len() > SHOWN {
+        text.push_str(&format!(", +{} more", reaching.len() - SHOWN));
+    }
+    text.push(')');
+    text
+}
+
 fn print_verify(report: &tugarc_core::surfaces::VerifyReport) {
     if !report.unclaimed.is_empty() {
         println!(
@@ -1355,6 +1389,13 @@ fn print_verify(report: &tugarc_core::surfaces::VerifyReport) {
                 "claimed, unchecked".to_string()
             } else if surface.relied_on_record {
                 "ok (relied on the record)".to_string()
+            } else if let carried @ 1.. = surface
+                .commands
+                .iter()
+                .filter(|c| c.status == "recorded")
+                .count()
+            {
+                format!("ok ({carried} carried on the record)")
             } else if surface.borrowed_from.is_empty() {
                 "ok".to_string()
             } else {
@@ -1372,7 +1413,8 @@ fn print_verify(report: &tugarc_core::surfaces::VerifyReport) {
                     "recorded" => {
                         if let Some(row) = &command.relied_on {
                             println!(
-                                "               green on record {} at {} ({}): {}",
+                                "               carried, {}: green on record {} at {} ({}): {}",
+                                moved_text(command.moved, 0),
                                 ago(row.recorded_at),
                                 row.head.chars().take(10).collect::<String>(),
                                 secs_text(row.wall_secs),
@@ -1404,6 +1446,21 @@ fn print_verify(report: &tugarc_core::surfaces::VerifyReport) {
                         }
                     }
                     _ => {}
+                }
+                if command.status == "ran" {
+                    match (&command.since_head, command.moved) {
+                        (Some(since), Some(_)) => println!(
+                            "               ran, {} since {}{}: {}",
+                            moved_text(command.moved, command.reaching.len()),
+                            since.chars().take(10).collect::<String>(),
+                            reaching_text(&command.reaching),
+                            command.command
+                        ),
+                        _ => println!(
+                            "               ran, no green run on record to count from: {}",
+                            command.command
+                        ),
+                    }
                 }
             }
         }
@@ -2970,7 +3027,7 @@ struct ListPayload {
 struct SurfacePayload {
     name: String,
     paths: Vec<String>,
-    check: Vec<String>,
+    check: Vec<tugtool_core::config::Check>,
     checked_by: Vec<String>,
 }
 
@@ -3406,7 +3463,7 @@ mod tests {
         let mut seen = std::collections::BTreeMap::new();
         for surface in &config.tugtool.arc.surfaces {
             for check in &surface.check {
-                seen.insert(check.clone(), wrap(check));
+                seen.insert(check.run.clone(), wrap(&check.run));
             }
         }
         assert!(!seen.is_empty(), "the project declares checks");

@@ -30,6 +30,18 @@ use crate::error::ArcError;
 /// bytes read through two different declarations never share one; a trailing
 /// slash is not a difference.
 pub fn input_key(worktree: &Path, inputs: &[String]) -> Result<String, ArcError> {
+    input_key_only(worktree, inputs, &[])
+}
+
+/// The key over the files under `inputs` whose file names pass `only` — the
+/// file-name patterns a check's `only` declares, `*.ts` style. Empty `only`
+/// is [`input_key`] exactly, so a check that declares no filter keeps the key
+/// it always had; a non-empty one is part of the key, like the list.
+pub fn input_key_only(
+    worktree: &Path,
+    inputs: &[String],
+    only: &[String],
+) -> Result<String, ArcError> {
     // `src` and `src/` name one directory, as they do in a surface's `paths`.
     let mut inputs: Vec<&str> = inputs
         .iter()
@@ -110,6 +122,20 @@ pub fn input_key(worktree: &Path, inputs: &[String]) -> Result<String, ArcError>
         hasher.update(b"input\0");
         hasher.update(input.as_bytes());
         hasher.update(b"\0");
+    }
+    if !only.is_empty() {
+        let mut patterns: Vec<&str> = only.iter().map(String::as_str).collect();
+        patterns.sort_unstable();
+        patterns.dedup();
+        for pattern in patterns {
+            hasher.update(b"only\0");
+            hasher.update(pattern.as_bytes());
+            hasher.update(b"\0");
+        }
+        entries.retain(|key, _| {
+            let path = key.split('\0').next().unwrap_or(key);
+            tugtool_core::config::file_name_filter_admits(only, path)
+        });
     }
     for (path, (mode, object)) in &entries {
         hasher.update(mode.as_bytes());
@@ -263,6 +289,28 @@ mod tests {
     fn key(fx: &GitFixture, inputs: &[&str]) -> String {
         let inputs: Vec<String> = inputs.iter().map(|s| s.to_string()).collect();
         input_key(fx.root(), &inputs).expect("key")
+    }
+
+    /// An `only` filter keys the matching files alone: a change to a file it
+    /// filters out leaves the key, one it admits moves it, and declaring the
+    /// filter is itself part of the key.
+    #[test]
+    fn an_only_filter_keys_the_matching_files_alone() {
+        let (_d, fx) = repo();
+        let only = vec!["*.md".to_string()];
+        let filtered = || input_key_only(fx.root(), &[], &only).expect("key");
+        let before = filtered();
+        assert_ne!(before, key(&fx, &[]), "the filter is part of the key");
+        assert_eq!(
+            input_key_only(fx.root(), &[], &[]).unwrap(),
+            key(&fx, &[]),
+            "an empty filter is the plain key"
+        );
+
+        fs::write(fx.root().join("src/a.rs"), "fn a() { 2; }\n").unwrap();
+        assert_eq!(filtered(), before, "a filtered-out file moves nothing");
+        fs::write(fx.root().join("docs/notes.md"), "notes, revised\n").unwrap();
+        assert_ne!(filtered(), before, "an admitted file moves the key");
     }
 
     #[test]

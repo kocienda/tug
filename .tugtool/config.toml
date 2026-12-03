@@ -197,8 +197,11 @@ check = [
 # What those two checks read, so verify can rely on a green record when
 # nothing here moved (`inputs` in Surface, tugtool-core/src/config.rs). Read
 # from the workspace's `include_str!`/`include_bytes!` and every test that
-# climbs from `CARGO_MANIFEST_DIR` to the checkout; a new read outside this
-# list widens a hole the 24 h reuse limit and the push gate bound.
+# climbs from `CARGO_MANIFEST_DIR` to the checkout. The deck and plugin
+# entries name the files read, not the directories, and are guarded:
+# `tugrust/crates/tugtool-core/tests/rust_surface_reads.rs` resolves every
+# `../` climb and path dependency in the Rust sources and fails on a read
+# this list does not cover.
 inputs = [
   "tugrust/",
   # tugcast's build.rs compiles tugcode with bun; parity fixtures; the
@@ -208,12 +211,29 @@ inputs = [
   # tugcode imports it; bus and render parity fixtures; `control.ts` and
   # `outbound.ts` mirror tests.
   "tugproto/",
-  # Chart fonts and palette are compiled in; the tugmark corpus and policy;
-  # protocol, changeset and find parity fixtures; lexicon and atom mirrors.
-  "tugdeck/",
-  # The devise skeleton, the chart forms reference, the hook script the gate
-  # tests drive.
-  "tugplug/",
+  # The two deck crates the workspace compiles as path dependencies, with the
+  # tugmark corpus and the chart palette inside them.
+  "tugdeck/crates/tugmark/",
+  "tugdeck/crates/tuggraphics/",
+  # Chart fonts and the sanitizer policy, compiled in by both crates.
+  "tugdeck/public/fonts/",
+  "tugdeck/src/lib/markdown/sanitize-allowlist.json",
+  # Protocol, changeset, find and arc-statement parity fixtures and mirrors.
+  "tugdeck/src/protocol.ts",
+  "tugdeck/src/lib/arc-receipt.ts",
+  "tugdeck/src/lib/session-tag-lexicon.ts",
+  "tugdeck/src/__tests__/fixtures/changeset-snapshot.golden.json",
+  "tugdeck/src/__tests__/fixtures/workspaces-changeset-snapshot.golden.json",
+  "tugdeck/src/__tests__/fixtures/changeset-join-resolve-base-ok.golden.json",
+  "tugdeck/src/lib/__tests__/fixtures/arc-statements.json",
+  "tugdeck/src/lib/__tests__/fixtures/find-parity.json",
+  # The devise skeleton, the chart and diagram guidance, the arc statement
+  # contract, and the hook script the gate tests drive.
+  "tugplug/skills/arc-devise/devise-skeleton.md",
+  "tugplug/graphics.md",
+  "tugplug/diagrams.md",
+  "tugplug/arc-statements.md",
+  "tugplug/hooks/pre-tool-use.sh",
   # The help documents are compiled in and read; release notes sit beside
   # them; `scripts/release.py` holds the seed markers a test pins.
   "docs/",
@@ -250,17 +270,25 @@ paths = ["tugdeck/"]
 # adds or moves a `tug-*` file under another arc's feet is refused at the
 # re-audit rather than landing a red `main`.
 #
-# No `inputs`: the surface keys the whole tree. `just app-test-changed` drives
-# a Tug.app built from every product directory, and the deck's own sources
-# read into `tugrust/`, `tugproto/`, `tugcode/`, `tugapp/`, `tests/` and
-# `tuglaws/`, so an honest list would leave out only prose — too little to
-# be worth a list that can drift.
+# Cheapest first, since a red check ends its surface: a seven-second red is
+# never kept waiting behind the unit suite or the app-tests.
+#
+# No `inputs`: every check keys the whole tree, and each is carried on its
+# own when nothing has moved since its last green run. `just lint-audit`
+# lints the plugin, the scripts and every shell file; `just test-ts` runs
+# the tugcode, tugproto, tugembed and app-test-logic suites beside the
+# deck's, builds tugtool, and its tests read `tuglaws/`, `capabilities/`,
+# `tugapp/` and `docs/`; the app-tests drive a Tug.app built from every
+# product directory. `tsc` and `vite build` read less (`tugdeck/`,
+# `tugproto/`, and for `tsc` one harness file and only TypeScript, JSON and
+# the lockfile), and say so in per-check tables once the installed engine
+# reads them: an engine that predates them refuses the whole file.
 check = [
   "cd tugdeck && bunx tsc --noEmit",
+  "just lint-audit",
   "cd tugdeck && bunx vite build",
   "just test-ts",
   "just app-test-changed {paths}",
-  "just lint-audit",
 ]
 commit_check = [
   "cd tugdeck && bunx tsc --noEmit",

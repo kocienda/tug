@@ -35,6 +35,18 @@ pub fn run_record() -> Result<(), AppError> {
     })?;
     let recorded = apptest_ledger::record_run(&mut conn, &run)
         .map_err(|err| AppError::Exit1("failed", format!("cannot record the run: {err}")))?;
+    // The same run, where `tugtool test last` reads: so a red file's failures
+    // are named by `test last --failures`, and by `--call <id>` for the Bash
+    // call that ran it, the call a verify's app-test check runs under. A
+    // second record that fails is said on stderr and costs this one nothing.
+    let (test_run, doc) = tugtool_core::test_ledger::apptest_run(
+        &run,
+        crate::report::tool_use_id(),
+        tugtool_core::test_ledger::input_key_from_env(),
+    );
+    if let Err(why) = crate::test_ledger_cli::record(&test_run, Some(&doc)) {
+        eprintln!("[app-test] not recorded for `tugtool test last`: {why}");
+    }
     println!(
         "{}",
         serde_json::json!({

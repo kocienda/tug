@@ -49,11 +49,24 @@ And the constraint that bounds it: "the whole idea of verifying is that it actua
 
 **[B06] `just test-ts` stays whole whenever a path it reads moved.** A process-wide leak check has no smaller honest form, and about 100 s on a TypeScript fix is a justified cost. A fix that moves nothing it reads (a CSS comment) does not run it.
 
+*Revised when the reads were declared.* The CSS example does not hold: `just test-ts` runs the tugcode, tugproto, tugembed and app-test-logic suites beside the deck's, builds tugtool, and its tests read CSS, `tuglaws/`, `capabilities/`, `tugapp/` and `docs/`. So it declares no reads and keys the whole tree, and under [B01] a CSS fix runs it. What carries on a CSS-only fix is `tsc`, whose reads end at TypeScript, JSON and the lockfile. `just lint-audit` reads the plugin, the scripts and every shell file, and also keys the whole tree.
+
 **[B07] Every verify records the head, carried or run, and the report shows its reasoning.** The mark still requires a verify at the exact head (F06), and now gets one cheaply. For each carried check the report names the row it rests on, the head that row ran at, and that none of the N moved paths reach it; for each run check, the paths that did. A carried row is itself recorded as carried, pointing at the green run it rests on, so a chain of carries always ends at a real run inside the reuse limit. `--fresh` runs everything.
 
 **[B08] The `reads` lists are guarded, not trusted.** `rust`'s deck and plugin inputs are narrowed to the files the Rust sources actually read, and a Rust test fails when a source reads a path outside the declared list. `deck`'s checks each declare their reads. The standing bounds stay: the 24-hour reuse limit, `--fresh`, and `just ci` at the push. A change to `.tugtool/config.toml` reaches every check.
 
 **[B09] Cheap checks run first.** `deck`'s order becomes `tsc`, `lint-audit`, `vite build`, `just test-ts`, app-tests. A red command already ends its own surface, so a 7-second red no longer waits behind minutes.
+
+**[B12] This checkout's config adopts the per-check tables and `{moved}` only once the installed engine reads them.** *Added when the config was edited.* `tugtool arc verify` loads the surface table from the arc's worktree, and an engine that predates [B03] refuses the whole file on the first per-check table ("invalid type: map, expected a string"). An engine that predates [B05] passes `{moved}` through as literal text, so the app-test selector selects nothing and the check passes. Either would leave this arc's own audit, and every `tugtool arc` verb on `main` after the join, running an engine that cannot read the file. The house precedent is the `[tugtool.dash]` rename, which kept the old spelling in this checkout for the length of its arc. So this arc lands what the installed engine reads correctly: the reorder of [B09], `rust`'s narrowed inputs, and the guard of [B08]. The `deck` checks keep plain strings, and the app-test lines keep `{paths}`. Once a Tug.app built with this engine is installed, a follow-up replaces the first and third `deck` checks with these tables, which `tsc --noEmit --listFilesOnly` and the build's `@tugproto` alias establish:
+
+```toml
+{ run = "cd tugdeck && bunx tsc --noEmit", reads = ["tugdeck/", "tugproto/", "tests/app-test/_harness/matchers.ts"], only = ["*.ts", "*.tsx", "*.json", "bun.lock"] },
+{ run = "cd tugdeck && bunx vite build", reads = ["tugdeck/", "tugproto/"] },
+```
+
+The same follow-up changes `just app-test-changed {paths}` to `just app-test-changed {moved}` on `deck`, `app` and `app-tests`. `just lint-audit`, `just test-ts` and the app-tests keep no `reads`, because each reads the whole tree.
+
+The test results ledger is the other half of the same seam. It is machine-global, and the first run of this engine migrates it to schema v4. An engine that predates the migration then refuses the file as newer than it knows. It loses no correctness: its verify runs every check instead of relying on the record, and the mark reads the arc log, not the ledger. Until a Tug.app built with this engine is installed, though, the installed `tugtool test last` cannot read the record and the installed recorder writes nothing to it.
 
 **[B10] A red check's failure is readable from the record.** Verify keeps the app-test report of a red app-test check where `tugtool test last --call <id> --failures` names it, so a batch is never re-run to be read (F08).
 

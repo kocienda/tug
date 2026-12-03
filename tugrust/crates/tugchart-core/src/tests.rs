@@ -434,6 +434,7 @@ mod unit {
                     total: 1,
                     secs: *secs,
                     foreground: false,
+                    failures: Vec::new(),
                 })
                 .collect(),
         };

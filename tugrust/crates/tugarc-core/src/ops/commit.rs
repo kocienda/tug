@@ -378,38 +378,7 @@ pub(crate) fn run_commit_checks(worktree: &Path) -> Result<(), ArcError> {
 /// path when `commit_check_only` is empty, else one whose file name matches a
 /// pattern.
 fn commit_check_applies(surface: &Surface, path: &str) -> bool {
-    if surface.commit_check_only.is_empty() {
-        return true;
-    }
-    let file_name = path.rsplit('/').next().unwrap_or(path);
-    surface
-        .commit_check_only
-        .iter()
-        .any(|pattern| file_name_glob_matches(pattern, file_name))
-}
-
-/// A file-name glob with `*` as its one wildcard, matching any run of
-/// characters: `*.ts` matches `a.ts` and `.ts`, not `a.tsx`.
-fn file_name_glob_matches(pattern: &str, name: &str) -> bool {
-    if !pattern.contains('*') {
-        return pattern == name;
-    }
-    let mut parts = pattern.split('*');
-    let first = parts.next().unwrap_or("");
-    let Some(mut rest) = name.strip_prefix(first) else {
-        return false;
-    };
-    let parts: Vec<&str> = parts.collect();
-    let (last, middle) = parts
-        .split_last()
-        .expect("a pattern with `*` has a tail part");
-    for part in middle {
-        match rest.find(part) {
-            Some(at) => rest = &rest[at + part.len()..],
-            None => return false,
-        }
-    }
-    rest.ends_with(last)
+    tugtool_core::config::file_name_filter_admits(&surface.commit_check_only, path)
 }
 
 /// The committing session's identity for the commit trailers: the human
@@ -827,6 +796,7 @@ mod tests {
 
     #[test]
     fn the_file_name_glob_is_star_only() {
+        use tugtool_core::config::file_name_glob_matches;
         assert!(file_name_glob_matches("*.ts", "a.ts"));
         assert!(file_name_glob_matches("*.ts", ".ts"));
         assert!(!file_name_glob_matches("*.ts", "a.tsx"));
