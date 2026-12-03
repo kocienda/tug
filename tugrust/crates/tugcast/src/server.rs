@@ -251,6 +251,48 @@ async fn report_gaps_handler(
     axum::Json(serde_json::json!({ "status": "ok", "gaps": gaps })).into_response()
 }
 
+/// `GET /api/call-median?command=<cmd>`: how long a command of this kind
+/// usually takes, as `{status, head, medianMs, calls}`. The head is read
+/// here by the one `command_head`, so the deck sends the whole command and
+/// shows the head it is answered with; `medianMs` is null under
+/// `MEDIAN_MIN_CALLS` recorded calls. The TIME reading sets a running call
+/// against it. Loopback only and read-only; with no record open, nothing is
+/// known.
+async fn call_median_handler(
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Query(params): Query<std::collections::HashMap<String, String>>,
+    State(router): State<FeedRouter>,
+) -> Response {
+    if !addr.ip().is_loopback() {
+        return (
+            StatusCode::FORBIDDEN,
+            axum::Json(serde_json::json!({ "status": "error", "message": "forbidden" })),
+        )
+            .into_response();
+    }
+    let Some(command) = params.get("command") else {
+        return (
+            StatusCode::BAD_REQUEST,
+            axum::Json(serde_json::json!({ "status": "error", "message": "no command" })),
+        )
+            .into_response();
+    };
+    let head = tugcore::report_gaps::command_head(command);
+    let (median_ms, calls) = router
+        .supervisor
+        .as_ref()
+        .and_then(|sup| sup.report_gaps.as_ref())
+        .map(|gaps| gaps.head_median(&head))
+        .unwrap_or((None, 0));
+    axum::Json(serde_json::json!({
+        "status": "ok",
+        "head": head,
+        "medianMs": median_ms,
+        "calls": calls,
+    }))
+    .into_response()
+}
+
 /// `GET /api/chart/list`: the well-known chart recipes, as
 /// `{status, recipes: [{name, question, form, data, args}]}`, the list
 /// `tugtool chart list --json` prints. Loopback only and read-only.
@@ -2651,6 +2693,7 @@ pub(crate) fn build_app(
         .route("/api/changesets", get(changesets_handler))
         .route("/api/ink-census", get(ink_census_handler))
         .route("/api/report-gaps", get(report_gaps_handler))
+        .route("/api/call-median", get(call_median_handler))
         .route("/api/chart/list", get(chart_list_handler))
         .route("/api/chart/forms", get(chart_forms_handler))
         .route("/api/chart/report", post(chart_report_handler))

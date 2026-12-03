@@ -217,6 +217,24 @@ export interface ArcTimeline {
   /** The median of this project's most recent finished audits. Absent when
    *  the log remembers none — and then no audit is projected. */
   typical_audit_ms?: number;
+  /** What the project's arc log says about how its arcs run, the same on
+   *  every arc. Absent when the log has taught nothing yet. */
+  history?: ArcTimelineHistory;
+}
+
+/** The project's pace, learned from its arc log; each part is sent only once
+ *  the log holds enough to learn it from. */
+export interface ArcTimelineHistory {
+  /** The mean of the most recent step windows, wall time. */
+  mean_step_ms?: number;
+  /** How much of a step is typically left once it has run `at` of its arc's
+   *  median steps, ascending `at`, in the same units. */
+  left_curve?: { at: number; left: number }[];
+  /** Actual over projected, 10th and 90th percentiles, per steps-done
+   *  bucket: 0, 1, 2 (for 2–3), 4 (for 4+). */
+  spread?: { done: number; lo: number; hi: number }[];
+  /** `ln(audit_ms) = a + b · ln(implement_ms)`, fitted over `n` arcs. */
+  audit_fit?: { a: number; b: number; n: number };
 }
 
 export interface ArcTimelineStage {
@@ -271,6 +289,21 @@ function isArcTimelineStep(value: unknown): value is ArcTimelineStep {
   );
 }
 
+function isOptionalArcTimelineHistory(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isRecord(value)) return false;
+  const numbers = (v: unknown, keys: readonly string[]) =>
+    isRecord(v) && keys.every((k) => typeof v[k] === "number");
+  const optionalArrayOf = (v: unknown, keys: readonly string[]) =>
+    v === undefined || (Array.isArray(v) && v.every((x) => numbers(x, keys)));
+  return (
+    isOptionalNumber(value.mean_step_ms) &&
+    optionalArrayOf(value.left_curve, ["at", "left"]) &&
+    optionalArrayOf(value.spread, ["done", "lo", "hi"]) &&
+    (value.audit_fit === undefined || numbers(value.audit_fit, ["a", "b", "n"]))
+  );
+}
+
 function isOptionalArcTimeline(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
@@ -296,7 +329,8 @@ function isOptionalArcTimeline(value: unknown): boolean {
     ) &&
     isOptionalNumber(value.run_through) &&
     isOptionalNumber(value.done_at_ms) &&
-    isOptionalNumber(value.typical_audit_ms)
+    isOptionalNumber(value.typical_audit_ms) &&
+    isOptionalArcTimelineHistory(value.history)
   );
 }
 

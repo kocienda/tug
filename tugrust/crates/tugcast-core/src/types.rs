@@ -433,6 +433,55 @@ pub struct ArcTimeline {
     /// it remembers none, which is when a face projects no audit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub typical_audit_ms: Option<u64>,
+    /// What the project's arc log says about how its arcs run — the same for
+    /// every arc, carried on each as the typical audit is. Absent when the log
+    /// has taught nothing yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<ArcTimelineHistory>,
+}
+
+/// The project's pace, learned from its arc log. Every part is optional: a
+/// part is sent only once the log holds enough to learn it from.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct ArcTimelineHistory {
+    /// The mean of the most recent step windows, wall time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mean_step_ms: Option<u64>,
+    /// How much of a step is typically left once it has run `at` of its arc's
+    /// median steps, ascending `at`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_curve: Vec<ArcTimelineCurvePoint>,
+    /// The 10th and 90th percentiles of actual over projected, per steps-done
+    /// bucket (0, 1, 2 for 2–3, 4 for 4+).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spread: Vec<ArcTimelineSpreadBand>,
+    /// `ln(audit_ms) = a + b · ln(implement_ms)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_fit: Option<ArcTimelineAuditFit>,
+}
+
+/// One point of the time-left curve, in units of an arc's median step.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
+pub struct ArcTimelineCurvePoint {
+    pub at: f64,
+    pub left: f64,
+}
+
+/// One steps-done bucket's band of actual over projected.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
+pub struct ArcTimelineSpreadBand {
+    pub done: u32,
+    pub lo: f64,
+    pub hi: f64,
+}
+
+/// The audit's length against the implement time before it, fitted over `n`
+/// finished arcs.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
+pub struct ArcTimelineAuditFit {
+    pub a: f64,
+    pub b: f64,
+    pub n: u32,
 }
 
 /// One stage rotation.
@@ -2995,5 +3044,42 @@ mod tests {
         let json = serde_json::to_value(&bare).unwrap();
         assert!(json.get("want").is_none() && json.get("text").is_none());
         assert!(snapshot.projects[1].cycles.is_empty());
+    }
+
+    #[test]
+    fn an_arc_timeline_carries_its_history_and_omits_it_when_absent() {
+        let timeline = ArcTimeline {
+            typical_audit_ms: Some(1_182_000),
+            history: Some(ArcTimelineHistory {
+                mean_step_ms: Some(420_000),
+                left_curve: vec![ArcTimelineCurvePoint { at: 0.0, left: 1.0 }],
+                spread: vec![ArcTimelineSpreadBand {
+                    done: 2,
+                    lo: 0.8,
+                    hi: 1.4,
+                }],
+                audit_fit: Some(ArcTimelineAuditFit {
+                    a: 2.0,
+                    b: 0.8,
+                    n: 12,
+                }),
+            }),
+            ..ArcTimeline::default()
+        };
+        let json = serde_json::to_value(&timeline).unwrap();
+        assert_eq!(json["history"]["mean_step_ms"], 420_000);
+        assert_eq!(json["history"]["spread"][0]["done"], 2);
+        assert_eq!(
+            serde_json::from_value::<ArcTimeline>(json).unwrap(),
+            timeline
+        );
+
+        let bare = ArcTimeline::default();
+        assert!(
+            serde_json::to_value(&bare)
+                .unwrap()
+                .get("history")
+                .is_none()
+        );
     }
 }

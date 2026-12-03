@@ -73,13 +73,15 @@ import {
   type EndStateBadge,
 } from "@/lib/code-session-store/end-state";
 import { formatStateChangeRow } from "@/lib/code-session-store/state-change-formatter";
+import { type ContextBreakdown } from "@/lib/code-session-store/telemetry";
+import { isInkOrigin, type Message, type TurnEntry } from "@/lib/code-session-store/types";
 import {
-  computeLiveTimeSummary,
-  computeTimeComposition,
-  type ContextBreakdown,
-  type TimeComposition,
-} from "@/lib/code-session-store/telemetry";
-import type { Message, TurnEntry } from "@/lib/code-session-store/types";
+  computeSessionTime,
+  type SessionStretch,
+  type SessionTimeMark,
+  type SessionTimeReading,
+  type SessionTimeRow,
+} from "@/lib/session-time";
 import type { SessionStateChangeRow } from "@/lib/session-state-changes-reader";
 import {
   assistantRowIndexForTurn,
@@ -101,6 +103,7 @@ import { pressArcJoin, sessionEntryKey } from "@/lib/arc-join-press";
 import { useChangesetAll } from "@/lib/changeset-all-store";
 import type { ArcStep, ArcTimeline } from "@/lib/changeset-types";
 import {
+  arcProjectionHint,
   compactNoteText,
   computeArcTime,
   type ArcTimeMark,
@@ -145,6 +148,7 @@ import {
 import {
   formatDurationMs,
   formatTimeAlwaysHours,
+  formatTimeMinutesSeconds,
   formatTokenCap,
   formatTokensCaps,
 } from "@/lib/session-telemetry-format";
@@ -249,28 +253,6 @@ function PopupCopyButton({
       getText={getText}
     />
   );
-}
-
-/**
- * Plain-text lines for a Time / Tokens per-turn log — one line per
- * committed turn (addresses, preview, end state, value) plus the
- * summary block, tab-separated for pasteability.
- */
-function composeTurnLogCopyText(
-  transcript: ReadonlyArray<TurnEntry>,
-  turnNumberBase: number,
-  valueFor: (turn: TurnEntry, index: number) => string,
-  summaryLines: ReadonlyArray<string>,
-): string {
-  const lines = transcript.map((turn, i) => {
-    const n = turnNumberBase + i + 1;
-    const badge = endStateBadgeFor(turn.turnEndReason, turn.interruptReason);
-    const preview = requestPreviewText(turn);
-    return [`#u${n}/#a${n}`, preview, badge.text, valueFor(turn, i)]
-      .filter((part) => part.length > 0)
-      .join("\t");
-  });
-  return [...lines, ...summaryLines].join("\n");
 }
 
 /** Plain-text lines for the state-change log. */
@@ -454,18 +436,15 @@ function EmptyTranscriptBody(): React.ReactElement {
 // ---------------------------------------------------------------------------
 
 /**
- * `TIME` popup — per-turn `activeMs` log + summary rows (count, total,
- * average) + optional in-flight row surfacing the live current-turn
- * elapsed. Above the log, a composition strip says where the session's
- * wall clock went — working, waiting on you, offline — with a legend in
- * the CONTEXT popup's three-column rhythm.
- *
- * Everything that can tick, ticks. While a turn is in flight it appears
- * as the log's last row with a live hint in place of an end-state badge,
- * `total` includes it, `avg` divides by one more turn, and the strip's
- * working segment grows. The numbers come from `computeLiveTimeSummary`
- * and `computeTimeComposition`, so a copy of the popup and the popup
- * itself cannot disagree. Footer: COPY.
+ * `TIME` popup — where the card's time went, read by the session's own
+ * structure (`lib/session-time.ts`). A strip says how the turns' wall clock
+ * split between the model, its tools, waiting on you and being offline, with
+ * the time away between turns on a line of its own. Below it, the session's
+ * stretches (split at a compaction, a `/commit` or a long absence), each a
+ * run of turn rows — a request and the wakes after it — barred against twice
+ * the median row; a timed row opens to its model time, its longest calls,
+ * its waiting and its wakes. The turn in flight is the last row, live.
+ * Everything that can tick, ticks, and COPY writes the same reading.
  *
  * On a card bound to an arc whose log has rotated a stage, the popup reads
  * the arc instead: a stage strip with what is projected, then the stages,
@@ -479,6 +458,7 @@ export function TimePopoverContent({
   onScrollToRow,
   arc = null,
   nowMs,
+  runningCallMedianMs = null,
 }: {
   transcript: ReadonlyArray<TurnEntry>;
   /** `firstLoadedTurnIndex` of the loaded window, so the per-turn
@@ -499,6 +479,8 @@ export function TimePopoverContent({
   arc?: TimePopoverArc | null;
   /** The clock an open step's span is read to; defaults to now. */
   nowMs?: number;
+  /** The running call's command's usual wall time, when the record knows it. */
+  runningCallMedianMs?: number | null;
 }): React.ReactElement {
   const inflightMs = inflight === null ? null : inflight.currentTurnActiveMs;
   if (arc !== null && (arc.timeline.stages ?? []).length > 0) {
@@ -522,104 +504,21 @@ export function TimePopoverContent({
       />
     );
   }
-  const summary = computeLiveTimeSummary(transcript, inflightMs);
-  const composition = computeTimeComposition(transcript, inflightMs);
-  const rows = transcript.map((t, i) => (
-    <TugPopupListRow
-      key={t.turnKey}
-      label={<TurnEntryPair turnIndex={i} transcript={transcript} turnNumberBase={turnNumberBase} onScrollToRow={onScrollToRow} />}
-      preview={<RequestPreview turn={t} />}
-      value={turnHasTiming(t) ? formatTimeAlwaysHours(t.activeMs) : "—"}
-      badge={<TurnEndStateBadge turn={t} />}
-    />
-  ));
-  if (inflight !== null) {
-    // The turn in flight is the log's last row: its address is the next
-    // turn number, its preview the prompt that started it, and where a
-    // committed row carries an end state it carries a live hint. Static
-    // address — the transcript row it would scroll to is still forming.
-    const n = turnNumberBase + transcript.length + 1;
-    rows.push(
-      <TugPopupListRow
-        key="inflight"
-        label={
-          <span className="session-popover-turn-pair" data-slot="session-popover-turn-pair">
-            <TurnNumberButton address={{ speaker: "user", turn: n }} rowIndex={-1} />
-          </span>
-        }
-        preview={<RequestPreview turn={{ messages: inflight.messages ?? [] }} />}
-        badge={<InflightHint />}
-        value={formatTimeAlwaysHours(inflight.currentTurnActiveMs)}
-      />,
-    );
-  }
-  const summaryRows: React.ReactElement[] = [
-    <TugPopupListRow
-      key="turns"
-      label="turns"
-      hint={inflight !== null ? "+1 in flight" : undefined}
-      value={String(summary.count)}
-    />,
-    <TugPopupListRow
-      key="total"
-      label="total"
-      hint={inflight !== null ? "incl. current" : undefined}
-      value={formatTimeAlwaysHours(summary.totalActiveMs)}
-    />,
-    <TugPopupListRow
-      key="avg"
-      label="avg"
-      value={formatTimeAlwaysHours(summary.avgActiveMs)}
-      hint="per turn"
-    />,
-  ];
-  if (inflight !== null) {
-    summaryRows.push(
-      <TugPopupListRow
-        key="current"
-        label="current turn"
-        value={formatTimeAlwaysHours(inflight.currentTurnActiveMs)}
-        hint="in flight"
-      />,
-    );
-  }
-  const hasAnyRows = transcript.length > 0 || inflight !== null;
-  const footer =
-    hasAnyRows ? (
-      <TugPopupListFooter>
-        <PopupCopyButton
-          aria-label="Copy the per-turn time log"
-          getText={() =>
-            composeTurnLogCopyText(
-              transcript,
-              turnNumberBase,
-              (t) => (turnHasTiming(t) ? formatTimeAlwaysHours(t.activeMs) : "—"),
-              [
-                ...(inflight !== null
-                  ? [`#u${turnNumberBase + transcript.length + 1}\tin flight\t${formatTimeAlwaysHours(inflight.currentTurnActiveMs)}`]
-                  : []),
-                `turns\t${summary.count}`,
-                `total\t${formatTimeAlwaysHours(summary.totalActiveMs)}`,
-                `avg\t${formatTimeAlwaysHours(summary.avgActiveMs)}`,
-                ...composeTimeCompositionCopyLines(composition),
-              ],
-            )
-          }
-        />
-      </TugPopupListFooter>
-    ) : undefined;
+  const reading = computeSessionTime({
+    transcript,
+    inflight:
+      inflight === null ? null : { activeMs: inflight.currentTurnActiveMs, messages: inflight.messages ?? [] },
+    nowMs: nowMs ?? Date.now(),
+  });
   return (
-    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
-      {hasAnyRows ? <TimeCompositionStrip composition={composition} /> : null}
-      <TugPopupListGrid
-        rows={rows}
-        summary={summaryRows}
-        empty={<EmptyTranscriptBody />}
-        // A turn log appends, so its newest row is its last one, and a
-        // session of any length opens with that row below the fold.
-        stickToBottom
-      />
-    </TugPopupListFrame>
+    <SessionTimeBody
+      reading={reading}
+      transcript={transcript}
+      turnNumberBase={turnNumberBase}
+      inflight={inflight}
+      onScrollToRow={onScrollToRow}
+      runningCallMedianMs={runningCallMedianMs}
+    />
   );
 }
 
@@ -644,54 +543,56 @@ function InflightHint(): React.ReactElement {
   );
 }
 
-/** The three parts of the wall clock, in strip order, with their legend copy. */
-const TIME_COMPOSITION_PARTS: ReadonlyArray<{
-  id: "working" | "awaiting" | "offline";
-  label: string;
-  pick: (c: TimeComposition) => number;
-}> = [
-  { id: "working", label: "working", pick: (c) => c.workingMs },
-  { id: "awaiting", label: "waiting on you", pick: (c) => c.awaitingMs },
-  { id: "offline", label: "offline", pick: (c) => c.downtimeMs },
-];
-
 function formatCompositionPercent(part: number, whole: number): string {
   if (whole <= 0) return "0.0%";
   return `${((part / whole) * 100).toFixed(1)}%`;
 }
 
-function composeTimeCompositionCopyLines(c: TimeComposition): string[] {
-  return [
-    ...TIME_COMPOSITION_PARTS.map(
-      (p) => `${p.label}\t${formatCompositionPercent(p.pick(c), c.wallClockMs)}\t${formatTimeAlwaysHours(p.pick(c))}`,
-    ),
-    `wall clock\t${formatTimeAlwaysHours(c.wallClockMs)}`,
-  ];
-}
+// ---------------------------------------------------------------------------
+// Time popover — a plain session, by stretches and turn rows
+// ---------------------------------------------------------------------------
+
+/** The session strip's parts, in strip order, with their legend copy. */
+const SESSION_TIME_PARTS: ReadonlyArray<{
+  id: "model" | "tools" | "awaiting" | "offline";
+  label: string;
+  pick: (c: SessionTimeReading["composition"]) => number;
+}> = [
+  { id: "model", label: "model", pick: (c) => c.modelMs },
+  { id: "tools", label: "tools", pick: (c) => c.toolsMs },
+  { id: "awaiting", label: "waiting on you", pick: (c) => c.awaitingMs },
+  { id: "offline", label: "offline", pick: (c) => c.offlineMs },
+];
+
+const SESSION_WHOLE_LABEL = "live, in turns";
+const SESSION_AWAY_LABEL = "away, between turns";
 
 /**
- * Where the wall clock went — one stacked strip (working · waiting on
- * you · offline) and a legend in the CONTEXT popup's three-column rhythm.
- * Wall clock is a true part-to-whole, so the honest form is a stacked
- * bar: a dial would read it as a fill level. Segment widths are the one
- * inline style, the same way the arc gauge's path geometry is: they are
- * data, not appearance ([L06]); every color keys on `data-part`.
+ * Where the turns' wall clock went — model · tools · waiting on you ·
+ * offline — as one stacked strip and a legend in the CONTEXT popup's
+ * three-column rhythm, then the time away between turns on a line of its
+ * own, outside the strip: it is not part of any turn. Segment widths are the
+ * one inline style, data rather than appearance ([L06]); every color keys on
+ * `data-part`.
  */
-function TimeCompositionStrip({
-  composition,
+function SessionTimeStrip({
+  reading,
+  showAway,
 }: {
-  composition: TimeComposition;
+  reading: SessionTimeReading;
+  showAway: boolean;
 }): React.ReactElement {
-  const whole = composition.wallClockMs;
+  const c = reading.composition;
+  const whole = c.wholeMs;
   return (
     <div className="session-time-popover-composition" data-slot="session-time-popover-composition">
       <div
         className="session-time-popover-strip"
         role="img"
-        aria-label={`Wall clock ${formatTimeAlwaysHours(whole)}: ${TIME_COMPOSITION_PARTS.map((p) => `${p.label} ${formatCompositionPercent(p.pick(composition), whole)}`).join(", ")}`}
+        aria-label={`Turns' wall clock ${formatTimeAlwaysHours(whole)}: ${SESSION_TIME_PARTS.map((p) => `${p.label} ${formatCompositionPercent(p.pick(c), whole)}`).join(", ")}`}
       >
-        {TIME_COMPOSITION_PARTS.map((p) => {
-          const pct = whole > 0 ? (p.pick(composition) / whole) * 100 : 0;
+        {SESSION_TIME_PARTS.map((p) => {
+          const pct = whole > 0 ? (p.pick(c) / whole) * 100 : 0;
           return (
             <span
               key={p.id}
@@ -704,7 +605,7 @@ function TimeCompositionStrip({
         })}
       </div>
       <div className="session-time-popover-legend">
-        {TIME_COMPOSITION_PARTS.map((p) => (
+        {SESSION_TIME_PARTS.map((p) => (
           <TugKeyValueRow
             key={p.id}
             label={
@@ -714,22 +615,311 @@ function TimeCompositionStrip({
               </>
             }
             labelClassName="session-time-popover-legend-label"
-            detail={formatCompositionPercent(p.pick(composition), whole)}
+            detail={formatCompositionPercent(p.pick(c), whole)}
             detailClassName="session-time-popover-legend-percent"
             valueClassName="session-time-popover-legend-value"
           >
-            {formatTimeAlwaysHours(p.pick(composition))}
+            {formatTimeAlwaysHours(p.pick(c))}
           </TugKeyValueRow>
         ))}
         <div className="session-time-popover-legend-divider" />
-        <span className="session-time-popover-legend-label">wall clock</span>
+        <span className="session-time-popover-legend-label">{SESSION_WHOLE_LABEL}</span>
         <span />
-        <span className="session-time-popover-legend-value">
-          {formatTimeAlwaysHours(whole)}
-        </span>
+        <span className="session-time-popover-legend-value">{formatTimeAlwaysHours(whole)}</span>
+        {showAway ? (
+          <TugKeyValueRow
+            label={
+              <>
+                <span className="session-time-popover-swatch" data-part="away" />
+                {SESSION_AWAY_LABEL}
+              </>
+            }
+            labelClassName="session-time-popover-legend-label"
+            valueClassName="session-time-popover-legend-value"
+          >
+            {formatTimeAlwaysHours(c.awayMs)}
+          </TugKeyValueRow>
+        ) : null}
       </div>
     </div>
   );
+}
+
+/** `Bash · cargo nextest`, or the tool's name alone. */
+function sessionCallText(call: { name: string; head: string | null }): string {
+  return call.head !== null && call.head !== "" ? `${call.name} · ${call.head}` : call.name;
+}
+
+function sessionMarkText(mark: SessionTimeMark): string {
+  if (mark.kind === "compact") return "⟳ compacted";
+  if (mark.kind === "commit") return mark.sha !== null ? `✓ committed ${mark.sha}` : "✓ committed";
+  return `… away ${formatDurationMs(mark.gapMs ?? 0)}`;
+}
+
+function sessionStretchMeta(s: SessionStretch): string {
+  const turns = `${s.rows.length} turn${s.rows.length === 1 ? "" : "s"}`;
+  const mark = s.closedBy;
+  const end =
+    mark === null
+      ? "open"
+      : mark.kind === "compact"
+        ? "ended by compaction"
+        : mark.kind === "commit"
+          ? "ended by a commit"
+          : `${formatDurationMs(mark.gapMs ?? 0)} away`;
+  return `${turns} · ${end}`;
+}
+
+/** The transcript address of a row: `#u3/#a3`, `#a3` for a wake-led row,
+ *  `#u4` for the turn in flight. */
+function sessionRowAddress(index: number, transcript: ReadonlyArray<TurnEntry>, turnNumberBase: number): string {
+  if (index < 0) return `#u${turnNumberBase + transcript.length + 1}`;
+  const n = turnNumberBase + index + 1;
+  return transcript[index].origin === "assistant" ? `#a${n}` : `#u${n}/#a${n}`;
+}
+
+/** A row's meta line: wakes, tool time, and what the turn in flight is doing —
+ *  a running call set against its command's usual time when that is known. */
+function sessionRowMeta(r: SessionTimeRow, runningCallMedianMs: number | null): string[] {
+  const parts: string[] = [];
+  const wakes = r.wakes.filter((i) => i >= 0).length;
+  if (wakes > 0) parts.push(`+${wakes} wake${wakes === 1 ? "" : "s"}`);
+  if (r.toolsMs > 0) parts.push(`tools ${formatTimeMinutesSeconds(r.toolsMs)}`);
+  if (r.live) {
+    parts.push(
+      r.running !== null
+        ? `running ${sessionCallText(r.running)} · ${formatTimeMinutesSeconds(r.running.elapsedMs)}` +
+            (runningCallMedianMs !== null ? ` of usually ${formatTimeMinutesSeconds(runningCallMedianMs)}` : "")
+        : "model",
+    );
+  }
+  return parts;
+}
+
+function SessionTimeBody({
+  reading,
+  transcript,
+  turnNumberBase,
+  inflight,
+  onScrollToRow,
+  runningCallMedianMs,
+}: {
+  reading: SessionTimeReading;
+  transcript: ReadonlyArray<TurnEntry>;
+  turnNumberBase: number;
+  inflight: { currentTurnActiveMs: number; messages?: ReadonlyArray<Message> } | null;
+  onScrollToRow?: ScrollToRowHandler;
+  runningCallMedianMs: number | null;
+}): React.ReactElement {
+  // Which rows are opened to where their time went. Content, not
+  // appearance: an open row renders more rows.
+  const [open, setOpen] = React.useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const allRows = reading.stretches.flatMap((s) => s.rows);
+  const scaleMs =
+    reading.medianTurnMs !== null ? reading.medianTurnMs * 2 : Math.max(1, ...allRows.map((r) => r.activeMs));
+  const nextTurn = turnNumberBase + transcript.length + 1;
+  const showHeaders = reading.stretches.length > 1;
+  const nonInk = transcript.filter((t) => !isInkOrigin(t.origin)).length + (inflight !== null ? 1 : 0);
+
+  const pairFor = (index: number): React.ReactElement =>
+    index < 0 ? (
+      <span className="session-popover-turn-pair" data-slot="session-popover-turn-pair">
+        <TurnNumberButton address={{ speaker: "user", turn: nextTurn }} rowIndex={-1} />
+      </span>
+    ) : (
+      <TurnEntryPair turnIndex={index} transcript={transcript} turnNumberBase={turnNumberBase} onScrollToRow={onScrollToRow} />
+    );
+
+  const nested = (key: string, preview: string, value: string, label?: React.ReactElement) => (
+    <TugPopupListRow
+      key={key}
+      label={<span className="session-time-arc-nested">{label}</span>}
+      preview={<span className="session-time-arc-title">{preview}</span>}
+      value={value}
+    />
+  );
+
+  const drill = (key: string, r: SessionTimeRow): React.ReactElement[] => {
+    const out: React.ReactElement[] = [nested(`${key}-model`, "model", formatTimeAlwaysHours(r.modelMs))];
+    r.topCalls.forEach((call, i) => {
+      out.push(nested(`${key}-call-${i}`, sessionCallText(call), formatTimeAlwaysHours(call.ms)));
+    });
+    if (r.awaitingMs > 0) out.push(nested(`${key}-awaiting`, "waiting on you", formatTimeAlwaysHours(r.awaitingMs)));
+    for (const w of r.wakes) {
+      if (w < 0) continue;
+      const wake = transcript[w];
+      out.push(
+        <TugPopupListRow
+          key={`${key}-wake-${wake.turnKey}`}
+          label={<span className="session-time-arc-nested">{pairFor(w)}</span>}
+          preview={<span className="session-time-arc-title">wake</span>}
+          badge={<TurnEndStateBadge turn={wake} />}
+          value={turnHasTiming(wake) ? formatTimeAlwaysHours(wake.activeMs) : "—"}
+        />,
+      );
+    }
+    return out;
+  };
+
+  const rows: React.ReactElement[] = [];
+  for (const st of reading.stretches) {
+    if (showHeaders) {
+      rows.push(
+        <TugPopupListRow
+          key={`stretch-${st.n}`}
+          label={
+            <span className="session-time-arc-label">
+              <ArcDisclose open={false} label="" onToggle={null} />
+              <span className="session-time-arc-stage">{`STRETCH ${st.n}`}</span>
+            </span>
+          }
+          preview={<span className="session-time-arc-meta">{sessionStretchMeta(st)}</span>}
+          value={formatTimeAlwaysHours(st.workingMs)}
+        />,
+      );
+    }
+    for (const r of st.rows) {
+      const key = r.index < 0 ? "row-inflight" : `row-${r.index}`;
+      const canOpen = !r.live && r.timed;
+      const isOpen = canOpen && open.has(key);
+      const meta = sessionRowMeta(r, runningCallMedianMs);
+      const last = [r.index, ...r.wakes].filter((i) => i >= 0).pop();
+      const head = r.index >= 0 ? transcript[r.index] : { messages: inflight?.messages ?? [] };
+      rows.push(
+        <TugPopupListRow
+          key={key}
+          label={
+            <span className="session-time-arc-label">
+              <ArcDisclose
+                open={isOpen}
+                label={`${isOpen ? "Hide" : "Show"} where this turn's time went`}
+                onToggle={canOpen ? () => toggle(key) : null}
+              />
+              {pairFor(r.index)}
+            </span>
+          }
+          preview={
+            <span className="session-time-arc-stack">
+              <RequestPreview turn={head} />
+              <ArcStepBar ms={r.activeMs} scaleMs={scaleMs} tone={r.live ? "live" : r.slow ? "slow" : "default"} />
+              {meta.length > 0 ? <span className="session-time-arc-meta">{meta.join(" · ")}</span> : null}
+            </span>
+          }
+          badge={r.live ? <InflightHint /> : last !== undefined ? <TurnEndStateBadge turn={transcript[last]} /> : undefined}
+          value={r.timed ? formatTimeAlwaysHours(r.activeMs) : "—"}
+        />,
+      );
+      if (isOpen) rows.push(...drill(key, r));
+    }
+    if (st.closedBy !== null) {
+      rows.push(
+        <TugPopupListRow
+          key={`mark-${st.n}`}
+          label={<span className="session-time-arc-label"><ArcDisclose open={false} label="" onToggle={null} /></span>}
+          preview={<span className="session-time-arc-mark">{sessionMarkText(st.closedBy)}</span>}
+          value=""
+        />,
+      );
+    }
+  }
+
+  const live = inflight !== null;
+  const summary: React.ReactElement[] = [
+    <TugPopupListRow
+      key="turns"
+      label="turns"
+      hint={
+        reading.medianTurnMs !== null
+          ? `median ${formatTimeAlwaysHours(reading.medianTurnMs)}${reading.slowestRow !== null ? ` · slowest ${sessionRowAddress(reading.slowestRow, transcript, turnNumberBase).split("/")[0]}` : ""}`
+          : undefined
+      }
+      value={String(reading.turns)}
+    />,
+    <TugPopupListRow
+      key="session"
+      label="session"
+      hint={live ? "working so far, incl. current" : "working so far"}
+      value={formatTimeAlwaysHours(reading.workingMs)}
+    />,
+  ];
+  if (reading.longestCall !== null) {
+    const c = reading.longestCall;
+    summary.push(
+      <TugPopupListRow
+        key="longest"
+        label="longest call"
+        hint={`${sessionCallText(c)} · #a${c.turnIndex < 0 ? nextTurn : turnNumberBase + c.turnIndex + 1}`}
+        value={formatTimeAlwaysHours(c.ms)}
+      />,
+    );
+  }
+
+  const hasAnyRows = allRows.length > 0;
+  const footer = hasAnyRows ? (
+    <TugPopupListFooter>
+      <PopupCopyButton
+        aria-label="Copy the session's time by stretch and turn"
+        getText={() => composeSessionTimeCopyText(reading, transcript, turnNumberBase)}
+      />
+    </TugPopupListFooter>
+  ) : undefined;
+  return (
+    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
+      {hasAnyRows ? <SessionTimeStrip reading={reading} showAway={nonInk >= 2} /> : null}
+      <TugPopupListGrid
+        rows={rows}
+        summary={summary}
+        empty={<EmptyTranscriptBody />}
+        // A turn log appends, so its newest row is its last one, and a
+        // session of any length opens with that row below the fold.
+        stickToBottom
+      />
+    </TugPopupListFrame>
+  );
+}
+
+/** The session's time as tab-separated lines: the composition, then each
+ *  stretch's rows and the mark that closed it, then the summary. */
+export function composeSessionTimeCopyText(
+  reading: SessionTimeReading,
+  transcript: ReadonlyArray<TurnEntry>,
+  turnNumberBase: number,
+): string {
+  const c = reading.composition;
+  const lines: string[] = [
+    ...SESSION_TIME_PARTS.map(
+      (p) => `${p.label}\t${formatCompositionPercent(p.pick(c), c.wholeMs)}\t${formatTimeAlwaysHours(p.pick(c))}`,
+    ),
+    `${SESSION_WHOLE_LABEL}\t${formatTimeAlwaysHours(c.wholeMs)}`,
+    `${SESSION_AWAY_LABEL}\t${formatTimeAlwaysHours(c.awayMs)}`,
+  ];
+  const headers = reading.stretches.length > 1;
+  for (const st of reading.stretches) {
+    if (headers) lines.push(`STRETCH ${st.n}\t${sessionStretchMeta(st)}\t${formatTimeAlwaysHours(st.workingMs)}`);
+    for (const r of st.rows) {
+      const preview = r.index >= 0 ? requestPreviewText(transcript[r.index]) : "in flight";
+      lines.push(
+        [sessionRowAddress(r.index, transcript, turnNumberBase), preview, r.timed ? formatTimeAlwaysHours(r.activeMs) : "—"]
+          .filter((part) => part.length > 0)
+          .join("\t"),
+      );
+    }
+    if (st.closedBy !== null) lines.push(`\t${sessionMarkText(st.closedBy)}`);
+  }
+  lines.push(`turns\t${reading.turns}`);
+  lines.push(`session\t${formatTimeAlwaysHours(reading.workingMs)}`);
+  if (reading.longestCall !== null) {
+    lines.push(`longest call\t${sessionCallText(reading.longestCall)}\t${formatTimeAlwaysHours(reading.longestCall.ms)}`);
+  }
+  return lines.join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -977,6 +1167,7 @@ function ArcTimeBody({
           }
           preview={<RequestPreview turn={transcript[t.index]} />}
           badge={<TurnEndStateBadge turn={transcript[t.index]} />}
+          hint={t.wholeMs !== null ? `of ${formatTimeAlwaysHours(t.wholeMs)}` : undefined}
           value={turnHasTiming(transcript[t.index]) ? formatTimeAlwaysHours(t.activeMs) : "—"}
         />
       ),
@@ -1144,14 +1335,6 @@ function ArcTimeBody({
     }
   });
 
-  const projectionHint =
-    reading.noProjection === "stopped"
-      ? "none while stopped"
-      : reading.noProjection === "done"
-        ? "the arc is done"
-        : reading.noProjection === "too-early"
-          ? "after two steps"
-          : "at this arc's pace";
   const summary: React.ReactElement[] = [];
   if (reading.stepsTotal !== null && allSteps.length + reading.pending.length > 0) {
     summary.push(
@@ -1180,7 +1363,7 @@ function ArcTimeBody({
     <TugPopupListRow
       key="projected"
       label="projected"
-      hint={projectionHint}
+      hint={arcProjectionHint(reading)}
       value={reading.projectedTotalMs !== null ? approxTime(reading.projectedTotalMs) : "—"}
     />,
   );
@@ -1230,6 +1413,9 @@ export function composeArcTimeCopyText(reading: ArcTimeReading): string {
   if (reading.medianStepMs !== null) lines.push(`median step\t${formatTimeAlwaysHours(reading.medianStepMs)}`);
   lines.push(`arc so far\t${formatTimeAlwaysHours(reading.soFarMs)}`);
   if (reading.projectedTotalMs !== null) lines.push(`projected\t${approxTime(reading.projectedTotalMs)}`);
+  if (reading.projectedRangeMs !== null) {
+    lines.push(`range\t${approxTime(reading.projectedRangeMs.loMs)}\t${approxTime(reading.projectedRangeMs.hiMs)}`);
+  }
   return lines.join("\n");
 }
 

@@ -2156,8 +2156,7 @@ mod tests {
     /// and its integrate recorded.
     fn open_join_journal(paths: &Paths, root: &Path, name: &str) {
         use crate::oplog::{
-            JoinPhase, JoinProgress, OpBefore, OpConfig, OpVerb, record_begin,
-            record_join_progress,
+            JoinPhase, JoinProgress, OpBefore, OpConfig, OpVerb, record_begin, record_join_progress,
         };
         let before = OpBefore {
             base_branch: "main".to_string(),
@@ -2274,7 +2273,10 @@ mod tests {
             &[],
         )
         .unwrap();
-        let _ = git_output(&root, &["config", "--unset", "branch.tugarc/line-landed.tugid"]);
+        let _ = git_output(
+            &root,
+            &["config", "--unset", "branch.tugarc/line-landed.tugid"],
+        );
         assert!(crate::ops::discard_in_flight(&paths, &root, "line-landed"));
         crate::log::append_arc_log(&paths, &root, "line-landed", "discarded", "").unwrap();
         assert!(

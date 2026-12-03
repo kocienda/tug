@@ -84,6 +84,20 @@ describe("changeset wire contract", () => {
       files: [],
     };
     expect(isChangesetEntry(base)).toBe(true);
+    // An arc's timeline may carry the project's learned history; a part of
+    // the wrong shape rejects the fact.
+    const history = {
+      mean_step_ms: 420_000,
+      left_curve: [{ at: 0, left: 1 }],
+      spread: [{ done: 2, lo: 0.8, hi: 1.4 }],
+      audit_fit: { a: 2, b: 0.8, n: 12 },
+    };
+    expect(isChangesetEntry({ ...base, timeline: { typical_audit_ms: 1 } })).toBe(true);
+    expect(isChangesetEntry({ ...base, timeline: { history } })).toBe(true);
+    expect(isChangesetEntry({ ...base, timeline: { history: {} } })).toBe(true);
+    expect(isChangesetEntry({ ...base, timeline: { history: { ...history, left_curve: [{ at: "x" }] } } })).toBe(false);
+    expect(isChangesetEntry({ ...base, timeline: { history: { ...history, audit_fit: { a: 2 } } } })).toBe(false);
+    expect(isChangesetEntry({ ...base, timeline: { history: 7 } })).toBe(false);
     expect(isChangesetEntry({ ...base, branch: 7 })).toBe(false);
     expect(isChangesetEntry({ ...base, stage: {} })).toBe(false);
     expect(isChangesetEntry({ ...base, bound_session: 7 })).toBe(false);

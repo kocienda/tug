@@ -13,18 +13,36 @@
  * - A turn belongs to the **last stage rotated at or before it ended**. A
  *   turn that ended before the first rotation is *before the arc* (the `/arc`
  *   conversation that opened it).
- * - Within its stage, a turn belongs to the **step whose spans it overlaps
- *   most**. The wheel asks for one step per turn, so a step is usually one
- *   turn; a re-ask or an answered question makes it two or more.
- * - A turn in a stage that overlaps no step sits **between steps** at its
- *   place in time; one ending within a minute of a compaction mark is that
- *   compaction's cost.
+ * - A step's **window** is not its logged span — `step start` is not a
+ *   reliable opening — but runs from the latest boundary before each span's
+ *   end to that end. The boundaries are every implement rotation, every span
+ *   end of every step, and every resume mark, so the windows tile the stage.
+ * - In a stage that walks steps, a compaction mark claims **the compaction's
+ *   turn** first: the earliest turn that opens after the step before the
+ *   mark closed and ends within a minute of the mark is the mark's cost.
+ * - Every other turn there is **shared by overlap**: each step takes
+ *   `floor(active × overlap / wall)`, what no window covers sits **between
+ *   steps**, and the rounding residue goes to the loose share when there is
+ *   one, else to the largest step share — so the rows sum to the stage. A
+ *   turn's **wrap-up** (the part after a step closed, when it closed within
+ *   a minute of the turn's end) stays with that step.
  * - The turn in flight belongs to the open step, else to the current stage.
  *
  * A step's cost is its turns' active time, or — for turns restored without
- * telemetry — its spans' wall time. Projection needs two finished steps and
- * an arc that is neither stopped nor done; an unstarted audit is projected
- * from the project's typical audit when the server sent one.
+ * telemetry — its windows' wall time.
+ *
+ * Projection, on an arc neither stopped nor done, goes by a **pace**: the
+ * mean of the finished steps blended with the project's mean step, which
+ * counts as two steps, so there is a pace from the first step when the
+ * project has history, and from the second when it has none. The open step's
+ * time left is read off the project's **time-left curve**, in units of the
+ * arc's median step (or its pace, before there is a median), and falls back
+ * to what is left of the pace when the project has no curve. Each pending
+ * step projects the pace. An unstarted audit is projected from the project's
+ * log-linear **audit fit** over the projected implement time, else from its
+ * typical audit. The **range** scales the implement-onward part of the
+ * projection by the band of actual-over-projected ratios the project's own
+ * finished arcs show at this many steps done.
  *
  * Pure: no JSX, no clock of its own (`nowMs` is passed in), so it is a table
  * test.
@@ -32,7 +50,14 @@
  * @module lib/arc-time
  */
 
-import type { ArcStep, ArcTimeline, ArcTimelineMark, ArcTimelineStep } from "@/lib/changeset-types";
+import type {
+  ArcStep,
+  ArcTimeline,
+  ArcTimelineHistory,
+  ArcTimelineMark,
+  ArcTimelineStep,
+} from "@/lib/changeset-types";
+import { formatTimeAlwaysHours } from "@/lib/session-telemetry-format";
 
 /** A turn of the card's transcript, as much of it as placement reads. */
 export interface ArcTimeTurnInput {
@@ -45,6 +70,9 @@ export interface ArcTimeTurnInput {
 export interface ArcTimeTurn {
   index: number;
   activeMs: number;
+  /** The turn's whole active time when `activeMs` is only its share of it
+   *  (a turn covering several step windows), else `null`. */
+  wholeMs: number | null;
 }
 
 export type ArcStepState = "done" | "open" | "withdrawn" | "reset" | "pending";
@@ -56,14 +84,14 @@ export interface ArcTimeStep {
   state: ArcStepState;
   /** The step's turns' active time — the step's cost. */
   activeMs: number;
-  /** Its spans' wall time, an open span read to `nowMs`. `null` for a step
+  /** Its windows' wall time, an open one read to `nowMs`. `null` for a step
    *  the log has not opened. */
   wallMs: number | null;
   turns: ArcTimeTurn[];
   /** Whether the turn in flight is this step's. */
   live: boolean;
-  /** For an open step, what is left at the median; for a pending one, the
-   *  median. `null` when nothing is being projected. */
+  /** For an open step, what is likely left of it; for a pending one, the
+   *  pace. `null` when nothing is being projected. */
   projectedMs: number | null;
   /** Past 1.5× the arc's median finished step. */
   slow: boolean;
@@ -110,11 +138,19 @@ export interface ArcTimeReading {
   /** The run's length when one was declared, else the plan's. */
   stepsTotal: number | null;
   medianStepMs: number | null;
+  /** The blended pace a pending step projects, or null with no pace. */
+  paceMs: number | null;
   slowestStep: number | null;
   /** Active time since the first rotation, the turn in flight included. */
   soFarMs: number;
   /** Projected total, or null when nothing is projected. */
   projectedTotalMs: number | null;
+  /** The likely range of the total, from the project's spread at this many
+   *  steps done; null with no projection or no band. */
+  projectedRangeMs: { loMs: number; hiMs: number } | null;
+  /** True while the projection rests on the project's history more than on
+   *  this arc's own steps (fewer than two done). */
+  restsOnHistory: boolean;
   /** Why nothing is projected, when nothing is. */
   noProjection: "stopped" | "done" | "too-early" | null;
 }
@@ -143,11 +179,36 @@ export function median(xs: readonly number[]): number | null {
   return s.length % 2 === 1 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
 }
 
-function spanWall(step: ArcTimelineStep, nowMs: number): number {
-  return step.spans.reduce(
-    (sum, s) => sum + Math.max(0, (s.end_ms ?? nowMs) - s.start_ms),
-    0,
-  );
+/** The project's mean step counts as this many steps in the blended pace. */
+const PROJECT_WEIGHT = 2;
+
+/** The blended pace: the finished steps' mean, with the project's mean step
+ *  weighted as two more. With no project mean, the arc's own mean once it has
+ *  two finished steps; before that, no pace. */
+export function blendedPace(finished: readonly number[], meanStepMs: number | null): number | null {
+  const sum = finished.reduce((s, ms) => s + ms, 0);
+  if (meanStepMs !== null) return (sum + PROJECT_WEIGHT * meanStepMs) / (finished.length + PROJECT_WEIGHT);
+  return finished.length >= 2 ? sum / finished.length : null;
+}
+
+/** How much of a step is typically left once it has run `x` medians: the
+ *  curve interpolated linearly, held at its last point past it. `null` for a
+ *  curve that is empty or does not start at `at = 0`. */
+export function curveLeft(curve: readonly { at: number; left: number }[], x: number): number | null {
+  if (curve.length === 0 || curve[0].at !== 0) return null;
+  if (x <= 0) return curve[0].left;
+  for (let i = 1; i < curve.length; i++) {
+    const a = curve[i - 1];
+    const b = curve[i];
+    if (x <= b.at) return a.left + ((b.left - a.left) * (x - a.at)) / (b.at - a.at);
+  }
+  return curve[curve.length - 1].left;
+}
+
+/** The audit the fit projects for an implement stage of `implementMs`. */
+export function auditFromFit(fit: { a: number; b: number }, implementMs: number): number | null {
+  if (!(implementMs > 0)) return null;
+  return Math.exp(fit.a + fit.b * Math.log(implementMs));
 }
 
 function overlap(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
@@ -188,55 +249,158 @@ export function computeArcTime(input: ArcTimeInput): ArcTimeReading {
   };
 
   // Steps, each seated in the stage its first span opened in.
-  const steps: ArcTimeStep[] = logSteps.map((s) => ({
+  const stepStage = logSteps.map((s) => (s.spans.length > 0 ? stageOf(s.spans[0].start_ms) : -1));
+
+  // Step windows: each span runs from the latest boundary strictly before its
+  // end to that end, never earlier than its stage's start. The boundaries
+  // close or restart a unit of work: implement rotations, every span end,
+  // and every resume.
+  const spanEnds = logSteps.flatMap((s, i) =>
+    s.spans.flatMap((sp) => (sp.end_ms === undefined ? [] : [{ at: sp.end_ms, step: i }])),
+  );
+  const boundaries = [
+    ...rotations.filter((r) => r.stage === "implement").map((r) => r.at_ms),
+    ...spanEnds.map((e) => e.at),
+    ...(timeline.marks ?? []).filter((m) => m.kind === "resume").map((m) => m.at_ms),
+  ];
+  const windows: { start: number; end: number }[][] = logSteps.map((s, i) =>
+    s.spans.map((sp) => {
+      const end = sp.end_ms ?? nowMs;
+      let start = stepStage[i] >= 0 ? stageStart[stepStage[i]] : sp.start_ms;
+      for (const b of boundaries) if (b < end && b > start) start = b;
+      return { start: Math.min(start, end), end };
+    }),
+  );
+
+  const steps: ArcTimeStep[] = logSteps.map((s, i) => ({
     n: s.n,
     title: s.title ?? ledger[s.n - 1]?.title ?? null,
     commit: s.commit ?? null,
     state: stepState(s),
     activeMs: 0,
-    wallMs: s.spans.length > 0 ? spanWall(s, nowMs) : null,
+    wallMs: s.spans.length > 0 ? windows[i].reduce((sum, w) => sum + (w.end - w.start), 0) : null,
     turns: [],
     live: false,
     projectedMs: null,
     slow: false,
   }));
-  const stepStage = logSteps.map((s) => (s.spans.length > 0 ? stageOf(s.spans[0].start_ms) : -1));
 
   const stageTurns: ArcTimeTurn[][] = rotations.map(() => []);
   const looseTurns: { turn: ArcTimeTurn; endedAt: number }[][] = rotations.map(() => []);
   const before: ArcTimeTurn[] = [];
+  const stageWalks = rotations.map((_, si) => stepStage.includes(si));
+  const seatedIn = (stage: number) => logSteps.flatMap((_, i) => (stepStage[i] === stage ? [i] : []));
+
+  // A compaction's turn is the compaction's, whole: the earliest turn of the
+  // mark's stage that opens at or after the latest span end before the mark
+  // and ends within the slack of it.
+  const claimed = new Set<number>();
+  for (const m of timeline.marks ?? []) {
+    if (m.kind !== "compact") continue;
+    const stage = stageOf(m.at_ms);
+    if (stage < 0 || !stageWalks[stage]) continue;
+    const prior = spanEnds.reduce((p, e) => (e.at < m.at_ms && e.at > p ? e.at : p), Number.NEGATIVE_INFINITY);
+    const index = transcript.findIndex(
+      (t, i) =>
+        !claimed.has(i) &&
+        stageOf(t.endedAt) === stage &&
+        t.endedAt - t.wallClockMs >= prior &&
+        Math.abs(t.endedAt - m.at_ms) <= COMPACTION_SLACK_MS,
+    );
+    if (index >= 0) claimed.add(index);
+  }
 
   transcript.forEach((t, index) => {
-    const turn: ArcTimeTurn = { index, activeMs: t.activeMs };
-    const start = t.endedAt - t.wallClockMs;
+    const whole: ArcTimeTurn = { index, activeMs: t.activeMs, wholeMs: null };
     const stage = stageOf(t.endedAt);
     if (stage < 0) {
-      before.push(turn);
+      before.push(whole);
       return;
     }
-    stageTurns[stage].push(turn);
-    let best = -1;
-    let bestOverlap = 0;
-    logSteps.forEach((s, i) => {
-      if (stepStage[i] !== stage) return;
-      const o = s.spans.reduce(
-        (sum, span) => sum + overlap(start, t.endedAt, span.start_ms, span.end_ms ?? nowMs),
-        0,
-      );
-      if (o > bestOverlap) {
-        best = i;
-        bestOverlap = o;
+    stageTurns[stage].push(whole);
+    if (!stageWalks[stage] || claimed.has(index)) {
+      looseTurns[stage].push({ turn: whole, endedAt: t.endedAt });
+      return;
+    }
+    const seated = seatedIn(stage);
+    const start = t.endedAt - t.wallClockMs;
+    const overlaps = new Map<number, number>();
+    const add = (i: number, ms: number) => {
+      if (ms > 0) overlaps.set(i, (overlaps.get(i) ?? 0) + ms);
+    };
+
+    if (t.wallClockMs <= 0) {
+      const holder = seated.find((i) => windows[i].some((w) => w.start < t.endedAt && t.endedAt <= w.end));
+      if (holder === undefined) looseTurns[stage].push({ turn: whole, endedAt: t.endedAt });
+      else steps[holder].turns.push(whole);
+      return;
+    }
+
+    // A step's wrap-up stays with it: the part of the turn after the latest
+    // span end inside it, when that end lies within the slack of the turn's.
+    let mainEnd = t.endedAt;
+    let closer = -1;
+    let closedAt = Number.NEGATIVE_INFINITY;
+    for (const e of spanEnds) {
+      if (stepStage[e.step] !== stage) continue;
+      if (e.at > start && e.at <= t.endedAt && e.at > closedAt) {
+        closedAt = e.at;
+        closer = e.step;
       }
+    }
+    if (closer >= 0 && t.endedAt - closedAt <= COMPACTION_SLACK_MS) {
+      add(closer, t.endedAt - closedAt);
+      mainEnd = closedAt;
+    }
+    for (const i of seated) {
+      for (const w of windows[i]) add(i, overlap(start, mainEnd, w.start, w.end));
+    }
+
+    const covered = [...overlaps.values()].reduce((s, o) => s + o, 0);
+    const looseWall = Math.max(0, t.wallClockMs - covered);
+    const denom = Math.max(t.wallClockMs, covered);
+    if (t.activeMs <= 0) {
+      // Untimed: no time to share, so the turn is listed whole where most of
+      // it lies, which keeps it in the drill-down.
+      let best = -1;
+      let bestOverlap = looseWall;
+      for (const [i, o] of overlaps) {
+        if (o > bestOverlap) {
+          best = i;
+          bestOverlap = o;
+        }
+      }
+      if (best >= 0) steps[best].turns.push(whole);
+      else looseTurns[stage].push({ turn: whole, endedAt: t.endedAt });
+      return;
+    }
+    const shares = new Map<number, number>();
+    for (const [i, o] of overlaps) shares.set(i, Math.floor((t.activeMs * o) / denom));
+    let loose = Math.floor((t.activeMs * looseWall) / denom);
+    const residue = t.activeMs - loose - [...shares.values()].reduce((s, x) => s + x, 0);
+    if (looseWall > 0 || shares.size === 0) {
+      loose += residue;
+    } else {
+      let largest = -1;
+      for (const [i, x] of shares) if (largest < 0 || x > (shares.get(largest) ?? 0)) largest = i;
+      shares.set(largest, (shares.get(largest) ?? 0) + residue);
+    }
+    const part = (ms: number): ArcTimeTurn => ({
+      index,
+      activeMs: ms,
+      wholeMs: ms === t.activeMs ? null : t.activeMs,
     });
-    if (best >= 0) steps[best].turns.push(turn);
-    else looseTurns[stage].push({ turn, endedAt: t.endedAt });
+    for (const [i, x] of [...shares].sort((a, b) => a[0] - b[0])) {
+      if (x > 0) steps[i].turns.push(part(x));
+    }
+    if (loose > 0) looseTurns[stage].push({ turn: part(loose), endedAt: t.endedAt });
   });
 
   const lastStage = rotations.length - 1;
   const currentStage = done ? -1 : lastStage;
   let liveStage = -1;
   if (inflightMs !== null) {
-    const live: ArcTimeTurn = { index: -1, activeMs: inflightMs };
+    const live: ArcTimeTurn = { index: -1, activeMs: inflightMs, wholeMs: null };
     const open = steps.findIndex((s) => s.state === "open");
     if (open >= 0 && stepStage[open] >= 0) {
       steps[open].turns.push(live);
@@ -253,7 +417,7 @@ export function computeArcTime(input: ArcTimeInput): ArcTimeReading {
 
   for (const s of steps) s.activeMs = sumActive(s.turns);
 
-  // Pace: the median finished step, once there are two to take it from.
+  // The median finished step, once there are two, judges which steps ran slow.
   const finished = steps.filter((s) => s.state === "done").map(stepCost).filter((ms) => ms > 0);
   const medianStepMs = finished.length >= 2 ? median(finished) : null;
   if (medianStepMs !== null) {
@@ -265,18 +429,27 @@ export function computeArcTime(input: ArcTimeInput): ArcTimeReading {
     .filter((s) => s.state === "done")
     .reduce<ArcTimeStep | null>((a, b) => (a === null || stepCost(b) > stepCost(a) ? b : a), null);
 
+  // The pace: the finished steps blended with the project's mean step.
+  const history: ArcTimelineHistory | null = timeline.history ?? null;
+  const pace = blendedPace(finished, history?.mean_step_ms ?? null);
+  const paceMs = pace === null ? null : Math.round(pace);
   const noProjection: ArcTimeReading["noProjection"] = done
     ? "done"
     : stopped
       ? "stopped"
-      : medianStepMs === null
+      : paceMs === null
         ? "too-early"
         : null;
-  const projecting = noProjection === null && medianStepMs !== null;
+  const projecting = noProjection === null && paceMs !== null;
 
+  // The open step's time left: read off the project's curve in units of the
+  // arc's median (its pace before it has one), else what is left of the pace.
+  const curve = history?.left_curve ?? [];
   for (const s of steps) {
-    if (s.state === "open" && projecting) {
-      s.projectedMs = Math.max(0, medianStepMs - stepCost(s));
+    if (s.state === "open" && projecting && paceMs !== null) {
+      const unit = medianStepMs ?? paceMs;
+      const left = unit > 0 ? curveLeft(curve, stepCost(s) / unit) : null;
+      s.projectedMs = left !== null ? Math.round(left * unit) : Math.max(0, paceMs - stepCost(s));
     }
   }
 
@@ -303,7 +476,7 @@ export function computeArcTime(input: ArcTimeInput): ArcTimeReading {
       wallMs: logged?.wallMs ?? null,
       turns: logged?.turns ?? [],
       live: false,
-      projectedMs: projecting ? medianStepMs : null,
+      projectedMs: projecting ? paceMs : null,
       slow: false,
     });
   });
@@ -366,12 +539,22 @@ export function computeArcTime(input: ArcTimeInput): ArcTimeReading {
     };
   });
 
-  // The audit, projected from the project's typical one, once the walk is
-  // under way and the audit has not started.
-  const typicalAudit = timeline.typical_audit_ms ?? null;
+  const remainingSteps =
+    steps.reduce((s, st) => s + (st.state === "open" ? (st.projectedMs ?? 0) : 0), 0) +
+    pending.reduce((s, p) => s + (p.projectedMs ?? 0), 0);
+
+  // The audit, once the walk is under way and the audit has not started:
+  // from the project's fit over the projected implement time, else from its
+  // typical audit.
+  const implementActive = stages.reduce((s, st) => s + (st.stage === "implement" ? st.activeMs : 0), 0);
+  const fitAudit =
+    projecting && history?.audit_fit !== undefined
+      ? auditFromFit(history.audit_fit, implementActive + remainingSteps)
+      : null;
+  const auditMs = fitAudit !== null ? Math.round(fitAudit) : (timeline.typical_audit_ms ?? null);
   const hasAudit = rotations.some((r) => r.stage === "audit");
   const walking = rotations.some((r) => r.stage === "implement");
-  if (!hasAudit && walking && !done && !stopped && typicalAudit !== null) {
+  if (!hasAudit && walking && !done && !stopped && auditMs !== null) {
     stages.push({
       stage: "audit",
       model: null,
@@ -380,31 +563,62 @@ export function computeArcTime(input: ArcTimeInput): ArcTimeReading {
       items: [],
       current: false,
       live: false,
-      projectedMs: typicalAudit,
+      projectedMs: auditMs,
       upcoming: true,
     });
   }
 
   const soFarMs = stages.reduce((s, st) => s + st.activeMs, 0);
-  const remainingSteps =
-    steps.reduce((s, st) => s + (st.state === "open" ? (st.projectedMs ?? 0) : 0), 0) +
-    pending.reduce((s, p) => s + (p.projectedMs ?? 0), 0);
   const remainingAudit = stages.reduce((s, st) => s + (st.upcoming ? (st.projectedMs ?? 0) : 0), 0);
   const runEnd = through ?? (ledger.length > 0 ? ledger.length : (logSteps[0]?.total ?? null));
   const runLength = runEnd === null ? null : Math.max(0, runEnd - runStart + 1);
+  const stepsDone = steps.filter((s) => s.state === "done" || s.state === "withdrawn").length;
+  const projectedTotalMs = projecting ? soFarMs + remainingSteps + remainingAudit : null;
+
+  // The range: the band for the most steps done not above this arc's, applied
+  // to the part of the projection from the first implement rotation on.
+  const band = (history?.spread ?? [])
+    .filter((b) => b.done <= stepsDone)
+    .reduce<{ done: number; lo: number; hi: number } | null>((a, b) => (a === null || b.done > a.done ? b : a), null);
+  const firstImplement = rotations.findIndex((r) => r.stage === "implement");
+  const pre = stages.reduce((s, st, i) => s + (firstImplement >= 0 && i < firstImplement ? st.activeMs : 0), 0);
+  const projectedRangeMs =
+    projectedTotalMs !== null && band !== null
+      ? {
+          loMs: Math.round(pre + band.lo * (projectedTotalMs - pre)),
+          hiMs: Math.round(pre + band.hi * (projectedTotalMs - pre)),
+        }
+      : null;
 
   return {
     before: before.length > 0 ? { turns: before, activeMs: sumActive(before) } : null,
     stages,
     pending,
-    stepsDone: steps.filter((s) => s.state === "done" || s.state === "withdrawn").length,
+    stepsDone,
     stepsTotal: runLength,
     medianStepMs,
+    paceMs,
     slowestStep: slowest !== null && finished.length >= 2 ? slowest.n : null,
     soFarMs,
-    projectedTotalMs: projecting ? soFarMs + remainingSteps + remainingAudit : null,
+    projectedTotalMs,
+    projectedRangeMs,
+    restsOnHistory: projectedTotalMs !== null && stepsDone < 2,
     noProjection,
   };
+}
+
+/** The projected row's hint: why nothing is projected, or what the
+ *  projection rests on — the project's history before two steps are done,
+ *  this arc's pace after — followed by its likely range when there is one. */
+export function arcProjectionHint(reading: ArcTimeReading): string {
+  if (reading.noProjection === "stopped") return "none while stopped";
+  if (reading.noProjection === "done") return "the arc is done";
+  if (reading.noProjection === "too-early") return "no step history yet";
+  const basis = reading.restsOnHistory ? "as steps here run" : "at this arc's pace";
+  const range = reading.projectedRangeMs;
+  return range === null
+    ? basis
+    : `${basis} · likely ${formatTimeAlwaysHours(range.loMs)} – ${formatTimeAlwaysHours(range.hiMs)}`;
 }
 
 /** `397050 > 300000` → `397k > 300k`; any other note verbatim. */

@@ -109,6 +109,8 @@ import {
 import { useLifecycleTick } from "@/lib/code-session-store/hooks/use-lifecycle-tick";
 import { deriveColdRestoreActive } from "@/lib/session-card-restore-gate";
 import { resolveModelContextMax } from "@/lib/model-context-max";
+import { runningCall } from "@/lib/session-time";
+import { useCallMedian } from "@/lib/call-median-store";
 import { knownModelRows } from "@/lib/model-label";
 import { readModelCatalog } from "@/lib/model-catalog";
 import type { SessionMetadataStore } from "@/lib/session-metadata-store";
@@ -1588,10 +1590,14 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // so the popovers' per-turn `#u{turn}` / `#a{turn}` addresses match the
   // transcript's paged numbering (0 for a full / non-windowed load).
   const turnNumberBase = snap.replayWindow?.firstLoadedTurnIndex ?? 0;
+  // The running top-level call, set against its command's usual time.
+  const liveCall = runningCall(snap.activeTurn?.messages ?? []);
+  const liveCallMedian = useCallMedian(liveCall?.command ?? null);
   const timePopover = (
     <TimePopoverContent
       transcript={snap.transcript}
       turnNumberBase={turnNumberBase}
+      runningCallMedianMs={liveCallMedian?.medianMs ?? null}
       inflight={
         snap.activeTurn !== null
           ? {

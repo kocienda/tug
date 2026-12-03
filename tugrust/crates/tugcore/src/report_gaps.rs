@@ -56,6 +56,11 @@ pub const RETAINED_CALL_TIMES: i64 = 20_000;
 /// sat for a minute or more, hung — it wants a look, not a report.
 pub const STALLED_MAX_MS: i64 = 60_000;
 
+/// The fewest recorded calls a head needs before its median is answered: two
+/// calls are an anecdote, and a running call set against one would read as a
+/// promise.
+pub const MEDIAN_MIN_CALLS: i64 = 3;
+
 /// The most of a command's text one row keeps.
 const COMMAND_KEPT: usize = 500;
 
@@ -300,6 +305,25 @@ impl ReportGaps {
         rows.filter_map(|r| r.ok()).collect()
     }
 
+    /// A head's usual wall time and how many calls it rests on: the median
+    /// (lower middle) of its `call_times`, or `None` under
+    /// [`MEDIAN_MIN_CALLS`]. A read that fails answers `(None, 0)`.
+    pub fn head_median(&self, head: &str) -> (Option<i64>, i64) {
+        let conn = self.db.lock();
+        let Ok(mut stmt) = conn.prepare("SELECT wall_ms FROM call_times WHERE head = ?1") else {
+            return (None, 0);
+        };
+        let Ok(rows) = stmt.query_map(params![head], |r| r.get::<_, i64>(0)) else {
+            return (None, 0);
+        };
+        let times: Vec<i64> = rows.filter_map(|r| r.ok()).collect();
+        let calls = times.len() as i64;
+        if calls < MEDIAN_MIN_CALLS {
+            return (None, calls);
+        }
+        (Some(median(times)), calls)
+    }
+
     #[cfg(test)]
     fn count(&self) -> i64 {
         self.db
@@ -516,6 +540,20 @@ mod tests {
             ]
         );
         assert!(gaps.session("nobody").is_empty());
+    }
+
+    #[test]
+    fn a_heads_median_needs_three_calls() {
+        let dir = tempfile::tempdir().unwrap();
+        let gaps = ReportGaps::open(dir.path().join("report_gaps.db")).unwrap();
+        for (ms, at) in [(40_000, 1), (10_000, 2), (30_000, 3), (20_000, 4)] {
+            gaps.time("cargo nextest", ms, at).unwrap();
+        }
+        gaps.time("just lint", 5_000, 5).unwrap();
+        gaps.time("just lint", 6_000, 6).unwrap();
+        assert_eq!(gaps.head_median("cargo nextest"), (Some(20_000), 4));
+        assert_eq!(gaps.head_median("just lint"), (None, 2));
+        assert_eq!(gaps.head_median("nobody"), (None, 0));
     }
 
     #[test]

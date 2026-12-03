@@ -145,9 +145,16 @@
   display: none;
 }
 
-.session-time-popover-strip-seg[data-part="working"],
-.session-time-popover-swatch[data-part="working"] {
+/* A plain session's turns: the model's time and its tools' time, then
+   waiting on you and offline. */
+.session-time-popover-strip-seg[data-part="model"],
+.session-time-popover-swatch[data-part="model"] {
   background-color: var(--tugx-arc-gauge-segment-messages-color);
+}
+
+.session-time-popover-strip-seg[data-part="tools"],
+.session-time-popover-swatch[data-part="tools"] {
+  background-color: var(--tugx-arc-gauge-segment-system_tools-color);
 }
 
 .session-time-popover-strip-seg[data-part="awaiting"],
@@ -158,6 +165,16 @@
 .session-time-popover-strip-seg[data-part="offline"],
 .session-time-popover-swatch[data-part="offline"] {
   background-color: var(--tugx-arc-gauge-segment-autocompact_buffer-color);
+}
+
+/* Time away between turns is outside the strip, so its swatch is an
+   outline with no fill: it names a span, not a share of the strip.
+   (The legend sits on the popup's overlay surface.) */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.session-time-popover-swatch[data-part="away"] {
+  box-sizing: border-box;
+  border: 1px dashed var(--tug7-element-global-text-normal-muted-rest);
+  background-color: transparent;
 }
 
 .session-time-popover-legend {

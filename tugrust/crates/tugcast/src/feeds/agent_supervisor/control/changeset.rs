@@ -1855,8 +1855,7 @@ impl AgentSupervisor {
                 &arc,
                 opts,
                 |beat, status| {
-                    if let Some((ledger, owner_key)) = unbind.as_ref()
-                    {
+                    if let Some((ledger, owner_key)) = unbind.as_ref() {
                         // LEDGER-SYNC: already on the blocking pool, inside
                         // the join, and the clear has to land before the
                         // teardown goes on.

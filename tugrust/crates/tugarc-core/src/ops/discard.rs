@@ -165,7 +165,8 @@ fn documents_fate(
 /// receipt, so a later `arc-start` or a terminal line retires the op here.
 pub fn discard_in_flight(paths: &Paths, repo: &Path, name: &str) -> bool {
     let repo = main_repo_root(repo);
-    let Some(op) = crate::oplog::newest_incomplete(paths, &repo, name, crate::oplog::OpVerb::Discard)
+    let Some(op) =
+        crate::oplog::newest_incomplete(paths, &repo, name, crate::oplog::OpVerb::Discard)
     else {
         return false;
     };

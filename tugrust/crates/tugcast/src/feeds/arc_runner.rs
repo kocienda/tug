@@ -7107,7 +7107,11 @@ Some context.
             let paths = Paths::from_env();
             let (ctx, entry, _register_rx) = harness(root).await;
             let state = Arc::new(Mutex::new(HashMap::new()));
-            let arc = bound_arcs(&ctx).await.into_iter().next().expect("the bound arc");
+            let arc = bound_arcs(&ctx)
+                .await
+                .into_iter()
+                .next()
+                .expect("the bound arc");
             let reading = read(
                 &paths,
                 root,
@@ -7118,14 +7122,10 @@ Some context.
             .expect("the reading, taken while the arc is live");
 
             match ending {
-                "joined" => tugarc_core::append_arc_log(
-                    &paths,
-                    root,
-                    "demo",
-                    "abc1234",
-                    "joined via card",
-                )
-                .unwrap(),
+                "joined" => {
+                    tugarc_core::append_arc_log(&paths, root, "demo", "abc1234", "joined via card")
+                        .unwrap()
+                }
                 _ => tugarc_core::arc::append_arc_done(&paths, root, "demo").unwrap(),
             }
             let after_ending = demo_markers(root);
@@ -7176,7 +7176,11 @@ Some context.
         assert!(!tugarc_core::ops::branch_exists(root, "tugarc/demo"));
 
         let (ctx, entry, _register_rx) = harness(root).await;
-        let arc = bound_arcs(&ctx).await.into_iter().next().expect("the bound arc");
+        let arc = bound_arcs(&ctx)
+            .await
+            .into_iter()
+            .next()
+            .expect("the bound arc");
         assert_eq!(seat_or_stop(&ctx, &arc, ArcStage::Audit).await, None);
 
         let record = read_arc(&paths, root, "demo").expect("the arc record");
@@ -7201,7 +7205,9 @@ Some context.
         );
         assert!(!tugarc_core::ops::worktree_path(root, "demo").exists());
         assert!(
-            !demo_markers(root).iter().any(|line| line.starts_with("created")),
+            !demo_markers(root)
+                .iter()
+                .any(|line| line.starts_with("created")),
             "and no `created` line was written"
         );
         assert!(prompt_texts(&queued(&entry).await).is_empty());

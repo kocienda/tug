@@ -4542,13 +4542,22 @@ mod tests {
         let state: Arc<Mutex<HashMap<String, ArcState>>> = Arc::new(Mutex::new(HashMap::new()));
 
         evaluate_workspace(&ctx, &board, &state, repo.path().to_path_buf()).await;
-        assert!(!board.restamping("tugarc/demo"), "no quiet path was started");
-        assert!(board.quiet_fact("tugarc/demo").is_none(), "no wait was published");
+        assert!(
+            !board.restamping("tugarc/demo"),
+            "no quiet path was started"
+        );
+        assert!(
+            board.quiet_fact("tugarc/demo").is_none(),
+            "no wait was published"
+        );
         assert!(ink_log().is_empty(), "nothing was written to the card");
         assert!(state.lock().get("tugarc/demo").is_none());
         assert_eq!(repo.tip("tugarc/demo"), before, "no replay");
         let record = tugarc_core::read_arc(&paths, repo.path(), "demo").expect("the record");
-        assert!(record.done && record.resume.is_none(), "no audit was seated");
+        assert!(
+            record.done && record.resume.is_none(),
+            "no audit was seated"
+        );
         cancel.cancel();
     }
 

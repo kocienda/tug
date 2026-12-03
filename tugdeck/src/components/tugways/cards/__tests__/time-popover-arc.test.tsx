@@ -165,7 +165,7 @@ describe("TimePopoverContent on an arc card", () => {
     const body = text(host);
     expect(body).not.toContain("IMPLEMENT");
     expect(body).toContain("turns");
-    expect(body).toContain("avg");
+    expect(body).toContain("session");
     await unmount();
   });
 });

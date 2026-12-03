@@ -1872,12 +1872,13 @@ fn wire_restamp(
     (restamp != tugcast_core::types::ArcRestamp::default()).then_some(restamp)
 }
 
-/// The engine's timeline as the wire's, with the project's typical audit
-/// riding beside it — one number for every arc, carried on each so a face that
-/// holds one arc needs nothing else.
+/// The engine's timeline as the wire's, with the project's typical audit and
+/// its learned history riding beside it — the same for every arc, carried on
+/// each so a face that holds one arc needs nothing else.
 fn wire_timeline(
     timeline: tugarc_core::timeline::ArcTimeline,
     typical_audit_ms: Option<u64>,
+    history: &tugarc_core::timeline::ArcHistory,
 ) -> tugcast_core::types::ArcTimeline {
     use tugarc_core::timeline::{MarkKind, StepEnd};
     use tugcast_core::types as wire;
@@ -1934,7 +1935,41 @@ fn wire_timeline(
         run_through: timeline.run_through,
         done_at_ms: timeline.done_at_ms,
         typical_audit_ms,
+        history: wire_history(history),
     }
+}
+
+/// The engine's history as the wire's, or `None` when it has learned nothing.
+fn wire_history(
+    history: &tugarc_core::timeline::ArcHistory,
+) -> Option<tugcast_core::types::ArcTimelineHistory> {
+    use tugcast_core::types as wire;
+    let wired = wire::ArcTimelineHistory {
+        mean_step_ms: history.mean_step_ms,
+        left_curve: history
+            .left_curve
+            .iter()
+            .map(|p| wire::ArcTimelineCurvePoint {
+                at: p.at,
+                left: p.left,
+            })
+            .collect(),
+        spread: history
+            .spread
+            .iter()
+            .map(|b| wire::ArcTimelineSpreadBand {
+                done: b.done,
+                lo: b.lo,
+                hi: b.hi,
+            })
+            .collect(),
+        audit_fit: history.audit_fit.map(|f| wire::ArcTimelineAuditFit {
+            a: f.a,
+            b: f.b,
+            n: f.n,
+        }),
+    };
+    (wired != wire::ArcTimelineHistory::default()).then_some(wired)
 }
 
 /// The engine's `ArcDocuments` as the wire's — the same seven fields, one
@@ -2707,7 +2742,7 @@ async fn arc_entries(
                 let timeline = timelines
                     .arcs
                     .remove(&detail.name)
-                    .map(|t| wire_timeline(t, timelines.typical_audit_ms));
+                    .map(|t| wire_timeline(t, timelines.typical_audit_ms, &timelines.history));
                 let red_checks = asked_red_checks(&detail);
                 (detail, review, steps, task_list, join, timeline, red_checks)
             })
