@@ -22,7 +22,8 @@
  *      the page's inline-styled HTML — the rich flavour a PDF's Copy writes —
  *      carrying the first prompt's text, and the seeded shell exchange's
  *      command and output: a shell row renders on the share page through
- *      its own cell, as the turns' rows do.
+ *      its own cell, as the turns' rows do. Each turn's footer carries SHARE
+ *      beside COPY, as the card's does: the page is a picture of the card.
  *   D. A document whose header runs past 10,000 pixels still renders as an
  *      image: there is no height cap. It is photographed in tiles and
  *      stitched, so the PNG is the document's full height, and its left
@@ -43,6 +44,7 @@
  * @covers tugdeck/src/lib/markdown/pending-enhancements.ts
  * @covers tugdeck/src/share/share-html.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-card-z1b.tsx
  */
 
 import { describe, expect, test } from "bun:test";
@@ -186,6 +188,8 @@ describe.skipIf(!SHOULD_RUN)("AT0821: share turns rendered to an image and a PDF
         expect(pdf.html, "the HTML carries the first prompt").toContain(TURNS[0]!.prompt);
         expect(pdf.html, "the shell row rendered its command").toContain(SHELL_COMMAND);
         expect(pdf.html, "the shell row rendered its output").toContain(SHELL_OUTPUT.trim());
+        expect(pdf.html, "the answer's footer carries COPY").toContain('aria-label="Copy response"');
+        expect(pdf.html, "the answer's footer carries SHARE beside COPY").toContain('aria-label="Share response"');
         expect(pdf.html.length, "the HTML writes only what differs from what the paste inherits").toBeLessThan(100_000);
 
         // ── D. A very tall image is still an image ────────────────────────

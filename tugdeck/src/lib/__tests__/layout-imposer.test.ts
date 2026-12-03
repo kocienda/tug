@@ -31,6 +31,7 @@ import {
   railWeightOf,
   placeSharesFromHeights,
   cascadedHeights,
+  applyRailAsk,
   seamDragBounds,
   withSidebarMovedToRail,
   seamPicture,
@@ -1244,6 +1245,62 @@ describe("placeSharesFromHeights", () => {
         0,
       ).heights,
     ).toEqual([700, 200]);
+  });
+});
+
+describe("applyRailAsk pays a member's ask out of its neighbours' slack, below first", () => {
+  const members = (floors: readonly number[]): PlaceMember[] =>
+    floors.map((floor, i) => ({ id: `m${i}`, floor, weight: 1 }));
+
+  test("the member below gives first, down to its floor, then the member above", () => {
+    const appetites = members([100, 100, 100]);
+    const place = allocatePlaceHeights(appetites, 900, 0);
+    expect(place.heights).toEqual([300, 300, 300]);
+    // 150 px is inside the member below's own slack: it alone pays, and the
+    // asker's top edge does not move.
+    const small = applyRailAsk(place, appetites, 1, 450);
+    expect(small.heights).toEqual([300, 450, 150]);
+    expect(small.tops[1]).toBe(300);
+    // 350 px is not: the member below goes to its floor and the member above
+    // pays the rest. Nobody goes under a floor and the run is conserved.
+    const large = applyRailAsk(place, appetites, 1, 650);
+    expect(large.heights).toEqual([150, 650, 100]);
+    expect(large.heights.reduce((a, b) => a + b, 0)).toBe(900);
+    expect(large.standing).toBe("shared");
+    expect(large.stripLength).toBe(900);
+  });
+
+  test("an ask past what the place can pay is paid as far as it goes", () => {
+    const appetites = members([100, 100, 100]);
+    const place = allocatePlaceHeights(appetites, 900, 0);
+    expect(applyRailAsk(place, appetites, 1, 2000).heights).toEqual([100, 700, 100]);
+  });
+
+  test("an ask under the standing height shrinks the member, and the neighbour below takes the room", () => {
+    const appetites = members([100, 100, 100]);
+    const place = allocatePlaceHeights(appetites, 900, 0);
+    expect(applyRailAsk(place, appetites, 1, 200).heights).toEqual([300, 200, 400]);
+  });
+
+  test("a last member grows from above, and shrinks toward the member above it", () => {
+    const appetites = members([100, 100, 100]);
+    const place = allocatePlaceHeights(appetites, 900, 0);
+    expect(applyRailAsk(place, appetites, 2, 500).heights).toEqual([300, 100, 500]);
+    expect(applyRailAsk(place, appetites, 2, 700).heights).toEqual([100, 100, 700]);
+    expect(applyRailAsk(place, appetites, 2, 200).heights).toEqual([300, 400, 200]);
+  });
+
+  test("an overflow standing, an index out of range and a bad height change nothing", () => {
+    const tall = members([400, 400, 400]);
+    const strip = allocatePlaceHeights(tall, 900, 0);
+    expect(strip.standing).toBe("overflow");
+    expect(applyRailAsk(strip, tall, 1, 600)).toBe(strip);
+    const appetites = members([100, 100, 100]);
+    const place = allocatePlaceHeights(appetites, 900, 0);
+    expect(applyRailAsk(place, appetites, 3, 600)).toBe(place);
+    expect(applyRailAsk(place, appetites, -1, 600)).toBe(place);
+    expect(applyRailAsk(place, appetites, 1, Number.NaN)).toBe(place);
+    expect(applyRailAsk(place, appetites, 1, 300)).toBe(place);
   });
 });
 

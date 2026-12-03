@@ -53,7 +53,7 @@ const STATUS_CELLS = '[data-slot="session-card-status-bar"] [data-slot="tug-stat
 const PHASE_CELL = '[data-slot="session-telemetry-phase"]';
 const PER_TURN_DURATION = '[data-slot="session-telemetry-per-turn-duration"]';
 const Z2_TIME_CELL = '[data-slot="session-card-status-bar"] [data-slot="tug-status-cell"][data-priority="time"]';
-const Z2_SURFACE = '[data-slot="tug-popover"], [data-slot="tug-placard"]';
+const Z2_SURFACE = '[data-slot="session-reading-shade"][data-raised="true"]';
 const TRANSCRIPT_ENTRY = '[data-slot="tug-transcript-entry"]';
 const ATTACHMENT_TILE = '[data-slot="tug-attachment-preview__tile"]';
 const SLASH_POPUP = '[data-slot="tug-completion-menu"]';
@@ -208,13 +208,13 @@ export async function sessionComposer(part: "send" | "panel", launch: { foregrou
       note(`after the turn: transcript entries ${entriesBefore} → ${entriesAfter}; Z2 per-turn duration ${JSON.stringify(perTurn)}; composer ${JSON.stringify(await a.evalJS<string | null>(composerText))}`);
       expect(entriesAfter, "the stub's next turn arrived in the body's transcript").toBeGreaterThan(entriesBefore);
       expect(await settleFor(() => a.evalJS<boolean>(composerIsEmpty), (v) => v, SETTLE_MS), "the send cleared the composer").toBe(true);
-      // Z2's surfaces open in the body: the time cell's popover, closed by Escape.
+      // Z2's surfaces open in the body: the time cell's shade, lowered by Escape.
       await a.nativeClickAtElement(Z2_TIME_CELL);
       const z2Open = await settleFor(() => a.evalJS<boolean>(`document.querySelector(${JSON.stringify(Z2_SURFACE)}) !== null`), (v) => v, SETTLE_MS);
-      expect(z2Open, "a click on Z2's time cell opens its surface in the body").toBe(true);
+      expect(z2Open, "a click on Z2's time cell raises its shade in the body").toBe(true);
       await app.nativeKey("Escape");
       const z2Closed = await settleFor(() => a.evalJS<boolean>(`document.querySelector(${JSON.stringify(Z2_SURFACE)}) === null`), (v) => v, SETTLE_MS);
-      expect(z2Closed, "Escape closes Z2's surface").toBe(true);
+      expect(z2Closed, "Escape lowers Z2's shade").toBe(true);
       await a.nativeClickAtElement(PROMPT_INPUT);
 
       // ---- Paste: text, then an image, through the real pasteboard ----

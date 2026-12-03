@@ -1,4 +1,4 @@
-//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|drop|find|list|show|check` —
+//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|keep|drop|shelve|unshelve|find|list|show|check` —
 //! a cycle's record, written and read back, and the arc statements that
 //! queue its arcs: checked before they are written, and listed after.
 //!
@@ -8,15 +8,16 @@
 //! reads every cycle on the machine for a broken chain, and every checkout
 //! that keeps cycles for a live arc on none of them. Every entry's state
 //! is derived from the arc log as it is read, never stored, and so is
-//! whether the cycle is closed: `list` leaves a closed cycle out unless
-//! `--all` is passed, and every other verb reads it like any other.
+//! whether the cycle is closed. Shelved is stored, by `shelve`. `list` leaves
+//! a closed or shelved cycle out unless `--all` is passed, and every other
+//! verb reads it like any other.
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use tugarc_core::cycle::{
-    self, ChainBreak, CycleArc, CycleView, DroppedItem, EntryState, NewEntry, Outcome, PlaceArc,
-    Placed, QueueArc, UnattachedArc,
+    self, ChainBreak, CycleArc, CycleView, DroppedItem, EntryState, LineageRepair, NewEntry,
+    Outcome, PlaceArc, Placed, QueueArc, UnattachedArc,
 };
 use tugarc_core::statement::{self, StatedArc};
 use tugcore::instance::Paths;
@@ -105,10 +106,25 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
             ("cycle statement", run_statement(&paths, &source, json))
         }
         CycleCommands::Stated => ("cycle stated", run_stated(&paths, json)),
-        CycleCommands::Drop { id, item } => ("cycle drop", run_drop(&paths, &id, &item, json)),
+        CycleCommands::Keep { id, note } => {
+            ("cycle keep", run_keep(&paths, &id, note.as_deref(), json))
+        }
+        CycleCommands::Propose { id, letter, reason } => (
+            "cycle propose",
+            run_propose(&paths, &id, &letter, &reason, json),
+        ),
+        CycleCommands::Drop { id, item, all } => (
+            "cycle drop",
+            match item {
+                Some(item) if !all => run_drop(&paths, &id, &item, json),
+                _ => run_drop_all(&paths, &id, json),
+            },
+        ),
+        CycleCommands::Shelve { id } => ("cycle shelve", run_shelve(&paths, &id, true, json)),
+        CycleCommands::Unshelve { id } => ("cycle unshelve", run_shelve(&paths, &id, false, json)),
         CycleCommands::List { all } => ("cycle list", run_list(&paths, all, json)),
         CycleCommands::Show { id } => return run_show(&paths, &id, json),
-        CycleCommands::Check => return run_check(&paths, json),
+        CycleCommands::Check { repair } => return run_check(&paths, repair, json),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -308,6 +324,72 @@ fn run_queue(paths: &Paths, req: QueueRequest, json: bool) -> Result<(), AppErro
     Ok(())
 }
 
+#[derive(Serialize)]
+struct KeepPayload {
+    id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
+}
+
+/// `cycle keep`: one `cycle.keep` line naming a cycle of this checkout that
+/// is neither closed nor shelved, by the calling session.
+fn run_keep(paths: &Paths, id: &str, note: Option<&str>, json: bool) -> Result<(), AppError> {
+    use tugarc_core::work_log::{self, WorkKind, WorkObject};
+    let repo = repo()?;
+    let record = cycle::cycles(paths, &repo)
+        .into_iter()
+        .find(|r| r.id == id)
+        .ok_or_else(|| {
+            AppError::Exit1("cycle_absent", format!("this checkout has no cycle {id}"))
+        })?;
+    if cycle::view_cycle(paths, &record).closed {
+        return Err(AppError::Exit1(
+            "cycle_closed",
+            format!("cycle {id} is closed: the keeper leaves finished work alone"),
+        ));
+    }
+    if record.shelved.is_some() {
+        return Err(AppError::Exit1(
+            "cycle_shelved",
+            format!(
+                "cycle {id} is shelved: the keeper leaves it alone until `tugtool cycle unshelve {id}`"
+            ),
+        ));
+    }
+    let note = note
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(String::from);
+    let detail = match &note {
+        Some(note) => serde_json::json!({ "note": note }),
+        None => serde_json::json!({}),
+    };
+    let by = crate::session_identity::work_by(None);
+    work_log::append(
+        paths,
+        &repo,
+        WorkKind::CycleKeep,
+        WorkObject::Cycle {
+            cycle: record.id.clone(),
+            n: 0,
+        },
+        detail,
+        &by,
+    )?;
+    if json {
+        print_ok(
+            "cycle keep",
+            &KeepPayload {
+                id: record.id,
+                note,
+            },
+        );
+    } else {
+        println!("asked the keeper to tend cycle {}", record.id);
+    }
+    Ok(())
+}
+
 /// The brief as the record keeps it: relative to the project root. An
 /// absolute path inside the checkout is made relative; any other path is
 /// passed on as given, for the record to accept or refuse.
@@ -403,6 +485,29 @@ fn run_add_from(
     Ok(())
 }
 
+/// `cycle propose`: state that a sketch is a want of its own, for the user
+/// to confirm or decline.
+fn run_propose(
+    paths: &Paths,
+    id: &str,
+    letter: &str,
+    reason: &str,
+    json: bool,
+) -> Result<(), AppError> {
+    let repo = repo()?;
+    let by = crate::session_identity::work_by(None);
+    let proposed = cycle::propose_want(paths, &repo, id, letter, reason, &by)?;
+    if json {
+        print_ok("cycle propose", &proposed);
+    } else {
+        println!(
+            "proposed sketch {} as a want of its own; it follows {} until the user confirms",
+            proposed.letter, proposed.follows
+        );
+    }
+    Ok(())
+}
+
 fn run_add_sketch(
     paths: &Paths,
     id: &str,
@@ -476,6 +581,66 @@ fn run_drop(paths: &Paths, id: &str, item: &str, json: bool) -> Result<(), AppEr
             DroppedItem::Entry(n) => println!("{n}  dropped"),
             DroppedItem::Sketch(letter) => println!("{letter}  dropped"),
         }
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct DropAllPayload {
+    id: String,
+    #[serde(flatten)]
+    done: cycle::ClosedCycle,
+}
+
+/// `cycle drop --all`: drop what is left on a cycle, and print each item
+/// dropped and then how the cycle reads. A cycle with nothing to drop prints
+/// only that last line.
+fn run_drop_all(paths: &Paths, id: &str, json: bool) -> Result<(), AppError> {
+    let repo = repo()?;
+    let done = cycle::close_cycle(paths, &repo, id)?;
+    if json {
+        print_ok(
+            "cycle drop",
+            DropAllPayload {
+                id: id.to_string(),
+                done,
+            },
+        );
+    } else {
+        for item in &done.dropped {
+            match item {
+                DroppedItem::Entry(n) => println!("{n}  dropped"),
+                DroppedItem::Sketch(letter) => println!("{letter}  dropped"),
+            }
+        }
+        println!("{id}  {}", if done.closed { "closed" } else { "open" });
+    }
+    Ok(())
+}
+
+/// `cycle shelve` and `cycle unshelve`: set or clear the cycle's shelved
+/// mark, and print how the cycle now reads.
+fn run_shelve(paths: &Paths, id: &str, shelve: bool, json: bool) -> Result<(), AppError> {
+    let repo = repo()?;
+    let done = if shelve {
+        cycle::shelve_cycle(paths, &repo, id)?
+    } else {
+        cycle::unshelve_cycle(paths, &repo, id)?
+    };
+    if json {
+        let command = if shelve {
+            "cycle shelve"
+        } else {
+            "cycle unshelve"
+        };
+        print_ok(command, done);
+    } else {
+        let reads = if done.shelved.is_some() {
+            "shelved"
+        } else {
+            "in view"
+        };
+        println!("{id}  {reads}");
     }
     Ok(())
 }
@@ -567,6 +732,9 @@ struct ListRow {
     landed: usize,
     total: usize,
     closed: bool,
+    /// When the cycle was shelved, while it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shelved: Option<String>,
 }
 
 fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
@@ -580,12 +748,13 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
                 total: view.entries.len(),
                 landed: view.landed,
                 closed: view.closed,
+                shelved: view.shelved,
                 id: view.id,
                 name: view.name,
                 updated: view.updated,
             }
         })
-        .filter(|row| all || !row.closed)
+        .filter(|row| all || (!row.closed && row.shelved.is_none()))
         .collect();
     if json {
         print_ok("cycle list", rows);
@@ -593,8 +762,13 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
     }
     for row in &rows {
         let closed = if row.closed { "  closed" } else { "" };
+        let shelved = if row.shelved.is_some() {
+            "  shelved"
+        } else {
+            ""
+        };
         println!(
-            "{}  {}/{}  {}{closed}",
+            "{}  {}/{}  {}{closed}{shelved}",
             row.id, row.landed, row.total, row.name
         );
     }
@@ -639,12 +813,23 @@ struct CheckPayload {
     breaks: Vec<ChainBreak>,
     /// Live arcs no cycle's entry carries.
     unattached: Vec<UnattachedArc>,
+    /// The sketches `--repair` made followers on this run.
+    repaired: Vec<LineageRepair>,
 }
 
 /// `cycle check`: every cycle on the machine that breaks the chain, and every
 /// live arc on no cycle. Exits 1 when there is either, so the verb is a check
-/// a script can branch on.
-fn run_check(paths: &Paths, json: bool) -> ExitCode {
+/// a script can branch on. With `repair`, each sketch that stands alone
+/// unconfirmed is made a follower first, and the check reads what is left.
+fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
+    let repaired = if repair {
+        match cycle::repair_lineage(paths) {
+            Ok(repaired) => repaired,
+            Err(e) => return AppError::from(e).report("cycle check", json),
+        }
+    } else {
+        Vec::new()
+    };
     let breaks = cycle::check_cycles(paths);
     let unattached = cycle::unattached_arcs(paths);
     let clean = breaks.is_empty() && unattached.is_empty();
@@ -655,11 +840,19 @@ fn run_check(paths: &Paths, json: bool) -> ExitCode {
                 clean,
                 breaks,
                 unattached,
+                repaired,
             },
         );
-    } else if clean {
-        println!("every cycle on this machine is whole, and every live arc is on one");
     } else {
+        for r in &repaired {
+            println!(
+                "{}  {}  sketch {} now follows {}",
+                r.id, r.name, r.letter, r.follows
+            );
+        }
+        if clean {
+            println!("every cycle on this machine is whole, and every live arc is on one");
+        }
         for b in &breaks {
             println!("{}  {}  {}", b.id, b.name, b.project_dir);
             for problem in &b.problems {
@@ -690,16 +883,28 @@ fn state_word(state: EntryState) -> &'static str {
 /// The plain-text form of `cycle show`.
 fn render(view: &CycleView) -> String {
     let mut out = format!(
-        "{}  {}  {}/{} landed{}\n",
+        "{}  {}  {}/{} landed{}{}\n",
         view.id,
         view.name,
         view.landed,
         view.entries.len(),
-        if view.closed { "  closed" } else { "" }
+        if view.closed { "  closed" } else { "" },
+        if view.shelved.is_some() {
+            "  shelved"
+        } else {
+            ""
+        }
     );
     for s in &view.sketches {
         let dropped = if s.dropped.is_some() { "  dropped" } else { "" };
-        out.push_str(&format!("  {}  sketch {}{dropped}\n", s.letter, s.id));
+        let follows = match &s.follows {
+            Some(letter) => format!("  follows {letter}"),
+            None => String::new(),
+        };
+        out.push_str(&format!(
+            "  {}  sketch {}{dropped}{follows}\n",
+            s.letter, s.id
+        ));
     }
     for e in &view.entries {
         let mut line = format!(
@@ -731,5 +936,89 @@ fn render(view: &CycleView) -> String {
             ));
         }
     }
+    if let Some(stale) = &view.stale {
+        let landed: Vec<String> = stale.landed.iter().map(u32::to_string).collect();
+        out.push_str(&format!(
+            "  stale: {} landed since the briefs ahead last changed\n",
+            landed.join(",")
+        ));
+    }
+    let from = view.acts.len().saturating_sub(5);
+    for act in &view.acts[from..] {
+        let date = act.at.get(..10).unwrap_or(&act.at);
+        out.push_str(&format!("  {date}  {}\n", act.what));
+    }
+    if let Some(run) = &view.last_run {
+        let at = run.at.get(..16).unwrap_or(&run.at).replace('T', " ");
+        let said = match run.outcome.as_str() {
+            "ran" => format!("ran, {} of {} changes applied", run.applied, run.returned),
+            "failed" => format!(
+                "failed: {}",
+                run.error.as_deref().unwrap_or("no reason was given")
+            ),
+            "off" => "did not run: the keeper is off".to_string(),
+            other => other.to_string(),
+        };
+        out.push_str(&format!("  last keeper run {at}: {said}\n"));
+        for r in &run.rejected {
+            out.push_str(&format!("    {} {}: {}\n", r.how, r.change, r.reason));
+        }
+    }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn show_prints_the_last_keeper_run_and_every_change_it_turned_away() {
+        let record: tugarc_core::cycle::CycleRecord = serde_json::from_value(serde_json::json!({
+            "id": "3f9a1c2e",
+            "name": "Run",
+            "created": "2026-11-28T00:00:00Z",
+            "updated": "2026-11-28T00:00:00Z",
+            "project_dir": "/p",
+            "last_run": {
+                "at": "2026-11-28T10:15:30Z",
+                "outcome": "ran",
+                "returned": 3,
+                "applied": 1,
+                "rejected": [
+                    {"change": "pin", "how": "dropped", "reason": "cites a turn it was not shown"},
+                    {"change": "adopt", "how": "refused", "reason": "entry 2 was stated by a list"}
+                ]
+            }
+        }))
+        .unwrap();
+        let text = render(&tugarc_core::cycle::view_cycle_in("", &record));
+        assert!(
+            text.contains("  last keeper run 2026-11-28 10:15: ran, 1 of 3 changes applied\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("    dropped pin: cites a turn it was not shown\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("    refused adopt: entry 2 was stated by a list\n"),
+            "{text}"
+        );
+
+        let mut failed = record.clone();
+        failed.last_run = Some(tugarc_core::keeper::KeeperRun {
+            extra: Default::default(),
+            at: "2026-11-28T11:00:00Z".into(),
+            outcome: "failed".into(),
+            error: Some("the model could not be asked".into()),
+            returned: 0,
+            applied: 0,
+            rejected: Vec::new(),
+        });
+        let text = render(&tugarc_core::cycle::view_cycle_in("", &failed));
+        assert!(
+            text.contains("failed: the model could not be asked"),
+            "{text}"
+        );
+    }
 }

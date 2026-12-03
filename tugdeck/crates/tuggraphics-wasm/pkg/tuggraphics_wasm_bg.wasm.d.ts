@@ -3,6 +3,7 @@
 export const memory: WebAssembly.Memory;
 export const compile_round: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const find_text: (a: number, b: number, c: number, d: number) => [number, number];
+export const map_wires: (a: number, b: number) => [number, number, number];
 export const render_program: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const validate: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const __wbindgen_malloc: (a: number, b: number) => number;

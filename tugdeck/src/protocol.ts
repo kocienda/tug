@@ -16,6 +16,7 @@
 import type { InboundMessage, ReplayWindow } from "@tugproto/inbound";
 import type { ControlAction } from "@tugproto/control";
 import type { ReplayRequestReason } from "./lib/reload-reasons";
+import type { CycleWire } from "./lib/changeset-types";
 
 /** Feed identifiers for different data streams (open u8 namespace) */
 export const FeedId = {
@@ -836,6 +837,27 @@ export function encodeSearchArcs(opts: {
 }
 
 /**
+ * Build a `read_arc` CONTROL request frame — "give me this arc's whole
+ * record, steps included." `created` is the generation's start when the
+ * asker knows it, which is what tells one use of a name from the next. The
+ * response is `read_arc_ok`, for an arc that is running and for one that
+ * ended long ago alike; an arc nothing records answers with status `absent`.
+ */
+export function encodeReadArc(
+  projectDir: string,
+  name: string,
+  created: string | undefined,
+  requestId: string,
+): Frame {
+  return controlFrame("read_arc", {
+    project_dir: projectDir,
+    name,
+    ...(created !== undefined ? { created } : {}),
+    request_id: requestId,
+  });
+}
+
+/**
  * Build a `resolve_sketches` CONTROL request frame — "which of these sketch
  * ids does this machine hold, and where?" An id is looked for under every
  * checkout, so a sketch cited from another project still resolves. The
@@ -847,6 +869,21 @@ export function encodeResolveSketches(
   ids: readonly string[],
 ): Frame {
   return controlFrame("resolve_sketches", { project_dir: projectDir, ids });
+}
+
+/**
+ * Build a `resolve_cycles` CONTROL request frame — "which of these cycle ids
+ * does this machine hold, and what are they?" An id is looked for under every
+ * checkout, so a cycle cited from another project, or one the feed's cap left
+ * out, still resolves. The response is
+ * `resolve_cycles_ok { project_dir, found, missing }`, every asked id in
+ * exactly one of the two lists.
+ */
+export function encodeResolveCycles(
+  projectDir: string,
+  ids: readonly string[],
+): Frame {
+  return controlFrame("resolve_cycles", { project_dir: projectDir, ids });
 }
 
 /**
@@ -1938,6 +1975,30 @@ export interface ResolveSketchesOk {
   missing: readonly string[];
 }
 
+/** Where a cycle stands: its work still running, finished, or set aside. */
+export type CycleRefState = "open" | "closed" | "shelved";
+
+/** One cycle a `resolve_cycles_ok` found. */
+export interface ResolvedCycle {
+  id: string;
+  name: string;
+  /** The checkout the cycle belongs to, which need not be the asker's. */
+  projectDir: string;
+  /** How many of its entries have joined. */
+  landed: number;
+  /** How many entries it has. */
+  entries: number;
+  state: CycleRefState;
+}
+
+/** The decoded `resolve_cycles_ok` CONTROL response. */
+export interface ResolveCyclesOk {
+  projectDir: string;
+  found: readonly ResolvedCycle[];
+  /** The asked ids no checkout on this machine holds. */
+  missing: readonly string[];
+}
+
 /** One sketch a `search_sketches` request found. */
 export interface SearchedSketch {
   id: string;
@@ -2014,6 +2075,123 @@ export function decodeSearchArcsOk(payload: unknown): SearchArcsOk | null {
 }
 
 /**
+ * Build a `read_closed_cycles` CONTROL request frame — "give me `limit` of
+ * this project's closed cycles from `offset`, newest closed first." The
+ * frame sends a project's first closed cycles; this reads the ones past
+ * them, a page at a time. The response is `read_closed_cycles_ok`.
+ */
+export function encodeReadClosedCycles(projectDir: string, offset: number, limit: number, requestId: string): Frame {
+  return controlFrame("read_closed_cycles", { project_dir: projectDir, offset, limit, request_id: requestId });
+}
+
+/** The decoded `read_closed_cycles_ok` CONTROL response: one page of a project's closed cycles. */
+export interface ReadClosedCyclesOk {
+  projectDir: string;
+  /** Where the page starts in the project's newest-closed-first order. */
+  offset: number;
+  cycles: readonly CycleWire[];
+  /** How many closed cycles follow the page. */
+  more: number;
+}
+
+/**
+ * Type guard + decoder for `read_closed_cycles_ok`. A frame with no project
+ * is refused; a cycle with no id or no entries list is dropped, since it
+ * cannot be drawn.
+ */
+export function decodeReadClosedCyclesOk(payload: unknown): ReadClosedCyclesOk | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const obj = payload as Record<string, unknown>;
+  if (obj.action !== "read_closed_cycles_ok") return null;
+  if (typeof obj.project_dir !== "string" || obj.project_dir.length === 0) return null;
+  const cycles: CycleWire[] = [];
+  if (Array.isArray(obj.cycles)) {
+    for (const cycle of obj.cycles) {
+      if (typeof cycle !== "object" || cycle === null) continue;
+      const c = cycle as Record<string, unknown>;
+      if (typeof c.id !== "string" || !Array.isArray(c.entries)) continue;
+      cycles.push(cycle as CycleWire);
+    }
+  }
+  return {
+    projectDir: obj.project_dir,
+    offset: typeof obj.offset === "number" ? obj.offset : 0,
+    cycles,
+    more: typeof obj.more === "number" ? obj.more : 0,
+  };
+}
+
+/** The decoded `read_arc_ok` CONTROL response: one arc's record, keyed as asked. */
+export interface ReadArcOk {
+  projectDir: string;
+  name: string;
+  /** The generation's start as the asker gave it, or null when it gave none. */
+  created: string | null;
+  record: {
+    status: "live" | "joined" | "discarded" | "abandoned" | "paperwork" | "absent";
+    steps: readonly { title: string; status: string }[];
+    stepsFrom: "plan" | "tasks" | null;
+    joinSha: string | null;
+    endedAt: string | null;
+    documents: readonly { kind: string; path: string }[];
+  };
+}
+
+const ARC_RECORD_STATUSES: ReadonlySet<string> = new Set([
+  "live",
+  "joined",
+  "discarded",
+  "abandoned",
+  "paperwork",
+  "absent",
+]);
+
+/**
+ * Type guard + decoder for `read_arc_ok`. A frame with no project, no name or
+ * a status this build does not know is refused; a malformed step or document
+ * is dropped, since neither can be drawn.
+ */
+export function decodeReadArcOk(payload: unknown): ReadArcOk | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const obj = payload as Record<string, unknown>;
+  if (obj.action !== "read_arc_ok") return null;
+  if (typeof obj.project_dir !== "string" || obj.project_dir.length === 0) return null;
+  if (typeof obj.name !== "string" || obj.name.length === 0) return null;
+  if (typeof obj.status !== "string" || !ARC_RECORD_STATUSES.has(obj.status)) return null;
+  const steps: { title: string; status: string }[] = [];
+  if (Array.isArray(obj.steps)) {
+    for (const step of obj.steps) {
+      if (typeof step !== "object" || step === null) continue;
+      const s = step as Record<string, unknown>;
+      if (typeof s.title !== "string" || typeof s.status !== "string") continue;
+      steps.push({ title: s.title, status: s.status });
+    }
+  }
+  const documents: { kind: string; path: string }[] = [];
+  if (Array.isArray(obj.documents)) {
+    for (const doc of obj.documents) {
+      if (typeof doc !== "object" || doc === null) continue;
+      const d = doc as Record<string, unknown>;
+      if (typeof d.kind !== "string" || typeof d.path !== "string") continue;
+      documents.push({ kind: d.kind, path: d.path });
+    }
+  }
+  return {
+    projectDir: obj.project_dir,
+    name: obj.name,
+    created: typeof obj.created === "string" && obj.created.length > 0 ? obj.created : null,
+    record: {
+      status: obj.status as ReadArcOk["record"]["status"],
+      steps,
+      stepsFrom: obj.steps_from === "plan" || obj.steps_from === "tasks" ? obj.steps_from : null,
+      joinSha: typeof obj.join_sha === "string" ? obj.join_sha : null,
+      endedAt: typeof obj.ended_at === "string" ? obj.ended_at : null,
+      documents,
+    },
+  };
+}
+
+/**
  * Type guard + decoder for `resolve_sketches_ok`. A frame with no project is
  * refused; a found row with a malformed id or no project is dropped, since
  * neither can be opened.
@@ -2048,6 +2226,45 @@ export function decodeResolveSketchesOk(
         projectDir: e.project_dir,
         arc: decodeSketchArc(e.arc),
         versions,
+      });
+    }
+  }
+  const missing = Array.isArray(obj.missing)
+    ? obj.missing.filter(
+        (id): id is string => typeof id === "string" && id.length > 0,
+      )
+    : [];
+  return { projectDir: obj.project_dir, found, missing };
+}
+
+/**
+ * Type guard + decoder for `resolve_cycles_ok`. A frame with no project is
+ * refused; a found row with a malformed id, no project or no known state is
+ * dropped, since none of them can be read back.
+ */
+export function decodeResolveCyclesOk(payload: unknown): ResolveCyclesOk | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const obj = payload as Record<string, unknown>;
+  if (obj.action !== "resolve_cycles_ok") return null;
+  if (typeof obj.project_dir !== "string" || obj.project_dir.length === 0) {
+    return null;
+  }
+  const found: ResolvedCycle[] = [];
+  if (Array.isArray(obj.found)) {
+    for (const entry of obj.found) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const e = entry as Record<string, unknown>;
+      // A cycle id is eight lowercase hex characters, as a sketch's is.
+      if (!isSketchId(e.id)) continue;
+      if (typeof e.project_dir !== "string" || e.project_dir.length === 0) continue;
+      if (e.state !== "open" && e.state !== "closed" && e.state !== "shelved") continue;
+      found.push({
+        id: e.id,
+        name: typeof e.name === "string" ? e.name : "",
+        projectDir: e.project_dir,
+        landed: typeof e.landed === "number" ? e.landed : 0,
+        entries: typeof e.entries === "number" ? e.entries : 0,
+        state: e.state,
       });
     }
   }

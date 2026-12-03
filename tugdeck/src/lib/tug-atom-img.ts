@@ -26,6 +26,7 @@ import { getTokenValue } from "@/theme-tokens";
 import { applyAtomIdentityAttrs } from "@/lib/atom-identity-attrs";
 import type {
   AtomArcRef,
+  AtomCycleRef,
   AtomSessionRef,
   AtomSketchRef,
 } from "@/lib/atom-identity-attrs";
@@ -138,6 +139,8 @@ export interface AtomSegment {
   arc?: AtomArcRef;
   /** For a sketch atom: the checkout its sketch belongs to. */
   sketch?: AtomSketchRef;
+  /** For a cycle atom: the checkout its cycle belongs to. */
+  cycle?: AtomCycleRef;
 }
 
 /** Label display mode for file paths. */
@@ -188,6 +191,8 @@ export interface AtomImgOptions {
   arc?: AtomArcRef;
   /** For a sketch atom: written onto the `<img>` as `data-atom-sketch-*`. */
   sketch?: AtomSketchRef;
+  /** For a cycle atom: written onto the `<img>` as `data-atom-cycle-*`. */
+  cycle?: AtomCycleRef;
   /**
    * Which face to bake, and the value the `<img>` records in
    * `data-chip-variant`. Defaults to `"default"`. The widget passes
@@ -214,6 +219,9 @@ const ATOM_ICON_PATHS: Record<string, string> = {
   // PencilLine — a sketch is the drawn shape of an idea.
   sketch:
     '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
+  // Repeat — a cycle is a run of related work that comes back round.
+  cycle:
+    '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
 };
 
 // ---- Layout constants ----
@@ -678,7 +686,7 @@ function paintPillChip(
       ctx.lineWidth = w;
       ctx.stroke();
     } else if (mark === "icon") {
-      // An arc's or a sketch's glyph, stroked in the pill's own ink: the pill
+      // An arc's, a sketch's or a cycle's glyph, stroked in the pill's own ink: the pill
       // has no wash for a separate icon token to read against.
       ctx.save();
       ctx.translate(g.iconX, g.iconY);
@@ -1002,6 +1010,7 @@ export function createAtomImgElement(
     ...(options?.session !== undefined ? { session: options.session } : {}),
     ...(options?.arc !== undefined ? { arc: options.arc } : {}),
     ...(options?.sketch !== undefined ? { sketch: options.sketch } : {}),
+    ...(options?.cycle !== undefined ? { cycle: options.cycle } : {}),
   });
   img.title = value;
   // [L06] — the face is DOM, not state. Written always, including the

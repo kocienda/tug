@@ -195,6 +195,10 @@ export function CardsSessionRow({
         // also what defers the press's selection to the click, so a session
         // row in a parked workspace no longer goes there on mousedown.
         onPointerDown={(e) => onRowPointerDown(orderKey, e)}
+        // The row's click fronts its card, so the press claims nothing: the
+        // click is the one focus change, and a bullseyed card is left by that
+        // click's cut or raise rather than by a settle the press started.
+        data-no-activate=""
         data-session-id={tugSessionId}
         data-cards-row-id={orderKey}
         data-cards-row-group="sessions"
@@ -284,6 +288,8 @@ export function CardsUnconnectedSessionRow({
         </>
       }
       onPointerDown={(e) => onRowPointerDown(orderKey, e)}
+      // Fronts its card on the click, as a connected row does.
+      data-no-activate=""
       data-testid="cards-unconnected-session-row"
       data-cards-row-id={orderKey}
       data-cards-row-group="sessions"

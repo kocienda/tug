@@ -21,6 +21,11 @@
 //! generation. How far an entry has got is never stored: it is derived from
 //! the arc log each time the record is read, and so is whether the cycle is
 //! closed: every entry settled and no sketch still pending.
+//!
+//! Shelved is the one fact about a whole cycle that is stored: the user's
+//! statement that its work can wait. A shelved cycle is open and keeps every
+//! entry and sketch as it was; it is left out of view until it is unshelved
+//! by hand or by work being added to it.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -32,13 +37,18 @@ use tugtool_core::session::now_iso8601;
 
 use crate::arc::{ArcStageLine, read_arc_in};
 use crate::error::ArcError;
+use crate::keeper::{KeeperAct, KeeperPin, KeeperRun, StaleNote, TakenOff};
 use crate::log::{
     ArcFate, arc_fates, generation_started_at, is_terminal, split_log_line, validate_arc_name,
 };
 use crate::ops::main_repo_root;
 use crate::record_lock::{LockMode, hold};
-use crate::sketch::{find_sketch, valid_id, write_atomically};
-use crate::work_log::{self, By, Privacy, WorkKind, WorkObject};
+use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
+use crate::record_version::{BASE_VERSION, Extra, refuse_newer, unversioned};
+use crate::sketch::find_sketch;
+#[cfg(test)]
+use crate::work_log::Privacy;
+use crate::work_log::{self, By, WorkKind, WorkObject};
 
 /// The record file in a cycle's directory.
 pub const CYCLE_JSON: &str = "cycle.json";
@@ -89,6 +99,17 @@ pub struct CycleEntry {
     /// knows it; an arc that is open or joined outranks it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropped: Option<String>,
+    /// The name a stated list used for this entry's arc, when the arc opened
+    /// under another name and the keeper matched the two.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listed_as: Option<String>,
+    /// The cycle this entry was moved from, when the keeper adopted it onto
+    /// the run its arc landed in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adopted_from: Option<String>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// Every entry written before the mark existed was planned work.
@@ -112,6 +133,9 @@ impl Default for CycleEntry {
             note: None,
             added: String::new(),
             dropped: None,
+            listed_as: None,
+            adopted_from: None,
+            extra: Extra::new(),
         }
     }
 }
@@ -127,9 +151,53 @@ pub struct StatedBy {
     /// removes an entry it added and returns one it named to what it was.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub added: bool,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// The version a cycle's record takes when one of its sketches first holds a
+/// lineage field ([`CycleSketch::follows`], `proposal` or `confirmed`). The
+/// rule about those fields is kept by this writer, so a binary that predates
+/// the rule reads such a cycle and is refused when it tries to save it.
+pub const LINEAGE_VERSION: u32 = 2;
+
+/// A model's statement that a sketch is a want of its own, for the user to
+/// confirm or decline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SketchProposal {
+    /// Why, in one sentence.
+    pub reason: String,
+    /// The session that proposed it, or the keeper; absent when that session
+    /// is private or its privacy is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    pub at: String,
+    /// When the user declined it. A declined proposal stays on the record so
+    /// the same proposal is never raised again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declined: Option<String>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// The user's confirmation that a sketch is a want of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SketchConfirmation {
+    /// The reason of the proposal that was confirmed.
+    pub reason: String,
+    pub at: String,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// One sketch on a cycle: the sketch store's id under the cycle's letter.
+///
+/// Every sketch after a cycle's first either follows an earlier one or was
+/// confirmed by the user as a want of its own. A sketch's want is the sketch
+/// at the head of the line it follows ([`want_of`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CycleSketch {
     pub letter: String,
@@ -146,11 +214,27 @@ pub struct CycleSketch {
     /// When the sketch was dropped by hand, as one no entry will come from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropped: Option<String>,
+    /// The letter of the earlier sketch this one follows. The writer chooses
+    /// it when the sketch is added; only a confirmation removes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<String>,
+    /// A proposal that this sketch is a want of its own, pending or declined.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<SketchProposal>,
+    /// Set when the user confirmed this sketch as a want of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed: Option<SketchConfirmation>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// A cycle's record: its `cycle.json`, and where it lies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CycleRecord {
+    /// The record's version ([`crate::record_version`]); 1 when absent.
+    #[serde(default = "unversioned")]
+    pub version: u32,
     pub id: String,
     pub name: String,
     pub created: String,
@@ -169,6 +253,35 @@ pub struct CycleRecord {
     /// given again, so this runs past every number the record has held.
     #[serde(default)]
     pub next_n: u32,
+    /// The keeper's log of what it changed on this cycle, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<KeeperAct>,
+    /// Set while unlisted work has landed since a brief still ahead last
+    /// changed; cleared when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale: Option<StaleNote>,
+    /// Changes the user said the keeper must not make again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pins: Vec<KeeperPin>,
+    /// Queued arcs the keeper took off, so an identical restatement of the
+    /// list that named them does not bring them back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken_off: Vec<TakenOff>,
+    /// The cycle this record's one entry was adopted by. A record with this
+    /// set and no entries is closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_to: Option<String>,
+    /// When the cycle was shelved by hand: set aside whole, with nothing
+    /// dropped. Stored, because only the user knows it; closed never reads
+    /// it. Cleared by [`unshelve_cycle`] and by any write that adds work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
+    /// The outcome of the keeper's most recent run on this cycle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<KeeperRun>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
     /// The record's directory. Read from where it was found, never stored.
     #[serde(skip)]
     pub dir: PathBuf,
@@ -208,6 +321,20 @@ pub fn create_cycle(
     name: &str,
     created_by: Option<&str>,
 ) -> Result<CycleRecord, ArcError> {
+    let record = new_cycle(paths, repo, name, created_by)?;
+    write_record(&record)?;
+    Ok(record)
+}
+
+/// A cycle named `name` for this checkout, minted and built but not yet
+/// written. A placement that starts a cycle builds the whole record first
+/// and writes it once, so a refusal on the way leaves no empty cycle.
+fn new_cycle(
+    paths: &Paths,
+    repo: &Path,
+    name: &str,
+    created_by: Option<&str>,
+) -> Result<CycleRecord, ArcError> {
     let name = name.trim();
     if name.is_empty() {
         return Err(ArcError::Refused("a cycle needs a name".into()));
@@ -215,6 +342,8 @@ pub fn create_cycle(
     let id = mint_id(paths);
     let now = now_iso8601();
     let record = CycleRecord {
+        version: BASE_VERSION,
+        extra: Extra::new(),
         dir: cycle_root(paths, repo).join(&id),
         id,
         name: name.to_string(),
@@ -228,8 +357,14 @@ pub fn create_cycle(
         entries: Vec::new(),
         sketches: Vec::new(),
         next_n: 1,
+        acts: Vec::new(),
+        stale: None,
+        pins: Vec::new(),
+        taken_off: Vec::new(),
+        moved_to: None,
+        shelved: None,
+        last_run: None,
     };
-    write_record(&record)?;
     Ok(record)
 }
 
@@ -337,6 +472,14 @@ pub(crate) fn is_carried(log: &str, entry: &CycleEntry) -> bool {
     })
 }
 
+/// Whether `entry`'s arc link is a generation that ended in a discard.
+fn is_discarded(log: &str, entry: &CycleEntry) -> bool {
+    entry
+        .arc
+        .as_ref()
+        .is_some_and(|link| link_status(log, link) == LinkStatus::Discarded)
+}
+
 /// The cycle in this checkout that holds sketch `sketch_id`, with the
 /// letter it holds it under, the most recently changed cycle first. This is
 /// how a brief finds its cycle from the sketch it comes from, never from the
@@ -411,6 +554,7 @@ pub(crate) fn add_entry_held(
     }
     let mut entries = record.entries.clone();
     entries.push(CycleEntry {
+        extra: Extra::new(),
         n,
         brief: brief.to_string(),
         brief_id: String::new(),
@@ -430,6 +574,8 @@ pub(crate) fn add_entry_held(
             .filter(|s| !s.is_empty()),
         added: now_iso8601(),
         dropped: None,
+        listed_as: None,
+        adopted_from: None,
     });
     if let Some(at) = wait_loop(&entries) {
         return Err(ArcError::Refused(format!(
@@ -444,7 +590,22 @@ pub(crate) fn add_entry_held(
     record.entries = entries;
     record.next_n = n + 1;
     undrop_sketches(record, n);
+    record.shelved = None;
     Ok(n)
+}
+
+/// Remove entry `n` from `record`: the entry dropped, every wait on it
+/// scrubbed, and `next_n` kept past it so its number is never given again.
+/// A number the record does not hold changes nothing.
+pub(crate) fn remove_entry(record: &mut CycleRecord, n: u32) {
+    if record.entry(n).is_none() {
+        return;
+    }
+    record.entries.retain(|e| e.n != n);
+    for e in &mut record.entries {
+        e.waits.retain(|&w| w != n);
+    }
+    record.next_n = record.next_n.max(n + 1);
 }
 
 /// The number a new entry of `record` is given: past every number it holds
@@ -573,6 +734,9 @@ fn relative_brief(brief: &str) -> Result<String, ArcError> {
 /// `brief` is the brief that wrote the sketch up, when that brief has no arc
 /// of its own. It is added to a sketch that carries none; the brief a sketch
 /// already carries is never replaced, so naming a different one is refused.
+///
+/// A sketch added to a cycle that already has one follows an earlier sketch,
+/// chosen by [`mint_sketch`]. No caller can add one as a want of its own.
 pub fn add_sketch(
     paths: &Paths,
     repo: &Path,
@@ -582,6 +746,27 @@ pub fn add_sketch(
 ) -> Result<String, ArcError> {
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
+    let (letter, changed) = add_sketch_held(paths, repo, &mut record, sketch_id, brief, None)?;
+    if changed {
+        save(&mut record)?;
+    }
+    Ok(letter)
+}
+
+/// [`add_sketch`] on a record whose lock the caller holds, without the save.
+/// Returns the sketch's letter and whether the record changed.
+///
+/// `written_from` is the record id of the brief the sketch was written from,
+/// when the caller knows one. It is a fact about the sketch, and
+/// [`mint_sketch`] reads it; it is never a choice of what to follow.
+fn add_sketch_held(
+    paths: &Paths,
+    repo: &Path,
+    record: &mut CycleRecord,
+    sketch_id: &str,
+    brief: Option<&str>,
+    written_from: Option<&str>,
+) -> Result<(String, bool), ArcError> {
     let brief = brief.map(relative_brief).transpose()?;
     let brief_id = brief
         .as_deref()
@@ -591,38 +776,502 @@ pub fn add_sketch(
     if let Some(at) = record.sketches.iter().position(|s| s.id == sketch_id) {
         let letter = record.sketches[at].letter.clone();
         let held_id = record.sketches[at].brief_id.clone();
-        match (&record.sketches[at].brief, brief) {
-            (_, None) => {}
-            (Some(held), Some(given)) if *held == given || held_id == brief_id => {}
-            (Some(held), Some(_)) => {
-                return Err(ArcError::Refused(format!(
-                    "sketch {letter} already carries the brief {held}"
-                )));
+        return match (&record.sketches[at].brief, brief) {
+            (_, None) => Ok((letter, false)),
+            (Some(held), Some(given)) if *held == given || held_id == brief_id => {
+                Ok((letter, false))
             }
+            (Some(held), Some(_)) => Err(ArcError::Refused(format!(
+                "sketch {letter} already carries the brief {held}"
+            ))),
             (None, Some(given)) => {
                 record.sketches[at].brief = Some(given);
                 record.sketches[at].brief_id = brief_id;
-                save(&mut record)?;
+                Ok((letter, true))
             }
-        }
-        return Ok(letter);
+        };
     }
     if find_sketch(paths, sketch_id).is_empty() {
         return Err(ArcError::Refused(format!(
             "sketch {sketch_id} is not in the sketch store"
         )));
     }
+    let letter = mint_sketch(
+        record,
+        sketch_id,
+        brief,
+        brief_id,
+        now_iso8601(),
+        written_from,
+    );
+    Ok((letter, true))
+}
+
+/// Give sketch `sketch_id` the cycle's next letter: the one place a letter is
+/// minted, and so the one place the rule about a new sketch's standing lives.
+///
+/// A cycle's first sketch is a want of its own. Every later one is added as
+/// following an earlier sketch ([`followed`]), and the record becomes
+/// [`LINEAGE_VERSION`]. Nothing here adds a later sketch as a want of its
+/// own: that takes a proposal the user confirms.
+pub(crate) fn mint_sketch(
+    record: &mut CycleRecord,
+    sketch_id: &str,
+    brief: Option<String>,
+    brief_id: Option<String>,
+    added: String,
+    written_from: Option<&str>,
+) -> String {
     let letter = letter_for(record.sketches.len());
+    let follows = followed(record, written_from);
+    if follows.is_some() {
+        holds_lineage(record);
+    }
     record.sketches.push(CycleSketch {
+        extra: Extra::new(),
         letter: letter.clone(),
         id: sketch_id.to_string(),
         brief,
         brief_id,
-        added: now_iso8601(),
+        added,
         dropped: None,
+        follows,
+        proposal: None,
+        confirmed: None,
     });
-    save(&mut record)?;
-    Ok(letter)
+    // A new sketch is the work being talked about again.
+    record.shelved = None;
+    letter
+}
+
+/// Mark `record` as holding a lineage field. Call it wherever a sketch gains
+/// a follows link, a proposal or a confirmation.
+pub(crate) fn holds_lineage(record: &mut CycleRecord) {
+    record.version = record.version.max(LINEAGE_VERSION);
+}
+
+/// Whether the sketch at `index` is a want of its own: the cycle's first, or
+/// one the user confirmed. A later sketch that follows nothing and carries no
+/// confirmation is an old record's shape, and is not one.
+fn is_own_want(sketches: &[CycleSketch], index: usize) -> bool {
+    sketches
+        .get(index)
+        .is_some_and(|s| s.follows.is_none() && (index == 0 || s.confirmed.is_some()))
+}
+
+/// The letters of the sketches on `record` that stand alone with no
+/// confirmation: every sketch after the first that follows nothing and that
+/// the user never confirmed. It is the shape of a second letter written
+/// before a later sketch had to follow, and [`repair_lineage`] mends it.
+pub fn unconfirmed_wants(record: &CycleRecord) -> Vec<String> {
+    record
+        .sketches
+        .iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(_, s)| s.follows.is_none() && s.confirmed.is_none())
+        .map(|(_, s)| s.letter.clone())
+        .collect()
+}
+
+/// One sketch [`repair_lineage`] made a follower.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LineageRepair {
+    pub id: String,
+    pub name: String,
+    pub project_dir: String,
+    pub letter: String,
+    pub follows: String,
+}
+
+/// Make every unconfirmed want on this machine a follower, and return what
+/// was changed.
+///
+/// Each sketch [`unconfirmed_wants`] names is given the link the writer would
+/// have given it when it was added: the most recent sketch before it that is
+/// a want of its own and not dropped. It keeps its letter, and the cycle
+/// becomes [`LINEAGE_VERSION`]. Each cycle is read and written under its own
+/// lock. A record that is whole is not written.
+pub fn repair_lineage(paths: &Paths) -> Result<Vec<LineageRepair>, ArcError> {
+    let mut repaired = Vec::new();
+    for found in all_cycles(paths) {
+        if unconfirmed_wants(&found).is_empty() {
+            continue;
+        }
+        let _held =
+            crate::record_lock::hold(&found.dir, CYCLE_LOCK, crate::record_lock::LockMode::Wait)?;
+        let Some(mut record) = read_record(&found.dir) else {
+            continue;
+        };
+        let mut changed = false;
+        for at in 1..record.sketches.len() {
+            let s = &record.sketches[at];
+            if s.follows.is_some() || s.confirmed.is_some() {
+                continue;
+            }
+            let Some(follows) = recent_want(&record.sketches[..at]) else {
+                continue;
+            };
+            repaired.push(LineageRepair {
+                id: record.id.clone(),
+                name: record.name.clone(),
+                project_dir: record.project_dir.clone(),
+                letter: s.letter.clone(),
+                follows: follows.clone(),
+            });
+            record.sketches[at].follows = Some(follows);
+            changed = true;
+        }
+        if changed {
+            holds_lineage(&mut record);
+            save(&mut record)?;
+        }
+    }
+    Ok(repaired)
+}
+
+/// The letter of the most recent of `sketches` that is a want of its own and
+/// not dropped. When every want has been dropped, the most recent want all
+/// the same; `None` only when there are no sketches.
+fn recent_want(sketches: &[CycleSketch]) -> Option<String> {
+    let first = sketches.first()?;
+    let wants: Vec<&CycleSketch> = sketches
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| is_own_want(sketches, *i))
+        .map(|(_, s)| s)
+        .collect();
+    let want = wants
+        .iter()
+        .rev()
+        .find(|s| s.dropped.is_none())
+        .or(wants.last())
+        .copied()
+        .unwrap_or(first);
+    Some(want.letter.clone())
+}
+
+/// The letter a sketch about to be added to `record` follows; `None` only for
+/// a cycle's first sketch.
+///
+/// It is the sketch of the brief the new one was written from, when that
+/// brief's sketch is on this cycle and not dropped; otherwise the cycle's
+/// most recent sketch that is a want of its own and not dropped. When every
+/// want has been dropped, the most recent want is followed all the same, so a
+/// later sketch never stands alone.
+fn followed(record: &CycleRecord, written_from: Option<&str>) -> Option<String> {
+    record.sketches.first()?;
+    let live = |letter: &str| {
+        record
+            .sketches
+            .iter()
+            .any(|s| s.letter == letter && s.dropped.is_none())
+    };
+    let of_brief = written_from.and_then(|brief_id| {
+        letters_of(record, brief_id)
+            .into_iter()
+            .rev()
+            .find(|l| live(l))
+    });
+    if of_brief.is_some() {
+        return of_brief;
+    }
+    recent_want(&record.sketches)
+}
+
+/// The most characters a reason may hold: a proposal's, and the one a
+/// confirmation keeps. It is one sentence, and a longer one is refused, never
+/// cut.
+pub const REASON_LIMIT: usize = 240;
+
+/// `reason` as a record may hold it: trimmed, on one line, and no longer than
+/// [`REASON_LIMIT`]. `what` names the thing the reason is for.
+pub fn one_sentence(what: &str, reason: &str) -> Result<String, ArcError> {
+    let reason = reason.trim();
+    if reason.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "{what} needs its reason, in one sentence"
+        )));
+    }
+    if reason.contains('\n') {
+        return Err(ArcError::Refused(format!(
+            "{what}'s reason is one sentence, on one line"
+        )));
+    }
+    let length = reason.chars().count();
+    if length > REASON_LIMIT {
+        return Err(ArcError::Refused(format!(
+            "{what}'s reason is one sentence of at most {REASON_LIMIT} characters, and this is {length}"
+        )));
+    }
+    Ok(reason.to_string())
+}
+
+/// Who a proposal the cycle keeper made is by. The keeper is no session, so
+/// its name is kept whatever any session's privacy.
+pub const PROPOSED_BY_KEEPER: &str = "keeper";
+
+/// What [`propose_want`] wrote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Proposed {
+    /// The cycle's id.
+    pub cycle: String,
+    pub letter: String,
+    /// The sketch the proposed one follows until the user confirms.
+    pub follows: String,
+    pub reason: String,
+}
+
+/// Propose that the sketch lettered `letter` on cycle `id` is a want of its
+/// own, for `reason`. It is a model's statement and changes nothing about
+/// what the sketch follows: only the user's confirmation does that, from a
+/// cycle surface.
+///
+/// Refused when the reason is missing or is not one bounded sentence
+/// ([`one_sentence`]); when the cycle has no such sketch; when the sketch is
+/// the cycle's first or already a want of its own; and when it already has a
+/// proposal, waiting or declined. The proposer is named only when `by` is a
+/// public session.
+pub fn propose_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+    reason: &str,
+    by: &By,
+) -> Result<Proposed, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let letter = letter.trim().to_ascii_uppercase();
+    if propose_held(&mut record, &letter, reason, by.public_session())? {
+        save(&mut record)?;
+        log_lineage(paths, repo, &record, &letter, WorkKind::SketchProposed, by);
+    }
+    let sketch = record.sketches.iter().find(|s| s.letter == letter);
+    Ok(Proposed {
+        cycle: record.id.clone(),
+        follows: sketch.and_then(|s| s.follows.clone()).unwrap_or_default(),
+        reason: sketch
+            .and_then(|s| s.proposal.as_ref())
+            .map(|p| p.reason.clone())
+            .unwrap_or_default(),
+        letter,
+    })
+}
+
+/// [`propose_want`] on a record whose lock the caller holds, without the
+/// save. Returns whether the record changed: stating again the proposal a
+/// sketch already has waiting changes nothing and is not refused, so a
+/// placement run twice is the same placement.
+pub(crate) fn propose_held(
+    record: &mut CycleRecord,
+    letter: &str,
+    reason: &str,
+    proposer: Option<&str>,
+) -> Result<bool, ArcError> {
+    let reason = one_sentence("a proposal", reason)?;
+    let refused = |why: String| Err(ArcError::Refused(why));
+    let Some(at) = record.sketches.iter().position(|s| s.letter == letter) else {
+        return refused(format!("cycle {} has no sketch {letter}", record.id));
+    };
+    if at == 0 {
+        return refused(format!(
+            "sketch {letter} is the cycle's first, and a want of its own already"
+        ));
+    }
+    let sketch = &record.sketches[at];
+    if sketch.dropped.is_some() {
+        return refused(format!("sketch {letter} was dropped"));
+    }
+    if sketch.confirmed.is_some() {
+        return refused(format!(
+            "sketch {letter} was confirmed as a want of its own already"
+        ));
+    }
+    if sketch.follows.is_none() {
+        return refused(format!(
+            "sketch {letter} follows no sketch: `tugtool cycle check --repair` makes it a follower first"
+        ));
+    }
+    match &sketch.proposal {
+        Some(p) if p.declined.is_some() => {
+            return refused(format!(
+                "sketch {letter} was proposed as a want of its own and the user declined"
+            ));
+        }
+        Some(p) if p.reason == reason => return Ok(false),
+        Some(_) => {
+            return refused(format!(
+                "sketch {letter} already has a proposal waiting on the user"
+            ));
+        }
+        None => {}
+    }
+    record.sketches[at].proposal = Some(SketchProposal {
+        reason,
+        by: proposer.map(str::to_string),
+        at: now_iso8601(),
+        declined: None,
+        extra: Extra::new(),
+    });
+    holds_lineage(record);
+    Ok(true)
+}
+
+/// What [`confirm_want`] or [`decline_want`] left on the record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Settled {
+    /// The cycle's id.
+    pub cycle: String,
+    pub letter: String,
+    /// The sketch it follows now: none once it is a want of its own.
+    pub follows: Option<String>,
+    /// Whether this call changed the record. Settling again what is already
+    /// settled the same way changes nothing.
+    pub changed: bool,
+}
+
+/// Confirm the proposal on the sketch lettered `letter` of cycle `id`: the
+/// sketch stops following and is a want of its own from here on, with the
+/// proposal's reason and the time kept as its confirmation.
+///
+/// This is the user's act, made from a cycle surface, so it names no session
+/// and no model reaches it. Refused when the cycle has no such sketch, when
+/// the sketch has no proposal, and when its proposal was declined.
+pub fn confirm_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+) -> Result<Settled, ArcError> {
+    settle_want(paths, repo, id, letter, WorkKind::SketchConfirmed)
+}
+
+/// Decline the proposal on the sketch lettered `letter` of cycle `id`: the
+/// sketch keeps following what it follows, and the declined proposal stays on
+/// the record so the same proposal is never raised again.
+///
+/// The user's act, as [`confirm_want`] is. Refused when the cycle has no such
+/// sketch, when the sketch has no proposal, and when it was confirmed.
+pub fn decline_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+) -> Result<Settled, ArcError> {
+    settle_want(paths, repo, id, letter, WorkKind::SketchDeclined)
+}
+
+/// The user's answer to a proposal, `SketchConfirmed` or `SketchDeclined`,
+/// written under the cycle's lock with its one work-log line.
+fn settle_want(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    letter: &str,
+    answer: WorkKind,
+) -> Result<Settled, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let letter = letter.trim().to_ascii_uppercase();
+    let refused = |why: String| Err(ArcError::Refused(why));
+    let Some(at) = record.sketches.iter().position(|s| s.letter == letter) else {
+        return refused(format!("cycle {} has no sketch {letter}", record.id));
+    };
+    let confirming = answer == WorkKind::SketchConfirmed;
+    let sketch = &mut record.sketches[at];
+    let declined = sketch.proposal.as_ref().map(|p| p.declined.is_some());
+    let changed = match (sketch.confirmed.is_some(), declined) {
+        (true, _) if confirming => false,
+        (true, _) => {
+            return refused(format!(
+                "sketch {letter} was confirmed as a want of its own already"
+            ));
+        }
+        (false, None) => {
+            return refused(format!(
+                "sketch {letter} has no proposal: a sketch follows until a proposal for it is confirmed"
+            ));
+        }
+        (false, Some(true)) if confirming => {
+            return refused(format!(
+                "the proposal for sketch {letter} was declined, and it keeps following"
+            ));
+        }
+        (false, Some(true)) => false,
+        (false, Some(false)) => {
+            if confirming {
+                sketch.follows = None;
+                sketch.confirmed = sketch.proposal.take().map(|p| SketchConfirmation {
+                    reason: p.reason,
+                    at: now_iso8601(),
+                    extra: Extra::new(),
+                });
+            } else if let Some(p) = sketch.proposal.as_mut() {
+                p.declined = Some(now_iso8601());
+            }
+            true
+        }
+    };
+    if changed {
+        holds_lineage(&mut record);
+        save(&mut record)?;
+        log_lineage(paths, repo, &record, &letter, answer, &By::none());
+    }
+    Ok(Settled {
+        cycle: record.id.clone(),
+        follows: record.sketches[at].follows.clone(),
+        letter,
+        changed,
+    })
+}
+
+/// Append the work-log line for a lineage act on the sketch lettered
+/// `letter`: a proposal, a confirmation or a decline, read from the record
+/// as the act left it.
+pub(crate) fn log_lineage(
+    paths: &Paths,
+    repo: &Path,
+    record: &CycleRecord,
+    letter: &str,
+    kind: WorkKind,
+    by: &By,
+) {
+    let Some(sketch) = record.sketches.iter().find(|s| s.letter == letter) else {
+        return;
+    };
+    let mut detail = serde_json::json!({
+        "cycle": record.id,
+        "letter": letter,
+        "follows": sketch.follows,
+    });
+    // The reason is the proposer's words, so it rides only the proposer's
+    // own line, which the ledger refuses when that session is private. The
+    // user's answer names no session and carries no words of anybody's.
+    if let (WorkKind::SketchProposed, Some(p)) = (kind, &sketch.proposal) {
+        detail["reason"] = serde_json::Value::String(p.reason.clone());
+    }
+    let object = WorkObject::Sketch {
+        sketch: sketch.id.clone(),
+    };
+    log_work(paths, repo, kind, object, detail, by);
+}
+
+/// The want of the sketch lettered `letter`: the sketch at the head of the
+/// line it follows, which is itself when it follows nothing. `None` when the
+/// cycle has no such letter.
+pub fn want_of<'a>(record: &'a CycleRecord, letter: &str) -> Option<&'a CycleSketch> {
+    let named = |l: &str| record.sketches.iter().find(|s| s.letter == l);
+    let mut at = named(letter)?;
+    // A line is at most as long as the cycle has sketches; the bound stops a
+    // record whose links loop.
+    for _ in 0..record.sketches.len() {
+        match at.follows.as_deref().and_then(named) {
+            Some(next) => at = next,
+            None => break,
+        }
+    }
+    Some(at)
 }
 
 /// Tie entry `n` of cycle `id` to arc `arc`'s current generation.
@@ -644,6 +1293,7 @@ pub fn attach(
     arc: &str,
 ) -> Result<CycleArc, ArcError> {
     validate_arc_name(arc).map_err(ArcError::InvalidName)?;
+    let _placing = hold_placement(paths, repo)?;
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
     let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
@@ -720,6 +1370,8 @@ fn attach_held(
     entry.arc = Some(link.clone());
     entry.arc_name = Some(arc.to_string());
     entry.dropped = None;
+    // An arc starting on a shelved cycle's entry brings the cycle back.
+    record.shelved = None;
     Ok((link, true))
 }
 
@@ -774,6 +1426,9 @@ pub struct PlaceBrief<'a> {
     pub brief: &'a str,
     pub sketch: Option<&'a str>,
     pub from_brief: Option<&'a str>,
+    /// A proposal that the sketch this placement adds is a want of its own:
+    /// the reason, in one sentence ([`propose_want`]).
+    pub propose: Option<&'a str>,
     pub cycle: Option<&'a str>,
     pub name: Option<&'a str>,
     pub waits: Vec<u32>,
@@ -804,6 +1459,8 @@ pub struct QueueArc<'a> {
 /// 2. An entry is queued under the arc's name and nothing carries it: the arc
 ///    fills it. The name is the match, never the brief, and an entry queued
 ///    for this name with another brief is refused rather than guessed past.
+///    An entry that was dropped, or whose arc was a generation since
+///    discarded, holds the name no longer, so a reused name is free.
 /// 3. The brief is on a cycle: a free entry nobody queued takes the arc; a
 ///    sketch the brief wrote up, or the latest entry holding it, gives the
 ///    letters of a new entry. An entry queued under another name is never
@@ -836,6 +1493,10 @@ pub fn place_arc(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, Ar
 /// returns.
 fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
+    // Every placement decides under the checkout's placement lock and writes
+    // before it lets go, so two doors placing at once cannot both read a
+    // cycle as free and both write to it.
+    let _placing = hold_placement(paths, repo)?;
     let log = arc_log_text(paths, repo);
     let Some(start) = generation_started_at(&log, req.arc) else {
         return Err(ArcError::Refused(format!(
@@ -861,11 +1522,15 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
     refresh_brief(paths, repo, &brief.id);
 
+    // An entry dropped, or whose arc was a generation since discarded, is
+    // history: the name it was queued under is free for any brief.
     for record in &all {
-        let queued = record
-            .entries
-            .iter()
-            .find(|e| e.arc_name.as_deref() == Some(req.arc) && !is_carried(&log, e));
+        let queued = record.entries.iter().find(|e| {
+            e.arc_name.as_deref() == Some(req.arc)
+                && e.dropped.is_none()
+                && !is_carried(&log, e)
+                && !is_discarded(&log, e)
+        });
         if let Some(e) = queued {
             if e.brief_id != brief.id {
                 return Err(ArcError::Refused(format!(
@@ -939,20 +1604,24 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
             req.arc
         )));
     };
-    let record = create_cycle(paths, repo, name, creator(req.by))?;
-    let letter = add_sketch(paths, repo, &record.id, sketch, None)?;
-    let mut out = add_carried(
+    let mut record = new_cycle(paths, repo, name, creator(req.by))?;
+    let (letter, _) = add_sketch_held(paths, repo, &mut record, sketch, None, None)?;
+    let n = add_entry_held(
         paths,
         repo,
-        &record.id,
-        &brief.path,
-        vec![letter],
-        req.arc,
-        true,
-        &log,
+        &mut record,
+        NewEntry {
+            brief: brief.path.clone(),
+            from: vec![letter],
+            arc_name: Some(req.arc.to_string()),
+            listed: Some(true),
+            ..NewEntry::default()
+        },
+        &By::none(),
     )?;
-    out.outcome = Outcome::Started;
-    Ok(out)
+    attach_held(paths, repo, &mut record, n, req.arc, &log)?;
+    save(&mut record)?;
+    Ok(placed(&record, Some(n), Outcome::Started))
 }
 
 /// Record a brief the brief skill wrote, and put it on its cycle as listed
@@ -966,6 +1635,7 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
 /// then gets an entry from the sketch's letter, or from `from_brief`'s,
 /// unless a free entry already holds it.
 pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed, ArcError> {
+    let _placing = hold_placement(paths, repo)?;
     let sketches: Vec<String> = req.sketch.map(str::to_string).into_iter().collect();
     let brief = crate::brief::record(paths, repo, req.brief, &sketches, req.by)?;
     let from_brief = req
@@ -987,11 +1657,11 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
 
     let mut started = false;
     let cycle_id = if let Some(id) = req.cycle {
-        load(paths, repo, id)?.id
+        Some(load(paths, repo, id)?.id)
     } else if let Some(found) = req.sketch.and_then(|s| find_by_sketch(paths, repo, s)) {
-        found.id
+        Some(found.id)
     } else if let Some(id) = &from_placed {
-        id.clone()
+        Some(id.clone())
     } else {
         // A new cycle's entry comes from its sketch, and only `sketch` can
         // be one, so a cycle with nothing to come from is never started.
@@ -1001,23 +1671,50 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
                 brief.path
             )));
         }
-        let Some(name) = req.name else {
+        if req.name.is_none() {
             return Err(ArcError::Refused(format!(
                 "brief {} is on no cycle: name the cycle to start for it",
                 brief.path
             )));
-        };
+        }
         started = true;
-        create_cycle(paths, repo, name, creator(req.by))?.id
+        None
     };
-    let letter = req
-        .sketch
-        .map(|s| add_sketch(paths, repo, &cycle_id, s, None))
-        .transpose()?;
-
-    let _held = hold_cycle(paths, repo, &cycle_id)?;
-    let mut record = load(paths, repo, &cycle_id)?;
+    // A new cycle is built in memory and written once, at the end, so a
+    // refusal on the way leaves no cycle behind; a cycle already there is
+    // held for the whole read, change and write.
+    let (_held, mut record) = match &cycle_id {
+        Some(id) => (hold_cycle(paths, repo, id)?, load(paths, repo, id)?),
+        None => {
+            let name = req.name.unwrap_or_default();
+            (None, new_cycle(paths, repo, name, creator(req.by))?)
+        }
+    };
+    let cycle_id = record.id.clone();
     let log = arc_log_text(paths, repo);
+    let mut changed = false;
+    let mut proposed = false;
+    let letter = match req.sketch {
+        Some(s) => {
+            let written_from = from_brief.as_ref().map(|f| f.id.as_str());
+            let (letter, added) = add_sketch_held(paths, repo, &mut record, s, None, written_from)?;
+            changed |= added;
+            if let Some(reason) = req.propose {
+                proposed = propose_held(&mut record, &letter, reason, req.by.public_session())?;
+                changed |= proposed;
+            }
+            Some(letter)
+        }
+        None => {
+            if req.propose.is_some() {
+                return Err(ArcError::Refused(format!(
+                    "brief {} names no sketch to propose as a want of its own",
+                    brief.path
+                )));
+            }
+            None
+        }
+    };
 
     let mut linked = false;
     if let Some(f) = &from_brief {
@@ -1054,11 +1751,36 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         .entries
         .iter()
         .find(|e| e.brief_id == brief.id && e.arc_name.is_none() && !is_carried(&log, e))
+        // A brief recorded again while its entry is queued and has not
+        // started is that entry: the queue named the work, it did not make
+        // it other work. An entry dropped, or whose arc was a generation
+        // since discarded, is history and is not waiting for this brief.
+        .or_else(|| {
+            record.entries.iter().find(|e| {
+                e.brief_id == brief.id
+                    && e.arc_name.is_some()
+                    && e.dropped.is_none()
+                    && !is_carried(&log, e)
+                    && !is_discarded(&log, e)
+            })
+        })
+        // And while its arc is open it is the entry that arc carries: a
+        // brief changed under running work is still that work. Only a brief
+        // recorded again after its arc joined is work to run again.
+        .or_else(|| {
+            record.entries.iter().find(|e| {
+                e.brief_id == brief.id
+                    && e.arc
+                        .as_ref()
+                        .is_some_and(|link| link_status(&log, link) == LinkStatus::Open)
+            })
+        })
         .map(|e| e.n);
     if let Some(n) = free {
-        if linked {
+        if linked || changed {
             save(&mut record)?;
         }
+        log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
         let outcome = if linked {
             Outcome::Linked
         } else {
@@ -1093,6 +1815,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         req.by,
     )?;
     save(&mut record)?;
+    log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
     let outcome = if started {
         Outcome::Started
     } else if linked {
@@ -1101,6 +1824,20 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         Outcome::Added
     };
     Ok(placed(&record, Some(n), outcome))
+}
+
+/// The work-log line for a proposal a placement wrote, once the record that
+/// holds it is saved. `letter` is the proposed sketch, when one was.
+fn log_proposed(
+    paths: &Paths,
+    repo: &Path,
+    record: &CycleRecord,
+    letter: Option<&Option<String>>,
+    by: &By,
+) {
+    if let Some(Some(letter)) = letter {
+        log_lineage(paths, repo, record, letter, WorkKind::SketchProposed, by);
+    }
 }
 
 /// Queue arc `arc` to run brief `brief` on its cycle, as listed work.
@@ -1114,6 +1851,9 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
 /// already came from.
 pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
+    // The already-queued check reads every cycle, so it is made under the
+    // placement lock and holds until the entry is written.
+    let _placing = hold_placement(paths, repo)?;
     let log = arc_log_text(paths, repo);
     let all = cycles(paths, repo);
     for record in &all {
@@ -1159,14 +1899,12 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
             waits.push(e.n);
         }
     }
-    let stated_by = match req.by.privacy {
-        Privacy::Private => None,
-        _ => req.by.session.clone().map(|session| StatedBy {
-            session,
-            turn: req.by.turn,
-            added: false,
-        }),
-    };
+    let stated_by = req.by.public_session().map(|session| StatedBy {
+        extra: Extra::new(),
+        session: session.to_owned(),
+        turn: req.by.turn,
+        added: false,
+    });
     let label = req
         .label
         .map(|s| s.trim().to_string())
@@ -1196,6 +1934,7 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
             )));
         }
         record.entries = entries;
+        record.shelved = None;
         (n, Outcome::Named)
     } else {
         let from = if req.from.is_empty() {
@@ -1347,12 +2086,9 @@ fn placed(record: &CycleRecord, n: Option<u32>, outcome: Outcome) -> Placed {
     }
 }
 
-/// Who a new cycle is created by: the caller's session, unless it is private.
+/// Who a new cycle is created by: the caller's session, when it is public.
 fn creator(by: &By) -> Option<&str> {
-    match by.privacy {
-        Privacy::Private => None,
-        _ => by.session.as_deref(),
-    }
+    by.public_session()
 }
 
 /// Add every commit that changed brief `id` and its record does not hold.
@@ -1369,21 +2105,16 @@ fn refresh_brief(paths: &Paths, repo: &Path, id: &str) {
     }
 }
 
-/// Whether some arc in `log` was opened on the brief at `path`.
+/// Whether some arc in `log` was opened on the brief at `path`, the note's
+/// path read through the path gateway as a record's is ([L29]).
 fn is_arcs_brief(repo: &Path, log: &str, path: &str) -> bool {
-    let root = main_repo_root(repo);
     log.lines()
         .filter_map(split_log_line)
         .any(|(_, _, marker, note)| {
             if marker != "arc-start" {
                 return false;
             }
-            let note = normal_brief(note);
-            let rel = Path::new(note)
-                .strip_prefix(&root)
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_else(|_| note.to_string());
-            rel == path
+            crate::brief::relative_path(repo, note).is_ok_and(|rel| rel == path)
         })
 }
 
@@ -1442,21 +2173,9 @@ pub fn drop_item(
             }
             LinkStatus::Discarded | LinkStatus::NotStarted => {}
         }
-        if record.entries[at].dropped.is_none() {
-            record.entries[at].dropped = Some(now_iso8601());
+        if mark_entry_dropped(&mut record, at) {
             save(&mut record)?;
-            let detail = serde_json::json!({ "brief": record.entries[at].brief_id });
-            log_work(
-                paths,
-                repo,
-                WorkKind::EntryDropped,
-                WorkObject::Cycle {
-                    cycle: record.id.clone(),
-                    n,
-                },
-                detail,
-                &By::none(),
-            );
+            log_entry_dropped(paths, repo, &record, at);
         }
         return Ok(DroppedItem::Entry(n));
     }
@@ -1479,39 +2198,208 @@ pub fn drop_item(
     Ok(DroppedItem::Sketch(letter))
 }
 
+/// Mark the entry at index `at` dropped, and say whether that changed the
+/// record. An entry a session's list put there is remembered as taken off
+/// for that arc and brief, so stating the list again does not bring it back.
+fn mark_entry_dropped(record: &mut CycleRecord, at: usize) -> bool {
+    if record.entries[at].dropped.is_some() {
+        return false;
+    }
+    record.entries[at].dropped = Some(now_iso8601());
+    let e = &record.entries[at];
+    let mark = match (&e.stated_by, &e.arc_name) {
+        (Some(stated), Some(arc_name)) => Some(TakenOff {
+            extra: Extra::new(),
+            arc_name: arc_name.clone(),
+            session: stated.session.clone(),
+            brief_id: Some(e.brief_id.clone()),
+        }),
+        _ => None,
+    };
+    if let Some(mark) = mark.filter(|m| {
+        !record.taken_off.iter().any(|t| {
+            (&t.arc_name, &t.session, &t.brief_id) == (&m.arc_name, &m.session, &m.brief_id)
+        })
+    }) {
+        record.taken_off.push(mark);
+    }
+    true
+}
+
+/// The work-log line for the entry at index `at`, dropped by hand, once the
+/// record that holds the mark is saved.
+fn log_entry_dropped(paths: &Paths, repo: &Path, record: &CycleRecord, at: usize) {
+    let e = &record.entries[at];
+    log_work(
+        paths,
+        repo,
+        WorkKind::EntryDropped,
+        WorkObject::Cycle {
+            cycle: record.id.clone(),
+            n: e.n,
+        },
+        serde_json::json!({ "brief": e.brief_id }),
+        &By::none(),
+    );
+}
+
+/// What [`close_cycle`] did: every item it dropped, entries in number order
+/// and then sketches in letter order, and whether the cycle now reads
+/// closed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ClosedCycle {
+    pub dropped: Vec<DroppedItem>,
+    pub closed: bool,
+}
+
+/// Close cycle `id` by hand: drop everything on it that has not run and
+/// never will.
+///
+/// Under one hold of the cycle's lock, every entry that has not started and
+/// every pending sketch is marked dropped, as [`drop_item`] marks one, and
+/// the record is written once. Closed is still derived ([`cycle_closed`]):
+/// nothing is stored that says so, and the cycle reopens when work is added
+/// to it. A cycle with an arc open is refused, naming the arc, and nothing
+/// is written: that arc ends by its own join or discard. A cycle with
+/// nothing to drop changes nothing.
+///
+/// An entry whose arc was discarded already reads dropped, so it is left as
+/// it stands and is not among what this returns.
+pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let log = arc_log_text(paths, repo);
+    let states = entry_states(&log, &record);
+    let running = running_arcs(&record, &states);
+    if !running.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "cycle {id} cannot be closed while {}",
+            still_open(&running)
+        )));
+    }
+    let mut dropped = Vec::new();
+    let mut entries = Vec::new();
+    for (at, (n, state)) in states.iter().enumerate() {
+        if !state.is_settled() && mark_entry_dropped(&mut record, at) {
+            entries.push(at);
+            dropped.push(DroppedItem::Entry(*n));
+        }
+    }
+    for letter in pending_sketches(&record) {
+        if let Some(s) = record.sketches.iter_mut().find(|s| s.letter == letter) {
+            s.dropped = Some(now_iso8601());
+            dropped.push(DroppedItem::Sketch(letter));
+        }
+    }
+    if !dropped.is_empty() {
+        save(&mut record)?;
+        for at in entries {
+            log_entry_dropped(paths, repo, &record, at);
+        }
+    }
+    let closed = cycle_closed(&record, &entry_states(&log, &record));
+    Ok(ClosedCycle { dropped, closed })
+}
+
+/// What [`shelve_cycle`] or [`unshelve_cycle`] left: the cycle, when it was
+/// shelved if it still is, and whether the call changed the record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shelf {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
+    pub changed: bool,
+}
+
+/// Shelve cycle `id`: set it aside whole, because its work can wait.
+///
+/// Nothing is dropped and no entry or sketch changes; the record gains the
+/// time it was shelved, and every reader leaves the cycle out of view until
+/// it is unshelved ([`unshelve_cycle`]) or work is added to it. A cycle with
+/// an arc open is refused, naming the arc, and nothing is written: running
+/// work belongs in view. Shelving a cycle already shelved changes nothing
+/// and keeps the time it was first shelved.
+pub fn shelve_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Shelf, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let log = arc_log_text(paths, repo);
+    let running = running_arcs(&record, &entry_states(&log, &record));
+    if !running.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "cycle {id} cannot be shelved while {}",
+            still_open(&running)
+        )));
+    }
+    let changed = record.shelved.is_none();
+    if changed {
+        record.shelved = Some(now_iso8601());
+        save(&mut record)?;
+    }
+    Ok(shelf(&record, changed))
+}
+
+/// Unshelve cycle `id` by hand: clear the mark [`shelve_cycle`] wrote, so
+/// the cycle is back in view exactly as it was. It is never refused over
+/// the cycle's arcs, since nothing about a cycle is a reason to keep it out
+/// of view. Unshelving a cycle that is not shelved changes nothing.
+pub fn unshelve_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Shelf, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let changed = record.shelved.is_some();
+    if changed {
+        record.shelved = None;
+        save(&mut record)?;
+    }
+    Ok(shelf(&record, changed))
+}
+
+fn shelf(record: &CycleRecord, changed: bool) -> Shelf {
+    Shelf {
+        id: record.id.clone(),
+        name: record.name.clone(),
+        shelved: record.shelved.clone(),
+        changed,
+    }
+}
+
+/// Each entry of `record` whose arc is open, named as a refusal names it.
+fn running_arcs(record: &CycleRecord, states: &[(u32, EntryState)]) -> Vec<String> {
+    record
+        .entries
+        .iter()
+        .zip(states)
+        .filter(|(_, (_, state))| *state == EntryState::Running)
+        .map(|(e, _)| {
+            let arc = e.arc.as_ref().map(|a| a.name.as_str()).unwrap_or_default();
+            format!("arc {arc} (entry {})", e.n)
+        })
+        .collect()
+}
+
+/// The end of a refusal over `running` arcs: which are still open, and what
+/// to do about them first.
+fn still_open(running: &[String]) -> String {
+    format!(
+        "{} still open: join or discard {} first",
+        match running {
+            [one] => format!("{one} is"),
+            many => format!("{} are", many.join(", ")),
+        },
+        if running.len() == 1 { "it" } else { "them" },
+    )
+}
+
 /// Every record of `id` under the data root, each with the project state dir
 /// it was found in. More than one is an ambiguity the caller reports.
 pub fn find_cycle(paths: &Paths, id: &str) -> Vec<(PathBuf, CycleRecord)> {
-    if !valid_id(id) {
-        return Vec::new();
-    }
-    let projects = paths.base_data_dir.join("projects");
-    let Ok(read) = fs::read_dir(&projects) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(PathBuf, CycleRecord)> = read
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter_map(|state| {
-            let record = read_current(paths, &state.join("cycles").join(id))?;
-            Some((state, record))
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    record_store::find_in_projects(paths, "cycles", id, |dir| read_current(paths, dir))
 }
 
 /// This checkout's cycles, the most recently changed first.
 pub fn cycles(paths: &Paths, repo: &Path) -> Vec<CycleRecord> {
-    let root = cycle_root(paths, repo);
-    let Ok(read) = fs::read_dir(&root) else {
-        return Vec::new();
-    };
-    let mut all: Vec<CycleRecord> = read
-        .filter_map(|e| e.ok())
-        .filter(|e| valid_id(&e.file_name().to_string_lossy()))
-        .filter_map(|e| read_current(paths, &e.path()))
-        .collect();
+    let mut all =
+        record_store::records_in(&cycle_root(paths, repo), |dir| read_current(paths, dir));
     all.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id)));
     all
 }
@@ -1525,11 +2413,9 @@ pub fn all_cycles(paths: &Paths) -> Vec<CycleRecord> {
     };
     let mut all: Vec<CycleRecord> = read
         .filter_map(|e| e.ok())
-        .map(|e| e.path().join("cycles"))
-        .filter_map(|root| fs::read_dir(root).ok())
-        .flat_map(|dirs| dirs.filter_map(|e| e.ok()))
-        .filter(|e| valid_id(&e.file_name().to_string_lossy()))
-        .filter_map(|e| read_current(paths, &e.path()))
+        .flat_map(|e| {
+            record_store::records_in(&e.path().join("cycles"), |dir| read_current(paths, dir))
+        })
         .collect();
     all.sort_by(|a, b| {
         a.project_dir
@@ -1550,8 +2436,9 @@ pub struct ChainBreak {
 }
 
 /// The links `record` breaks by itself: an entry with no brief, an entry
-/// that names no sketch, an entry whose brief has no record, and a letter
-/// that names no sketch on the cycle.
+/// that names no sketch, an entry whose brief has no record, a letter that
+/// names no sketch on the cycle, and a sketch after the first that follows
+/// nothing and was never confirmed as a want of its own.
 pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
     let mut problems = Vec::new();
     for e in &record.entries {
@@ -1571,6 +2458,11 @@ pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
                 ));
             }
         }
+    }
+    for letter in unconfirmed_wants(record) {
+        problems.push(format!(
+            "sketch {letter} follows no sketch and was never confirmed as a want of its own"
+        ));
     }
     problems
 }
@@ -1808,13 +2700,21 @@ pub enum LinkStatus {
 /// open again, and a redo re-applies the ending it undid. Neither opens a new
 /// generation, because the rebuilt arc is the same one.
 pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
+    link_ending(log_text, link).0
+}
+
+/// [`link_status`] with the time its ending was written: the timestamp of
+/// the terminal line, or of the redo that re-applied it, while the
+/// generation reads joined or discarded, and `None` otherwise.
+fn link_ending<'a>(log_text: &'a str, link: &CycleArc) -> (LinkStatus, Option<&'a str>) {
     let Some(want) = link.created.as_deref() else {
-        return LinkStatus::NotStarted;
+        return (LinkStatus::NotStarted, None);
     };
     // (start of the generation being walked, whether a terminal line ended
-    // it, how it stands now)
-    let mut generation: Option<(&str, bool, Option<LinkStatus>)> = None;
-    let mut found: Option<Option<LinkStatus>> = None;
+    // it, how it stands now and when that ending was written)
+    type Ending<'a> = Option<(LinkStatus, &'a str)>;
+    let mut generation: Option<(&str, bool, Ending)> = None;
+    let mut found: Option<Ending> = None;
     for line in log_text.lines() {
         let Some((timestamp, name, marker, note)) = split_log_line(line) else {
             continue;
@@ -1839,15 +2739,16 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
         };
         if is_terminal(marker, note) {
             *terminated = true;
-            *ending = Some(if marker == "discarded" || marker == "released" {
+            let status = if marker == "discarded" || marker == "released" {
                 LinkStatus::Discarded
             } else {
                 LinkStatus::Joined
-            });
+            };
+            *ending = Some((status, timestamp));
         } else if marker == "undone" {
             let reverses = match *ending {
-                Some(LinkStatus::Joined) => note.starts_with("reversed join"),
-                Some(LinkStatus::Discarded) => note.starts_with("reversed discard"),
+                Some((LinkStatus::Joined, _)) => note.starts_with("reversed join"),
+                Some((LinkStatus::Discarded, _)) => note.starts_with("reversed discard"),
                 _ => false,
             };
             if reverses {
@@ -1855,9 +2756,9 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
             }
         } else if marker == "redone" && ending.is_none() {
             if note.starts_with("re-applied join") {
-                *ending = Some(LinkStatus::Joined);
+                *ending = Some((LinkStatus::Joined, timestamp));
             } else if note.starts_with("re-applied discard") {
-                *ending = Some(LinkStatus::Discarded);
+                *ending = Some((LinkStatus::Discarded, timestamp));
             }
         }
     }
@@ -1867,9 +2768,9 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
         }
     }
     match found {
-        None => LinkStatus::NotStarted,
-        Some(None) => LinkStatus::Open,
-        Some(Some(status)) => status,
+        None => (LinkStatus::NotStarted, None),
+        Some(None) => (LinkStatus::Open, None),
+        Some(Some((status, at))) => (status, Some(at)),
     }
 }
 
@@ -1933,10 +2834,45 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
 /// rule counts entries, never arcs, so a cycle with one entry landed and the
 /// next not started stays open; and a cycle with no entries yet is open, or
 /// it would close between its creation and its first entry.
+///
+/// A record whose one entry the keeper moved to another cycle is closed: it
+/// names where its work went and holds nothing.
 pub fn cycle_closed(record: &CycleRecord, states: &[(u32, EntryState)]) -> bool {
+    if record.moved_to.is_some() && record.entries.is_empty() {
+        return true;
+    }
     !states.is_empty()
         && states.iter().all(|(_, state)| state.is_settled())
         && pending_sketches(record).is_empty()
+}
+
+/// When a closed cycle closed: the latest time anything on it settled. An
+/// entry settles when its arc's generation joined or was discarded (the
+/// arc log's line for it), or when it was dropped by hand; a sketch settles
+/// when it was dropped, since a pending sketch holds a cycle open.
+///
+/// Derived from the record and the log on every read and never stored, as
+/// closed itself is. `None` for an open cycle, and for a closed one nothing
+/// on it carries a time for, which is the record the keeper emptied by
+/// moving its one entry away.
+pub fn cycle_closed_at(log_text: &str, record: &CycleRecord, closed: bool) -> Option<String> {
+    if !closed {
+        return None;
+    }
+    let entries = record.entries.iter().filter_map(|e| {
+        let ended = e
+            .arc
+            .as_ref()
+            .and_then(|link| match link_ending(log_text, link) {
+                (LinkStatus::Joined | LinkStatus::Discarded, at) => at,
+                _ => None,
+            });
+        // An arc that joined or was discarded outranks a hand drop, as it
+        // does for the entry's state.
+        ended.or(e.dropped.as_deref())
+    });
+    let sketches = record.sketches.iter().filter_map(|s| s.dropped.as_deref());
+    entries.chain(sketches).max().map(str::to_owned)
 }
 
 /// One entry as a reader sees it: the record's entry, its derived state, and
@@ -1972,6 +2908,25 @@ pub struct CycleView {
     pub run_total: usize,
     /// Whether the cycle's work is finished ([`cycle_closed`]).
     pub closed: bool,
+    /// When the cycle closed, while it is ([`cycle_closed_at`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<String>,
+    /// When the cycle was shelved, while it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
+    /// The keeper's log, oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<KeeperAct>,
+    /// The keeper's note that work landed since a brief ahead last changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stale: Option<StaleNote>,
+    /// What the user told the keeper, or the queue, not to do again.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub corrections: Vec<crate::keeper::Correction>,
+    /// The keeper's most recent run: when, whether it ran, and every change
+    /// it dropped or had refused, with the reason.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<KeeperRun>,
 }
 
 /// Read `record` against its own checkout's arc log.
@@ -1993,6 +2948,7 @@ pub fn view_cycle(paths: &Paths, record: &CycleRecord) -> CycleView {
 pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
     let states = entry_states(log, record);
     let closed = cycle_closed(record, &states);
+    let closed_at = cycle_closed_at(log, record, closed);
     let entries: Vec<EntryView> = record
         .entries
         .iter()
@@ -2032,8 +2988,14 @@ pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
             .filter(|e| e.entry.listed && e.state != EntryState::Dropped)
             .count(),
         closed,
+        closed_at,
+        shelved: record.shelved.clone(),
         entries,
         sketches: record.sketches.clone(),
+        acts: record.acts.clone(),
+        stale: record.stale.clone(),
+        corrections: crate::keeper::corrections(record),
+        last_run: record.last_run.clone(),
     }
 }
 
@@ -2059,6 +3021,27 @@ pub(crate) fn hold_cycle(
         return Ok(None);
     }
     crate::record_lock::hold(&dir, CYCLE_LOCK, crate::record_lock::LockMode::Wait)
+}
+
+/// The file every placement holds while it decides and writes.
+const PLACEMENT_LOCK: &str = "placement.lock";
+
+/// Hold this checkout's cycles against every other placement until the
+/// returned file drops.
+///
+/// A placement decides from more than the cycle it writes: whether an arc is
+/// queued or carried anywhere in the checkout, which cycle holds a brief.
+/// Those reads and the write are made under this one lock, so two doors
+/// placing at once cannot both decide from the same state. It is taken
+/// before any cycle's own lock and never while one is held.
+pub(crate) fn hold_placement(
+    paths: &Paths,
+    repo: &Path,
+) -> Result<crate::record_lock::Held, ArcError> {
+    let root = cycle_root(paths, repo);
+    fs::create_dir_all(&root).map_err(|e| ArcError::io("could not create the cycles", &root, e))?;
+    crate::record_lock::hold(&root, PLACEMENT_LOCK, crate::record_lock::LockMode::Wait)?
+        .ok_or_else(|| ArcError::Refused("the placement lock was not granted".into()))
 }
 
 /// This checkout's cycle `id`; refused when it is not here.
@@ -2097,12 +3080,22 @@ fn needs_bring_forward(record: &CycleRecord) -> bool {
 /// record's current path. Returns whether anything changed.
 fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
     let repo = PathBuf::from(&record.project_dir);
+    let root = main_repo_root(&repo);
+    // A brief renamed before it had a record is found where it went, over
+    // all of history: a record minted at the old path would only look for
+    // renames after its own minting, and never relink.
+    let current = |brief: &str| -> String {
+        if root.join(normal_brief(brief)).exists() {
+            return brief.to_string();
+        }
+        crate::brief::follow_rename(&root, normal_brief(brief)).unwrap_or_else(|| brief.to_string())
+    };
     let mut changed = false;
     for e in &mut record.entries {
         if !e.brief_id.is_empty() || e.brief.trim().is_empty() {
             continue;
         }
-        match crate::brief::ensure(paths, &repo, &e.brief, &By::none()) {
+        match crate::brief::ensure(paths, &repo, &current(&e.brief), &By::none()) {
             Ok(found) => {
                 e.brief = found.path;
                 e.brief_id = found.id;
@@ -2115,7 +3108,7 @@ fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
         let (Some(brief), None) = (&s.brief, &s.brief_id) else {
             continue;
         };
-        match crate::brief::ensure(paths, &repo, brief, &By::none()) {
+        match crate::brief::ensure(paths, &repo, &current(brief), &By::none()) {
             Ok(found) => {
                 s.brief = Some(found.path);
                 s.brief_id = Some(found.id);
@@ -2172,7 +3165,14 @@ pub(crate) fn save(record: &mut CycleRecord) -> Result<(), ArcError> {
     write_record(record)
 }
 
+/// Write `record` without moving its `updated` time: for what the keeper
+/// notes about its own run, which changes nothing about the cycle's work.
+pub(crate) fn save_unmoved(record: &CycleRecord) -> Result<(), ArcError> {
+    write_record(record)
+}
+
 fn write_record(record: &CycleRecord) -> Result<(), ArcError> {
+    refuse_newer("cycle", &record.id, record.version)?;
     fs::create_dir_all(&record.dir)
         .map_err(|e| ArcError::io("could not create the cycle", &record.dir, e))?;
     let json = serde_json::to_string_pretty(record)
@@ -2186,23 +3186,7 @@ fn write_record(record: &CycleRecord) -> Result<(), ArcError> {
 
 /// A fresh id no checkout's cycles under the data root already hold.
 fn mint_id(paths: &Paths) -> String {
-    loop {
-        let id = format!("{:08x}", rand::random::<u32>());
-        if find_cycle(paths, &id).is_empty() {
-            return id;
-        }
-    }
-}
-
-fn project_dir_of(repo: &Path) -> String {
-    // [L29]: a persisted and compared path goes through the gateway.
-    canonical_dir(&main_repo_root(repo))
-}
-
-fn canonical_dir(dir: &Path) -> String {
-    tugcore::pathform::resolve_to_claude_form(dir)
-        .to_string_lossy()
-        .into_owned()
+    record_store::mint_id(|id| !find_cycle(paths, id).is_empty())
 }
 
 fn read_record(dir: &Path) -> Option<CycleRecord> {
@@ -2217,6 +3201,7 @@ fn read_record(dir: &Path) -> Option<CycleRecord> {
 mod tests {
     use super::*;
     use crate::ops::documents_dir;
+    use crate::record_version::RECORD_VERSION;
     use tempfile::TempDir;
 
     fn scratch() -> (TempDir, PathBuf, Paths) {
@@ -2233,7 +3218,90 @@ mod tests {
         let mut text = fs::read_to_string(&log).unwrap_or_default();
         text.push_str(line);
         text.push('\n');
-        fs::write(log, text).unwrap();
+        fs::write(&log, text).unwrap();
+    }
+
+    /// A cycle written by hand: no version field, a field at the top and one
+    /// on the entry that this binary does not know.
+    fn written_by_hand(paths: &Paths, repo: &Path, version: Option<u32>) -> PathBuf {
+        let dir = cycle_root(paths, repo).join("0000abcd");
+        fs::create_dir_all(&dir).unwrap();
+        let mut record = serde_json::json!({
+            "id": "0000abcd",
+            "name": "by hand",
+            "created": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z",
+            "project_dir": repo.display().to_string(),
+            "entries": [{
+                "n": 1, "brief": "", "added": "2026-11-01T00:00:00Z",
+                "later_entry_field": [1, 2]
+            }],
+            "next_n": 2,
+            "later_field": {"kept": true},
+        });
+        if let Some(v) = version {
+            record["version"] = v.into();
+        }
+        fs::write(dir.join(CYCLE_JSON), record.to_string()).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_cycle_keeps_the_fields_this_binary_does_not_know() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, None);
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        assert_eq!(record.version, 1, "a record with no version is version 1");
+        record.name = "renamed".into();
+        save(&mut record).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(CYCLE_JSON)).unwrap()).unwrap();
+        assert_eq!(after["name"], "renamed");
+        assert_eq!(after["version"], 1);
+        assert_eq!(after["later_field"], serde_json::json!({"kept": true}));
+        assert_eq!(
+            after["entries"][0]["later_entry_field"],
+            serde_json::json!([1, 2])
+        );
+    }
+
+    #[test]
+    fn the_keepers_nested_records_keep_fields_this_binary_does_not_know() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, None);
+        let path = dir.join(CYCLE_JSON);
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        raw["acts"] = serde_json::json!([{
+            "at": "2026-11-01T00:00:00Z", "kind": "pin", "what": "w",
+            "later_act_field": "kept"
+        }]);
+        raw["taken_off"] = serde_json::json!([{
+            "arc_name": "a", "session": "s", "later_mark_field": 3
+        }]);
+        raw["last_run"] = serde_json::json!({
+            "at": "2026-11-01T00:00:00Z", "outcome": "ran", "later_run_field": true
+        });
+        fs::write(&path, raw.to_string()).unwrap();
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        save(&mut record).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(after["acts"][0]["later_act_field"], "kept");
+        assert_eq!(after["taken_off"][0]["later_mark_field"], 3);
+        assert_eq!(after["last_run"]["later_run_field"], true);
+    }
+
+    #[test]
+    fn a_newer_cycle_is_read_and_never_saved() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, Some(RECORD_VERSION + 1));
+        let before = fs::read(dir.join(CYCLE_JSON)).unwrap();
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        assert_eq!(record.version, RECORD_VERSION + 1);
+        let err = save(&mut record).unwrap_err();
+        assert!(err.to_string().contains("too old"), "{err}");
+        assert_eq!(fs::read(dir.join(CYCLE_JSON)).unwrap(), before);
     }
 
     fn entry(brief: &str, waits: &[u32]) -> NewEntry {
@@ -2402,6 +3470,647 @@ mod tests {
         assert_eq!(letter_for(26), "AA");
         assert_eq!(letter_for(27), "AB");
         assert_eq!(letter_for(26 + 26 * 26), "AAA");
+    }
+
+    /// Mark the sketch lettered `letter` as a want the user confirmed, as the
+    /// confirming act will.
+    fn confirm_by_hand(paths: &Paths, repo: &Path, id: &str, letter: &str) {
+        let mut record = load(paths, repo, id).unwrap();
+        let s = record
+            .sketches
+            .iter_mut()
+            .find(|s| s.letter == letter)
+            .unwrap();
+        s.follows = None;
+        s.confirmed = Some(SketchConfirmation {
+            reason: "It is a separate want.".into(),
+            at: T0.into(),
+            extra: Extra::new(),
+        });
+        save(&mut record).unwrap();
+    }
+
+    fn follows(paths: &Paths, id: &str) -> Vec<Option<String>> {
+        find_cycle(paths, id)[0]
+            .1
+            .sketches
+            .iter()
+            .map(|s| s.follows.clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_first_sketch_stands_alone_and_the_cycle_stays_version_one() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert_eq!(record.sketches[0].follows, None);
+        assert_eq!(record.version, BASE_VERSION);
+        let raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(record.dir.join(CYCLE_JSON)).unwrap())
+                .unwrap();
+        assert_eq!(raw["version"], 1);
+        let on_disk = raw["sketches"][0].as_object().unwrap();
+        for absent in ["follows", "proposal", "confirmed"] {
+            assert!(
+                !on_disk.contains_key(absent),
+                "{absent} is written only when held"
+            );
+        }
+    }
+
+    #[test]
+    fn a_later_sketch_follows_the_most_recent_want_and_the_cycle_becomes_version_two() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let b = record_sketch(&paths, &repo, "two");
+        let c = record_sketch(&paths, &repo, "three");
+        let d = record_sketch(&paths, &repo, "four");
+
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert_eq!(record.sketches[1].follows.as_deref(), Some("A"));
+        assert_eq!(record.sketches[1].confirmed, None);
+        assert_eq!(record.version, LINEAGE_VERSION);
+
+        // A follower is not a want, so the next sketch passes over it.
+        assert_eq!(add_sketch(&paths, &repo, &id, &c, None).unwrap(), "C");
+        assert_eq!(follows(&paths, &id)[2].as_deref(), Some("A"));
+
+        // A sketch the user confirmed is a want, and the most recent one.
+        confirm_by_hand(&paths, &repo, &id, "B");
+        assert_eq!(add_sketch(&paths, &repo, &id, &d, None).unwrap(), "D");
+        assert_eq!(
+            follows(&paths, &id),
+            vec![None, None, Some("A".into()), Some("B".into())]
+        );
+
+        // Adding a sketch the cycle already has changes nothing about it.
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        assert_eq!(follows(&paths, &id)[1], None);
+    }
+
+    #[test]
+    fn a_dropped_want_is_passed_over_and_an_unconfirmed_one_is_no_want() {
+        let mut record = of(Vec::new());
+        record.sketches = vec![sketch("A", false), sketch("B", true)];
+        record.sketches[1].confirmed = Some(SketchConfirmation {
+            reason: "r".into(),
+            at: T0.into(),
+            extra: Extra::new(),
+        });
+        assert_eq!(followed(&record, None).as_deref(), Some("A"));
+
+        // An old record's second letter, following nothing and unconfirmed.
+        record.sketches = vec![sketch("A", false), sketch("B", false)];
+        assert_eq!(followed(&record, None).as_deref(), Some("A"));
+
+        // Every want dropped: the most recent is followed all the same.
+        record.sketches = vec![sketch("A", true)];
+        assert_eq!(followed(&record, None).as_deref(), Some("A"));
+
+        record.sketches.clear();
+        assert_eq!(followed(&record, None), None);
+
+        let mut record = of(Vec::new());
+        assert_eq!(
+            mint_sketch(&mut record, "0000aaaa", None, None, T0.into(), None),
+            "A"
+        );
+        assert_eq!(record.version, BASE_VERSION);
+        assert_eq!(
+            mint_sketch(&mut record, "0000bbbb", None, None, T0.into(), None),
+            "B"
+        );
+        assert_eq!(record.version, LINEAGE_VERSION);
+        assert_eq!(record.sketches[1].follows.as_deref(), Some("A"));
+    }
+
+    #[test]
+    fn a_sketch_written_from_a_brief_follows_that_briefs_sketch() {
+        let (_t, repo, paths) = scratch();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/up.md"), "# Up\n").unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        fs::write(repo.join("briefs/apart.md"), "# Apart\n").unwrap();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/up.md", &[])).unwrap();
+        let b = record_sketch(&paths, &repo, "two");
+        add_sketch(&paths, &repo, &id, &b, None).unwrap();
+        confirm_by_hand(&paths, &repo, &id, "B");
+
+        let by = By::none();
+        let place = |brief: &'static str, sketch: &str, from: Option<&'static str>| {
+            place_brief(
+                &paths,
+                &repo,
+                PlaceBrief {
+                    brief,
+                    sketch: Some(sketch),
+                    from_brief: from,
+                    propose: None,
+                    cycle: Some(&id),
+                    name: None,
+                    waits: Vec::new(),
+                    note: None,
+                    by: &by,
+                },
+            )
+            .unwrap()
+        };
+        // Written from the brief whose sketch is A: it follows A, though B is
+        // the most recent want.
+        let c = record_sketch(&paths, &repo, "three");
+        place("briefs/next.md", &c, Some("briefs/up.md"));
+        // Written from no brief on the cycle: it follows the most recent want.
+        let d = record_sketch(&paths, &repo, "four");
+        place("briefs/apart.md", &d, None);
+        assert_eq!(
+            follows(&paths, &id),
+            vec![None, None, Some("A".into()), Some("B".into())]
+        );
+    }
+
+    #[test]
+    fn a_sketchs_want_is_the_head_of_the_line_it_follows() {
+        let mut record = of(Vec::new());
+        record.sketches = vec![
+            sketch("A", false),
+            sketch("B", false),
+            sketch("C", false),
+            sketch("D", false),
+        ];
+        record.sketches[1].follows = Some("A".into());
+        record.sketches[2].follows = Some("B".into());
+        let want = |r: &CycleRecord, l: &str| want_of(r, l).map(|s| s.letter.clone());
+        assert_eq!(want(&record, "A").as_deref(), Some("A"));
+        assert_eq!(want(&record, "C").as_deref(), Some("A"));
+        assert_eq!(want(&record, "D").as_deref(), Some("D"));
+        assert_eq!(want(&record, "Q"), None);
+
+        // Links that loop end somewhere, and a link to no sketch ends at the
+        // sketch that holds it.
+        record.sketches[0].follows = Some("C".into());
+        assert!(want(&record, "A").is_some());
+        record.sketches[3].follows = Some("Q".into());
+        assert_eq!(want(&record, "D").as_deref(), Some("D"));
+    }
+
+    #[test]
+    fn an_old_two_sketch_cycle_reads_as_it_did_and_saves_at_its_version() {
+        let (_t, repo, paths) = scratch();
+        let dir = written_by_hand(&paths, &repo, None);
+        let path = dir.join(CYCLE_JSON);
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        raw["sketches"] = serde_json::json!([
+            {"letter": "A", "id": "0000aaaa", "added": "2026-11-01T00:00:00Z"},
+            {"letter": "B", "id": "0000bbbb", "added": "2026-11-02T00:00:00Z"},
+        ]);
+        fs::write(&path, raw.to_string()).unwrap();
+        let mut record = load(&paths, &repo, "0000abcd").unwrap();
+        assert_eq!(record.sketches[1].follows, None);
+        assert_eq!(record.sketches[1].proposal, None);
+        save(&mut record).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(after["version"], 1, "reading and saving adds no lineage");
+        assert!(
+            !after["sketches"][1]
+                .as_object()
+                .unwrap()
+                .contains_key("follows")
+        );
+    }
+
+    /// Put cycle `id` back in the shape it had before a later sketch had to
+    /// follow: no sketch holds a lineage field, and the record is version 1.
+    fn written_before_lineage(paths: &Paths, repo: &Path, id: &str) {
+        let mut record = load(paths, repo, id).unwrap();
+        for s in &mut record.sketches {
+            s.follows = None;
+        }
+        record.version = BASE_VERSION;
+        write_record(&record).unwrap();
+    }
+
+    /// A cycle with sketches A and B and one entry per letter in `from`, in
+    /// the old shape.
+    fn old_two_sketch_cycle(paths: &Paths, repo: &Path, name: &str, from: &[&str]) -> String {
+        let id = sketched(paths, repo, name);
+        let b = record_sketch(paths, repo, &format!("later-{id}"));
+        assert_eq!(add_sketch(paths, repo, &id, &b, None).unwrap(), "B");
+        for (i, letter) in from.iter().enumerate() {
+            let mut e = entry(&format!("briefs/{name}-{i}.md"), &[]);
+            e.from = vec![letter.to_string()];
+            add_entry(paths, repo, &id, e).unwrap();
+        }
+        written_before_lineage(paths, repo, &id);
+        id
+    }
+
+    #[test]
+    fn the_check_reports_an_unconfirmed_want_and_the_repair_makes_it_a_follower() {
+        let (_t, repo, paths) = scratch();
+        // A second sketch written with a follow-up brief, after the run.
+        let trailing = old_two_sketch_cycle(&paths, &repo, "records", &["A", "A", "A", "B"]);
+        // A second sketch for a round that landed in the middle of the run.
+        let amid = old_two_sketch_cycle(&paths, &repo, "cast", &["A", "A", "A", "B", "A", "A"]);
+        let whole = sketched(&paths, &repo, "whole");
+
+        let breaks = check_cycles(&paths);
+        assert_eq!(breaks.len(), 2, "{breaks:?}");
+        for id in [&trailing, &amid] {
+            let b = breaks.iter().find(|b| &b.id == id).unwrap();
+            assert_eq!(
+                b.problems,
+                vec![
+                    "sketch B follows no sketch and was never confirmed as a want of its own"
+                        .to_string()
+                ]
+            );
+        }
+
+        let repaired = repair_lineage(&paths).unwrap();
+        let mut changed: Vec<(&str, &str, &str)> = repaired
+            .iter()
+            .map(|r| (r.id.as_str(), r.letter.as_str(), r.follows.as_str()))
+            .collect();
+        changed.sort();
+        let mut expected = vec![(trailing.as_str(), "B", "A"), (amid.as_str(), "B", "A")];
+        expected.sort();
+        assert_eq!(changed, expected);
+
+        for (id, entries) in [(&trailing, 4), (&amid, 6)] {
+            let record = &find_cycle(&paths, id)[0].1;
+            assert_eq!(record.sketches[1].letter, "B", "it keeps its letter");
+            assert_eq!(record.sketches[1].follows.as_deref(), Some("A"));
+            assert_eq!(record.sketches[1].confirmed, None);
+            assert_eq!(record.version, LINEAGE_VERSION);
+            assert_eq!(want_of(record, "B").unwrap().letter, "A");
+            assert_eq!(record.entries.len(), entries);
+            assert_eq!(
+                record.entry(4).unwrap().from,
+                vec!["B"],
+                "entries are untouched"
+            );
+        }
+        assert!(check_cycles(&paths).is_empty());
+
+        // A whole machine is not written again.
+        let before = find_cycle(&paths, &whole)[0].1.updated.clone();
+        let settled = find_cycle(&paths, &trailing)[0].1.updated.clone();
+        assert!(repair_lineage(&paths).unwrap().is_empty());
+        assert_eq!(find_cycle(&paths, &whole)[0].1.updated, before);
+        assert_eq!(find_cycle(&paths, &trailing)[0].1.updated, settled);
+    }
+
+    #[test]
+    fn the_repair_follows_the_most_recent_want_and_leaves_a_confirmed_sketch_alone() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        for arc in ["two", "three", "four"] {
+            let s = record_sketch(&paths, &repo, arc);
+            add_sketch(&paths, &repo, &id, &s, None).unwrap();
+        }
+        written_before_lineage(&paths, &repo, &id);
+        confirm_by_hand(&paths, &repo, &id, "C");
+        assert_eq!(
+            unconfirmed_wants(&find_cycle(&paths, &id)[0].1),
+            vec!["B", "D"]
+        );
+
+        let repaired = repair_lineage(&paths).unwrap();
+        assert_eq!(repaired.len(), 2);
+        assert_eq!(
+            follows(&paths, &id),
+            vec![None, Some("A".into()), None, Some("C".into())],
+            "B follows the first sketch, D the confirmed one before it"
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert!(record.sketches[2].confirmed.is_some());
+        assert!(chain_breaks(record).is_empty());
+    }
+
+    /// A cycle with sketch A and a follower B.
+    fn with_a_follower(paths: &Paths, repo: &Path) -> String {
+        let id = sketched(paths, repo, "C");
+        let b = record_sketch(paths, repo, "two");
+        assert_eq!(add_sketch(paths, repo, &id, &b, None).unwrap(), "B");
+        id
+    }
+
+    /// The work-log lines for proposals, confirmations and declines, in order.
+    fn lineage_lines(paths: &Paths, repo: &Path) -> Vec<work_log::WorkLine> {
+        work_log::read_lines(
+            &fs::read_to_string(work_log::work_log_path(paths, repo)).unwrap_or_default(),
+        )
+        .into_iter()
+        .filter(|l| {
+            matches!(
+                l.kind,
+                WorkKind::SketchProposed | WorkKind::SketchConfirmed | WorkKind::SketchDeclined
+            )
+        })
+        .collect()
+    }
+
+    fn public(session: &str) -> By {
+        By {
+            session: Some(session.into()),
+            turn: None,
+            privacy: Privacy::Public,
+            segments: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_proposal_is_kept_on_the_sketch_and_changes_nothing_it_follows() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        let proposed = propose_want(
+            &paths,
+            &repo,
+            &id,
+            " b ",
+            "  The round is separate work.  ",
+            &public("sess-1"),
+        )
+        .unwrap();
+        assert_eq!(
+            proposed,
+            Proposed {
+                cycle: id.clone(),
+                letter: "B".into(),
+                follows: "A".into(),
+                reason: "The round is separate work.".into(),
+            }
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(
+            b.follows.as_deref(),
+            Some("A"),
+            "only a confirmation moves it"
+        );
+        assert_eq!(b.confirmed, None);
+        let proposal = b.proposal.as_ref().unwrap();
+        assert_eq!(proposal.reason, "The round is separate work.");
+        assert_eq!(proposal.by.as_deref(), Some("sess-1"));
+        assert_eq!(proposal.declined, None);
+        assert_eq!(record.version, LINEAGE_VERSION);
+
+        // The same proposal again is the same proposal; another is refused.
+        let updated = record.updated.clone();
+        propose_want(
+            &paths,
+            &repo,
+            &id,
+            "B",
+            "The round is separate work.",
+            &By::none(),
+        )
+        .unwrap();
+        let record = &find_cycle(&paths, &id)[0].1;
+        assert_eq!(record.updated, updated);
+        assert_eq!(
+            record.sketches[1].proposal.as_ref().unwrap().by.as_deref(),
+            Some("sess-1")
+        );
+        let err =
+            propose_want(&paths, &repo, &id, "B", "Another reason.", &By::none()).unwrap_err();
+        assert!(err.to_string().contains("already has a proposal"), "{err}");
+    }
+
+    #[test]
+    fn a_proposer_is_named_only_when_its_session_is_public() {
+        for privacy in [Privacy::Private, Privacy::Unknown] {
+            let (_t, repo, paths) = scratch();
+            let id = with_a_follower(&paths, &repo);
+            let by = By {
+                privacy,
+                ..public("sess-quiet")
+            };
+            propose_want(&paths, &repo, &id, "B", "It stands apart.", &by).unwrap();
+            let record = &find_cycle(&paths, &id)[0].1;
+            assert_eq!(record.sketches[1].proposal.as_ref().unwrap().by, None);
+            let raw = fs::read_to_string(record.dir.join(CYCLE_JSON)).unwrap();
+            assert!(!raw.contains("sess-quiet"), "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_proposal_is_refused_without_one_bounded_sentence_or_a_sketch_that_can_take_it() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        let refused = |letter: &str, reason: &str| {
+            propose_want(&paths, &repo, &id, letter, reason, &By::none())
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(refused("B", "  ").contains("needs its reason"));
+        assert!(refused("B", "One.\nTwo.").contains("on one line"));
+        let long = "r".repeat(REASON_LIMIT + 1);
+        assert!(refused("B", &long).contains("at most"));
+        assert!(refused("A", "A reason.").contains("the cycle's first"));
+        assert!(refused("Q", "A reason.").contains("has no sketch Q"));
+        assert_eq!(
+            find_cycle(&paths, &id)[0].1.sketches[1].proposal,
+            None,
+            "a refusal writes nothing"
+        );
+        let exact = "r".repeat(REASON_LIMIT);
+        propose_want(&paths, &repo, &id, "B", &exact, &By::none()).unwrap();
+
+        // A proposal the user declined is never raised again.
+        let mut record = load(&paths, &repo, &id).unwrap();
+        record.sketches[1].proposal.as_mut().unwrap().declined = Some(T0.into());
+        save(&mut record).unwrap();
+        assert!(refused("B", &exact).contains("the user declined"));
+        assert!(refused("B", "A new reason.").contains("the user declined"));
+
+        // A sketch that is its own want already takes none.
+        confirm_by_hand(&paths, &repo, &id, "B");
+        assert!(refused("B", "A reason.").contains("confirmed as a want of its own"));
+
+        // An old record's second letter is repaired before it is proposed.
+        let old = old_two_sketch_cycle(&paths, &repo, "old", &["A"]);
+        let err = propose_want(&paths, &repo, &old, "B", "A reason.", &By::none()).unwrap_err();
+        assert!(err.to_string().contains("follows no sketch"), "{err}");
+    }
+
+    #[test]
+    fn the_user_confirms_a_proposal_and_the_sketch_is_a_want_of_its_own() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        propose_want(
+            &paths,
+            &repo,
+            &id,
+            "B",
+            "The round is separate work.",
+            &public("sess-1"),
+        )
+        .unwrap();
+        let settled = confirm_want(&paths, &repo, &id, " b ").unwrap();
+        assert_eq!(
+            settled,
+            Settled {
+                cycle: id.clone(),
+                letter: "B".into(),
+                follows: None,
+                changed: true,
+            }
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(b.follows, None);
+        assert_eq!(b.proposal, None);
+        let confirmed = b.confirmed.as_ref().unwrap();
+        assert_eq!(confirmed.reason, "The round is separate work.");
+        assert!(!confirmed.at.is_empty());
+        assert!(unconfirmed_wants(record).is_empty());
+        assert_eq!(want_of(record, "B").unwrap().letter, "B");
+
+        let lines = lineage_lines(&paths, &repo);
+        let kinds: Vec<WorkKind> = lines.iter().map(|l| l.kind).collect();
+        assert_eq!(kinds, [WorkKind::SketchProposed, WorkKind::SketchConfirmed]);
+        assert_eq!(lines[0].session.as_deref(), Some("sess-1"));
+        assert_eq!(lines[0].detail["reason"], "The round is separate work.");
+        assert_eq!(lines[0].detail["follows"], "A");
+        assert_eq!(lines[1].session, None, "a confirmation names no session");
+        assert_eq!(
+            lines[1].object,
+            WorkObject::Sketch {
+                sketch: b.id.clone()
+            }
+        );
+        assert_eq!(
+            lines[1].detail,
+            serde_json::json!({ "cycle": id, "letter": "B", "follows": null })
+        );
+
+        // Confirming again is the same confirmation, and it is past declining.
+        let again = confirm_want(&paths, &repo, &id, "B").unwrap();
+        assert!(!again.changed);
+        assert_eq!(lineage_lines(&paths, &repo).len(), 2);
+        let err = decline_want(&paths, &repo, &id, "B").unwrap_err();
+        assert!(err.to_string().contains("confirmed as a want"), "{err}");
+    }
+
+    #[test]
+    fn the_user_declines_a_proposal_and_the_sketch_keeps_following() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        propose_want(&paths, &repo, &id, "B", "It stands apart.", &By::none()).unwrap();
+        let settled = decline_want(&paths, &repo, &id, "B").unwrap();
+        assert_eq!(
+            settled,
+            Settled {
+                cycle: id.clone(),
+                letter: "B".into(),
+                follows: Some("A".into()),
+                changed: true,
+            }
+        );
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(b.follows.as_deref(), Some("A"));
+        assert_eq!(b.confirmed, None);
+        let proposal = b.proposal.as_ref().unwrap();
+        assert_eq!(proposal.reason, "It stands apart.");
+        assert!(proposal.declined.is_some());
+
+        let lines = lineage_lines(&paths, &repo);
+        let kinds: Vec<WorkKind> = lines.iter().map(|l| l.kind).collect();
+        assert_eq!(kinds, [WorkKind::SketchProposed, WorkKind::SketchDeclined]);
+        assert_eq!(lines[1].session, None);
+        assert_eq!(
+            lines[1].detail,
+            serde_json::json!({ "cycle": id, "letter": "B", "follows": "A" })
+        );
+
+        // Declining again changes nothing; it is never confirmed or raised again.
+        assert!(!decline_want(&paths, &repo, &id, "B").unwrap().changed);
+        assert_eq!(lineage_lines(&paths, &repo).len(), 2);
+        let err = confirm_want(&paths, &repo, &id, "B").unwrap_err();
+        assert!(err.to_string().contains("was declined"), "{err}");
+        let err = propose_want(&paths, &repo, &id, "B", "Again.", &By::none()).unwrap_err();
+        assert!(err.to_string().contains("the user declined"), "{err}");
+    }
+
+    #[test]
+    fn a_sketch_nobody_proposed_is_neither_confirmed_nor_declined() {
+        let (_t, repo, paths) = scratch();
+        let id = with_a_follower(&paths, &repo);
+        let before = find_cycle(&paths, &id)[0].1.clone();
+        for letter in ["A", "B"] {
+            for settle in [confirm_want, decline_want] {
+                let err = settle(&paths, &repo, &id, letter).unwrap_err();
+                assert!(err.to_string().contains("has no proposal"), "{err}");
+            }
+        }
+        let err = confirm_want(&paths, &repo, &id, "Z").unwrap_err();
+        assert!(err.to_string().contains("has no sketch Z"), "{err}");
+        assert_eq!(find_cycle(&paths, &id)[0].1, before);
+        assert!(lineage_lines(&paths, &repo).is_empty());
+    }
+
+    #[test]
+    fn a_brief_is_placed_and_its_sketch_proposed_in_one_write() {
+        let (_t, repo, paths) = scratch();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        fs::write(repo.join("briefs/first.md"), "# First\n").unwrap();
+        let id = sketched(&paths, &repo, "C");
+        let by = public("sess-brief");
+        let place = |brief: &'static str,
+                     sketch: Option<&str>,
+                     cycle: Option<&str>,
+                     name: Option<&'static str>| {
+            place_brief(
+                &paths,
+                &repo,
+                PlaceBrief {
+                    brief,
+                    sketch,
+                    from_brief: None,
+                    propose: Some("It is a separate want."),
+                    cycle,
+                    name,
+                    waits: Vec::new(),
+                    note: None,
+                    by: &by,
+                },
+            )
+        };
+        let later = record_sketch(&paths, &repo, "later");
+        let placed = place("briefs/next.md", Some(&later), Some(&id), None).unwrap();
+        assert_eq!((placed.n, placed.outcome), (Some(1), Outcome::Added));
+        let record = &find_cycle(&paths, &id)[0].1;
+        let b = &record.sketches[1];
+        assert_eq!(b.follows.as_deref(), Some("A"));
+        let proposal = b.proposal.as_ref().unwrap();
+        assert_eq!(proposal.reason, "It is a separate want.");
+        assert_eq!(proposal.by.as_deref(), Some("sess-brief"));
+
+        // Recording the same brief again is the same placement.
+        let again = place("briefs/next.md", Some(&later), Some(&id), None).unwrap();
+        assert_eq!(again.outcome, Outcome::Already);
+        let lines = lineage_lines(&paths, &repo);
+        assert_eq!(lines.len(), 1, "the proposal is logged once");
+        assert_eq!(lines[0].kind, WorkKind::SketchProposed);
+        assert_eq!(lines[0].session.as_deref(), Some("sess-brief"));
+
+        // A cycle's first sketch takes no proposal, and no cycle is started.
+        let lone = record_sketch(&paths, &repo, "lone");
+        let err = place("briefs/first.md", Some(&lone), None, Some("Lone")).unwrap_err();
+        assert!(err.to_string().contains("the cycle's first"), "{err}");
+        assert_eq!(cycles(&paths, &repo).len(), 1);
+
+        // Nor does a brief that names no sketch.
+        let err = place("briefs/first.md", None, Some(&id), None).unwrap_err();
+        assert!(err.to_string().contains("names no sketch"), "{err}");
     }
 
     #[test]
@@ -2803,12 +4512,16 @@ mod tests {
         let mut record = of(vec![linked(1, &[], None)]);
         assert_eq!(chain_breaks(&record), vec!["entry 1 names no sketch"]);
         record.sketches.push(CycleSketch {
+            extra: Extra::new(),
             letter: "A".into(),
             id: "0000aaaa".into(),
             brief: None,
             brief_id: None,
             added: String::new(),
             dropped: None,
+            follows: None,
+            proposal: None,
+            confirmed: None,
         });
         record.entries[0].from = vec!["A".into()];
         assert!(chain_breaks(&record).is_empty());
@@ -2895,6 +4608,8 @@ mod tests {
 
     fn of(entries: Vec<CycleEntry>) -> CycleRecord {
         CycleRecord {
+            version: BASE_VERSION,
+            extra: Extra::new(),
             id: "00000001".into(),
             name: "C".into(),
             created: String::new(),
@@ -2904,6 +4619,13 @@ mod tests {
             entries,
             sketches: Vec::new(),
             next_n: 0,
+            acts: Vec::new(),
+            stale: None,
+            pins: Vec::new(),
+            taken_off: Vec::new(),
+            moved_to: None,
+            shelved: None,
+            last_run: None,
             dir: PathBuf::new(),
         }
     }
@@ -3041,12 +4763,16 @@ mod tests {
 
     fn sketch(letter: &str, dropped: bool) -> CycleSketch {
         CycleSketch {
+            extra: Extra::new(),
             letter: letter.into(),
             id: "0000aaaa".into(),
             brief: None,
             brief_id: None,
             added: String::new(),
             dropped: dropped.then(|| T0.to_string()),
+            follows: None,
+            proposal: None,
+            confirmed: None,
         }
     }
 
@@ -3111,6 +4837,66 @@ mod tests {
         let mut marked = one.clone();
         marked.entries[0].dropped = Some(T0.into());
         assert_eq!(entry_states(start, &marked), vec![(1, EntryState::Running)]);
+    }
+
+    #[test]
+    fn a_closed_cycle_closed_at_its_latest_settle() {
+        let closed_at = |log: &str, record: &CycleRecord| view_cycle_in(log, record).closed_at;
+        let log = "\
+2026-11-01T00:00:00Z  a  arc-start  brief.md
+2026-11-01T00:00:00Z  b  arc-start  brief.md
+2026-11-01T01:00:00Z  a  302d43b5d1  joined
+2026-11-01T05:00:00Z  b  9ac1e0f2aa  joined
+";
+        // Open: no close time, whatever has settled.
+        let open = of(vec![linked(1, &[], Some(("a", T0))), linked(2, &[1], None)]);
+        assert_eq!(closed_at(log, &open), None);
+        let json = serde_json::to_value(view_cycle_in(log, &open)).unwrap();
+        assert!(json.get("closed_at").is_none());
+
+        // The last settle a join: the later join's line.
+        let joins = of(vec![
+            linked(1, &[], Some(("a", T0))),
+            linked(2, &[], Some(("b", T0))),
+        ]);
+        assert_eq!(
+            closed_at(log, &joins).as_deref(),
+            Some("2026-11-01T05:00:00Z")
+        );
+
+        // The last settle a drop by hand: the drop's own time.
+        let mut dropped = open.clone();
+        dropped.entries[1].dropped = Some(T2.into());
+        assert_eq!(closed_at(log, &dropped).as_deref(), Some(T2));
+
+        // A dropped sketch that was the last thing pending closes it then.
+        let mut sketched = joins.clone();
+        let mut late = sketch("A", true);
+        late.dropped = Some("2026-11-03T00:00:00Z".into());
+        sketched.sketches = vec![late];
+        assert_eq!(
+            closed_at(log, &sketched).as_deref(),
+            Some("2026-11-03T00:00:00Z")
+        );
+
+        // A discard settles at its line, and a redone join at the redo.
+        let more = format!(
+            "{log}2026-11-06T00:00:00Z  b  undone  reversed join (operation 4)\n\
+             2026-11-07T00:00:00Z  b  redone  re-applied join (operation 4)\n"
+        );
+        assert_eq!(
+            closed_at(&more, &joins).as_deref(),
+            Some("2026-11-07T00:00:00Z")
+        );
+        let discarded = "\
+2026-11-01T00:00:00Z  a  arc-start  brief.md
+2026-11-04T00:00:00Z  a  discarded
+";
+        let one = of(vec![linked(1, &[], Some(("a", T0)))]);
+        assert_eq!(
+            closed_at(discarded, &one).as_deref(),
+            Some("2026-11-04T00:00:00Z")
+        );
     }
 
     #[test]
@@ -3222,6 +5008,195 @@ mod tests {
         assert_eq!(v.sketches[1].dropped, None);
         assert_eq!(v.entries[2].state, EntryState::Ready);
         assert!(!v.closed);
+    }
+
+    #[test]
+    fn close_drops_what_has_not_run_and_refuses_over_an_open_arc() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let b = record_sketch(&paths, &repo, "second");
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/c.md", &[2])).unwrap();
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        let view = || view_cycle(&paths, &stored());
+        let log = |line: &str| log_append(&paths, &repo, line);
+
+        // With an arc open the close is refused, names the arc, and writes
+        // nothing.
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        let before = stored();
+        let err = close_cycle(&paths, &repo, &id).unwrap_err();
+        assert!(matches!(err, ArcError::Refused(_)), "{err:?}");
+        assert!(err.to_string().contains("arc aa (entry 1) is still open"));
+        assert_eq!(stored(), before);
+
+        // The arc joined: one write drops the ready entry, the waiting one
+        // and the pending sketch, and the cycle reads closed by the rule.
+        log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
+        let done = close_cycle(&paths, &repo, &id).unwrap();
+        assert_eq!(
+            done.dropped,
+            [
+                DroppedItem::Entry(2),
+                DroppedItem::Entry(3),
+                DroppedItem::Sketch("B".into())
+            ]
+        );
+        assert!(done.closed);
+        let v = view();
+        assert_eq!(v.entries.len(), 3, "nothing is removed or renumbered");
+        assert_eq!(v.entries[0].state, EntryState::Joined);
+        assert_eq!(v.entries[0].entry.dropped, None);
+        assert_eq!(v.entries[1].state, EntryState::Dropped);
+        assert_eq!(v.entries[2].state, EntryState::Dropped);
+        assert!(v.sketches[1].dropped.is_some());
+        assert!(v.closed);
+
+        // Closing the closed drops nothing and writes nothing.
+        let before = stored();
+        let again = close_cycle(&paths, &repo, &id).unwrap();
+        assert!(again.dropped.is_empty());
+        assert!(again.closed);
+        assert_eq!(stored(), before);
+
+        // Work added reopens it, as it does any closed cycle.
+        add_entry(&paths, &repo, &id, entry("briefs/d.md", &[])).unwrap();
+        assert!(!view().closed);
+    }
+
+    #[test]
+    fn close_leaves_a_discarded_entry_as_it_stands() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        log_append(&paths, &repo, "2026-11-01T01:00:00Z  aa  discarded");
+
+        let done = close_cycle(&paths, &repo, &id).unwrap();
+        assert_eq!(done.dropped, [DroppedItem::Entry(2)]);
+        assert!(done.closed);
+        let record = find_cycle(&paths, &id).remove(0).1;
+        assert_eq!(
+            record.entries[0].dropped, None,
+            "already settled by its arc"
+        );
+    }
+
+    #[test]
+    fn shelving_keeps_everything_and_refuses_over_an_open_arc() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[1])).unwrap();
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        let log = |line: &str| log_append(&paths, &repo, line);
+
+        // With an arc open the shelve is refused, names the arc, and writes
+        // nothing.
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        let before = stored();
+        let err = shelve_cycle(&paths, &repo, &id).unwrap_err();
+        assert!(matches!(err, ArcError::Refused(_)), "{err:?}");
+        assert!(err.to_string().contains("cannot be shelved"), "{err}");
+        assert!(err.to_string().contains("arc aa (entry 1) is still open"));
+        assert_eq!(stored(), before);
+
+        // The arc joined: the shelve stores when, and changes nothing else.
+        log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
+        let done = shelve_cycle(&paths, &repo, &id).unwrap();
+        assert!(done.changed);
+        let after = stored();
+        assert_eq!(after.shelved, done.shelved);
+        assert!(after.shelved.is_some());
+        assert_eq!(after.entries, before.entries);
+        assert_eq!(after.sketches, before.sketches);
+        let v = view_cycle(&paths, &after);
+        assert_eq!(v.shelved, after.shelved);
+        assert!(!v.closed, "a shelved cycle is open: closed never reads it");
+        assert_eq!(v.entries[1].state, EntryState::Ready);
+
+        // Shelving the shelved keeps the first time and writes nothing.
+        let again = shelve_cycle(&paths, &repo, &id).unwrap();
+        assert!(!again.changed);
+        assert_eq!(stored(), after);
+
+        // Unshelving by hand brings it back whole; twice changes nothing.
+        let back = unshelve_cycle(&paths, &repo, &id).unwrap();
+        assert!(back.changed);
+        assert_eq!(back.shelved, None);
+        let whole = stored();
+        assert_eq!(whole.shelved, None);
+        assert_eq!(whole.entries, before.entries);
+        assert!(!unshelve_cycle(&paths, &repo, &id).unwrap().changed);
+        assert_eq!(stored(), whole);
+    }
+
+    #[test]
+    fn work_added_to_a_shelved_cycle_unshelves_it() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let shelved = || find_cycle(&paths, &id).remove(0).1.shelved.is_some();
+        let shelve = || {
+            shelve_cycle(&paths, &repo, &id).unwrap();
+            assert!(shelved());
+        };
+
+        // A write that adds no work leaves the mark where it is.
+        shelve();
+        rename_cycle(&paths, &repo, &id, "C again").unwrap();
+        assert!(shelved(), "a rename is not work");
+
+        // An arc queued on a free entry.
+        queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "first-arc",
+                brief: "briefs/a.md",
+                cycle: None,
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: Vec::new(),
+                by: &By::none(),
+            },
+        )
+        .unwrap();
+        assert!(!shelved(), "a queued arc is work");
+
+        // An entry added.
+        shelve();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        assert!(!shelved(), "a new entry is work");
+
+        // A sketch added, as the keeper files one.
+        shelve();
+        let b = record_sketch(&paths, &repo, "second");
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        assert!(!shelved(), "a new sketch is work");
+        shelve();
+        assert_eq!(add_sketch(&paths, &repo, &id, &b, None).unwrap(), "B");
+        assert!(shelved(), "a sketch already there adds nothing");
+
+        // An arc opened on an entry.
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  first-arc  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "first-arc").unwrap();
+        assert!(!shelved(), "an arc starting is work");
     }
 
     #[test]
@@ -3409,6 +5384,40 @@ mod tests {
     }
 
     #[test]
+    fn a_brief_renamed_before_it_had_a_record_relinks_where_it_went() {
+        use crate::ops::test_support::{commit_all, git, init_git_repo};
+        let (_t, repo, paths) = scratch();
+        init_git_repo(&repo);
+        let body = "# B\n\nLine one.\nLine two.\nLine three.\nLine four.\nLine five.\n";
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/b.md"), body).unwrap();
+        commit_all(&repo, "Add the brief");
+        git(&repo, &["mv", "briefs/b.md", "briefs/b-renamed.md"]);
+        commit_all(&repo, "Rename the brief");
+
+        let sketch = record_sketch(&paths, &repo, "renamed-sketch");
+        old_cycle(&paths, &repo, "0ddc0de3", &sketch);
+        let record = cycles(&paths, &repo).remove(0);
+        let two = record.entry(2).unwrap();
+        assert_eq!(two.brief, "briefs/b-renamed.md");
+        let found = crate::brief::resolve(&paths, &repo, "briefs/b-renamed.md").unwrap();
+        assert_eq!(found.id, two.brief_id);
+    }
+
+    #[test]
+    fn an_arc_log_note_in_another_spelling_of_the_root_names_the_brief() {
+        let (t, repo, _paths) = scratch();
+        let alias = t.path().join("alias");
+        std::os::unix::fs::symlink(&repo, &alias).unwrap();
+        let note = alias.join("briefs/a.md");
+        let log = format!("2026-11-01T00:00:00Z  aa  arc-start  {}\n", note.display());
+        assert!(is_arcs_brief(&repo, &log, "briefs/a.md"));
+        assert!(!is_arcs_brief(&repo, &log, "briefs/b.md"));
+        let plain = "2026-11-01T00:00:00Z  aa  arc-start  ./briefs/a.md\n";
+        assert!(is_arcs_brief(&repo, plain, "briefs/a.md"));
+    }
+
+    #[test]
     fn a_record_another_holds_is_brought_forward_in_memory_only() {
         let (_t, repo, paths) = scratch();
         let sketch = record_sketch(&paths, &repo, "held-sketch");
@@ -3483,6 +5492,7 @@ mod tests {
         assert_eq!(
             e.stated_by,
             Some(StatedBy {
+                extra: Extra::new(),
                 session: "sess-q".into(),
                 turn: Some(4),
                 added: true,
@@ -3637,6 +5647,7 @@ mod tests {
             brief: "briefs/next.md",
             sketch: Some(&sketch),
             from_brief: Some("briefs/up.md"),
+            propose: None,
             cycle: None,
             name: None,
             waits: Vec::new(),
@@ -3667,6 +5678,67 @@ mod tests {
     }
 
     #[test]
+    fn a_brief_recorded_again_while_its_entry_is_queued_adds_no_entry() {
+        let (_t, repo, paths) = scratch();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        let id = sketched(&paths, &repo, "C");
+        let sketch = cycles(&paths, &repo).remove(0).sketches[0].id.clone();
+        let by = By::none();
+        let req = PlaceBrief {
+            brief: "briefs/next.md",
+            sketch: Some(&sketch),
+            from_brief: None,
+            propose: None,
+            cycle: None,
+            name: None,
+            waits: Vec::new(),
+            note: None,
+            by: &by,
+        };
+        let first = place_brief(&paths, &repo, req.clone()).unwrap();
+        assert_eq!(first.n, Some(1));
+        queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "next",
+                brief: "briefs/next.md",
+                cycle: Some(&id),
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: Vec::new(),
+                by: &by,
+            },
+        )
+        .unwrap();
+
+        // The brief is settled and recorded again before its arc opens.
+        let again = place_brief(&paths, &repo, req.clone()).unwrap();
+        assert_eq!((again.n, again.outcome), (Some(1), Outcome::Already));
+        assert_eq!(cycles(&paths, &repo).remove(0).entries.len(), 1);
+
+        // The arc opens on the one entry there is.
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-02T00:00:00Z  next  arc-start  briefs/next.md",
+        );
+        let filled = place_arc(&paths, &repo, place("next", "briefs/next.md", &by)).unwrap();
+        assert_eq!((filled.n, filled.outcome), (Some(1), Outcome::Filled));
+
+        // Recorded once more with its arc open, it is still that entry.
+        let open = place_brief(&paths, &repo, req.clone()).unwrap();
+        assert_eq!((open.n, open.outcome), (Some(1), Outcome::Already));
+
+        // Recorded after the arc joined, it is a brief to run again.
+        log_append(&paths, &repo, "2026-11-02T01:00:00Z  next  abc1234  joined");
+        let rerun = place_brief(&paths, &repo, req).unwrap();
+        assert_eq!((rerun.n, rerun.outcome), (Some(2), Outcome::Added));
+    }
+
+    #[test]
     fn place_brief_with_nothing_to_come_from_starts_no_cycle() {
         let (_t, repo, paths) = scratch();
         fs::create_dir_all(repo.join("briefs")).unwrap();
@@ -3680,6 +5752,7 @@ mod tests {
                 brief: "briefs/next.md",
                 sketch: None,
                 from_brief: Some("briefs/up.md"),
+                propose: None,
                 cycle: None,
                 name: Some("Nowhere"),
                 waits: Vec::new(),
@@ -3692,6 +5765,165 @@ mod tests {
             cycles(&paths, &repo).is_empty(),
             "the refusal leaves no empty cycle"
         );
+    }
+
+    #[test]
+    fn a_reused_name_is_free_once_its_entry_was_discarded_or_dropped() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        for brief in ["briefs/a.md", "briefs/b.md", "briefs/c.md", "briefs/d.md"] {
+            add_entry(&paths, &repo, &id, entry(brief, &[])).unwrap();
+        }
+        let by = By::none();
+        let queue = |arc: &'static str, brief: &'static str| {
+            queue_arc(
+                &paths,
+                &repo,
+                QueueArc {
+                    arc,
+                    brief,
+                    cycle: Some(&id),
+                    label: None,
+                    waits: Vec::new(),
+                    after: None,
+                    from: Vec::new(),
+                    by: &by,
+                },
+            )
+            .unwrap()
+        };
+
+        queue("reused", "briefs/b.md");
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  reused  arc-start  briefs/b.md",
+        );
+        let first = place_arc(&paths, &repo, place("reused", "briefs/b.md", &by)).unwrap();
+        assert_eq!((first.n, first.outcome), (Some(2), Outcome::Filled));
+        log_append(&paths, &repo, "2026-11-01T01:00:00Z  reused  discarded");
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-02T00:00:00Z  reused  arc-start  briefs/a.md",
+        );
+        let again = place_arc(&paths, &repo, place("reused", "briefs/a.md", &by)).unwrap();
+        assert_eq!(
+            (again.n, again.outcome),
+            (Some(1), Outcome::Filled),
+            "the discarded generation's entry no longer holds the name"
+        );
+
+        queue("gone", "briefs/c.md");
+        drop_item(&paths, &repo, &id, "3").unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-03T00:00:00Z  gone  arc-start  briefs/d.md",
+        );
+        let placed = place_arc(&paths, &repo, place("gone", "briefs/d.md", &by)).unwrap();
+        assert_eq!(
+            (placed.n, placed.outcome),
+            (Some(4), Outcome::Filled),
+            "a dropped entry no longer holds the name"
+        );
+    }
+
+    #[test]
+    fn a_refused_placement_writes_no_cycle() {
+        let (_t, repo, paths) = scratch();
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  lone  arc-start  briefs/lone.md",
+        );
+        let missing = place_arc(
+            &paths,
+            &repo,
+            PlaceArc {
+                sketch: Some("0badc0de"),
+                name: Some("Lone"),
+                ..place("lone", "briefs/lone.md", &by)
+            },
+        );
+        assert!(
+            matches!(&missing, Err(ArcError::Refused(m)) if m.contains("sketch store")),
+            "{missing:?}"
+        );
+        assert!(
+            cycles(&paths, &repo).is_empty(),
+            "no cycle for a sketch not in the store"
+        );
+
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/next.md"), "# Next\n").unwrap();
+        let sketch = record_sketch(&paths, &repo, "unplaced");
+        let waits = place_brief(
+            &paths,
+            &repo,
+            PlaceBrief {
+                brief: "briefs/next.md",
+                sketch: Some(&sketch),
+                from_brief: None,
+                propose: None,
+                cycle: None,
+                name: Some("Next"),
+                waits: vec![1],
+                note: None,
+                by: &by,
+            },
+        );
+        assert!(
+            matches!(&waits, Err(ArcError::Refused(m)) if m.contains("wait")),
+            "{waits:?}"
+        );
+        assert!(cycles(&paths, &repo).is_empty(), "no cycle for a bad wait");
+    }
+
+    #[test]
+    fn two_doors_queueing_one_name_at_once_queue_it_once() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let by = By::none();
+        let start = std::sync::Barrier::new(2);
+        let results: Vec<Result<Placed, ArcError>> = std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..2)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        queue_arc(
+                            &paths,
+                            &repo,
+                            QueueArc {
+                                arc: "once",
+                                brief: "briefs/a.md",
+                                cycle: None,
+                                label: None,
+                                waits: Vec::new(),
+                                after: None,
+                                from: Vec::new(),
+                                by: &by,
+                            },
+                        )
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        assert_eq!(
+            results.iter().filter(|r| r.is_ok()).count(),
+            1,
+            "{results:?}"
+        );
+        let record = cycles(&paths, &repo).remove(0);
+        let named = record
+            .entries
+            .iter()
+            .filter(|e| e.arc_name.as_deref() == Some("once"))
+            .count();
+        assert_eq!(named, 1);
     }
 
     #[test]
@@ -3729,5 +5961,69 @@ mod tests {
         }]);
         record.sketches.push(sketch("A", false));
         assert_eq!(chain_breaks(&record), vec!["entry 1 has no brief record"]);
+    }
+
+    /// A record as it was written before the keeper's fields existed.
+    const OLD_RECORD: &str = r#"{
+  "id": "0000abcd",
+  "name": "C",
+  "created": "2026-11-01T00:00:00Z",
+  "updated": "2026-11-01T00:00:00Z",
+  "project_dir": "/x",
+  "entries": [
+    {
+      "n": 1,
+      "brief": "briefs/a.md",
+      "brief_id": "0000beef",
+      "listed": true,
+      "waits": [],
+      "from": [
+        "A"
+      ],
+      "added": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "sketches": [
+    {
+      "letter": "A",
+      "id": "1234abcd",
+      "added": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "next_n": 2
+}"#;
+
+    #[test]
+    fn a_record_from_before_the_keeper_reads_and_writes_back_unchanged() {
+        let record: CycleRecord = serde_json::from_str(OLD_RECORD).unwrap();
+        assert!(record.acts.is_empty() && record.pins.is_empty() && record.taken_off.is_empty());
+        assert_eq!(
+            (record.stale.clone(), record.moved_to.clone()),
+            (None, None)
+        );
+        assert_eq!(record.entries[0].listed_as, None);
+        assert_eq!(record.entries[0].adopted_from, None);
+        // Written back, it gains the version every record now carries and
+        // nothing else: no keeper field appears on a record that had none.
+        assert_eq!(record.version, 1);
+        assert_eq!(
+            serde_json::to_string_pretty(&record).unwrap(),
+            OLD_RECORD.replacen("{\n", "{\n  \"version\": 1,\n", 1)
+        );
+    }
+
+    #[test]
+    fn a_record_whose_entry_moved_away_is_closed() {
+        let mut moved = of(Vec::new());
+        moved.moved_to = Some("00000002".into());
+        assert!(cycle_closed(&moved, &entry_states("", &moved)));
+        assert!(
+            !cycle_closed(&of(Vec::new()), &[]),
+            "an empty cycle is still open"
+        );
+
+        let mut holding = of(vec![linked(1, &[], None)]);
+        holding.moved_to = Some("00000002".into());
+        assert!(!cycle_closed(&holding, &entry_states("", &holding)));
     }
 }

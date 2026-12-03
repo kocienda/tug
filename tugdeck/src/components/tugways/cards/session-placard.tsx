@@ -149,20 +149,11 @@ export interface SessionPlacardProps {
   /**
    * Horizontal center (px, within the positioned container) to center the
    * placard on when {@link reposition} is false — the host measures the
-   * trigger cell's center and passes it, so the placard opens centered on its
-   * trigger, clamped inside the container. Ignored when a persisted reposition
+   * x it opens at and passes it, so the placard opens centered on that x,
+   * clamped inside the container. Ignored when a persisted reposition
    * offset applies.
    */
   anchorCenter?: number;
-  /**
-   * The placard's OWN trigger node — the one element an auto-dismiss placard
-   * must not treat as an outside pointerdown, so that element's click toggles
-   * cleanly ([B01]). It is a node rather than a selector on purpose: a selector
-   * describes a class of nodes, and every other card's trigger matches the
-   * same class, so a selector exempts triggers this placard knows nothing
-   * about. Only meaningful with `dismiss="auto"`.
-   */
-  triggerEl?: HTMLElement | null;
   /**
    * Tugbank key persisting the horizontal drag position. Only meaningful with
    * `reposition`; omit for an ephemeral position.
@@ -181,7 +172,7 @@ export { applyAvailableHeight };
 /**
  * Place the placard's `left` imperatively. Repositionable placards derive it
  * from the persisted/dragged fraction; fixed placards center on `anchorCenter`
- * (the trigger's center), clamped into the container.
+ * (the x the host measured), clamped into the container.
  */
 function applyPlacement(
   panel: HTMLDivElement,
@@ -191,7 +182,7 @@ function applyPlacement(
   const containerWidth =
     container?.clientWidth ?? panel.parentElement?.clientWidth ?? 0;
   const travel = computeTravel(containerWidth, panel.offsetWidth);
-  // Center the placard on the trigger: left = center − half the panel width,
+  // Center the placard on the anchor: left = center − half the panel width,
   // clamped into the container. Falls back to right-aligned when no anchor.
   const desiredLeft =
     opts.anchorCenter !== undefined
@@ -206,10 +197,10 @@ function applyPlacement(
 
 /**
  * While an auto-dismiss placard is open, close it on an outside pointerdown or
- * Escape / Cmd-. Registered capture-phase so it precedes the trigger's own
- * bubble handler; the placard's own trigger node is excluded so its click
- * toggles the placard rather than being read as "outside" ([P04]). Any OTHER
- * trigger is an ordinary outside pointerdown, which is what keeps two of these
+ * Escape / Cmd-. Registered capture-phase so it precedes any bubble handler
+ * under the pointer. Nothing outside the panel is exempt: a placard is
+ * opened by asking, with no trigger whose press would toggle it, so every
+ * outside pointerdown closes it, which is what keeps two of these
  * from being open at once ([B01]). Chain-free by design —
  * placards do not participate in the responder chain
  * ({@link file://./internal/floating-surface-notes.ts}).
@@ -218,10 +209,9 @@ function usePlacardAutoDismiss(args: {
   open: boolean;
   dismiss: SessionPlacardDismiss;
   panelRef: React.RefObject<HTMLDivElement | null>;
-  triggerEl: HTMLElement | null | undefined;
   onClose: () => void;
 }): void {
-  const { open, dismiss, panelRef, triggerEl, onClose } = args;
+  const { open, dismiss, panelRef, onClose } = args;
   const onCloseRef = React.useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -232,7 +222,6 @@ function usePlacardAutoDismiss(args: {
       if (target === null) return;
       const panel = panelRef.current;
       if (panel !== null && panel.contains(target)) return;
-      if (triggerEl != null && triggerEl.contains(target)) return;
       onCloseRef.current();
     };
     // Surface-local dismiss, live only while this placard is open. A placard
@@ -252,7 +241,7 @@ function usePlacardAutoDismiss(args: {
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [open, dismiss, panelRef, triggerEl]);
+  }, [open, dismiss, panelRef]);
 }
 
 /**
@@ -271,7 +260,6 @@ export function SessionPlacard({
   growth = "up",
   boundEl,
   anchorCenter,
-  triggerEl,
   persistKey,
   closeLabel = "Close",
   "aria-label": ariaLabel,
@@ -285,7 +273,7 @@ export function SessionPlacard({
   const persistedOffset = usePlacardOffset(reposition ? persistKey : undefined);
   const fraction = persistedOffset ?? DEFAULT_FRACTION;
 
-  usePlacardAutoDismiss({ open, dismiss, panelRef, triggerEl, onClose });
+  usePlacardAutoDismiss({ open, dismiss, panelRef, onClose });
 
   // Initial placement + upward guard, reclamped on container resize / window
   // resize. The live drag writes `style.left` directly and must not be

@@ -83,9 +83,15 @@ export class ChangesetAllStore extends Subscribable {
 
 let _activeStore: ChangesetAllStore | null = null;
 
+/** Who is waiting for the store to be attached. */
+const _attachWaiters = new Set<() => void>();
+
 export function attachChangesetAllStore(conn: TugConnection): ChangesetAllStore {
   if (_activeStore !== null) return _activeStore;
   _activeStore = new ChangesetAllStore(conn);
+  const waiters = [..._attachWaiters];
+  _attachWaiters.clear();
+  for (const waiter of waiters) waiter();
   return _activeStore;
 }
 
@@ -93,10 +99,27 @@ export function getChangesetAllStore(): ChangesetAllStore | null {
   return _activeStore;
 }
 
+/**
+ * Call `waiter` once, when the store is attached: at once when it already
+ * is. For a reader mounted before app boot attached it, which would
+ * otherwise never hear from it. Returns a release that cancels the wait.
+ */
+export function whenChangesetAllStoreAttached(waiter: () => void): () => void {
+  if (_activeStore !== null) {
+    waiter();
+    return () => {};
+  }
+  _attachWaiters.add(waiter);
+  return () => {
+    _attachWaiters.delete(waiter);
+  };
+}
+
 /** Test-only: detach the singleton between cases. */
 export function _resetChangesetAllStoreForTest(): void {
   _activeStore?.dispose();
   _activeStore = null;
+  _attachWaiters.clear();
 }
 
 /**

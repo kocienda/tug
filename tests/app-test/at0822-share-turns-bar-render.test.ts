@@ -52,6 +52,7 @@ import {
   openSeededCard,
   previewAndDismiss,
   pressAction,
+  toSendStep,
   type SeedTurn,
 } from "./share-probes";
 
@@ -100,6 +101,7 @@ describe.skipIf(!SHOULD_RUN)("AT0822: the Share shade's rendered outputs", () =>
         });
         expect((await state()).format, "a share starts as a PDF").toBe("pdf");
         expect(await card.evalJS<number>(`window.__tug.shareMark("A", [0, 1, 2, 3])`)).toBe(4);
+        await toSendStep(app);
 
         // ── A. An image, previewed from the shade ──────────────────────────
         await chooseFormat(app, "png");

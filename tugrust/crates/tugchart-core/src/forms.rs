@@ -163,7 +163,7 @@ pub static FORMS: [Form; 16] = [
     Form {
         name: "states",
         kind: FormKind::Diagram,
-        shows: "see what a thing can be, and what moves it between states",
+        shows: "see what a thing can be, and what moves it between states, across the page or down it",
         said: &["lifecycle", "state machine", "what states it can be in"],
         ask: "/explain the diff store's lifecycle as states",
         sample: Some(states_sample),

@@ -30,8 +30,20 @@ export const MARK_ALL = `${CARD} [data-testid="session-share-mark-all"]`;
 export const CLEAR = `${CARD} [data-testid="session-share-clear"]`;
 /** The shade's one action button, which performs what its Action menu names. */
 export const GO = `${CARD} [data-testid="session-share-go"]`;
-/** The shade's Done button, at the bottom row's left. */
-export const DONE = `${CARD} [data-testid="session-share-done"]`;
+/** The shade's step in view: step 1 picks the turns, step 2 formats and sends. */
+export const SHOWING_STEP = `${CARD} [data-share-step][data-showing="true"]`;
+export const PICK_STEP = `${CARD} [data-share-step="pick"][data-showing="true"]`;
+export const SEND_STEP = `${CARD} [data-share-step="send"][data-showing="true"]`;
+/** The showing step's Done button, at the bottom row's left. Each step has one. */
+export const DONE = `${SHOWING_STEP} [data-testid="session-share-done"]`;
+/** Step 1's Next, in the action button's seat. */
+export const NEXT = `${CARD} [data-testid="session-share-next"]`;
+/** Step 2's Change Turns, which goes back to step 1. */
+export const CHANGE_TURNS = `${CARD} [data-testid="session-share-change-turns"]`;
+/** Step 2's description, which names the selection. */
+export const SELECTION = `${CARD} [data-testid="session-share-selection"]`;
+/** The SHARE button in a turn's footer, beside COPY. */
+export const TURN_SHARE = `${CARD} [data-slot="session-z1b-share"]`;
 /** The Action menu's trigger, and its open menu (portaled, so not under the card). */
 export const ACTION_TRIGGER = `${CARD} [data-testid="session-share-action"] button`;
 export const ACTION_MENU = '[data-testid="session-share-action-menu"]';
@@ -42,8 +54,8 @@ const ACTION_ORDER: readonly ShareActionName[] = ["preview", "copy", "save", "sh
 export const RENDERING = `${CARD} [data-testid="session-share-rendering"]`;
 export const BULLETIN = ".tug-pane-bulletin";
 
-/** The Format choice's segment for `value` (`pdf`, `png` or `markdown`). */
-export function formatChoice(value: "pdf" | "png" | "markdown"): string {
+/** The Format choice's segment for `value` (`pdf`, `png`, `markdown` or `rtf`). */
+export function formatChoice(value: "pdf" | "png" | "markdown" | "rtf"): string {
   return `${CARD} [data-testid="session-share-format"] [data-choice-value="${value}"]`;
 }
 export const ENTRY_REGION = `${CARD} [data-slot="session-card-entry-region"]`;
@@ -80,15 +92,19 @@ const TURNS: SeedTurn[] = [
  * caller removes. Unless `drawn` is false, every turn's prompt row is drawn
  * before it returns; a turn tall enough to push the others out of the
  * windowed list leaves them undrawn, and such a caller waits for one row.
+ * `height` is the card's: the share shade pushes the transcript up by its own
+ * height, so a caller that reads every entry's mark with the shade up gives
+ * the card the room to keep them all in the windowed list.
  */
 export async function openSeededCard(
   app: App,
   sid: string,
   turns: readonly SeedTurn[] = TURNS,
   drawn = true,
+  height = 820,
 ): Promise<string> {
   const projectDir = mkdtempSync(join(tmpdir(), `${sid}-`));
-  await app.seedDeckState({ state: sessionCardShape({ width: 900, height: 820 }), focusCardId: "A" });
+  await app.seedDeckState({ state: sessionCardShape({ width: 900, height }), focusCardId: "A" });
   await app.waitForCondition<boolean>(
     `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
   );
@@ -145,11 +161,26 @@ export async function openSeededCard(
 const settle = (ms = 150) => new Promise((r) => setTimeout(r, ms));
 
 /** Choose the Share shade's format `value` with a trusted click, and wait for the choice to take. */
-export async function chooseFormat(app: App, value: "pdf" | "png" | "markdown"): Promise<void> {
+export async function chooseFormat(app: App, value: "pdf" | "png" | "markdown" | "rtf"): Promise<void> {
   const card = app.body("A");
   await card.nativeClickAtElement(formatChoice(value));
   await card.waitForCondition<boolean>(
     `document.querySelector(${JSON.stringify(formatChoice(value))})?.getAttribute("aria-checked") === "true"`,
+    { timeoutMs: 4_000 },
+  );
+}
+
+/** The Include choice's segment for `value` (`response`, `summaries` or `full`). */
+export function includeChoice(value: "response" | "summaries" | "full"): string {
+  return `${CARD} [data-testid="session-share-tool-mode"] [data-choice-value="${value}"]`;
+}
+
+/** Choose the Share shade's Include `value` with a trusted click, and wait for the choice to take. */
+export async function chooseInclude(app: App, value: "response" | "summaries" | "full"): Promise<void> {
+  const card = app.body("A");
+  await card.nativeClickAtElement(includeChoice(value));
+  await card.waitForCondition<boolean>(
+    `document.querySelector(${JSON.stringify(includeChoice(value))})?.getAttribute("aria-checked") === "true"`,
     { timeoutMs: 4_000 },
   );
 }
@@ -168,6 +199,20 @@ export async function chooseAction(app: App, action: ShareActionName): Promise<v
   await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(item)})`, { timeoutMs: 4_000 });
   await card.nativeClickAtElement(item);
   await card.waitForCondition<boolean>(wears, { timeoutMs: 4_000 });
+}
+
+/** Press Next and wait for the shade's second step, format and send. */
+export async function toSendStep(app: App): Promise<void> {
+  const card = app.body("A");
+  // The shade rolls in as it rises: a click before it lands misses Next.
+  await card.waitForCondition<boolean>(
+    `!!document.querySelector('${CARD} .session-view-pane[data-view="share"] .tug-sheet-shade[data-tug-sheet-presented]')`,
+    { timeoutMs: 4_000 },
+  );
+  await card.nativeClickAtElement(NEXT);
+  await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SEND_STEP)})`, {
+    timeoutMs: 4_000,
+  });
 }
 
 /** Choose `action` and press the action button. */
@@ -246,9 +291,19 @@ export function markFor(key: string): string {
  */
 export async function clickMark(app: App, key: string, shift = false): Promise<void> {
   const card = app.body("A");
-  const point = await card.evalJS<{ x: number; y: number }>(
-    `(function(){ var el = document.querySelector(${JSON.stringify(markFor(key))}); el.scrollIntoView({ block: "center" }); var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
+  await card.evalJS<null>(
+    `(document.querySelector(${JSON.stringify(markFor(key))}).scrollIntoView({ block: "center" }), null)`,
   );
+  // The list settles its scroll after the jump, and the pane it sits in
+  // moves with the share shade's height: click once the mark holds still.
+  const pointJs = `(function(){ var r = document.querySelector(${JSON.stringify(markFor(key))}).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`;
+  let point = await card.evalJS<{ x: number; y: number }>(pointJs);
+  for (let i = 0; i < 20; i += 1) {
+    await Bun.sleep(50);
+    const next = await card.evalJS<{ x: number; y: number }>(pointJs);
+    if (next.x === point.x && next.y === point.y) break;
+    point = next;
+  }
   if (shift) {
     await holdModifier(card, ["shift"], async (inner) => {
       await inner.rpcCall<void>("nativeClick", { viewportPoint: point });

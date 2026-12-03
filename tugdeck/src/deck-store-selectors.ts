@@ -25,7 +25,7 @@
  * foundation [A1] establishes for [A3] / [A4] in later steps.
  */
 
-import type { DeckState, TugPaneState } from "./layout-tree";
+import type { DeckState, RailAsk, TugPaneState } from "./layout-tree";
 import {
   getAllRegistrations,
   getRegistration,
@@ -34,6 +34,7 @@ import {
 } from "./card-registry";
 import {
   allocatePlaceHeights,
+  applyRailAsk,
   clampSlot,
   slotModeOf,
   DEFAULT_CONTENT_WIDTH,
@@ -867,20 +868,155 @@ export function railAllocationOf(
   state: DeckState,
   side: SidebarSide,
   run: number | null,
+  opts?: { readonly asks?: boolean },
 ): PlaceAllocation | null {
   if (run === null || !(run > 0)) return null;
   const members = railMembersOf(state, side);
   if (members.length === 0) return null;
-  return allocatePlaceHeights(
-    placeMembers(
-      state,
-      "rail",
-      members.map((member) => member.componentId),
-      state.imposition.rails?.[side]?.shares,
-    ),
-    run,
-    RAIL_SEAM_PX,
+  const ids = members.map((member) => member.componentId);
+  const placed = placeMembers(state, "rail", ids, state.imposition.rails?.[side]?.shares);
+  const rest = allocatePlaceHeights(placed, run, RAIL_SEAM_PX);
+  if (opts?.asks === false) return rest;
+  // A standing ask, applied over the division at rest ([B18] of
+  // `briefs/cycle-click-then-adjust-brief.md`): one member at most, and only
+  // while the rail's members are the ones the ask named, in that order — an
+  // ask made of another rail is ignored, and the commit that moved the rail
+  // drops it (`sweptRailAsks`).
+  const asks = state.railAsks;
+  if (asks === undefined) return rest;
+  for (let k = 0; k < ids.length; k += 1) {
+    const ask = asks[ids[k]];
+    if (ask === undefined || !sameMembers(ask.members, ids)) continue;
+    return applyRailAsk(rest, placed, k, ask.height);
+  }
+  return rest;
+}
+
+function sameMembers(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+/**
+ * `state` without any rail ask whose rail has changed under it: an ask
+ * stands only while its member stands on a rail of exactly the members it
+ * named, in that order ([B18] of `briefs/cycle-click-then-adjust-brief.md`:
+ * a change of the rail's members drops the ask). Swept at every commit, as
+ * the arriving marks are, so a membership change drops the ask in the commit
+ * that made it, and the same members coming back in the same order can never
+ * revive an ask nobody pressed for ([B11], [B19]). Identity when nothing is
+ * dropped; the field goes away with its last entry.
+ */
+export function sweptRailAsks(state: DeckState): DeckState {
+  const asks = state.railAsks;
+  if (asks === undefined) return state;
+  const rails = (["left", "right"] as const).map((side) =>
+    railMembersOf(state, side).map((member) => member.componentId),
   );
+  let kept: Record<string, RailAsk> | null = null;
+  for (const [id, ask] of Object.entries(asks)) {
+    if (rails.some((ids) => ids.includes(id) && sameMembers(ask.members, ids))) continue;
+    kept ??= { ...asks };
+    delete kept[id];
+  }
+  if (kept === null) return state;
+  const { railAsks: _dropped, ...rest } = state;
+  return Object.keys(kept).length === 0 ? rest : { ...rest, railAsks: kept };
+}
+
+/**
+ * `railAsks` with `memberId`'s ask set to `height`, or dropped with `null` —
+ * the pure half of `DeckManager.setRailAsk`, returned by IDENTITY when nothing
+ * changes so the manager can skip the notify, exactly as `sheetReservationsWith`
+ * is for a sheet's claim.
+ *
+ * An ask is dropped rather than set for a height that is not finite and
+ * positive, and for a member standing on no SHARED rail: an overflowing rail
+ * has nothing to give ([B09]), and a card that is not a seated rail member has
+ * no rail to ask. The ask records the rail's members as they stand, which is
+ * what {@link railAllocationOf} checks it against later.
+ */
+export function railAskWith(
+  state: DeckState,
+  memberId: string,
+  height: number | null,
+  run: number | null,
+): DeckState["railAsks"] {
+  const standing = state.railAsks;
+  const side = isSidebarSeated(state.imposition, memberId) ? sidebarSide(state.imposition, memberId) : undefined;
+  const members = side === undefined ? [] : railMembersOf(state, side).map((m) => m.componentId);
+  const rest = side === undefined ? null : railAllocationOf(state, side, run, { asks: false });
+  const shared = members.includes(memberId) && rest !== null && rest.standing === "shared";
+  if (height === null || !shared || !Number.isFinite(height) || height <= 0) {
+    if (standing === undefined || !(memberId in standing)) return standing;
+    const { [memberId]: _dropped, ...kept } = standing;
+    return Object.keys(kept).length === 0 ? undefined : kept;
+  }
+  const prior = standing?.[memberId];
+  if (prior !== undefined && prior.height === height && sameMembers(prior.members, members)) return standing;
+  return { ...standing, [memberId]: { height, members } };
+}
+
+/** `railAsks` without any ask of `memberIds` — what a sash release, Resize
+ *  Sidebars to Fit and a membership change drop ([B18]). Identity when none of
+ *  them held one; `undefined` when the last ask goes. */
+export function railAsksWithout(
+  railAsks: DeckState["railAsks"],
+  memberIds: readonly string[],
+): DeckState["railAsks"] {
+  if (railAsks === undefined) return railAsks;
+  const drop = memberIds.filter((id) => id in railAsks);
+  if (drop.length === 0) return railAsks;
+  const kept: Record<string, RailAsk> = {};
+  for (const [id, ask] of Object.entries(railAsks)) {
+    if (!drop.includes(id)) kept[id] = ask;
+  }
+  return Object.keys(kept).length === 0 ? undefined : kept;
+}
+
+/**
+ * What a seated rail member can ask for: its height at REST (the stored
+ * division, no asks), the most ROOM it could stand at with every neighbour at
+ * its floor, its height NOW (the division with asks applied), and whether an
+ * ask of its own stands. `null` for a card standing on no shared rail of two
+ * or more members, where there is nothing to ask. On an overflow standing the
+ * room equals the rest: a strip has nothing to give ([B09]), so only the map
+ * gives there ([B04]).
+ */
+export interface RailRoom {
+  readonly rest: number;
+  readonly room: number;
+  readonly now: number;
+  readonly asked: boolean;
+}
+
+export function railRoomFor(
+  state: DeckState,
+  componentId: string,
+  run: number | null,
+): RailRoom | null {
+  if (!isSidebarSeated(state.imposition, componentId)) return null;
+  const side = sidebarSide(state.imposition, componentId);
+  const members = railMembersOf(state, side).map((m) => m.componentId);
+  const k = members.indexOf(componentId);
+  if (k < 0 || members.length < 2) return null;
+  const rest = railAllocationOf(state, side, run, { asks: false });
+  const now = railAllocationOf(state, side, run);
+  if (rest === null || now === null) return null;
+  const restHeight = rest.heights[k];
+  let room = restHeight;
+  if (rest.standing === "shared") {
+    const placed = placeMembers(state, "rail", members, state.imposition.rails?.[side]?.shares);
+    const others = placed.reduce((sum, m, i) => (i === k ? sum : sum + m.floor), 0);
+    const ceiling = placed[k]?.ceiling ?? Number.POSITIVE_INFINITY;
+    room = Math.max(restHeight, Math.min(ceiling, rest.run - (members.length - 1) * rest.seam - others));
+  }
+  const ask = state.railAsks?.[componentId];
+  return {
+    rest: restHeight,
+    room,
+    now: now.heights[k],
+    asked: ask !== undefined && sameMembers(ask.members, members),
+  };
 }
 
 /** {@link railAllocationOf}'s slot-keyed twin, over a slot's panes and the

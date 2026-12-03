@@ -33,6 +33,7 @@ import { registerCard, type CardSizePolicy } from "@/card-registry";
 import { SpikeHome, spikeComponentId } from "./spike-home";
 import { spike as slotLayoutSpike } from "./spike-slot-layout";
 import { spike as configureTugSpike } from "./spike-configure-tug";
+import { spike as loginCopySpike } from "./spike-login-copy";
 import { spike as sessionIdentitySpike } from "./spike-session-identity";
 import { spike as transcriptRegistersSpike } from "./spike-transcript-registers";
 import { spike as pinnedHeadersSpike } from "./spike-pinned-headers";
@@ -48,10 +49,12 @@ import { spike as arcCommandsSpike } from "./spike-arc-commands";
 import { spike as miniaturePlusSpike } from "./spike-miniature-plus";
 import { spike as timePopupSpike } from "./spike-time-popup";
 import { spike as shareShadeCtaSpike } from "./spike-share-shade-cta";
+import { spike as shareWizardSpike } from "./spike-share-wizard";
 import { spike as codeExplainerSpike } from "./spike-code-explainer";
 import { spike as workspaceSessionRowSpike } from "./spike-workspace-session-row";
 import { spike as cycleBandSpike } from "./spike-cycle-band";
 import { spike as cycleProgressionSpike } from "./spike-cycle-progression";
+import { spike as cycleGlanceSpike } from "./spike-cycle-glance";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -112,6 +115,7 @@ export { spikeComponentId };
 export const SPIKES: readonly SpikeDef[] = [
   slotLayoutSpike,
   configureTugSpike,
+  loginCopySpike,
   sessionIdentitySpike,
   transcriptRegistersSpike,
   pinnedHeadersSpike,
@@ -122,6 +126,7 @@ export const SPIKES: readonly SpikeDef[] = [
   miniaturePlusSpike,
   timePopupSpike,
   shareShadeCtaSpike,
+  shareWizardSpike,
   codeExplainerSpike,
   cardChromeSpike,
   modalHeadersSpike,
@@ -131,6 +136,7 @@ export const SPIKES: readonly SpikeDef[] = [
   workspaceSessionRowSpike,
   cycleBandSpike,
   cycleProgressionSpike,
+  cycleGlanceSpike,
 ].sort((a, b) => a.title.localeCompare(b.title));
 
 /**

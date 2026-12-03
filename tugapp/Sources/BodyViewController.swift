@@ -594,6 +594,10 @@ final class BodyViewController {
             if self.overlayClaims(self.window.viewportPoint(point)) { return nil }
             return self.window.dragTargetBeneathOverlay(at: locationInWindow)
         }
+        view.onDragFiles = { [weak window, weak view] paths in
+            guard let window, let view else { return }
+            window.hostChannel.send(.dragFiles(DragFiles(paths: paths)), to: view)
+        }
         view.wantsLayer = true
         if revealedAt == nil { view.layer?.opacity = 0 }
         window.placeOverCards(view, above: hostView)
@@ -762,6 +766,10 @@ final class BodyViewController {
         webView.allowsBackForwardNavigationGestures = false
         webView.onActivationClick = { [weak window] location in
             window?.forwardActivationClick(at: location)
+        }
+        webView.onDragFiles = { [weak window, weak webView] paths in
+            guard let window, let webView else { return }
+            window.hostChannel.send(.dragFiles(DragFiles(paths: paths)), to: webView)
         }
         webView.keyboardNamed = { [weak self, weak webView] in
             guard let self, let webView, let cardId = self.body(for: webView)?.cardId else { return false }

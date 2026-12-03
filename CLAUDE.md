@@ -58,6 +58,8 @@ Tug ships no git ([D171]): git is GPLv2-only and Tug takes on no GPL obligations
 
 Run either in the foreground, read its last three lines, and let `tugtool test last --failures` name the reds; the rule, the `timeout` that replaces backgrounding, and the ban on piping a runner into `grep` or `head` are in `tugplug/tool-calls.md` under *Tail the screen, never the record*. No test file sets its own timeout: bun runs under the Justfile's `BUN_HANG_GUARD_MS` and nextest under its `slow-timeout`, and `just test-shape-lint` refuses a test that measures the machine it runs on.
 
+`just keeper-eval` replays liven's recorded day through `tugcast keeper-replay` on real model turns and scores what the cycle keeper ([tuglaws/cycles.md](tuglaws/cycles.md#the-keeper)) does with it. It is not in `just ci`; run it after touching the keeper's instructions, its concerns or its changes.
+
 ### App-tests: run a selection, never a sweep
 
 Every app-test launches its own `Tug.app` subprocess and the whole invocation is serialized behind a machine-wide gate, so running the corpus is expensive. **Selective runs are the default.**

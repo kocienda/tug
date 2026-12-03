@@ -22,7 +22,9 @@
  *    also a pick); a recent project's band carries a remove button.
  *  - `session-new` — "New session in X", naming its project.
  *  - `session-resume` — the shared session row.
- *  - `other` — "New session in another folder…", the door to a typed path.
+ *  - `more` — "Show 20 more · 20 of 143", ending a project that holds more
+ *    sessions than it shows. Its click pages the next ones in (and is
+ *    swallowed, as a band's is).
  *
  * Sessions cells:
  *  - `session-new` — single-row "New session". Selected when
@@ -69,7 +71,7 @@
  */
 
 import React, { createContext, useContext } from "react";
-import { FolderPlus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 
@@ -98,7 +100,11 @@ import {
 import type { SessionRow } from "@/protocol";
 
 import { isRecentGroup, type PickerGroup } from "./session-picker-groups";
-import type { PickerRow, PickerRowsDataSource } from "./session-picker-rows";
+import {
+  showMoreLabel,
+  type PickerRow,
+  type PickerRowsDataSource,
+} from "./session-picker-rows";
 
 // ---------------------------------------------------------------------------
 // Row-accessory focus authoring
@@ -397,7 +403,7 @@ export const SESSIONS_CELL_RENDERERS: Record<
 };
 
 // ---------------------------------------------------------------------------
-// The Choose Session sheet's grouped list — band, New session, session, other
+// The Choose Session sheet's grouped list — band, New session, session, more
 // ---------------------------------------------------------------------------
 
 interface GroupedPickerCellContextValue {
@@ -416,6 +422,8 @@ interface GroupedPickerCellContextValue {
   readonly onToggleGroup: (projectDir: string) => void;
   /** Ask to drop a recent project from the list, anchored to its button. */
   readonly onRemoveRecent: (projectDir: string, anchor: HTMLElement) => void;
+  /** Page in a project's next sessions. A Show more row's click, swallowed like a band's. */
+  readonly onShowMore: (projectDir: string) => void;
 }
 
 const GROUPED_NULL_CONTEXT: GroupedPickerCellContextValue = {
@@ -425,6 +433,7 @@ const GROUPED_NULL_CONTEXT: GroupedPickerCellContextValue = {
   filterQuery: "",
   onToggleGroup: () => {},
   onRemoveRecent: () => {},
+  onShowMore: () => {},
 };
 
 const GroupedPickerCellContext =
@@ -449,7 +458,7 @@ function groupFacts(group: PickerGroup): string {
     case "pending":
       return "checking…";
     case "missing":
-      return "folder not found";
+      return "directory not found";
     case "error":
       return "couldn't list sessions";
     case "ready": {
@@ -471,7 +480,7 @@ function groupFacts(group: PickerGroup): string {
  * starts a new session there.
  *
  * A recent project carries a remove button, revealed while the band is engaged
- * and always shown when its folder is gone; the workspace's own projects carry
+ * and always shown when its directory is gone; the workspace's own projects carry
  * none, since a bound card is what put them here.
  */
 export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
@@ -586,23 +595,30 @@ export const PickerResumeCell: TugListViewCellRenderer<PickerRowsDataSource> = (
 };
 
 /**
- * The one door to a folder the list does not know: typing a path and Browse
- * live behind it, in the field the picker shows while this row is chosen. It
- * is the exception and reads as one — last, and quiet.
+ * The row that ends a project holding more sessions than it shows. A click
+ * pages in the next ones; the cursor resting on it reads as its project, as
+ * it does on a band.
  */
-export const PickerOtherCell: TugListViewCellRenderer<PickerRowsDataSource> = (
+export const PickerMoreCell: TugListViewCellRenderer<PickerRowsDataSource> = (
   props,
 ) => {
   const ctx = useContext(GroupedPickerCellContext);
-  if (rowOf(props, "other") === null) return null;
+  const r = rowOf(props, "more");
+  if (r === null) return null;
+  const dir = r.group.projectDir;
   return (
     <TugListRow
-      className="session-card-picker-other"
-      leading={<FolderPlus size={14} aria-hidden="true" />}
-      title="New session in another folder…"
-      description="Type a path, or choose one with Browse"
-      selected={ctx.selectedRowId === "other"}
-      data-testid="session-card-picker-other"
+      className="session-card-picker-more"
+      title={showMoreLabel(r.shown, r.total)}
+      selected={ctx.selectedRowId === `more:${dir}`}
+      data-testid="session-card-picker-more"
+      data-project-dir={dir}
+      data-shown={r.shown}
+      data-total={r.total}
+      onClick={(e) => {
+        e.stopPropagation();
+        ctx.onShowMore(dir);
+      }}
     />
   );
 };
@@ -614,5 +630,5 @@ export const GROUPED_CELL_RENDERERS: Record<
   group: PickerGroupCell,
   "session-new": PickerNewCell,
   "session-resume": PickerResumeCell,
-  other: PickerOtherCell,
+  more: PickerMoreCell,
 };

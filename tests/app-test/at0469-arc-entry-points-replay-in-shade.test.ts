@@ -40,6 +40,7 @@ import {
   readArcRowMenu,
 } from "./arc-row-menu-fixture";
 import { bindArc } from "./arc-fixture";
+import { restoreSettled } from "./overlay-fixture";
 import {
   CHECKOUT,
   CLASH,
@@ -79,6 +80,9 @@ describe.skipIf(!SHOULD_RUN)("AT0469: acting on an arc from a surface that shows
         );
         await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
         await app.awaitEngineReady("A", { timeoutMs: 15000 });
+        // The resume's reveal raises the restore gate after engine ready, and
+        // the gate takes the first click and the keys typed after it.
+        await restoreSettled(app, "A");
         // Driven from the SHADE rather than the rail, deliberately, and that is
         // now two facts rather than one: the shade's press carries its own card's
         // session id with no dependence on which card the rail is following, and

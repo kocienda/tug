@@ -117,6 +117,7 @@ import {
   selectableEntryKeys,
   shareHeader,
   shareTurnNumbers,
+  shareTurnTokens,
   shareOfferRuns,
   type ShareToolMode,
 } from "./lib/share-turns";
@@ -150,6 +151,7 @@ import { bodyDelaysToHost, type BodyDelays } from "./host/declarations/lifecycle
 import { holdMakeAhead } from "./lib/body-make-ahead";
 import { getCardCloseGuard } from "./lib/card-close-guard";
 import { autoResumeStore } from "./lib/auto-resume-store";
+import { cycleCitationStore } from "./lib/cycle-citation-store";
 import { getSessionLedgerStore } from "./lib/session-ledger-store";
 import {
   annotateCounters,
@@ -731,12 +733,12 @@ export interface ClipboardFacts {
 /** A card's share mode as {@link TugTestSurface.shareState} reports it. */
 export interface ShareStateFacts {
   active: boolean;
-  format: "markdown" | "pdf" | "png";
+  format: "markdown" | "rtf" | "pdf" | "png";
   rendering: boolean;
   /** Whether the held artifact is of exactly the current selection, tool mode and format. */
   held: boolean;
   /** The artifact last made, or `null`; the HTML and Markdown by length. */
-  lastArtifact: { format: "markdown" | "pdf" | "png"; path: string; htmlLength: number; markdownLength: number } | null;
+  lastArtifact: { format: "markdown" | "rtf" | "pdf" | "png"; path: string; htmlLength: number; markdownLength: number } | null;
 }
 
 /** Motion gates a test closed, by the handle `holdMotion` returned. */
@@ -2232,6 +2234,14 @@ export interface TugTestSurface {
   lastSentUserMessage(cardId: string): string | null;
 
   /**
+   * What this page's cycle citation store knows of `id`: `pending`, `found`
+   * or `missing`. A chip's verdict is settled by the server's `resolve_cycles`
+   * answer, and the reference block a send writes reads it; a test waits on
+   * this to send after the real answer rather than after a guessed delay.
+   */
+  cycleCitationStatus(id: string): string;
+
+  /**
    * Drive the app-level, account-global rate-limit store with a quota as if a
    * live `rate_limit_event` had landed ([#step-3.5]). Account-global, so it is
    * NOT card-scoped — one call drives the single deck-wide banner. Used by the
@@ -3482,6 +3492,10 @@ function createViewSurfaceMethods(deck: ViewSurfaceStore) {
       return msg === null || msg === undefined ? null : JSON.stringify(msg);
     },
 
+    cycleCitationStatus(id: string): string {
+      return cycleCitationStore.getAnswer(id).status;
+    },
+
     ingestSessionMetadata(cardId: string, payload: unknown): void {
       const services = cardServicesStore.getServices(cardId);
       if (services === null) {
@@ -4608,6 +4622,7 @@ function pageStoreSurfaceMethods() {
         modelName: services.sessionMetadataStore.getSnapshot().model,
         slice,
         turnNumbers: shareTurnNumbers(slice, snapshot.transcript, snapshot),
+        turnTokens: shareTurnTokens(slice, snapshot.transcript, snapshot),
         offerRuns: shareOfferRuns(slice, services.shellSessionStore.offers.runs()),
         charts: captureChartShareState(),
       });

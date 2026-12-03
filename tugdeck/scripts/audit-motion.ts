@@ -1503,6 +1503,22 @@ export const LAYOUT_MOTION_CARVE_OUTS: ReadonlyMap<string, LayoutMotionCarveOut>
       },
     ],
     [
+      "tugdeck/src/components/tugways/cards/session-arc-shade.css",
+      {
+        properties: ["height"],
+        ending:
+          "main-thread by design: click, then adjust; the cycle shade's one movement a beat after a press, to the height that shows what the press opened, which the user asked for; never during a settle, and never without a press",
+      },
+    ],
+    [
+      "tugdeck/src/components/tugways/cycle-surface/cycle-surface.css",
+      {
+        properties: ["max-block-size"],
+        ending:
+          "main-thread by design: click, then adjust; the wrapped map gives height to an open row in its host's one movement, when the host has no more room",
+      },
+    ],
+    [
       "tugdeck/src/components/jots/jots-card.tsx",
       {
         properties: ["height"],

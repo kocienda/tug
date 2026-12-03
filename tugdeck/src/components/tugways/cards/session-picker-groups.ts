@@ -8,9 +8,9 @@
  * the list adds on its own — save that when neither names a project, the
  * seed's last rungs (the default-project setting, the host's hint, home) do,
  * so a first launch opens on somewhere rather than on an empty list. The one
- * other group is a folder the user TYPED behind the "another folder" row: it
- * is listed last, beside the field that named it, so what that folder already
- * holds is in view before a session is started there. A project is a group
+ * other group is a directory the user TYPED or browsed into the project
+ * directory field: it is listed last, so what that directory already holds is
+ * in view before a session is started there. A project is a group
  * whether or not it holds sessions, so a workspace project with none still
  * offers somewhere to start one.
  *
@@ -63,7 +63,7 @@ export interface PickerGroupSpec {
   projectDir: string;
   /** Open in a bound card of the workspace the sheet stands in. */
   inWorkspace: boolean;
-  /** Named by the user in the "another folder" field, not by the deck or the recents. */
+  /** Named by the user in the project directory field, not by the deck or the recents. */
   typed?: boolean;
   /**
    * The seed's last rungs standing in for a list that named nothing — the

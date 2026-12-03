@@ -230,6 +230,7 @@ export const AtomTextBody = React.forwardRef<
               value={seg.atom.value}
               {...(seg.atom.id !== undefined ? { id: seg.atom.id } : {})}
               {...(seg.atom.sketch !== undefined ? { sketch: seg.atom.sketch } : {})}
+              {...(seg.atom.cycle !== undefined ? { cycle: seg.atom.cycle } : {})}
             />
           );
         if (payload === null) return chip;

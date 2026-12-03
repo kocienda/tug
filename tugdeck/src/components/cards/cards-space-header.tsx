@@ -342,6 +342,12 @@ export const SpaceHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
       data-cards-space-active={row.active ? "true" : "false"}
       data-cards-space-run={row.spaceId}
       data-testid="cards-space-header"
+      // A workspace not on screen is where the click goes, so the press claims
+      // nothing: the click's cut is the one focus change, and a bullseyed card
+      // is left as it stood rather than by a settle the press started. The
+      // header of the workspace on screen goes nowhere, and a press on it (or
+      // on the rename field) activates this card as it always has.
+      {...(row.active || renaming ? {} : { "data-no-activate": "" })}
       // The header is the workspace run's drag handle — the header and every
       // row under it carry `data-cards-space-run`, so the whole workspace
       // travels as one block ([P10]).
@@ -399,7 +405,10 @@ export const SpaceHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
               jump between two tallies, and without the rule it was the only
               boundary in the row with less air than the boundaries either side
               of it. */}
-          <span className="cards-space-tally cards-space-tally-controls">
+          {/* The controls take activation back: a press on the theme, the
+              verbs or the fold cue activates this card, as it always has,
+              so what they open opens in the card that holds them. */}
+          <span className="cards-space-tally cards-space-tally-controls" data-activate="">
           {/* The theme this workspace wears, and the door to choosing another.
               The wrapper keeps the press and the click to itself for the
               `···` trigger's reason — the row is a drag handle and a way to

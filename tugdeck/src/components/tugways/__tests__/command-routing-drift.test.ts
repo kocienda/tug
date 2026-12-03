@@ -17,7 +17,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   COMMANDS,
@@ -588,6 +588,9 @@ const ADDED_SINCE_THE_MAP: ReadonlyArray<readonly [chord: string, commandId: str
   // ⇧⌘D — the mic's own chord with one more step on the end: finish, then
   // send once the settled reading has landed.
   ["⇧⌘D", TUG_ACTIONS.STOP_DICTATION_AND_SEND],
+  // ⇧⌥⌘/ — Un/Comment Block on the slash key beside ⌥⌘/ Lines. RENDERS as
+  // ⌥⌘? because the shifted key spends its ⇧ on the character.
+  ["⌥⌘?", TUG_ACTIONS.TOGGLE_BLOCK_COMMENT],
   ["⌃⌘R", TUG_ACTIONS.TOGGLE_ARCS],
   // ⌥⌘R — the Session card's arc shade, on the Arcs card's letter and the
   // one modifier pair no other R chord held.
@@ -812,12 +815,30 @@ describe("every registry-routed command has a body to run", () => {
   //
   // Derived from the source rather than a fixture, for the same reason
   // SWIFT_WIRES is: a remembered list is one nobody updates.
-  const dispatchSource = readFileSync(
-    join(import.meta.dir, "../../../action-dispatch.ts"),
-    "utf8",
-  );
+  const dispatchPath = join(import.meta.dir, "../../../action-dispatch.ts");
+  const dispatchSource = readFileSync(dispatchPath, "utf8");
 
   const registered = new Set<string>();
+  // A wire registered under a named constant (`registerAction(SEED_COMMAND_IN_CARD, …)`)
+  // is read from the module that exports it: the import line names the module,
+  // and the module's `export const NAME = "wire"` names the wire. A constant
+  // the scan cannot follow is collected rather than skipped, so a shape this
+  // reader does not know fails below instead of reading as a missing handler.
+  const unresolved: string[] = [];
+  for (const match of dispatchSource.matchAll(/registerAction\(\s*([A-Z][A-Z0-9_]*)\s*,/g)) {
+    const name = match[1]!;
+    const from = new RegExp(`import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*"([^"]+)"`).exec(
+      dispatchSource,
+    )?.[1];
+    const wire =
+      from === undefined || !from.startsWith(".")
+        ? undefined
+        : new RegExp(`export const ${name}\\s*=\\s*"([^"]+)"`).exec(
+            readFileSync(join(dirname(dispatchPath), `${from}.ts`), "utf8"),
+          )?.[1];
+    if (wire === undefined) unresolved.push(name);
+    else registered.add(wire);
+  }
   for (const match of dispatchSource.matchAll(
     /registerAction\(\s*(?:"([^"]+)"|TUG_ACTIONS\.([A-Z_]+))/g,
   )) {
@@ -832,6 +853,10 @@ describe("every registry-routed command has a body to run", () => {
     // A regex that stopped matching would otherwise turn this whole suite
     // green by finding nothing to contradict.
     expect(registered.size).toBeGreaterThan(20);
+  });
+
+  test("every constant a registration is keyed by resolves to its wire", () => {
+    expect(unresolved).toEqual([]);
   });
 
   for (const entry of COMMANDS.filter((c) => c.routing === "registry")) {

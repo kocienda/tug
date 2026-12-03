@@ -83,9 +83,13 @@
 import "./session-card-z1b.css";
 
 import React from "react";
-import { Check, ShieldAlert, ShieldX, Unplug } from "lucide-react";
+import { Check, Share, ShieldAlert, ShieldX, Unplug } from "lucide-react";
 
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
+import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
+import { SharePictureContext, ShareTurnsContext } from "@/components/tugways/cards/share-turn-mark";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
 import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugLabel } from "@/components/tugways/tug-label";
 import {
@@ -175,6 +179,13 @@ export interface SessionZ1BProps {
    * and is the readable text this path writes on `.string`.
    */
   bodyCopy?: () => Promise<boolean>;
+  /**
+   * The entry this row closes, by its share key. Where COPY is shown and the
+   * card offers sharing, a SHARE button stands beside it: pressing it
+   * dispatches {@link TUG_ACTIONS.SHARE_TURN} with this key, and the card
+   * opens the Share Turns shade at its second step with this entry selected.
+   */
+  shareEntryKey?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,6 +229,7 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
   agentTokens,
   bodyText,
   bodyCopy,
+  shareEntryKey,
 }) => {
   const isUserHalf = participant === "user";
   const isShellHalf = participant === "shell";
@@ -258,6 +270,18 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
   // same `BlockCopyButton`; only the aria-label differs.
   const copyAriaLabel =
     participant === "assistant" ? "Copy response" : "Copy message";
+  // SHARE rides beside COPY, wherever the card provides a share store, and
+  // on the share page, whose picture draws the footer the card draws.
+  const hasShareStore = React.useContext(ShareTurnsContext) !== null;
+  const inSharePicture = React.useContext(SharePictureContext);
+  const canShare = hasShareStore || inSharePicture;
+  const showShare = showCopy && canShare && shareEntryKey !== undefined;
+  const { dispatch } = useControlDispatch();
+  const shareSenderId = React.useId();
+  const share = React.useCallback(() => {
+    if (shareEntryKey === undefined) return;
+    dispatch({ action: TUG_ACTIONS.SHARE_TURN, value: shareEntryKey, sender: shareSenderId, phase: "discrete" });
+  }, [dispatch, shareEntryKey, shareSenderId]);
 
   return (
     <div
@@ -298,6 +322,32 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
               // surrounding text is muted path-label scale.
               size="xs"
             />
+          </span>
+        </>
+      ) : null}
+      {showShare ? (
+        <>
+          <TugLabel
+            size="xs"
+            emphasis="calm"
+            aria-hidden
+            className="session-z1b-separator"
+          >
+            •
+          </TugLabel>
+          <span className="session-z1b-copy session-z1b-share">
+            <TugPushButton
+              data-slot="session-z1b-share"
+              data-entry-key={shareEntryKey}
+              icon={<Share aria-hidden="true" />}
+              subtype="icon-text"
+              emphasis="ghost"
+              size="xs"
+              aria-label={participant === "assistant" ? "Share response" : "Share message"}
+              onClick={share}
+            >
+              Share
+            </TugPushButton>
           </span>
         </>
       ) : null}

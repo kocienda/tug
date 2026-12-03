@@ -1518,10 +1518,10 @@ fn session_prompts(ctx: &OperatorContext, args: &Value) -> Result<Value, String>
         }
     }
     for turn in &pending {
-        // A told submission's journal text ends in its landings block;
-        // the prompt is the user's words alone.
+        // A submission's journal text may end in its arc and landings
+        // blocks; the prompt is the user's words alone.
         push(
-            tugcore::session_transcript::without_landings_block(&turn.user_text),
+            tugcore::session_transcript::without_appended_blocks(&turn.user_text),
             turn.created_at,
             "pending",
             true,
@@ -3042,7 +3042,7 @@ impl VerbRequest {
         }
     }
 
-    fn absorb_flat_args(mut self) -> Self {
+    pub(crate) fn absorb_flat_args(mut self) -> Self {
         if !self.args.is_object() && !self.flat.is_empty() {
             self.args = Value::Object(std::mem::take(&mut self.flat));
         }
@@ -3078,7 +3078,7 @@ enum AnswerTurn {
 /// The same newest-first span scan the Observer uses ([P06] as amended): the
 /// models preface, double-wrap, and correct themselves the same way whichever
 /// job they are answering, so there is one scanner rather than two.
-fn parse_verbs(raw: &str) -> Option<Vec<VerbRequest>> {
+pub(crate) fn parse_verbs(raw: &str) -> Option<Vec<VerbRequest>> {
     for span in crate::feeds::observer_wake::json_object_spans(raw.trim())
         .into_iter()
         .rev()
@@ -3139,7 +3139,7 @@ fn render_scrollback(posts: &[tugcast_core::types::OverviewPost]) -> String {
 /// One verb's outcome, rendered for the answering model. Errors ride the same
 /// channel as results on purpose — the model that asked has to see what its
 /// request did.
-fn render_results(results: &[(VerbRequest, Result<Value, String>)]) -> String {
+pub(crate) fn render_results(results: &[(VerbRequest, Result<Value, String>)]) -> String {
     let mut out = String::new();
     for (request, outcome) in results {
         out.push_str("\n--- VERB ");
@@ -4201,7 +4201,7 @@ pub async fn run_question(
 /// inference. The volume is bounded by construction at `MAX_VERBS_PER_ROUND ×
 /// MAX_RETRIEVAL_ROUNDS` lines per question, and questions are user-initiated,
 /// so this belongs at INFO rather than DEBUG.
-fn log_verb(
+pub(crate) fn log_verb(
     round: usize,
     request: &VerbRequest,
     outcome: &Result<Value, String>,

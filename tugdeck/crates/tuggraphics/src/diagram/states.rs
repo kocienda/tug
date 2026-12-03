@@ -20,6 +20,14 @@
 //! wears a second outline; a toned state is an outcome, with the wash and
 //! the outline a lit row has. A transition's label sits on its arrow in a
 //! chip, drawn after every arrow so none is crossed by one.
+//!
+//! The placement is written in two coordinates, along the main line and
+//! across it, so one routine places the figure whichever way the line
+//! runs. Lanes stand on the near side of the line and side states on the
+//! far side: above and beneath when the line runs across the page, to the
+//! left and the right when it runs down it, where the start dot stands
+//! above the first state and a return from a side state comes into its
+//! target's right edge.
 
 use crate::chart::ChartError;
 use crate::draw::{Anchor, Baseline, ColourRole, TypeRole};
@@ -29,9 +37,9 @@ use super::pen::{
     crossings, BoxPaint, LineHeights, Pen, Pt, Rect, Stroke, DISC, KEY_LEAD, LINE_GAP, MARGIN,
     ORIGIN_DOT,
 };
-use super::spec::{err, Move, States, Tone};
+use super::spec::{err, Move, Orient, States, Tone};
 use super::wrap::{Lines, Texts};
-use super::Laid;
+use super::{budget, Laid, MAX_W};
 
 /// The padding inside a state, either side of its text and above and
 /// below it, and the radius its ends turn on.
@@ -63,6 +71,10 @@ const ROW_GAP: f64 = 66.0;
 const ROW_SPARE: f64 = 30.0;
 /// The gap between two side states beneath one state.
 const SIDE_GAP: f64 = 16.0;
+/// How far beyond the side row a return that goes round runs, and how far
+/// past its target's far edge it turns in.
+const ROUND_CLEAR: f64 = 16.0;
+const ROUND_IN: f64 = 12.0;
 /// How far a label beside its arrow stands from it.
 const BESIDE: f64 = 6.0;
 /// The first lane's height over the main line, and the pitch between
@@ -149,6 +161,109 @@ fn at(placed: &[(PortOf, f64)], of: PortOf) -> Option<f64> {
     placed.iter().find(|(o, _)| *o == of).map(|(_, v)| *v)
 }
 
+/// The way the main line runs, and the map from the two coordinates the
+/// placement is written in, along the line and across it, to the page's.
+#[derive(Clone, Copy)]
+struct Axis {
+    /// The main line runs down the page rather than across it.
+    down: bool,
+}
+
+impl Axis {
+    /// The line runs left to right; lanes above it, side states beneath.
+    const ACROSS: Axis = Axis { down: false };
+    /// The line runs top to bottom; lanes to its left, side states to its
+    /// right.
+    const DOWN: Axis = Axis { down: true };
+
+    /// The point `along` the line and `across` it, on the page.
+    fn pt(self, along: f64, across: f64) -> Pt {
+        if self.down {
+            (across, along)
+        } else {
+            (along, across)
+        }
+    }
+
+    fn along(self, p: Pt) -> f64 {
+        if self.down {
+            p.1
+        } else {
+            p.0
+        }
+    }
+
+    fn across(self, p: Pt) -> f64 {
+        if self.down {
+            p.0
+        } else {
+            p.1
+        }
+    }
+
+    /// A box `len` long along the line and `depth` deep across it.
+    fn rect(self, along: f64, across: f64, len: f64, depth: f64) -> Rect {
+        let (x, y) = self.pt(along, across);
+        let (w, h) = self.pt(len, depth);
+        Rect { x, y, w, h }
+    }
+
+    /// A box on the page, read along the line and across it.
+    fn span(self, r: &Rect) -> Span {
+        let (a0, c0) = (self.along((r.x, r.y)), self.across((r.x, r.y)));
+        let (len, depth) = (self.along((r.w, r.h)), self.across((r.w, r.h)));
+        Span { a0, len, c0, depth }
+    }
+
+    /// Moves a point `by` along the line.
+    fn shift(self, p: &mut Pt, by: f64) {
+        if self.down {
+            p.1 += by;
+        } else {
+            p.0 += by;
+        }
+    }
+
+    /// Moves a box `by` along the line.
+    fn shift_rect(self, r: &mut Rect, by: f64) {
+        if self.down {
+            r.y += by;
+        } else {
+            r.x += by;
+        }
+    }
+}
+
+/// A box read along the main line and across it: where it starts along
+/// the line and how long it is, where it starts across it and how deep.
+#[derive(Clone, Copy)]
+struct Span {
+    a0: f64,
+    len: f64,
+    c0: f64,
+    depth: f64,
+}
+
+impl Span {
+    fn a1(&self) -> f64 {
+        self.a0 + self.len
+    }
+
+    fn c1(&self) -> f64 {
+        self.c0 + self.depth
+    }
+
+    /// Its middle along the line.
+    fn a_mid(&self) -> f64 {
+        self.a0 + self.len / 2.0
+    }
+
+    /// Its middle across the line, on a whole pixel.
+    fn c_mid(&self) -> f64 {
+        (self.c0 + self.depth / 2.0).round()
+    }
+}
+
 /// Whether a run of a connector passes through the inside of `r`.
 fn runs_through(a: Pt, b: Pt, r: &Rect) -> bool {
     let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
@@ -157,6 +272,36 @@ fn runs_through(a: Pt, b: Pt, r: &Rect) -> bool {
 }
 
 pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn Measure) -> Laid {
+    let (axis, mut laid) = match spec.orient {
+        Some(Orient::Vertical) => (Axis::DOWN, layout_on(spec, Axis::DOWN, title, animate, m)),
+        Some(Orient::Horizontal) => (
+            Axis::ACROSS,
+            layout_on(spec, Axis::ACROSS, title, animate, m),
+        ),
+        // Unpinned, the figure runs across the page when that fits the
+        // width a diagram reads well at, and down it when it does not. The
+        // choice follows from the measured text alone, so one spec still
+        // draws one figure; the figure set aside raises no warning.
+        None => {
+            let across = layout_on(spec, Axis::ACROSS, title, animate, m);
+            if across.program.frame.0 > MAX_W {
+                (Axis::DOWN, layout_on(spec, Axis::DOWN, title, animate, m))
+            } else {
+                (Axis::ACROSS, across)
+            }
+        }
+    };
+    laid.warnings.extend(budget::states_main(spec, axis.down));
+    laid
+}
+
+fn layout_on(
+    spec: &States,
+    axis: Axis,
+    title: Option<&str>,
+    animate: bool,
+    m: &dyn Measure,
+) -> Laid {
     let mut t = Texts::new(m);
     let lh = LineHeights::measure(m);
     let mut pen = Pen::new(animate);
@@ -177,6 +322,9 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
         );
         top += lh.title + 12.0;
     }
+    // Where the figure starts, along the line and across it.
+    let origin = (MARGIN, top);
+    let (along0, across0) = (axis.along(origin), axis.across(origin));
 
     // Each state's size: one height for all, so the rows read as rows.
     let n = spec.states.len();
@@ -205,6 +353,9 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
         } else {
             0.0
         };
+    // Each state's length along the line and depth across it.
+    let mut len: Vec<f64> = (0..n).map(|i| axis.along((w[i], sh))).collect();
+    let depth: Vec<f64> = (0..n).map(|i| axis.across((w[i], sh))).collect();
 
     // Each transition's move, label and chip.
     let moves = spec.moves();
@@ -213,7 +364,9 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
         .iter()
         .enumerate()
         .map(|(k, tr)| {
-            let wrap = if moves[k] == Move::Over {
+            // A lane across the page runs long, so its label may too; a
+            // lane down the page spends its label's width across it.
+            let wrap = if moves[k] == Move::Over && !axis.down {
                 OVER_WRAP
             } else {
                 LABEL_WRAP
@@ -236,42 +389,47 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
             }
         })
         .collect();
+    // A chip's length along the line and depth across it.
+    let chip_len = |k: usize| axis.along(chip[k]);
+    let chip_depth = |k: usize| axis.across(chip[k]);
+    let labelled = |k: usize| chip[k].1 > 0.0;
 
-    // Columns: one per state on the main line, its side states beneath.
+    // Columns: one per state on the main line, its side states on the far
+    // side of it.
     let main = spec.main();
     let starts_on_top = spec.states[spec.start].under.is_none() && spec.start != main[0];
-    // A state is at least wide enough for the ends meeting its top or its
-    // bottom edge to stand a port's step apart, so a short name that
-    // several transitions reach keeps their heads apart.
-    let mut top_ends = vec![0usize; n];
-    let mut bottom_ends = vec![0usize; n];
+    // A state is at least long enough for the ends meeting its near or its
+    // far edge to stand a port's step apart, so a short name that several
+    // transitions reach keeps their heads apart.
+    let mut near_ends = vec![0usize; n];
+    let mut far_ends = vec![0usize; n];
     if starts_on_top {
-        top_ends[spec.start] += 1;
+        near_ends[spec.start] += 1;
     }
     for (k, tr) in spec.transitions.iter().enumerate() {
         match moves[k] {
             Move::Step => {}
             Move::Over => {
-                top_ends[tr.from] += 1;
-                top_ends[tr.to] += 1;
+                near_ends[tr.from] += 1;
+                near_ends[tr.to] += 1;
             }
-            // A vertical meets the bottom of the state above and the top of
-            // the side state beneath it.
+            // An arrow between the rows meets the far edge of the state on
+            // the line and the near edge of the side state.
             Move::Drop => {
-                bottom_ends[tr.from] += 1;
-                top_ends[tr.to] += 1;
+                far_ends[tr.from] += 1;
+                near_ends[tr.to] += 1;
             }
             Move::Rise => {
-                bottom_ends[tr.to] += 1;
-                top_ends[tr.from] += 1;
+                far_ends[tr.to] += 1;
+                near_ends[tr.from] += 1;
             }
-            Move::Back => bottom_ends[tr.to] += 1,
+            Move::Back => far_ends[tr.to] += 1,
         }
     }
     for i in 0..n {
-        let ends = top_ends[i].max(bottom_ends[i]);
+        let ends = near_ends[i].max(far_ends[i]);
         if ends > 1 {
-            w[i] = w[i].max(2.0 * PORT_INSET + PORT_STEP * (ends - 1) as f64);
+            len[i] = len[i].max(2.0 * PORT_INSET + PORT_STEP * (ends - 1) as f64);
         }
     }
     let col_of = |s: usize| -> usize {
@@ -286,11 +444,29 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
                 .collect()
         })
         .collect();
-    let sides_w = |c: usize| -> f64 {
+    let sides_len = |c: usize| -> f64 {
         let s = &sides[c];
-        s.iter().map(|&i| w[i]).sum::<f64>() + SIDE_GAP * s.len().saturating_sub(1) as f64
+        s.iter().map(|&i| len[i]).sum::<f64>() + SIDE_GAP * s.len().saturating_sub(1) as f64
     };
-    // The vertical transitions in each column, in the order they stand.
+    // A return from a side state runs along the side row, which a side state
+    // in a column it crosses, or beneath its target, would stand in. Such a
+    // return goes round instead: out of its source's far edge, along a
+    // channel beyond the side row, in through the gap beside its target's
+    // column, and into the target's far edge from close by.
+    let round: Vec<bool> = spec
+        .transitions
+        .iter()
+        .enumerate()
+        .map(|(k, tr)| {
+            let (u, j) = (col_of(tr.from), col_of(tr.to));
+            moves[k] == Move::Back
+                && (u.min(j)..=u.max(j))
+                    .filter(|&c| c != u)
+                    .any(|c| !sides[c].is_empty())
+        })
+        .collect();
+    // The transitions between the rows in each column, in the order they
+    // stand.
     let verticals: Vec<Vec<usize>> = (0..main.len())
         .map(|c| {
             (0..spec.transitions.len())
@@ -299,34 +475,51 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
                 .collect()
         })
         .collect();
-    let col_w: Vec<f64> = (0..main.len())
+    let col_len: Vec<f64> = (0..main.len())
         .map(|c| {
-            let chips = verticals[c].iter().map(|&k| chip[k].0).fold(0.0, f64::max);
-            w[main[c]].max(sides_w(c)).max(chips)
+            let chips = verticals[c]
+                .iter()
+                .map(|&k| chip_len(k))
+                .fold(0.0, f64::max);
+            // Down the page, two labelled arrows between a state and its
+            // side state stack: each label stands past its own arrow, so
+            // the column holds both labels and the step between the arrows.
+            let stacked: Vec<f64> = verticals[c]
+                .iter()
+                .filter(|&&k| labelled(k))
+                .map(|&k| chip_len(k))
+                .collect();
+            let stacked = if axis.down && stacked.len() == 2 {
+                stacked.iter().sum::<f64>() + 2.0 * BESIDE + PORT_STEP
+            } else {
+                0.0
+            };
+            len[main[c]].max(sides_len(c)).max(chips).max(stacked)
         })
         .collect();
-    let mut cx: Vec<f64> = vec![(MARGIN + START_ROOM + col_w[0] / 2.0).round()];
+    let mut ca: Vec<f64> = vec![(along0 + START_ROOM + col_len[0] / 2.0).round()];
     for c in 1..main.len() {
         let mut gap = GAP_MIN;
         for (k, tr) in spec.transitions.iter().enumerate() {
             if moves[k] == Move::Step && col_of(tr.from) == c - 1 {
-                gap = gap.max(chip[k].0 + STEP_SPARE);
+                gap = gap.max(chip_len(k) + STEP_SPARE);
             }
         }
-        let mut between = (col_w[c - 1] / 2.0 + col_w[c] / 2.0 + COL_GAP)
-            .max(w[main[c - 1]] / 2.0 + w[main[c]] / 2.0 + gap);
-        // A return along the bottom between neighbours needs room for its
+        let mut between = (col_len[c - 1] / 2.0 + col_len[c] / 2.0 + COL_GAP)
+            .max(len[main[c - 1]] / 2.0 + len[main[c]] / 2.0 + gap);
+        // A return along the far row between neighbours needs room for its
         // label on the way.
         for (k, tr) in spec.transitions.iter().enumerate() {
             let (u, j) = (col_of(tr.from), col_of(tr.to));
-            if moves[k] == Move::Back && u.min(j) == c - 1 && u.max(j) == c && chip[k].0 > 0.0 {
-                between = between.max(w[tr.from] / 2.0 + chip[k].0 + BACK_SPARE);
+            if moves[k] == Move::Back && u.min(j) == c - 1 && u.max(j) == c && chip_len(k) > 0.0 {
+                between = between.max(len[tr.from] / 2.0 + chip_len(k) + BACK_SPARE);
             }
         }
-        cx.push((cx[c - 1] + between).round());
+        ca.push((ca[c - 1] + between).round());
     }
 
-    // Lanes over the top: the shorter spans nearer the line, so they nest.
+    // Lanes on the near side: the shorter spans nearer the line, so they
+    // nest.
     let mut overs: Vec<usize> = (0..spec.transitions.len())
         .filter(|&k| moves[k] == Move::Over)
         .collect();
@@ -336,32 +529,34 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
     };
     overs.sort_by_key(|&k| (span(k), k));
     let lane_of = |k: usize| overs.iter().position(|&o| o == k);
-    let over_h = overs.iter().map(|&k| chip[k].1).fold(0.0, f64::max);
-    let mut lane0 = LANE0.max((over_h / 2.0 + LANE_CLEAR).ceil());
+    let over_d = overs.iter().map(|&k| chip_depth(k)).fold(0.0, f64::max);
+    let mut lane0 = LANE0.max((over_d / 2.0 + LANE_CLEAR).ceil());
     if starts_on_top {
         lane0 = lane0.max(START_REACH + START_DOT + LANE_CLEAR);
     }
-    let pitch = LANE.max(over_h + LANE_CLEAR);
-    let main_y = if overs.is_empty() {
-        top + if starts_on_top {
-            START_REACH + START_DOT
-        } else {
-            0.0
-        }
+    let pitch = LANE.max(over_d + LANE_CLEAR);
+    // The main line's near edge, across.
+    let main_c = if overs.is_empty() {
+        across0
+            + if starts_on_top {
+                START_REACH + START_DOT
+            } else {
+                0.0
+            }
     } else {
-        (top + lane0 + pitch * (overs.len() - 1) as f64 + (over_h / 2.0).ceil()).round()
+        (across0 + lane0 + pitch * (overs.len() - 1) as f64 + (over_d / 2.0).ceil()).round()
     };
-    let lane_y = |lane: usize| main_y - lane0 - pitch * lane as f64;
+    let lane_c = |lane: usize| main_c - lane0 - pitch * lane as f64;
 
     // The rows: the gap between them holds the labels on the arrows there.
     let row_gap = (0..main.len())
         .map(|c| {
             let labelled: Vec<f64> = verticals[c]
                 .iter()
-                .map(|&k| chip[k].1)
-                .filter(|h| *h > 0.0)
+                .map(|&k| chip_depth(k))
+                .filter(|d| *d > 0.0)
                 .collect();
-            // Two labels stand side by side; more stand one above another.
+            // Two labels stand side by side; more stand one after another.
             if labelled.len() == 2 {
                 labelled.iter().copied().fold(0.0, f64::max) + ROW_SPARE
             } else {
@@ -372,35 +567,34 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
         })
         .fold(ROW_GAP, f64::max)
         .round();
-    let side_y = main_y + sh + row_gap;
-    let has_side = sides.iter().any(|s| !s.is_empty());
+    // The main line is as deep as its deepest state; each stands on its
+    // middle.
+    let main_depth = main.iter().map(|&s| depth[s]).fold(0.0, f64::max);
+    let side_c = main_c + main_depth + row_gap;
 
     let mut rects = vec![Rect::default(); n];
     for (c, &s) in main.iter().enumerate() {
-        rects[s] = Rect {
-            x: (cx[c] - w[s] / 2.0).round(),
-            y: main_y,
-            w: w[s],
-            h: sh,
-        };
-        let mut x = (cx[c] - sides_w(c) / 2.0).round();
+        rects[s] = axis.rect(
+            (ca[c] - len[s] / 2.0).round(),
+            main_c + ((main_depth - depth[s]) / 2.0).round(),
+            len[s],
+            depth[s],
+        );
+        let mut a = (ca[c] - sides_len(c) / 2.0).round();
         for &side in &sides[c] {
-            rects[side] = Rect {
-                x,
-                y: side_y,
-                w: w[side],
-                h: sh,
-            };
-            x += w[side] + SIDE_GAP;
+            rects[side] = axis.rect(a, side_c, len[side], depth[side]);
+            a += len[side] + SIDE_GAP;
         }
     }
+    let at_span = |s: usize| axis.span(&rects[s]);
 
     // Where each transition meets each edge.
-    let mut tops: Vec<Port> = Vec::new();
-    let mut bottoms: Vec<Port> = Vec::new();
+    let mut nears: Vec<Port> = Vec::new();
+    let mut fars: Vec<Port> = Vec::new();
     let mut flanks: Vec<Port> = Vec::new();
+    let mut outs: Vec<Port> = Vec::new();
     if starts_on_top {
-        tops.push(Port {
+        nears.push(Port {
             state: spec.start,
             rank: (-1, 0),
             of: PortOf::Start,
@@ -418,9 +612,9 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
             Move::Step => {}
             Move::Over => {
                 let lane = lane_of(k).unwrap_or(0) as i64;
-                // Along a top edge: the ends leading left first, the inner
-                // lanes leftmost; then those leading right, the inner lanes
-                // rightmost. Every lane then clears every other's ends.
+                // Along a near edge: the ends leading back first, the inner
+                // lanes first; then those leading on, the inner lanes last.
+                // Every lane then clears every other's ends.
                 let rank = |toward: i64| {
                     if toward < 0 {
                         (0, lane)
@@ -428,19 +622,19 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
                         (1, -lane)
                     }
                 };
-                tops.push(Port {
+                nears.push(Port {
                     state: tr.from,
                     rank: rank(j - u),
                     of: PortOf::From(k),
                 });
-                tops.push(Port {
+                nears.push(Port {
                     state: tr.to,
                     rank: rank(u - j),
                     of: PortOf::To(k),
                 });
             }
             Move::Drop | Move::Rise => {
-                let (above, side) = if moves[k] == Move::Drop {
+                let (on_line, side) = if moves[k] == Move::Drop {
                     (tr.from, tr.to)
                 } else {
                     (tr.to, tr.from)
@@ -450,81 +644,119 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
                 } else {
                     PortOf::To(k)
                 };
-                bottoms.push(Port {
-                    state: above,
+                fars.push(Port {
+                    state: on_line,
                     rank: (
                         1,
-                        (rects[side].x as i64) * 2 + i64::from(moves[k] == Move::Rise),
+                        (at_span(side).a0 as i64) * 2 + i64::from(moves[k] == Move::Rise),
                     ),
                     of,
                 });
             }
             Move::Back => {
-                // Into the target's lower edge from the side it comes from;
-                // out of the source's flank, the nearer targets higher.
-                bottoms.push(Port {
+                // Into the target's far edge from the side it comes from;
+                // out of the source's flank, the nearer targets nearer the
+                // line.
+                fars.push(Port {
                     state: tr.to,
                     rank: if u < j { (0, -u) } else { (2, -u) },
                     of: PortOf::To(k),
                 });
-                flanks.push(Port {
-                    state: tr.from,
-                    rank: (if j > u { 1 } else { 0 }, (j - u).abs()),
-                    of: PortOf::From(k),
-                });
+                if round[k] {
+                    outs.push(Port {
+                        state: tr.from,
+                        rank: (0, j),
+                        of: PortOf::From(k),
+                    });
+                } else {
+                    flanks.push(Port {
+                        state: tr.from,
+                        rank: (if j > u { 1 } else { 0 }, (j - u).abs()),
+                        of: PortOf::From(k),
+                    });
+                }
             }
         }
     }
-    let edge_x = |s: usize| {
-        let r = rects[s];
-        (r.x + r.w / 2.0, r.x + PORT_INSET, r.x + r.w - PORT_INSET)
+    let edge_along = |s: usize| {
+        let r = at_span(s);
+        (r.a_mid(), r.a0 + PORT_INSET, r.a1() - PORT_INSET)
     };
-    let tops = place(tops, PORT_STEP, edge_x);
-    let bottoms = place(bottoms, PORT_STEP, edge_x);
+    let nears = place(nears, PORT_STEP, edge_along);
+    let fars = place(fars, PORT_STEP, edge_along);
+    let outs = place(outs, PORT_STEP, edge_along);
     // A flank holds the ends leaving it on one side; the two sides are
     // spread apart.
-    let mut left: Vec<Port> = Vec::new();
-    let mut right: Vec<Port> = Vec::new();
+    let mut back: Vec<Port> = Vec::new();
+    let mut on: Vec<Port> = Vec::new();
     for p in flanks {
         if p.rank.0 == 1 {
-            right.push(p);
+            on.push(p);
         } else {
-            left.push(p);
+            back.push(p);
         }
     }
-    let edge_y = |s: usize| {
-        let r = rects[s];
-        (r.mid_y(), r.y + RADIUS / 2.0, r.y + r.h - RADIUS / 2.0)
+    let edge_across = |s: usize| {
+        let r = at_span(s);
+        (r.c_mid(), r.c0 + RADIUS / 2.0, r.c1() - RADIUS / 2.0)
     };
-    let mut flank = place(left, FLANK_STEP, edge_y);
-    flank.extend(place(right, FLANK_STEP, edge_y));
+    let mut flank = place(back, FLANK_STEP, edge_across);
+    flank.extend(place(on, FLANK_STEP, edge_across));
+
+    // Each column's reach along the line, its side states included, and the
+    // channels beyond the side row, one per return that goes round.
+    let col_reach = |c: usize| {
+        let r = at_span(main[c]);
+        sides[c].iter().fold((r.a0, r.a1()), |(lo, hi), &s| {
+            let r = at_span(s);
+            (lo.min(r.a0), hi.max(r.a1()))
+        })
+    };
+    let side_far = (0..n)
+        .filter(|&s| spec.states[s].under.is_some())
+        .map(|s| at_span(s).c1())
+        .fold(side_c, f64::max);
+    let mut channel: Vec<f64> = vec![0.0; spec.transitions.len()];
+    let mut reach = side_far + ROUND_CLEAR;
+    for k in (0..spec.transitions.len()).filter(|&k| round[k]) {
+        channel[k] = (reach + chip_depth(k) / 2.0).round();
+        reach += chip_depth(k) + ROUND_CLEAR;
+    }
 
     // Each transition's path and where its chip sits.
     let mut paths: Vec<Vec<Pt>> = Vec::new();
     let mut chips: Vec<Option<Pt>> = Vec::new();
     for (k, tr) in spec.transitions.iter().enumerate() {
-        let (a, b) = (rects[tr.from], rects[tr.to]);
+        let (a, b) = (at_span(tr.from), at_span(tr.to));
         let (pts, at_chip): (Vec<Pt>, Pt) = match moves[k] {
             Move::Step => {
-                let y = a.mid_y();
-                let (x0, x1) = if b.x > a.x {
-                    (a.x + a.w, b.x)
+                let c = a.c_mid();
+                let (a0, a1) = if b.a0 > a.a0 {
+                    (a.a1(), b.a0)
                 } else {
-                    (a.x, b.x + b.w)
+                    (a.a0, b.a1())
                 };
-                (vec![(x0, y), (x1, y)], (((x0 + x1) / 2.0).round(), y))
+                (
+                    vec![axis.pt(a0, c), axis.pt(a1, c)],
+                    axis.pt(((a0 + a1) / 2.0).round(), c),
+                )
             }
             Move::Over => {
-                let ly = lane_y(lane_of(k).unwrap_or(0));
-                let sx = at(&tops, PortOf::From(k)).unwrap_or(a.x + a.w / 2.0);
-                let tx = at(&tops, PortOf::To(k)).unwrap_or(b.x + b.w / 2.0);
+                let lc = lane_c(lane_of(k).unwrap_or(0));
+                let sa = at(&nears, PortOf::From(k)).unwrap_or(a.a_mid());
+                let ta = at(&nears, PortOf::To(k)).unwrap_or(b.a_mid());
                 (
-                    vec![(sx, a.y), (sx, ly), (tx, ly), (tx, b.y)],
-                    (((sx + tx) / 2.0).round(), ly),
+                    vec![
+                        axis.pt(sa, a.c0),
+                        axis.pt(sa, lc),
+                        axis.pt(ta, lc),
+                        axis.pt(ta, b.c0),
+                    ],
+                    axis.pt(((sa + ta) / 2.0).round(), lc),
                 )
             }
             Move::Drop | Move::Rise => {
-                let (above, side) = if moves[k] == Move::Drop {
+                let (on_line, side) = if moves[k] == Move::Drop {
                     (a, b)
                 } else {
                     (b, a)
@@ -534,16 +766,21 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
                 } else {
                     PortOf::To(k)
                 };
-                let x = at(&bottoms, of).unwrap_or(above.x + above.w / 2.0);
-                // Clamped by hand: a side state narrower than two insets
+                let p = at(&fars, of).unwrap_or(on_line.a_mid());
+                // Clamped by hand: a side state shorter than two insets
                 // has no range, while its text is still unmeasured.
-                let xs = x.min(side.x + side.w - PORT_INSET).max(side.x + PORT_INSET);
-                let (y0, y1) = (above.y + above.h, side.y);
-                let mut pts = if x == xs {
-                    vec![(x, y0), (x, y1)]
+                let ps = p.min(side.a1() - PORT_INSET).max(side.a0 + PORT_INSET);
+                let (c0, c1) = (on_line.c1(), side.c0);
+                let mut pts = if p == ps {
+                    vec![axis.pt(p, c0), axis.pt(p, c1)]
                 } else {
-                    let mid = ((y0 + y1) / 2.0).round();
-                    vec![(x, y0), (x, mid), (xs, mid), (xs, y1)]
+                    let mid = ((c0 + c1) / 2.0).round();
+                    vec![
+                        axis.pt(p, c0),
+                        axis.pt(p, mid),
+                        axis.pt(ps, mid),
+                        axis.pt(ps, c1),
+                    ]
                 };
                 if moves[k] == Move::Rise {
                     pts.reverse();
@@ -552,65 +789,87 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
                 let labelled: Vec<usize> = verticals[c]
                     .iter()
                     .copied()
-                    .filter(|&v| chip[v].1 > 0.0)
+                    .filter(|&v| labelled(v))
                     .collect();
                 // Two labels in one gap stand beside their arrows, each on
                 // its outer side, so neither covers the other's arrow.
-                if let [p, q] = labelled[..] {
-                    let port_x = |v: usize| {
+                if let [p0, q0] = labelled[..] {
+                    let port = |v: usize| {
                         let of = if moves[v] == Move::Drop {
                             PortOf::From(v)
                         } else {
                             PortOf::To(v)
                         };
-                        at(&bottoms, of).unwrap_or(0.0)
+                        at(&fars, of).unwrap_or(0.0)
                     };
-                    let other = if p == k { q } else { p };
-                    let outward = if port_x(k) <= port_x(other) {
-                        -1.0
-                    } else {
-                        1.0
-                    };
-                    let cx = x + outward * (chip[k].0 / 2.0 + BESIDE);
-                    (pts, (cx.round(), ((y0 + y1) / 2.0).round()))
+                    let other = if p0 == k { q0 } else { p0 };
+                    let outward = if port(k) <= port(other) { -1.0 } else { 1.0 };
+                    let ca = p + outward * (chip_len(k) / 2.0 + BESIDE);
+                    (pts, axis.pt(ca.round(), ((c0 + c1) / 2.0).round()))
                 } else {
-                    // Otherwise the labels stand one above another.
-                    let total: f64 = labelled.iter().map(|&v| chip[v].1).sum();
-                    let space = (y1 - y0 - total) / (labelled.len() + 1) as f64;
+                    // Otherwise the labels stand one after another.
+                    let total: f64 = labelled.iter().map(|&v| chip_depth(v)).sum();
+                    let space = (c1 - c0 - total) / (labelled.len() + 1) as f64;
                     let before = labelled.iter().take_while(|&&v| v != k);
                     let slot = before.clone().count() as f64;
-                    let above: f64 = before.map(|&v| chip[v].1).sum();
-                    let cy = y0 + space * (slot + 1.0) + above + chip[k].1 / 2.0;
-                    (pts, (x, cy.round()))
+                    let ahead: f64 = before.map(|&v| chip_depth(v)).sum();
+                    let cc = c0 + space * (slot + 1.0) + ahead + chip_depth(k) / 2.0;
+                    (pts, axis.pt(p, cc.round()))
                 }
             }
             Move::Back => {
-                let rightward = b.x > a.x;
-                let sx = if rightward { a.x + a.w } else { a.x };
-                let y = at(&flank, PortOf::From(k)).unwrap_or(a.mid_y());
-                let tx = at(&bottoms, PortOf::To(k)).unwrap_or(b.x + b.w / 2.0);
-                (
-                    vec![(sx, y), (tx, y), (tx, b.y + b.h)],
-                    (((sx + tx) / 2.0).round(), y),
-                )
+                if round[k] {
+                    let (u, j) = (col_of(tr.from), col_of(tr.to));
+                    let sa = at(&outs, PortOf::From(k)).unwrap_or(a.a_mid());
+                    let ta = at(&fars, PortOf::To(k)).unwrap_or(b.a_mid());
+                    // The gap between the target's column and the next one
+                    // toward the source.
+                    let g = if u > j {
+                        (col_reach(j).1 + col_reach(j + 1).0) / 2.0
+                    } else {
+                        (col_reach(j - 1).1 + col_reach(j).0) / 2.0
+                    }
+                    .round();
+                    let (cf, ci) = (channel[k], b.c1() + ROUND_IN);
+                    (
+                        vec![
+                            axis.pt(sa, a.c1()),
+                            axis.pt(sa, cf),
+                            axis.pt(g, cf),
+                            axis.pt(g, ci),
+                            axis.pt(ta, ci),
+                            axis.pt(ta, b.c1()),
+                        ],
+                        axis.pt(((sa + g) / 2.0).round(), cf),
+                    )
+                } else {
+                    let onward = b.a0 > a.a0;
+                    let sa = if onward { a.a1() } else { a.a0 };
+                    let c = at(&flank, PortOf::From(k)).unwrap_or(a.c_mid());
+                    let ta = at(&fars, PortOf::To(k)).unwrap_or(b.a_mid());
+                    (
+                        vec![axis.pt(sa, c), axis.pt(ta, c), axis.pt(ta, b.c1())],
+                        axis.pt(((sa + ta) / 2.0).round(), c),
+                    )
+                }
             }
         };
         paths.push(pts);
-        chips.push((chip[k].1 > 0.0).then_some(at_chip));
+        chips.push(labelled(k).then_some(at_chip));
     }
 
     // The start: a dot and a short arrow into its state.
-    let s = rects[spec.start];
+    let s = at_span(spec.start);
     let start: Vec<Pt> = if starts_on_top {
-        let x = at(&tops, PortOf::Start).unwrap_or(s.x + s.w / 2.0);
-        vec![(x, s.y - START_REACH), (x, s.y)]
+        let a = at(&nears, PortOf::Start).unwrap_or(s.a_mid());
+        vec![axis.pt(a, s.c0 - START_REACH), axis.pt(a, s.c0)]
     } else {
-        let y = at(&flank, PortOf::Start).unwrap_or(s.mid_y());
-        vec![(s.x - START_REACH, y), (s.x, y)]
+        let c = at(&flank, PortOf::Start).unwrap_or(s.c_mid());
+        vec![axis.pt(s.a0 - START_REACH, c), axis.pt(s.a0, c)]
     };
 
-    // A wide chip may reach past the first state: the figure moves right
-    // to keep it in.
+    // A wide chip may reach back past the first state: the figure moves on
+    // along the line to keep it in.
     let chip_rect = |k: usize, c: Pt| Rect {
         x: c.0 - chip[k].0 / 2.0,
         y: c.1 - chip[k].1 / 2.0,
@@ -624,21 +883,40 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
             .enumerate()
             .filter_map(|(k, c)| c.map(|c| chip_rect(k, c))),
     );
-    let left_most = extents.iter().map(|r| r.x).fold(f64::INFINITY, f64::min);
-    let left_most = left_most.min(start[0].0 - START_DOT);
-    let dx = (MARGIN - left_most).max(0.0).round();
-    if dx > 0.0 {
+    // A channel beyond the side row is part of the figure, labelled or not.
+    for (_, pts) in paths.iter().enumerate().filter(|(k, _)| round[*k]) {
+        extents.extend(pts.iter().map(|p| Rect {
+            x: p.0,
+            y: p.1,
+            w: 0.0,
+            h: 0.0,
+        }));
+    }
+    let first = extents
+        .iter()
+        .map(|r| axis.span(r).a0)
+        .fold(f64::INFINITY, f64::min);
+    let first = first.min(axis.along(start[0]) - START_DOT);
+    let by = (along0 - first).max(0.0).round();
+    if by > 0.0 {
         for r in rects.iter_mut().chain(extents.iter_mut()) {
-            r.x += dx;
+            axis.shift_rect(r, by);
         }
         for p in paths.iter_mut().flatten() {
-            p.0 += dx;
+            axis.shift(p, by);
         }
         for c in chips.iter_mut().flatten() {
-            c.0 += dx;
+            axis.shift(c, by);
         }
     }
-    let start: Vec<Pt> = start.iter().map(|p| (p.0 + dx, p.1)).collect();
+    let start: Vec<Pt> = start
+        .iter()
+        .map(|&p| {
+            let mut p = p;
+            axis.shift(&mut p, by);
+            p
+        })
+        .collect();
 
     // A transition that runs through a state it does not join hides it.
     let mut warnings: Vec<ChartError> = Vec::new();
@@ -698,7 +976,7 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
             } else {
                 0.0
             };
-        let text_top = r.y + ((sh - text_h) / 2.0).round();
+        let text_top = r.y + ((r.h - text_h) / 2.0).round();
         let line_y = text_top + (band1 / 2.0).round();
         let mid = (r.x + r.w / 2.0).round();
         let lead = if st.key.is_some() { KEY_LEAD } else { 0.0 };
@@ -736,9 +1014,9 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
     pen.dot(start[0].0, start[0].1, START_DOT, ColourRole::Ink, 0);
     let from_dot = Stroke::arrow(ColourRole::Ink, false);
     let d = if starts_on_top {
-        (0.0, 1.0)
+        axis.pt(0.0, 1.0)
     } else {
-        (1.0, 0.0)
+        axis.pt(1.0, 0.0)
     };
     pen.connector(
         &[
@@ -774,8 +1052,7 @@ pub(crate) fn layout(spec: &States, title: Option<&str>, animate: bool, m: &dyn 
 
     let right = extents.iter().map(|r| r.x + r.w).fold(0.0, f64::max);
     let width = (right + MARGIN).max(MARGIN + title_w + MARGIN);
-    let bottom = if has_side { side_y + sh } else { main_y + sh };
-    let bottom = extents.iter().map(|r| r.y + r.h).fold(bottom, f64::max);
+    let bottom = extents.iter().map(|r| r.y + r.h).fold(0.0, f64::max);
     warnings.extend(t.warnings);
     Laid {
         crossings: crossings(&paths),

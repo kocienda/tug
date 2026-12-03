@@ -77,6 +77,7 @@ import {
 } from "./lib/card-session-binding-store";
 import { arcPressStore } from "./lib/arc-press-store";
 import { bodyCardsStore } from "./lib/body-cards-store";
+import { deliverSeedCommand, SEED_COMMAND_IN_CARD } from "./components/tugways/seed-command-in-card";
 import { sessionNameStore } from "./lib/session-name-store";
 import {
   identityKeyForSession,
@@ -90,6 +91,9 @@ import { deliverSessionSearchAnswer } from "./lib/session-search-answers";
 import { deliverArcSearchAnswer } from "./lib/arc-search-answers";
 import { deliverSketchSearchAnswer } from "./lib/sketch-search-answers";
 import { sketchCitationStore } from "./lib/sketch-citation-store";
+import { cycleCitationStore } from "./lib/cycle-citation-store";
+import { arcReadStore } from "./lib/arc-read-store";
+import { closedCyclePagesStore } from "./lib/closed-cycle-pages-store";
 import { deliverScrubShareAnswer } from "./lib/share-scrub";
 import {
   applyAuthResultPayload,
@@ -124,6 +128,9 @@ import {
   decodeResolveSessionsOk,
   decodeResolveArcsOk,
   decodeResolveSketchesOk,
+  decodeResolveCyclesOk,
+  decodeReadArcOk,
+  decodeReadClosedCyclesOk,
   decodeScrubShareTextErr,
   decodeScrubShareTextOk,
   decodeSearchArcsOk,
@@ -1189,6 +1196,21 @@ function wireActionDispatch(
     if (!focusSessionCard("reveal-session-changes", cardId)) return;
     sendToCardContent(cardId, TUG_ACTIONS.REVEAL_CHANGES);
   });
+  // seed-command-in-card: a body's Start (the Cycles & Arcs card's) leaving a
+  // slash command in another card's prompt, unsent. A body can address only
+  // its own card, so the shell is asked: front and ring the card, then hand
+  // the command to its page.
+  registerAction(SEED_COMMAND_IN_CARD, (payload) => {
+    const { name, args } = payload;
+    if (typeof name !== "string" || typeof args !== "string") {
+      console.warn(`${SEED_COMMAND_IN_CARD}: missing or invalid name/args`, payload);
+      return;
+    }
+    if (!focusSessionCard(SEED_COMMAND_IN_CARD, payload.cardId)) return;
+    if (!deliverSeedCommand(payload.cardId, name, args)) {
+      console.warn(`${SEED_COMMAND_IN_CARD}: card "${payload.cardId}" has no session to take it`);
+    }
+  });
   // reveal-settings: open or raise the Settings card and show a section of
   // it. The request is parked until a Settings card is mounted — in this
   // document, or, when the card is a body, through the consumer the shell
@@ -1309,7 +1331,12 @@ function wireActionDispatch(
     // read in — a command about this project's files run against another
     // one is worse than no card at all. The origin's binding first, the
     // focused card's second, the same order the deck anchors placement in.
+    // A surface that knows the command's own project names it, and it wins:
+    // a cycle's Start names its cycle's checkout.
     const projectDir =
+      (typeof payload.projectDir === "string" && payload.projectDir !== ""
+        ? payload.projectDir
+        : undefined) ??
       (origin === null
         ? undefined
         : cardSessionBindingStore.getBinding(origin)?.projectDir) ??
@@ -1928,6 +1955,36 @@ export function registerStoreTailActions(): void {
     console.warn("search_sketches_err", payload.message);
   });
 
+  // read_arc_ok / _err: one arc's whole record, steps included — the read
+  // behind an open arc row, for an arc that is running or long ended.
+  registerAction("read_arc_ok", (payload) => {
+    const decoded = decodeReadArcOk(payload);
+    if (decoded === null) {
+      console.warn("read_arc_ok: undecodable payload", payload);
+      return;
+    }
+    arcReadStore.applyRead(decoded);
+  });
+  registerAction("read_arc_err", (payload) => {
+    console.warn("read_arc_err", payload.message);
+    arcReadStore.applyFailed(typeof payload.request_id === "string" ? payload.request_id : null);
+  });
+
+  // read_closed_cycles_ok / _err: a page of a project's closed cycles past
+  // the frame's, read when the card's Completed or Dropped fold pages on.
+  registerAction("read_closed_cycles_ok", (payload) => {
+    const decoded = decodeReadClosedCyclesOk(payload);
+    if (decoded === null) {
+      console.warn("read_closed_cycles_ok: undecodable payload", payload);
+      return;
+    }
+    closedCyclePagesStore.applyPage(decoded);
+  });
+  registerAction("read_closed_cycles_err", (payload) => {
+    console.warn("read_closed_cycles_err", payload.message);
+    closedCyclePagesStore.applyFailed(typeof payload.request_id === "string" ? payload.request_id : null);
+  });
+
   // resolve_sketches_ok / _err: the machine's answer to "which of these cited
   // sketch ids do you hold, and where?" — the read behind a sketch chip.
   registerAction("resolve_sketches_ok", (payload) => {
@@ -1941,6 +1998,22 @@ export function registerStoreTailActions(): void {
   registerAction("resolve_sketches_err", (payload) => {
     console.warn("resolve_sketches_err", payload.message);
     sketchCitationStore.applyFailed();
+  });
+
+  // resolve_cycles_ok / _err: the machine's answer to "which of these cited
+  // cycle ids do you hold, and what are they?" — the read behind a cycle chip
+  // and its reference line.
+  registerAction("resolve_cycles_ok", (payload) => {
+    const decoded = decodeResolveCyclesOk(payload);
+    if (decoded === null) {
+      console.warn("resolve_cycles_ok: undecodable payload", payload);
+      return;
+    }
+    cycleCitationStore.applyResolved(decoded);
+  });
+  registerAction("resolve_cycles_err", (payload) => {
+    console.warn("resolve_cycles_err", payload.message);
+    cycleCitationStore.applyFailed();
   });
 
   // search_sessions_ok / _err: the answer to a composer's `@` session search.

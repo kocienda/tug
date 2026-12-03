@@ -64,6 +64,8 @@ And the user's ruling on where the fix goes: "The whole goal is to help the user
 
 **[B07] While an arc's question is up, the composer is the reply.** Text sent from the composer on the asking card is recorded as the answer and resumes the arc, the same as the dialog's own free-text reply. The card knows a question is up from the live arc model ([F13]). This is what the user did in [F01], and it settles the question `briefs/arc-ask-answers-brief.md` left open about a typed composer turn.
 
+*Reversed.* [B04] of `briefs/arc-ask-same-interactions-brief.md` reverses this decision: an arc's question is now card-modal exactly as a turn's `AskUserQuestion` is, so the composer stands down while the dialog is up and is no longer a reply door. Typed replies keep two doors inside the dialog, its free-text field and "Chat about this instead". The composer's submit branch is removed, and the app-test that drove a composer reply is deleted with it.
+
 **[B08] The receipt stays the frozen record, and the dialog replaces its buttons.** The receipt keeps the question, the choices and, once answered, the answer, and folds as it does today. The inline dialog and buttons `94d16f519` drew are removed in favour of the question dialog hosted in the same place ([B06]), so there is exactly one place to answer. A receipt written before this work has no descriptions and no recommended mark, and draws in the same dialog with what it has.
 
 **[B09] `Asked` in every register.** The Z2 cell, the compact mark's tooltip, the lifecycle line and the notice say `Asked` in the attention tone, never the red `Stopped` ([F10]). An ask is a question waiting on an answer.

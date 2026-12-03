@@ -100,6 +100,17 @@ pub struct OpenOutcome {
 /// than in the `tugtool` binary crate, because the server opens arcs too
 /// ([P05]) and cannot depend on a binary.
 pub fn open_arc(paths: &Paths, root: &Path, arc: &str) -> Result<OpenOutcome, ArcError> {
+    open_arc_by(paths, root, arc, &crate::work_log::By::none())
+}
+
+/// [`open_arc`], naming `by` as the session that opened it on the work-log
+/// line the opening leaves.
+pub fn open_arc_by(
+    paths: &Paths,
+    root: &Path,
+    arc: &str,
+    by: &crate::work_log::By,
+) -> Result<OpenOutcome, ArcError> {
     validate_arc_name(arc).map_err(ArcError::InvalidName)?;
     if let Some(record) = crate::arc::read_arc(paths, root, arc) {
         return resume_arc(paths, root, arc, record);
@@ -135,7 +146,7 @@ pub fn open_arc(paths: &Paths, root: &Path, arc: &str) -> Result<OpenOutcome, Ar
     // what the runner resolves against the main root.
     let relative = format!(".tug/arcs/{arc}/{file}");
 
-    crate::arc::append_arc_start(paths, root, arc, &relative)
+    crate::arc::append_arc_start_by(paths, root, arc, &relative, by)
         .map_err(|e| ArcError::arc_log(paths, root, e))?;
     // Written after `arc-start`, so a reader that stops at the first marker
     // still finds the document. Both lines are this opening's.

@@ -208,6 +208,12 @@ While the join runs, its beats narrate in the register the shade and the
 composer already share. The durable record is the receipt row the landing leaves
 in the transcript.
 
+## Changes asked for outside a step
+
+**A change the user asks for on an arc's card is a round on that arc.** The user tests the work and types what is wrong into the card that ran it, during a step, between steps, or after the arc has finished; each ordinary message on a bound card carries a `tug:arc` block naming the arc and its worktree, so the address survives a compaction. Make the change on the worktree by absolute path, run the checkpoint the change calls for, commit it as a round with `tugtool arc commit <name>`, and say what changed in a sentence. Call no `arc step`: a fix round is not a ledger step, and moving a row for one is the hand-edit the verbs exist to prevent. A question typed on the card is answered as a question, and the block is never a reason to start work.
+
+**After the audit has marked, do nothing about the audit, the draft or the join.** The round moves the arc's head past the head the mark stood on, so the mark goes stale by itself and the join offer comes down; the wheel seats the re-audit on the bound card, which reads the new round cold, rewrites the draft and marks again, and the offer comes back. Running the audit's checks, rewriting the draft, or marking the arc from the session that made the change is the author judging its own work, which is what the cold read is there to prevent. Landing stays the user's act, and one join lands every round.
+
 ## What never gets asked
 
 A skill in this lane may raise a dialog at a real decision point — an unsettleable design question, a judgment call with no technically correct answer, a stale plan, a refused ledger edit, a disposition the user owns. That licence is narrow, and it comes with a boundary, because an arc that asks about everything is worse than one that asks about nothing: it trains the user to click through the dialog that mattered.
@@ -230,7 +236,7 @@ Join's other stops — a conflict, a missing draft, a named blocker — stay sto
 
 ## What never gets said
 
-A stage's first words are about the work. The wheel already handed it the `where` line — the arc's worktree, the seat it is bound to, the stage it is, the step in hand — and ran the five-record comparison against those records immediately before sending it, so a stage that opens by confirming any of it is reporting a fact it was given, spent on a reader who cannot act on it and did not ask.
+A stage's first words are about the work. The wheel already handed it the `where` line — the place it works in, the seat the arc is bound to, the stage it is, the step in hand — and ran the five-record comparison against those records immediately before sending it, so a stage that opens by confirming any of it is reporting a fact it was given, spent on a reader who cannot act on it and did not ask.
 
 These three sentences are the banned shape, verbatim, and everything cut from the same cloth with them:
 
@@ -288,6 +294,8 @@ Source: session 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90, turns 1–4
 The record is that shape exactly: the fixed heading, the want, the approach and its bullets, and a last `Source:` line. The uuid is the full one, which is the one spelling that cannot be ambiguous; the turn numbers are the ones `tugtool session show <uuid>` prints. `tugtool arc documents <name> --json` names its path and says whether it exists (`sketch`, `sketch_exists`). It is a record, not a document: no stage runs on it, and it neither opens an arc nor decides its kind. The door writes it at the hand-off.
 
 **The record is kept, and every version of it.** Each time it is written, the writer runs `tugtool sketch record <name>`. The first run gives the sketch an id of its own, eight hex characters that belong to the sketch rather than to the arc, and every run after keeps the text as a new version when it changed. `tugtool sketch show <id>` reads the latest version back, `--version <n>` an earlier one and `--versions` the list, from any project on the machine and long after the arc has joined. The id lives outside the file: the record gains no id line and no header, and its shape stays the one above.
+
+**Where a sketch stands on its cycle is the record's to say.** A cycle gives each sketch a letter, and every sketch after a cycle's first follows an earlier one, which makes it more of the same want. No stage chooses a sketch's letter or the sketch it follows: the verb that places it does both. A sketch becomes a want of its own only when the user confirms a proposal for it, on the cycle's surface. A model's part ends at proposing, with its reason in one sentence, where a verb takes a proposal, and no verb confirms one.
 
 **Read it back before leaving it.** The record passes when a stranger to the project could say, from the opening paragraph alone, what the work is for, and from the rest alone, what its parts are; when no sentence of the one repeats in the other; and when nothing on the list above is in it. A record that fails is rewritten, not trimmed.
 

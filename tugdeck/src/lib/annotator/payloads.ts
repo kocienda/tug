@@ -31,7 +31,7 @@ import { isHelpDocName } from "@/lib/help-docs";
 import type { HelpCardSeed } from "@/lib/open-help-in-card";
 import { resolveAtomFilePath, type AtomPathRoots } from "@/lib/atom-file-path";
 import { COMMIT_ATOM_TYPE } from "@/lib/command-atom";
-import { ARC_ATOM_TYPE, arcAtomName } from "@/lib/record-atom-shape";
+import { ARC_ATOM_TYPE, CYCLE_ATOM_TYPE, arcAtomName } from "@/lib/record-atom-shape";
 
 /** A URL in transcript ink. */
 export interface UrlPayload {
@@ -139,6 +139,22 @@ export interface ArcPayload {
   joinSha?: string;
 }
 
+/**
+ * A cycle, by its machine-unique id. The name is what a reader knows it by
+ * and what its atom wears; the root is the checkout whose store holds it.
+ * A cycle has no surface of its own to open, so its only gestures are the
+ * menu's: take it as an atom, or send it to the prompt.
+ */
+export interface CyclePayload {
+  kind: "cycle";
+  /** The cycle id: eight lowercase hex characters. */
+  id: string;
+  /** The cycle's name. */
+  name: string;
+  /** The checkout whose cycle store holds it. */
+  root: string;
+}
+
 /** A passage of the bundled help — a document, and where in it. */
 export interface HelpPayload extends HelpCardSeed {
   kind: "help";
@@ -156,6 +172,7 @@ export type AnnotationPayload =
   | CommitShaPayload
   | SessionPayload
   | ArcPayload
+  | CyclePayload
   | HelpPayload;
 
 /** The fields of an atom this needs to decide what it is. */
@@ -166,6 +183,8 @@ export interface AtomLike {
   id?: string;
   /** An arc atom's checkout: the root its payload names. */
   arc?: { projectDir: string };
+  /** A cycle atom's checkout, the same way. */
+  cycle?: { projectDir: string };
 }
 
 /**
@@ -260,6 +279,11 @@ export function payloadForAtom(
   if (type === ARC_ATOM_TYPE && value !== "" && atom.arc !== undefined && atom.arc.projectDir !== "") {
     return { kind: "arc", name: arcAtomName(value), root: atom.arc.projectDir };
   }
+  // A cycle atom names its cycle in the checkout it recorded, and wears its
+  // name as the label.
+  if (type === CYCLE_ATOM_TYPE && value !== "" && atom.cycle !== undefined && atom.cycle.projectDir !== "") {
+    return { kind: "cycle", id: value, name: atom.label ?? "", root: atom.cycle.projectDir };
+  }
   return null;
 }
 
@@ -314,6 +338,9 @@ export const ANNOTATION_DATASET_KEYS = [
   "arcName",
   "arcRoot",
   "arcJoinSha",
+  "cycleId",
+  "cycleName",
+  "cycleRoot",
   "helpDoc",
   "helpAnchor",
 ] as const;
@@ -364,6 +391,8 @@ export function datasetForPayload(payload: AnnotationPayload): AnnotationDataset
             arcRoot: payload.root,
             arcJoinSha: payload.joinSha,
           };
+    case "cycle":
+      return { cycleId: payload.id, cycleName: payload.name, cycleRoot: payload.root };
     case "help":
       return payload.anchor === undefined
         ? { helpDoc: payload.doc }
@@ -488,6 +517,13 @@ export function payloadFromDataset(
         ? { kind, name, root }
         : { kind, name, root, joinSha };
     }
+    case "cycle": {
+      const id = record.cycleId;
+      const root = record.cycleRoot;
+      if (id === undefined || id === "") return null;
+      if (root === undefined || root === "") return null;
+      return { kind, id, name: record.cycleName ?? "", root };
+    }
     case "help": {
       const doc = record.helpDoc;
       if (!isHelpDocName(doc)) return null;
@@ -544,6 +580,10 @@ export function annotationValue(payload: AnnotationPayload): string {
       // The spelling an arc is written in prose and in a chart's refs, which
       // is what a paste of this can be read back from.
       return `arc:${payload.name}`;
+    case "cycle":
+      // The spelling `tugtool cycle show` reads, which is the id: the name is
+      // a label and need not be unique.
+      return `cycle:${payload.id}`;
     case "help":
       // The spelling a post's help ref is written in, which is what a paste
       // of this can be read back from.

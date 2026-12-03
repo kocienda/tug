@@ -2,10 +2,16 @@
  * share-turns-store.ts — a Session card's share mode.
  *
  * One store per card, built beside the card's other services and living as
- * long as its `codeSessionStore`. It holds whether the card is in share mode,
- * which entries are selected (by `shareEntryKey`) and the anchor a
- * shift-click extends from, the tool mode and output format, and the last
- * artifact made with the signature it was made for.
+ * long as its `codeSessionStore`. It holds whether the card is in share mode
+ * and which of the shade's two steps shows — picking turns, or formatting
+ * and sending them — which entries are selected (by `shareEntryKey`) and the
+ * anchor a shift-click extends from, the Include choice, format and action,
+ * and the last artifact made with the signature it was made for.
+ *
+ * The Include choice, format and action are what Share Turns used last,
+ * kept app-wide ({@link ShareSettingsPort}): each choice is written as it is
+ * made, and entering the mode reads them again, so a share started in any
+ * card opens on the settings another card used.
  *
  * Every action acts directly, and makes its artifact only when it must. The
  * held artifact is the current one by comparison, not by a flag
@@ -25,6 +31,7 @@
  */
 
 import { Subscribable } from "./subscribable";
+import { tugbankShareSettings, type ShareSettingsPort } from "./share-settings";
 import {
   extendTo as extendSelection,
   shareSignature,
@@ -47,14 +54,19 @@ export interface ShareArtifact {
 /** What the shade's one action button does: the choice of its Action menu. */
 export type ShareAction = "preview" | "copy" | "save" | "share";
 
+/** The shade's two steps: pick the turns, then format and send them. */
+export type ShareStep = "pick" | "send";
+
 /** The share mode as React reads it. */
 export interface ShareTurnsSnapshot {
   active: boolean;
+  /** Which step the shade shows. `pick` whenever the mode is off. */
+  step: ShareStep;
   selected: ReadonlySet<string>;
   anchor: string | null;
   toolMode: ShareToolMode;
   format: ShareFormat;
-  /** The action the shade's button performs. Kept across visits, like the format. */
+  /** The action the shade's button performs. Kept app-wide, like the format. */
   action: ShareAction;
   /** The signature {@link lastArtifact} was made for, or `null`. */
   heldFor: string | null;
@@ -67,22 +79,24 @@ export interface ShareTurnsSnapshot {
 
 const EMPTY_SELECTION: ReadonlySet<string> = new Set<string>();
 
-const INITIAL: ShareTurnsSnapshot = {
-  active: false,
-  selected: EMPTY_SELECTION,
-  anchor: null,
-  toolMode: "summaries",
-  format: "pdf",
-  action: "preview",
-  heldFor: null,
-  rendering: false,
-  lastArtifact: null,
-  privateConfirmed: false,
-};
-
-/** A card's share mode: its selection, choices and held artifact. */
+/** A card's share mode: its step, selection, choices and held artifact. */
 export class ShareTurnsStore extends Subscribable {
-  private snapshot: ShareTurnsSnapshot = INITIAL;
+  private snapshot: ShareTurnsSnapshot;
+
+  constructor(private readonly settings: ShareSettingsPort = tugbankShareSettings) {
+    super();
+    this.snapshot = {
+      active: false,
+      step: "pick",
+      selected: EMPTY_SELECTION,
+      anchor: null,
+      ...settings.read(),
+      heldFor: null,
+      rendering: false,
+      lastArtifact: null,
+      privateConfirmed: false,
+    };
+  }
 
   getSnapshot = (): ShareTurnsSnapshot => this.snapshot;
 
@@ -93,16 +107,24 @@ export class ShareTurnsStore extends Subscribable {
 
   /**
    * Enter share mode with `selected` entries selected (nothing, by default) and
-   * `anchor` as the place a shift-click extends from. The tool mode and
-   * format keep the card's last choice. Entering while already in the mode
-   * replaces the selection.
+   * `anchor` as the place a shift-click extends from, showing `step` (step 1,
+   * by default). The Include choice, format and action are read again from
+   * what Share Turns used last, app-wide. Entering while already in the mode
+   * replaces the selection and the step.
    */
-  enter(selected?: Iterable<string>, anchor: string | null = null): void {
+  enter(selected?: Iterable<string>, anchor: string | null = null, step: ShareStep = "pick"): void {
     this.set({
       active: true,
+      step,
       selected: new Set(selected ?? []),
       anchor,
+      ...this.settings.read(),
     });
+  }
+
+  /** Show `step`. The selection is kept either way. */
+  setStep(step: ShareStep): void {
+    if (this.snapshot.step !== step) this.set({ step });
   }
 
   /** Leave share mode, dropping the selection, the artifact and the private answer. */
@@ -111,6 +133,7 @@ export class ShareTurnsStore extends Subscribable {
     if (!s.active && s.lastArtifact === null && !s.privateConfirmed) return;
     this.set({
       active: false,
+      step: "pick",
       selected: EMPTY_SELECTION,
       anchor: null,
       heldFor: null,
@@ -148,15 +171,21 @@ export class ShareTurnsStore extends Subscribable {
   }
 
   setToolMode(toolMode: ShareToolMode): void {
-    if (this.snapshot.toolMode !== toolMode) this.set({ toolMode });
+    if (this.snapshot.toolMode === toolMode) return;
+    this.set({ toolMode });
+    this.settings.write("toolMode", toolMode);
   }
 
   setFormat(format: ShareFormat): void {
-    if (this.snapshot.format !== format) this.set({ format });
+    if (this.snapshot.format === format) return;
+    this.set({ format });
+    this.settings.write("format", format);
   }
 
   setAction(action: ShareAction): void {
-    if (this.snapshot.action !== action) this.set({ action });
+    if (this.snapshot.action === action) return;
+    this.set({ action });
+    this.settings.write("action", action);
   }
 
   setRendering(rendering: boolean): void {

@@ -10,7 +10,7 @@ use super::{
     main_repo_root, reconcile_branches, remove_arc_worktree, worktree_path,
 };
 use crate::error::ArcError;
-use crate::log::{append_arc_log, validate_arc_name};
+use crate::log::{append_arc_log_by, validate_arc_name};
 
 /// Outcome of [`discard_in`].
 #[derive(Debug, Clone, Serialize)]
@@ -151,7 +151,26 @@ pub fn discard_in(
     name: &str,
     origin: Option<&str>,
 ) -> Result<DiscardOutcome, ArcError> {
-    discard_inner(paths, repo_root, name, origin, true)
+    discard_inner(
+        paths,
+        repo_root,
+        name,
+        origin,
+        true,
+        &crate::work_log::By::none(),
+    )
+}
+
+/// [`discard_in`], naming `by` as the session that discarded the arc on the
+/// work-log line the discard leaves.
+pub fn discard_in_by(
+    paths: &Paths,
+    repo_root: &Path,
+    name: &str,
+    origin: Option<&str>,
+    by: &crate::work_log::By,
+) -> Result<DiscardOutcome, ArcError> {
+    discard_inner(paths, repo_root, name, origin, true, by)
 }
 
 /// Discard an arc an **agent** made, handing nothing back to the base checkout
@@ -179,7 +198,14 @@ pub fn discard_agent_arc_in(
     name: &str,
     origin: Option<&str>,
 ) -> Result<DiscardOutcome, ArcError> {
-    discard_inner(paths, repo_root, name, origin, false)
+    discard_inner(
+        paths,
+        repo_root,
+        name,
+        origin,
+        false,
+        &crate::work_log::By::none(),
+    )
 }
 
 fn discard_inner(
@@ -188,6 +214,7 @@ fn discard_inner(
     name: &str,
     origin: Option<&str>,
     hand_back: bool,
+    by: &crate::work_log::By,
 ) -> Result<DiscardOutcome, ArcError> {
     let repo_root = main_repo_root(repo_root);
     let mut warnings = Vec::new();
@@ -202,12 +229,13 @@ fn discard_inner(
         // the name would resume into. Discard ends that record the way it
         // ends an arc's: with the terminal marker.
         if crate::arc::read_arc(paths, &repo_root, name).is_some() {
-            append_arc_log(
+            append_arc_log_by(
                 paths,
                 &repo_root,
                 name,
                 "discarded",
                 &origin.map_or(String::new(), |o| format!("via {o}")),
+                by,
             )
             .map_err(|e| ArcError::arc_log(paths, &repo_root, e))?;
             return Ok(DiscardOutcome {
@@ -296,12 +324,13 @@ fn discard_inner(
     }
 
     // Record the terminal action in the arc log ([P04]).
-    append_arc_log(
+    append_arc_log_by(
         paths,
         &repo_root,
         name,
         "discarded",
         &origin.map_or(String::new(), |o| format!("via {o}")),
+        by,
     )
     .map_err(|e| ArcError::arc_log(paths, &repo_root, e))?;
 

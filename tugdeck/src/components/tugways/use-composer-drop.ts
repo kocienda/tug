@@ -44,6 +44,7 @@ import {
   paintDropCaret,
 } from "./tug-text-editor/drop-extension";
 import { hasJotDrag, readJotDrag } from "@/lib/jot-drag";
+import { droppedFiles } from "@/lib/dropped-file-paths";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 
 export interface ComposerDropOptions {
@@ -121,7 +122,7 @@ export function useComposerDrop({
     (event: React.DragEvent<HTMLElement>): void => {
       if (event.defaultPrevented) return;
       const jot = readJotDrag(event.dataTransfer);
-      const files = acceptsFiles ? Array.from(event.dataTransfer.files) : [];
+      const files = acceptsFiles ? droppedFiles(event.dataTransfer) : [];
       if (jot === null && files.length === 0) return;
       const editorView = view();
       if (editorView === null) return;

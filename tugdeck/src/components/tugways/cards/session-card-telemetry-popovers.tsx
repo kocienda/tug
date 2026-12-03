@@ -9,8 +9,9 @@
  * end-state badges, task/job row assembly, and the copy-text
  * composers behind each footer's COPY affordance.
  *
- * **Every frame here is headerless.** These popups open inside the
- * shared `SessionPlacard`, whose header already carries the cell's legend,
+ * **Every frame here is headerless.** These readings stand in a pushup
+ * shade (`session-reading-shade.tsx`, and the cycle shade for ARC), whose
+ * header already carries the cell's legend,
  * so a frame `title` would title the same surface twice. (The prop is
  * still right for a popup that opens on its own — the masthead's do.)
  *
@@ -608,7 +609,7 @@ export function TimePopoverContent({
       </TugPopupListFooter>
     ) : undefined;
   return (
-    <TugPopupListFrame kind="log" footer={footer}>
+    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
       {hasAnyRows ? <TimeCompositionStrip composition={composition} /> : null}
       <TugPopupListGrid
         rows={rows}
@@ -1193,7 +1194,7 @@ function ArcTimeBody({
     </TugPopupListFooter>
   );
   return (
-    <TugPopupListFrame kind="log" footer={footer}>
+    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
       <ArcTimeStrip reading={reading} />
       <TugPopupListGrid rows={rows} summary={summary} empty={<EmptyTranscriptBody />} />
     </TugPopupListFrame>
@@ -1275,7 +1276,7 @@ export function ContextPopoverContent({
 }): React.ReactElement {
   if (breakdown === null) {
     return (
-      <TugPopupListFrame kind="wide">
+      <TugPopupListFrame kind="wide" layout="fill">
         <TugPopupListEmpty>
           Session-init breakdown not yet recorded.
         </TugPopupListEmpty>
@@ -1283,7 +1284,7 @@ export function ContextPopoverContent({
     );
   }
   return (
-    <TugPopupListFrame kind="wide">
+    <TugPopupListFrame kind="wide" layout="fill">
       <ContextBreakdownBody
         segments={breakdown.segments}
         contextMax={breakdown.contextMax}
@@ -1397,7 +1398,7 @@ export function StateChangeLogPopoverContent({
 }): React.ReactElement {
   if (rows.length === 0) {
     return (
-      <TugPopupListFrame kind="state">
+      <TugPopupListFrame kind="state" layout="fill">
         <TugPopupListEmpty data-slot="session-popover-empty-state-changes">
           No state changes recorded yet.
         </TugPopupListEmpty>
@@ -1410,6 +1411,7 @@ export function StateChangeLogPopoverContent({
   return (
     <TugPopupListFrame
       kind="state"
+      layout="fill"
       footer={
         <TugPopupListFooter>
           <PopupCopyButton
@@ -2082,7 +2084,7 @@ export function JobsPopoverContent({
   );
   if (!hasGoal && !hasJobs && !hasDark) {
     return (
-      <TugPopupListFrame kind="item">
+      <TugPopupListFrame kind="item" layout="fill">
         {liveRun}
         <TugPopupListEmpty form="word">None</TugPopupListEmpty>
       </TugPopupListFrame>
@@ -2160,6 +2162,7 @@ export function JobsPopoverContent({
   return (
     <TugPopupListFrame
       kind="item"
+      layout="fill"
       footer={
         <TugPopupListFooter summary={composeJobsCellSummary(counts, goal)}>
           <PopupCopyButton
@@ -2273,6 +2276,12 @@ function ArcPopoverHead({ fact }: { fact: ArcSessionFact }): React.ReactElement 
  * ([D178]); Start never appears here, because the placard exists only for the
  * arc the card is already bound to. The verbs are derived by the host's
  * {@link useArcPopoverVerbs}, which also owns Discard's confirm.
+ *
+ * A host that already draws the arc's identity and its track, and places the
+ * verb row itself, asks for `parts="ledger"`: the re-audit and the list
+ * alone, laid flush, with no head and no footer. The cycle shade does, under
+ * the arc line of the arc its session runs, with {@link ArcPopoverVerbs} in
+ * the line's foot.
  */
 export function ArcPopoverContent({
   fact,
@@ -2281,7 +2290,9 @@ export function ArcPopoverContent({
   verbs,
   onVerb,
   verbLabels = "shown",
+  verbSize = "2xs",
   layout = "popup",
+  parts = "whole",
 }: {
   fact: ArcSessionFact;
   tasks: TaskListState["tasks"];
@@ -2292,8 +2303,12 @@ export function ArcPopoverContent({
   onVerb: (kind: ArcSurfaceVerbKind, anchor: HTMLElement | null) => void;
   /** How the verb row words its verbs; the row's own `labels`. */
   verbLabels?: "shown" | "on-hover" | "lead-only";
+  /** The verb row's size. The shade asks for more than the popup's dense default. */
+  verbSize?: "2xs" | "xs" | "sm";
   /** The frame's layout: `inline` where it is set into a surface that scrolls, as the cycle shade's entry is. */
   layout?: "popup" | "inline";
+  /** `ledger`: the re-audit and the list alone, flush, for a host that draws the head and places the verbs. */
+  parts?: "whole" | "ledger";
 }): React.ReactElement {
   // Everything this placard draws comes off the fact already derived, by the
   // builder the arc's own shape calls for. There is no wire entry to reach
@@ -2314,6 +2329,41 @@ export function ArcPopoverContent({
         : tasks.map((t) => t.status),
     ),
   );
+  const reauditBlock =
+    reaudit !== null ? (
+      <div
+        className="session-arc-popover-reaudit"
+        data-slot="session-arc-popover-reaudit"
+        data-state={reaudit.state}
+      >
+        <p className="session-arc-popover-reaudit-headline">
+          {reaudit.statusWord} · {reaudit.headline}
+        </p>
+        {reaudit.phaseLine !== null ? (
+          <p className="session-arc-popover-reaudit-phase">{reaudit.phaseLine}</p>
+        ) : null}
+        <ReauditRows surfaces={reaudit.surfaces} />
+      </div>
+    ) : null;
+  const list =
+    steps.length > 0 ? (
+      <ArcStepItems steps={steps} live={model.live} />
+    ) : tasks.length > 0 ? (
+      <TaskListItems tasks={tasks} idle={idle} />
+    ) : null;
+  if (parts === "ledger") {
+    return (
+      // No placard class: the list is set as any other arc's steps are on the
+      // host that asked for it.
+      <TugPopupListFrame kind="item" layout="flush">
+        {/* The rows' own box: the step under way is revealed in the host's scroller from it. */}
+        <div ref={scrollerRef} data-slot="session-arc-ledger">
+          {reauditBlock}
+          {list}
+        </div>
+      </TugPopupListFrame>
+    );
+  }
   return (
     <TugPopupListFrame
       kind="item"
@@ -2332,6 +2382,7 @@ export function ArcPopoverContent({
               voice={fact.boundSession}
               onVerb={onVerb}
               labels={verbLabels}
+              size={verbSize}
             />
           </span>
         </TugPopupListFooter>
@@ -2345,28 +2396,48 @@ export function ArcPopoverContent({
             worker over the track. The steps below are the plan's rows; this
             is the arc. */}
         <ArcPopoverHead fact={fact} />
-        {reaudit !== null ? (
-          <div
-            className="session-arc-popover-reaudit"
-            data-slot="session-arc-popover-reaudit"
-            data-state={reaudit.state}
-          >
-            <p className="session-arc-popover-reaudit-headline">
-              {reaudit.statusWord} · {reaudit.headline}
-            </p>
-            {reaudit.phaseLine !== null ? (
-              <p className="session-arc-popover-reaudit-phase">{reaudit.phaseLine}</p>
-            ) : null}
-            <ReauditRows surfaces={reaudit.surfaces} />
-          </div>
-        ) : null}
-        {steps.length > 0 ? (
-          <ArcStepItems steps={steps} live={model.live} />
-        ) : tasks.length > 0 ? (
-          <TaskListItems tasks={tasks} idle={idle} />
-        ) : null}
+        {reauditBlock}
+        {list}
       </TugPopupListScroller>
     </TugPopupListFrame>
+  );
+}
+
+/**
+ * Whether an arc's live ledger has anything to draw: a re-audit in hand, its
+ * plan's steps, or its session's tasks. A host that asks for the ledger alone
+ * reads this first, so an arc with none of them says where it stands instead.
+ */
+export function arcPopoverHasLedger(fact: ArcSessionFact, tasks: TaskListState["tasks"]): boolean {
+  return (
+    fact.steps.length > 0 ||
+    tasks.length > 0 ||
+    reauditViewFromWire(fact.restamp, fact.name, fact.branch?.base ?? "") !== null
+  );
+}
+
+/**
+ * The arc's verb row as the `ARC` popup's footer draws it, for a host that
+ * places it itself: the same set, order and voice.
+ */
+export function ArcPopoverVerbs({
+  fact,
+  verbs,
+  onVerb,
+  labels = "shown",
+  size = "2xs",
+}: {
+  fact: ArcSessionFact;
+  verbs: ArcVerbSet;
+  onVerb: (kind: ArcSurfaceVerbKind, anchor: HTMLElement | null) => void;
+  labels?: "shown" | "on-hover" | "lead-only";
+  size?: "2xs" | "xs" | "sm";
+}): React.ReactElement {
+  return (
+    <span className="session-arc-popover-verbs" data-slot="session-arc-popover-verbs">
+      {/* A refusal speaks on this card's own bulletin. */}
+      <ArcVerbRow arc={fact.name} verbs={verbs} voice={fact.boundSession} onVerb={onVerb} labels={labels} size={size} />
+    </span>
   );
 }
 

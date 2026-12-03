@@ -14,7 +14,8 @@
  *  - [L06] a row's state is its `data-state` and its word, written by the
  *    sync, never React state.
  *  - [L03] the store subscriptions are made in a layout effect, before the
- *    first pass could read them.
+ *    first pass could read them; a store attached after mount is adopted
+ *    when it arrives, by its attach signal rather than a timer.
  *  - [L07] the sync reads the project and the container through refs.
  *  - [L27] both subscriptions hand back a release, called when the block
  *    unmounts or the project changes.
@@ -26,7 +27,7 @@ import React from "react";
 
 import { arcCitationStore } from "@/lib/arc-citation-store";
 import { arcRowReading, entryForArc, type ArcRowReading } from "@/lib/arc-statement";
-import { getChangesetAllStore } from "@/lib/changeset-all-store";
+import { getChangesetAllStore, whenChangesetAllStoreAttached } from "@/lib/changeset-all-store";
 import type { CycleWire } from "@/lib/changeset-types";
 import { cycleIndex } from "@/lib/cycle-store";
 import { arcStatementFrames, syncArcStatementFrame } from "@/lib/markdown/enhance-arc-statement";
@@ -45,6 +46,36 @@ export function isCycleOfProject(cycleDir: string, root: string): boolean {
   const cycle = trimSlash(cycleDir);
   const card = trimSlash(root);
   return card === cycle || card.startsWith(`${cycle}/.tug/worktrees/`);
+}
+
+/**
+ * Subscribe `sync` to the aggregate's changes: now when the store is
+ * attached, else when it is, syncing once on adoption so the frames read the
+ * cycles it arrived with. Returns the release, which also cancels a wait.
+ */
+export function subscribeProjectCycles(sync: () => void): () => void {
+  let release: (() => void) | null = null;
+  let released = false;
+  const adopt = (): void => {
+    const store = getChangesetAllStore();
+    if (released || store === null) return;
+    release = store.subscribe(sync);
+    sync();
+  };
+  const store = getChangesetAllStore();
+  if (store !== null) {
+    release = store.subscribe(sync);
+    return () => {
+      released = true;
+      release?.();
+    };
+  }
+  const cancel = whenChangesetAllStoreAttached(adopt);
+  return () => {
+    released = true;
+    cancel();
+    release?.();
+  };
 }
 
 /** The cycles of the project at `root`, from the aggregate as it stands. */
@@ -95,12 +126,11 @@ export function useArcStatements(projectDir: string | null): (container: HTMLEle
 
   // A cycle moving and an arc's fate arriving both move a row.
   React.useLayoutEffect(() => {
-    const store = getChangesetAllStore();
-    const releaseCycles = store?.subscribe(sync);
+    const releaseCycles = subscribeProjectCycles(sync);
     const releaseFates = arcCitationStore.subscribe(sync);
     sync();
     return () => {
-      releaseCycles?.();
+      releaseCycles();
       releaseFates();
     };
   }, [projectDir, sync]);

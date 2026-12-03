@@ -1,0 +1,404 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | -line, -title, -open-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -number, -words, a joined, waiting or dropped -title (color) |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
+ * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
+ * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -line:focus-visible (outline) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -divider::before, the shade's divider (background) |
+ * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -divider:hover::before, -divider:focus-visible::before (background) |
+ *
+ * Every class in the Context column is `.tug-cycle-arc` plus the suffix
+ * shown. An arc's line stands on its host's ground, which both hosts paint as
+ * the content surface. The dot repeats what the opened arc spells out, and
+ * the hover wash is the list row's neutral graze.
+ */
+
+/* cycle-arc-line.css — one arc as one line, and what a press on it opens.
+
+   Every inset here is one of the surface's measures
+   (`--tugx-cycle-surface-gutter`, `-number`, `-indent`, `-gap`, `-section`), set once per
+   host in `cycle-surface.css`. The line starts on the gutter, which its host
+   lays it on; its number is the number column; what it opens steps in by the
+   indent.
+
+   Laws: [L06] state, host and openness are `data-*`; [L16] pairings
+   declared; [L19] component authoring guide; [L20] the track, the marks, the
+   atoms and the step list keep their own tokens. */
+
+.tug-cycle-arc {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The line: the whole of it presses. Its hover wash reaches a little past the
+   gutter on both sides, so the number's edge stays the edge everything under
+   it starts on. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-line {
+  --tugx-cycle-arc-line-bleed: var(--tug-space-xs);
+
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  inline-size: calc(100% + 2 * var(--tugx-cycle-arc-line-bleed));
+  min-width: 0;
+  margin: 0;
+  margin-inline: calc(-1 * var(--tugx-cycle-arc-line-bleed));
+  padding: var(--tug-space-xs) var(--tugx-cycle-arc-line-bleed);
+  border: 0;
+  border-radius: var(--tug-radius-sm, 4px);
+  background: none;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font: inherit;
+  font-size: var(--tug-font-size-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.tug-cycle-arc-line:hover {
+  background: var(--tug7-surface-highlight-primary-normal-hover-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-line:focus-visible {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: -2px;
+}
+
+/* The number, left in its column, so its edge is the line's edge. A dot for
+   something that needs the user stands beside it, inside the column. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-number {
+  flex: 0 0 var(--tugx-cycle-surface-number, 18px);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-2xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.tug-cycle-arc-dot {
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-dot[data-kind="fresh"] {
+  background: var(--tug7-element-tone-icon-normal-agent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-dot[data-kind="stale"],
+.tug-cycle-arc-dot[data-kind="proposed"] {
+  background: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* The title takes what the mark leaves, and is cut first. */
+.tug-cycle-arc-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tug-cycle-arc[data-state="running"] .tug-cycle-arc-title {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc[data-state="joined"] .tug-cycle-arc-title,
+.tug-cycle-arc[data-state="waiting"] .tug-cycle-arc-title,
+.tug-cycle-arc[data-muted] .tug-cycle-arc-title {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* How the arc stands, at the line's trailing edge. A word keeps its width; a
+   track's reading gives way inside the lifecycle line, which cuts it and
+   holds the whole sentence as its tooltip. Beside a title the mark may take
+   no more than three fifths of the line, so a long reading never takes the
+   title with it. */
+.tug-cycle-arc-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.tug-cycle-arc-mark[data-kind="track"] {
+  flex: 0 1 auto;
+  max-inline-size: 60%;
+}
+
+/* On a line with no title the mark starts after the number and has the rest
+   of the line. */
+.tug-cycle-arc-number + .tug-cycle-arc-mark[data-kind="track"] {
+  flex: 1 1 0;
+  max-inline-size: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-words {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What the line opens: stepped in by the host's indent, past the number and
+   the space after it, so everything in it stands under the arc's title. It
+   is three parts, a section's space apart: the work (the title where the
+   line drew none, and the steps), what the arc is made of, and its verbs. */
+.tug-cycle-arc-open {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
+  min-width: 0;
+  padding-block: var(--tug-space-xs) var(--tugx-cycle-surface-section, var(--tug-space-md));
+  padding-inline-start: var(--tugx-cycle-surface-indent, 0px);
+  font-size: var(--tug-font-size-sm);
+}
+
+.tug-cycle-arc-work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-gap, var(--tug-space-xs));
+  min-width: 0;
+}
+
+.tug-cycle-arc-work:empty {
+  display: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-open-title {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.tug-cycle-arc-steps {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The foot: what the arc is made of, and under it the verbs. */
+.tug-cycle-arc-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
+  min-width: 0;
+}
+
+/* What the arc is made of: one row each for its arc, the session running it
+   and its brief, a small-cap name in one column and the atom in the next, so
+   the three atoms share a leading edge. */
+.tug-cycle-arc-about {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--tug-space-xs) var(--tug-space-md);
+  min-width: 0;
+  margin: 0;
+}
+
+.tug-cycle-arc-about-row {
+  display: contents;
+}
+
+.tug-cycle-arc-about dd {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The verbs: one row the width of the opening. The next step (Stop, Resume,
+   Start) holds the leading edge with its icon and word; every other verb
+   rides the trailing edge as its icon, and opens into its word under the
+   pointer or keyboard focus. The host's verb row lays its own verbs that
+   way once it has the row's whole width, which it is given here. */
+.tug-cycle-arc-verbs {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.tug-cycle-arc-verbs:empty {
+  display: none;
+}
+
+/* Start's wrapper hosts its menu; the button is what is laid out. */
+.tug-cycle-arc-start {
+  display: inline-flex;
+}
+
+.tug-cycle-arc-verbs-host {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tug-cycle-arc-verbs-host > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tug-cycle-arc-drop {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* ---- The shade: the work leads, and a panel holds the trailing edge ----
+
+   The room and the main column are transparent wherever the panel does not
+   stand, so the sidebar card's opening, and the shade's below the
+   threshold, are the one column above. The opening is the container its
+   own width is measured from. */
+.tug-cycle-arc-room,
+.tug-cycle-arc-main {
+  display: contents;
+}
+
+/* The divider stands only where the panel does. */
+.tug-cycle-arc-divider {
+  display: none;
+}
+
+.tug-cycle-arc-open[data-host="shade"] {
+  container: tug-cycle-arc-open / inline-size;
+}
+
+/* The brief's name on the shade: a size smaller, and cut in the middle. The
+   measured cut needs the name free to wrap, so an overflow shows as a second
+   line for it to cut back to one; the atom is nowrap everywhere else. */
+.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-atom-ref {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-inline-size: 100%;
+}
+
+.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-atom-ref-label {
+  display: flex;
+  min-width: 0;
+}
+
+.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-label {
+  min-width: 0;
+  white-space: normal;
+}
+
+@container tug-cycle-arc-open (min-width: 560px) {
+  /* A grid of two rows: the steps, the divider and the links side by side,
+     and under all three the verbs, the opening's whole width, as in one
+     column. The foot is transparent here, so its links and its verbs each
+     take their own cell. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) auto fit-content(45%);
+    row-gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
+    align-items: start;
+    min-width: 0;
+  }
+
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-main {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
+    min-width: 0;
+  }
+
+  /* The divider: a line down the middle of a gap as wide as the space the
+     two columns stood apart by, all of which takes the pointer. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider {
+    position: relative;
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+    inline-size: calc(2 * var(--tug-space-xl));
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+
+  /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(50% - 0.5px);
+    inline-size: 1px;
+    background: var(--tug7-element-global-border-normal-muted-rest);
+  }
+
+  /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider:hover::before,
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider:focus-visible::before {
+    inset-inline-start: calc(50% - 1px);
+    inline-size: 2px;
+    background: var(--tug7-element-tone-border-normal-accent-rest);
+  }
+
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-foot {
+    display: contents;
+  }
+
+  /* The verbs: the second row, under the steps and the panel both. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-verbs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* Moved, the divider sets the panel's share of the opening; the steps
+     and the panel each keep the width `cycle-arc-split.ts` holds them to.
+     Until then the panel is as wide as its widest atom, up to 45%. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room[data-split] {
+    grid-template-columns: minmax(240px, 1fr) auto minmax(160px, calc(var(--tugx-cycle-arc-split) * 100%));
+  }
+
+  /* The links stand bare, one atom a line: each says what it is. Each line
+     may shrink to the panel, and the brief's name is the one that gives. */
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--tug-space-xs);
+  }
+
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-inline-size: 100%;
+  }
+
+  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about dt {
+    display: none;
+  }
+}

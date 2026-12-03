@@ -1,25 +1,28 @@
 /**
- * row-26-deck-scope-surfaces.test.ts — what a body card raises past its
- * own content box, the overlay draws.
+ * row-26-deck-scope-surfaces.test.ts — a body card's Z2 surfaces: a cell's
+ * reading stands in the body, and what the body raises past its own content
+ * box, the overlay draws.
  *
- * A body's viewport is its card's content box, so the Z2 placard, built to
- * stand up off the status row over the masthead and the wall above the card,
- * had only the card to stand in there; and `/logout`'s confirm belongs to the
- * app-level `Logout`, which a body never mounts, so from a body it raised
- * nothing. Now the body keeps its placard rendered, hidden, and the overlay
- * draws its content above every card at the card's rest rect
- * (`overlay/overlay-surface-drawer.ts`); and a body hands its logout to the
- * shell, which asks the overlay for its confirm.
+ * A body's viewport is its card's content box. A Z2 cell's reading is a
+ * pushup shade over the transcript, so it stands inside that box, in the
+ * body's own page, and the overlay draws nothing for it. The `/btw` placard
+ * is still built to stand up off the status row over the card, so the body
+ * keeps it rendered, hidden, and the overlay draws its content above every
+ * card at the card's rest rect (`overlay/overlay-surface-drawer.ts`). And
+ * `/logout`'s confirm belongs to the app-level `Logout`, which a body never
+ * mounts, so a body hands its logout to the shell, which asks the overlay
+ * for its confirm.
  *
  * One body Session card split under two Text cards, with eight turns sent
- * through its composer, so the TIME placard is taller than the room above
- * its Z2 row. The TIME cell, clicked in the body, opens the placard; the
- * overlay draws it, standing past the body's top edge, and the composite says
- * so: a column through it, from above the panel down to the body's top,
- * changes where the panel begins when it opens and comes back when it goes.
- * A turn button in the panel, over the body, is clicked: the overlay takes it
- * (its pointer claim) and the body's own button receives the click. A click
- * in the body outside the panel dismisses it there, and the drawn copy goes.
+ * through its composer. The TIME cell, clicked in the body, raises the shade
+ * there; a turn button in it takes a real press; and a second press on the
+ * cell lowers it. Then `/btw` with a question opens the placard: the overlay
+ * draws it while the body keeps its own hidden, a press on the drawn copy's
+ * dismiss button is the overlay's to take (its pointer claim) and the body's
+ * own button receives the click, and a click in the body outside the panel
+ * dismisses it there, and the drawn copy goes. The eight-turn TIME placard
+ * that stood past the body's top edge is gone with the cells' placards, so
+ * the composite reading of paint past the card went with it.
  * Then `/logout`, typed in the composer and sent, raises the app's "Log Out
  * of Claude?" confirm in the overlay, which is cancelled — guarded on the button's words,
  * the way at0598 guards it, so nothing ever logs the machine out.
@@ -29,13 +32,12 @@
  * @covers tugdeck/src/lib/surface-mirror.ts
  * @covers tugdeck/src/lib/logout-store.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-reading-shade.tsx
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { launchTugApp, note, type App } from "../_harness";
-import type { CaptureBurstReading } from "../_harness/client";
-import { decodePngFile } from "../_harness/png";
+import { launchTugApp, note } from "../_harness";
 import { overlayReady } from "../overlay-fixture";
 import { STUB_TRANSCRIPT_DIR_ENV, stubDirectory } from "../streaming-stub-fixture";
 import { bodyOf, focusBody, settleFor, promptPhase, sessionPane, SETTLE_MS, spawnStub, waitForBody } from "./_bodies";
@@ -47,19 +49,18 @@ const TEST_TIMEOUT_MS = 240_000;
 const A = "r26-a";
 const T = "r26-t";
 const U = "r26-u";
-/** The turns committed before the placard opens. */
+/** The turns committed before the TIME shade rises. */
 const TURNS = 8;
 const TIME_CELL = '[data-slot="tug-status-cell"][data-priority="time"]';
 const DRAWN = `[data-overlay-surface="${A}"]`;
 const HIDDEN = ".tug-placard.tug-placard-drawn-elsewhere";
+const SHADE_UP = '[data-slot="session-reading-shade"][data-raised="true"]';
+const PRESS_TARGET = "[data-r26-target]";
+const BTW_DISMISS = ".side-question-dismiss";
 const TURN_BUTTON = '[data-slot="session-popover-row-turn"]';
 const ALERT = '[data-slot="tug-alert"]';
 const ALERT_TITLE = `${ALERT} .tug-alert-title`;
 const ALERT_CANCEL = `${ALERT} .tug-alert-actions [data-slot="tug-push-button"]`;
-
-/** How far above the panel the column starts, and the margin its paint is judged by (points). */
-const COLUMN_REACH_PT = 28;
-const EDGE_PT = 12;
 
 interface Rect {
   left: number;
@@ -77,32 +78,9 @@ const rectOf = (selector: string): string => `(function () {
 
 const present = (selector: string): string => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 
-/** One composite column of `height` points at window point (`x`, `y`), as RGB triples per device row. */
-async function column(app: App, x: number, y: number, height: number): Promise<{ rows: number[][]; scale: number }> {
-  const crop = { x: Math.floor(x), y: Math.floor(y), width: 2, height: Math.max(4, Math.floor(height)) };
-  await app.captureBurst({ op: "arm", durationMs: 100, intervalMs: 50, crop });
-  const reading = await settleFor(() => app.captureBurst({ op: "read" }) as Promise<CaptureBurstReading>, (r) => r.done, 3_000);
-  const png = decodePngFile(reading.frames[reading.frames.length - 1].path);
-  const out: number[][] = [];
-  for (let row = 0; row < png.height; row++) {
-    const i = row * png.width * 4;
-    out.push([png.rgba[i], png.rgba[i + 1], png.rgba[i + 2]]);
-  }
-  return { rows: out, scale: reading.scale };
-}
-
-/** The rows (in points from the column's top) where two columns differ by more than `tolerance` in any channel. */
-function differing(a: number[][], b: number[][], scale: number, tolerance = 8): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i].some((v, ch) => Math.abs(v - b[i][ch]) > tolerance)) out.push(i / scale);
-  }
-  return out;
-}
-
 describe.skipIf(!SHOULD_RUN)("body-grounding row 26: the overlay draws a body's deck-scope surfaces", () => {
   test(
-    "the Z2 placard stands past the body card and takes the click; /logout raises the app's confirm",
+    "a cell's shade stands in the body; the overlay draws /btw and takes the click; /logout raises the app's confirm",
     async () => {
       const stubDir = stubDirectory();
       const app = await launchTugApp({
@@ -127,7 +105,7 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 26: the overlay draws a body's 
           },
           focusCardId: A,
         });
-        // Each turn's one message arrives whole: the placard needs the turns, not their text.
+        // Each turn's one message arrives whole: the TIME reading needs the turns, not their text.
         await spawnStub(app, A, stubDir, 1, TURNS, undefined, 1);
         await waitForBody(app, A);
         // The unbound card's picker claimed its floor in the split; the bind
@@ -159,8 +137,7 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 26: the overlay draws a body's 
         await focusBody(app, A);
         const body = app.body(A);
         // Each prompt replays the stub's next turn: the turns the TIME
-        // placard lists, and which make it taller than the room the card has
-        // above its Z2 row.
+        // reading lists.
         for (let i = 0; i < TURNS; i++) {
           // A turn that arrives whole is over in a few frames, so the page
           // records every frame's phase: the turn ran once it left idle and
@@ -181,79 +158,88 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 26: the overlay draws a body's 
           await body.waitForCondition<boolean>(`window.__r26Phase.left && ${promptPhase} === "idle"`, { timeoutMs: 30_000 });
           await body.evalJS<null>("(window.__r26Phase.done = true, null)");
         }
-        const frame = (await bodyOf(app, A))!.frame;
         // The placard and the confirm are drawn in the overlay page.
         const ui = await overlayReady(app);
 
-        // ---- The placard ----
+        // ---- A cell's reading: a shade in the body ----
         await body.nativeClickAtElement(TIME_CELL);
+        const raised = await settleFor(() => body.evalJS<boolean>(present(SHADE_UP)), (v) => v, SETTLE_MS);
+        expect(raised, "the TIME cell raises its shade in the body").toBe(true);
+        // At rest: the rise is 240 ms.
+        await Bun.sleep(400);
+        expect(await ui.evalJS<boolean>(present(DRAWN)), "the overlay draws nothing for a shade").toBe(false);
+        expect(await body.evalJS<boolean>(present(HIDDEN)), "and the body holds no hidden placard").toBe(false);
+
+        // A real press on a turn button in the shade is the body's own.
+        const marked = await body.evalJS<string | null>(`(function () {
+          window.__r26Clicks = [];
+          document.addEventListener("click", function (e) {
+            var t = e.target instanceof Element ? e.target : e.target.parentElement;
+            if (t !== null && t.closest(${JSON.stringify(SHADE_UP)}) !== null) window.__r26Clicks.push(t.textContent);
+          }, true);
+          var buttons = Array.from(document.querySelectorAll(${JSON.stringify(`${SHADE_UP} ${TURN_BUTTON}`)}));
+          var last = buttons[buttons.length - 1];
+          if (last === undefined) return null;
+          last.setAttribute("data-r26-target", "");
+          return last.textContent;
+        })()`);
+        note(`turn button to press: ${JSON.stringify(marked)}`);
+        expect(marked, "the shade lists a turn to press").not.toBeNull();
+        await body.nativeClickAtElement(PRESS_TARGET);
+        const shadeClicks = await settleFor(() => body.evalJS<string[]>("window.__r26Clicks"), (c) => c.length > 0, SETTLE_MS);
+        expect(shadeClicks, "the shade's own button received the press").toEqual([marked!]);
+
+        // A second press on the cell lowers it.
+        await body.nativeClickAtElement(TIME_CELL);
+        const lowered = await settleFor(() => body.evalJS<boolean>(present(SHADE_UP)), (v) => !v, SETTLE_MS);
+        expect(lowered, "a second press on the cell lowers the shade").toBe(false);
+
+        // ---- The /btw placard: drawn by the overlay ----
+        await focusBody(app, A);
+        await app.nativeType("/btw");
+        await Bun.sleep(200);
+        await app.nativeKey("Escape");
+        await Bun.sleep(200);
+        await app.nativeType(" r26 side question");
+        await app.nativeKey("Return", ["cmd"]);
         const drawn = await settleFor(() => ui.evalJS<Rect | null>(rectOf(DRAWN)), (r) => r !== null, SETTLE_MS);
         expect(drawn, "the overlay draws the placard the body opened").not.toBeNull();
         expect(await body.evalJS<boolean>(present(HIDDEN)), "the body keeps its own, hidden").toBe(true);
         // At rest: the entrance travels 4 pt.
         await Bun.sleep(300);
         const panel = (await ui.evalJS<Rect | null>(rectOf(DRAWN)))!;
+        const frame = (await bodyOf(app, A))!.frame;
         note(`panel ${JSON.stringify(panel)}; body frame ${JSON.stringify(frame)}`);
-        note(
-          `drawn: ${JSON.stringify(await ui.evalJS<unknown>(`(function () {
-            var p = document.querySelector(${JSON.stringify(DRAWN)});
-            return { text: p.innerText.slice(0, 240), rows: p.querySelectorAll(${JSON.stringify(TURN_BUTTON)}).length, maxHeight: getComputedStyle(p).maxHeight, line: p.style.getPropertyValue("--tugx-placard-line"), avail: p.style.getPropertyValue("--radix-popover-content-available-height") };
-          })()`))}; body: ${JSON.stringify(await body.evalJS<unknown>(`(function () {
-            var p = document.querySelector(${JSON.stringify(HIDDEN)});
-            var r = p.getBoundingClientRect();
-            var z2 = document.querySelector('[data-slot="session-card-status-bar"]').getBoundingClientRect();
-            return { hidden: { top: r.top, bottom: r.bottom }, z2Top: z2.top, viewport: window.innerHeight };
-          })()`))}`,
-        );
-        expect(panel.top, "the panel stands past the body's top edge").toBeLessThan(frame.y - EDGE_PT);
         expect(panel.left, "inside the window").toBeGreaterThanOrEqual(0);
 
-        // The composite: a column through the panel, from above it down to
-        // the body's top, changes where the panel begins.
-        const x = panel.left + (panel.right - panel.left) / 3;
-        const y = panel.top - COLUMN_REACH_PT;
-        const h = frame.y - y;
-        const shown = await column(app, x, y, h);
-
-        // A press in the panel, over the body, is the overlay's to take and
-        // the body's button receives it.
+        // A press in the panel is the overlay's to take and the body's
+        // button receives it.
         await body.evalJS<null>(`(function () {
           window.__r26Clicks = [];
           document.addEventListener("click", function (e) {
             var t = e.target instanceof Element ? e.target : e.target.parentElement;
-            if (t !== null && t.closest(${JSON.stringify(HIDDEN)}) !== null) window.__r26Clicks.push(t.textContent);
+            if (t !== null && t.closest(${JSON.stringify(HIDDEN)}) !== null) window.__r26Clicks.push(t.closest("button") !== null ? "button" : "other");
           }, true);
           return null;
         })()`);
-        const buttons = await ui.evalJS<Array<Rect & { text: string }>>(`Array.from(document.querySelectorAll(${JSON.stringify(`${DRAWN} ${TURN_BUTTON}`)})).map(function (b) {
-          var r = b.getBoundingClientRect();
-          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, text: b.textContent };
-        })`);
-        note(`turn buttons ${JSON.stringify(buttons)}`);
-        const overBody = buttons.filter((b) => (b.top + b.bottom) / 2 > frame.y + EDGE_PT);
-        expect(overBody.length, "a turn button stands over the body").toBeGreaterThan(0);
-        const target = overBody[overBody.length - 1];
-        await app.nativeClick({ x: (target.left + target.right) / 2, y: (target.top + target.bottom) / 2 });
+        const dismiss = await settleFor(() => ui.evalJS<Rect | null>(rectOf(`${DRAWN} ${BTW_DISMISS}`)), (r) => r !== null, SETTLE_MS);
+        expect(dismiss, "the drawn copy carries the exchange's dismiss button").not.toBeNull();
+        await app.nativeClick({ x: (dismiss!.left + dismiss!.right) / 2, y: (dismiss!.top + dismiss!.bottom) / 2 });
         const clicks = await settleFor(() => body.evalJS<string[]>("window.__r26Clicks"), (c) => c.length > 0, SETTLE_MS);
-        expect(clicks, "the body's own button received the press").toEqual([target.text]);
+        expect(clicks, "the body's own button received the press").toEqual(["button"]);
 
         // A click in the body outside the panel dismisses it there, and the
         // drawn copy goes with it.
-        const outside = { x: frame.x + frame.width - 30, y: frame.y + 30 };
+        const after = (await settleFor(() => ui.evalJS<Rect | null>(rectOf(DRAWN)), (r) => r !== null, SETTLE_MS))!;
+        const outside = { x: frame.x + 30, y: frame.y + 30 };
         expect(
-          outside.x > panel.right || outside.y < panel.top,
+          outside.x < after.left || outside.y < after.top,
           "the dismissing click lands outside the panel",
         ).toBe(true);
         await app.nativeClick(outside);
         const gone = await settleFor(() => ui.evalJS<Rect | null>(rectOf(DRAWN)), (r) => r === null, SETTLE_MS);
         expect(gone, "the overlay takes the panel down").toBeNull();
         expect(await body.evalJS<boolean>(present(HIDDEN)), "the body's closed too").toBe(false);
-        await Bun.sleep(250);
-        const closed = await column(app, x, y, h);
-        const changed = differing(shown.rows, closed.rows, shown.scale).map((pt) => pt - COLUMN_REACH_PT);
-        note(`column: ${changed.length} rows changed, from ${changed[0]?.toFixed(1)} to ${changed.at(-1)?.toFixed(1)} pt against the panel's top`);
-        expect(changed.length, "the panel was painted past the card").toBeGreaterThan(0);
-        expect(Math.abs(changed[0]), "its paint begins where the panel does").toBeLessThanOrEqual(EDGE_PT);
 
         // ---- /logout ----
         await focusBody(app, A);

@@ -13,6 +13,12 @@ export function compile_round(source: string, opts_json: string, table_json: str
 export function find_text(source: string, layers: string): string;
 
 /**
+ * The cycle map's routed wires, drawn by the diagram pen's connector:
+ * each wire's line and head as SVG path data, its width and its dash.
+ */
+export function map_wires(source: string): any;
+
+/**
  * Validates and renders a layer 0 program in deck mode.
  */
 export function render_program(source: string, id_prefix: string): any;
@@ -29,6 +35,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly compile_round: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly find_text: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly map_wires: (a: number, b: number) => [number, number, number];
     readonly render_program: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly validate: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;

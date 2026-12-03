@@ -519,12 +519,17 @@ pub(crate) fn user_submission_opens_turn(
 /// user never sees it, so it is not part of what the user submitted.
 /// tugcast's own `tug:landings` block
 /// ([`tugcore::session_transcript::LANDINGS_MARKER`]) is the same kind of
-/// plumbing and is dropped beside it.
+/// plumbing and is dropped beside it, as is its `tug:arc` block
+/// ([`tugcore::session_transcript::is_arc_block`]).
 const SESSION_REFS_MARKER: &str = "<!-- tug:session-refs -->";
 
-/// The arc and sketch reference blocks, written beside the session block on
-/// the same terms and dropped for the same reason.
-const RECORD_REFS_MARKERS: [&str; 2] = ["<!-- tug:arc-refs -->", "<!-- tug:sketch-refs -->"];
+/// The arc, sketch and cycle reference blocks, written beside the session
+/// block on the same terms and dropped for the same reason.
+const RECORD_REFS_MARKERS: [&str; 3] = [
+    "<!-- tug:arc-refs -->",
+    "<!-- tug:sketch-refs -->",
+    "<!-- tug:cycle-refs -->",
+];
 
 /// Extract the submission's display text: string content verbatim, or
 /// the concatenated `text` fields of array content.
@@ -539,13 +544,14 @@ pub(crate) fn submission_text(content: &serde_json::Value) -> String {
                     o.get("text")
                         .and_then(|t| t.as_str())
                         // The session-reference and landings blocks are
-                        // plumbing. Left in, they would be the tail of every
-                        // prompt preview and every search of what the user
-                        // wrote.
+                        // plumbing, and so is the arc block. Left in, they
+                        // would be the tail of every prompt preview and every
+                        // search of what the user wrote.
                         .filter(|t| {
                             !t.starts_with(SESSION_REFS_MARKER)
                                 && !RECORD_REFS_MARKERS.iter().any(|m| t.starts_with(m))
                                 && !t.starts_with(tugcore::session_transcript::LANDINGS_MARKER)
+                                && !tugcore::session_transcript::is_arc_block(t)
                         })
                 } else {
                     None
@@ -1821,13 +1827,15 @@ mod tests {
     }
 
     #[test]
-    fn submission_text_drops_the_arc_and_sketch_reference_blocks() {
+    fn submission_text_drops_the_arc_sketch_and_cycle_reference_blocks() {
         let content = serde_json::json!([
             { "type": "text", "text": "hi" },
             { "type": "text",
               "text": "<!-- tug:arc-refs -->\nArc references in this message:\n- @arc:tug/nope — verdict: absent — no arc of this name is recorded for that project" },
             { "type": "text",
               "text": "<!-- tug:sketch-refs -->\nSketch references in this message:\n- @sketch:00ff00ff — verdict: absent — this sketch is not on this machine" },
+            { "type": "text",
+              "text": "<!-- tug:cycle-refs -->\nCycle references in this message:\n- @cycle:00ff00ff — verdict: absent — this cycle is not on this machine" },
         ]);
         assert_eq!(submission_text(&content), "hi");
     }
@@ -1856,6 +1864,31 @@ mod tests {
               "text": "<!-- tug:landings -->\nSince your last turn (the user's acts; your view of the tree may be stale):\n- pushed main → origin/main · 1 commit(s) · a..b — the upstream now has these commits" },
         ]);
         assert_eq!(submission_text(&content), "next thing");
+    }
+
+    #[test]
+    fn submission_text_drops_the_arc_block_alone_and_before_landings() {
+        use tugcore::session_transcript::{
+            ARC_BLOCK_HEADING, ARC_BLOCK_MARKER, LANDINGS_HEADING, LANDINGS_MARKER,
+        };
+        let arc = format!("{ARC_BLOCK_MARKER}\n{ARC_BLOCK_HEADING}\n- arc lane");
+        let landings = format!("{LANDINGS_MARKER}\n{LANDINGS_HEADING}\n- committed abc");
+        let alone = serde_json::json!([
+            { "type": "text", "text": "next thing" },
+            { "type": "text", "text": arc },
+        ]);
+        assert_eq!(submission_text(&alone), "next thing");
+        let both = serde_json::json!([
+            { "type": "text", "text": "next thing" },
+            { "type": "text", "text": arc },
+            { "type": "text", "text": landings },
+        ]);
+        assert_eq!(submission_text(&both), "next thing");
+        // The bare marker typed by a user is their words.
+        let typed = serde_json::json!([
+            { "type": "text", "text": "<!-- tug:arc --> is what?" },
+        ]);
+        assert_eq!(submission_text(&typed), "<!-- tug:arc --> is what?");
     }
 
     // The sanitized golden-corpus contract (`scanner_turn_counts_match_golden_corpus`,

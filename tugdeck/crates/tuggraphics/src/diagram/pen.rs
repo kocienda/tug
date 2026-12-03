@@ -27,7 +27,7 @@ pub(crate) const MARGIN: f64 = 16.0;
 /// height.
 pub(crate) const LINE_GAP: f64 = 2.0;
 /// An arrowhead's length and half its width.
-const HEAD: f64 = 11.0;
+pub(crate) const HEAD: f64 = 11.0;
 const HALF: f64 = 5.5;
 /// The largest radius an elbow turns on.
 const ELBOW: f64 = 8.0;
@@ -35,7 +35,7 @@ const ELBOW: f64 = 8.0;
 /// than points.
 pub(crate) const EDGE_WIDTH: f64 = 2.0;
 pub(crate) const BARE_WIDTH: f64 = 1.5;
-const EDGE_DASH: [f64; 2] = [6.0, 4.0];
+pub(crate) const EDGE_DASH: [f64; 2] = [6.0, 4.0];
 /// The dot an edge starts with where it leaves a box or a row.
 pub(crate) const ORIGIN_DOT: f64 = 3.5;
 /// A chip's padding either side of its text, and above and below it.
@@ -182,6 +182,69 @@ fn unit(a: Pt, b: Pt) -> Pt {
 
 fn dist(a: Pt, b: Pt) -> f64 {
     (b.0 - a.0).hypot(b.1 - a.1)
+}
+
+/// A connector's geometry along `pts`, drawn at `scale`: the stroke's
+/// path, and its head's path when it has one. A filled head is a closed
+/// triangle laid along the last run, and the stroke stops a pixel inside
+/// it so no seam shows; an open head is a V the stroke's own end reaches.
+/// Every turn is a rounded elbow of at most `ELBOW × scale`, never more
+/// than half of either run it joins. `None` for fewer than two points.
+pub(crate) fn connector_paths(
+    pts: &[Pt],
+    head: Head,
+    scale: f64,
+) -> Option<(Vec<Seg>, Option<Vec<Seg>>)> {
+    let n = pts.len();
+    if n < 2 {
+        return None;
+    }
+    let (len, half, elbow) = (HEAD * scale, HALF * scale, ELBOW * scale);
+    let tip = pts[n - 1];
+    let d = unit(pts[n - 2], tip);
+    let mut line: Vec<Pt> = pts.to_vec();
+    if head == Head::Filled {
+        let back = len - scale.min(1.0);
+        line[n - 1] = (tip.0 - d.0 * back, tip.1 - d.1 * back);
+    }
+
+    let mut path = vec![Seg::Move(line[0].0, line[0].1)];
+    for i in 1..line.len() {
+        let p = line[i];
+        if i == line.len() - 1 {
+            path.push(Seg::Line(p.0, p.1));
+            break;
+        }
+        let (prev, next) = (line[i - 1], line[i + 1]);
+        let r = elbow.min(dist(prev, p) / 2.0).min(dist(p, next) / 2.0);
+        let din = unit(prev, p);
+        let dout = unit(p, next);
+        path.push(Seg::Line(p.0 - din.0 * r, p.1 - din.1 * r));
+        path.push(Seg::Curve([
+            p.0,
+            p.1,
+            p.0,
+            p.1,
+            p.0 + dout.0 * r,
+            p.1 + dout.1 * r,
+        ]));
+    }
+    let (bx, by) = (tip.0 - d.0 * len, tip.1 - d.1 * len);
+    let head = match head {
+        Head::Filled => Some(vec![
+            Seg::Move(tip.0, tip.1),
+            Seg::Line(bx - d.1 * half, by + d.0 * half),
+            Seg::Line(bx + d.1 * half, by - d.0 * half),
+            Seg::Close,
+        ]),
+        Head::Open => Some(vec![
+            Seg::Move(bx - d.1 * half, by + d.0 * half),
+            Seg::Line(tip.0, tip.1),
+            Seg::Line(bx + d.1 * half, by - d.0 * half),
+        ]),
+        Head::Bare => None,
+    };
+    Some((path, head))
 }
 
 fn rounded_rect(x: f64, y: f64, w: f64, h: f64, r: f64) -> Vec<Seg> {
@@ -383,40 +446,9 @@ impl Pen {
     /// A connector along `pts`, ended as its stroke says. Consecutive
     /// points differ on one axis only; each turn is a small rounded elbow.
     pub fn connector(&mut self, pts: &[Pt], stroke: Stroke, delay: usize) {
-        let n = pts.len();
-        if n < 2 {
+        let Some((path, head)) = connector_paths(pts, stroke.head, 1.0) else {
             return;
-        }
-        let tip = pts[n - 1];
-        let d = unit(pts[n - 2], tip);
-        let mut line: Vec<Pt> = pts.to_vec();
-        // A filled head covers the stroke's end, overlapping it by a pixel
-        // so no seam shows; an open head is the stroke's own end.
-        if stroke.head == Head::Filled {
-            line[n - 1] = (tip.0 - d.0 * (HEAD - 1.0), tip.1 - d.1 * (HEAD - 1.0));
-        }
-
-        let mut path = vec![Seg::Move(line[0].0, line[0].1)];
-        for i in 1..line.len() {
-            let p = line[i];
-            if i == line.len() - 1 {
-                path.push(Seg::Line(p.0, p.1));
-                break;
-            }
-            let (prev, next) = (line[i - 1], line[i + 1]);
-            let r = ELBOW.min(dist(prev, p) / 2.0).min(dist(p, next) / 2.0);
-            let din = unit(prev, p);
-            let dout = unit(p, next);
-            path.push(Seg::Line(p.0 - din.0 * r, p.1 - din.1 * r));
-            path.push(Seg::Curve([
-                p.0,
-                p.1,
-                p.0,
-                p.1,
-                p.0 + dout.0 * r,
-                p.1 + dout.1 * r,
-            ]));
-        }
+        };
         // A dashed stroke cannot draw itself along its length: the entrance owns the dash.
         let enter = if stroke.dashed {
             Enter::Fade
@@ -430,10 +462,19 @@ impl Pen {
             join: Some(Join::Round),
         };
         self.paint(kind, stroke.colour, path, stroke.width, dash, 1.0, motion);
-        match stroke.head {
-            Head::Filled => self.head(tip, d, stroke.colour, delay),
-            Head::Open => self.open_head(tip, d, stroke.colour, stroke.width, delay),
-            Head::Bare => {}
+        let motion = self.enter(Enter::Fade, delay);
+        match (stroke.head, head) {
+            (Head::Filled, Some(head)) => {
+                self.paint(PaintKind::Fill, stroke.colour, head, 1.0, &[], 1.0, motion)
+            }
+            (Head::Open, Some(head)) => {
+                let kind = PaintKind::Stroke {
+                    cap: Some(Cap::Round),
+                    join: Some(Join::Round),
+                };
+                self.paint(kind, stroke.colour, head, stroke.width, &[], 1.0, motion)
+            }
+            _ => {}
         }
     }
 
@@ -466,22 +507,6 @@ impl Pen {
         ];
         let motion = self.enter(Enter::Fade, delay);
         self.paint(PaintKind::Fill, colour, path, 1.0, &[], 1.0, motion);
-    }
-
-    /// A stroked V at `tip`, the end of a return.
-    fn open_head(&mut self, tip: Pt, d: Pt, colour: ColourRole, width: f64, delay: usize) {
-        let (bx, by) = (tip.0 - d.0 * HEAD, tip.1 - d.1 * HEAD);
-        let path = vec![
-            Seg::Move(bx - d.1 * HALF, by + d.0 * HALF),
-            Seg::Line(tip.0, tip.1),
-            Seg::Line(bx + d.1 * HALF, by - d.0 * HALF),
-        ];
-        let kind = PaintKind::Stroke {
-            cap: Some(Cap::Round),
-            join: Some(Join::Round),
-        };
-        let motion = self.enter(Enter::Fade, delay);
-        self.paint(kind, colour, path, width, &[], 1.0, motion);
     }
 
     /// A filled dot centred on `(cx, cy)`: where an edge leaves a box or a

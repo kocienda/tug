@@ -10,17 +10,25 @@
  *
  *   bun tests/model-eval/veto-filter.ts
  *
- * Writes `{"<text>": true|false}` to stdout, true meaning vetoed.
+ * The prose-first list rides along for the same reason: it too decides in the
+ * deck, before the model is asked at all.
+ *
+ * Writes `{"<text>": {"vetoed": bool, "proseFirst": bool}}` to stdout.
  */
 
-import { vetoesShellVerdict } from "../../tugdeck/src/lib/shell-line-classifier";
+import { proseFirstProgram, vetoesShellVerdict } from "../../tugdeck/src/lib/shell-line-classifier";
 
 const corpus = new URL("./classify-corpus.json", import.meta.url);
 const parsed = (await Bun.file(corpus).json()) as {
   cases: { text: string; label: string }[];
 };
 
-const out: Record<string, boolean> = {};
-for (const c of parsed.cases) out[c.text] = vetoesShellVerdict(c.text);
+const out: Record<string, { vetoed: boolean; proseFirst: boolean }> = {};
+for (const c of parsed.cases) {
+  out[c.text] = {
+    vetoed: vetoesShellVerdict(c.text),
+    proseFirst: proseFirstProgram(c.text) !== null,
+  };
+}
 
 process.stdout.write(JSON.stringify(out));

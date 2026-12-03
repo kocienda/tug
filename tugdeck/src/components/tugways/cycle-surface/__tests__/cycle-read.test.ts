@@ -1,0 +1,725 @@
+/**
+ * cycle-read — the one projection of a cycle, over the golden frame and small
+ * cycles built from it.
+ *
+ * These are the cycle rules the shade's model and the Cycles & Arcs card's
+ * projection each held, asserted on the one function that replaces both.
+ * Where the two disagreed the one answer is asserted and the change is named
+ * at the assertion.
+ *
+ * Covered: here and elsewhere through the session's line, a running entry
+ * bound to nobody, a running entry's arc among branches and paperwork, waits,
+ * the sentences and the tiles, an entry's own name, every sketch's row and
+ * seal, the list's order, lineage as the wire has it, the header and the
+ * footer's facts at start, midway and rest, and the keeper's parts.
+ */
+
+import { describe, expect, test } from "bun:test";
+
+import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
+import { standInCycle } from "@/components/tugways/cards/session-cycle-shade-model";
+import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
+import type {
+  ArcChangesetEntry,
+  CycleEntryWire,
+  CycleWire,
+  WorkspacesChangesetSnapshot,
+} from "@/lib/changeset-types";
+
+import {
+  cycleArcLookup,
+  cycleDropAllItems,
+  cycleDropAllWords,
+  cycleMayShelve,
+  cycleDropName,
+  cycleMayDrop,
+  cycleWhenText,
+  NO_CYCLE_ARCS,
+  readCycle,
+  type CycleReadContext,
+} from "../cycle-read";
+
+const DATA = golden as WorkspacesChangesetSnapshot;
+const GOLDEN = DATA.projects[0]!.cycles![0]!;
+
+/** Bound on the golden's running entry, and the cycle's writer. */
+const WRITER = "sess-0197a2b4-c8d1-7e02-9f3a-b5c6d7e8f901";
+const OWNER = "tugarc/fix-join#1723500000000-a1b2c3";
+const STRANGER = "sess-stranger";
+
+const noLines = (): string | null => null;
+const LOOKUP = cycleArcLookup(DATA);
+
+/** A Session card bound to the golden's running arc. */
+const ctx = (over: Partial<CycleReadContext> = {}): CycleReadContext => ({
+  session: WRITER,
+  boundOwnerId: OWNER,
+  lookup: LOOKUP,
+  lineOf: noLines,
+  whenOf: (iso) => iso,
+  ...over,
+});
+
+/** A surface whose session is another one, bound to no arc. */
+const away = (over: Partial<CycleReadContext> = {}): CycleReadContext =>
+  ctx({ session: STRANGER, boundOwnerId: null, ...over });
+
+const entry = (n: number, state: CycleEntryWire["state"], over: Partial<CycleEntryWire> = {}): CycleEntryWire => ({
+  n,
+  brief: `briefs/${n}.md`,
+  waits: [],
+  added: "2026-11-20T10:00:00Z",
+  state,
+  ...over,
+});
+
+const cycle = (entries: CycleEntryWire[], over: Partial<CycleWire> = {}): CycleWire => ({
+  ...GOLDEN,
+  id: "0000beef",
+  name: "Small",
+  entries,
+  sketches: [],
+  landed: entries.filter((e) => e.state === "joined").length,
+  ...over,
+});
+
+/** The golden cycle with some entries rewritten. */
+const goldenWith = (rewrite: (e: CycleEntryWire) => CycleEntryWire, over: Partial<CycleWire> = {}): CycleWire => ({
+  ...GOLDEN,
+  entries: GOLDEN.entries.map(rewrite),
+  ...over,
+});
+
+describe("here and elsewhere", () => {
+  const running = (c: CycleReadContext) => readCycle(GOLDEN, c).entries[1]!;
+
+  test("the bound arc's entry is here, whatever segment the frame names", () => {
+    expect(running(ctx({ session: "sess-rotated" })).where).toBe("here");
+  });
+
+  test("an entry bound to this session's segment is here", () => {
+    expect(running(ctx({ boundOwnerId: null })).where).toBe("here");
+    // The sidebar card passes the session it follows and knows no bound arc.
+    expect(running({ session: WRITER, lookup: LOOKUP, lineOf: noLines }).where).toBe("here");
+  });
+
+  test("an entry bound to a sibling segment is here through the line", () => {
+    const lineOf = (id: string): string | null => (id === WRITER || id === "sess-sibling" ? "line-1" : null);
+    expect(running(ctx({ session: "sess-sibling", boundOwnerId: null, lineOf })).where).toBe("here");
+    // A segment whose line is the other id itself.
+    expect(running(ctx({ session: "line-1", boundOwnerId: null, lineOf })).where).toBe("here");
+    expect(running(ctx({ session: STRANGER, boundOwnerId: null, lineOf })).where).toBe("elsewhere");
+  });
+
+  test("an entry bound to another session is elsewhere", () => {
+    expect(running(away()).where).toBe("elsewhere");
+    expect(running(away()).sentence).toBe("Running in another session");
+    expect(running(ctx({ session: null, boundOwnerId: null })).where).toBe("elsewhere");
+  });
+
+  test("a running entry bound to nobody is running with no one to name", () => {
+    const { bound_session: _s, bound_callsign: _c, ...unbound } = GOLDEN.entries[1]!;
+    const read = readCycle(cycle([unbound]), away());
+    expect(read.entries[0]!.where).toBe("unbound");
+    expect(read.entries[0]!.sentence).toBe("Running");
+    expect(read.tiles[0]!.elsewhere).toBeUndefined();
+  });
+
+  test("a cycle names its project only when the surface gives one", () => {
+    expect(readCycle(GOLDEN, ctx()).project).toBeUndefined();
+    expect(readCycle(GOLDEN, ctx({ project: "" })).project).toBeUndefined();
+    expect(readCycle(GOLDEN, ctx({ project: "tugtool" })).project).toBe("tugtool");
+  });
+
+  test("only an entry that has not started may be dropped", () => {
+    const states = ["joined", "running", "dropped", "ready", "waiting"] as const;
+    const small = cycle(states.map((state, i) => entry(i + 1, state, state === "waiting" ? { waits: [2] } : {})));
+    const may = readCycle(small, away()).entries.map((e) => [e.state, cycleMayDrop(e)]);
+    expect(may).toEqual([
+      ["joined", false],
+      ["running", false],
+      ["dropped", false],
+      ["ready", true],
+      ["waiting", true],
+    ]);
+  });
+
+  test("only a sketch no entry came from, and not yet dropped, may be dropped", () => {
+    const sketch = (letter: string, dropped?: string) => ({
+      letter,
+      id: `sk-${letter}`,
+      added: "2026-11-20T10:00:00Z",
+      ...(dropped !== undefined ? { dropped } : {}),
+    });
+    const small = cycle([entry(1, "dropped", { from: ["A"] })], {
+      sketches: [sketch("A"), sketch("B"), sketch("C", "2026-11-21T09:00:00Z")],
+    });
+    const read = readCycle(small, away());
+    // A has an entry, and a dropped entry still names its sketch: the
+    // writer refuses the sketch and points at the entry.
+    expect(read.sketches.map((s) => [s.letter, s.dropped === true, cycleMayDrop(s)])).toEqual([
+      ["A", false, false],
+      ["B", false, true],
+      ["C", true, false],
+    ]);
+    // Every sketch has a row to be read and dropped on, entry or none.
+    expect(read.keys).toEqual([sketchKey("A"), entryKey(1), sketchKey("B"), sketchKey("C")]);
+    expect(cycleDropName(read.sketches[1]!)).toBe("B");
+    expect(cycleDropName(read.entries[0]!)).toBe("1");
+  });
+
+  // The same guarantee as when the control was named Close: the rule of where
+  // it stands and what it names is unchanged, and Shelve stands with it.
+  test("Drop All stands only with no arc running and something left to drop, names what it drops, and Shelve stands with it", () => {
+    const sketch = (letter: string, dropped?: string) => ({
+      letter,
+      id: `sk-${letter}`,
+      added: "2026-11-20T10:00:00Z",
+      ...(dropped !== undefined ? { dropped } : {}),
+    });
+    const drops = (wire: ReturnType<typeof cycle>) => cycleDropAllItems(readCycle(wire, away()));
+
+    // One landed, one ready: the ready one is what is left.
+    const one = drops(cycle([entry(1, "joined"), entry(2, "ready")]));
+    expect(one).toEqual({ entries: [2], sketches: [] });
+    expect(cycleDropAllWords(one!)).toBe("Drop entry 2");
+
+    // Waiting entries and a pending sketch go with it; a sketch with an
+    // entry and one already dropped do not.
+    const several = drops(
+      cycle([entry(1, "joined", { from: ["A"] }), entry(2, "ready"), entry(3, "waiting", { waits: [2] }), entry(4, "dropped")], {
+        sketches: [sketch("A"), sketch("B"), sketch("C", "2026-11-21T09:00:00Z")],
+      }),
+    );
+    expect(several).toEqual({ entries: [2, 3], sketches: ["B"] });
+    expect(cycleDropAllWords(several!)).toBe("Drop entries 2 and 3 and sketch B");
+    expect(cycleDropAllWords({ entries: [2, 3, 5], sketches: ["B", "D"] })).toBe("Drop entries 2, 3 and 5 and sketches B and D");
+    expect(cycleDropAllWords({ entries: [], sketches: ["B"] })).toBe("Drop sketch B");
+
+    // An arc running: no Drop All and no Shelve, whatever else is left.
+    expect(drops(cycle([entry(1, "running"), entry(2, "ready")]))).toBeNull();
+    // Nothing left to drop: no Drop All. Such a cycle is closed, or has no entry yet.
+    expect(drops(cycle([entry(1, "joined"), entry(2, "dropped")]))).toBeNull();
+    expect(drops(cycle([]))).toBeNull();
+    // A cycle with only a pending sketch can be closed of it.
+    expect(drops(cycle([entry(1, "joined")], { sketches: [sketch("A")] }))).toEqual({ entries: [], sketches: ["A"] });
+
+    // Shelve is offered exactly where Drop All is.
+    const shelve = (wire: ReturnType<typeof cycle>) => cycleMayShelve(readCycle(wire, away()));
+    expect(shelve(cycle([entry(1, "joined"), entry(2, "ready")]))).toBe(true);
+    expect(shelve(cycle([entry(1, "running"), entry(2, "ready")]))).toBe(false);
+    expect(shelve(cycle([entry(1, "joined"), entry(2, "dropped")]))).toBe(false);
+  });
+
+  test("an entry that is not running is nowhere", () => {
+    expect(readCycle(GOLDEN, ctx()).entries[0]!.where).toBeNull();
+  });
+
+  test("a running tile is elsewhere only when the surface's session is not its own", () => {
+    const tile = (session: string | null) => readCycle(GOLDEN, { session, lookup: LOOKUP, lineOf: noLines }).tiles[1]!;
+    expect(tile(WRITER).elsewhere).toBeUndefined();
+    expect(tile("sess-other").elsewhere).toBe(true);
+    expect(tile("sess-other").label).toBe("Fix the join · Running in another session");
+    expect(readCycle(GOLDEN, away()).tiles.filter((t) => t.elsewhere).length).toBe(1);
+    // [B06] of the one-cycle-surface brief: what "running here" means is the
+    // shade's rule on both surfaces. The Cycles & Arcs card's projection drew
+    // no dot when it followed no session; the shade's rule calls an entry
+    // bound to a session elsewhere whenever that session is not the
+    // surface's, and a surface with no session is not it.
+    expect(tile(null).elsewhere).toBe(true);
+  });
+});
+
+describe("a running entry's arc", () => {
+  test("its track is its arc row's, found by owner key", () => {
+    // The golden's row declares no steps: its tile draws the track's phases
+    // with no ticks.
+    const bare = readCycle(GOLDEN, ctx());
+    expect(bare.entries[1]!.arcEntry?.owner_id).toBe(OWNER);
+    expect(bare.entries[1]!.ownerId).toBe(OWNER);
+    expect(bare.entries[1]!.track?.steps).toBeNull();
+    expect(bare.entries[1]!.steps).toEqual([]);
+    expect(bare.tiles[1]!.track).toBe(bare.entries[1]!.track!);
+
+    const steps = [
+      { title: "one", status: "done" },
+      { title: "two", status: "withdrawn" },
+      { title: "three", status: "in progress" },
+      { title: "four", status: "pending" },
+    ];
+    const row: ArcChangesetEntry = { ...(LOOKUP.arcs.get(OWNER) as ArcChangesetEntry), steps };
+    const stepped = readCycle(GOLDEN, ctx({ lookup: { arcs: new Map([[OWNER, row]]), plans: new Map() } }));
+    // The track's own reading of the ledger: a withdrawn row is a tick of its own.
+    expect(stepped.entries[1]!.track?.steps).toMatchObject({ done: 2, total: 4 });
+    expect(stepped.tiles[1]!.track?.steps).toMatchObject({ done: 2, total: 4 });
+    expect(stepped.entries[1]!.steps).toEqual(steps);
+    // Only a running entry reads a row, and only it draws a track.
+    expect(stepped.entries[0]!.arcEntry).toBeNull();
+    expect(stepped.entries[0]!.track).toBeNull();
+    expect(stepped.tiles.filter((t) => t.track !== undefined).length).toBe(1);
+    // A running entry whose arc is not in the frame has no track.
+    expect(readCycle(GOLDEN, ctx({ lookup: NO_CYCLE_ARCS })).entries[1]!.track).toBeNull();
+  });
+
+  test("the match is on the owner key, never on the arc's name", () => {
+    // The same name under another generation's key is another arc.
+    const other = goldenWith((e) => (e.n === 2 ? { ...e, owner_id: "tugarc/fix-join#999-ffffff" } : e));
+    const running = readCycle(other, away()).entries[1]!;
+    expect(running.arc).toBe("fix-join");
+    expect(running.arcEntry).toBeNull();
+    expect(running.track).toBeNull();
+  });
+
+  test("an arc that is still documents is found too, and its track is its paperwork's", () => {
+    // The shade's model looked among arcs with a branch only, so a devising
+    // arc had no track there; the card's looked among both. One lookup now.
+    const planKey = DATA.projects[0]!.document_arcs![0]!.owner_id;
+    const devising = goldenWith((e) => (e.n === 2 ? { ...e, owner_id: planKey } : e));
+    const running = readCycle(devising, ctx({ boundOwnerId: planKey })).entries[1]!;
+    expect(running.arcEntry).toBeNull();
+    expect(running.planEntry?.owner_id).toBe(planKey);
+    // Its track comes from the paperwork's counters.
+    expect(running.track?.steps).toMatchObject({ done: 1, total: 5 });
+    expect(running.where).toBe("here");
+  });
+
+  test("the lookup holds each arc once, the first in snapshot order", () => {
+    const twice: WorkspacesChangesetSnapshot = { ...DATA, projects: [DATA.projects[0]!, DATA.projects[0]!] };
+    const lookup = cycleArcLookup(twice);
+    expect(lookup.arcs.size).toBe(LOOKUP.arcs.size);
+    expect(lookup.plans.size).toBe(LOOKUP.plans.size);
+    expect(lookup.arcs.get(OWNER)).toBe(LOOKUP.arcs.get(OWNER)!);
+  });
+});
+
+describe("entries and tiles", () => {
+  test("a brief's link is its path on disk, and a brief no longer there has none", () => {
+    const read = readCycle(
+      cycle([entry(1, "ready", { brief_path: "/u/proj/briefs/1.md" }), entry(2, "ready")]),
+      ctx(),
+    );
+    expect(read.entries.map((e) => e.brief)).toEqual(["briefs/1.md", "briefs/2.md"]);
+    expect(read.entries.map((e) => e.briefPath)).toEqual(["/u/proj/briefs/1.md", undefined]);
+  });
+
+  test("each entry's sentence says how it stands", () => {
+    const here = readCycle(GOLDEN, ctx()).entries;
+    expect(here.map((e) => e.sentence)).toEqual([
+      "Joined",
+      "Running in this session",
+      "after the release",
+      "Waits on 2, 3",
+    ]);
+    // A met wait is not named: entry 3 waits on 1, which has joined.
+    expect(here[2]!.openWaits).toEqual([]);
+    expect(here[3]!.openWaits).toEqual([2, 3]);
+  });
+
+  test("a wait already joined, or on a number the cycle does not hold, is not open", () => {
+    // [B06] of the one-cycle-surface brief: the shade's model counted a wait
+    // on a number the cycle does not hold as open; the card's ignored it,
+    // and that is the one answer.
+    const fourth = readCycle(goldenWith((e) => (e.n === 4 ? { ...e, waits: [1, 3, 9] } : e)), away()).entries[3]!;
+    // 1 has joined, and 9 is not in the cycle.
+    expect(fourth.openWaits).toEqual([3]);
+    expect(fourth.sentence).toBe("Waits on 3");
+    // The record's waits are kept whole for the map.
+    expect(fourth.waits).toEqual([1, 3, 9]);
+  });
+
+  test("a ready entry with no note is ready to start, and entries read in number order", () => {
+    const read = readCycle(cycle([entry(2, "waiting", { waits: [1] }), entry(1, "ready")]), ctx());
+    expect(read.entries.map((e) => e.key)).toEqual([entryKey(1), entryKey(2)]);
+    expect(read.entries.map((e) => e.sentence)).toEqual(["Ready to start", "Waits on 1"]);
+  });
+
+  test("tiles carry state, waits and sketches, and mark elsewhere only", () => {
+    const here = readCycle(GOLDEN, ctx()).tiles;
+    expect(here.map((t) => t.state)).toEqual(["joined", "running", "ready", "waiting"]);
+    expect(here[0]!.from).toEqual(["A"]);
+    expect(here[1]!.from).toEqual([]);
+    expect(here[3]!.waits).toEqual([2, 3]);
+    expect(here.some((t) => t.elsewhere === true)).toBe(false);
+    expect(readCycle(GOLDEN, away()).tiles.map((t) => t.elsewhere)).toEqual([undefined, true, undefined, undefined]);
+  });
+
+  test("an entry is titled by its brief's title, else its file, never its arc", () => {
+    // The first two carry arcs and are still titled by their briefs.
+    expect(readCycle(GOLDEN, ctx()).entries.map((e) => e.title)).toEqual([
+      "The arc cockpit",
+      "Fix the join",
+      "arc-hardening-brief.md",
+      "arc-polish-brief.md",
+    ]);
+    const titled = goldenWith((e) => (e.n === 3 ? { ...e, brief_title: "Harden the arc" } : e));
+    expect(readCycle(titled, ctx()).entries[2]!.title).toBe("Harden the arc");
+  });
+
+  test("each tile names its entry, then says where it stands", () => {
+    expect(readCycle(GOLDEN, ctx()).tiles.map((t) => t.label)).toEqual([
+      "The arc cockpit · Joined",
+      "Fix the join · Running in this session",
+      "arc-hardening-brief.md · after the release",
+      "arc-polish-brief.md · Waits on 2, 3",
+    ]);
+  });
+
+  test("an entry's own name is the label a person gave it, ahead of its brief's title", () => {
+    const run = cycle([
+      entry(1, "running", { label: "Animals", name: "cast-animals", brief_title: "The cast: 100 more members" }),
+      entry(2, "ready", { label: "People", name: "cast-people", brief_title: "The cast: 100 more members" }),
+      entry(3, "waiting", { waits: [2], label: "" }),
+    ]);
+    const read = readCycle(run, away());
+    expect(read.entries.map((e) => e.label)).toEqual(["Animals", "People", undefined]);
+    // Two arcs from one brief no longer read the same.
+    expect(read.tiles.map((t) => t.label)).toEqual([
+      "Animals · The cast: 100 more members · Running",
+      "People · The cast: 100 more members · Ready to start",
+      "3.md · Waits on 2",
+    ]);
+    // The name an arc command takes is the one the entry was queued under, else its arc's.
+    expect(read.entries.map((e) => e.name)).toEqual(["cast-animals", "cast-people", undefined]);
+    expect(readCycle(GOLDEN, ctx()).entries[0]!.name).toBe("arc-cockpit");
+  });
+
+  test("a row carries what it draws: the arc, the session, the note and whether a list named it", () => {
+    const read = readCycle(goldenWith((e) => (e.n === 1 ? { ...e, listed: false } : e)), ctx());
+    expect(read.entries[0]).toMatchObject({ arc: "arc-cockpit", brief: "briefs/arc-cockpit-brief.md", unlisted: true });
+    expect(read.entries[1]).toMatchObject({ arc: "fix-join", session: WRITER, callsign: "odd-kiln" });
+    expect(read.entries[1]!.unlisted).toBeUndefined();
+    expect(read.entries[2]!.note).toBe("after the release");
+    expect(read.entries[2]!.arc).toBeUndefined();
+  });
+});
+
+describe("sketches", () => {
+  test("a sketch's row carries its words and the entries that came from it", () => {
+    const read = readCycle(GOLDEN, ctx());
+    const sketch = read.sketches[0]!;
+    expect(sketch.key).toBe(sketchKey("A"));
+    expect(sketch.entries).toEqual([1]);
+    expect(sketch.want.length).toBeGreaterThan(0);
+    expect(sketch.text.startsWith(sketch.want)).toBe(true);
+    expect(read.seals).toEqual([{ letter: "A", want: sketch.want }]);
+  });
+
+  test("a seal's want is the sketch's, or its letter when the sketch was not read", () => {
+    expect(readCycle(GOLDEN, ctx()).seals).toEqual([
+      { letter: "A", want: "See every arc of a cycle from the session working one of them." },
+    ]);
+    const unread = cycle([], { sketches: [{ letter: "B", id: "0a0a0a0a", added: "2026-11-20T10:00:00Z" }] });
+    const read = readCycle(unread, ctx());
+    expect(read.seals).toEqual([{ letter: "B", want: "Sketch B" }]);
+    // The store holds no text for it: the row has a letter and no words.
+    expect(read.sketches[0]).toMatchObject({ letter: "B", want: "", text: "", entries: [] });
+  });
+
+  test("a letter an entry names that the cycle does not record still has a row and a seal", () => {
+    // [B06] of the one-cycle-surface brief: the shade's model did not list
+    // such a letter; the card's did, and that is the one answer.
+    const read = readCycle(goldenWith((e) => (e.n === 4 ? { ...e, from: ["C"] } : e)), ctx());
+    expect(read.sketches.map((s) => s.letter)).toEqual(["A", "C"]);
+    expect(read.seals.map((s) => s.letter)).toEqual(["A", "C"]);
+    expect(read.keys).toContain(sketchKey("C"));
+    expect(read.heads.get("C")).toEqual([4]);
+  });
+
+  test("a sketch heads the entries that came from it and wait on no other that did", () => {
+    const chain = cycle(
+      [entry(1, "joined", { from: ["A"] }), entry(2, "ready", { from: ["A"], waits: [1] }), entry(3, "ready", { from: ["A"] })],
+      { sketches: [{ letter: "A", id: "0a0a0a0a", added: "2026-11-20T10:00:00Z" }] },
+    );
+    expect(readCycle(chain, ctx()).heads.get("A")).toEqual([1, 3]);
+  });
+});
+
+describe("the list's order", () => {
+  const sketches = ["A", "B", "C"].map((letter) => ({ letter, id: "0a0a0a0a", added: "2026-11-20T10:00:00Z" }));
+  const three = cycle(
+    [entry(1, "joined", { from: ["A"] }), entry(2, "ready", { from: ["A", "B"] }), entry(3, "waiting", { waits: [2] })],
+    { sketches },
+  );
+
+  test("each sketch sits before the first entry that came from it, the rest last", () => {
+    expect(readCycle(three, ctx()).keys).toEqual([
+      sketchKey("A"),
+      entryKey(1),
+      sketchKey("B"),
+      entryKey(2),
+      entryKey(3),
+      sketchKey("C"),
+    ]);
+    expect(readCycle(GOLDEN, ctx()).keys).toEqual([sketchKey("A"), entryKey(1), entryKey(2), entryKey(3), entryKey(4)]);
+  });
+
+  test("a later sketch stands before the first entry that came from it", () => {
+    const later = goldenWith((e) => (e.n === 3 ? { ...e, from: ["B", "A"] } : e), {
+      sketches: [...GOLDEN.sketches!, { letter: "B", id: "0b0b0b0b", added: "2026-11-22T10:00:00Z" }],
+    });
+    expect(readCycle(later, ctx()).keys).toEqual([
+      sketchKey("A"),
+      entryKey(1),
+      entryKey(2),
+      sketchKey("B"),
+      entryKey(3),
+      entryKey(4),
+    ]);
+  });
+
+  test("a sketch no entry came from is listed after the entries", () => {
+    const extra = goldenWith((e) => e, {
+      sketches: [...GOLDEN.sketches!, { letter: "B", id: "0b0b0b0b", added: "2026-11-22T10:00:00Z" }],
+    });
+    const read = readCycle(extra, ctx());
+    expect(read.keys).toEqual([sketchKey("A"), entryKey(1), entryKey(2), entryKey(3), entryKey(4), sketchKey("B")]);
+    expect(read.seals.map((s) => s.letter)).toEqual(["A", "B"]);
+  });
+
+  test("the stand-in cycle of one reads A to 1, running here, with its arc's row", () => {
+    const bound = {
+      ownerId: OWNER,
+      name: "fix-join",
+      projectDir: "/u/proj/",
+      boundSession: WRITER,
+      documents: {
+        brief: "/u/proj/.tug/arcs/fix-join/brief.md",
+        brief_title: "Fix the join",
+        sketch_text: "Join should keep the branch.\n\nKeep the branch until the user discards it.\n",
+      },
+    };
+    const read = readCycle(standInCycle(bound), ctx());
+    expect(read.keys).toEqual([sketchKey("A"), entryKey(1)]);
+    expect(read.entries[0]!.where).toBe("here");
+    expect(read.entries[0]!.title).toBe("Fix the join");
+    expect(read.entries[0]!.arcEntry?.owner_id).toBe(OWNER);
+    // With no sketch it is the tile alone.
+    const bare = standInCycle({ ...bound, documents: { brief: "/u/proj/.tug/arcs/fix-join/brief.md" } });
+    expect(readCycle(bare, ctx()).keys).toEqual([entryKey(1)]);
+  });
+});
+
+describe("lineage, as the wire has it", () => {
+  // The golden's sketch as it was first written: no earlier version.
+  const { versions: _versions, ...FIRST } = GOLDEN.sketches![0]!;
+  const two = goldenWith((e) => (e.n === 3 ? { ...e, from: ["B"] } : e), {
+    sketches: [
+      {
+        ...FIRST,
+        written: "afterwards",
+        sources: [
+          { session: WRITER, turn: 4, words: "Every arc is an island." },
+          { session: WRITER, turn: 9 },
+        ],
+      },
+      { letter: "B", id: "0b0b0b0b", added: "2026-11-22T10:00:00Z" },
+    ],
+  });
+  const read = readCycle(two, ctx());
+
+  test("a wire that links no sketch to another makes each a want of its own, in its own colour", () => {
+    expect(read.chains.get("A")).toEqual(["A"]);
+    expect(read.chains.get("B")).toEqual(["B"]);
+    expect(read.hues.get("A")).toBe(1);
+    expect(read.hues.get("B")).toBe(2);
+  });
+
+  test("no row follows, proposes or has versions when nothing on the wire says so", () => {
+    for (const sketch of read.sketches) {
+      expect(sketch.follows).toBeUndefined();
+      expect(sketch.proposed).toBeUndefined();
+      expect(sketch.confirmed).toBeUndefined();
+      expect(sketch.versions).toBeUndefined();
+    }
+  });
+
+  test("a sketch's sources and how it was written are the wire's", () => {
+    expect(read.sketches[0]!.written).toBe("afterwards");
+    expect(read.sketches[0]!.sources).toEqual([
+      { session: WRITER, turn: 4, said: "Every arc is an island." },
+      { session: WRITER, turn: 9, said: "" },
+    ]);
+    expect(read.sketches[1]!.written).toBeUndefined();
+    expect(read.sketches[1]!.sources).toBeUndefined();
+    // When each was put on the cycle, through the surface's own wording of an instant.
+    expect(read.sketches.map((s) => s.when)).toEqual(["2026-11-20T10:01:00Z", "2026-11-22T10:00:00Z"]);
+    expect(readCycle(two, ctx({ whenOf: () => "Nov 20" })).sketches[0]!.when).toBe("Nov 20");
+    // Text that is not an instant is shown as it is.
+    expect(cycleWhenText("Nov 26")).toBe("Nov 26");
+  });
+
+  test("a ninth want takes the first colour again", () => {
+    const letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+    const many = cycle([], { sketches: letters.map((letter) => ({ letter, id: "0a0a0a0a", added: "" })) });
+    const hues = readCycle(many, ctx()).hues;
+    expect(letters.map((l) => hues.get(l))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 1]);
+  });
+});
+
+describe("the header and the footer's facts", () => {
+  test("the header names the cycle and counts what landed", () => {
+    const read = readCycle(GOLDEN, ctx());
+    expect(read.id).toBe("3f9a1c2e");
+    expect(read.name).toBe("Arc hardening");
+    expect(read.landedText).toBe("1 of 4 landed");
+    expect(read.entries.map((e) => e.state)).toEqual(["joined", "running", "ready", "waiting"]);
+  });
+
+  test("a dropped entry is in the total, never landed, and stays in its place", () => {
+    const given = readCycle(cycle([entry(1, "joined"), entry(2, "dropped", { waits: [1] }), entry(3, "ready")]), away());
+    expect(given.landedText).toBe("1 of 3 landed");
+    expect(given.atRest).toBe(false);
+    expect(given.entries[1]!.sentence).toBe("Dropped");
+    expect(given.tiles.map((t) => t.state)).toEqual(["joined", "dropped", "ready"]);
+  });
+
+  test("a cycle of one reads like any other", () => {
+    const solo = readCycle({ ...GOLDEN, entries: [GOLDEN.entries[1]!] }, ctx());
+    expect(solo.landedText).toBe("0 of 1 landed");
+    expect(solo.tiles.map((t) => t.n)).toEqual([2]);
+    expect(solo.entries[0]!.title).toBe("Fix the join");
+    expect(solo.entries[0]!.arcEntry?.owner_id).toBe(OWNER);
+    expect(readCycle({ ...GOLDEN, entries: GOLDEN.entries.slice(0, 2) }, ctx()).landedText).toBe("1 of 2 landed");
+  });
+
+  test("at the start: nothing landed, nothing here, the first ready entry next", () => {
+    const start = readCycle(cycle([entry(1, "ready"), entry(2, "ready"), entry(3, "waiting", { waits: [1] })]), away());
+    expect(start.name).toBe("Small");
+    expect(start.landedText).toBe("0 of 3 landed");
+    expect(start.atRest).toBe(false);
+    expect(start.now).toBeNull();
+    expect(start.elsewhere).toEqual([]);
+    expect(start.next?.n).toBe(1);
+    expect(start.next?.note).toBeUndefined();
+    expect(start.nextMore).toBe(1);
+  });
+
+  test("midway, in the running session: its entry now, the noted ready entry next", () => {
+    const read = readCycle(GOLDEN, ctx());
+    expect(read.now?.n).toBe(2);
+    expect(read.elsewhere).toEqual([]);
+    expect(read.next?.n).toBe(3);
+    expect(read.next?.note).toBe("after the release");
+    expect(read.nextMore).toBe(0);
+  });
+
+  test("midway, from another session: no arc here, one running elsewhere", () => {
+    const read = readCycle(GOLDEN, away());
+    expect(read.now).toBeNull();
+    // The footer names the session that work runs in, with its chip.
+    expect(read.elsewhere).toEqual([{ id: WRITER, tag: "odd-kiln" }]);
+  });
+
+  test("the footer names each other session once, in entry order", () => {
+    const two = cycle([
+      entry(1, "running", { owner_id: "tugarc/a#1", bound_session: "sess-a", bound_callsign: "able-ant" }),
+      entry(2, "running", { owner_id: "tugarc/b#1", bound_session: "sess-b" }),
+      entry(3, "running", { owner_id: "tugarc/c#1", bound_session: "sess-a", bound_callsign: "able-ant" }),
+    ]);
+    expect(readCycle(two, away()).elsewhere).toEqual([
+      { id: "sess-a", tag: "able-ant" },
+      { id: "sess-b", tag: null },
+    ]);
+    expect(readCycle(two, away({ session: "sess-a" })).elsewhere).toEqual([{ id: "sess-b", tag: null }]);
+  });
+
+  test("midway with nothing ready: nothing is next, and the cycle is not at rest", () => {
+    const stuck = readCycle(
+      cycle([entry(1, "running", { owner_id: "tugarc/x#1", bound_session: WRITER }), entry(2, "waiting", { waits: [1] })]),
+      away(),
+    );
+    expect(stuck.next).toBeNull();
+    expect(stuck.atRest).toBe(false);
+  });
+
+  test("at rest: everything landed or dropped, nothing now and nothing next", () => {
+    const landed = readCycle(cycle([entry(1, "joined"), entry(2, "joined", { waits: [1] })]), away());
+    expect(landed.atRest).toBe(true);
+    expect(landed.landedText).toBe("2 of 2 landed");
+    expect(landed.now).toBeNull();
+    expect(landed.next).toBeNull();
+    const dropped = readCycle(cycle([entry(1, "joined"), entry(2, "dropped")]), away());
+    expect(dropped.atRest).toBe(true);
+    expect(dropped.landedText).toBe("1 of 2 landed");
+    expect(dropped.next).toBeNull();
+    // A cycle with no entry names no work, and is not at rest.
+    expect(readCycle(cycle([]), away()).atRest).toBe(false);
+  });
+});
+
+describe("the keeper's parts, from what the wire has", () => {
+  // The golden cycle as the keeper never touched it.
+  const { acts: _acts, corrections: _corrections, ...QUIET } = GOLDEN;
+
+  test("a cycle the keeper left alone has nothing to say", () => {
+    expect(readCycle(QUIET, ctx()).keeper).toEqual({ acts: [], pins: [] });
+  });
+
+  test("the stale note names what landed and the entries ahead whose briefs it predates", () => {
+    const stale = goldenWith((e) => e, {
+      stale: {
+        at: "2026-11-27T10:00:00Z",
+        landed: [1],
+        briefs: ["briefs/arc-polish-brief.md", "briefs/arc-cockpit-brief.md", "briefs/gone-brief.md"],
+      },
+    });
+    // Entry 1 has joined, so its brief is not ahead; no entry holds the third.
+    expect(readCycle(stale, ctx()).keeper.stale).toEqual({ landed: [1], ahead: [4] });
+    // A note none of whose briefs is still ahead flags nothing.
+    const spent = goldenWith((e) => e, {
+      stale: { at: "2026-11-27T10:00:00Z", landed: [1], briefs: ["briefs/arc-cockpit-brief.md"] },
+    });
+    expect(readCycle(spent, ctx()).keeper.stale).toBeUndefined();
+  });
+
+  test("the last run shows only when it failed or a change was dropped or refused", () => {
+    const at = "2026-11-28T09:00:00Z";
+    const withRun = (last_run: CycleWire["last_run"]) => readCycle(goldenWith((e) => e, { last_run }), ctx()).keeper.run;
+    expect(withRun({ at, outcome: "ran", returned: 2, applied: 2 })).toBeUndefined();
+    expect(withRun({ at, outcome: "off" })).toBeUndefined();
+    expect(withRun({ at, outcome: "failed", error: "the model returned no changes" })).toEqual({
+      when: at,
+      failed: "the model returned no changes",
+      rejected: [],
+    });
+    expect(
+      withRun({
+        at,
+        outcome: "ran",
+        returned: 2,
+        applied: 1,
+        rejected: [{ change: "ground", how: "refused", reason: "it cited a turn the keeper was not shown" }],
+      }),
+    ).toEqual({ when: at, rejected: [{ what: "ground", reason: "it cited a turn the keeper was not shown" }] });
+  });
+
+  test("an act that names no row and has no id is on none, so the read holds none", () => {
+    const acted: CycleWire = {
+      ...QUIET,
+      acts: [{ at: "2026-11-27T10:00:00Z", kind: "ground", what: "Wrote sketch A from the turns that settled it" }],
+    };
+    const keeper = readCycle(acted, ctx()).keeper;
+    expect(keeper.acts).toEqual([]);
+    expect(keeper.pins).toEqual([]);
+  });
+
+  test("the golden's act with a subject is on its row, and its correction on the sketch it names", () => {
+    const keeper = readCycle(GOLDEN, ctx()).keeper;
+    expect(keeper.acts.map((a) => [a.id, a.on, a.mark])).toEqual([
+      ["5c1e0a9b3d7f2468", entryKey(2), "Matched by the keeper"],
+    ]);
+    expect(keeper.acts[0]!.when).toBe("2026-11-22T13:00:00Z");
+    // The correction on the cycle itself has no row.
+    expect(keeper.pins.map((p) => p.on)).toEqual([sketchKey("A")]);
+  });
+
+  test("a correction that names no turn has no source line", () => {
+    const told: CycleWire = {
+      ...QUIET,
+      corrections: [
+        { kind: "taken-off", subject: { on: "entry", n: 3 }, holds: "Arc x stays off the queue", session: WRITER },
+      ],
+    };
+    expect(readCycle(told, ctx()).keeper.pins).toEqual([{ on: entryKey(3), holds: "Arc x stays off the queue" }]);
+  });
+});

@@ -352,6 +352,15 @@ export function parseClipboardSidecar(
       ) {
         segment.sketch = { projectDir: sketch.projectDir };
       }
+      const cycle = seg.cycle as Record<string, unknown> | undefined;
+      if (
+        typeof cycle === "object"
+        && cycle !== null
+        && typeof cycle.projectDir === "string"
+        && cycle.projectDir !== ""
+      ) {
+        segment.cycle = { projectDir: cycle.projectDir };
+      }
       const out_entry: TugAtomsClipboardEntry = {
         position: entry.position,
         segment,

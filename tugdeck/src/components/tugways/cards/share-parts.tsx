@@ -78,12 +78,19 @@ export interface ShareActionRowProps {
   focusOrder: { done: number; action: number; go: number };
   /** The prefix of the row's test ids: `<prefix>-done`, `-action-menu`, `-go`… */
   testId: string;
+  /**
+   * Whether the action button is the surface's default and wears its ring.
+   * True unless the row stands in a step not showing: a hidden default would
+   * take the default look from the button in view.
+   */
+  isDefault?: boolean;
 }
 
 /**
  * The bottom row of a share surface: Done at the left; Action and its
- * button together at the right. The button is the surface's default, and
- * wears the double ring the whole time it can act.
+ * button together at the right, as one group that wraps under Done when the
+ * row does not fit, so no control is pushed into another. The button is the
+ * surface's default, and wears the double ring the whole time it can act.
  */
 export function ShareActionRow({
   actions,
@@ -97,6 +104,7 @@ export function ShareActionRow({
   focusGroup,
   focusOrder,
   testId,
+  isDefault = true,
 }: ShareActionRowProps): React.ReactElement {
   const labels = actions.map((entry) => SHARE_ACTION_LABELS[entry]);
   const items: TugPopupButtonItem<string>[] = actions.map((entry) => ({
@@ -124,35 +132,36 @@ export function ShareActionRow({
           Rendering…
         </span>
       ) : null}
-      <span className="share-parts__spacer" />
-      <span className="share-parts__label">Action</span>
-      <span className="share-parts__control" data-testid={`${testId}-action`}>
-        <TugPopupButton
-          label={label}
-          items={items}
-          senderId={actionSenderId}
+      <span className="share-parts__go">
+        <span className="share-parts__label">Action</span>
+        <span className="share-parts__control" data-testid={`${testId}-action`}>
+          <TugPopupButton
+            label={label}
+            items={items}
+            senderId={actionSenderId}
+            size="sm"
+            focusGroup={focusGroup}
+            focusOrder={focusOrder.action}
+            aria-label="Action"
+            data-testid={`${testId}-action-menu`}
+          />
+        </span>
+        <TugPushButton
+          ref={goRef}
           size="sm"
+          emphasis="primary"
+          role="action"
+          disabled={!canAct}
+          onClick={onGo}
           focusGroup={focusGroup}
-          focusOrder={focusOrder.action}
-          aria-label="Action"
-          data-testid={`${testId}-action-menu`}
-        />
+          focusOrder={focusOrder.go}
+          data-testid={`${testId}-go`}
+          data-share-action={action}
+          persistentDefaultRing={isDefault}
+        >
+          {label}
+        </TugPushButton>
       </span>
-      <TugPushButton
-        ref={goRef}
-        size="sm"
-        emphasis="primary"
-        role="action"
-        disabled={!canAct}
-        onClick={onGo}
-        focusGroup={focusGroup}
-        focusOrder={focusOrder.go}
-        data-testid={`${testId}-go`}
-        data-share-action={action}
-        persistentDefaultRing
-      >
-        {label}
-      </TugPushButton>
     </div>
   );
 }

@@ -264,6 +264,7 @@ An untabled code throws in dev and publishes `null` in production, so a bad bind
 | ⌥⇧⌘V | `paste-as-plain-text` | Paste as Plain Text | JS, global |
 | ⌥⌘/ | `toggle-line-comment` | Un/Comment Lines | menu bar (swept) |
 | ⌥⌘0 | `zoom-toggle-actual` | Toggle Actual Size | menu bar (swept) |
+| ⌥⌘? | `toggle-block-comment` | Un/Comment Block | menu bar (swept) |
 | ⌥⌘F | `find-replace` | Find and Replace… | JS, global |
 | ⌥⌘G | `find-replace-next` | Replace | JS, global |
 | ⌥⌘H | `hide-others` | Hide Others | menu bar (AppKit's own) |

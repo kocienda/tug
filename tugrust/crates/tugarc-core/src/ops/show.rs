@@ -78,6 +78,9 @@ pub struct ShowOutcome {
     pub status: String,
     pub rounds: Vec<RoundItem>,
     pub uncommitted_changes: Option<bool>,
+    /// The arc's steps as its ledger has them now: its plan's when it has a
+    /// plan, its task list's otherwise.
+    pub steps: Vec<RecordStep>,
 }
 
 /// One round (commit ahead of base) in the [`show_in`] outcome.
@@ -264,6 +267,10 @@ pub fn show_in(paths: &Paths, repo_root: &Path, name: &str) -> Result<ShowOutcom
         None
     };
 
+    let steps = super::documents::ledger_file(repo_root, name)
+        .map(|path| ledger_steps(&path))
+        .unwrap_or_default();
+
     Ok(ShowOutcome {
         name: name.to_string(),
         id: Some(arc_owner_key(repo_root, name)),
@@ -274,7 +281,59 @@ pub fn show_in(paths: &Paths, repo_root: &Path, name: &str) -> Result<ShowOutcom
         status: "active".to_string(),
         rounds,
         uncommitted_changes,
+        steps,
     })
+}
+
+/// One step of an arc's ledger: its title and how it stood when read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RecordStep {
+    pub title: String,
+    /// The status cell, lowercased: `pending`, `in progress`, `done` or
+    /// `withdrawn`.
+    pub status: String,
+    /// The commit the step closed in, when the ledger names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+}
+
+/// The steps of the ledger document at `path`, in order. A document that
+/// cannot be read or is no ledger has none, which is a normal state.
+///
+/// This is the one reading of an arc's steps from a document on disk: the
+/// live arc, an ended arc's archive and its left paperwork all answer
+/// through it, for `tugtool arc show` and for the card's `read_arc` alike.
+pub fn ledger_steps(path: &Path) -> Vec<RecordStep> {
+    let Ok(source) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let Ok(doc) = tugtool_core::plan::parse(&source) else {
+        return Vec::new();
+    };
+    doc.ledger_rows
+        .into_iter()
+        .map(|row| RecordStep {
+            title: row.title,
+            status: row.status,
+            commit: row.commit,
+        })
+        .collect()
+}
+
+/// The steps a record's documents hold, and the kind of document they came
+/// from: the plan when there is one, else the task list, the same precedence
+/// [`super::documents::ledger_file`] applies to a live arc.
+fn steps_of(documents: &[RecordDocument]) -> (Option<String>, Vec<RecordStep>) {
+    let Some(ledger) = ["plan", "tasks"]
+        .iter()
+        .find_map(|kind| documents.iter().find(|d| d.kind == *kind))
+    else {
+        return (None, Vec::new());
+    };
+    (
+        Some(ledger.kind.clone()),
+        ledger_steps(Path::new(&ledger.path)),
+    )
 }
 
 /// One document an arc's record holds: its kind (`brief`, `plan`, `tasks`,
@@ -304,6 +363,11 @@ pub struct RecordShowOutcome {
     pub documents: Vec<RecordDocument>,
     /// The archive entry's directory, when the archive answered.
     pub archive: Option<String>,
+    /// The document the steps were read from, `plan` or `tasks`. `None` when
+    /// the record holds neither.
+    pub steps_from: Option<String>,
+    /// The arc's steps as its ledger had them when the record was kept.
+    pub steps: Vec<RecordStep>,
 }
 
 impl RecordShowOutcome {
@@ -404,6 +468,7 @@ fn documents_in(dir: &Path, names: impl IntoIterator<Item = String>) -> Vec<Reco
 
 fn from_archive(entry: ArchiveEntry, generation: Option<&ArcGeneration>) -> RecordShowOutcome {
     let documents = documents_in(&entry.dir, entry.files.clone());
+    let (steps_from, steps) = steps_of(&documents);
     RecordShowOutcome {
         status: entry.fate.as_str().to_string(),
         ended_at: generation
@@ -417,6 +482,8 @@ fn from_archive(entry: ArchiveEntry, generation: Option<&ArcGeneration>) -> Reco
         sketch_id: entry.sketch_id,
         documents_kept: true,
         documents,
+        steps_from,
+        steps,
     }
 }
 
@@ -435,6 +502,7 @@ fn from_paperwork(
     if documents.is_empty() {
         return None;
     }
+    let (steps_from, steps) = steps_of(&documents);
     Some(RecordShowOutcome {
         name: name.to_string(),
         status: "paperwork".to_string(),
@@ -446,6 +514,8 @@ fn from_paperwork(
         documents_kept: true,
         documents,
         archive: None,
+        steps_from,
+        steps,
     })
 }
 
@@ -468,6 +538,8 @@ fn from_log(name: &str, generation: &ArcGeneration) -> Option<RecordShowOutcome>
         documents_kept: false,
         documents: Vec::new(),
         archive: None,
+        steps_from: None,
+        steps: Vec::new(),
     })
 }
 
@@ -985,12 +1057,18 @@ pub struct ArcStatus {
     pub name: String,
     /// The owner key ([P01]).
     pub id: String,
-    pub branch: String,
-    pub base_branch: String,
+    /// The arc's branch, and the base it was cut from. Both absent for an arc
+    /// that has no branch yet: a planned arc is documents and a record until
+    /// its implement stage is seated.
+    pub branch: Option<String>,
+    pub base_branch: Option<String>,
     /// Derived lifecycle stage ([P06]) — see [`derive_stage`].
+    ///
+    /// `paperwork` for an arc with no branch, the word `arc list` gives it.
     pub stage: String,
     pub rounds: i64,
-    pub worktree: String,
+    /// The arc's worktree. Absent with the branch, which is what it is cut on.
+    pub worktree: Option<String>,
     pub worktree_dirty: bool,
     /// Whether a maintained join draft is on file.
     pub draft: bool,
@@ -1000,6 +1078,15 @@ pub struct ArcStatus {
     /// when unresolvable, when the binding column has not migrated in yet, or
     /// when the bound card has closed, which is how *unbound* reads.
     pub bound_session: Option<String>,
+    /// The stage the wheel last seated on this arc, from the arc record:
+    /// `devise`, `review`, `implement` or `audit`. Absent for an arc no stage
+    /// has been seated on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arc_stage: Option<String>,
+    /// The stage the arc is stopped in and why, from the arc record. Absent
+    /// while it is running, and once a resume has picked it back up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<ArcStatusStop>,
     /// How far a stepped run has got, from the latest step declaration.
     pub step_current: Option<i64>,
     pub step_total: Option<i64>,
@@ -1042,6 +1129,88 @@ pub struct ArcStatus {
     /// which is the ordinary case and costs a status call one document parse.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disagreements: Vec<String>,
+}
+
+/// The stop an [`ArcStatus`] reports: the stage the arc stopped in, and the
+/// reason the stop was recorded under.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ArcStatusStop {
+    pub stage: String,
+    pub reason: String,
+}
+
+/// The two facts a status reads off the arc record, whichever kind of arc it
+/// answers for: the stage last seated, and the stop the arc is standing on.
+fn record_stage_and_stop(
+    record: Option<&crate::arc::ArcRecord>,
+) -> (Option<String>, Option<ArcStatusStop>) {
+    let Some(record) = record else {
+        return (None, None);
+    };
+    (
+        record
+            .current_stage()
+            .map(|stage| stage.as_str().to_owned()),
+        record
+            .stopped
+            .as_ref()
+            .map(|(stage, reason)| ArcStatusStop {
+                stage: stage.as_str().to_owned(),
+                reason: reason.clone(),
+            }),
+    )
+}
+
+/// The status of an arc that has no branch: one that is its documents and its
+/// record and nothing in git yet.
+///
+/// A planned arc is this for its whole devise and review, since its branch
+/// and worktree are made when the implement stage is seated. It is an arc all
+/// the same, and `arc list` and `arc show` say so; this is the same answer
+/// from `arc status`. What a branch would have supplied reads as absent, zero
+/// or false: no branch, base or worktree, no rounds, no dirt, no fit, and no
+/// audit. What the documents, the record and the binding hold is reported as
+/// it is for any arc.
+///
+/// A name with no documents and no record is no arc, and is refused as one.
+fn paperwork_status(paths: &Paths, repo_root: &Path, name: &str) -> Result<ArcStatus, ArcError> {
+    let documents = ArcDocuments::read(repo_root, name);
+    let record = crate::arc::read_arc(paths, repo_root, name);
+    if documents.is_empty() && record.is_none() {
+        return Err(ArcError::NotFound {
+            name: name.to_string(),
+        });
+    }
+    let id = arc_owner_key(repo_root, name);
+    let declarations = read_declarations(paths, repo_root, name);
+    let run_span = crate::log::run_fraction(&declarations);
+    let (arc_stage, stopped) = record_stage_and_stop(record.as_ref());
+    Ok(ArcStatus {
+        stage: "paperwork".to_string(),
+        name: name.to_string(),
+        bound_session: bound_session_for(paths, &id),
+        id,
+        branch: None,
+        base_branch: None,
+        rounds: 0,
+        worktree: None,
+        worktree_dirty: false,
+        draft: arc_draft_message(paths, repo_root, &branch_name(name)).is_some(),
+        join_journal_phase: None,
+        arc_stage,
+        stopped,
+        step_current: declarations.step.map(|(current, _)| current as i64),
+        step_total: declarations.step.map(|(_, total)| total as i64),
+        run_position: run_span.map(|(position, _)| position as i64),
+        run_length: run_span.map(|(_, length)| length as i64),
+        step_title: declarations.step_title.clone(),
+        documents,
+        last_activity: declarations.last_activity.clone(),
+        fit: None,
+        audited_at: None,
+        audit_staleness: None,
+        disagreements: crate::doctor::diagnose(paths, repo_root, name).sentences(),
+    })
 }
 
 /// The stage an arc is in, from what git derives and what the arc declared.
@@ -1248,9 +1417,7 @@ pub(crate) fn bound_session_for(paths: &Paths, owner_key: &str) -> Option<String
 pub fn status_in(paths: &Paths, repo_root: &Path, name: &str) -> Result<ArcStatus, ArcError> {
     let branch = branch_name(name);
     if !branch_exists(repo_root, &branch) {
-        return Err(ArcError::NotFound {
-            name: name.to_string(),
-        });
+        return paperwork_status(paths, repo_root, name);
     }
 
     let base_branch = arc_base(repo_root, name)?;
@@ -1285,7 +1452,9 @@ pub fn status_in(paths: &Paths, repo_root: &Path, name: &str) -> Result<ArcStatu
     // disagree with the feed about the same arc, and the feed derives this
     // from the record — so this path reads the record too. It is the CLI, not
     // the recompute, so one more fold of a small append-only file is free.
-    let wheel = crate::log::WheelReading::of(crate::arc::read_arc(paths, repo_root, name).as_ref());
+    let record = crate::arc::read_arc(paths, repo_root, name);
+    let wheel = crate::log::WheelReading::of(record.as_ref());
+    let (arc_stage, stopped) = record_stage_and_stop(record.as_ref());
     let join_ready = crate::log::join_ready(
         rounds.max(0) as u32,
         crate::log::unfinished_tracked_dirt(&worktree_dirt_tracked),
@@ -1310,14 +1479,16 @@ pub fn status_in(paths: &Paths, repo_root: &Path, name: &str) -> Result<ArcStatu
         .to_string(),
         name: name.to_string(),
         id,
-        branch,
-        base_branch,
+        branch: Some(branch),
+        base_branch: Some(base_branch),
         rounds,
-        worktree: worktree.to_string_lossy().into_owned(),
+        worktree: Some(worktree.to_string_lossy().into_owned()),
         worktree_dirty,
         draft,
         join_journal_phase,
         bound_session,
+        arc_stage,
+        stopped,
         step_current: declarations.step.map(|(current, _)| current as i64),
         step_total: declarations.step.map(|(_, total)| total as i64),
         run_position: run_span.map(|(position, _)| position as i64),
@@ -1532,6 +1703,85 @@ mod tests {
         let documents = waiting.documents.as_ref().expect("documents reported");
         assert!(documents.brief.is_some() && documents.tasks.is_some());
         assert!(documents.plan.is_none());
+    }
+
+    /// A planned arc has no branch until its implement stage is seated, and
+    /// for that whole stretch `arc status` said there was no such arc while
+    /// `arc list` and `arc show` both found it.
+    #[test]
+    fn status_answers_for_an_arc_with_no_branch() {
+        use crate::arc::{ArcStage, ArcStopReason};
+
+        let temp = TempDir::new().unwrap();
+        let (repo, paths) = repo_beside_state(&temp);
+        let root = fs::canonicalize(&repo).unwrap();
+        let dir = documents_dir(&root, "planning");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("brief.md"), "# Planning\n").unwrap();
+        crate::arc::append_arc_start(&paths, &root, "planning", ".tug/arcs/planning/brief.md")
+            .unwrap();
+        crate::arc::append_arc_plan(&paths, &root, "planning", ".tug/arcs/planning/plan.md")
+            .unwrap();
+        crate::arc::append_arc_stage(&paths, &root, "planning", ArcStage::Devise, "s-1", None)
+            .unwrap();
+        crate::arc::append_arc_stop(
+            &paths,
+            &root,
+            "planning",
+            ArcStage::Devise,
+            ArcStopReason::NeedsDecision,
+        )
+        .unwrap();
+
+        let status = status_in(&paths, &root, "planning").unwrap();
+        assert_eq!(status.stage, "paperwork", "the word `arc list` gives it");
+        assert_eq!(status.id, arc_owner_key(&root, "planning"));
+        assert!(
+            status.branch.is_none() && status.base_branch.is_none() && status.worktree.is_none(),
+            "a branchless arc reports no branch, base or worktree"
+        );
+        assert_eq!(status.rounds, 0);
+        assert!(!status.worktree_dirty);
+        assert!(status.fit.is_none() && status.audited_at.is_none());
+        assert!(status.documents.brief.is_some() && status.documents.plan.is_none());
+        assert_eq!(status.arc_stage.as_deref(), Some("devise"));
+        assert_eq!(
+            status.stopped,
+            Some(ArcStatusStop {
+                stage: "devise".to_owned(),
+                reason: ArcStopReason::NeedsDecision.as_str().to_owned(),
+            })
+        );
+        assert!(status.last_activity.is_some());
+        assert!(
+            status.disagreements.is_empty(),
+            "a plan the devise stage has not written yet is no disagreement: {:?}",
+            status.disagreements
+        );
+
+        // Documents alone are an arc too: the door wrote them and nothing has
+        // run yet.
+        let dir = documents_dir(&root, "unopened");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("brief.md"), "# Unopened\n").unwrap();
+        let unopened = status_in(&paths, &root, "unopened").unwrap();
+        assert_eq!(unopened.stage, "paperwork");
+        assert!(unopened.arc_stage.is_none() && unopened.stopped.is_none());
+    }
+
+    /// And a name with no branch, no documents and no record is still no arc.
+    #[test]
+    fn status_refuses_a_name_that_is_no_arc() {
+        let temp = TempDir::new().unwrap();
+        let (repo, paths) = repo_beside_state(&temp);
+        let root = fs::canonicalize(&repo).unwrap();
+        // An arc-named directory holding nothing is litter, not an arc.
+        fs::create_dir_all(documents_dir(&root, "ghost")).unwrap();
+
+        assert!(matches!(
+            status_in(&paths, &root, "ghost"),
+            Err(ArcError::NotFound { name }) if name == "ghost"
+        ));
     }
 
     /// The double-listing the branch filter prevents: adoption leaves the base
@@ -2803,8 +3053,8 @@ mod tests {
         let fresh = status_in(&paths, repo, "status-arc").unwrap();
         assert_eq!(fresh.stage, "created");
         assert_eq!(fresh.id, owner_key);
-        assert_eq!(fresh.branch, "tugarc/status-arc");
-        assert_eq!(fresh.base_branch, "main");
+        assert_eq!(fresh.branch.as_deref(), Some("tugarc/status-arc"));
+        assert_eq!(fresh.base_branch.as_deref(), Some("main"));
         assert_eq!(fresh.rounds, 0);
         assert!(!fresh.draft);
         assert!(fresh.join_journal_phase.is_none());
@@ -3052,6 +3302,97 @@ mod tests {
             assert_eq!(kinds, vec!["brief", "plan"]);
             let brief = out.document("brief").unwrap();
             assert_eq!(fs::read_to_string(&brief.path).unwrap(), "# Done\n");
+        }
+
+        /// A ledger document of `rows`, each a title and a status.
+        fn ledger_doc(rows: &[(&str, &str)]) -> String {
+            let mut ledger = String::new();
+            let mut steps = String::new();
+            for (i, (title, status)) in rows.iter().enumerate() {
+                let n = i + 1;
+                ledger.push_str(&format!("| #step-{n} | {title} | {status} | — |\n"));
+                steps.push_str(&format!(
+                    "#### Step {n}: {title} {{#step-{n}}}\n\nDo it.\n\n"
+                ));
+            }
+            format!(
+                "# The list {{#tasks}}\n\n\
+                 ### Execution Steps {{#execution-steps}}\n\n\
+                 #### Step Status Ledger {{#step-status-ledger}}\n\n\
+                 | Step | Title | Status | Commit |\n|---|---|---|---|\n{ledger}\n{steps}"
+            )
+        }
+
+        /// A landed arc still answers for its steps: the archive keeps the
+        /// ledger, and the record reads it as it stood at the join.
+        #[test]
+        fn show_record_reads_a_joined_arcs_steps_from_its_archived_ledger() {
+            let (_t, repo, paths) = scratch();
+            write_log(
+                &paths,
+                &repo,
+                "2026-11-01T00:00:00Z  done  arc-start  brief\n\
+                 2026-11-01T01:00:00Z  done  a34061901aa  joined\n",
+            );
+            let tasks = ledger_doc(&[("The calendar", "done"), ("The coin", "withdrawn")]);
+            write_docs(
+                &repo,
+                "done",
+                &[("brief.md", "# Done\n"), ("tasks.md", &tasks)],
+            );
+            archive_and_clear(&paths, &repo, "done", ArchiveFate::Joined);
+
+            let out = show_record_in(&paths, &repo, "done", None).unwrap();
+            assert_eq!(out.steps_from.as_deref(), Some("tasks"));
+            let read: Vec<(&str, &str)> = out
+                .steps
+                .iter()
+                .map(|s| (s.title.as_str(), s.status.as_str()))
+                .collect();
+            assert_eq!(
+                read,
+                vec![("The calendar", "done"), ("The coin", "withdrawn")]
+            );
+        }
+
+        /// A plan outranks a task list in a record, as it does for a live arc.
+        #[test]
+        fn show_record_reads_the_plans_steps_when_both_ledgers_were_kept() {
+            let (_t, repo, paths) = scratch();
+            write_log(
+                &paths,
+                &repo,
+                "2026-11-01T00:00:00Z  done  arc-start  brief\n\
+                 2026-11-01T01:00:00Z  done  a34061901aa  joined\n",
+            );
+            let tasks = ledger_doc(&[("From the list", "done")]);
+            let plan = ledger_doc(&[("From the plan", "done"), ("And its second", "done")]);
+            write_docs(&repo, "done", &[("plan.md", &plan), ("tasks.md", &tasks)]);
+            archive_and_clear(&paths, &repo, "done", ArchiveFate::Joined);
+
+            let out = show_record_in(&paths, &repo, "done", None).unwrap();
+            assert_eq!(out.steps_from.as_deref(), Some("plan"));
+            assert_eq!(out.steps.len(), 2);
+            assert_eq!(out.steps[0].title, "From the plan");
+        }
+
+        /// A record with no ledger, or one that is no ledger, has no steps
+        /// and says so by naming no document.
+        #[test]
+        fn show_record_has_no_steps_without_a_ledger() {
+            let (_t, repo, paths) = scratch();
+            write_log(
+                &paths,
+                &repo,
+                "2026-11-01T00:00:00Z  done  arc-start  brief\n\
+                 2026-11-01T01:00:00Z  done  a34061901aa  joined\n",
+            );
+            write_docs(&repo, "done", &[("brief.md", "# Done\n")]);
+            archive_and_clear(&paths, &repo, "done", ArchiveFate::Joined);
+
+            let out = show_record_in(&paths, &repo, "done", None).unwrap();
+            assert_eq!(out.steps_from, None);
+            assert!(out.steps.is_empty());
         }
 
         #[test]

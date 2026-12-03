@@ -145,7 +145,7 @@ describe.skipIf(!SHOULD_RUN)("AT0406: the masthead's arc run", () => {
         const bareHeight = await mastheadHeight(app);
 
         // ── Bind, for real ────────────────────────────────────────────────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${ARC_NAME}`, 0);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc bind ${ARC_NAME}`);
         note(
           "at0406 bind row",
           await app.body("A").evalJS<string>(
@@ -304,7 +304,7 @@ describe.skipIf(!SHOULD_RUN)("AT0406: the masthead's arc run", () => {
         expect(await mastheadHeight(app)).toBe(bareHeight);
 
         // ── Unbind, for real ──────────────────────────────────────────────
-        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`, 1);
+        await shellAndSettle(app, `${tugtoolPath(CHECKOUT)} arc unbind`);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(RUN)}) === null`,
           { timeoutMs: 15000 },

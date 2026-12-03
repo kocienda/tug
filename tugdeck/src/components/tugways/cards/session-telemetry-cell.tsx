@@ -3,14 +3,11 @@
  *
  * An instrument-readout cell: an IBM-1620-style endcap-rule legend
  * (`label`) above a centered value (`children`). Activation fires
- * `onActivate`, which the Z2 status row uses to toggle the shared
- * `SessionPlacard` open on this cell's detail surface. The cell is
+ * `onActivate`, which the Z2 status row uses to raise and lower this cell's
+ * pushup shade. The cell is
  * **button-rooted** — the activatable element is a real `<button>`, not a
  * `<span>` — so keyboard activation and the focus ring come for free when
- * the row is later authored into a focus cycle. The placard's auto-dismiss
- * watcher is handed the one cell a placard was opened from and exempts that
- * node alone, so this component carries no trigger marker: the exemption is a
- * node the row names rather than a class of nodes every card matches.
+ * the row is later authored into a focus cycle.
  *
  * The button is `tabIndex={-1}` and focus-refusing
  * (`data-tug-focus="refuse"`): the cell is not a *native* Tab stop and
@@ -97,8 +94,7 @@ export interface SessionTelemetryCellProps {
   ticksDirection?: "down" | "up";
   /**
    * Activation handler — fired on click / Space / Enter. The Z2 status row
-   * uses it to toggle the shared {@link SessionPlacard} open on this cell's
-   * detail surface.
+   * uses it to raise and lower this cell's pushup shade.
    */
   onActivate?: () => void;
   /**
@@ -108,9 +104,10 @@ export interface SessionTelemetryCellProps {
    */
   valueEmpty?: boolean;
   /**
-   * The surface this cell toggles is up. Sets `data-pressed="true"` and
-   * `aria-pressed`, and the endcap's ticks and rule take the accent for as
-   * long as it holds. The ARC cell wears it while the arc shade is raised.
+   * The shade this cell raises is up. Sets `data-pressed="true"` and
+   * `aria-pressed`, and the endcap's ticks and rule take the bright text
+   * colour for as long as it holds. Each cell wears it while its own shade
+   * is raised.
    * @selector [data-pressed="true"]
    */
   pressed?: boolean;

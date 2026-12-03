@@ -52,6 +52,7 @@ import {
   paintDropCaretAt,
 } from "@/components/tugways/tug-text-editor/drop-extension";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
+import { droppedFiles } from "@/lib/dropped-file-paths";
 
 export interface SessionCardDropOptions {
   /** The card's composer — where the dropped files land. */
@@ -137,7 +138,7 @@ export function useSessionCardDrop({
     (event: React.DragEvent<HTMLElement>): void => {
       if (event.defaultPrevented) return;
       if (!accepting) return;
-      const files = Array.from(event.dataTransfer.files);
+      const files = droppedFiles(event.dataTransfer);
       if (files.length === 0) return;
       if (insertTarget.insertFiles === undefined) return;
       event.preventDefault();

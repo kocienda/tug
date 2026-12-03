@@ -44,6 +44,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -179,6 +180,40 @@ export function seedPickerSessions(
   return { projectDir, fixtureDir, sessions };
 }
 
+/**
+ * A project long enough to page: `count` sessions whose order in the list is
+ * known. The list sorts by a transcript's modification time, which
+ * {@link seedPickerSessions} leaves to the order the files happened to be
+ * written in, so this stamps each one: `sessions[0]` is the newest and each
+ * later one a minute older.
+ *
+ * Every title is `note NN` except the ones `titles` names by index, so a test
+ * can put a word it will filter on at a place it chose — on the first page or
+ * past it.
+ */
+export function seedLongPickerProject(
+  prefix: string,
+  count: number,
+  titles: Readonly<Record<number, string>> = {},
+): PickerSessionsFixture {
+  const sessions: SeededSession[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const title = titles[i] ?? `note ${String(i).padStart(2, "0")}`;
+    sessions.push({
+      id: `b7c02650-0000-4000-8000-0000000000${(i + 16).toString(16)}`,
+      prompt: title,
+      title,
+    });
+  }
+  const fixture = seedPickerSessions(prefix, sessions);
+  const newest = Date.now() / 1000 - 3600;
+  sessions.forEach((session, i) => {
+    const at = newest - i * 60;
+    utimesSync(join(fixture.fixtureDir, `${session.id}.jsonl`), at, at);
+  });
+  return fixture;
+}
+
 /** Remove the scratch project and its transcripts. Safe on a partial fixture. */
 export function removePickerSessions(
   fixture: PickerSessionsFixture | null | undefined,
@@ -193,28 +228,34 @@ export function removePickerSessions(
 }
 
 /**
- * The picker's other-folder row — the last row of its list, and the door to the
- * path field.
+ * The picker's project directory strip — Browse, the path field and its
+ * chevron — which always stands directly under the Sessions list.
  */
-export const PICKER_OTHER_ROW = '[data-testid="session-card-picker-other"]';
+export const PICKER_DIRECTORY_STRIP = '[data-testid="session-card-picker-directory"]';
 /**
- * The picker's path field, shown while the other-folder row is chosen — the
- * stop between the Sessions list and Move-all-to-Trash in its keyboard cycle.
+ * The strip's path field — the stop between the Sessions list and
+ * Move-all-to-Trash in the picker's keyboard cycle. With nothing edited it
+ * shows the project directory of the list's selection; an edit makes it the
+ * selection.
  */
 export const PICKER_PATH_FIELD = '[data-tug-focus-key="session-picker-cycle:2.5"]';
 
 /**
- * In-page script: choose the other-folder row, so the path field mounts. A
- * click on the row is the pick, as a reader's would be. `true` once the field
- * stands.
+ * In-page script builder: type `path` into the picker's path field through
+ * the prototype value setter, so React's input tracker sees the change the way
+ * a keystroke lands it. `false` when the field is not there.
  */
-export const CHOOSE_OTHER_FOLDER = `(function(){
-  var row = document.querySelector(${JSON.stringify(PICKER_OTHER_ROW)});
-  if (row === null) return false;
-  row.scrollIntoView({ block: "nearest" });
-  row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-  return true;
-})()`;
+export function typePickerPathScript(path: string): string {
+  return `(function(){
+    var el = document.querySelector(${JSON.stringify(PICKER_PATH_FIELD)});
+    if (el === null) return false;
+    el.focus();
+    var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(el, ${JSON.stringify(path)});
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`;
+}
 /** One `session-resume` row in the Sessions list. */
 export const PICKER_RESUME_ROW =
   '[data-testid="session-card-picker-session-resume"]';
@@ -240,33 +281,22 @@ export interface PickerDriver {
  * session is a row in its list.
  *
  * The fixture's project is none of the picker's groups, so the helper takes
- * the door a reader would: it chooses the other-folder row, and types the path
- * into the field that row shows, through the prototype value setter so
- * React's input tracker sees the change the way a keystroke lands it. The
- * typed folder becomes a group of its own, unfolded, and its listing is what
- * the path drives; the JSONL scan is that listing's second phase, so the wait
- * is on the rows rather than on the field.
+ * the door a reader would: it types the path into the project directory field
+ * under the list. The typed directory becomes a group of its own, unfolded,
+ * and its listing is what the path drives; the JSONL scan is that listing's
+ * second phase, so the wait is on the rows rather than on the field.
  */
 export async function pointPickerAt(
   app: PickerDriver,
   fixture: PickerSessionsFixture,
 ): Promise<void> {
-  if (!(await app.evalJS<boolean>(CHOOSE_OTHER_FOLDER))) {
-    throw new Error("picker other-folder row not found");
-  }
   await app.waitForCondition<boolean>(
     `document.querySelector(${JSON.stringify(PICKER_PATH_FIELD)}) !== null`,
     { timeoutMs: 5_000 },
   );
-  await app.evalJS<null>(`(function(){
-    var el = document.querySelector(${JSON.stringify(PICKER_PATH_FIELD)});
-    if (!el) throw new Error("picker path field not found");
-    el.focus();
-    var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-    setter.call(el, ${JSON.stringify(fixture.projectDir)});
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    return null;
-  })()`);
+  if (!(await app.evalJS<boolean>(typePickerPathScript(fixture.projectDir)))) {
+    throw new Error("picker path field not found");
+  }
   await app.waitForCondition<boolean>(
     `(function(){
       var el = document.querySelector(${JSON.stringify(PICKER_PATH_FIELD)});

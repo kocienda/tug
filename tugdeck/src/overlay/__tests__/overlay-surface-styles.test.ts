@@ -24,8 +24,11 @@ import { dirname, join, relative, resolve } from "node:path";
 
 const SRC = join(import.meta.dir, "..", "..");
 
-/** The module whose surface the overlay draws (`getSurfaceHost` callers). */
-const SURFACE_ROOTS = ["components/tugways/cards/session-card-telemetry-renderers.tsx"];
+/** The modules whose surfaces the overlay draws (`getSurfaceHost` callers). */
+const SURFACE_ROOTS = [
+  "components/tugways/cards/session-card-telemetry-renderers.tsx",
+  "components/tugways/cycle-surface/cycle-sketch.tsx",
+];
 
 /** Static, value-bearing imports and re-exports; `import type` carries no CSS. */
 const IMPORT_RE = /^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/gm;

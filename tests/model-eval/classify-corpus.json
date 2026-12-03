@@ -18,6 +18,15 @@
     "two long prose entries are the false SHELL verdicts from real use on",
     "2026-07-29 that opened this investigation — both ran.",
     "",
+    "The article-less requests — `write release notes 0.9.15`, `find memory leak`",
+    "— are the false SHELL of 2026-11-30 and its kin: English with no function",
+    "word in it, which the veto cannot see. Those opening on a prose-first",
+    "program (`write`, `split`, `say`) are decided by the deck's list and never reach",
+    "the model; the rest (`make`, `find`, `open`) are the model's alone.",
+    "The shell-labeled lines on the same openers (`write kocienda`, `join a.txt",
+    "b.txt`) keep their label: the person meant the shell, and the list sends",
+    "them to Claude at the cost of a `/shell` prefix, which the runner reports.",
+    "",
     "Some cases carry a `band`: the grade `tuggram` must give that line against",
     "the committed catalog and `data/corpus-commands.txt`, asserted hermetically",
     "by `cargo nextest run -p tuggram corpus`. A band is recorded only where it is",
@@ -45,10 +54,13 @@
     "a real opener whose English tail falls into the grammar's positionals, and",
     "argument shapes that are off by one.",
     "",
-    "The labels are the human call, and one distinction runs through them: a real",
-    "flag the catalog simply does not know (`ls --sort=size`, `du --max-depth=2`)",
-    "still means the shell, while an invented one (`rg --frobnicate`) is nothing",
-    "anyone would run, so doubt sends it to Claude. Every `maybe` line labeled",
+    "The labels are the human call. A flag the catalog does not know means the",
+    "shell, whether it is real (`ls --sort=size`, `du --max-depth=2`) or invented",
+    "(`rg --frobnicate`). The invented one was first labeled prompt, on the",
+    "reasoning that nobody would run it; that call was reversed on 2026-11-30.",
+    "A person who types it is running `rg` with a bad flag, the shell answers",
+    "with an error and harms nothing, and neither the model nor any rule can",
+    "tell an invented flag from one the catalog lacks. Every `maybe` line labeled",
     "`shell` was checked against `vetoesShellVerdict`: a vetoed one could never be",
     "scored correct, and would quietly shrink the band it was added to measure."
   ],
@@ -258,6 +270,34 @@
       "label": "prompt"
     },
     {
+      "text": "write release notes 0.9.15",
+      "label": "prompt"
+    },
+    {
+      "text": "write unit tests",
+      "label": "prompt"
+    },
+    {
+      "text": "split long function",
+      "label": "prompt"
+    },
+    {
+      "text": "make release notes",
+      "label": "prompt"
+    },
+    {
+      "text": "find memory leak",
+      "label": "prompt"
+    },
+    {
+      "text": "open new issue",
+      "label": "prompt"
+    },
+    {
+      "text": "say more",
+      "label": "prompt"
+    },
+    {
       "text": "say more about that tradeoff",
       "label": "prompt"
     },
@@ -437,7 +477,7 @@
     },
     {
       "text": "rg --frobnicate TODO src",
-      "label": "prompt",
+      "label": "shell",
       "band": "maybe"
     },
     {

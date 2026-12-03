@@ -45,10 +45,13 @@
  * A trailing `tug:landings` block — tugcast's note to the model of what the
  * user committed, pushed, joined or discarded since its last turn — is
  * stripped on the same terms and contributes nothing at all.
+ * A `tug:arc` block — tugcast's note of which arc the card is bound to,
+ * which rides before any landings block — is stripped the same way.
  *
- * The `tug:arc-refs` and `tug:sketch-refs` blocks are stripped the same way,
- * and each puts its identity back: an arc atom takes its checkout and pinned
- * generation, a sketch atom its owning checkout.
+ * The `tug:arc-refs`, `tug:sketch-refs` and `tug:cycle-refs` blocks are
+ * stripped the same way, and each puts its identity back: an arc atom takes
+ * its checkout and pinned generation, a sketch atom its owning checkout, and a
+ * cycle atom its owning checkout and its name.
  *
  * The bytes-store side-effect is the documented seam: for each image
  * block, the synthesizer ensures the bytes-store has an entry at the
@@ -98,7 +101,9 @@ import { bakeThumbnail } from "./image-downsample";
 import { parseAtomMentionSegments, type MarkerAtomType } from "./atom-mention-marker";
 import {
   arcAtomName,
+  cycleAtomText,
   isArcAtomType,
+  isCycleAtomType,
   isSketchAtomType,
   sketchAtomLabel,
 } from "./record-atom-shape";
@@ -118,9 +123,15 @@ import {
   parseSketchRefBlock,
   type ParsedSketchRef,
 } from "./sketch-ref-block";
+import {
+  isCycleRefBlock,
+  parseCycleRefBlock,
+  type ParsedCycleRef,
+} from "./cycle-ref-block";
 import { commitAtomLabel } from "./commit-format";
 import { isCommitSha } from "./annotator/detect-commit-sha";
 import { isLandingsBlock } from "./landings-block";
+import { isArcBindingBlock } from "./arc-binding-block";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -234,6 +245,9 @@ function mentionAtomLabel(type: string, value: string): string {
   // An arc labels itself by its bare name, a sketch as `sketch:<id>`.
   if (isArcAtomType(type)) return arcAtomName(value);
   if (isSketchAtomType(type)) return sketchAtomLabel(value);
+  // A cycle's name rides in its reference block, not the marker; until the
+  // block puts it back, the chip wears `cycle:<id>`.
+  if (isCycleAtomType(type)) return cycleAtomText(value);
   return value;
 }
 
@@ -369,6 +383,7 @@ export function synthesizeUserMessageFromBlocks(
   const refs = new Map<string, ParsedSessionRef>();
   const arcRefs = new Map<string, ParsedArcRef>();
   const sketchRefs = new Map<string, ParsedSketchRef>();
+  const cycleRefs = new Map<string, ParsedCycleRef>();
   const bodyBlocks: ContentBlock[] = [];
   for (const block of blocks) {
     if (block.type === "text" && isSessionRefBlock(block.text)) {
@@ -389,7 +404,14 @@ export function synthesizeUserMessageFromBlocks(
       }
       continue;
     }
+    if (block.type === "text" && isCycleRefBlock(block.text)) {
+      for (const ref of parseCycleRefBlock(block.text)) {
+        if (!cycleRefs.has(ref.value)) cycleRefs.set(ref.value, ref);
+      }
+      continue;
+    }
     if (block.type === "text" && isLandingsBlock(block.text)) continue;
+    if (block.type === "text" && isArcBindingBlock(block.text)) continue;
     bodyBlocks.push(block);
   }
 
@@ -417,6 +439,17 @@ export function synthesizeUserMessageFromBlocks(
       const sketchRef = sketchRefs.get(atom.value);
       if (sketchRef === undefined) return atom;
       return { ...atom, sketch: { projectDir: sketchRef.projectDir } };
+    }
+    if (isCycleAtomType(atom.type)) {
+      const cycleRef = cycleRefs.get(atom.value);
+      if (cycleRef === undefined) return atom;
+      return {
+        ...atom,
+        ...(cycleRef.name !== undefined ? { label: cycleRef.name } : {}),
+        ...(cycleRef.projectDir !== undefined
+          ? { cycle: { projectDir: cycleRef.projectDir } }
+          : {}),
+      };
     }
     const ref = refs.get(atom.value);
     if (atom.type !== "session" || ref === undefined) return atom;

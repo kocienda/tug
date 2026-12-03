@@ -33,6 +33,31 @@ describe("buildContentBlocksFromLegacyJournal", () => {
     expect(texts(blocks)).toEqual(["plain words"]);
   });
 
+  // tugcast's `tug:arc` block, as it appends it before any landings block.
+  const ARC_BLOCK =
+    "<!-- tug:arc -->\n" +
+    "This card is bound to an arc (changes asked for here belong on its worktree):\n" +
+    "- arc lane — worktree /u/src/tug/.tug/worktrees/lane — ready to join";
+
+  test("an arc block is split out after the user's text", () => {
+    const blocks = buildContentBlocksFromLegacyJournal("hello" + ARC_BLOCK, []);
+    expect(texts(blocks)).toEqual(["hello", ARC_BLOCK]);
+  });
+
+  test("an arc block then a landings block split into three, in order", () => {
+    const blocks = buildContentBlocksFromLegacyJournal(
+      "hello" + ARC_BLOCK + LANDINGS_BLOCK,
+      [],
+    );
+    expect(texts(blocks)).toEqual(["hello", ARC_BLOCK, LANDINGS_BLOCK]);
+  });
+
+  test("the bare arc marker typed by a user is not cut", () => {
+    for (const text of ["what does <!-- tug:arc --> mean?", "<!-- tug:arc -->\nwhat is this?"]) {
+      expect(texts(buildContentBlocksFromLegacyJournal(text, []))).toEqual([text]);
+    }
+  });
+
   test("text-only message produces single text block", () => {
     const blocks = buildContentBlocksFromLegacyJournal("hello world", []);
     expect(blocks).toHaveLength(1);

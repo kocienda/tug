@@ -1627,6 +1627,53 @@ export const COMMANDS: readonly CommandEntry[] = [
     routing: "key-card",
     paneChrome: true,
   },
+  // The first row in the Cycles & Arcs card's `⋯` menu, with no chord yet.
+  // KEY-CARD routed as Clear is: the card's own card-content responder runs it
+  // in the card's page, and answers its enablement from the card's rail room.
+  {
+    id: TUG_ACTIONS.RESIZE_TO_FIT,
+    title: "Resize to Fit",
+    routing: "key-card",
+    paneChrome: true,
+  },
+  // The card-wide rows of the same menu, none with a chord yet. Each is
+  // titled for what its next press does, read from the card's own answer to
+  // its state query: true while every cycle is folded, every map put away, or
+  // the section open.
+  {
+    id: TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED,
+    title: "Fold All Cycles",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED) === true
+        ? "Unfold All Cycles"
+        : "Fold All Cycles",
+  },
+  {
+    id: TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS,
+    title: "Hide All Maps",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS) === true ? "Show All Maps" : "Hide All Maps",
+  },
+  {
+    id: TUG_ACTIONS.TOGGLE_SHELVED,
+    title: "Show Shelved",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_SHELVED) === true ? "Hide Shelved" : "Show Shelved",
+  },
+  {
+    id: TUG_ACTIONS.TOGGLE_COMPLETED,
+    title: "Show Completed",
+    routing: "key-card",
+    paneChrome: true,
+    dynamicTitle: (chain) =>
+      chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_COMPLETED) === true ? "Hide Completed" : "Show Completed",
+  },
 
   // ---- Edit ----
   //
@@ -1815,7 +1862,8 @@ export const COMMANDS: readonly CommandEntry[] = [
   //
   // ⌥⌘/ is the user's grant, recorded in chord-tiers.md: every editor puts
   // commenting on the slash key, ⌘/ is the command picker's, and the ⌥ slot
-  // was taken from Show DevTools. Un/Comment Block has no chord.
+  // was taken from Show DevTools. ⇧⌥⌘/ Un/Comment Block is the same grant's
+  // shifted seat, the pairing BBEdit and Xcode give the two.
   {
     id: TUG_ACTIONS.TOGGLE_LINE_COMMENT,
     title: "Un/Comment Lines",
@@ -1834,7 +1882,12 @@ export const COMMANDS: readonly CommandEntry[] = [
     title: "Un/Comment Block",
     routing: "first-responder",
     menuItemId: "text.toggleBlockComment",
-    bindings: [],
+    bindings: [
+      chord(
+        { key: "Slash", meta: true, shift: true, alt: true, label: "/" },
+        { preventDefault: true, menuEligible: true },
+      ),
+    ],
     mirrored: true,
   },
   // The line-break pair: no predicate and no chord. Only the CM6 editors
@@ -2927,6 +2980,15 @@ export const COMMANDS: readonly CommandEntry[] = [
     parameterized: true,
   },
   {
+    // Its door is a cycle's Start in the Cycles & Arcs card, a body: leave
+    // the arc command in the followed Session card's prompt, which only the
+    // shell can reach from another body.
+    id: "seed-command-in-card",
+    title: "Seed Command in Card",
+    routing: "registry",
+    internal: true,
+  },
+  {
     // Its door is an Arcs card row: front the card working the arc and open
     // its Changes shade.
     id: "reveal-session-changes",
@@ -3826,6 +3888,7 @@ export const ACTIONS_OUTSIDE_THE_TABLE: ReadonlySet<string> = new Set<string>([
   TUG_ACTIONS.COPY_SESSION_DESCRIPTION,
   TUG_ACTIONS.COPY_SESSION_ACTIVITY,
   TUG_ACTIONS.SHARE_FROM_TURN,
+  TUG_ACTIONS.SHARE_TURN,
   TUG_ACTIONS.SHOW_SESSION,
   TUG_ACTIONS.RENAME_SESSION,
   TUG_ACTIONS.TOGGLE_COMMIT_DETAIL,

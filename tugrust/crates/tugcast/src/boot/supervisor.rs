@@ -202,7 +202,7 @@ pub(crate) async fn supervisor(
     let (semantic_tick_tx, semantic_tick_rx) = mpsc::channel::<String>(64);
     // And the turn end alone, for the arc statement follower: an answer that
     // ended may have stated a run of arcs.
-    let (statement_tick_tx, statement_tick_rx) = mpsc::channel::<String>(64);
+    let (statement_tick_tx, statement_tick_rx) = mpsc::unbounded_channel();
     // An instance that lives for one test has no history worth walking.
     let catch_up =
         !tugcore::instance::instance_id().is_some_and(|instance| instance.starts_with("apptest-"));
@@ -669,36 +669,39 @@ pub(crate) async fn supervisor(
     // One helper, shared: the help stream below feeds it and the Operator's
     // searches ask it. Nothing runs until the stream starts it.
     let semantic_embedder = crate::semantic::EmbedderClient::new(crate::semantic::HelperSpawner);
-    let operator_pipeline = Arc::new(feeds::operator::OperatorPipeline {
-        ctx: Arc::new(feeds::operator::OperatorContext {
-            ledger: Arc::clone(&ledger),
-            // The same handle the shell dispatcher records exchanges through;
-            // `shell.history` reads them back.
-            shell_ledger: shell_ledger.clone(),
-            bootstrap_project_dir: bootstrap.project_dir.clone(),
-            // Beside the ledger the posts live in, so an instance's history
-            // and the pictures in it are one thing to keep or to throw away.
-            attachments_dir: tugcore::instance::data_dir().join("overview-attachments"),
-            // The search ladder's last rung ([P09]). The pool the Operator's
-            // own two rounds run on, so its every turn is on one model, with
-            // nothing spawned until a search actually comes back empty twice.
-            query_expansion: Some(Arc::clone(&overview_agent)),
-            // The prompt corpus and the session index the horizon line reads:
-            // the same handle the composer's recall holds, and the same
-            // machine-wide path every other read-only index reader opens.
-            prompt_ledger: prompt_ledger.clone(),
-            session_index_path: tugcore::instance::session_index_db_path(),
-            // The bundled help documents, through the resolver the help
-            // card's route reads, so the two never read different files.
-            docs_dir: crate::resources::docs_dir(),
-            semantic: semantic_index.as_ref().map(|index| {
-                Arc::new(crate::semantic::SemanticSearch::new(
-                    Arc::clone(index),
-                    Arc::clone(&semantic_embedder),
-                    semantic_coverage_rx.clone(),
-                ))
-            }),
+    // Lifted into a binding of its own because the cycle keeper's pipeline
+    // runs its verbs through the same context.
+    let operator_ctx = Arc::new(feeds::operator::OperatorContext {
+        ledger: Arc::clone(&ledger),
+        // The same handle the shell dispatcher records exchanges through;
+        // `shell.history` reads them back.
+        shell_ledger: shell_ledger.clone(),
+        bootstrap_project_dir: bootstrap.project_dir.clone(),
+        // Beside the ledger the posts live in, so an instance's history
+        // and the pictures in it are one thing to keep or to throw away.
+        attachments_dir: tugcore::instance::data_dir().join("overview-attachments"),
+        // The search ladder's last rung ([P09]). The pool the Operator's
+        // own two rounds run on, so its every turn is on one model, with
+        // nothing spawned until a search actually comes back empty twice.
+        query_expansion: Some(Arc::clone(&overview_agent)),
+        // The prompt corpus and the session index the horizon line reads:
+        // the same handle the composer's recall holds, and the same
+        // machine-wide path every other read-only index reader opens.
+        prompt_ledger: prompt_ledger.clone(),
+        session_index_path: tugcore::instance::session_index_db_path(),
+        // The bundled help documents, through the resolver the help
+        // card's route reads, so the two never read different files.
+        docs_dir: crate::resources::docs_dir(),
+        semantic: semantic_index.as_ref().map(|index| {
+            Arc::new(crate::semantic::SemanticSearch::new(
+                Arc::clone(index),
+                Arc::clone(&semantic_embedder),
+                semantic_coverage_rx.clone(),
+            ))
         }),
+    });
+    let operator_pipeline = Arc::new(feeds::operator::OperatorPipeline {
+        ctx: Arc::clone(&operator_ctx),
         pool: Arc::clone(&overview_agent),
         overview_tx: overview_tx.clone(),
     });
@@ -940,6 +943,76 @@ pub(crate) async fn supervisor(
         },
     ));
 
+    // The cycle keeper: one worker, woken by the work-log follower below on a
+    // stated list, a committed brief, a joined or discarded arc, or a request
+    // to keep. Its own pool and its own switch and model, read when used, so
+    // a change in tugbank reaches the next wake. Under app-test nothing is
+    // spawned at all, the stale pass included: the existing cycle tests assert
+    // records it would write to.
+    let keeper_tx = if crate::shared_agent::app_test_gated() {
+        None
+    } else {
+        let keeper_model: Arc<dyn Fn() -> String + Send + Sync> = {
+            let bank = bank_client.clone();
+            Arc::new(move || {
+                bank.as_ref()
+                    .and_then(|b| {
+                        b.get(
+                            feeds::keeper_agent::KEEPER_DOMAIN,
+                            feeds::keeper_agent::MODEL_KEY,
+                        )
+                        .ok()
+                        .flatten()
+                    })
+                    .and_then(|v| match v {
+                        tugbank_core::Value::String(s) if !s.trim().is_empty() => Some(s),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| feeds::keeper_agent::DEFAULT_MODEL.to_string())
+            })
+        };
+        // Absent, wrongly typed and unreadable all read as enabled.
+        let keeper_enabled: Arc<dyn Fn() -> bool + Send + Sync> = {
+            let bank = bank_client.clone();
+            Arc::new(move || {
+                let Some(bank) = bank.as_ref() else {
+                    return true;
+                };
+                match bank.get(
+                    feeds::keeper_agent::KEEPER_DOMAIN,
+                    feeds::keeper_agent::ENABLED_KEY,
+                ) {
+                    Ok(Some(tugbank_core::Value::Bool(enabled))) => enabled,
+                    _ => true,
+                }
+            })
+        };
+        let queue = Arc::new(feeds::keeper::KeeperQueue::default());
+        let keeper_registry = Arc::clone(&registry);
+        tokio::spawn(feeds::keeper::run_keeper(
+            feeds::keeper::KeeperContext {
+                pipeline: Arc::new(feeds::keeper::KeeperPipeline {
+                    ctx: Arc::clone(&operator_ctx),
+                    pool: feeds::keeper_agent::build_pool(keeper_model),
+                    ledger: Arc::clone(&ledger),
+                    enabled: keeper_enabled,
+                    paths: Arc::new(Paths::from_env()),
+                    rounds: None,
+                }),
+                open_roots: Arc::new(move || {
+                    keeper_registry
+                        .project_dirs()
+                        .into_iter()
+                        .map(|(root, _)| root)
+                        .collect()
+                }),
+                cancel: cancel.clone(),
+            },
+            Arc::clone(&queue),
+        ));
+        Some(queue)
+    };
+
     // Every work-record change as a fact. The record writers run out of
     // process and append to each project's work log; this follows the logs
     // of the projects this instance holds open.
@@ -948,6 +1021,7 @@ pub(crate) async fn supervisor(
             registry: Arc::clone(&registry),
             sessions: Arc::clone(&ledger),
             cancel: cancel.clone(),
+            keeper: keeper_tx,
         },
     ));
 

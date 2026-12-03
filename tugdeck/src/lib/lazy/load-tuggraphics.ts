@@ -1,7 +1,8 @@
 /**
  * `loadTuggraphics` — singleton lazy loader for the `tuggraphics-wasm`
- * crate, the chart engine. Built on the generic `wasmInit` helper so this
- * file declares only the shape of the engine.
+ * crate, the chart engine, which also draws the cycle map's wires. Built
+ * on the generic `wasmInit` helper so this file declares only the shape of
+ * the engine.
  *
  * New crates default to lazy (tuglaws/wasm-crates.md): a deck that never
  * renders a chart pays nothing for the engine, and nothing in `main.tsx`
@@ -142,6 +143,24 @@ export type DrawOutcome =
 
 export type ValidateOutcome = { status: "valid" } | { status: "invalid"; errors: ChartError[] };
 
+/**
+ * One cycle-map wire drawn by the diagram pen: its stroke's path data, its
+ * filled head's, the stroke's width and dash (empty when solid), and the dot
+ * it may start with as `[cx, cy, r]`.
+ */
+export interface MapWirePath {
+  line: string;
+  head: string;
+  width: number;
+  dash: number[];
+  origin: [number, number, number];
+}
+
+/** Every wire drawn, in the source's order, or every reason it could not be. */
+export type MapWiresOutcome =
+  | { status: "done"; wires: MapWirePath[] }
+  | { status: "invalid"; errors: ChartError[] };
+
 export interface TuggraphicsEngine {
   /** Validates and renders a layer 0 program. */
   render_program(source: string, idPrefix: string): DrawOutcome;
@@ -154,6 +173,8 @@ export interface TuggraphicsEngine {
    * drawing's nothing, an invalid source's own text.
    */
   find_text(source: string, layers: ChartLayers): string;
+  /** The cycle map's routed wires, drawn by the diagram pen's connector. */
+  map_wires(source: string): MapWiresOutcome;
 }
 
 const loader = wasmInit<TuggraphicsEngine, typeof import("../../../crates/tuggraphics-wasm/pkg/tuggraphics_wasm.js")>(
@@ -164,6 +185,7 @@ const loader = wasmInit<TuggraphicsEngine, typeof import("../../../crates/tuggra
     compile_round: (source, opts, table) =>
       mod.compile_round(source, JSON.stringify(opts), JSON.stringify(table)) as ChartRound,
     find_text: (source, layers) => mod.find_text(source, layers),
+    map_wires: (source) => mod.map_wires(source) as MapWiresOutcome,
   }),
 );
 

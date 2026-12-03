@@ -174,6 +174,7 @@ export const HIDDEN_SLASH_COMMANDS: ReadonlySet<string> = new Set<string>([
   "design-login", // authorizes design-system access for /design-sync.
   "rate-limit-options", // usage-limit and upgrade options.
   "project", // sets the claude.ai Project usage is reported against (claude 2.1.322).
+  "access", // lists the account's verification programs in an Ink panel (claude 2.1.332).
 
   // Device / cross-app / teleport — not the session card's concern.
   "ide",

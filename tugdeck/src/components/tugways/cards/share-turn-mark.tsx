@@ -49,6 +49,14 @@ export interface ShareTurnsContextValue {
 export const ShareTurnsContext = React.createContext<ShareTurnsContextValue | null>(null);
 
 /**
+ * `true` on a page that photographs the card's rows — the share page, which
+ * renders a PDF or an image of shared turns. It has no share store, since
+ * nothing on it can be picked or sent, but its footers draw SHARE beside
+ * COPY as the card does, so the picture shows the row the reader saw.
+ */
+export const SharePictureContext = React.createContext(false);
+
+/**
  * Whether `row` carries a mark: any entry row — `user`,
  * `assistant`, `shell` or `refs` — of a committed turn. An in-flight turn has
  * no `TurnEntry` yet and carries none.
@@ -75,17 +83,22 @@ export function shareEntryKeyForRow(row: SessionRowDescriptor): string | null {
 
 /**
  * The mark for a cell's row: a {@link ShareTurnMark} while share mode is on
- * and the row has an entry key ({@link shareEntryKeyForRow}), otherwise
- * `undefined` (the row draws no check).
+ * at its first step, picking turns, and the row has an entry key
+ * ({@link shareEntryKeyForRow}), otherwise `undefined` (the row draws no
+ * check). The second step, format and send, hides the checks: Change Turns
+ * is the way back to the selection.
  */
 export function useShareTurnMark(row: SessionRowDescriptor): React.ReactNode {
   const context = React.useContext(ShareTurnsContext);
-  const active = useSyncExternalStore(
+  const picking = useSyncExternalStore(
     context?.store.subscribe ?? noopSubscribe,
-    () => context?.store.getSnapshot().active ?? false,
+    () => {
+      const snapshot = context?.store.getSnapshot();
+      return snapshot !== undefined && snapshot.active && snapshot.step === "pick";
+    },
   );
   const entryKey = shareEntryKeyForRow(row);
-  if (context === null || !active || entryKey === null || row.turn === undefined) return undefined;
+  if (context === null || !picking || entryKey === null || row.turn === undefined) return undefined;
   return <ShareTurnMark entryKey={entryKey} turnKey={row.turn.turnKey} context={context} />;
 }
 

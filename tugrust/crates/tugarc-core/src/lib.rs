@@ -19,12 +19,24 @@ pub mod sketch;
 /// The cycle record: a container of related arcs, briefs and sketches.
 pub mod cycle;
 
+/// The cycle keeper's records: its log on a cycle, its pins, and the
+/// concerns it has already settled.
+pub mod keeper;
+
 /// The brief record: a brief's own id, every path it has had, and the
 /// commits that changed it.
 pub mod brief;
 
 /// The one lock every work record is written under.
 pub mod record_lock;
+
+/// What the cycle, brief and sketch stores share: ids, finding, listing and
+/// the one spelling of a checkout a record persists.
+pub(crate) mod record_store;
+
+/// The version every work record carries, and the fields a binary does not
+/// know, kept across a save.
+pub mod record_version;
 
 /// The work log: one JSON line per change to a sketch, a brief, a queued arc
 /// or an arc, which tugcast reads into facts.
@@ -109,13 +121,14 @@ pub use oplog::{
     UndoOutcome, list_ops, redo_in, undo_in, undo_resolve_base_in,
 };
 pub use ops::{
-    ArcDetail, ArcDetailFile, ArcDocuments, ArcDraftKey, ArcListItem, ArcStatus, BaseDirtPath,
-    CommitOutcome, CreateOutcome, DeleteDocumentsOutcome, DiscardOutcome, DocumentArgument,
-    JoinBlocker, JoinOptions, JoinOutcome, JoinStrategy, MarkOutcome, OpenOutcome, RecordDocument,
-    RecordShowOutcome, RoundItem, ShowOutcome, StepOutcome, arc_detail_entries_in, arc_draft_key,
-    brief_file, commit_in, create_in, delete_documents_in, derive_stage, discard_in, document_arcs,
-    documents_dir, ensure_tug_excluded, join_in, join_in_flight, join_in_with_progress,
-    join_preflight_in, ledger_file, list_in, mark_in, open_arc, plan_file, show_in, show_record_in,
+    ArcDetail, ArcDetailFile, ArcDocuments, ArcDraftKey, ArcListItem, ArcStatus, ArcStatusStop,
+    BaseDirtPath, CommitOutcome, CreateOutcome, DeleteDocumentsOutcome, DiscardOutcome,
+    DocumentArgument, JoinBlocker, JoinOptions, JoinOutcome, JoinStrategy, MarkOutcome,
+    OpenOutcome, RecordDocument, RecordShowOutcome, RecordStep, RoundItem, ShowOutcome,
+    StepOutcome, arc_detail_entries_in, arc_draft_key, brief_file, commit_in, create_in,
+    delete_documents_in, derive_stage, discard_in, document_arcs, documents_dir,
+    ensure_tug_excluded, join_in, join_in_flight, join_in_with_progress, join_preflight_in,
+    ledger_file, ledger_steps, list_in, mark_in, open_arc, plan_file, show_in, show_record_in,
     sketch_file, status_in, step_done_in, step_start_in, tasks_file, worktree_path,
 };
 pub use replay::{REPLAY_PHASES, ReplayOutcome, ReplayedRounds, replay_onto, replay_watched};

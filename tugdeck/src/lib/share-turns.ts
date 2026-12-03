@@ -42,6 +42,8 @@ import { sessionDisplayTitle } from "@/lib/session-identity";
 import { stripAnsi } from "@/lib/ansi/strip-ansi";
 import { composeShellShareText } from "@/lib/shell-share";
 import { turnNumberAt, walkTurnGroups } from "@/lib/session-transcript-data-source";
+import { deriveContextWindows } from "@/lib/code-session-store/end-state";
+import { agentTokensForTurn } from "@/lib/code-session-store/select-jobs";
 import { turnEntryToMarkdown } from "@/lib/turn-entry-markdown";
 import type { ToolCallMode } from "@/lib/turn-entry-markdown";
 import { readChartShareState, type ChartShareState } from "@/lib/chart/chart-share-state";
@@ -50,13 +52,18 @@ import type { ChartLayers } from "@/lib/lazy/load-tuggraphics";
 
 export { toolCallSummaryLine } from "@/lib/turn-entry-markdown";
 
-/** How a share writes tool calls; `summaries` is the default. */
-export type ShareToolMode = ToolCallMode;
+/**
+ * How much of an answer a share includes: `response` (the default) is the
+ * answer's final response alone — its text after its last tool call, or its
+ * last run of text when it ends on a call — and `summaries` and `full` keep
+ * the whole answer, its tool calls written as one line each or in full.
+ */
+export type ShareToolMode = "response" | "summaries" | "full";
 
-/** The three outputs a share makes. */
-export type ShareFormat = "markdown" | "pdf" | "png";
+/** The four outputs a share makes. */
+export type ShareFormat = "markdown" | "rtf" | "pdf" | "png";
 
-const TOOL_MODES: ReadonlySet<string> = new Set(["summaries", "full", "none"]);
+const TOOL_MODES: ReadonlySet<string> = new Set(["response", "summaries", "full"]);
 
 // ---------------------------------------------------------------------------
 // Selection
@@ -127,6 +134,58 @@ export function extendTo(
   return { selected, anchor: state.anchor };
 }
 
+/** How many addresses {@link shareSelectionLine} names before it counts the rest. */
+const SELECTION_LINE_ADDRESSES = 6;
+
+/**
+ * The address each selected entry wears in the card, in transcript order: a
+ * prompt `#u{turn}` (`#u{turn}.{n}` for a later prompt merged into the turn),
+ * an answer `#a{turn}` (likewise), a shell exchange `#s{n}` and a refs run
+ * `#r{n}`, each ink sequence counted over the transcript's own turns.
+ */
+export function shareEntryAddresses(
+  transcript: ReadonlyArray<TurnEntry>,
+  snapshot: Pick<CodeSessionSnapshot, "replayWindow">,
+  selected: ReadonlySet<string>,
+): string[] {
+  const addresses: string[] = [];
+  let shell = 0;
+  let refs = 0;
+  transcript.forEach((turn, index) => {
+    if (turn.origin === "shell") shell += 1;
+    else if (turn.origin === "refs") refs += 1;
+    const ordinals = { user: 0, assistant: 0 };
+    for (const group of walkTurnGroups(turn.messages, false, turn.origin)) {
+      const key = shareEntryKey(turn.turnKey, group.start);
+      if (group.kind === "shell" || group.kind === "refs") {
+        if (selected.has(key)) addresses.push(group.kind === "shell" ? `#s${shell}` : `#r${refs}`);
+        continue;
+      }
+      const kind = group.kind === "user" ? "user" : "assistant";
+      const ordinal = ordinals[kind];
+      ordinals[kind] += 1;
+      if (!selected.has(key)) continue;
+      const base = `#${kind === "user" ? "u" : "a"}${turnNumberAt(snapshot, index)}`;
+      addresses.push(ordinal === 0 ? base : `${base}.${ordinal + 1}`);
+    }
+  });
+  return addresses;
+}
+
+/**
+ * The shade's description of a selection, in its second step: how many
+ * entries, and their addresses — "1 turn · #a17", "4 turns · #u17, #a17,
+ * #u18, #a18" — the first few named and the rest counted, so a long
+ * selection stays one line.
+ */
+export function shareSelectionLine(addresses: ReadonlyArray<string>): string {
+  if (addresses.length === 0) return "No turns selected";
+  const noun = addresses.length === 1 ? "1 turn" : `${addresses.length} turns`;
+  const named = addresses.slice(0, SELECTION_LINE_ADDRESSES).join(", ");
+  const rest = addresses.length - SELECTION_LINE_ADDRESSES;
+  return rest > 0 ? `${noun} · ${named} and ${rest} more` : `${noun} · ${named}`;
+}
+
 // ---------------------------------------------------------------------------
 // The slice
 // ---------------------------------------------------------------------------
@@ -135,11 +194,12 @@ export function extendTo(
  * The turns holding a selected entry, in transcript order — whatever order
  * the set was built in — each carrying only its selected entries' messages,
  * deep-copied so the live transcript is never touched, with every
- * `assistant_thinking` message removed, and under `none` every `tool_use`
- * message removed. `summaries` and `full` keep the tool calls: the render
- * page shows them collapsed or open ({@link shareExpansionOverrides}), and
- * the Markdown writes them as lines or sections. An ink turn's one message
- * is kept whole.
+ * `assistant_thinking` message removed. Under `response` a selected answer
+ * keeps only its final response ({@link responseIndices}); a prompt is kept
+ * whole. `summaries` and `full` keep the whole answer and its tool calls: the
+ * render page shows them collapsed or open ({@link shareExpansionOverrides}),
+ * and the Markdown writes them as lines or sections. An ink turn's one
+ * message is kept whole under every mode.
  */
 export function buildShareSlice(
   transcript: ReadonlyArray<TurnEntry>,
@@ -149,28 +209,66 @@ export function buildShareSlice(
   const slice: TurnEntry[] = [];
   for (const turn of transcript) {
     const kept = new Set<number>();
-    for (const entry of turnEntries(turn)) {
-      if (!selected.has(entry.key)) continue;
+    for (const entry of walkTurnGroups(turn.messages, false, turn.origin)) {
+      if (!selected.has(shareEntryKey(turn.turnKey, entry.start))) continue;
+      if (toolMode === "response" && entry.kind === "assistant") {
+        for (const i of responseIndices(turn.messages, entry.start, entry.end)) kept.add(i);
+        continue;
+      }
       for (let i = entry.start; i < entry.end; i += 1) kept.add(i);
     }
     if (kept.size === 0) continue;
     const copy = structuredClone(turn) as TurnEntry;
-    const messages = copy.messages.filter(
-      (m, i) =>
-        kept.has(i) &&
-        m.kind !== "assistant_thinking" &&
-        !(toolMode === "none" && m.kind === "tool_use"),
-    );
+    const messages = copy.messages.filter((m, i) => kept.has(i) && m.kind !== "assistant_thinking");
     slice.push({ ...copy, messages });
   }
   return slice;
 }
 
 /**
+ * The indices of an answer's final response, among `messages[start, end)`:
+ * every `assistant_text` after the answer's last `tool_use` (all of them when
+ * it made no call). An answer that ends on a call has no text after it, so
+ * its last run of text is the response instead — the `assistant_text`
+ * messages before that call with no call between them, thinking passed over.
+ * Empty for an answer with no text at all.
+ */
+export function responseIndices(
+  messages: ReadonlyArray<Message>,
+  start: number,
+  end: number,
+): number[] {
+  let lastTool = start - 1;
+  for (let i = start; i < end; i += 1) {
+    if (messages[i].kind === "tool_use") lastTool = i;
+  }
+  const after: number[] = [];
+  for (let i = lastTool + 1; i < end; i += 1) {
+    if (messages[i].kind === "assistant_text") after.push(i);
+  }
+  if (after.length > 0) return after;
+  let i = end - 1;
+  while (i >= start && messages[i].kind !== "assistant_text") i -= 1;
+  const run: number[] = [];
+  for (; i >= start && messages[i].kind !== "tool_use"; i -= 1) {
+    if (messages[i].kind === "assistant_text") run.unshift(i);
+  }
+  return run;
+}
+
+/**
+ * How the Markdown writer writes a share's tool calls. A `response` slice
+ * holds no calls, so it is written as prose alone.
+ */
+function markdownToolMode(toolMode: ShareToolMode): ToolCallMode {
+  return toolMode === "response" ? "none" : toolMode;
+}
+
+/**
  * The tool blocks' collapsed state on the render page, by `toolUseId`, in the
  * shape a `ToolBlockExpansionState` restores: `true` (collapsed, header only)
  * for every top-level call under `summaries`, `false` (open) under `full`, and
- * nothing under `none`, whose slice holds no calls. A subagent's child calls
+ * nothing under `response`, whose slice holds no calls. A subagent's child calls
  * draw inside their parent's block and take no override.
  */
 export function shareExpansionOverrides(
@@ -178,7 +276,7 @@ export function shareExpansionOverrides(
   toolMode: ShareToolMode,
 ): Record<string, boolean> {
   const overrides: Record<string, boolean> = {};
-  if (toolMode === "none") return overrides;
+  if (toolMode === "response") return overrides;
   for (const turn of turns) {
     for (const m of turn.messages) {
       if (m.kind === "tool_use" && m.parentToolUseId === undefined) {
@@ -303,6 +401,9 @@ function mapMessageStrings(m: Message, f: (s: string) => string): Message {
             : {}),
           ...(atom.sketch !== undefined
             ? { sketch: mapStrings(atom.sketch, f) as typeof atom.sketch }
+            : {}),
+          ...(atom.cycle !== undefined
+            ? { cycle: mapStrings(atom.cycle, f) as typeof atom.cycle }
             : {}),
         })),
       };
@@ -478,7 +579,7 @@ export function shareDocumentMarkdown(input: {
       const speaker = header !== null && turn.origin === "wheel" ? "Wheel" : "You";
       sections.push(`## ${speaker}\n\n${prompt.trim()}`);
     }
-    const assistant = turnEntryToMarkdown(turn, { toolMode });
+    const assistant = turnEntryToMarkdown(turn, { toolMode: markdownToolMode(toolMode) });
     if (assistant.length > 0) {
       sections.push(`## Claude\n\n${assistant}`);
     }
@@ -537,6 +638,8 @@ export interface ShareRenderDocument {
   turns: TurnEntry[];
   /** Each turn's number in the card, parallel to `turns`. */
   turnNumbers: number[];
+  /** Each turn's token figures in the card, parallel to `turns`. */
+  turnTokens: ShareTurnTokens[];
   /** The settled runs of the offers in the slice's messages, scrubbed, so the
    *  render shows each result under its offer as the card does. */
   offerRuns: RunOfferRun[];
@@ -576,6 +679,46 @@ export function shareTurnNumbers(
   });
 }
 
+/** The token figures a turn's footer shows in the card it came from. */
+export interface ShareTurnTokens {
+  /** The signed change the turn made to the context window. */
+  tokens: number;
+  /** What the turn's subagents spent, in contexts of their own. */
+  agentTokens: number;
+}
+
+/**
+ * The token figures each slice turn wears in the card, parallel to `slice`:
+ * the per-turn delta `window(N) − window(N−1)` walked over the whole of
+ * `transcript`, and the agent spend read from the turn's messages in
+ * `transcript` against `snapshot`'s jobs. A share page holds only the picked
+ * turns, so walking its own snapshot would difference each turn against the
+ * previous *picked* turn, and the first against nothing, showing the whole
+ * context window as one turn's spend. A slice turn the transcript does not
+ * hold reads zeros.
+ */
+export function shareTurnTokens(
+  slice: ReadonlyArray<TurnEntry>,
+  transcript: ReadonlyArray<TurnEntry>,
+  snapshot: CodeSessionSnapshot,
+): ShareTurnTokens[] {
+  const windows = deriveContextWindows(
+    transcript.map((t) => t.cost),
+    snapshot.sessionInitTokens ?? 0,
+    transcript.map((t) => t.compactionPostTotal ?? null),
+  );
+  const indexByKey = new Map<string, number>();
+  transcript.forEach((turn, index) => indexByKey.set(turn.turnKey, index));
+  return slice.map((turn) => {
+    const index = indexByKey.get(turn.turnKey);
+    if (index === undefined) return { tokens: 0, agentTokens: 0 };
+    return {
+      tokens: windows[index]?.perTurn ?? 0,
+      agentTokens: agentTokensForTurn(transcript[index]!.messages, snapshot.jobs),
+    };
+  });
+}
+
 /** The render document for a (scrubbed) slice and its header. */
 export function buildShareRenderDocument(input: {
   theme: string;
@@ -584,6 +727,7 @@ export function buildShareRenderDocument(input: {
   modelName: string | null;
   slice: TurnEntry[];
   turnNumbers: number[];
+  turnTokens: ShareTurnTokens[];
   offerRuns: RunOfferRun[];
   charts: ChartShareState;
 }): ShareRenderDocument {
@@ -596,6 +740,7 @@ export function buildShareRenderDocument(input: {
     modelName: input.modelName,
     turns: input.slice,
     turnNumbers: input.turnNumbers,
+    turnTokens: input.turnTokens,
     offerRuns: input.offerRuns,
     charts: input.charts,
   };
@@ -654,6 +799,10 @@ function readTurnsDocument(value: Record<string, unknown>): ShareRenderDocument 
     }
   }
   if (!value.turnNumbers.every((n) => typeof n === "number" && Number.isInteger(n))) return null;
+  if (!Array.isArray(value.turnTokens) || value.turnTokens.length !== value.turns.length) return null;
+  for (const t of value.turnTokens) {
+    if (!isRecord(t) || typeof t.tokens !== "number" || typeof t.agentTokens !== "number") return null;
+  }
   if (!Array.isArray(value.offerRuns)) return null;
   for (const run of value.offerRuns) {
     if (

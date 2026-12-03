@@ -208,6 +208,29 @@ export function deriveChangesRouteSnapshot(
 const EMPTY_SNAPSHOT: WorkspacesChangesetSnapshot = { projects: [] };
 
 /**
+ * The paths a card could claim outright: the unattributed bucket and the
+ * orphans, in that order — the two sections whose header already offers
+ * "Claim all". Exported for unit tests.
+ */
+export function claimablePaths(snapshot: ChangesRouteSnapshot): string[] {
+  return [
+    ...snapshot.unattributed.map((file) => file.path),
+    ...snapshot.orphaned.map((file) => file.path),
+  ];
+}
+
+/**
+ * The offer Auto-Message makes instead of a refusal when this session holds no
+ * files but the tree has changes nobody claims: claim them all, then describe
+ * them. `paths` is what the press saw; Claim All reads the live set again.
+ */
+export interface ClaimOffer {
+  paths: readonly string[];
+  /** The `force` the Auto-Message press carried, replayed after the claim. */
+  force: boolean;
+}
+
+/**
  * Per-card Changes-route store ([P07]). Constructed with the card's binding;
  * subscribes to the app-level `ChangesetAllStore` singleton and republishes
  * a filtered, selection-aware slice. `dispose` unsubscribes.
@@ -231,6 +254,15 @@ export class ChangesRouteController extends Subscribable {
   private readonly _allStore: ChangesetAllStore | null;
   private readonly _unsubscribe: () => void;
   private _snapshot: ChangesRouteSnapshot;
+  /** The standing claim offer, or null ({@link claimOffer}). */
+  private _claimOffer: ClaimOffer | null = null;
+  /**
+   * A draft owed once an accepted claim lands: the `force` to send it with, or
+   * null when nothing is owed. Settled by the entry gaining files (send), or by
+   * the claim failing or claiming nothing (drop) — watched, never timed.
+   */
+  private _draftAfterClaim: boolean | null = null;
+  private _unsubscribeVerbs: (() => void) | null = null;
 
   constructor(
     binding: ChangesRouteBinding,
@@ -255,7 +287,43 @@ export class ChangesRouteController extends Subscribable {
 
   private _recompute(): void {
     this._snapshot = this._derive();
+    const held = this._snapshot.entry?.files.length ?? 0;
+    // An offer outlives nothing it was about: once this session holds files,
+    // or nothing is left to claim, Auto-Message no longer needs to ask.
+    if (
+      this._claimOffer !== null &&
+      (held > 0 || claimablePaths(this._snapshot).length === 0)
+    ) {
+      this._claimOffer = null;
+    }
     this.notify();
+    if (this._draftAfterClaim !== null && held > 0) {
+      const force = this._draftAfterClaim;
+      this._settleDraftAfterClaim();
+      this.requestDraft(force);
+    }
+  }
+
+  private _settleDraftAfterClaim(): void {
+    this._draftAfterClaim = null;
+    this._unsubscribeVerbs?.();
+    this._unsubscribeVerbs = null;
+  }
+
+  /** Watch the accepted claim's round trip, dropping the owed draft on a miss. */
+  private _watchClaim(): void {
+    const verbs = getChangesetVerbStore();
+    if (verbs === null) return;
+    this._unsubscribeVerbs?.();
+    this._unsubscribeVerbs = verbs.subscribe(() => {
+      if (this._draftAfterClaim === null) return;
+      const state = verbs.claimState(this.entryKey);
+      // A refused claim speaks in the band as itself; a claim that took
+      // nothing leaves nothing to describe. Either way the draft is not owed.
+      if (state.phase === "error" || (state.phase === "done" && state.claimed === 0)) {
+        this._settleDraftAfterClaim();
+      }
+    });
   }
 
   // ── Store surface ([L02]) ──────────────────────────────────────────────
@@ -455,6 +523,17 @@ export class ChangesRouteController extends Subscribable {
    *  confirmed Regenerate — the only path that overwrites an edited draft
    *  ([P03]). */
   requestDraft(force = false): void {
+    // A session holding no files has nothing to describe, and the server says
+    // so as a refusal. When the tree has changes nobody claims, the useful
+    // answer is the way out instead: offer to claim them all, then draft.
+    if ((this._snapshot.entry?.files.length ?? 0) === 0) {
+      const paths = claimablePaths(this._snapshot);
+      if (paths.length > 0) {
+        this._claimOffer = { paths, force };
+        this.notify();
+        return;
+      }
+    }
     getChangesetDraftStore()?.requestDraft(
       this.workspaceKey,
       this.draftOwnerKind,
@@ -463,7 +542,35 @@ export class ChangesRouteController extends Subscribable {
     );
   }
 
+  /** The standing claim offer Auto-Message made, or null ([L02] read). */
+  claimOffer = (): ClaimOffer | null => this._claimOffer;
+
+  /**
+   * Accept the claim offer: claim every claimable path as the tree stands now,
+   * and owe the Auto-Message the offer interrupted, sent when the claimed files
+   * arrive in this session's entry.
+   */
+  acceptClaimOffer(): void {
+    const offer = this._claimOffer;
+    if (offer === null) return;
+    this._claimOffer = null;
+    const paths = claimablePaths(this._snapshot);
+    this.notify();
+    if (paths.length === 0) return;
+    this._draftAfterClaim = offer.force;
+    this._watchClaim();
+    this.claim(paths);
+  }
+
+  /** Put the claim offer down, claiming nothing and drafting nothing. */
+  cancelClaimOffer(): void {
+    if (this._claimOffer === null) return;
+    this._claimOffer = null;
+    this.notify();
+  }
+
   dispose(): void {
+    this._settleDraftAfterClaim();
     this._unsubscribe();
     this.clearListeners();
   }

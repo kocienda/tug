@@ -38,8 +38,11 @@ use tugtool_core::session::now_iso8601;
 use crate::error::ArcError;
 use crate::ops::{first_heading, main_repo_root};
 use crate::record_lock::{LockMode, hold};
-use crate::sketch::{valid_id, write_atomically};
-use crate::work_log::{self, By, Privacy, WorkKind, WorkObject};
+use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
+use crate::record_version::{BASE_VERSION, Extra, refuse_newer, unversioned};
+#[cfg(test)]
+use crate::work_log::Privacy;
+use crate::work_log::{self, By, WorkKind, WorkObject};
 
 /// The record file in each brief's directory.
 pub const BRIEF_JSON: &str = "brief.json";
@@ -69,6 +72,9 @@ pub struct BriefVersion {
 /// A brief's record: its `brief.json`, and where it lies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BriefRecord {
+    /// The record's version ([`crate::record_version`]); 1 when absent.
+    #[serde(default = "unversioned")]
+    pub version: u32,
     pub id: String,
     pub created: String,
     /// The checkout the brief belongs to, in the gateway's canonical form.
@@ -91,6 +97,9 @@ pub struct BriefRecord {
     /// One per commit that changed it, oldest first.
     #[serde(default)]
     pub versions: Vec<BriefVersion>,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
     /// The record's directory. Read from where it was found, never stored.
     #[serde(skip)]
     pub dir: PathBuf,
@@ -149,50 +158,109 @@ fn id_line_text(id: &str) -> String {
     format!("<!-- tug-brief: {id} -->")
 }
 
-/// Write the id line above the first line of `file`, unless the file already
-/// carries one. Returns whether it wrote.
+/// Write the id line for `id` above the first line of `file`, unless the file
+/// already carries it. A file carrying another id, a copy's or another
+/// checkout's, has that line replaced. Returns whether it wrote.
 fn write_id_line(file: &Path, id: &str) -> Result<bool, ArcError> {
     let text =
         fs::read_to_string(file).map_err(|e| ArcError::io("could not read the brief", file, e))?;
-    if id_line(&text).is_some() {
-        return Ok(false);
-    }
-    let written = format!("{}\n{text}", id_line_text(id));
+    let written = match id_line(&text) {
+        Some(carried) if carried == id => return Ok(false),
+        Some(_) => {
+            // The id line is the first non-empty line; keep what follows it.
+            let start = text.len() - text.trim_start().len();
+            let rest = &text[start..];
+            let after = rest.find('\n').map_or("", |at| &rest[at + 1..]);
+            format!("{}{}\n{after}", &text[..start], id_line_text(id))
+        }
+        None => format!("{}\n{text}", id_line_text(id)),
+    };
     write_atomically(file, written.as_bytes(), "brief")?;
     Ok(true)
 }
 
 /// A brief path as the record keeps it: trimmed, any leading `./` taken off,
-/// and an absolute path inside the checkout made relative to its root.
-/// Refused when empty or outside the checkout.
-fn relative_path(repo: &Path, brief: &str) -> Result<String, ArcError> {
+/// and a path inside the checkout made relative to its root. A path outside
+/// the checkout, as a Briefs Directory set elsewhere gives, is kept absolute
+/// in the gateway's form ([L29]). Refused when empty or the root itself.
+pub(crate) fn relative_path(repo: &Path, brief: &str) -> Result<String, ArcError> {
     let brief = crate::cycle::normal_brief(brief);
     if brief.is_empty() {
         return Err(ArcError::Refused("no brief path was given".into()));
     }
     let given = Path::new(brief);
-    if !given.is_absolute() {
+    let climbs = given
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir));
+    if !given.is_absolute() && !climbs {
         return Ok(brief.to_string());
     }
     let root = main_repo_root(repo);
-    let canonical = |p: &Path| tugcore::pathform::resolve_to_claude_form(p);
-    let inside = given
+    let full = lexical(&root.join(given));
+    let canonical = gateway;
+    let inside = full
         .strip_prefix(&root)
         .ok()
         .map(Path::to_path_buf)
         .or_else(|| {
-            canonical(given)
+            canonical(&full)
                 .strip_prefix(canonical(&root))
                 .ok()
                 .map(Path::to_path_buf)
         });
     match inside {
         Some(rel) if !rel.as_os_str().is_empty() => Ok(rel.to_string_lossy().into_owned()),
-        _ => Err(ArcError::Refused(format!(
-            "{brief} is outside the checkout at {}",
-            root.display()
+        Some(_) => Err(ArcError::Refused(format!(
+            "{brief} is the checkout's root, not a brief"
         ))),
+        None => Ok(canonical(&full).to_string_lossy().into_owned()),
     }
+}
+
+/// `path` in the gateway's form ([L29]), for a path that may no longer be on
+/// disk: its deepest ancestor that is, resolved, and the rest as written.
+fn gateway(path: &Path) -> PathBuf {
+    let mut base = path;
+    let mut rest: Vec<&std::ffi::OsStr> = Vec::new();
+    while !base.exists() {
+        let (Some(parent), Some(name)) = (base.parent(), base.file_name()) else {
+            return path.to_path_buf();
+        };
+        rest.push(name);
+        base = parent;
+    }
+    let mut out = tugcore::pathform::resolve_to_claude_form(base);
+    for name in rest.into_iter().rev() {
+        out.push(name);
+    }
+    out
+}
+
+/// `path` with each `.` dropped and each `..` folding the part before it,
+/// without asking the file system.
+fn lexical(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Whether the file at `path` under `root` still carries the id line of
+/// `id`: the record's own file is still where the record says, so another
+/// file carrying that id is a copy of it. A file there carrying another id,
+/// or none, is not the record's, as after two briefs trade names.
+fn still_holds(root: &Path, path: &str, id: &str) -> bool {
+    fs::read_to_string(root.join(path))
+        .ok()
+        .is_some_and(|text| id_line(&text) == Some(id))
 }
 
 /// Find the record of the brief at `path`, without minting one: by the
@@ -213,10 +281,14 @@ fn resolve_moving(paths: &Paths, repo: &Path, path: &str) -> Option<(BriefRecord
     let here = project_dir_of(repo);
 
     if let Some(id) = carried {
-        let found = read_record(&brief_root(paths, repo).join(id))
-            .or_else(|| find_brief(paths, id).into_iter().next().map(|(_, r)| r));
-        if let Some(record) = found {
-            return Some(moved_if_new(record, &rel, &here));
+        // Only this checkout's store answers an id line: one copied from
+        // another project names a record that is not this brief's.
+        if let Some(record) = read_record(&brief_root(paths, repo).join(id)) {
+            // The original still in its place makes this file a copy, with
+            // a record of its own.
+            if record.path == rel || !still_holds(&root, &record.path, id) {
+                return Some(moved_if_new(record, &rel, &here));
+            }
         }
     }
 
@@ -249,10 +321,15 @@ fn resolve_moving(paths: &Paths, repo: &Path, path: &str) -> Option<(BriefRecord
     Some(moved_if_new(record, &rel, &here))
 }
 
-/// `record` found at `rel`: when that is not its path and it belongs to this
-/// checkout, the move is written and the old path returned beside it.
+/// `record` found at `rel`: when that is not its path, the file at its path
+/// is no longer its own, and it belongs to this checkout, the move is written
+/// and the old path returned beside it. A record whose file is still in its
+/// place has not moved: the file at `rel` is a copy.
 fn moved_if_new(record: BriefRecord, rel: &str, here: &str) -> (BriefRecord, Option<String>) {
     if record.path == rel || record.project_dir != here {
+        return (record, None);
+    }
+    if still_holds(Path::new(&record.project_dir), &record.path, &record.id) {
         return (record, None);
     }
     let from = record.path.clone();
@@ -391,6 +468,8 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
             let id = carried.unwrap_or_else(|| mint_id(paths));
             let now = now_iso8601();
             let record = BriefRecord {
+                version: BASE_VERSION,
+                extra: Extra::new(),
                 id: id.clone(),
                 created: now.clone(),
                 project_dir: project_dir_of(repo),
@@ -401,10 +480,7 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
                 }],
                 title,
                 sketches: Vec::new(),
-                written_by: match by.privacy {
-                    Privacy::Private => None,
-                    _ => by.session.clone(),
-                },
+                written_by: by.public_session().map(str::to_owned),
                 versions: Vec::new(),
                 dir: store.join(&id),
             };
@@ -610,23 +686,7 @@ fn add_versions(record: &mut BriefRecord, versions: &[BriefVersion]) -> bool {
 /// Every record of `id` under the data root, each with the project state dir
 /// it was found in.
 pub fn find_brief(paths: &Paths, id: &str) -> Vec<(PathBuf, BriefRecord)> {
-    if !valid_id(id) {
-        return Vec::new();
-    }
-    let projects = paths.base_data_dir.join("projects");
-    let Ok(read) = fs::read_dir(&projects) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(PathBuf, BriefRecord)> = read
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter_map(|state| {
-            let record = read_record(&state.join("briefs").join(id))?;
-            Some((state, record))
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    record_store::find_in_projects(paths, "briefs", id, read_record)
 }
 
 /// This checkout's briefs, the most recently changed first.
@@ -686,8 +746,11 @@ fn commit_time(root: &Path, sha: &str) -> Option<String> {
     (!at.is_empty()).then(|| at.to_string())
 }
 
-/// What git printed for `args` in `root`, or `None` when it failed.
+/// What git printed for `args` in `root`, or `None` when it failed or when
+/// the host-tools gate finds no git safe to run: on a Mac with no developer
+/// directory, `/usr/bin/git` is Apple's shim, and running it raises a modal.
 fn git_text(root: &Path, args: &[&str]) -> Option<String> {
+    tugcore::host_tools::cached_probe().git_version.as_ref()?;
     let out = tugcore::git_command()
         .args(["-c", "core.quotePath=false"])
         .args(args)
@@ -702,23 +765,7 @@ fn git_text(root: &Path, args: &[&str]) -> Option<String> {
 
 /// A fresh id no checkout's store under the data root already holds.
 fn mint_id(paths: &Paths) -> String {
-    loop {
-        let id = format!("{:08x}", rand::random::<u32>());
-        if find_brief(paths, &id).is_empty() {
-            return id;
-        }
-    }
-}
-
-fn project_dir_of(repo: &Path) -> String {
-    // [L29]: a persisted and compared path goes through the gateway.
-    canonical_dir(&main_repo_root(repo))
-}
-
-fn canonical_dir(dir: &Path) -> String {
-    tugcore::pathform::resolve_to_claude_form(dir)
-        .to_string_lossy()
-        .into_owned()
+    record_store::mint_id(|id| !find_brief(paths, id).is_empty())
 }
 
 fn read_record(dir: &Path) -> Option<BriefRecord> {
@@ -730,6 +777,7 @@ fn read_record(dir: &Path) -> Option<BriefRecord> {
 }
 
 fn write_record(record: &BriefRecord) -> Result<(), ArcError> {
+    refuse_newer("brief", &record.id, record.version)?;
     fs::create_dir_all(&record.dir)
         .map_err(|e| ArcError::io("could not create the brief record", &record.dir, e))?;
     let json = serde_json::to_string_pretty(record)
@@ -742,13 +790,7 @@ fn write_record(record: &BriefRecord) -> Result<(), ArcError> {
 }
 
 fn records_in(root: &Path) -> Vec<BriefRecord> {
-    let Ok(read) = fs::read_dir(root) else {
-        return Vec::new();
-    };
-    read.filter_map(|e| e.ok())
-        .filter(|e| valid_id(&e.file_name().to_string_lossy()))
-        .filter_map(|e| read_record(&e.path()))
-        .collect()
+    record_store::records_in(root, read_record)
 }
 
 #[cfg(test)]
@@ -774,6 +816,50 @@ mod tests {
         init_git_repo(&repo);
         let paths = Paths::under(&temp.path().join("state"));
         (temp, repo, paths)
+    }
+
+    fn brief_by_hand(dir: &Path, version: Option<u32>) {
+        fs::create_dir_all(dir).unwrap();
+        let mut record = serde_json::json!({
+            "id": "0000abcd",
+            "created": "2026-11-01T00:00:00Z",
+            "project_dir": "/tmp/repo",
+            "path": "briefs/x.md",
+            "later_field": ["kept"],
+        });
+        if let Some(v) = version {
+            record["version"] = v.into();
+        }
+        fs::write(dir.join(BRIEF_JSON), record.to_string()).unwrap();
+    }
+
+    #[test]
+    fn a_brief_record_keeps_the_fields_this_binary_does_not_know() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("0000abcd");
+        brief_by_hand(&dir, None);
+        let mut record = read_record(&dir).unwrap();
+        assert_eq!(record.version, 1, "a record with no version is version 1");
+        record.title = Some("X".into());
+        write_record(&record).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(BRIEF_JSON)).unwrap()).unwrap();
+        assert_eq!(after["title"], "X");
+        assert_eq!(after["version"], 1);
+        assert_eq!(after["later_field"], serde_json::json!(["kept"]));
+    }
+
+    #[test]
+    fn a_newer_brief_record_is_read_and_never_saved() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("0000abcd");
+        brief_by_hand(&dir, Some(crate::record_version::RECORD_VERSION + 1));
+        let before = fs::read(dir.join(BRIEF_JSON)).unwrap();
+        let record = read_record(&dir).unwrap();
+        assert_eq!(record.version, crate::record_version::RECORD_VERSION + 1);
+        let err = write_record(&record).unwrap_err();
+        assert!(err.to_string().contains("too old"), "{err}");
+        assert_eq!(fs::read(dir.join(BRIEF_JSON)).unwrap(), before);
     }
 
     fn write(repo: &Path, rel: &str, text: &str) {
@@ -1009,6 +1095,16 @@ mod tests {
         let line = work_lines(&paths, &repo).remove(0);
         assert_eq!(line.kind, WorkKind::BriefRecorded);
         assert_eq!(line.session.as_deref(), Some("secret-session"));
+
+        // A session whose privacy nobody answered for is kept off the
+        // record the same way.
+        write(&repo, "briefs/b-brief.md", BODY);
+        let unknown = By {
+            privacy: Privacy::Unknown,
+            ..by
+        };
+        let out = record(&paths, &repo, "briefs/b-brief.md", &[], &unknown).unwrap();
+        assert_eq!(find_brief(&paths, &out.id)[0].1.written_by, None);
     }
 
     #[test]
@@ -1041,12 +1137,123 @@ mod tests {
     }
 
     #[test]
-    fn an_absolute_path_inside_the_checkout_is_made_relative() {
+    fn an_absolute_path_inside_the_checkout_is_made_relative_and_one_outside_is_kept() {
         let (_t, repo, paths) = scratch_repo();
         write(&repo, "briefs/a-brief.md", BODY);
         let abs = repo.join("briefs/a-brief.md");
         let out = ensure(&paths, &repo, &abs.to_string_lossy(), &By::none()).unwrap();
         assert_eq!(out.path, "briefs/a-brief.md");
-        assert!(ensure(&paths, &repo, "/elsewhere/brief.md", &By::none()).is_err());
+        // A climb that comes back inside is inside.
+        let back = ensure(&paths, &repo, "briefs/../briefs/a-brief.md", &By::none()).unwrap();
+        assert_eq!(back.id, out.id);
+        // A path outside the checkout is kept absolute; the root is no brief.
+        let out = ensure(&paths, &repo, "/elsewhere/brief.md", &By::none()).unwrap();
+        assert_eq!(out.path, "/elsewhere/brief.md");
+        assert!(ensure(&paths, &repo, &repo.to_string_lossy(), &By::none()).is_err());
+    }
+
+    #[test]
+    fn a_copy_beside_its_original_gets_a_record_and_an_id_line_of_its_own() {
+        let (_t, repo, paths) = scratch_repo();
+        write(&repo, "briefs/a-brief.md", BODY);
+        let original = record(&paths, &repo, "briefs/a-brief.md", &[], &By::none()).unwrap();
+        let text = fs::read_to_string(repo.join("briefs/a-brief.md")).unwrap();
+        write(&repo, "briefs/b-brief.md", &text);
+
+        let copy = ensure(&paths, &repo, "briefs/b-brief.md", &By::none()).unwrap();
+        assert!(copy.minted);
+        assert_ne!(copy.id, original.id);
+        assert_eq!(copy.moved_from, None);
+        let kept = resolve(&paths, &repo, "briefs/a-brief.md").unwrap();
+        assert_eq!(
+            (kept.id.as_str(), kept.path.as_str()),
+            (original.id.as_str(), "briefs/a-brief.md")
+        );
+        assert_eq!(
+            resolve(&paths, &repo, "briefs/b-brief.md").unwrap().id,
+            copy.id
+        );
+
+        // Recorded, the copy's id line becomes its own, and the rest stays.
+        let recorded = record(&paths, &repo, "briefs/b-brief.md", &[], &By::none()).unwrap();
+        assert_eq!(recorded.id, copy.id);
+        assert!(recorded.id_line_written);
+        let after = fs::read_to_string(repo.join("briefs/b-brief.md")).unwrap();
+        assert_eq!(id_line(&after), Some(copy.id.as_str()));
+        assert!(after.ends_with(BODY));
+        assert_eq!(after.lines().filter(|l| l.contains("tug-brief")).count(), 1);
+
+        // Moved away from its place, the original's record follows it.
+        fs::rename(
+            repo.join("briefs/a-brief.md"),
+            repo.join("briefs/c-brief.md"),
+        )
+        .unwrap();
+        let moved = resolve(&paths, &repo, "briefs/c-brief.md").unwrap();
+        assert_eq!(
+            (moved.id.as_str(), moved.path.as_str()),
+            (original.id.as_str(), "briefs/c-brief.md")
+        );
+    }
+
+    #[test]
+    fn an_id_line_from_another_checkout_is_not_this_briefs_record() {
+        let (_t, repo, paths) = scratch_repo();
+        let other = repo.parent().unwrap().join("other");
+        init_git_repo(&other);
+        write(&other, "briefs/x-brief.md", BODY);
+        let foreign = record(&paths, &other, "briefs/x-brief.md", &[], &By::none()).unwrap();
+        let text = fs::read_to_string(other.join("briefs/x-brief.md")).unwrap();
+        write(&repo, "briefs/x-brief.md", &text);
+
+        assert!(resolve(&paths, &repo, "briefs/x-brief.md").is_none());
+        let here = record(&paths, &repo, "briefs/x-brief.md", &[], &By::none()).unwrap();
+        assert!(here.minted);
+        assert_ne!(here.id, foreign.id);
+        assert_eq!(here.path, "briefs/x-brief.md");
+        let theirs = find_brief(&paths, &foreign.id);
+        assert_eq!(theirs.len(), 1);
+        assert_eq!(theirs[0].1.path, "briefs/x-brief.md");
+        assert_eq!(theirs[0].1.project_dir, project_dir_of(&other));
+    }
+
+    #[test]
+    fn a_brief_outside_the_checkout_is_recorded_by_its_absolute_path() {
+        let (temp, repo, paths) = scratch_repo();
+        let outside = temp.path().join("all-briefs");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("far-brief.md"), BODY).unwrap();
+        let abs = outside.join("far-brief.md");
+        let out = record(&paths, &repo, &abs.to_string_lossy(), &[], &By::none()).unwrap();
+        assert_eq!(out.path, gateway(&abs).to_string_lossy());
+        assert!(out.id_line_written);
+        assert_eq!(
+            resolve(&paths, &repo, &abs.to_string_lossy()).unwrap().id,
+            out.id
+        );
+        // The same brief named by a climb out of the checkout is the same brief.
+        let climb = "../all-briefs/far-brief.md";
+        assert_eq!(resolve(&paths, &repo, climb).unwrap().id, out.id);
+    }
+
+    #[test]
+    fn a_path_through_another_spelling_of_the_checkout_is_inside_it() {
+        let (temp, repo, paths) = scratch_repo();
+        let alias = temp.path().join("alias");
+        std::os::unix::fs::symlink(&repo, &alias).unwrap();
+        write(&repo, "briefs/a-brief.md", BODY);
+        let through = alias.join("briefs/a-brief.md");
+        assert_eq!(
+            relative_path(&repo, &through.to_string_lossy()).unwrap(),
+            "briefs/a-brief.md"
+        );
+        // A brief gone from disk is still read through the spelling.
+        let gone = alias.join("briefs/gone-brief.md");
+        assert_eq!(
+            relative_path(&repo, &gone.to_string_lossy()).unwrap(),
+            "briefs/gone-brief.md"
+        );
+        let out = ensure(&paths, &repo, &through.to_string_lossy(), &By::none()).unwrap();
+        assert_eq!(out.path, "briefs/a-brief.md");
     }
 }

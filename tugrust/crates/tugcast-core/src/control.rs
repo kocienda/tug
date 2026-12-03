@@ -81,7 +81,23 @@ control_actions! {
     // Supervisor: arc and sketch records.
     SearchArcs => "search_arcs",
     ResolveSketches => "resolve_sketches",
+    ResolveCycles => "resolve_cycles",
     SearchSketches => "search_sketches",
+    ReadArc => "read_arc",
+    ReadClosedCycles => "read_closed_cycles",
+
+    // Supervisor: a cycle's sketch lineage, written from a cycle surface.
+    CycleConfirmWant => "cycle_confirm_want",
+    CycleKeepFollowing => "cycle_keep_following",
+
+    // Supervisor: dropping what will not run on a cycle, from a cycle surface.
+    CycleDrop => "cycle_drop",
+    CycleDropAll => "cycle_drop_all",
+
+    // Supervisor: setting a cycle aside whole and bringing it back, from a
+    // cycle surface.
+    CycleShelve => "cycle_shelve",
+    CycleUnshelve => "cycle_unshelve",
 
     // Supervisor: changesets, landings and joins.
     ChangesetGitInit => "changeset_git_init",

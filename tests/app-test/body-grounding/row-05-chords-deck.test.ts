@@ -4,7 +4,9 @@
  *
  * A piece of row 5 ([B02] row 5; the row is `_row-05.ts`'s): with a body
  * session card holding the keyboard, ⌃⌘Y folds and unfolds it, ⌘2 and ⌘1
- * move it, and ⇧⌥⌘] and ⇧⌥⌘[ nudge it, each read in the shell's deck state.
+ * move it, and ⌃⌥⌘] and ⌃⌥⌘[ nudge it, each read in the shell's deck state.
+ * The nudge has been on ⌃⌥⌘ since ⇧⌥⌘[/] went to Back and Forward
+ * (`NUDGE_SLOT_COMMANDS` in `command-registry.ts`).
  *
  * @family row-05-chords
  * @covers tugdeck/src/lib/body-shell.ts

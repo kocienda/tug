@@ -1,5 +1,13 @@
 /* @tug-pairings {
   --tug7-element-tone-border-normal-data-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative
 } */
 
 /**
@@ -7,9 +15,12 @@
  * | Element                                     | Surface                                           | Role       | Context                         |
  * |---------------------------------------------|---------------------------------------------------|------------|---------------------------------|
  * | --tug7-element-tone-border-normal-data-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-cycle-seal (border-color)  |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-cycle-seal[data-hue] (border-color) |
  *
  * The ring is the map's seal tone, and only frames the letter; the letter is
- * what the seal says, in the host row's ink.
+ * what the seal says, in the host row's ink. A hued ring wears the series
+ * tone of the want its sketch belongs to, which tells one line of sketches
+ * from another and carries no meaning of its own.
  */
 
 /* cycle-seal.css — a sketch's letter in a ring.
@@ -34,4 +45,45 @@
   font-size: var(--tugx-cycle-seal-font-size, 10px);
   font-weight: var(--tug-font-weight-semibold);
   line-height: 1;
+}
+
+/* A want's colour: the ring in the series tone its `data-hue` names. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="1"] {
+  border-color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="2"] {
+  border-color: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="3"] {
+  border-color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="4"] {
+  border-color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="5"] {
+  border-color: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="6"] {
+  border-color: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="7"] {
+  border-color: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-seal[data-hue="8"] {
+  border-color: var(--tug7-element-chart-fill-normal-series8-rest);
 }

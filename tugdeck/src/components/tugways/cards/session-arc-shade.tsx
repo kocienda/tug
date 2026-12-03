@@ -3,18 +3,28 @@
  * transcript and shows the card's cycle, or its arc when it has no cycle.
  *
  * Stays mounted for the life of the card and is raised and lowered by one data
- * attribute, which a CSS transform reads, so a raise builds nothing and the
- * first frame of the rise costs only the transform. Raised, it stands over the
- * bottom of the transcript slot, never taller than four fifths of the slot;
- * the transcript left showing above it is made inert for as long as the shade
- * is up. Lowered, the shade itself is inert and translated out of its clipping
- * pane.
+ * attribute, which the CSS reads, so a raise builds nothing. Raised, it
+ * stands on the
+ * bottom of the transcript slot, never taller than four fifths of the slot,
+ * and it pushes: the transcript gives up the height the shade takes, so its
+ * last rows stand on the shade's top edge, as the two halves of a split view
+ * do. This reverses the earlier rule that the shade lay over the transcript.
+ * The transcript above it stays live while the shade is up, so a file it
+ * names opens as it would with the shade down. This reverses the earlier
+ * rule that it was made inert.
+ * Lowered, the shade itself is inert and translated out of its clipping
+ * pane, and the transcript has the whole slot.
  *
- * A cycle's shade takes its height when it rises and holds it until it
- * lowers, so nothing pressed inside it moves the map at its top: an asset
- * that opens grows the list, which scrolls. The height it takes is what it
- * holds, or the height the user set with the grip on its top edge, which the
- * card keeps (`cycleShadeHeightKey`, in the shade-height domain).
+ * A cycle's shade takes its height when it rises: what it holds, or the
+ * height the user set with the grip on its top edge, which the card keeps
+ * (`cycleShadeHeightKey`, in the shade-height domain). That is its rest. A
+ * press inside it never moves the map for a beat, so the press is answered
+ * under the pointer; then the shade makes one movement to the height that
+ * shows what the press opened, up into the transcript as far as leaves 72 px
+ * of it showing, and back to its rest when what was open closes. This
+ * reverses the earlier rule that a press in the shade never moved the map at
+ * all. The adjustment is never kept: the grip, a lowering and a new rest each
+ * drop it.
  *
  * Whether it is raised is read from the card's `ArcShadeController`, and the
  * arc it shows from the session's binding. While raised and not covered by
@@ -43,12 +53,11 @@
  * tokens.
  *
  * Laws: [L02] the raised state enters through `useSyncExternalStore`,
- *       [L03] the focus mode and the transcript's inertness are set in layout
- *       effects, [L06] the rise and fall are CSS on a data attribute,
+ *       [L03] the focus mode is set in a layout effect, [L06] the rise and fall are CSS on a data attribute,
  *       [L11] the header's buttons emit and the card's store owns the state,
  *       [L13] the motion is a declarative transition, [L16] pairings declared,
  *       [L19] component authoring guide, [L20] composed children keep their
- *       tokens, [L22] the transcript's `inert` is a direct DOM write
+ *       tokens, [L22] the transcript's push is a direct DOM write
  */
 
 import "./session-arc-shade.css";
@@ -57,6 +66,14 @@ import React, { createContext, useCallback, useContext, useId, useLayoutEffect, 
 
 import { ChevronDown } from "lucide-react";
 
+import { CYCLE_SHADE_TRANSCRIPT_FLOOR_PX } from "@/components/tugways/cycle-surface/cycle-adjust-model";
+import {
+  CYCLE_ADJUST_MOVE_PROPERTY,
+  type CycleAdjustHost,
+  type CycleAdjustPort,
+  mapSqueezeOf,
+  useCycleAdjust,
+} from "@/components/tugways/cycle-surface/cycle-adjust";
 import { FocusManagerContext } from "@/components/tugways/focus-manager";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
@@ -65,6 +82,7 @@ import type { ArcShadeController } from "@/lib/arc-shade-controller";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { CardIdContext } from "@/lib/card-id-context";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { layoutPxOf } from "@/lib/page-zoom-store";
 
 import {
   readPersistedShadeFrac,
@@ -73,12 +91,17 @@ import {
 } from "@/components/tugways/shade-height";
 
 import { clampCycleShadeFrac, cycleShadeForm, cycleShadeHeightKey } from "./session-cycle-shade-model";
+import { snapShadeDown } from "./shade-displace";
 import { useShadeCycle } from "./use-session-cycle";
 
 /** Focus order of the header's lowering control, first in the shade's walk. */
 const LOWER_FOCUS_ORDER = 0;
 /** Focus order of the footer's Done button, where the key view lands when there is one. */
 const DONE_FOCUS_ORDER = 1;
+/** The shade's height, written on the transcript pane it pushes. */
+const ARC_SHADE_PUSH_PROPERTY = "--tugx-arc-shade-push";
+/** What times this shade's share of the pane's push; zeroed while it is displaced. */
+const ARC_SHADE_RISE_PROPERTY = "--tugx-arc-shade-rise";
 
 /**
  * The focus seat of the shade's lowering control. A body that draws its own
@@ -92,6 +115,20 @@ export interface ArcShadeLowerSeat {
 
 export const ArcShadeLowerContext = createContext<ArcShadeLowerSeat | null>(null);
 
+/**
+ * The shade's click-then-adjust port. A cycle body hands it to its surface,
+ * which tells it of each press, and routes its change of view through it.
+ */
+export const ArcShadeAdjustContext = createContext<CycleAdjustPort | null>(null);
+
+/** Whether `el` has a transition on `property` that takes any time. */
+function transitions(el: HTMLElement, property: string): boolean {
+  const style = getComputedStyle(el);
+  const props = style.transitionProperty.split(",").map((p) => p.trim());
+  const durations = style.transitionDuration.split(",").map((d) => parseFloat(d) || 0);
+  return props.some((p, i) => (p === property || p === "all") && (durations[i % durations.length] ?? 0) > 0);
+}
+
 export interface SessionArcShadeProps {
   /** The card's arc shade store; the shade is raised while its snapshot is true. */
   controller: ArcShadeController;
@@ -101,8 +138,8 @@ export interface SessionArcShadeProps {
    */
   tugSessionId: string | null;
   /**
-   * The transcript pane this shade stands over. Made `inert` while the shade
-   * is raised.
+   * The transcript pane this shade pushes. It gives up the shade's height
+   * while the shade is raised, and stays live.
    */
   transcriptPaneRef: React.RefObject<HTMLElement | null>;
   /**
@@ -127,8 +164,10 @@ export function SessionArcShade({
   onReturnKeyboard,
   children,
 }: SessionArcShadeProps): React.ReactElement {
-  const raised = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
-  const lower = useCallback(() => controller.lower(), [controller]);
+  // The card's one store says which pushup shade is up; this one is the
+  // cycle's, and lowers only itself.
+  const raised = useSyncExternalStore(controller.subscribe, controller.getSnapshot) === "cycle";
+  const lower = useCallback(() => controller.lower("cycle"), [controller]);
   const arc = useArcForSession(tugSessionId);
   // Which body the shade holds: the cycle body for any cycle, the stand-in
   // for a bound arc no cycle holds included, and the hint otherwise.
@@ -188,7 +227,7 @@ export function SessionArcShade({
     // keyboard now, and there is nothing to hand back.
     return () => {
       queueMicrotask(() => {
-        if (controller.getSnapshot()) return;
+        if (controller.anyRaised()) return;
         const active = document.activeElement;
         const inAField =
           active instanceof HTMLElement &&
@@ -201,22 +240,38 @@ export function SessionArcShade({
     };
   }, [live, manager, cardId, focusGroup, landingOrder, several, controller]);
 
-  // The strip of transcript left showing is seen and not operated.
+  // The transcript above the shade stays live: the shade pushes it rather
+  // than lying over it, so the two are the halves of a split view, and a
+  // file named in the transcript opens with the shade up.
+  // The shade pushes. The transcript pane is told the shade's height for as
+  // long as the card lives, and the CSS gives the pane that much less of the
+  // slot while the shade is raised, on the rise's own curve. So the
+  // transcript's last rows stand on the shade's top edge through the rise,
+  // an adjustment and a drag of the grip. DOM writes, never React state
+  // ([L06], [L22]).
   useLayoutEffect(() => {
+    const root = rootRef.current;
     const pane = transcriptPaneRef.current;
-    if (!raised || pane === null) return;
-    pane.inert = true;
+    if (root === null || pane === null) return;
+    const write = (px: number): void => pane.style.setProperty(ARC_SHADE_PUSH_PROPERTY, `${px}px`);
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1]?.borderBoxSize[0];
+      if (box !== undefined) write(box.blockSize);
+    });
+    observer.observe(root);
     return () => {
-      pane.inert = false;
+      observer.disconnect();
+      pane.style.removeProperty(ARC_SHADE_PUSH_PROPERTY);
     };
-  }, [raised, transcriptPaneRef]);
+  }, [transcriptPaneRef]);
 
-  // A cycle's height, held from the rise to the lowering so that a press in
-  // the shade never moves the map. The height the user set with the grip is
-  // the card's, and wins; otherwise the shade takes what it holds, measured
-  // once as it rises, and the CSS cap keeps either under four fifths. A shade
-  // that lowers keeps its height, so the fall is the height it rose to. DOM
-  // writes, never React state ([L06]); the stored height enters through
+  // A cycle's rest, taken as it rises. The height the user set with the grip
+  // is the card's, and wins; otherwise the shade takes what it holds,
+  // measured once as it rises, and the CSS cap keeps either under four
+  // fifths. A press never moves the map for a beat; then the shade adjusts
+  // above this rest (below) and comes back to it. A shade that lowers falls
+  // at the height it stands at and is back at its rest by the next rise.
+  // DOM writes, never React state ([L06]); the stored height enters through
   // `useSyncExternalStore` ([L02]).
   const heightKey = cardId !== null ? cycleShadeHeightKey(cardId) : null;
   const getSetFrac = useCallback(
@@ -225,9 +280,125 @@ export function SessionArcShade({
   );
   const setFrac = useSyncExternalStore(subscribeShadeHeightDomain, getSetFrac);
   const cycleId = cycle?.id ?? null;
+
+  // Click, then adjust. The rest is whatever the height effect below wrote;
+  // the first grant records it, and a grant of null writes it back. The
+  // adjustment lifts the four-fifths cap to leave the transcript its floor,
+  // and is never written to the stored height ([L06]: all DOM writes).
+  const restRef = useRef<{ px: number; style: string } | null>(null);
+  const restEndRef = useRef<(() => void) | null>(null);
+  // Whether the rest is only what the shade holds (no height set with the
+  // grip). Such a rest follows what it holds: when what a press opened
+  // closes, the shade comes back to fit what is left, not to the height it
+  // happened to rise at.
+  const fitRef = useRef(false);
+  const fitOf = useCallback((root: HTMLElement): number | null => {
+    const pane = root.parentElement;
+    const list = root.querySelector<HTMLElement>('[data-slot="cycle-surface-list"]');
+    if (!fitRef.current || pane === null || list === null) return null;
+    const surface = list.closest<HTMLElement>('[data-slot="cycle-surface"]');
+    const chrome = root.offsetHeight - list.clientHeight + (surface !== null ? mapSqueezeOf(surface) : 0);
+    const first = list.firstElementChild;
+    const last = list.lastElementChild;
+    const style = getComputedStyle(list);
+    const pads = (Number.parseFloat(style.paddingBlockStart) || 0) + (Number.parseFloat(style.paddingBlockEnd) || 0);
+    const content =
+      first === null || last === null ? 0 : layoutPxOf(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top);
+    // The CSS cap at rest: four fifths of the pane.
+    const cap = layoutPxOf(pane.getBoundingClientRect().height) * 0.8;
+    return Math.ceil(Math.min(chrome + content + pads, cap));
+  }, []);
+  const adjustHost = useMemo<CycleAdjustHost>(
+    () => ({
+      leads: true,
+      scroller: (surface) => surface.querySelector<HTMLElement>('[data-slot="cycle-surface-list"]'),
+      subjectTop: () => 0,
+      spans: (surface, list) => {
+        const root = rootRef.current;
+        const pane = root?.parentElement ?? null;
+        if (root === null || pane === null || !root.isConnected) return null;
+        // The pin stands in the shade's chrome, so a map squeezed by an earlier
+        // press is counted at its own height.
+        const chrome = root.offsetHeight - list.clientHeight + mapSqueezeOf(surface);
+        const fit = fitOf(root);
+        const rest = fit ?? restRef.current?.px ?? root.offsetHeight;
+        const room = layoutPxOf(pane.getBoundingClientRect().height) - CYCLE_SHADE_TRANSCRIPT_FLOOR_PX;
+        return { chrome, rest, room: Math.max(rest, room) };
+      },
+      grant: (height, moveMs) => {
+        const root = rootRef.current;
+        if (root === null) return;
+        restEndRef.current?.();
+        restEndRef.current = null;
+        root.style.setProperty(CYCLE_ADJUST_MOVE_PROPERTY, `${moveMs}ms`);
+        if (height !== null) {
+          if (restRef.current === null) restRef.current = { px: root.offsetHeight, style: root.style.height };
+          root.dataset.adjusting = "true";
+          root.dataset.adjusted = "true";
+          root.style.height = `${height}px`;
+          return;
+        }
+        const rest = restRef.current;
+        restRef.current = null;
+        // A fitting rest is read now, from what the shade holds now.
+        const fit = fitOf(root);
+        if (rest === null && fit === null) return;
+        const target = fit ?? rest!.px;
+        const now = root.offsetHeight;
+        if (rest === null && Math.abs(now - target) < 0.5) return;
+        root.dataset.adjusting = "true";
+        root.style.height = fit !== null ? `${fit}px` : rest!.style;
+        const finish = (): void => {
+          delete root.dataset.adjusted;
+          delete root.dataset.adjusting;
+        };
+        // The cap comes back only once the height is under it again. With no
+        // movement to wait for, no `transitionend` would ever come.
+        if (moveMs <= 0 || Math.abs(now - target) < 0.5 || !transitions(root, "height")) {
+          finish();
+          return;
+        }
+        const onEnd = (e: TransitionEvent): void => {
+          if (e.target !== root || e.propertyName !== "height") return;
+          root.removeEventListener("transitionend", onEnd);
+          restEndRef.current = null;
+          finish();
+        };
+        root.addEventListener("transitionend", onEnd);
+        restEndRef.current = () => root.removeEventListener("transitionend", onEnd);
+      },
+    }),
+    [fitOf],
+  );
+  const adjust = useCycleAdjust(adjustHost);
+
+  // A shade that lowers drops its adjustment where nobody sees it: a beat
+  // still pending is dropped at once, so it never grants a height during the
+  // fall, and the rest goes back once the fall's transform has ended. A
+  // shade another took the place of has no fall to wait for.
+  useLayoutEffect(() => {
+    if (raised) return;
+    adjust.cancel();
+    const root = rootRef.current;
+    if (root === null || restRef.current === null || controller.anyRaised() || !transitions(root, "transform")) {
+      adjust.reset();
+      return;
+    }
+    const onEnd = (e: TransitionEvent): void => {
+      if (e.target !== root || e.propertyName !== "transform") return;
+      root.removeEventListener("transitionend", onEnd);
+      adjust.reset();
+    };
+    root.addEventListener("transitionend", onEnd);
+    return () => root.removeEventListener("transitionend", onEnd);
+  }, [raised, adjust, controller]);
+
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (root === null || !raised) return;
+    // A new rest drops any adjustment before it is written.
+    adjust.reset();
+    fitRef.current = several && setFrac === null;
     if (!several) {
       root.style.height = "";
       return;
@@ -238,7 +409,36 @@ export function SessionArcShade({
     }
     root.style.height = "";
     root.style.height = `${root.offsetHeight}px`;
-  }, [raised, several, setFrac, cycleId]);
+  }, [raised, several, setFrac, cycleId, adjust]);
+
+  // Raised, the transcript gives way. This runs after the rest is written
+  // above, so the height the transcript is pushed by is the height the shade
+  // rises at, read in the frame it rises.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const pane = transcriptPaneRef.current;
+    if (root === null || pane === null || !raised) return;
+    pane.style.setProperty(ARC_SHADE_PUSH_PROPERTY, `${layoutPxOf(root.getBoundingClientRect().height)}px`);
+    pane.dataset.arcShadePushed = "true";
+    return () => {
+      delete pane.dataset.arcShadePushed;
+    };
+  }, [raised, several, setFrac, cycleId, transcriptPaneRef]);
+
+  // Displaced. A reading raised in this shade's place makes it disappear at
+  // once: the fall is skipped and the transcript has the whole slot again in
+  // the same frame, before the reading's rise pushes it. Lowered with
+  // nothing in its place, the shade falls as it always has. This runs after
+  // the push above has been taken off the pane, in the commit that lowered
+  // the shade ([L06], [L22]).
+  const wasRaisedRef = useRef(raised);
+  useLayoutEffect(() => {
+    const was = wasRaisedRef.current;
+    wasRaisedRef.current = raised;
+    const root = rootRef.current;
+    if (!was || raised || root === null || !controller.anyRaised()) return;
+    snapShadeDown(root, transcriptPaneRef.current, ARC_SHADE_RISE_PROPERTY);
+  }, [raised, controller, transcriptPaneRef]);
 
   // The grip on a cycle's top edge: dragged, it sets the shade's height, and
   // the card keeps the height it was let go at.
@@ -248,12 +448,17 @@ export function SessionArcShade({
       const root = rootRef.current;
       const pane = root?.parentElement ?? null;
       if (root === null || pane === null) return;
+      // A drag from an adjusted height starts from there and drops the
+      // adjustment: where it is let go is the new rest.
+      const from = root.offsetHeight;
+      adjust.reset();
+      root.style.height = `${from}px`;
       const rect = pane.getBoundingClientRect();
       if (rect.height <= 0) return;
       event.preventDefault();
       const grip = event.currentTarget;
       grip.setPointerCapture(event.pointerId);
-      let frac = clampCycleShadeFrac(root.offsetHeight / rect.height);
+      let frac = clampCycleShadeFrac(from / rect.height);
       const onMove = (move: PointerEvent): void => {
         frac = clampCycleShadeFrac((rect.bottom - move.clientY) / rect.height);
         root.style.height = `${frac * 100}%`;
@@ -268,7 +473,7 @@ export function SessionArcShade({
       grip.addEventListener("pointerup", onUp);
       grip.addEventListener("pointercancel", onUp);
     },
-    [heightKey],
+    [heightKey, adjust],
   );
 
   return (
@@ -316,7 +521,9 @@ export function SessionArcShade({
           </header>
         )}
         <div className="session-arc-shade-body" data-slot="session-arc-shade-body">
-          <ArcShadeLowerContext.Provider value={lowerSeat}>{children}</ArcShadeLowerContext.Provider>
+          <ArcShadeLowerContext.Provider value={lowerSeat}>
+            <ArcShadeAdjustContext.Provider value={several ? adjust : null}>{children}</ArcShadeAdjustContext.Provider>
+          </ArcShadeLowerContext.Provider>
         </div>
         {several ? null : (
           <footer className="session-arc-shade-foot" data-slot="session-arc-shade-foot">

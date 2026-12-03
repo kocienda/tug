@@ -793,6 +793,26 @@ pub enum CycleCommands {
         #[arg(long)]
         brief: Option<String>,
     },
+    /// Propose that a sketch is a want of its own, and print the proposal.
+    ///
+    /// A sketch added to a cycle that already has one follows an earlier
+    /// sketch. This states, with a reason in one sentence, that it should
+    /// stand as a want of its own instead. It changes nothing about what the
+    /// sketch follows: the user confirms or declines the proposal on the
+    /// cycle, and no verb does either.
+    ///
+    /// Refused with no reason or one longer than a sentence, for a cycle's
+    /// first sketch, for a sketch that is already a want of its own, and for
+    /// one with a proposal waiting or declined.
+    Propose {
+        /// The cycle's id.
+        id: String,
+        /// The sketch's letter.
+        letter: String,
+        /// Why it is a want of its own, in one sentence.
+        #[arg(long)]
+        reason: String,
+    },
     /// Tie entry `n` to the arc's current generation.
     ///
     /// Refused when the arc log has no such arc, or when the entry is already
@@ -905,6 +925,20 @@ pub enum CycleCommands {
         /// The spec's file, or `-` for stdin.
         source: String,
     },
+    /// Ask the cycle keeper to tend a cycle of this checkout.
+    ///
+    /// Appends one `cycle.keep` line to the work log, which wakes the keeper
+    /// even when everything it has seen is settled. The note is what the
+    /// user said, such as a correction of something the keeper did. A
+    /// closed cycle is refused: the keeper leaves finished work alone. It
+    /// writes no record and runs no model turn itself.
+    Keep {
+        /// The cycle's id.
+        id: String,
+        /// What the user said, for the keeper to read as evidence.
+        #[arg(long)]
+        note: Option<String>,
+    },
     /// List this checkout's statement records: per session, the turn that
     /// stated its latest list and each arc's cycle and entry, or `held`
     /// when the arc is on no cycle yet.
@@ -916,20 +950,53 @@ pub enum CycleCommands {
     /// ended by discarding it, and a joined one is already settled. A sketch
     /// an entry came from is refused too; drop the entry. Running the
     /// entry's brief after all clears the mark.
+    ///
+    /// With `--all`, drop everything left on the cycle: every entry that
+    /// has not started and every sketch nothing came from, each printed.
+    /// Run it when the user says a cycle is done. Nothing is stored that
+    /// says closed: with everything left dropped, the cycle reads closed by
+    /// the rule that closes any cycle, and reopens when work is added. A
+    /// cycle with an arc running is refused, naming the arc, and nothing is
+    /// written: that arc ends by its own join or discard. Nothing undoes a
+    /// drop; a cycle that should come back whole is shelved instead, with
+    /// `cycle shelve`.
     Drop {
         /// The cycle's id.
         id: String,
         /// The entry's number, or the sketch's letter.
-        item: String,
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        item: Option<String>,
+        /// Drop every entry that has not started and every pending sketch.
+        #[arg(long)]
+        all: bool,
     },
-    /// List this checkout's open cycles, the most recently changed first,
-    /// each with how many of its entries have landed.
+    /// Shelve a cycle: set it aside whole, because its work can wait.
+    ///
+    /// Nothing is dropped: every entry and sketch stays as it was, and the
+    /// cycle is left out of view until it is unshelved. `cycle unshelve`
+    /// brings it back by hand; queueing an arc on it, adding an entry or a
+    /// sketch to it, or opening an arc on one of its entries brings it back
+    /// in the same write. A cycle with an arc running is refused, naming
+    /// the arc: running work belongs in view.
+    Shelve {
+        /// The cycle's id.
+        id: String,
+    },
+    /// Unshelve a cycle: bring it back into view, exactly as it was.
+    Unshelve {
+        /// The cycle's id.
+        id: String,
+    },
+    /// List this checkout's open cycles that are not shelved, the most
+    /// recently changed first, each with how many of its entries have
+    /// landed.
     ///
     /// A cycle is closed when it has an entry, every entry has landed or
     /// been dropped, and every sketch has an entry or was dropped. Closed
-    /// cycles are left out unless `--all` is passed.
+    /// and shelved cycles are left out unless `--all` is passed, which
+    /// marks each `closed` or `shelved`.
     List {
-        /// List closed cycles too.
+        /// List closed and shelved cycles too.
         #[arg(long)]
         all: bool,
     },
@@ -943,13 +1010,22 @@ pub enum CycleCommands {
     },
     /// List every cycle on this machine that breaks the chain: an entry
     /// with no brief or no sketch, a letter the cycle does not have, a sketch
-    /// gone from the store, or an arc carried by more than one entry. Beside
-    /// them, every live arc no entry carries, in each checkout that keeps
-    /// cycles: an arc the door opened and never attached.
+    /// gone from the store, an arc carried by more than one entry, or a
+    /// sketch after a cycle's first that follows no sketch and was never
+    /// confirmed as a want of its own. Beside them, every live arc no entry
+    /// carries, in each checkout that keeps cycles: an arc the door opened
+    /// and never attached.
     ///
-    /// Read-only, and needs no repository. Exits 0 when every record is
-    /// whole and every live arc is on a cycle, and 1 otherwise.
-    Check,
+    /// Read-only unless `--repair` is given, and needs no repository. Exits
+    /// 0 when every record is whole and every live arc is on a cycle, and 1
+    /// otherwise.
+    Check {
+        /// Make each sketch that stands alone unconfirmed a follower of the
+        /// most recent want before it, then check. The sketch keeps its
+        /// letter.
+        #[arg(long)]
+        repair: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1313,6 +1389,12 @@ pub enum BriefCommands {
         /// Free text, for a gate that is not an entry.
         #[arg(long)]
         note: Option<String>,
+        /// Propose that the sketch this brief came from is a want of its
+        /// own, not a follower of an earlier sketch: the reason, in one
+        /// sentence. The user confirms or declines it on the cycle. Refused
+        /// for a cycle's first sketch and for a sketch already proposed.
+        #[arg(long, value_name = "REASON")]
+        propose: Option<String>,
     },
     /// Print a brief's record — its path, title, the sketches it came from,
     /// and every commit that changed it — and where it sits on cycles.

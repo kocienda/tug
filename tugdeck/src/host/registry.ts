@@ -87,6 +87,7 @@ import {
   pageZoomToHost,
   pageZoomToPage,
   pathChosenToPage,
+  dragFilesToPage,
   rememberSpellingToHost,
   restorePathToHost,
   scrollPhaseToPage,
@@ -185,6 +186,7 @@ export const TO_PAGE: readonly ToPage<unknown>[] = [
   // services
   settingsLoadedToPage,
   pathChosenToPage,
+  dragFilesToPage,
   exportDoneToPage,
   shareDoneToPage,
   shareDocumentToPage,

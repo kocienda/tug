@@ -18,8 +18,10 @@
 //! open in two instances at once, each with its own ledger; recording the
 //! other instance's line here would turn its private session into a public
 //! fact in this one. The instance that owns the session records it. An arc
-//! line names no session, so the session bound to the arc here fills it, and
-//! an arc bound to none here records with no session, as an app-scoped fact.
+//! line names the session that opened, joined or discarded the arc when its
+//! writer knew one, and the session bound to the arc here otherwise; an arc
+//! line tied to no public session leaves no fact at all, since an app-scoped
+//! one would make a private session's arc public.
 //!
 //! Only registry-open projects are read, so an `apptest-` instance, which
 //! opens scratch projects, never ingests the user's real work. A watch that
@@ -35,6 +37,7 @@ use tracing::{debug, error, info, warn};
 use tugarc_core::work_log::{WorkKind, WorkLine, WorkObject};
 use tugcore::instance::Paths;
 
+use super::keeper::{KeeperQueue, KeeperWake, wakes_keeper};
 use super::workspace_registry::WorkspaceRegistry;
 use crate::session_ledger::SessionLedger;
 
@@ -54,6 +57,19 @@ pub struct WorkLogContext {
     pub registry: Arc<WorkspaceRegistry>,
     pub sessions: Arc<SessionLedger>,
     pub cancel: CancellationToken,
+    /// The keeper's queue, where each fresh line of a kind that wakes it adds
+    /// its subjects. `None` where the keeper does not run.
+    pub keeper: Option<Arc<KeeperQueue>>,
+}
+
+/// Whether `project_dir` is one of the open `roots`, compared by the state
+/// dir each keeps its records in, so a worktree of an open checkout counts as
+/// that checkout.
+pub(crate) fn is_open(paths: &Paths, roots: &[PathBuf], project_dir: &Path) -> bool {
+    let state = tugtool_core::paths::project_state_dir_at(paths, project_dir);
+    roots
+        .iter()
+        .any(|root| tugtool_core::paths::project_state_dir_at(paths, root) == state)
 }
 
 /// Whether a write to `path` can add a line to a work log.
@@ -65,6 +81,9 @@ fn moves_a_log(path: &Path) -> bool {
 pub async fn run_work_log_follower(ctx: WorkLogContext) {
     let root = logs_root();
     let (wake_tx, mut wake_rx) = tokio::sync::mpsc::channel::<()>(1);
+    // A project opened after boot is read at once, not when its log next
+    // changes: the registry wakes the same sweep.
+    ctx.registry.set_work_log_open_signal(wake_tx.clone());
     // The callback runs on notify's own thread and must not block. `try_send`
     // on a depth-1 channel coalesces a burst into one pending wake.
     let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
@@ -121,13 +140,23 @@ async fn sweep_off_thread(
         .collect();
     let ledger = Arc::clone(&ctx.sessions);
     let fallback = cursors.clone();
-    match tokio::task::spawn_blocking(move || {
+    let keeper = ctx.keeper.clone();
+    let swept = tokio::task::spawn_blocking(move || {
         let mut cursors = cursors;
-        sweep(&ledger, &Paths::from_env(), &roots, &mut cursors);
+        let mut wakes = Vec::new();
+        let paths = Paths::from_env();
+        sweep(&ledger, &paths, &roots, &mut cursors, &mut wakes);
+        // The subjects are read here, off the runtime, and added to the
+        // queue each once; the queue turns nothing away.
+        if let Some(keeper) = &keeper {
+            for wake in &wakes {
+                keeper.wake(&paths, wake);
+            }
+        }
         cursors
     })
-    .await
-    {
+    .await;
+    match swept {
         Ok(cursors) => cursors,
         Err(err) => {
             warn!(error = %err, "work-log sweep failed");
@@ -136,13 +165,15 @@ async fn sweep_off_thread(
     }
 }
 
-/// Read what each project's log has grown by and record a fact per line.
-/// Returns how many facts were recorded.
+/// Read what each project's log has grown by and record a fact per line,
+/// adding to `wakes` each line recorded for the first time whose kind wakes
+/// the keeper. Returns how many facts were recorded.
 fn sweep(
     ledger: &SessionLedger,
     paths: &Paths,
     roots: &[PathBuf],
     cursors: &mut HashMap<PathBuf, u64>,
+    wakes: &mut Vec<KeeperWake>,
 ) -> usize {
     let mut recorded = 0;
     let mut bound: Option<HashMap<String, String>> = None;
@@ -163,7 +194,15 @@ fn sweep(
             };
             let fact = crate::feeds::facts_library::work_fact(&line, session.as_deref());
             match ledger.record_fact(&fact) {
-                Ok(Some(_)) => recorded += 1,
+                Ok(Some(_)) => {
+                    recorded += 1;
+                    if wakes_keeper(line.kind) {
+                        wakes.push(KeeperWake {
+                            root: root.clone(),
+                            line: line.clone(),
+                        });
+                    }
+                }
                 Ok(None) => {}
                 Err(err) => warn!(error = %err, line = %line.id, "work fact write failed"),
             }
@@ -174,24 +213,28 @@ fn sweep(
 
 /// The session a line's fact is recorded under: `Some(None)` for an
 /// app-scoped fact, `None` for a line to skip because its session belongs to
-/// another instance's ledger.
+/// another instance's ledger, or, for an arc line, because no public session
+/// here can be tied to it.
 fn session_for(
     ledger: &SessionLedger,
     root: &Path,
     line: &WorkLine,
     bound: &HashMap<String, String>,
 ) -> Option<Option<String>> {
+    let arc_line = is_arc_kind(line.kind) && matches!(line.object, WorkObject::Arc { .. });
     let session = match (&line.session, &line.object) {
         (Some(session), _) => Some(session.clone()),
-        (None, WorkObject::Arc { arc, .. }) if is_arc_kind(line.kind) => {
+        (None, WorkObject::Arc { arc, .. }) if arc_line => {
             let key = tugarc_core::ops::arc_owner_key(root, arc);
             bound.get(&key).cloned()
         }
         (None, _) => None,
     };
     match session {
+        None if arc_line => None,
         None => Some(None),
         Some(session) => match ledger.get(&session) {
+            Ok(Some(row)) if arc_line && row.private => None,
             Ok(Some(_)) => Some(Some(session)),
             _ => None,
         },
@@ -369,6 +412,50 @@ mod tests {
                 ),
                 "2 arcs stated",
             ),
+            (
+                line(
+                    WorkKind::CycleKeep,
+                    WorkObject::Cycle {
+                        cycle: "3f9a1c2e".into(),
+                        n: 0,
+                    },
+                    serde_json::json!({ "note": "that arc is not part of this run" }),
+                ),
+                "the keeper was asked to tend cycle 3f9a1c2e",
+            ),
+            (
+                line(
+                    WorkKind::SketchProposed,
+                    WorkObject::Sketch {
+                        sketch: "0a1b2c3d".into(),
+                    },
+                    serde_json::json!({
+                        "cycle": "3f9a1c2e", "letter": "B", "follows": "A",
+                        "reason": "It stands apart.",
+                    }),
+                ),
+                "sketch B of cycle 3f9a1c2e proposed as a want of its own",
+            ),
+            (
+                line(
+                    WorkKind::SketchConfirmed,
+                    WorkObject::Sketch {
+                        sketch: "0a1b2c3d".into(),
+                    },
+                    serde_json::json!({ "cycle": "3f9a1c2e", "letter": "B", "follows": null }),
+                ),
+                "sketch B of cycle 3f9a1c2e confirmed as a want of its own",
+            ),
+            (
+                line(
+                    WorkKind::SketchDeclined,
+                    WorkObject::Sketch {
+                        sketch: "0a1b2c3d".into(),
+                    },
+                    serde_json::json!({ "cycle": "3f9a1c2e", "letter": "B", "follows": "A" }),
+                ),
+                "sketch B of cycle 3f9a1c2e keeps following A",
+            ),
         ];
         assert_eq!(cases.len(), WorkKind::ALL.len(), "every kind is covered");
         for (line, text) in &cases {
@@ -385,6 +472,16 @@ mod tests {
             );
         }
         assert_eq!(work_facts(&ledger).len(), cases.len());
+
+        // A lineage act is a fact and never a wake: the keeper's wakes stay
+        // the stated list, the committed brief, the ended arc and the ask.
+        for kind in [
+            WorkKind::SketchProposed,
+            WorkKind::SketchConfirmed,
+            WorkKind::SketchDeclined,
+        ] {
+            assert!(!wakes_keeper(kind), "{} wakes nobody", kind.as_str());
+        }
     }
 
     #[test]
@@ -416,7 +513,13 @@ mod tests {
         }
         let mut cursors = HashMap::new();
         assert_eq!(
-            sweep(&ledger, &paths, std::slice::from_ref(&root), &mut cursors),
+            sweep(
+                &ledger,
+                &paths,
+                std::slice::from_ref(&root),
+                &mut cursors,
+                &mut Vec::new()
+            ),
             1
         );
         let facts = work_facts(&ledger);
@@ -454,42 +557,143 @@ mod tests {
         }
         let mut cursors = HashMap::new();
         let roots = [root.clone()];
-        assert_eq!(sweep(&ledger, &paths, &roots, &mut cursors), 3);
         assert_eq!(
-            sweep(&ledger, &paths, &roots, &mut cursors),
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
+            3
+        );
+        assert_eq!(
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
             0,
             "nothing new"
         );
         append(4);
         append(5);
         assert_eq!(
-            sweep(&ledger, &paths, &roots, &mut cursors),
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
             2,
             "only the two new lines"
         );
         assert_eq!(work_facts(&ledger).len(), 5);
 
         // A log read again from its start records nothing twice.
-        assert_eq!(sweep(&ledger, &paths, &roots, &mut HashMap::new()), 0);
+        assert_eq!(
+            sweep(
+                &ledger,
+                &paths,
+                &roots,
+                &mut HashMap::new(),
+                &mut Vec::new()
+            ),
+            0
+        );
 
-        // An arc line names no session: an arc bound to none here records
-        // app-scoped.
-        tugarc_core::work_log::append(
-            &paths,
-            &root,
-            WorkKind::ArcOpened,
-            WorkObject::Arc {
-                arc: "alpha".into(),
-                created: None,
-            },
-            serde_json::json!({}),
-            &By::none(),
-        )
-        .unwrap();
-        assert_eq!(sweep(&ledger, &paths, &roots, &mut cursors), 1);
+        // Reversed, 2026-11-28: an arc line tied to no session once recorded
+        // as an app-scoped fact. It leaves none now, since a private
+        // session's arc would otherwise read as public.
+        let arc_line = |arc: &str, session: Option<&str>| {
+            tugarc_core::work_log::append(
+                &paths,
+                &root,
+                WorkKind::ArcOpened,
+                WorkObject::Arc {
+                    arc: arc.into(),
+                    created: None,
+                },
+                serde_json::json!({}),
+                &tugarc_core::log::acting(session),
+            )
+            .unwrap();
+        };
+        arc_line("alpha", None);
+        assert_eq!(
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
+            0,
+            "an arc line tied to no session leaves no fact"
+        );
+        ledger
+            .record_spawn("sess-p", "ws", "/proj", "card-p", 1_000, "line-p", None)
+            .unwrap();
+        ledger.set_session_private("sess-p", true).unwrap();
+        arc_line("beta", Some("sess-p"));
+        assert_eq!(
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
+            0,
+            "a private session's arc leaves no fact"
+        );
+        arc_line("gamma", Some("sess-a"));
+        assert_eq!(
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut Vec::new()),
+            1
+        );
         let facts = work_facts(&ledger);
-        let opened = facts.iter().find(|f| f.kind == "arc.opened").unwrap();
-        assert_eq!(opened.session_id, None);
+        let opened: Vec<_> = facts.iter().filter(|f| f.kind == "arc.opened").collect();
+        assert_eq!(opened.len(), 1);
+        assert_eq!(opened[0].session_id.as_deref(), Some("sess-a"));
+    }
+
+    #[test]
+    fn a_sweep_wakes_the_keeper_for_its_five_kinds_once() {
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let repo = tempfile::tempdir().unwrap();
+        let root = tugcore::pathform::resolve_to_claude_form(repo.path());
+        let ledger = ledger_with(&["sess-a"]);
+        let by = By {
+            session: Some("sess-a".into()),
+            turn: None,
+            privacy: Privacy::Public,
+            segments: Vec::new(),
+        };
+        for kind in WorkKind::ALL {
+            let object = match kind {
+                WorkKind::SketchRecorded => WorkObject::Sketch {
+                    sketch: "0a1b2c3d".into(),
+                },
+                WorkKind::BriefRecorded | WorkKind::BriefCommitted => WorkObject::Brief {
+                    brief: "11223344".into(),
+                },
+                WorkKind::ArcOpened | WorkKind::ArcJoined | WorkKind::ArcDiscarded => {
+                    WorkObject::Arc {
+                        arc: "alpha".into(),
+                        created: None,
+                    }
+                }
+                WorkKind::ArcsStated => WorkObject::Stated {
+                    stated: "sess-a".into(),
+                },
+                _ => WorkObject::Cycle {
+                    cycle: "3f9a1c2e".into(),
+                    n: 1,
+                },
+            };
+            tugarc_core::work_log::append(&paths, &root, kind, object, serde_json::json!({}), &by)
+                .unwrap();
+        }
+        let roots = [root.clone()];
+        let mut cursors = HashMap::new();
+        let mut wakes = Vec::new();
+        assert_eq!(
+            sweep(&ledger, &paths, &roots, &mut cursors, &mut wakes),
+            WorkKind::ALL.len()
+        );
+        let mut kinds: Vec<&str> = wakes.iter().map(|w| w.line.kind.as_str()).collect();
+        kinds.sort();
+        assert_eq!(
+            kinds,
+            [
+                "arc.discarded",
+                "arc.joined",
+                "arcs.stated",
+                "brief.committed",
+                "cycle.keep"
+            ]
+        );
+        assert!(wakes.iter().all(|w| w.root == root));
+
+        // Read again from its start: every fact is already recorded.
+        let mut again = Vec::new();
+        sweep(&ledger, &paths, &roots, &mut HashMap::new(), &mut again);
+        assert!(again.is_empty(), "a line already recorded wakes nothing");
     }
 
     #[test]

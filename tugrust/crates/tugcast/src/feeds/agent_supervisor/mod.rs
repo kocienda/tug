@@ -65,6 +65,7 @@ pub const BOUNDED_QUEUE_CAP: usize = 256;
 /// `client_id_counter` type.
 pub type ClientId = u64;
 
+mod arc_block;
 mod auto_resume;
 mod bounded_queue;
 mod control;
@@ -552,8 +553,10 @@ pub struct AgentSupervisor {
     /// The turn end once more, for the arc statement follower: an answer
     /// that ended may have stated a run of arcs. Sent only where a turn
     /// ends, and never for a cancelled turn or one that ended on an API
-    /// error, which state nothing.
-    pub statement_tick_tx: Option<mpsc::Sender<String>>,
+    /// error, which state nothing. Each tick names the turn that ended, by
+    /// when it ended, and the channel is unbounded: every tick is a turn of
+    /// its own, so none may be coalesced or dropped.
+    pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
     /// The auto-resume scheduler: a turn refused at a usage limit, a turn
     /// opened, and the deck's presses, each forwarded as an event.
     pub auto_resume_tx: Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>,
@@ -586,7 +589,7 @@ pub struct SupervisorDeps {
     pub arc_tick_tx: Option<mpsc::Sender<String>>,
     pub wheel_tick_tx: Option<mpsc::Sender<String>>,
     pub semantic_tick_tx: Option<mpsc::Sender<String>>,
-    pub statement_tick_tx: Option<mpsc::Sender<String>>,
+    pub statement_tick_tx: Option<mpsc::UnboundedSender<crate::feeds::work_statement::TurnEnded>>,
     /// The auto-resume scheduler: a turn refused at a usage limit, a turn
     /// opened, and the deck's presses, each forwarded as an event.
     pub auto_resume_tx: Option<mpsc::Sender<crate::auto_resume::AutoResumeEvent>>,
@@ -2379,6 +2382,58 @@ impl AgentSupervisor {
             .map(crate::ledger_handle::LedgerHandle::new)
     }
 
+    /// The `tug:arc` block for a card, or `None` when the card is bound to no
+    /// arc or any fact the block names cannot be read now.
+    ///
+    /// The binding is read off the line's live segment — a rotation carries
+    /// it onto the segment it seats, so the card's own spawn id answers only
+    /// until the first rotation — and then off the card's own row. The arc's
+    /// name, worktree and state come from the aggregate changeset entry the
+    /// Arcs card draws the same arc from. A failure anywhere is a logged
+    /// warning and no block; it never touches the message.
+    async fn arc_block_for(&self, tug_session_id: &TugSessionId) -> Option<String> {
+        let handle = self.ledger_handle()?;
+        let id = tug_session_id.as_str().to_string();
+        let binding = handle
+            .run(
+                move |l| -> Result<Option<String>, crate::session_ledger::LedgerError> {
+                    let mut candidates = Vec::new();
+                    if let Some(live) = l.live_segment_of(&id)? {
+                        candidates.push(live);
+                    }
+                    candidates.push(id);
+                    for candidate in candidates {
+                        if let Some(arc_id) = l.get(&candidate)?.and_then(|row| row.arc_id) {
+                            return Ok(Some(arc_id));
+                        }
+                    }
+                    Ok(None)
+                },
+            )
+            .await;
+        let arc_id = match binding {
+            Ok(Some(arc_id)) => arc_id,
+            Ok(None) => return None,
+            Err(err) => {
+                warn!(%err, session = %tug_session_id.as_str(), "dispatcher: could not read the arc binding; no arc block");
+                return None;
+            }
+        };
+        let snapshot = self.changeset_watch.as_ref().and_then(|rx| {
+            serde_json::from_slice::<tugcast_core::types::WorkspacesChangesetSnapshot>(
+                &rx.borrow().payload,
+            )
+            .ok()
+        });
+        match arc_block::arc_block_from_snapshot(snapshot.as_ref(), &arc_id) {
+            Ok(block) => Some(block),
+            Err(why) => {
+                warn!(?why, arc = %arc_id, "dispatcher: no arc block for a bound card");
+                None
+            }
+        }
+    }
+
     pub async fn handle_control(
         &self,
         action: &str,
@@ -2416,9 +2471,18 @@ impl AgentSupervisor {
             A::AutoResumeCancel | A::AutoResumeArm | A::AutoResumeNow => {
                 self.handle_auto_resume_control(action, payload)
             }
-            A::SearchArcs | A::ResolveSketches | A::SearchSketches => {
-                self.handle_records_control(action, payload).await
-            }
+            A::SearchArcs
+            | A::ResolveSketches
+            | A::ResolveCycles
+            | A::SearchSketches
+            | A::ReadArc
+            | A::ReadClosedCycles
+            | A::CycleConfirmWant
+            | A::CycleKeepFollowing
+            | A::CycleDrop
+            | A::CycleDropAll
+            | A::CycleShelve
+            | A::CycleUnshelve => self.handle_records_control(action, payload).await,
             A::ChangesetGitInit
             | A::ChangesetCommit
             | A::ChangesetPush
@@ -3753,7 +3817,16 @@ impl AgentSupervisor {
         // journal write, so the never-drop synthetic of a row claude never
         // saw carries the block it was sent with. A slash command carries no
         // block — an extra block could change how claude parses it — and the
-        // landings wait for the next ordinary message. Order is load-bearing:
+        // landings wait for the next ordinary message.
+        //
+        // On a card bound to an arc, an ordinary message also carries one
+        // `tug:arc` block naming the arc, its worktree and its state, under
+        // the same guard and *before* any landings block, so landings stays
+        // the last block every reader was written for. Every wheel prompt
+        // begins with a slash, so a stage's opening is never touched; and a
+        // block that cannot be built from facts read now is not sent at all.
+        //
+        // Order is load-bearing:
         // row-persisted-before-forwarded. A failure before the forward
         // drops the inbound frame (the supervisor emits a CONTROL error);
         // a forwarded frame with no row is structurally impossible because
@@ -3775,9 +3848,16 @@ impl AgentSupervisor {
             let user_text = inspected.text.clone().unwrap_or_default();
             let user_attachments = inspected.attachments.clone().unwrap_or_default();
             let mut journal_text = user_text.clone();
+            let ordinary = !user_text.trim_start().starts_with('/') && inspected.content.is_some();
+            if ordinary
+                && let Some(block) = self.arc_block_for(&tug_session_id).await
+                && let Some(bytes) = append_text_block(&frame.payload, &block)
+            {
+                frame = Frame::new(FeedId::CODE_INPUT, bytes);
+                journal_text.push_str(&block);
+            }
             if let Some(shell) = self.shell_ledger.as_ref()
-                && !user_text.trim_start().starts_with('/')
-                && inspected.content.is_some()
+                && ordinary
             {
                 let line = match self.ledger_handle() {
                     Some(handle) => {
@@ -5021,7 +5101,10 @@ impl AgentSupervisor {
                                 if turn_may_state
                                     && let Some(tx) = self.statement_tick_tx.as_ref()
                                 {
-                                    let _ = tx.try_send(id.to_string());
+                                    let _ = tx.send(crate::feeds::work_statement::TurnEnded {
+                                        session: id.to_string(),
+                                        ended_at_ms: tugcore::session_index::now_ms(),
+                                    });
                                 }
                             }
                         }
@@ -9309,11 +9392,11 @@ mod tests {
         Arc<AgentSupervisor>,
         Arc<Mutex<LedgerEntry>>,
         mpsc::Sender<Frame>,
-        mpsc::Receiver<String>,
+        mpsc::UnboundedReceiver<crate::feeds::work_statement::TurnEnded>,
         CancellationToken,
         tokio::task::JoinHandle<()>,
     ) {
-        let (statement_tick_tx, statement_tick_rx) = mpsc::channel(8);
+        let (statement_tick_tx, statement_tick_rx) = mpsc::unbounded_channel();
         let ((sup, _state_rx, _meta_rx, _control_rx), register_rx) =
             make_supervisor_with_spawner_config(
                 stall_spawner_factory(),
@@ -9340,11 +9423,15 @@ mod tests {
             .unwrap();
     }
 
-    async fn next_tick(rx: &mut mpsc::Receiver<String>) -> String {
-        tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
+    async fn next_tick(
+        rx: &mut mpsc::UnboundedReceiver<crate::feeds::work_statement::TurnEnded>,
+    ) -> String {
+        let tick = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
             .await
             .expect("a statement tick")
-            .expect("the channel is open")
+            .expect("the channel is open");
+        assert!(tick.ended_at_ms > 0, "a tick names when its turn ended");
+        tick.session
     }
 
     /// A turn that ends asks the statement follower to read its answer, once.
@@ -12677,6 +12764,29 @@ mod tests {
         Arc<SessionLedger>,
         broadcast::Receiver<Frame>,
     ) {
+        make_supervisor_for_ledger_with_deps(
+            ledger,
+            terminal_registry_root,
+            prompts,
+            shell,
+            SupervisorDeps::default(),
+        )
+    }
+
+    /// [`make_supervisor_for_ledger_with_prompts`] with the supervisor's
+    /// dependency bag supplied — the arc-block tests hand it the aggregate
+    /// changeset watch the dispatcher reads an arc's facts from.
+    fn make_supervisor_for_ledger_with_deps(
+        ledger: Arc<SessionLedger>,
+        terminal_registry_root: Option<std::path::PathBuf>,
+        prompts: Option<Arc<crate::prompt_ledger::PromptLedger>>,
+        shell: Option<Arc<crate::shell_ledger::ShellLedger>>,
+        deps: SupervisorDeps,
+    ) -> (
+        Arc<AgentSupervisor>,
+        Arc<SessionLedger>,
+        broadcast::Receiver<Frame>,
+    ) {
         let (state_tx, _state_rx) = broadcast::channel(64);
         let (meta_tx, _meta_rx) = broadcast::channel(8);
         let (code_tx, _code_rx) = broadcast::channel(8);
@@ -12705,7 +12815,7 @@ mod tests {
             config,
             registry,
             cancel,
-            SupervisorDeps::default(),
+            deps,
         );
         if let Some(prompts) = prompts {
             sup.set_prompt_ledger(prompts);
@@ -13422,6 +13532,206 @@ mod tests {
 
         assert_eq!(entry_arc.lock().await.queue.pop().unwrap().payload, payload);
         assert_eq!(shell.untold_landings(session).unwrap().len(), 1);
+    }
+
+    // ── the arc block rides an ordinary message on a bound card ──────────────
+
+    const ARC_OWNER: &str = "tugarc/lane#1";
+
+    /// The aggregate changeset frame with one arc entry, as the dispatcher's
+    /// watch carries it.
+    fn arc_snapshot_frame(worktree: &str) -> Frame {
+        let snapshot = serde_json::json!({
+            "projects": [{
+                "project_dir": "/proj/journal",
+                "display_name": "journal",
+                "branch": "main",
+                "ahead": 0,
+                "behind": 0,
+                "head_sha": "",
+                "head_message": "",
+                "no_repo": false,
+                "changesets": [{
+                    "kind": "arc",
+                    "owner_id": ARC_OWNER,
+                    "display_name": "lane",
+                    "stage": "audited",
+                    "base": "main",
+                    "rounds": 2,
+                    "worktree": worktree,
+                    "worktree_dirty": false,
+                    "files": [],
+                    "documents": {},
+                }],
+                "unattributed": [],
+            }],
+        });
+        Frame::new(
+            FeedId::CHANGESET_ALL,
+            serde_json::to_vec(&snapshot).unwrap(),
+        )
+    }
+
+    /// A supervisor with a shell ledger and an aggregate watch carrying one
+    /// arc whose worktree is `worktree`. The sender is returned so the watch
+    /// stays open for the test's length.
+    fn make_supervisor_with_arc(
+        worktree: &str,
+    ) -> (
+        Arc<AgentSupervisor>,
+        Arc<SessionLedger>,
+        Arc<crate::shell_ledger::ShellLedger>,
+        watch::Sender<Frame>,
+    ) {
+        let ledger = Arc::new(SessionLedger::open_in_memory().expect("ledger open"));
+        let shell =
+            Arc::new(crate::shell_ledger::ShellLedger::open_in_memory().expect("shell ledger"));
+        let (tx, rx) = watch::channel(arc_snapshot_frame(worktree));
+        let deps = SupervisorDeps {
+            changeset_watch: Some(rx),
+            ..SupervisorDeps::default()
+        };
+        let (sup, ledger, _control) = make_supervisor_for_ledger_with_deps(
+            ledger,
+            None,
+            None,
+            Some(Arc::clone(&shell)),
+            deps,
+        );
+        (sup, ledger, shell, tx)
+    }
+
+    fn bind_to_lane(ledger: &SessionLedger, session: &str) {
+        assert!(
+            ledger
+                .set_arc_binding(session, Some((ARC_OWNER, "lane")))
+                .expect("bind"),
+            "the seeded row takes the binding"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_bound_cards_ordinary_message_carries_the_arc_block() {
+        let worktree = tempfile::tempdir().unwrap();
+        let wt = worktree.path().to_str().unwrap().to_string();
+        let (sup, ledger, _shell, _tx) = make_supervisor_with_arc(&wt);
+        let session = "sess-arc-bound";
+        let entry_arc = insert_ledger_entry(&sup, &TugSessionId::new(session)).await;
+        seed_session_for_journal_test(&ledger, session);
+        bind_to_lane(&ledger, session);
+
+        sup.dispatch_one(Frame::new(
+            FeedId::CODE_INPUT,
+            content_payload(session, "make the ring pulse"),
+        ))
+        .await;
+
+        let queued = entry_arc.lock().await.queue.pop().expect("frame queued");
+        let blocks = queued_text_blocks(&queued);
+        assert_eq!(blocks.len(), 2, "{blocks:?}");
+        assert_eq!(blocks[0], "make the ring pulse");
+        assert!(
+            tugcore::session_transcript::is_arc_block(&blocks[1]),
+            "{}",
+            blocks[1]
+        );
+        assert!(
+            blocks[1].contains(&format!("- arc lane — worktree {wt} — ready to join")),
+            "{}",
+            blocks[1]
+        );
+        let rows = ledger.list_pending_turns_for_session(session).unwrap();
+        assert_eq!(rows[0].user_text, blocks.concat());
+        assert_eq!(
+            tugcore::session_transcript::without_appended_blocks(&rows[0].user_text),
+            "make the ring pulse"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_slash_command_and_a_stage_prompt_on_a_bound_card_are_byte_identical() {
+        let worktree = tempfile::tempdir().unwrap();
+        let (sup, ledger, _shell, _tx) =
+            make_supervisor_with_arc(worktree.path().to_str().unwrap());
+        let session = "sess-arc-slash";
+        let entry_arc = insert_ledger_entry(&sup, &TugSessionId::new(session)).await;
+        seed_session_for_journal_test(&ledger, session);
+        bind_to_lane(&ledger, session);
+
+        for text in [
+            "/compact",
+            "/tugplug:arc-implement lane implement Step 2 and end the turn",
+        ] {
+            let payload = content_payload(session, text);
+            sup.dispatch_one(Frame::new(FeedId::CODE_INPUT, payload.clone()))
+                .await;
+            let queued = entry_arc.lock().await.queue.pop().expect("frame queued");
+            assert_eq!(queued.payload, payload, "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unbound_cards_message_is_byte_identical() {
+        let worktree = tempfile::tempdir().unwrap();
+        let (sup, ledger, _shell, _tx) =
+            make_supervisor_with_arc(worktree.path().to_str().unwrap());
+        let session = "sess-arc-unbound";
+        let entry_arc = insert_ledger_entry(&sup, &TugSessionId::new(session)).await;
+        seed_session_for_journal_test(&ledger, session);
+        let payload = content_payload(session, "hello");
+
+        sup.dispatch_one(Frame::new(FeedId::CODE_INPUT, payload.clone()))
+            .await;
+
+        assert_eq!(entry_arc.lock().await.queue.pop().unwrap().payload, payload);
+    }
+
+    #[tokio::test]
+    async fn a_bound_card_whose_worktree_is_gone_sends_the_message_as_typed() {
+        let (sup, ledger, _shell, _tx) = make_supervisor_with_arc("/nonexistent/worktree/lane");
+        let session = "sess-arc-gone";
+        let entry_arc = insert_ledger_entry(&sup, &TugSessionId::new(session)).await;
+        seed_session_for_journal_test(&ledger, session);
+        bind_to_lane(&ledger, session);
+        let payload = content_payload(session, "hello");
+
+        sup.dispatch_one(Frame::new(FeedId::CODE_INPUT, payload.clone()))
+            .await;
+
+        assert_eq!(entry_arc.lock().await.queue.pop().unwrap().payload, payload);
+    }
+
+    #[tokio::test]
+    async fn the_arc_block_rides_before_the_landings_block() {
+        let worktree = tempfile::tempdir().unwrap();
+        let (sup, ledger, shell, _tx) = make_supervisor_with_arc(worktree.path().to_str().unwrap());
+        let session = "sess-arc-both";
+        let entry_arc = insert_ledger_entry(&sup, &TugSessionId::new(session)).await;
+        seed_session_for_journal_test(&ledger, session);
+        bind_to_lane(&ledger, session);
+        record_commit_receipt(&shell, session);
+
+        sup.dispatch_one(Frame::new(
+            FeedId::CODE_INPUT,
+            content_payload(session, "hello"),
+        ))
+        .await;
+
+        let blocks = queued_text_blocks(&entry_arc.lock().await.queue.pop().unwrap());
+        assert_eq!(blocks.len(), 3, "{blocks:?}");
+        assert_eq!(blocks[0], "hello");
+        assert!(tugcore::session_transcript::is_arc_block(&blocks[1]));
+        assert!(
+            blocks[2].starts_with("<!-- tug:landings -->\n"),
+            "{}",
+            blocks[2]
+        );
+        let rows = ledger.list_pending_turns_for_session(session).unwrap();
+        assert_eq!(rows[0].user_text, blocks.concat());
+        assert_eq!(
+            tugcore::session_transcript::without_appended_blocks(&rows[0].user_text),
+            "hello"
+        );
     }
 
     /// A server-injected turn is an ordinary turn on the server side: the same

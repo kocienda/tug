@@ -3,11 +3,16 @@
  * snapshot and the session the card follows.
  *
  * Three lists, in the order the card shows them: the cycles, then the arcs no
- * cycle names, then the waiting paperwork. Every cycle is a section with a
- * map over one row per asset, a cycle of one entry the same as any other: a
- * surface draws what the record holds. An arc is drawn once: a live arc or a
- * branchless one whose owner key a cycle's entry carries is drawn in its
- * cycle and left out of the loose lists.
+ * cycle names, then the waiting paperwork. A cycle is its `CycleRead`, the one
+ * reading every cycle surface draws, made by `readCycle`: this file holds no
+ * rule about a cycle but which ones the card shows. An arc is drawn once: a
+ * live arc or a branchless one whose owner key a cycle's entry carries is
+ * drawn in its cycle and left out of the loose lists.
+ *
+ * At the card's foot, three folds: the shelved cycles, then the closed ones
+ * where something landed (Completed), then the closed ones where nothing did
+ * (Dropped). A closed cycle comes from the frame's list apart from its open
+ * cycles, so no other surface meets one.
  *
  * Everything here is pure. It reads no store and holds no React; the card
  * memoizes one pass per snapshot.
@@ -15,20 +20,17 @@
  * @module components/arcs/arcs-projection
  */
 
-import type {
-  CycleMapSketch,
-  CycleMapTile,
-} from "@/components/tugways/cycle-map";
-import { entryKey, NO_PICKS, pickOnMap, sketchKey } from "@/components/tugways/cycle-map-layout";
-import { cycleEntryHeadline, cycleTileLabel } from "@/components/tugways/cards/session-cycle-shade-model";
+import {
+  cycleArcLookup,
+  readCycle,
+  type CycleRead,
+} from "@/components/tugways/cycle-surface/cycle-read";
 import { compareArcEntries } from "@/lib/arc-order";
-import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-model";
-import { documentArcTrackModel } from "@/lib/document-arc-entry";
+import { projectCycles } from "@/lib/cycle-store";
+import { cycleLandedText } from "@/components/tugways/cards/session-cycle-shade-model";
+import type { ClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type {
   ArcChangesetEntry,
-  CycleEntryState,
-  CycleEntryWire,
-  CycleSketchWire,
   CycleWire,
   DocumentArcEntry,
   ProjectChangeset,
@@ -218,285 +220,233 @@ export function documentArcRowsFromSnapshot(
 // Cycles
 // ---------------------------------------------------------------------------
 
-/** One entry of a cycle, as its row and its tile read it. */
-export interface CycleEntryRow {
-  /** The asset's key: `entryKey(n)`, the key the map reports a press by. */
-  key: string;
-  entry: CycleEntryWire;
-  /** What the row is called: the brief's title, else its file name; never the arc's name. */
-  title: string;
-  /** The sentence saying where the entry stands. The tile's tooltip is the same one. */
-  sentence: string;
-  /** The entries this one waits on that have not joined, in the record's order. */
-  openWaits: readonly number[];
-  /**
-   * The running arc's own row in the same frame, found by owner key: the row
-   * the steps, the lifecycle mark and the verbs are read from. Null when the
-   * entry is not running, or its arc has no branch yet.
-   */
-  arc: ArcRow | null;
-  /** The running arc's paperwork row, when the arc has documents and no branch. */
-  plan: DocumentArcRow | null;
-  /** Running, and not in the session the card follows. */
-  elsewhere: boolean;
-  /** A running entry's arc track: its arc row's, else its paperwork's. */
-  track: ArcTrackModel | null;
+/**
+ * The rows behind a frame's arcs, by the owner key a cycle's running entry
+ * wears: what an open entry's verbs are built from. A cycle read holds the
+ * arc's wire entry; a verb also needs the project the arc belongs to, which
+ * only the row carries.
+ */
+export interface CycleEntryRows {
+  arcs: ReadonlyMap<string, ArcRow>;
+  plans: ReadonlyMap<string, DocumentArcRow>;
 }
 
-/** One sketch of a cycle, as its row reads it. */
-export interface CycleSketchRow {
-  /** The asset's key: `sketchKey(letter)`. */
-  key: string;
-  letter: string;
-  /** What the sketch wants, on one line's worth; empty when the store holds no text. */
-  want: string;
-  /** The whole sketch; empty when the store holds no text. */
-  text: string;
-  /** The numbers of the entries that came from it. */
-  entries: readonly number[];
+/** Every arc row and every paperwork row in a frame, by owner key. */
+export function cycleEntryRows(snapshot: WorkspacesChangesetSnapshot): CycleEntryRows {
+  return {
+    arcs: new Map(arcRowsFromSnapshot(snapshot).map((row) => [row.ownerId, row])),
+    plans: new Map(documentArcRowsFromSnapshot(snapshot).map((row) => [row.entry.owner_id, row])),
+  };
 }
 
-/** One row under a cycle's pin. */
-export type CycleAsset =
-  | { kind: "sketch"; key: string; sketch: CycleSketchRow }
-  | { kind: "entry"; key: string; row: CycleEntryRow };
+/** What the card knows of the session it follows. */
+export interface ArcsCardSession {
+  /** The followed card's session, or null when the card follows none. */
+  session: string | null;
+  /** A segment's line. Defaults to the deck's line store. */
+  lineOf?: (sessionId: string) => string | null;
+}
 
-/** A cycle: a pinned header and map over its assets, whatever its number of entries. */
-export interface CycleSection {
-  kind: "section";
-  /** The cycle's id: the key its fold and its selection are held under. */
+/** One shelved cycle, as its row in the card's Shelved disclosure reads. */
+export interface ShelvedCycle {
   id: string;
-  cycle: CycleWire;
   name: string;
-  /** "N of M landed". A dropped entry is one of the M and never of the N. */
+  /** The project the cycle is in, as the header of a drawn cycle names it. */
+  project: string;
+  /** The checkout the cycle belongs to: what an unshelve names. */
+  dir: string;
+  /** How much has landed: "1 of 4 landed". */
   landedText: string;
-  tiles: readonly CycleMapTile[];
-  sketches: readonly CycleMapSketch[];
-  /** Each sketch's row before the entries that came from it; a sketch no entry came from, last. */
-  assets: readonly CycleAsset[];
-  /** One state per entry, in entry order: the folded cycle's strip. */
-  strip: readonly CycleEntryState[];
 }
 
-export type CycleItem = CycleSection;
+/** One closed cycle, as its row in the Completed or Dropped fold reads. */
+export interface ClosedCycle {
+  id: string;
+  name: string;
+  /** The project the cycle is in, as the header of a drawn cycle names it. */
+  project: string;
+  /** The checkout the cycle belongs to. */
+  dir: string;
+  /** How much landed: "1 of 2 landed". */
+  landedText: string;
+  /** When the cycle closed: the latest time any of its entries settled. */
+  closedAt: string;
+  /** The cycle whole, for the read-only ledger a pressed row opens. */
+  cycle: CycleWire;
+}
+
+/** A project's closed cycles that are counted and not yet read. */
+export interface ClosedMore {
+  /** The project, as a row names it. */
+  project: string;
+  /** Its checkout. */
+  dir: string;
+  /** How many closed cycles are not yet read. */
+  count: number;
+  /** How many of its closed cycles are read, the frame's and every page's: where the next page starts. */
+  read: number;
+}
 
 /** Everything the card draws, in the order it draws it. */
 export interface ArcsCardProjection {
   /** The cycles, in the order the frame sends them: most recently changed first. */
-  cycles: readonly CycleItem[];
+  cycles: readonly CycleRead[];
+  /** The checkout each cycle belongs to, by cycle id: what an answer to a proposal names. */
+  dirs: ReadonlyMap<string, string>;
+  /** The rows behind the cycles' running entries, for their verbs. */
+  rows: CycleEntryRows;
   /** The arcs no cycle's running entry names, in {@link compareArcRows} order. */
   arcs: readonly ArcRow[];
   /** The waiting paperwork no cycle's running entry names. */
   plans: readonly DocumentArcRow[];
+  /** The shelved cycles, in frame order, for the disclosure at the card's foot. */
+  shelved: readonly ShelvedCycle[];
+  /** The closed cycles where at least one entry landed, newest closed first. */
+  completed: readonly ClosedCycle[];
+  /** The closed cycles where no entry landed, newest closed first. */
+  dropped: readonly ClosedCycle[];
+  /**
+   * Each project's closed cycles past the frame's cap. The frame counts them
+   * without saying which landed, so the count belongs to neither fold alone.
+   */
+  closedMore: readonly ClosedMore[];
   /** Nothing at all to draw: the card shows its one `None` line. */
   empty: boolean;
 }
 
 /**
- * The sentence for an entry. A running entry names the followed session only
- * when the card follows one: "this session" is a claim about the card beside
- * this one, and with none followed there is no such card.
- */
-function sentenceOf(
-  entry: CycleEntryWire,
-  openWaits: readonly number[],
-  followedSession: string | null,
-): string {
-  switch (entry.state) {
-    case "joined":
-      return "Joined";
-    case "running":
-      if (entry.bound_session === undefined) return "Running";
-      return followedSession !== null && entry.bound_session === followedSession
-        ? "Running in this session"
-        : "Running in another session";
-    case "dropped":
-      return "Dropped";
-    case "ready":
-      return entry.note ?? "Ready to start";
-    case "waiting":
-      return openWaits.length > 0
-        ? `Waits on ${openWaits.join(", ")}`
-        : (entry.note ?? "Waiting");
-  }
-}
-
-interface ArcLookup {
-  arcs: ReadonlyMap<string, ArcRow>;
-  plans: ReadonlyMap<string, DocumentArcRow>;
-}
-
-function entryRow(
-  cycle: CycleWire,
-  entry: CycleEntryWire,
-  lookup: ArcLookup,
-  followedSession: string | null,
-): CycleEntryRow {
-  const joined = new Set(
-    cycle.entries.filter((e) => e.state === "joined").map((e) => e.n),
-  );
-  const present = new Set(cycle.entries.map((e) => e.n));
-  // A wait on a number the cycle does not hold is not something to wait for.
-  const openWaits = entry.waits.filter((n) => present.has(n) && !joined.has(n));
-  const arc =
-    entry.owner_id !== undefined ? (lookup.arcs.get(entry.owner_id) ?? null) : null;
-  const plan =
-    entry.owner_id !== undefined ? (lookup.plans.get(entry.owner_id) ?? null) : null;
-  const running = entry.state === "running";
-  return {
-    key: entryKey(entry.n),
-    entry,
-    title: cycleEntryHeadline(entry),
-    sentence: sentenceOf(entry, openWaits, followedSession),
-    openWaits,
-    arc,
-    plan,
-    elsewhere:
-      running && followedSession !== null && entry.bound_session !== followedSession,
-    track: !running
-      ? null
-      : arc !== null
-        ? arcTrackModelFromEntry(arc.entry)
-        : plan !== null
-          ? documentArcTrackModel(plan.entry)
-          : null,
-  };
-}
-
-function tileOf(row: CycleEntryRow): CycleMapTile {
-  return {
-    n: row.entry.n,
-    waits: row.entry.waits,
-    from: row.entry.from ?? [],
-    state: row.entry.state,
-    ...(row.elsewhere ? { elsewhere: true } : {}),
-    ...(row.track !== null ? { track: row.track } : {}),
-    label: cycleTileLabel(row.title, row.sentence),
-  };
-}
-
-/**
- * A cycle's sketches as rows: the ones the record names, in its order, then
- * any letter an entry names that the record does not, in the order the
- * entries name them. The map seals its sketches by the same rule, so every
- * seal has a row.
- */
-function sketchRows(cycle: CycleWire): CycleSketchRow[] {
-  const named = new Map<string, CycleSketchWire>(
-    (cycle.sketches ?? []).map((s) => [s.letter, s]),
-  );
-  const letters: string[] = [];
-  for (const letter of [
-    ...named.keys(),
-    ...cycle.entries.flatMap((e) => e.from ?? []),
-  ]) {
-    if (!letters.includes(letter)) letters.push(letter);
-  }
-  return letters.map((letter) => ({
-    key: sketchKey(letter),
-    letter,
-    want: named.get(letter)?.want ?? "",
-    text: named.get(letter)?.text ?? "",
-    entries: cycle.entries
-      .filter((e) => (e.from ?? []).includes(letter))
-      .map((e) => e.n),
-  }));
-}
-
-/** Entries in order, each sketch before the first entry that came from it, the rest last. */
-function assetsOf(
-  rows: readonly CycleEntryRow[],
-  sketches: readonly CycleSketchRow[],
-): CycleAsset[] {
-  const placed = new Set<string>();
-  const assets: CycleAsset[] = [];
-  const place = (sketch: CycleSketchRow): void => {
-    placed.add(sketch.letter);
-    assets.push({ kind: "sketch", key: sketch.key, sketch });
-  };
-  for (const row of rows) {
-    const from = row.entry.from ?? [];
-    for (const sketch of sketches) {
-      if (from.includes(sketch.letter) && !placed.has(sketch.letter)) place(sketch);
-    }
-    assets.push({ kind: "entry", key: row.key, row });
-  }
-  for (const sketch of sketches) {
-    if (!placed.has(sketch.letter)) place(sketch);
-  }
-  return assets;
-}
-
-function cycleItem(
-  cycle: CycleWire,
-  lookup: ArcLookup,
-  followedSession: string | null,
-): CycleItem | null {
-  const rows = cycle.entries.map((entry) =>
-    entryRow(cycle, entry, lookup, followedSession),
-  );
-  // A cycle with no entry names no work yet, so there is nothing to draw.
-  if (rows.length === 0) return null;
-  const sketches = sketchRows(cycle);
-  const landed = rows.filter((r) => r.entry.state === "joined").length;
-  return {
-    kind: "section",
-    id: cycle.id,
-    cycle,
-    name: cycle.name,
-    landedText: `${landed} of ${rows.length} landed`,
-    tiles: rows.map(tileOf),
-    sketches: sketches.map((s) => ({ letter: s.letter, want: s.want })),
-    assets: assetsOf(rows, sketches),
-    strip: rows.map((r) => r.entry.state),
-  };
-}
-
-/**
  * Project a snapshot into what the card draws.
  *
- * `followedSession` is the session of the card this one follows, or null. It
- * decides only which running entries read as elsewhere.
+ * The followed session is the surface's session for every cycle: it decides
+ * which running entry reads as here, which as elsewhere, and what the footer
+ * says runs now.
  *
  * One section per cycle id: two projects opening one repository both carry
- * its cycles, as they do its arcs, and the first in snapshot order wins.
+ * its cycles, as they do its arcs, and the first in snapshot order wins. A
+ * cycle with no entry names no work yet, so there is nothing to draw. A
+ * shelved cycle is left out of the cycles and listed apart: it is not in
+ * view until it is unshelved, and its arcs stay its own rather than fall to
+ * the loose list.
+ *
+ * A closed cycle is Completed when at least one of its entries landed and
+ * Dropped when none did: the split is by the cycle, so a cycle with one entry
+ * landed and the rest dropped is Completed. Both lists are newest closed
+ * first across every project.
+ *
+ * `pages` are the closed cycles read past the frame's, a page at a time
+ * (`closed-cycle-pages-store.ts`). Each project's pages follow its frame
+ * list, and its count of what is not yet read is the last page's when one
+ * has been read.
  */
 export function projectArcsCard(
   snapshot: WorkspacesChangesetSnapshot,
-  followedSession: string | null,
+  followed: ArcsCardSession,
+  pages: ReadonlyMap<string, ClosedCyclePages> = new Map(),
 ): ArcsCardProjection {
   const allArcs = arcRowsFromSnapshot(snapshot);
   const allPlans = documentArcRowsFromSnapshot(snapshot);
-  const lookup: ArcLookup = {
-    arcs: new Map(allArcs.map((row) => [row.ownerId, row])),
-    plans: new Map(allPlans.map((row) => [row.entry.owner_id, row])),
-  };
+  const lookup = cycleArcLookup(snapshot);
 
   const seen = new Set<string>();
-  const cycles: CycleItem[] = [];
+  const cycles: CycleRead[] = [];
+  const dirs = new Map<string, string>();
+  const shelved: ShelvedCycle[] = [];
   // The owner keys cycles draw. Matched on the key and never on the arc's
-  // name, which is unique only inside one generation.
+  // name, which is unique only inside one generation; an arc that has opened
+  // for an entry its record does not name yet is given to that entry first
+  // (`projectCycles`), and so is drawn in its cycle like any other.
   const drawn = new Set<string>();
   for (const project of snapshot.projects) {
-    for (const cycle of project.cycles ?? []) {
+    for (const cycle of projectCycles(project)) {
       if (seen.has(cycle.id)) continue;
       seen.add(cycle.id);
-      const item = cycleItem(cycle, lookup, followedSession);
-      if (item === null) continue;
-      cycles.push(item);
+      if (cycle.entries.length === 0) continue;
       for (const entry of cycle.entries) {
         if (entry.owner_id !== undefined) drawn.add(entry.owner_id);
       }
+      if (cycle.shelved !== undefined) {
+        shelved.push({
+          id: cycle.id,
+          name: cycle.name,
+          project: project.display_name,
+          dir: cycle.project_dir,
+          landedText: cycleLandedText(cycle.landed, cycle.entries.length),
+        });
+        continue;
+      }
+      dirs.set(cycle.id, cycle.project_dir);
+      cycles.push(
+        readCycle(cycle, {
+          session: followed.session,
+          project: project.display_name,
+          lookup,
+          ...(followed.lineOf !== undefined ? { lineOf: followed.lineOf } : {}),
+        }),
+      );
     }
   }
 
   const arcs = allArcs.filter((row) => !drawn.has(row.ownerId));
   const plans = allPlans.filter((row) => !drawn.has(row.entry.owner_id));
+
+  const closed: ClosedCycle[] = [];
+  const closedMore: ClosedMore[] = [];
+  const counted = new Set<string>();
+  for (const project of snapshot.projects) {
+    const sent = project.closed_cycles ?? [];
+    const paged = pages.get(project.project_dir);
+    for (const cycle of [...sent, ...(paged?.cycles ?? [])]) {
+      if (seen.has(cycle.id)) continue;
+      seen.add(cycle.id);
+      if (cycle.entries.length === 0) continue;
+      closed.push({
+        id: cycle.id,
+        name: cycle.name,
+        project: project.display_name,
+        dir: cycle.project_dir,
+        landedText: cycleLandedText(cycle.landed, cycle.entries.length),
+        // A server that sends closed cycles sends when each closed; the
+        // record's last change stands in for one that does not.
+        closedAt: cycle.closed_at ?? cycle.updated,
+        cycle,
+      });
+    }
+    const more = paged !== undefined ? paged.more : (project.closed_more ?? 0);
+    if (more > 0 && !counted.has(project.project_dir)) {
+      counted.add(project.project_dir);
+      closedMore.push({
+        project: project.display_name,
+        dir: project.project_dir,
+        count: more,
+        read: paged !== undefined ? paged.next : sent.length,
+      });
+    }
+  }
+  // Newest closed first; the sort is stable, so frame order breaks a tie.
+  closed.sort((a, b) => (a.closedAt < b.closedAt ? 1 : a.closedAt > b.closedAt ? -1 : 0));
+  const completed = closed.filter((c) => c.cycle.landed > 0);
+  const dropped = closed.filter((c) => c.cycle.landed === 0);
+
   return {
     cycles,
+    dirs,
+    rows: {
+      arcs: new Map(allArcs.map((row) => [row.ownerId, row])),
+      plans: new Map(allPlans.map((row) => [row.entry.owner_id, row])),
+    },
     arcs,
     plans,
-    empty: cycles.length === 0 && arcs.length === 0 && plans.length === 0,
+    shelved,
+    completed,
+    dropped,
+    closedMore,
+    empty:
+      cycles.length === 0 &&
+      arcs.length === 0 &&
+      plans.length === 0 &&
+      shelved.length === 0 &&
+      completed.length === 0 &&
+      dropped.length === 0,
   };
 }
 
@@ -504,116 +454,22 @@ export function projectArcsCard(
 // The list
 // ---------------------------------------------------------------------------
 
-/**
- * What the reader has done to the cycles since the card opened: which are
- * folded, and which assets are selected in each. Keyed by cycle id. A cycle
- * with no entry in `folded` starts open: a cycle whose work is finished is
- * closed and never reaches the card, so there is none at rest to fold.
- */
-export interface CycleViewState {
-  folded: ReadonlyMap<string, boolean>;
-  chosen: ReadonlyMap<string, ReadonlySet<string>>;
-}
-
-/** The view of a card nobody has touched. */
-export const NO_CYCLE_VIEW: CycleViewState = {
-  folded: new Map(),
-  chosen: new Map(),
-};
-
-/** Whether a section is folded: the reader's choice, else open. */
-export function cycleIsFolded(view: CycleViewState, section: CycleSection): boolean {
-  return view.folded.get(section.id) ?? false;
-}
-
-/** The assets selected in one cycle. */
-export function cycleChosen(view: CycleViewState, id: string): ReadonlySet<string> {
-  return view.chosen.get(id) ?? NO_PICKS;
-}
-
-/** The view after a section's fold is flipped. */
-export function foldCycle(view: CycleViewState, section: CycleSection): CycleViewState {
-  const folded = new Map(view.folded);
-  folded.set(section.id, !cycleIsFolded(view, section));
-  return { ...view, folded };
-}
-
-function withChosen(view: CycleViewState, id: string, next: ReadonlySet<string>): CycleViewState {
-  const chosen = new Map(view.chosen);
-  if (next.size === 0) chosen.delete(id);
-  else chosen.set(id, next);
-  return { ...view, chosen };
-}
-
-/**
- * The view after a press on a cycle's map: one asset selected, one toggled by
- * a shift-press, or none after a press on the map's ground (`key` null).
- */
-export function pressCycleMap(
-  view: CycleViewState,
-  id: string,
-  key: string | null,
-  shift: boolean,
-): CycleViewState {
-  return withChosen(view, id, pickOnMap(cycleChosen(view, id), key, shift));
-}
-
-/**
- * The view after a press on an asset's row: that asset selected alone. While
- * the list is narrowed to several assets a row press changes nothing.
- */
-export function pressCycleRow(view: CycleViewState, id: string, key: string): CycleViewState {
-  const chosen = cycleChosen(view, id);
-  if (chosen.size > 1) return view;
-  return withChosen(view, id, new Set([key]));
-}
-
-/** One row of the card's list. */
+/** One row of the card's list of loose arcs and waiting paperwork. */
 export type ArcsCardItem =
-  | {
-      kind: "cycle-pin";
-      id: string;
-      section: CycleSection;
-      folded: boolean;
-      chosen: ReadonlySet<string>;
-    }
-  | { kind: "cycle-asset"; id: string; section: CycleSection; asset: CycleAsset; open: boolean }
   | { kind: "arc"; id: string; row: ArcRow }
   | { kind: "plan"; id: string; row: DocumentArcRow };
 
 /**
- * The card's rows, in the order the arrows walk them: each cycle's pin and
- * the assets showing under it, then the loose arcs, then the waiting
- * paperwork.
+ * The rows the arrows walk, under the cycles: the loose arcs, then the
+ * waiting paperwork. A cycle is not a row of this list; each is a surface of
+ * its own above it, with its own rows.
  *
- * A folded cycle lists no assets. With two or more assets selected only those
- * are listed; a selected asset is open.
- *
- * Row ids are namespaced by kind, so a cycle id, an owner key and a document
- * key can never collide. An arc row's id is its bare owner key, as it was
- * before the card knew of cycles.
+ * Row ids are namespaced by kind, so an owner key and a document key can
+ * never collide. An arc row's id is its bare owner key, as it was before the
+ * card knew of cycles.
  */
-export function listArcsCard(
-  projection: ArcsCardProjection,
-  view: CycleViewState,
-): ArcsCardItem[] {
+export function listArcsCard(projection: ArcsCardProjection): ArcsCardItem[] {
   const items: ArcsCardItem[] = [];
-  for (const cycle of projection.cycles) {
-    const chosen = cycleChosen(view, cycle.id);
-    const folded = cycleIsFolded(view, cycle);
-    items.push({ kind: "cycle-pin", id: `cycle:${cycle.id}`, section: cycle, folded, chosen });
-    if (folded) continue;
-    for (const asset of cycle.assets) {
-      if (chosen.size > 1 && !chosen.has(asset.key)) continue;
-      items.push({
-        kind: "cycle-asset",
-        id: `cycle:${cycle.id}:${asset.key}`,
-        section: cycle,
-        asset,
-        open: chosen.has(asset.key),
-      });
-    }
-  }
   for (const row of projection.arcs) items.push({ kind: "arc", id: row.ownerId, row });
   for (const row of projection.plans) items.push({ kind: "plan", id: `doc:${row.key}`, row });
   return items;

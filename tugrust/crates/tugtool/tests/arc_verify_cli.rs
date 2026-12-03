@@ -372,6 +372,70 @@ fn a_name_that_is_no_arc_refuses_the_way_status_does() {
     );
 }
 
+/// `arc status` keeps that refusal for a name that is nothing at all, and
+/// answers for an arc that is documents and no branch yet, in text and in
+/// JSON.
+#[test]
+fn status_answers_for_a_branchless_arc_and_still_refuses_a_ghost() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("repo");
+    std::fs::create_dir_all(&root).unwrap();
+    project(&root, TWO_SURFACES, &[("src/a.rs", "a\n")]);
+    std::fs::create_dir_all(root.join(".tug/arcs/planning")).unwrap();
+    std::fs::write(root.join(".tug/arcs/planning/brief.md"), "# Planning\n").unwrap();
+
+    let ghost = tug(tmp.path())
+        .args(["arc", "status", "ghost"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert_ne!(ghost.status.code(), Some(0));
+    assert!(
+        String::from_utf8_lossy(&ghost.stderr).contains("Arc not found: ghost"),
+        "{:?}",
+        String::from_utf8_lossy(&ghost.stderr)
+    );
+
+    let text = tug(tmp.path())
+        .args(["arc", "status", "planning"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert_eq!(
+        text.status.code(),
+        Some(0),
+        "{:?}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    let text = stdout_of(&text);
+    assert!(text.contains("Arc: planning"), "{text}");
+    assert!(text.contains("Stage: paperwork"), "{text}");
+    assert!(text.contains("Branch: none yet"), "{text}");
+    assert!(text.contains("brief.md"), "{text}");
+
+    let json: serde_json::Value = serde_json::from_str(&stdout_of(
+        &tug(tmp.path())
+            .args(["arc", "status", "planning", "--json"])
+            .current_dir(&root)
+            .output()
+            .unwrap(),
+    ))
+    .expect("valid JSON");
+    assert_eq!(json["command"], "arc status");
+    assert_eq!(json["data"]["stage"], "paperwork");
+    assert!(json["data"]["branch"].is_null());
+    assert!(json["data"]["base_branch"].is_null());
+    assert!(json["data"]["worktree"].is_null());
+    assert_eq!(json["data"]["rounds"], 0);
+    assert_eq!(json["data"]["worktree_dirty"], false);
+    assert!(
+        json["data"]["documents"]["brief"]
+            .as_str()
+            .is_some_and(|path| path.ends_with(".tug/arcs/planning/brief.md")),
+        "{json}"
+    );
+}
+
 /// A check the runner table knows runs wrapped: the project declares a
 /// `lines` runner and names it as a surface's check, so the verify records
 /// the run under its own call id and `test last --call` names the red item

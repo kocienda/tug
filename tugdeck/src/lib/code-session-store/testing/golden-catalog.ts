@@ -147,6 +147,11 @@ const KNOWN_UUID_FIELDS: ReadonlySet<string> = new Set([
   "parentSessionId",
   "sessionId",
   "uuid",
+  // First captured in v2.1.332: tugcode's `command_lifecycle` frames name
+  // the submission a queued or running command belongs to, and a
+  // `wake_started` frame names the turn a background wake opens.
+  "submissionId",
+  "turn_id",
 ]);
 
 interface PendingToolCall {

@@ -734,3 +734,74 @@ describe("buildWirePayload — arc and sketch atoms and their reference blocks",
     expect(content).toEqual([{ type: "text", text: "see `@src/a.ts`" }]);
   });
 });
+
+describe("buildWirePayload — cycle atoms and their reference block", () => {
+  const CYCLE: AtomSegment = {
+    kind: "atom",
+    type: "cycle",
+    label: "Finished work",
+    value: "7a1b2c3d",
+    cycle: { projectDir: "/u/src/tug" },
+  };
+  const SKETCH: AtomSegment = {
+    kind: "atom",
+    type: "sketch",
+    label: "sketch:0a1b2c3d",
+    value: "0a1b2c3d",
+    sketch: { projectDir: "/u/src/tug" },
+  };
+  const ARC: AtomSegment = {
+    kind: "atom",
+    type: "arc",
+    label: "parser",
+    value: "tug/parser",
+  };
+
+  test("reaches the text as a typed marker, its block after the sketch block", () => {
+    const store = createAtomBytesStore();
+    const { content } = buildWirePayload(
+      `${C} ${C} ${C} ${C}`,
+      [CYCLE, SKETCH, ARC, CYCLE],
+      store,
+      {
+        cycleVerdict: () => ({
+          verdict: "here",
+          name: "Finished work",
+          projectDir: "/u/src/tug",
+          landed: 2,
+          entries: 3,
+          state: "closed",
+        }),
+      },
+    );
+    const texts = content.map((b) => (b.type === "text" ? b.text : ""));
+    expect(texts[0]).toBe(
+      "`@cycle:7a1b2c3d` `@sketch:0a1b2c3d` `@arc:tug/parser` `@cycle:7a1b2c3d`",
+    );
+    expect(texts).toHaveLength(4);
+    expect(texts[1]).toStartWith("<!-- tug:arc-refs -->");
+    expect(texts[2]).toStartWith("<!-- tug:sketch-refs -->");
+    expect(texts[3]).toBe(
+      "<!-- tug:cycle-refs -->\n"
+      + "Cycle references in this message (read one with the command shown; do not guess at what a reference means):\n"
+      + "- @cycle:7a1b2c3d — name \"Finished work\", project /u/src/tug, 2 of 3 landed, closed, verdict: here — read: tugtool cycle show 7a1b2c3d",
+    );
+  });
+
+  test("with no verdict the chip's name and an unverified check are written", () => {
+    const store = createAtomBytesStore();
+    const { content } = buildWirePayload(C, [CYCLE], store);
+    const texts = content.map((b) => (b.type === "text" ? b.text : ""));
+    expect(texts[1]).toContain(
+      "- @cycle:7a1b2c3d — name \"Finished work\", verdict: unverified — check: tugtool cycle show 7a1b2c3d",
+    );
+  });
+
+  test("a message with no cycle atom gets no cycle block", () => {
+    const store = createAtomBytesStore();
+    const { content } = buildWirePayload(`see ${C}`, [SKETCH], store, {
+      cycleVerdict: () => ({ verdict: "here" }),
+    });
+    expect(content.some((b) => b.type === "text" && b.text.includes("tug:cycle-refs"))).toBe(false);
+  });
+});

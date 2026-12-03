@@ -189,6 +189,10 @@ Closing the shade costs nothing and answers nothing — the row is still in ther
 
 Everywhere else the chip is noise at best and misinformation at worst: it reads as "nothing will happen until you type this" beside a room that is about to open on its own. If the user reports the join blocked on base dirt, the preflight is intersection-aware — only base changes overlapping the arc's files block, and unrelated base dirt is committed or stashed first.
 
+### 9. Changes asked for after the mark
+
+The user may type a change into the arc's card after this stage has marked. It is made as a round on the worktree, under the doctrine's *Changes asked for outside a step*: the round stales the mark, the wheel seats the re-audit, and the session that made the change does nothing about the audit, the draft or the join. A re-audit seated that way is this stage, sized by its first pass as any other is.
+
 ## Guardrails
 
 Everything in the arc doctrine and the project's declared supplement, plus:

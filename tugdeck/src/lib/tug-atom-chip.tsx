@@ -52,7 +52,11 @@ import "./tug-atom-chip.css";
 
 import * as React from "react";
 
-import { atomIdentityAttrs, type AtomSketchRef } from "@/lib/atom-identity-attrs";
+import {
+  atomIdentityAttrs,
+  type AtomCycleRef,
+  type AtomSketchRef,
+} from "@/lib/atom-identity-attrs";
 
 import {
   computeAtomChipGeometry,
@@ -111,6 +115,8 @@ export interface TugAtomChipProps {
    * attributes so a copy across a transcript row keeps it.
    */
   sketch?: AtomSketchRef;
+  /** A cycle atom's owning checkout, kept across a copy the same way. */
+  cycle?: AtomCycleRef;
   /** Optional max width in px — labels longer than this truncate with `…`. */
   maxLabelWidth?: number;
   className?: string;
@@ -130,6 +136,7 @@ export const TugAtomChip = React.forwardRef<SVGSVGElement, TugAtomChipProps>(
       value,
       id,
       sketch,
+      cycle,
       maxLabelWidth,
       className,
       "data-slot": dataSlot,
@@ -186,6 +193,7 @@ export const TugAtomChip = React.forwardRef<SVGSVGElement, TugAtomChipProps>(
           value,
           ...(id !== undefined ? { id } : {}),
           ...(sketch !== undefined ? { sketch } : {}),
+          ...(cycle !== undefined ? { cycle } : {}),
         })}
         aria-label={displayLabel}
         role="img"

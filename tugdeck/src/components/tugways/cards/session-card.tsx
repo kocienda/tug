@@ -52,6 +52,9 @@ import {
 } from "./prompt-entry";
 import { ShadeViewController } from "@/lib/shade-view-controller";
 import { ArcShadeController } from "@/lib/arc-shade-controller";
+import { ElementSlot } from "@/lib/element-slot";
+import { PendingArcQuestionContext, usePendingArcQuestion } from "@/lib/arc-pending-question";
+import { useArcForSession } from "@/lib/arc-session-index";
 import type { ChangesRouteController } from "@/lib/changes-route-controller";
 import {
   isLandingInFlight,
@@ -222,7 +225,7 @@ import type { PathCommandsStore } from "@/lib/path-commands-store";
 import type { ShellGrammarStore } from "@/lib/shell-grammar-store";
 import type { ShellClassifyStore } from "@/lib/shell-classify-store";
 import type { PendingContextStore } from "@/lib/pending-context-store";
-import type { ShareTurnsStore } from "@/lib/share-turns-store";
+import type { ShareStep, ShareTurnsStore } from "@/lib/share-turns-store";
 import { selectableEntryKeys } from "@/lib/share-turns";
 import {
   copyShare,
@@ -368,6 +371,9 @@ import "./session-card.css";
  * binding update lands.
  */
 const SHEET_EXIT_ANIMATION_MS = 220;
+
+/** The share shade's height, written on the transcript pane it pushes. */
+const SHARE_SHADE_PUSH_PROPERTY = "--tugx-share-shade-push";
 
 /**
  * Placeholder copy for the prompt entry. Code is the only resting mode, so
@@ -1832,14 +1838,22 @@ export function SessionCardBody({
     shadeViewControllerRef.current = new ShadeViewController();
   }
   const shadeViewController = shadeViewControllerRef.current;
-  // The arc shade's raised state: card chrome like the view choice above, in
-  // a store of its own because the arc shade leaves the Z2 row in view where
-  // a `ShadeView` shade covers it. The card keeps the two exclusive, below.
+  // Which pushup shade is raised, if any: card chrome like the view choice
+  // above, in a store of its own because a pushup shade leaves the Z2 row in
+  // view where a `ShadeView` shade covers it. One value, so one shade at a
+  // time. The card keeps it and share mode exclusive, below.
   const arcShadeControllerRef = useRef<ArcShadeController | null>(null);
   if (arcShadeControllerRef.current === null) {
     arcShadeControllerRef.current = new ArcShadeController();
   }
   const arcShadeController = arcShadeControllerRef.current;
+  // The pane the readings' shade stands in. The status row owns that shade,
+  // since the four readings are its, and portals it into this element.
+  const readingShadeHostRef = useRef<ElementSlot | null>(null);
+  if (readingShadeHostRef.current === null) {
+    readingShadeHostRef.current = new ElementSlot();
+  }
+  const readingShadeHost = readingShadeHostRef.current;
   // The transcript pane the arc shade stands over, which it makes inert
   // while it is raised ([L22]).
   const transcriptPaneRef = useRef<HTMLDivElement | null>(null);
@@ -1978,6 +1992,10 @@ export function SessionCardBody({
   const changesVersion = useSyncExternalStore(changesController.subscribe, () =>
     changesController.getSnapshot(),
   );
+  // Auto-Message's claim offer, up in the Changes shade's notice band: while it
+  // stands, its Claim all owns a plain Return from the composer.
+  const claimOfferUp =
+    useSyncExternalStore(changesController.subscribe, changesController.claimOffer) !== null;
   const boundArcEntry = useMemo(
     () =>
       arcBindingId === null
@@ -2438,7 +2456,27 @@ export function SessionCardBody({
   // this dialog is up is its `Continue`. Leaving the entry live would let a
   // Return meant for the composer answer a question the developer was not
   // looking at. Standing the entry down is what keeps Return unambiguous.
-  const inlineDialogPending = useSyncExternalStore(
+  //
+  // An arc's question holds the card exactly as a turn's does, through one
+  // card-level fact naming the receipt row that offers it. It is read from
+  // the transcript's rows and the live arc model, never from the dialog being
+  // mounted, so the hold does not let go when the row scrolls out of view; and
+  // it is `null` whenever this transcript holds no dialog to answer, so the
+  // composer never stands down over nothing. The receipt reads the same value
+  // through `PendingArcQuestionContext` to decide that it is the row that
+  // mounts the dialog, so the two cannot disagree.
+  const boundSessionId = useSyncExternalStore(
+    cardSessionBindingStore.subscribe,
+    useCallback(
+      () => cardSessionBindingStore.getBinding(cardId)?.tugSessionId ?? null,
+      [cardId],
+    ),
+  );
+  const pendingArcQuestion = usePendingArcQuestion(
+    codeSessionStore,
+    useArcForSession(boundSessionId),
+  );
+  const turnDialogPending = useSyncExternalStore(
     codeSessionStore.subscribe,
     () => {
       const s = codeSessionStore.getSnapshot();
@@ -2449,6 +2487,7 @@ export function SessionCardBody({
       );
     },
   );
+  const inlineDialogPending = turnDialogPending || pendingArcQuestion !== null;
 
   // The resume replay window deactivates the prompt the same way — a
   // session mid-reconstruction can't accept input, so no blinking
@@ -3470,6 +3509,29 @@ export function SessionCardBody({
     landProgress: boundArcEntry === null ? null : offeredArcLand,
     joinPhase: joinSnapshot.landPhase,
   });
+  // **A landed join closes what Z2 has open.** The moment the join of this
+  // card's arc settles on `joined`, any Z2 placard (State, Time, Context,
+  // Jobs, `/btw`) and the Cycle:Arc shade come down: each was a reading of
+  // an arc that no longer exists, and one left up over the landing reads as
+  // a surface still about the work. The arc's name is held past the landing,
+  // because the feed recompute that drops the arc from the board can reach
+  // this card before the terminal frame does, and the land store keys on the
+  // name. The effect fires on the beat's identity, so a settled `joined` that
+  // stays in the store never closes a surface opened later.
+  const landedArcNameRef = useRef<string>("");
+  if (boundArcEntry !== null) landedArcNameRef.current = boundArcEntry.display_name;
+  const heldArcLand = useChangesetJoinLand(
+    changesController.workspaceKey,
+    landedArcNameRef.current,
+  );
+  const seenArcLandRef = useRef(heldArcLand);
+  useEffect(() => {
+    if (seenArcLandRef.current === heldArcLand) return;
+    seenArcLandRef.current = heldArcLand;
+    if (heldArcLand?.terminal !== true || heldArcLand.beat !== "joined") return;
+    statusRowRef.current?.closePlacard();
+    arcShadeController.lower("cycle");
+  }, [heldArcLand, arcShadeController]);
   // Entry spends. Declared ahead of the reveal so a commit that both opens the
   // room and moves the offer has spent it before the gate reads the memory;
   // the key is a dependency so attention that moves while the room is open is
@@ -3691,12 +3753,12 @@ export function SessionCardBody({
     () => shareTurnsStore.getSnapshot().active,
   );
   const enterShare = useCallback(
-    (selected?: Iterable<string>, anchor: string | null = null) => {
+    (selected?: Iterable<string>, anchor: string | null = null, step: ShareStep = "pick") => {
       if (findBarOpenRef.current) closeFindBar();
       commitModeController.leave();
       joinModeController.leave();
       shadeViewController.hide();
-      shareTurnsStore.enter(selected, anchor);
+      shareTurnsStore.enter(selected, anchor, step);
     },
     [closeFindBar, commitModeController, joinModeController, shadeViewController, shareTurnsStore],
   );
@@ -3718,19 +3780,19 @@ export function SessionCardBody({
       }),
     [shadeViewController, shareTurnsStore],
   );
-  // The arc shade and share mode are exclusive in both directions: share mode
-  // selects transcript turns the shade would cover, so entering it lowers the
-  // shade and raising the shade leaves it. Observed on the stores themselves,
-  // so the two never stand together for a frame ([L22]). Changes, History and
-  // Find are not in this: a Changes or History shade stands over a raised arc
-  // shade, which is there again when that shade leaves, and Find opens beside
-  // it.
+  // A pushup shade and share mode are exclusive in both directions: share mode
+  // selects transcript turns the shade would cover, so entering it lowers
+  // whichever shade is up and raising any shade leaves it. Observed on the
+  // stores themselves, so the two never stand together for a frame ([L22]).
+  // Changes, History and Find are not in this: a Changes or History shade
+  // stands over a raised pushup shade, which is there again when that shade
+  // leaves, and Find opens beside it.
   useLayoutEffect(() => {
     const offShare = shareTurnsStore.subscribe(() => {
       if (shareTurnsStore.getSnapshot().active) arcShadeController.lower();
     });
     const offArc = arcShadeController.subscribe(() => {
-      if (arcShadeController.getSnapshot()) shareTurnsStore.leave();
+      if (arcShadeController.anyRaised()) shareTurnsStore.leave();
     });
     return () => {
       offShare();
@@ -3751,31 +3813,39 @@ export function SessionCardBody({
     },
     [shareTurnsStore, leaveShare],
   );
-  // The shade rests over the transcript's bottom edge, where the newest turns
-  // are — usually the ones being shared. So while it stands, its height is the
-  // transcript's bottom inset (`--tugx-session-share-inset`, read by the
-  // list's end padding in `session-card.css`), and every turn can still be
-  // scrolled clear of it and marked. A DOM write from the observer ([L06]);
-  // the observer goes with the view it watches ([L27]).
-  const shareInsetObserverRef = useRef<ResizeObserver | null>(null);
+  // The share shade pushes, as the arc shade does: while it stands, the
+  // transcript pane gives up the shade's height, so the newest turns — usually
+  // the ones being shared — rest on the shade's top edge and none sits under
+  // it. The shade's height is written on the pane as it sizes
+  // (`--tugx-share-shade-push`), and `data-share-shade-pushed` says how much
+  // of it is given up, on the rise's curve (`session-arc-shade.css`). The
+  // height stays written after the shade unmounts, so the fall runs from it.
+  // DOM writes, never React state ([L06], [L22]); the observer goes with the
+  // view it watches ([L27]).
+  const shareShadeObserverRef = useRef<ResizeObserver | null>(null);
   const setShareViewEl = useCallback((el: HTMLDivElement | null) => {
-    shareInsetObserverRef.current?.disconnect();
-    shareInsetObserverRef.current = null;
-    if (el === null) {
-      viewSlotRef.current?.style.removeProperty("--tugx-session-share-inset");
-      return;
-    }
+    shareShadeObserverRef.current?.disconnect();
+    shareShadeObserverRef.current = null;
+    const shade = el?.closest<HTMLElement>(".tug-sheet-shade") ?? null;
+    const pane = transcriptPaneRef.current;
+    if (shade === null || pane === null) return;
+    const write = (px: number): void => pane.style.setProperty(SHARE_SHADE_PUSH_PROPERTY, `${px}px`);
+    write(shade.offsetHeight);
     const observer = new ResizeObserver((entries) => {
       const box = entries[entries.length - 1]?.borderBoxSize[0];
-      if (box === undefined) return;
-      viewSlotRef.current?.style.setProperty(
-        "--tugx-session-share-inset",
-        `${Math.ceil(box.blockSize)}px`,
-      );
+      if (box !== undefined) write(box.blockSize);
     });
-    observer.observe(el);
-    shareInsetObserverRef.current = observer;
+    observer.observe(shade);
+    shareShadeObserverRef.current = observer;
   }, []);
+  useLayoutEffect(() => {
+    const pane = transcriptPaneRef.current;
+    if (pane === null || !shareActive) return;
+    pane.dataset.shareShadePushed = "true";
+    return () => {
+      delete pane.dataset.shareShadePushed;
+    };
+  }, [shareActive]);
   // The cell menu's Share from Here…: that entry and every later one, with
   // that entry as the anchor ([P12]).
   const shareFromTurn = useCallback(
@@ -3787,6 +3857,19 @@ export function SessionCardBody({
         return;
       }
       enterShare(keys.slice(at), entryKey);
+    },
+    [codeSessionStore, enterShare],
+  );
+  // A turn footer's SHARE: that one entry, straight to the second step, format
+  // and send, on the settings Share Turns used last. Change Turns from there
+  // reaches the first step with the entry checked, so the share can grow.
+  const shareTurn = useCallback(
+    (entryKey: string) => {
+      if (!selectableEntryKeys(codeSessionStore.getSnapshot().transcript).includes(entryKey)) {
+        paneBulletinRef.current?.caution("That turn can't be shared");
+        return;
+      }
+      enterShare([entryKey], entryKey, "send");
     },
     [codeSessionStore, enterShare],
   );
@@ -3826,18 +3909,26 @@ export function SessionCardBody({
   const handleSharePreview = useCallback(() => {
     void previewShare(shareActionContext());
   }, [shareActionContext]);
+  // A send that completes lowers the shade: a copy made, a file saved, the
+  // share picker shown. Preview… and a cancelled save leave it standing.
   const handleShareCopy = useCallback(() => {
-    void copyShare(shareActionContext());
-  }, [shareActionContext]);
+    void copyShare(shareActionContext()).then((done) => {
+      if (done) leaveShare();
+    });
+  }, [shareActionContext, leaveShare]);
   const handleSharePick = useCallback(
     (anchor: () => ShareAnchor | null) => {
-      void pickShare(shareActionContext(), anchor);
+      void pickShare(shareActionContext(), anchor).then((done) => {
+        if (done) leaveShare();
+      });
     },
-    [shareActionContext],
+    [shareActionContext, leaveShare],
   );
   const handleShareSave = useCallback(() => {
-    void saveShare(shareActionContext());
-  }, [shareActionContext]);
+    void saveShare(shareActionContext()).then((done) => {
+      if (done) leaveShare();
+    });
+  }, [shareActionContext, leaveShare]);
   // `data-share-mode` on the card root says the mode is on, for whatever
   // reads the card's state from its DOM. Written straight from the store
   // ([L06], [L22]), so it lands in the same frame the shade opens.
@@ -5052,6 +5143,9 @@ export function SessionCardBody({
       [TUG_ACTIONS.SHARE_FROM_TURN]: (event: ActionEvent) => {
         if (typeof event.value === "string") shareFromTurn(event.value);
       },
+      [TUG_ACTIONS.SHARE_TURN]: (event: ActionEvent) => {
+        if (typeof event.value === "string") shareTurn(event.value);
+      },
       // Escape leaves share mode from anywhere in the card — a mark's click
       // promotes its transcript cell, so the bar is not always the first
       // responder. Registered only while the mode is on, so the card answers
@@ -5260,8 +5354,8 @@ export function SessionCardBody({
       // first, as every bidden surface does: folded, there is no transcript
       // for the shade to stand over.
       [TUG_ACTIONS.TOGGLE_ARC_SHADE]: (_event: ActionEvent) => {
-        if (!arcShadeController.getSnapshot()) unfoldCardForBiddenSurface(cardId);
-        arcShadeController.toggle();
+        if (!arcShadeController.isRaised("cycle")) unfoldCardForBiddenSurface(cardId);
+        arcShadeController.toggle("cycle");
       },
       // Swift Session-menu "Show/Hide History" and the ⌃⌘H deck twin.
       // History and commit mode are mutually exclusive ([P03]): exit the
@@ -5354,13 +5448,6 @@ export function SessionCardBody({
     cardSessionBindingStore.subscribe,
     useCallback(
       () => cardSessionBindingStore.getBinding(cardId)?.projectDir ?? null,
-      [cardId],
-    ),
-  );
-  const boundSessionId = useSyncExternalStore(
-    cardSessionBindingStore.subscribe,
-    useCallback(
-      () => cardSessionBindingStore.getBinding(cardId)?.tugSessionId ?? null,
       [cardId],
     ),
   );
@@ -5545,8 +5632,14 @@ export function SessionCardBody({
       sideQuestionStore={sideQuestionStore}
       // Staged-context queue: the `/btw` overlay's Add-to-context action.
       pendingContextStore={pendingContextStore}
-      // The ARC cell toggles the arc shade and wears its pressed state.
+      // Each cell toggles its pushup shade; the ARC cell wears its pressed
+      // state. The readings' shade is the row's, portaled into the card's
+      // pane for it, and pushes the transcript pane.
       arcShadeController={arcShadeController}
+      readingShadeHost={readingShadeHost}
+      transcriptPaneRef={transcriptPaneRef}
+      shadeCovered={shadeView !== "none"}
+      onReturnKeyboard={returnKeyboardToComposer}
     />
   );
 
@@ -5568,6 +5661,7 @@ export function SessionCardBody({
 
   return (
     <CardContentResponderScope>
+      <PendingArcQuestionContext.Provider value={pendingArcQuestion}>
       <div
         ref={sessionCardRootComposedRef}
         className="session-card"
@@ -5791,6 +5885,13 @@ export function SessionCardBody({
                     <SessionArcShadeContent codeSessionStore={codeSessionStore} controller={arcShadeController} />
                   </SessionArcShade>
                 </div>
+                {/*
+                  The readings' shade: the STATE, TIME, CONTEXT and JOBS
+                  cells' pushup shade, which the status row renders into this
+                  pane. It stands where the arc shade does, and one of the
+                  two is up at a time; History stands over either.
+                */}
+                <div className="session-view-pane" data-view="reading" ref={readingShadeHost.set} />
                 <div className="session-view-pane" data-view="history">
                   <TugSheet
                     ref={historySheetRef}
@@ -5851,6 +5952,7 @@ export function SessionCardBody({
                       <div ref={setShareViewEl}>
                         <SessionShareView
                           store={shareTurnsStore}
+                          codeSessionStore={codeSessionStore}
                           onPreview={handleSharePreview}
                           onCopy={handleShareCopy}
                           onSave={handleShareSave}
@@ -6258,7 +6360,10 @@ export function SessionCardBody({
                 // carve-out leaves the composer live under the shade, so a
                 // Return there was writing a newline while the only ring on
                 // screen promised dismissal. One state, one owner, both halves.
-                defaultButtonOwnsReturn={shadeView === "history"}
+                //
+                // The Changes shade's claim offer takes Return the same way: its
+                // Claim all wears the one default ring while it stands.
+                defaultButtonOwnsReturn={shadeView === "history" || claimOfferUp}
                 placeholder={
                   joinOffer !== null
                     ? SESSION_READY_PROMPT_PLACEHOLDER
@@ -6302,6 +6407,7 @@ export function SessionCardBody({
       */}
         {renderSessionCardBanner(bannerSpec, dismissBanner)}
       </div>
+      </PendingArcQuestionContext.Provider>
     </CardContentResponderScope>
   );
 }

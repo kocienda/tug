@@ -460,6 +460,39 @@ fn find_in_index(parsed: &Reference, env: &FinderEnv) -> Option<Found> {
     })
 }
 
+// ── Privacy ──────────────────────────────────────────────────────────────────
+
+/// Whether session `uuid` is private, as the ledger of the instance that
+/// recorded it says: the index names the instance, and that instance's
+/// `sessions.db` under `base` (the machine's Tug data dir) is opened
+/// read-only. `None` when no ledger on this machine holds a row for it, which
+/// a caller keeping a session off a record reads as private.
+pub fn session_private(uuid: &str, index: &Path, base: &Path) -> Option<bool> {
+    let mut ledgers: Vec<PathBuf> = session_index::lookup_uuid(index, uuid)
+        .into_iter()
+        .map(|entry| {
+            if entry.instance.is_empty() {
+                crate::instance::legacy_data_dir_of(base).join("sessions.db")
+            } else {
+                base.join("instances")
+                    .join(&entry.instance)
+                    .join("sessions.db")
+            }
+        })
+        .collect();
+    ledgers.dedup();
+    ledgers.into_iter().find_map(|path| {
+        let conn = open_read_only(&path)?;
+        conn.query_row(
+            "SELECT private FROM sessions WHERE session_id = ?1",
+            params![uuid],
+            |row| row.get::<_, i64>(0),
+        )
+        .ok()
+        .map(|private| private != 0)
+    })
+}
+
 // ── Arm 3: the transcripts on disk ───────────────────────────────────────────
 
 /// The last arm: a uuid whose JSONL is sitting in `~/.claude/projects`
@@ -1043,5 +1076,35 @@ mod tests {
         fx.index_row(UUID_B, "zany-ghost", "/u/src/eucit", "debug-other");
         let f = found(find_beyond_here(UUID_B, &fx.env));
         assert_eq!(f.provenance, Provenance::Elsewhere);
+    }
+
+    #[test]
+    fn privacy_is_read_from_the_recording_instances_ledger() {
+        let fx = Fixture::new();
+        let base = fx._dir.path().join("base");
+        let instance = base.join("instances").join("debug-other");
+        std::fs::create_dir_all(&instance).unwrap();
+        let conn = crate::ledger_db::open(instance.join("sessions.db")).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (session_id TEXT PRIMARY KEY, private INTEGER NOT NULL DEFAULT 0);",
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO sessions (session_id, private) VALUES (?1, 0), (?2, 1)",
+            params![UUID_A, UUID_B],
+        )
+        .unwrap();
+        drop(conn);
+        fx.index_row(UUID_A, "curly-apple", "/u/src/tug", "debug-other");
+        fx.index_row(UUID_B, "zany-ghost", "/u/src/tug", "debug-other");
+
+        let index = &fx.env.index_db;
+        assert_eq!(session_private(UUID_A, index, &base), Some(false));
+        assert_eq!(session_private(UUID_B, index, &base), Some(true));
+        assert_eq!(
+            session_private("99999999-2222-3333-4444-555566667777", index, &base),
+            None,
+            "a session no ledger holds is unanswered"
+        );
     }
 }

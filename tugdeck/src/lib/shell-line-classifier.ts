@@ -53,6 +53,14 @@
  * wrong thing to start, because the cost is not a wrong answer but a session
  * that stops answering. It refuses both roads to the shell.
  *
+ * And a prior: {@link proseFirstProgram} is a short list of programs whose
+ * names are English verbs and which almost nobody runs by hand. `write release
+ * notes 0.9.15` carries no article for the veto to find, and a model told that
+ * `write` is a real program read three bare words as its arguments — and ran
+ * `/usr/bin/write`. For an opener on this list the model's reading is not
+ * evidence enough: the line reaches the shell on a `yes` from the grader or not
+ * at all.
+ *
  * Routing is decided once, at submit, over the **whole line**. There is no
  * opener-only judgement while the user types: the set of English words that are
  * also PATH executables is large (`write`, `say`, `who`, `last`, `join`,
@@ -337,20 +345,10 @@ const NEVER_ENDS = new Set([
 const WRAPPERS = new Set(["sudo", "doas", "command", "env", "nohup", "exec", "time"]);
 
 /**
- * The program this line names if it is one that never ends, `null` otherwise.
- *
- * Every other gate in this module weighs whether a line *means* the shell. This
- * one assumes it does and asks what happens next, because for these programs
- * the answer is the same either way: an exchange that produces no result and
- * cannot be taken back. It is read before anything routes and however
- * confidently the line graded, and the shell store reads it again before
- * anything runs — the `$` route is typed, not inferred, and locks the app just
- * as hard.
- *
- * Naming the program rather than answering yes or no is what lets a refusal say
- * which word in the line it read.
+ * The program a line opens on, read past leading environment assignments and
+ * wrappers, with any directory stripped: `sudo /usr/bin/write x` is `write`.
  */
-export function unendingProgram(text: string): string | null {
+function programHead(text: string): string | null {
   const tokens = text.trim().split(/\s+/).filter((t) => t.length > 0);
 
   let i = 0;
@@ -365,8 +363,70 @@ export function unendingProgram(text: string): string | null {
 
   // `/usr/bin/yes` is `yes`. A program name holds no slash, so the last path
   // segment is always the name.
-  const name = head.split("/").pop() ?? head;
-  return NEVER_ENDS.has(name) ? name : null;
+  return head.split("/").pop() ?? head;
+}
+
+/**
+ * The program this line names if it is one that never ends, `null` otherwise.
+ *
+ * Every other gate in this module weighs whether a line *means* the shell. This
+ * one assumes it does and asks what happens next, because for these programs
+ * the answer is the same either way: an exchange that produces no result and
+ * cannot be taken back. It is read before anything routes and however
+ * confidently the line graded, and the shell store reads it again before
+ * anything runs — the `$` route is typed, not inferred, and locks the app just
+ * as hard.
+ *
+ * Naming the program rather than answering yes or no is what lets a refusal say
+ * which word in the line it read.
+ */
+export function unendingProgram(text: string): string | null {
+  const name = programHead(text);
+  return name !== null && NEVER_ENDS.has(name) ? name : null;
+}
+
+/**
+ * Programs whose names are English verbs, or open English sentences, and which
+ * almost nobody types as a command.
+ *
+ * `write` is the one this list was written for. It is a real program on every
+ * Mac, it sends a message to another logged-in user's terminal, and a person
+ * typing `write release notes 0.9.15` into a tool with an AI in it means the
+ * AI. The prior is that lopsided for every name here: `split this function`,
+ * `join the two lists`, `look at the failing test`, `last time this worked`,
+ * `test the parser`, `type annotations for this module`, `say more`. That last
+ * one the model answered both ways on the same prompt, which is what put `say`
+ * here: a line it cannot hold steady is not one to leave to it.
+ *
+ * A list, not a rule, and its bar is two facts about a name, both required: it
+ * opens ordinary English requests, and running it by hand is rare. `make`,
+ * `open`, `find`, `sort` and `head` open English just as readily and are
+ * absent, because people do run them; those stay the model's question.
+ *
+ * What the list costs is one prefix. `write kocienda` goes to Claude, and the
+ * person who meant it types `/shell write kocienda`.
+ */
+const PROSE_FIRST = new Set([
+  "write", "say", "wall", "last", "join", "split", "look", "at", "test", "type",
+]);
+
+/**
+ * The program this line opens on if it is one whose name is far more likely to
+ * be English than a command, `null` otherwise.
+ *
+ * It can only refuse the shell, like {@link vetoesShellVerdict}, and it refuses
+ * one road only: the model's verdict. A `yes` from the grader still runs the
+ * line, because a `yes` means every token was confirmed against the program's
+ * own grammar — a known flag, a path that exists — and that is evidence a
+ * sentence cannot supply. `split -l 100 big.csv` runs. `split long function`
+ * does not, whatever the model makes of it.
+ *
+ * The typed `/shell` route never reads this: a line the user said is a command
+ * is one.
+ */
+export function proseFirstProgram(text: string): string | null {
+  const name = programHead(text);
+  return name !== null && PROSE_FIRST.has(name) ? name : null;
 }
 
 
@@ -381,6 +441,8 @@ export type SubmitDestination = "shell" | "claude" | "withdrawn";
  * what makes the asymmetry checkable in one place: exactly two rows reach the
  * shell — a `run` band, and an explicit `shell` verdict that survives the veto
  * — and every other row, including every degraded one, resolves to Claude.
+ * The verdict row is closed to a {@link proseFirstProgram} opener, which the
+ * `run` band alone can send to the shell.
  * Both rows are further conditioned on {@link unendingProgram}, which asks not
  * what the line means but whether the exchange it opens would ever close.
  *
@@ -408,6 +470,9 @@ export function resolveSubmitDestination(params: {
   // to ask, and no English left in the line for the veto to find.
   if (params.modelCall === "run") return "shell";
   if (params.modelCall === "skip") return "claude";
+  // An English verb that is rarely a hand-typed command: the model's reading
+  // of what follows is not enough to run it.
+  if (proseFirstProgram(params.line) !== null) return "claude";
   if (params.verdict !== "shell") return "claude";
   return vetoesShellVerdict(params.line) ? "claude" : "shell";
 }

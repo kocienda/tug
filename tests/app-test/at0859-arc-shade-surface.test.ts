@@ -1,7 +1,7 @@
 /**
  * at0859-arc-shade-surface.test.ts — the arc shade as a surface: it rises from
- * the bottom of the transcript, leaves a strip of transcript showing and
- * inert, takes the keyboard while it is up, and gives it back.
+ * the bottom of the transcript, pushes the transcript up by its own height,
+ * leaves it live, takes the keyboard while it is up, and gives it back.
  *
  * The shade is raised and lowered here through its command
  * (`toggle-arc-shade`), which toggles the card's own store, and through the
@@ -10,7 +10,7 @@
  *   1. Lowered, the shade is mounted, inert and out of sight below the slot.
  *   2. With no arc the raised shade is short: resting on the slot's bottom
  *      edge, as tall as its hint, and no taller than four fifths of the slot.
- *   3. While it is up the transcript pane is inert and the key view is inside
+ *   3. While it is up the transcript pane stays live and the key view is inside
  *      the shade; the status row stays in view beneath it.
  *   4. Escape lowers it, the transcript takes input again, and the caret is
  *      back in the composer it was taken from.
@@ -70,7 +70,7 @@ const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const SLOT = `${CARD} .session-view-slot`;
 const TRANSCRIPT_PANE = `${CARD} .session-view-pane[data-view="transcript"]`;
 const STATUS_ROW = `${CARD} [data-slot="session-telemetry-status-row"]`;
-const LOWER_BUTTON = `${SHADE} [data-slot="session-cycle-shade-header"] button[aria-label="Lower the cycle"]`;
+const LOWER_BUTTON = `${SHADE} [data-slot="cycle-surface-header"] button[aria-label="Lower the cycle"]`;
 const COMPOSER = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const ARC_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const STATE_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="state"]`;
@@ -108,6 +108,8 @@ interface ShadeReading {
   shadeTop: number;
   shadeBottom: number;
   shadeHeight: number;
+  /** The bottom edge of the transcript pane, which a raised shade pushes up. */
+  paneBottom: number;
   rowTop: number;
   keyViewInShade: boolean;
   focusInComposer: boolean;
@@ -139,7 +141,7 @@ const read = (app: App): Promise<ShadeReading> =>
          bodyScroll: (() => {
            // The hint's frame body, or the cycle body's list, which is the
            // one part of it that scrolls.
-           const body = shade.querySelector('[data-slot="session-cycle-shade-list"]')
+           const body = shade.querySelector('[data-slot="cycle-surface-list"]')
              ?? shade.querySelector('[data-slot="session-arc-shade-body"]');
            return body === null ? 0 : body.scrollHeight - body.clientHeight;
          })(),
@@ -151,6 +153,7 @@ const read = (app: App): Promise<ShadeReading> =>
          shadeTop: round(s.top),
          shadeBottom: round(s.bottom),
          shadeHeight: round(s.height),
+         paneBottom: round(pane.getBoundingClientRect().bottom),
          rowTop: round(row.getBoundingClientRect().top),
          keyViewInShade: keyView !== null && shade.contains(keyView),
          focusInComposer: composer !== null && composer.contains(document.activeElement),
@@ -252,7 +255,17 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         note("at0859 no arc raised", JSON.stringify(short));
         expect(short.cycle).toBe(false);
         expect(short.shadeInert, "a raised shade is live").toBe(false);
-        expect(short.transcriptInert, "the transcript strip is inert under a raised shade").toBe(true);
+        expect(short.transcriptInert, "the transcript stays live above a raised shade").toBe(false);
+        // The shade pushes: the transcript ends where the shade begins.
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const shade = document.querySelector(${JSON.stringify(SHADE)});
+             const pane = document.querySelector(${JSON.stringify(TRANSCRIPT_PANE)});
+             return Math.abs(pane.getBoundingClientRect().bottom - shade.getBoundingClientRect().top) <= 1;
+           })()`,
+          { timeoutMs: 6_000 },
+        );
+        expect(short.shadeTop, "the raised shade stands inside the slot").toBeGreaterThan(short.slotTop);
         expect(short.shadeHeight, "the shade is no taller than four fifths of the slot")
           .toBeLessThanOrEqual(short.slotHeight * 0.8 + 1);
         // Its content's height, well short of the cap: the hint, and the
@@ -270,6 +283,14 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         note("at0859 after Escape", JSON.stringify(afterEscape));
         expect(afterEscape.shadeInert).toBe(true);
         expect(afterEscape.transcriptInert, "the transcript takes input again").toBe(false);
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const slot = document.querySelector(${JSON.stringify(SLOT)});
+             const pane = document.querySelector(${JSON.stringify(TRANSCRIPT_PANE)});
+             return Math.abs(pane.getBoundingClientRect().bottom - slot.getBoundingClientRect().bottom) <= 1;
+           })()`,
+          { timeoutMs: 6_000 },
+        );
         expect(afterEscape.keyViewInShade).toBe(false);
         await app.body("A").waitForCondition<boolean>(
           `(() => { const c = document.querySelector(${JSON.stringify(COMPOSER)}); return c !== null && c.contains(document.activeElement); })()`,
@@ -303,8 +324,16 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         if (full.shadeHeight < full.slotHeight * 0.8 - 1) {
           expect(full.bodyScroll, "under the cap, the shade holds the cycle whole").toBeLessThanOrEqual(1);
         }
-        expect(full.transcriptInert).toBe(true);
-        expect(full.text, "its entry names the arc").toContain(ARC_NAME);
+        expect(full.transcriptInert).toBe(false);
+        // The line under the map is the arc's entry, running here. The arc's
+        // name stands in the opened line's foot (`at0860`), no longer on the
+        // closed line.
+        expect(
+          await app.body("A").evalJS<boolean>(
+            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-surface-asset"][data-asset="e1"][data-state="running"]`)}) !== null`,
+          ),
+          "its one line is the arc's entry, running",
+        ).toBe(true);
 
         // The header's lowering control lowers it.
         await app.body("A").nativeClickAtElement(LOWER_BUTTON);
@@ -349,12 +378,18 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         expect(cellDown.tick, "its endcap is the plain rule").toBe(cellDown.plainTick);
         await app.body("A").nativeClickAtElement(ARC_CELL);
         const byCell = await settled(app, true);
-        expect(byCell.text, "the raised shade carries the arc's own reading").toContain(ARC_NAME);
+        expect(byCell.cycle, "the cell raises the cycle body").toBe(true);
+        expect(
+          await app.body("A").evalJS<boolean>(
+            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-surface-asset"][data-asset="e1"] [data-slot="tug-arc-lifecycle-line"]`)}) !== null`,
+          ),
+          "the raised shade carries the arc's own reading, on its line",
+        ).toBe(true);
         const cellUp = await readCell(app);
         note("at0859 cell, shade up", JSON.stringify(cellUp));
         expect(cellUp.pressed).toBe("true");
         expect(cellUp.ariaPressed).toBe("true");
-        expect(cellUp.tick, "the tick takes the accent").not.toBe(cellDown.tick);
+        expect(cellUp.tick, "the tick takes the bright text").not.toBe(cellDown.tick);
         expect(cellUp.rule, "and the rule with it").toBe(cellUp.tick);
         expect(cellUp.plainTick, "a neighbour's endcap is untouched").toBe(cellDown.plainTick);
         await app.body("A").nativeClickAtElement(ARC_CELL);

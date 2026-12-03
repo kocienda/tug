@@ -32,6 +32,10 @@ pub struct Turn {
     /// The assistant's rendered lines: its prose, and one `→ Tool(…)` line
     /// per tool call.
     pub assistant: Vec<String>,
+    /// The `timestamp` of the user record that opened the turn, verbatim,
+    /// when it carried one: how a reader told that a turn ended at a given
+    /// time finds that turn rather than a later one.
+    pub opened_at: Option<String>,
 }
 
 impl Turn {
@@ -70,6 +74,7 @@ const SWALLOWED_MARKERS: &[&str] = &[
     "<!-- tug:session-refs -->",
     "<!-- tug:arc-refs -->",
     "<!-- tug:sketch-refs -->",
+    "<!-- tug:cycle-refs -->",
     "<!-- tug:compact-seed -->",
 ];
 
@@ -84,6 +89,30 @@ pub const LANDINGS_MARKER: &str = "<!-- tug:landings -->";
 /// marker in a sentence is never cut.
 pub const LANDINGS_HEADING: &str =
     "Since your last turn (the user's acts; your view of the tree may be stale):";
+
+/// Opens the `tug:arc` block tugcast appends to an ordinary user message on a
+/// card bound to an arc: the arc's name, its worktree and its state, restated
+/// on every message so a session that has lost its opening `where:` line
+/// still knows where the arc's work belongs. It rides before any
+/// `tug:landings` block, which stays last. The deck, tugcode and every reader
+/// here cut it so the user's row reads as they typed it; the TypeScript
+/// copies are marked as copies, and this is the source.
+pub const ARC_BLOCK_MARKER: &str = "<!-- tug:arc -->";
+
+/// The arc block's second line, part of the wire contract on the same terms
+/// as [`LANDINGS_HEADING`]: a reader keys on the marker, a newline and this
+/// heading together, so a user who types the bare marker is never cut.
+pub const ARC_BLOCK_HEADING: &str =
+    "This card is bound to an arc (changes asked for here belong on its worktree):";
+
+/// Whether a text block is the `tug:arc` block — marker, newline and heading
+/// at its head.
+pub fn is_arc_block(raw: &str) -> bool {
+    raw.trim_start()
+        .strip_prefix(ARC_BLOCK_MARKER)
+        .and_then(|rest| rest.strip_prefix('\n'))
+        .is_some_and(|rest| rest.starts_with(ARC_BLOCK_HEADING))
+}
 
 /// The opening words of every consequence clause a landing line ends with —
 /// what tugcast's formatter appends after a final ` — `. A reader drops a
@@ -202,15 +231,20 @@ fn absorb_user(out: &mut Transcript, record: &serde_json::Value) {
         number,
         user: text,
         assistant: Vec::new(),
+        opened_at: record
+            .get("timestamp")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned),
     });
 }
 
 /// A user text block, or `""` when it is one of Tug's own swallowed blocks.
 pub fn keep_user_text(raw: &str) -> String {
     let trimmed = raw.trim();
-    if SWALLOWED_MARKERS
-        .iter()
-        .any(|marker| trimmed.starts_with(marker))
+    if is_arc_block(trimmed)
+        || SWALLOWED_MARKERS
+            .iter()
+            .any(|marker| trimmed.starts_with(marker))
     {
         return String::new();
     }
@@ -248,17 +282,22 @@ fn landing_lines(raw: &str) -> Option<String> {
     Some(lines.join("\n"))
 }
 
-/// The user's own words from a flat text that may end in a `tug:landings`
-/// block — the text before the last marker-newline-heading, or the whole
-/// text when there is none. The journal stores a told submission's text
-/// with its block appended, and a reader listing what the user asked wants
-/// it without. The heading is part of the key, so a user who typed the bare
-/// marker in a sentence is never cut.
-pub fn without_landings_block(text: &str) -> &str {
-    let key = format!("{LANDINGS_MARKER}\n{LANDINGS_HEADING}");
-    match text.rfind(&key) {
+/// The user's own words from a flat text that may end in tugcast's appended
+/// blocks — a `tug:arc` block, a `tug:landings` block, or the arc block
+/// followed by the landings block. The journal stores a submission's text
+/// with its blocks appended, and a reader listing what the user asked wants
+/// it without. Each block is found by its marker, a newline and its heading
+/// together, so a user who typed a bare marker in a sentence is never cut.
+pub fn without_appended_blocks(text: &str) -> &str {
+    let landings_key = format!("{LANDINGS_MARKER}\n{LANDINGS_HEADING}");
+    let own = match text.rfind(&landings_key) {
         Some(at) => &text[..at],
         None => text,
+    };
+    let arc_key = format!("{ARC_BLOCK_MARKER}\n{ARC_BLOCK_HEADING}");
+    match own.rfind(&arc_key) {
+        Some(at) => &own[..at],
+        None => own,
     }
 }
 
@@ -444,6 +483,11 @@ mod tests {
         );
         assert_eq!(t.turns[1].user, "second question");
         assert_eq!(
+            t.turns[1].opened_at.as_deref(),
+            Some("2026-09-21T10:00:00.000Z"),
+            "a turn keeps the time its user record was written"
+        );
+        assert_eq!(
             t.last_timestamp.as_deref(),
             Some("2026-09-21T10:01:00.000Z")
         );
@@ -510,11 +554,68 @@ mod tests {
     }
 
     #[test]
-    fn without_landings_block_keeps_only_the_users_words() {
+    fn without_appended_blocks_cuts_a_landings_block() {
         let block = landings_block(&["- arc complete · x — its stages are finished"]);
-        assert_eq!(without_landings_block(&format!("hello{block}")), "hello");
+        assert_eq!(without_appended_blocks(&format!("hello{block}")), "hello");
         let prose = "what does <!-- tug:landings --> mean?";
-        assert_eq!(without_landings_block(prose), prose);
+        assert_eq!(without_appended_blocks(prose), prose);
+    }
+
+    // ── the arc block ────────────────────────────────────────────────────────
+
+    fn arc_block() -> String {
+        [
+            ARC_BLOCK_MARKER,
+            ARC_BLOCK_HEADING,
+            "- arc lane — worktree /tmp/w/lane — ready to join",
+        ]
+        .join("\n")
+    }
+
+    #[test]
+    fn an_arc_block_is_dropped_from_its_turn() {
+        let jsonl = user_blocks(serde_json::json!([
+            { "type": "text", "text": "make the ring pulse" },
+            { "type": "text", "text": arc_block() },
+        ]));
+        assert_eq!(read_str(&jsonl).turns[0].user, "make the ring pulse");
+    }
+
+    #[test]
+    fn an_arc_block_before_a_landings_block_leaves_the_words_and_the_landings() {
+        let landings = landings_block(&["- arc complete · x — its stages are finished"]);
+        let jsonl = user_blocks(serde_json::json!([
+            { "type": "text", "text": "next thing" },
+            { "type": "text", "text": arc_block() },
+            { "type": "text", "text": landings },
+        ]));
+        assert_eq!(
+            read_str(&jsonl).turns[0].user,
+            "next thing\n\n[landing] arc complete · x"
+        );
+    }
+
+    #[test]
+    fn a_user_mentioning_the_arc_marker_is_kept_verbatim() {
+        let prose = "what does <!-- tug:arc --> mean?";
+        let jsonl = user_blocks(serde_json::json!([{ "type": "text", "text": prose }]));
+        assert_eq!(read_str(&jsonl).turns[0].user, prose);
+        // Even at the head of a block, the marker alone is not the block.
+        let lead = "<!-- tug:arc -->\nwhat is this?";
+        let jsonl = user_blocks(serde_json::json!([{ "type": "text", "text": lead }]));
+        assert_eq!(read_str(&jsonl).turns[0].user, lead);
+        assert_eq!(without_appended_blocks(prose), prose);
+    }
+
+    #[test]
+    fn without_appended_blocks_cuts_the_arc_block_alone_and_before_landings() {
+        let arc = arc_block();
+        let landings = landings_block(&["- arc complete · x — its stages are finished"]);
+        assert_eq!(without_appended_blocks(&format!("hello{arc}")), "hello");
+        assert_eq!(
+            without_appended_blocks(&format!("hello{arc}{landings}")),
+            "hello"
+        );
     }
 
     #[test]
@@ -556,6 +657,7 @@ mod tests {
                 { "type": "text", "text": "<!-- tug:session-refs -->\nSession references in this message:\n- @session:tug/curly-apple" },
                 { "type": "text", "text": "<!-- tug:arc-refs -->\nArc references in this message:\n- @arc:tug/gpu-wedge — verdict: absent" },
                 { "type": "text", "text": "<!-- tug:sketch-refs -->\nSketch references in this message:\n- @sketch:3f9a1c2e — verdict: absent" },
+                { "type": "text", "text": "<!-- tug:cycle-refs -->\nCycle references in this message:\n- @cycle:7a1b2c3d — verdict: absent" },
             ])),
             serde_json::json!({
                 "type": "assistant",
@@ -610,6 +712,7 @@ mod tests {
                 number,
                 user: format!("question {number}"),
                 assistant: vec![format!("answer {number}")],
+                opened_at: None,
             })
             .collect()
     }

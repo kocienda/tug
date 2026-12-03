@@ -4,19 +4,20 @@
  *
  * Three fixture auth states, injected as `claude_auth_result` frames into both
  * pages after the real probe has landed:
- *   1. **The login is a Console profile.** The signed-in row offers the `ant`
- *      CLI's own logout command to copy, not a Log Out that would run
- *      `claude auth logout` and change nothing, and its detail names the step.
- *   2. **The login is an API key in Claude Code's settings.** The row has no
- *      button at all, and its detail says where the key is set.
+ *   1. **The login is a Console profile.** The signed-in row says it is billed
+ *      per token and offers Log Out…, which does not run `claude auth logout`
+ *      (that would change nothing): it opens an alert naming the `ant` CLI's
+ *      own logout command, offered to copy.
+ *   2. **The login is an API key in Claude Code's settings.** The row offers
+ *      Log Out… too, and its alert says where the key is set.
  *   3. **A logout left a profile in place.** A `claude_logout_result` that
  *      succeeded with `stillLoggedIn` raises an alert naming the profile and
  *      its step, rather than leaving the user in silence.
  *
  * No logout is ever run: the remaining-login report is driven by a fixture
  * result frame, the copy button is never pressed (it would write the test
- * machine's clipboard), and the one alert pressed is dismissed by a button
- * whose label is checked to be "OK" first.
+ * machine's clipboard), and every alert is dismissed by a button whose label
+ * is checked first ("Close" or "OK").
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
@@ -93,7 +94,7 @@ function present(selector: string): string {
 
 describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what remains", () => {
   test(
-    "offers the ant command, explains a settings key, and names a remaining profile",
+    "Log Out… names the ant command, says where a settings key is set, and names a remaining profile",
     async () => {
       const app = await launchTugApp({ testName: SID });
       try {
@@ -127,21 +128,38 @@ describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what r
         const inject = (payload: Record<string, unknown>) =>
           dispatchBoth("claude_auth_result", { loggedIn: true, reason: null, ...payload });
 
-        // 1. A Console profile: the row offers the ant CLI's command.
+        // Press the row's Log Out…, read the alert it raises, and dismiss it by
+        // the one button whose label says it changes nothing.
+        const readLogOutAlert = async (dismissLabel: string) => {
+          const button = (await overlay.evalJS<string>(text(SIGNIN_BUTTON))).trim();
+          expect(button, "every login is offered Log Out…").toBe("Log Out…");
+          await overlay.nativeClickAtElement(SIGNIN_BUTTON);
+          await overlay.waitForCondition<boolean>(present(ALERT_MESSAGE), { timeoutMs: 8000 });
+          const message = (await overlay.evalJS<string>(text(ALERT_MESSAGE))).trim();
+          const first = (await overlay.evalJS<string>(text(ALERT_BUTTON))).trim();
+          if (first !== dismissLabel) {
+            throw new Error(`refusing to click ${JSON.stringify(first)} in the logout alert`);
+          }
+          await overlay.nativeClickAtElement(ALERT_BUTTON);
+          await overlay.waitForCondition<boolean>(`!(${present(ALERT)})`, { timeoutMs: 8000 });
+          return message;
+        };
+
+        // 1. A Console profile: billed per token, and Log Out… names the ant command.
         await inject(PROFILE_LOGIN);
         await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_LABEL)} === 'Logged in through the "default" Console profile'`,
+          `${text(SIGNIN_LABEL)} === "Logged in with Console profile “default”"`,
           { timeoutMs: 5000 },
         );
-        const profileButton = (await overlay.evalJS<string>(text(SIGNIN_BUTTON))).trim();
         const profileDetail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
-        note(`at0867 profile row: [${profileButton}] ${profileDetail}`);
-        expect(profileButton, "a profile is not offered a logout Tug can't perform").toBe(
-          "Copy Logout Command",
+        expect(profileDetail).toBe("Billed per token, not your Claude plan.");
+        const profileAlert = await readLogOutAlert("Close");
+        note(`at0867 profile row: ${profileDetail} — alert: ${profileAlert}`);
+        expect(profileAlert, "a profile is not logged out by Tug; the alert names the step").toContain(
+          "To log out of it, run ant auth logout in a terminal.",
         );
-        expect(profileDetail).toContain("To log out of it, run ant auth logout in a terminal.");
 
-        // 2. An API key in Claude Code's settings: no button, and where it is set.
+        // 2. An API key in Claude Code's settings: Log Out… says where it is set.
         await inject({
           email: null,
           authMethod: "api_key",
@@ -155,11 +173,10 @@ describe.skipIf(!SHOULD_RUN)("AT0867: Log Out acts per source and reports what r
           { timeoutMs: 5000 },
         );
         const keyDetail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
-        note(`at0867 key row: ${keyDetail}`);
-        expect(await overlay.evalJS<boolean>(present(SIGNIN_BUTTON)), "a settings key has no Log Out").toBe(
-          false,
-        );
-        expect(keyDetail).toContain(
+        expect(keyDetail).toBe("Billed per token, not your Claude plan.");
+        const keyAlert = await readLogOutAlert("OK");
+        note(`at0867 key row: ${keyDetail} — alert: ${keyAlert}`);
+        expect(keyAlert).toContain(
           "remove ANTHROPIC_API_KEY from the env block of Claude Code's settings.json",
         );
 

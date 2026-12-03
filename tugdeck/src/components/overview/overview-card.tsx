@@ -1237,9 +1237,14 @@ export function OverviewContent({
       const shift = Math.min(0, entryRect.bottom - portTop - pinRect.height);
       // Where the header lands is snapped to the device-pixel grid, as layout
       // snaps a sticky box; a fractional translate would draw the pushed
-      // header's text a sub-pixel off where the sticky pin drew it.
+      // header's text a sub-pixel off where the sticky pin drew it. Snapped
+      // UP, never to the nearest: a scrollport whose top falls between
+      // device pixels (37.362px on a 2× deck) would have the header rounded
+      // down past it, and the sliver above it is a window onto the posts
+      // scrolling behind. The pane body clips at the scrollport top, so
+      // whatever the floor puts above it is cut off.
       const devicePx = window.devicePixelRatio * pageZoomStore.getFactor();
-      const snapped = Math.round((portTop + shift) * devicePx) / devicePx - portTop;
+      const snapped = Math.floor((portTop + shift) * devicePx) / devicePx - portTop;
       header.style.transform = `translateY(${snapped}px)`;
     }
     header.dataset.visible = String(visible);

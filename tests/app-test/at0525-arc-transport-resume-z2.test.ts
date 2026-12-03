@@ -208,7 +208,7 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
         const offered = await app.body("A").evalJS<string>(
           `(() => {
              const footer = document.querySelector(${JSON.stringify(
-               `${PLACARD} [data-slot="tug-popup-list-footer"]`,
+               `${PLACARD} [data-slot="cycle-arc-foot"]`,
              )});
              const verbs = Array.from(
                footer.querySelectorAll('[data-slot="arc-verb"]'),
@@ -272,7 +272,7 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
              // Only the shade's list is scrolled: scrollIntoView would also
              // move the clipping panes the shade stands in.
              const button = document.querySelector(${JSON.stringify(transportWith("resume"))});
-             const body = button.closest('[data-slot="session-cycle-shade-list"]');
+             const body = button.closest('[data-slot="cycle-surface-list"]');
              const b = button.getBoundingClientRect();
              const v = body.getBoundingClientRect();
              // At once: the list scrolls smoothly by its own CSS, and the

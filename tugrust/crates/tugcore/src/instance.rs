@@ -449,7 +449,7 @@ fn lexically_normalized(path: &Path) -> PathBuf {
 /// The pre-instances data directory for the data root `base`. macOS has
 /// always used `Tug`; other platforms named it after the process that owned
 /// the ledger.
-fn legacy_data_dir_of(base: &Path) -> PathBuf {
+pub(crate) fn legacy_data_dir_of(base: &Path) -> PathBuf {
     #[cfg(target_os = "macos")]
     {
         base.to_path_buf()

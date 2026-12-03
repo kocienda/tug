@@ -95,6 +95,13 @@ export const cardClose = defineAction({
   codec: empty,
 });
 
+/** Stand the sending body's card at its content's height on its rail (`CardDeck.fitRailMember`). */
+export const cardFitRail = defineAction({
+  id: "card.fitRail",
+  owner: "shell",
+  codec: empty,
+});
+
 /** Add a card of `componentId` to the sending body's pane. */
 export const cardAddSibling = defineAction({
   id: "card.addSibling",
@@ -235,6 +242,16 @@ export const cardContentAction = defineAction({
   id: "card.contentAction",
   owner: "card",
   codec: obj({ action: str }),
+});
+
+/**
+ * A slash command for the card's prompt, placed as a draft and not sent: the
+ * card comes forward and its composer holds the command for the user to send.
+ */
+export const cardSeedCommand = defineAction({
+  id: "card.seedCommand",
+  owner: "card",
+  codec: obj({ name: str, args: str }),
 });
 
 function isColumns(value: unknown): value is [number, number] {

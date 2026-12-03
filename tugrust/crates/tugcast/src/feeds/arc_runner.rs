@@ -2462,9 +2462,11 @@ fn with_reaudit(place: String, stage: ArcStage, reading: &ArcReading) -> String 
 ///
 /// Devise and review make nothing. They write documents at
 /// `.tug/arcs/<name>/`, which is not in the worktree, and a seat made at
-/// devise would sit empty through two stages that never enter it; their line
-/// names the path the seat will have, and that is the one computed path left
-/// in the dispatch, kept here so it is one and stated.
+/// devise would sit empty through two stages that never enter it. Their seat
+/// is the base checkout, where those documents are, and their line names it
+/// as a checkout: the arc has no branch and no worktree until its implement
+/// stage is seated, so a line naming the worktree's future path handed a
+/// stage a directory that was not there as a fact it was told not to probe.
 ///
 /// Blocking — git runs under it — so every caller wraps it in
 /// `spawn_blocking`. An `Err` is `create_in`'s own sentence, and the caller
@@ -2499,7 +2501,7 @@ fn seat_for(
                 .map(|outcome| PathBuf::from(outcome.worktree))
                 .map_err(|e| e.to_string())
         }
-        ArcStage::Devise | ArcStage::Review => Ok(tugarc_core::ops::worktree_path(project, name)),
+        ArcStage::Devise | ArcStage::Review => Ok(project.to_path_buf()),
     }
 }
 
@@ -9979,6 +9981,167 @@ Some context.
                 .any(|line| line.starts_with("arc-continue")),
             "and nothing was recorded before the stop: {:?}",
             arc_log_markers(root),
+        );
+    }
+
+    /// A planned arc whose devise stage stopped to ask before it had written
+    /// the plan, answered and resumed: the record names the plan's path, as
+    /// the devise dispatch left it, and no file stands there yet.
+    fn devise_stopped_before_its_plan_and_resumed(root: &Path) {
+        project_with_document(root, ".tug/arcs/demo/brief.md");
+        tugarc_core::arc::append_arc_start(
+            &Paths::from_env(),
+            root,
+            "demo",
+            ".tug/arcs/demo/brief.md",
+        )
+        .unwrap();
+        tugarc_core::arc::append_arc_plan(
+            &Paths::from_env(),
+            root,
+            "demo",
+            ".tug/arcs/demo/plan.md",
+        )
+        .unwrap();
+        tugarc_core::arc::append_arc_stage(
+            &Paths::from_env(),
+            root,
+            "demo",
+            ArcStage::Devise,
+            "claude-1",
+            None,
+        )
+        .unwrap();
+        tugarc_core::arc::append_arc_ask(
+            &Paths::from_env(),
+            root,
+            "demo",
+            "per-host or per-request?",
+            &["per-host".to_owned(), "per-request".to_owned()],
+            &tugarc_core::AskDetail::default(),
+        )
+        .unwrap();
+        tugarc_core::arc::append_arc_stop(
+            &Paths::from_env(),
+            root,
+            "demo",
+            ArcStage::Devise,
+            ArcStopReason::NeedsDecision,
+        )
+        .unwrap();
+        tugarc_core::arc::append_arc_answer(&Paths::from_env(), root, "demo", "per-host").unwrap();
+        tugarc_core::arc::append_arc_resume(&Paths::from_env(), root, "demo", ArcStage::Devise)
+            .unwrap();
+    }
+
+    /// **A devise stage that stopped before its plan resumes.** The plan's
+    /// path is on the record from the dispatch and the file is what the stage
+    /// was about to write, so its absence is not a disagreement: the stage is
+    /// asked again on its own session, with the answer it stopped for.
+    #[tokio::test]
+    async fn a_devise_stage_stopped_before_its_plan_is_continued_with_the_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        devise_stopped_before_its_plan_and_resumed(root);
+
+        let (ctx, entry, _register_rx) = harness(root).await;
+        set_context(&entry, 100_000).await;
+        let state = Arc::new(Mutex::new(HashMap::new()));
+        sweep(&ctx, &state).await;
+
+        let record =
+            tugarc_core::read_arc(&Paths::from_env(), root, "demo").expect("the arc record");
+        assert_eq!(
+            record.stopped, None,
+            "the resume is not refused: {:?}",
+            record.notes
+        );
+        assert_eq!(
+            arc_log_markers(root)
+                .iter()
+                .filter(|line| *line == "arc-continue  devise")
+                .count(),
+            1,
+            "the stage was picked back up in place: {:?}",
+            arc_log_markers(root),
+        );
+        let frames = drained(&entry).await;
+        let sent: Vec<&str> = frames
+            .iter()
+            .filter(|frame| frame["type"] == "user_message")
+            .filter_map(|frame| frame["content"][0]["text"].as_str())
+            .collect();
+        assert_eq!(sent.len(), 1, "one ask, on the session it was already on");
+        assert!(
+            sent[0].starts_with("/tugplug:arc-devise a plan for .tug/arcs/demo/brief.md"),
+            "{}",
+            sent[0],
+        );
+        // The line names the checkout the stage works in: the arc has no
+        // worktree to name until its implement stage is seated.
+        assert!(
+            sent[0].contains(&format!(
+                "\n\nwhere: checkout {} · session ",
+                root.canonicalize().unwrap().display()
+            )) && !sent[0].contains("where: worktree"),
+            "{}",
+            sent[0],
+        );
+        assert!(!tugarc_core::ops::worktree_path(root, "demo").exists());
+        assert!(
+            sent[0].contains(
+                "this arc was stopped in devise — needs a decision; the user answered: \
+                 per-host; it is resuming"
+            ),
+            "{}",
+            sent[0],
+        );
+    }
+
+    /// **And so does one whose card is no longer the stage's.** That resume
+    /// rotates a fresh session in, through the dispatch's own reading of the
+    /// records, which by then also finds the plan named and unwritten.
+    #[tokio::test]
+    async fn a_devise_stage_stopped_before_its_plan_is_rotated_with_the_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        devise_stopped_before_its_plan_and_resumed(root);
+
+        let (ctx, entry, _register_rx) = harness(root).await;
+        // Another claude on the card: the record's session is not this one.
+        entry.lock().await.claude_session_id = Some("claude-2".to_string());
+        let state = Arc::new(Mutex::new(HashMap::new()));
+        sweep(&ctx, &state).await;
+
+        let record =
+            tugarc_core::read_arc(&Paths::from_env(), root, "demo").expect("the arc record");
+        assert_eq!(
+            record.stopped, None,
+            "the resume is not refused: {:?}",
+            record.notes
+        );
+        let frames = drained(&entry).await;
+        assert!(
+            frames
+                .iter()
+                .any(|frame| frame["stage"]["name"] == "devise"),
+            "a devise stage was seated: {frames:?}",
+        );
+        assert!(
+            frames.iter().any(|frame| frame.to_string().contains(
+                "this arc was stopped in devise — needs a decision; the user answered: \
+                 per-host; it is resuming"
+            )),
+            "and its prompt carries the answer: {frames:?}",
+        );
+        assert!(
+            frames
+                .iter()
+                .any(|frame| frame.to_string().contains(&format!(
+                    "where: checkout {} · session ",
+                    root.canonicalize().unwrap().display()
+                ))),
+            "and names the checkout as the place the stage works in: {frames:?}",
         );
     }
 

@@ -49,7 +49,23 @@ export const CONTROL_ACTIONS = [
   // Supervisor: arc and sketch records.
   "search_arcs",
   "resolve_sketches",
+  "resolve_cycles",
   "search_sketches",
+  "read_arc",
+  "read_closed_cycles",
+
+  // Supervisor: a cycle's sketch lineage, written from a cycle surface.
+  "cycle_confirm_want",
+  "cycle_keep_following",
+
+  // Supervisor: dropping what will not run on a cycle, from a cycle surface.
+  "cycle_drop",
+  "cycle_drop_all",
+
+  // Supervisor: setting a cycle aside whole and bringing it back, from a
+  // cycle surface.
+  "cycle_shelve",
+  "cycle_unshelve",
 
   // Supervisor: changesets, landings and joins.
   "changeset_git_init",

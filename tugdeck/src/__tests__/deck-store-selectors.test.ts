@@ -22,7 +22,12 @@ import {
   cardArrivingOf,
   cardFoldedOf,
   placeMembers,
+  railAllocationOf,
+  railAskWith,
+  railAsksWithout,
+  railRoomFor,
   slotStackOf,
+  sweptRailAsks,
 } from "../deck-store-selectors";
 import {
   allocatePlaceHeights,
@@ -1368,5 +1373,136 @@ describe("placeMembers floors an unbound member at its own sheet's height", () =
     });
     expect(members[0].weight).toBe(0.4);
     expect(members[0].ceiling).toBeUndefined();
+  });
+});
+
+describe("a rail member's passing ask", () => {
+  // Three sidebar cards on the left rail, equally divided over a 900 px run,
+  // each with a 100 px floor: the shape `applyRailAsk`'s own tests use, seen
+  // through the deck's state rather than through a members list.
+  const RUN = 900;
+  const RAIL = ["ra", "rb", "rc"] as const;
+
+  function registerRail(): void {
+    _resetForTest();
+    for (const componentId of RAIL) {
+      registerCard({
+        componentId,
+        contentFactory: () => null,
+        defaultMeta: { title: componentId, closable: true },
+        layoutRole: "sidebar",
+        sizePolicy: {
+          min: { width: 300, height: 100 },
+          preferred: { width: 400, height: 600 },
+        },
+      });
+    }
+  }
+
+  function railState(extra: Partial<DeckState> = {}): DeckState {
+    return {
+      cards: RAIL.map((id) => makeCard(`card-${id}`, id)),
+      panes: RAIL.map((id) => makePane(`pane-${id}`, [`card-${id}`], `card-${id}`)),
+      activePaneId: "pane-ra",
+      imposition: {
+        sidebars: { ra: { side: "left" }, rb: { side: "left" }, rc: { side: "left" } },
+        rails: { left: { order: [...RAIL] } },
+      },
+      hasFocus: true,
+      ...extra,
+    };
+  }
+
+  test("railAllocationOf applies a matching ask over the division at rest", () => {
+    registerRail();
+    const asked = railState({ railAsks: { rb: { height: 450, members: [...RAIL] } } });
+    expect(railAllocationOf(asked, "left", RUN)?.heights).toEqual([300, 450, 150]);
+    // The division at rest is the stored one, whatever is asked.
+    expect(railAllocationOf(asked, "left", RUN, { asks: false })?.heights).toEqual([300, 300, 300]);
+  });
+
+  test("railAllocationOf ignores an ask made of another rail", () => {
+    registerRail();
+    const stale = railState({ railAsks: { rb: { height: 450, members: ["rb", "rc"] } } });
+    expect(railAllocationOf(stale, "left", RUN)?.heights).toEqual([300, 300, 300]);
+  });
+
+  test("sweptRailAsks drops an ask whose rail changed, so the same members returning cannot revive it", () => {
+    registerRail();
+    const ask = { rb: { height: 450, members: [...RAIL] } };
+    const standing = railState({ railAsks: ask });
+    // A rail as it was asked of keeps the ask, by identity.
+    expect(sweptRailAsks(standing)).toBe(standing);
+    // One member leaves the rail: the ask goes, and the field with it.
+    const left = railState({
+      railAsks: ask,
+      cards: RAIL.filter((id) => id !== "rc").map((id) => makeCard(`card-${id}`, id)),
+      panes: RAIL.filter((id) => id !== "rc").map((id) => makePane(`pane-${id}`, [`card-${id}`], `card-${id}`)),
+      imposition: {
+        sidebars: { ra: { side: "left" }, rb: { side: "left" } },
+        rails: { left: { order: ["ra", "rb"] } },
+      },
+    });
+    const swept = sweptRailAsks(left);
+    expect(swept.railAsks).toBeUndefined();
+    expect("railAsks" in swept).toBe(false);
+    // The member coming back in the same order finds no ask to apply.
+    const back = railState({ railAsks: swept.railAsks });
+    expect(railAllocationOf(back, "left", RUN)?.heights).toEqual([300, 300, 300]);
+    // An ask of a reordered rail goes too; another standing ask stays.
+    const reordered = railState({
+      railAsks: { ...ask, ra: { height: 400, members: ["rc", "rb", "ra"] } },
+    });
+    expect(sweptRailAsks(reordered).railAsks).toEqual(ask);
+  });
+
+  test("railAskWith records the rail's members, and returns the same record for a repeat ask", () => {
+    registerRail();
+    const first = railAskWith(railState(), "rb", 450, RUN);
+    expect(first).toEqual({ rb: { height: 450, members: [...RAIL] } });
+    const again = railAskWith(railState({ railAsks: first }), "rb", 450, RUN);
+    expect(again).toBe(first);
+    // A drop of the last ask is the field's absence, never an empty record.
+    expect(railAskWith(railState({ railAsks: first }), "rb", null, RUN)).toBeUndefined();
+    // And a drop of nothing is nothing, by identity.
+    expect(railAskWith(railState(), "rb", null, RUN)).toBeUndefined();
+  });
+
+  test("railAskWith drops rather than sets for a bad height or a member on no shared rail", () => {
+    registerRail();
+    const standing = { rb: { height: 450, members: [...RAIL] } };
+    expect(railAskWith(railState({ railAsks: standing }), "rb", Number.NaN, RUN)).toBeUndefined();
+    expect(railAskWith(railState({ railAsks: standing }), "rb", 0, RUN)).toBeUndefined();
+    // A card that is not a rail member asks nothing.
+    expect(railAskWith(railState(), "card-ra", 450, RUN)).toBeUndefined();
+    // An overflowing rail has nothing to give: 100 px floors do not fit 200 px.
+    expect(railAskWith(railState(), "rb", 450, 200)).toBeUndefined();
+    expect(railAskWith(railState(), "rb", 450, null)).toBeUndefined();
+  });
+
+  test("railAsksWithout drops every ask of the named members, by identity when none held one", () => {
+    const asks = { rb: { height: 450, members: [...RAIL] }, zz: { height: 300, members: ["zz", "yy"] } };
+    expect(railAsksWithout(asks, [...RAIL])).toEqual({ zz: asks.zz });
+    expect(railAsksWithout(asks, ["nobody"])).toBe(asks);
+    expect(railAsksWithout(undefined, [...RAIL])).toBeUndefined();
+    expect(railAsksWithout({ rb: asks.rb }, [...RAIL])).toBeUndefined();
+  });
+
+  test("railRoomFor gives the rest, the room with every neighbour at its floor, and the height now", () => {
+    registerRail();
+    expect(railRoomFor(railState(), "rb", RUN)).toEqual({ rest: 300, room: 700, now: 300, asked: false });
+    const asked = railState({ railAsks: { rb: { height: 450, members: [...RAIL] } } });
+    expect(railRoomFor(asked, "rb", RUN)).toEqual({ rest: 300, room: 700, now: 450, asked: true });
+    // The neighbours read the ask in their own `now`, and have no ask of their own.
+    expect(railRoomFor(asked, "rc", RUN)).toEqual({ rest: 300, room: 700, now: 150, asked: false });
+    // A card on no rail has no room to speak of.
+    expect(railRoomFor(railState(), "card-ra", RUN)).toBeNull();
+  });
+
+  test("railRoomFor on an overflow standing gives a room equal to the rest", () => {
+    registerRail();
+    const room = railRoomFor(railState(), "rb", 200);
+    expect(room?.rest).toBe(100);
+    expect(room?.room).toBe(100);
   });
 });

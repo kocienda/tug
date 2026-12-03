@@ -56,12 +56,34 @@
   color: var(--tug7-element-tone-text-normal-success-rest);
 }
 
-/* The sentence beside the signed-in row's Forget Confirmation, set like the
+/* The sentence beside the signed-in row's Ask Again, set like the
  * row's own detail line so the two read as one row's prose. */
 .configure-tug-step-note {
   font-size: 13px;
   line-height: 1.45;
   opacity: 0.8;
+}
+
+/* An (i)'s explanation. The popover portals beside the wizard's dialog
+ * rather than inside it, so it takes the tier just above the dialog's
+ * content (tug-alert.css, 99991) or it would draw beneath the wizard. */
+.tug-popover-content.configure-tug-info-popover {
+  z-index: 99992;
+}
+
+.configure-tug-info {
+  max-width: 320px;
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.configure-tug-info p {
+  margin: 0;
+}
+
+.configure-tug-info p + p {
+  margin-top: var(--tug-space-sm);
 }
 
 /* The Done row, only on a wizard the user opened themselves. The step list

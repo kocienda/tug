@@ -110,14 +110,28 @@ function originSentence(account: LoginFacts): string {
 }
 
 /**
+ * The plan's short name for the signed-in row's detail — "Claude Max" — or
+ * `undefined` when the tier is unknown. {@link subscriptionLabel} is the same
+ * name with "plan" on, for sentences that read "on the Claude Max plan".
+ */
+export function planName(type: string | null | undefined): string | undefined {
+  return subscriptionLabel(type)?.replace(/ plan$/, "");
+}
+
+/** The detail every pay-per-token login carries on the signed-in row. */
+export const PAID_LOGIN_DETAIL = "Billed per token, not your Claude plan.";
+
+/**
  * The signed-in row's label and detail, naming the source in words ([B01]).
  *
- * A subscription reads as it always has: the email, then the plan. Anything
- * else says what it is, where it comes from, that it is not the user's
- * subscription, and who it bills — the no-email case is exactly the one that
- * left a user unable to tell which account Tug was on, so it is never folded
- * into a generic "Logged in". When a stored subscription is being outranked,
- * the detail says so ([B04]).
+ * The label says where you stand; the detail is one short line. A
+ * subscription reads as its email and plan. Anything else names what it is
+ * and says the one thing the user cares about, that it is billed per token
+ * rather than to their plan — which also covers a stored subscription being
+ * outranked ([B04]); the Log Out alert names the outranked login and where
+ * the login is set. The no-email case is the one that left a user unable to
+ * tell which account Tug was on, so a source that is not the subscription is
+ * never folded into a bare "Logged in".
  */
 export function signedInRowCopy(account: LoginFacts | null): {
   label: string;
@@ -127,34 +141,27 @@ export function signedInRowCopy(account: LoginFacts | null): {
   const email = account.email?.trim();
   if (account.loginSource === "subscription") {
     return {
-      label: email ? `Logged in as ${email}` : "Logged in with your Claude subscription",
-      detail: subscriptionLabel(account.subscriptionType) ?? "Your Claude subscription",
+      label: email ? `Logged in as ${email}` : "Logged in to Claude",
+      detail: planName(account.subscriptionType),
     };
   }
-  const override = account.subscriptionStored
-    ? " Your stored subscription login is being overridden by it."
-    : "";
   if (account.loginSource === "unknown") {
-    const method = account.authMethod ? ` (it reports "${account.authMethod}")` : "";
     return {
-      label: "Logged in through a login Tug can't identify",
-      detail: `Tug can't tell which login Claude Code is using${method}. It may not be your Claude subscription, and it may be billed per token.${override}`,
+      label: "Logged in to Claude",
+      detail: "Tug can’t tell which account. It may be billed per token.",
     };
   }
   const label =
     account.loginSource === "console_profile"
       ? account.profile
-        ? `Logged in through the "${account.profile.name}" Console profile`
-        : "Logged in through a Console profile"
+        ? `Logged in with Console profile “${account.profile.name}”`
+        : "Logged in with a Console profile"
       : account.loginSource === "environment_key"
         ? "Logged in with an API key"
         : account.loginSource === "environment_token"
           ? "Logged in with an auth token"
-          : "Logged in through an API key helper";
-  return {
-    label,
-    detail: `${originSentence(account)} This is not your Claude subscription: it is billed per token to ${billedTo(account)}.${override}`,
-  };
+          : "Logged in with a key helper";
+  return { label, detail: PAID_LOGIN_DETAIL };
 }
 
 /**
@@ -284,20 +291,35 @@ export function logoutRemainingCopy(account: LoginFacts): {
 }
 
 /**
- * The note for auth variables the card's shell sets ([B05]), or `null` when
- * it sets none. Names each variable and says the difference it makes: Tug's
- * sessions strip it, while `claude` run in a shell uses it, so the two can be
- * logged in differently. Tug never edits the shell, so the note offers no
- * button.
+ * The line for auth variables the card's shell sets ([B05]), and the
+ * explanation behind its (i), or `null` when it sets none. The line says
+ * what: Tug doesn't use them. The explanation says why — tugcast strips them
+ * so sessions run on the login made here, never on a key exported for other
+ * work — and the one consequence worth knowing: `claude` in a terminal still
+ * uses them, so the two can be logged in differently. Tug never edits the
+ * shell, so neither offers anything to press.
  */
-export function shellAuthVarsNote(vars: readonly string[]): string | null {
+export function shellAuthVarsCopy(
+  vars: readonly string[],
+): { line: string; info: readonly string[] } | null {
   if (vars.length === 0) return null;
   const names =
     vars.length === 1
       ? vars[0]
       : `${vars.slice(0, -1).join(", ")} and ${vars[vars.length - 1]}`;
   const it = vars.length === 1 ? "it" : "them";
-  return `Your shell sets ${names}. Tug's sessions ignore ${it}, but claude run in a shell uses ${it}, so it may be logged in differently from your sessions.`;
+  const keyOnly = vars.length === 1 && vars[0] === "ANTHROPIC_API_KEY";
+  return {
+    line: keyOnly
+      ? "Tug doesn’t use the API key your shell sets."
+      : "Tug doesn’t use the Claude login your shell sets.",
+    info: [
+      keyOnly
+        ? "Your shell sets ANTHROPIC_API_KEY. Tug leaves it out of your sessions, so they run on your Claude plan and aren’t billed per token to that key."
+        : `Your shell sets ${names}. Tug leaves ${it} out of your sessions, so they run on the login you make here.`,
+      `claude in a terminal still uses ${it}, so it may be logged in to a different account.`,
+    ],
+  };
 }
 
 /**
@@ -814,16 +836,14 @@ export interface AuthOfflineCopy {
 export function authOfflineCopy(reading: AuthOfflineReading): AuthOfflineCopy {
   if (reading === "probe_failed") {
     return {
-      label: "Can't check your login right now",
-      detail:
-        "Asked Claude Code whether you're logged in and got no answer. You can keep reading your existing sessions; starting a turn needs Claude Code.",
+      label: "Couldn’t check your login",
+      detail: "Claude Code didn’t answer.",
       cta: "Try Again",
     };
   }
   return {
-    label: "Can't log in right now",
-    detail:
-      "Reaching Anthropic needs a network connection. Logging in opens your browser, which can't finish while you're offline.",
+    label: "Log in to Claude",
+    detail: "You’re offline.",
     cta: "Log In",
   };
 }

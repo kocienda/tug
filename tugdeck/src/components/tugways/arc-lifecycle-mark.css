@@ -80,7 +80,8 @@
   background: var(--tug7-surface-toggle-primary-normal-active-rest);
 }
 
-.tug-arc-lifecycle-mark[data-size="read"] .tug-arc-lifecycle-mark-pill {
+.tug-arc-lifecycle-mark[data-size="read"] .tug-arc-lifecycle-mark-pill,
+.tug-arc-lifecycle-mark[data-size="row"] .tug-arc-lifecycle-mark-pill {
   inline-size: var(--tugx-arc-lifecycle-mark-pill-w, 18px);
   block-size: var(--tugx-arc-lifecycle-mark-pill-h, 9px);
 }
@@ -100,6 +101,12 @@
 
 .tug-arc-lifecycle-mark[data-size="read"] {
   --tugx-step-fraction-font-size: var(--tug-font-size-xs);
+}
+
+/* On a row of text the word and the count are the row's own size, so the
+   state reads as part of the line it ends. */
+.tug-arc-lifecycle-mark[data-size="row"] {
+  --tugx-step-fraction-font-size: var(--tug-font-size-sm);
 }
 
 /* @tug-motion-hold ./arc-lifecycle-mark.tsx */

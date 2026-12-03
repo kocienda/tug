@@ -1,0 +1,139 @@
+/**
+ * cycle-parts — the small parts every drawing of a cycle shares: what a part
+ * takes from the surface's host, a session as its chip, one source turn, one
+ * earlier version of a sketch, and the keeper's account of what it did to one
+ * sketch or arc.
+ *
+ * They stand apart from `CycleSurface` so the arc line and the sketch's
+ * reading mount the same ones the surface does. Their classes are the
+ * surface's (`cycle-surface.css`), which every mount of them loads.
+ *
+ * Laws: [L02] reads no store but through hooks; [L19] component authoring
+ *       guide; [L20] the session chip keeps its own tokens.
+ *
+ * @module components/tugways/cycle-surface/cycle-parts
+ */
+
+import React from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+
+import { recordBody } from "@/components/tugways/cards/session-arc-record";
+import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
+import type {
+  CycleRead,
+  CycleReadEntry,
+  CycleReadSource,
+  CycleReadVersion,
+} from "@/components/tugways/cycle-surface/cycle-read";
+import { useSessionIdentity } from "@/lib/session-identity";
+
+/** What a user answers a proposal with: a want of its own, or keep following. */
+export type CycleProposalAnswer = "own" | "follows";
+
+/** What a cycle's parts take from the surface's host. */
+export interface CycleHostParts {
+  /** The host's own verb row for an entry: its controls, or nothing. */
+  verbs?: (entry: CycleReadEntry) => React.ReactNode;
+  /** The host's own live body for an entry, in place of its steps and verbs. */
+  body?: (entry: CycleReadEntry) => React.ReactNode;
+  onOpenSession?: (session: string) => void;
+  onProposal?: (letter: string, answer: CycleProposalAnswer) => void;
+  onDrop?: (item: string) => void;
+  /** Start a ready entry. A host with no card to fill passes none, and gets no Start. */
+  onStart?: (entry: CycleReadEntry) => void;
+}
+
+export const CycleHostPartsContext = React.createContext<CycleHostParts>({});
+
+/**
+ * A session, as the atom it is everywhere else. One press goes to it, and the
+ * press is the chip's own: it never reaches what the chip stands in.
+ */
+export function CycleSessionChip({ session }: { session: string }): React.ReactElement {
+  const identity = useSessionIdentity(session);
+  const { onOpenSession } = React.useContext(CycleHostPartsContext);
+  return (
+    <SessionIdentityView
+      identity={identity}
+      tier="chip"
+      arc={false}
+      tooltip={false}
+      {...(onOpenSession !== undefined ? { onOpen: () => onOpenSession(session) } : {})}
+    />
+  );
+}
+
+/** One source of a sketch: who, which turn, and the words said there. */
+export function CycleSourceLine({ source }: { source: CycleReadSource }): React.ReactElement {
+  return (
+    <span className="tug-cycle-surface-line">
+      <CycleSessionChip session={source.session} />
+      <span className="tug-cycle-surface-quiet">{`#u${source.turn}`}</span>
+      {source.said !== "" ? <span className="tug-cycle-surface-said">{`“${source.said}”`}</span> : null}
+    </span>
+  );
+}
+
+/** One earlier version of a sketch's text. A press opens it whole, in place. */
+export function CycleVersionRow({
+  version,
+  n,
+  open,
+  onToggle,
+}: {
+  version: CycleReadVersion;
+  n: number;
+  open: boolean;
+  onToggle: () => void;
+}): React.ReactElement {
+  return (
+    <div className="tug-cycle-surface-related" data-open={open || undefined}>
+      <button type="button" className="tug-cycle-surface-related-press" aria-expanded={open} onClick={onToggle}>
+        <span className="tug-cycle-surface-eyebrow">{`Version ${n}`}</span>
+        <span className="tug-cycle-surface-related-want">{version.want}</span>
+        {open ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
+      </button>
+      <span className="tug-cycle-surface-line">
+        {version.source !== undefined ? (
+          <>
+            <CycleSessionChip session={version.source.session} />
+            <span className="tug-cycle-surface-quiet">{`#u${version.source.turn}`}</span>
+          </>
+        ) : null}
+        <span className="tug-cycle-surface-quiet">{version.when}</span>
+      </span>
+      {open ? <div className="tug-cycle-surface-related-body">{recordBody(version.text)}</div> : null}
+    </div>
+  );
+}
+
+/** The keeper's account of the sketch or arc at `on`: what it did there and why, and what it was told. */
+export function CycleKeeperBlocks({ read, on }: { read: CycleRead; on: string }): React.ReactElement | null {
+  const acts = read.keeper.acts.filter((a) => a.on === on);
+  const pins = read.keeper.pins.filter((p) => p.on === on);
+  if (acts.length === 0 && pins.length === 0) return null;
+  return (
+    <>
+      {acts.map((act) => (
+        <span key={act.id} className="tug-cycle-surface-block">
+          <span className="tug-cycle-surface-eyebrow">Keeper</span>
+          <span className="tug-cycle-surface-line">
+            {act.what}
+            <span className="tug-cycle-surface-quiet">{act.when}</span>
+          </span>
+          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{act.why}</span>
+          {act.evidence.map((source) => (
+            <CycleSourceLine key={`${source.session}-${source.turn}`} source={source} />
+          ))}
+        </span>
+      ))}
+      {pins.map((pin) => (
+        <span key={pin.holds} className="tug-cycle-surface-block">
+          <span className="tug-cycle-surface-eyebrow">You told the keeper</span>
+          {pin.source !== undefined ? <CycleSourceLine source={pin.source} /> : null}
+          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{pin.holds}</span>
+        </span>
+      ))}
+    </>
+  );
+}

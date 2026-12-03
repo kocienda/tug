@@ -109,6 +109,15 @@ pub enum Command {
     /// can be shown to answer now.
     #[command(hide = true)]
     OperatorAsk(OperatorAskArgs),
+
+    /// Replay a recorded day of work through the cycle keeper, on real model
+    /// turns, in a scratch store, and score the cycle it leaves.
+    ///
+    /// Hidden for the same reason as `operator-ask`: it is the keeper's eval,
+    /// and the only way a change to its instructions can be shown to still
+    /// keep a real day's records true.
+    #[command(hide = true)]
+    KeeperReplay(KeeperReplayArgs),
 }
 
 /// Flags for `tugcast operator-ask`.
@@ -183,6 +192,28 @@ pub struct OperatorAskArgs {
     /// workers this run spawns inherit it and need the real one to sign in.
     #[arg(long)]
     pub claude_home: Option<PathBuf>,
+}
+
+/// Flags for `tugcast keeper-replay`.
+#[derive(Args, Debug)]
+pub struct KeeperReplayArgs {
+    /// The day's script: its project, its moments and what must hold.
+    #[arg(long)]
+    pub script: PathBuf,
+
+    /// The directory every record of the run is written under. Nothing is
+    /// written anywhere else.
+    #[arg(long)]
+    pub scratch: PathBuf,
+
+    /// Model for both keeper jobs, for this run only.
+    #[arg(long)]
+    pub model: Option<String>,
+
+    /// Print each job's answer and each verb's result under the run it was
+    /// part of.
+    #[arg(long)]
+    pub show_rounds: bool,
 }
 
 /// Flags for `tugcast overview-replay`. Each one overrides a `dev.tugapp.overview`
@@ -329,6 +360,7 @@ mod tests {
             .render_help()
             .to_string();
         assert!(!help.contains("operator-ask"), "{help}");
+        assert!(!help.contains("keeper-replay"), "{help}");
         assert!(!help.contains("overview-replay"), "{help}");
     }
 

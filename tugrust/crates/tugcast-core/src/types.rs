@@ -1355,6 +1355,136 @@ pub struct CycleWire {
     /// How many listed entries there are that were not dropped.
     #[serde(default)]
     pub run_total: u32,
+    /// When the cycle was shelved, while it is. A shelved cycle is open and
+    /// is carried so a surface can list it apart; no tray draws it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shelved: Option<String>,
+    /// When the cycle closed, on a closed cycle: the latest time any of its
+    /// entries settled, derived on the server and never stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<String>,
+    /// The keeper's log, newest first, at most fifty acts. It carries what
+    /// was done and why, and nothing about what the doing cost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<CycleActWire>,
+    /// The keeper's note that unlisted work landed since a brief still ahead
+    /// last changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale: Option<CycleStaleWire>,
+    /// What the user told the keeper, or the queue, not to do again: each
+    /// pin, then each arc taken off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub corrections: Vec<CycleCorrectionWire>,
+    /// The keeper's most recent run on the cycle: when, whether it ran, and
+    /// each change it dropped or had refused. Carried, not drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<CycleRunWire>,
+}
+
+/// What a keeper act or one of the user's corrections concerns: a sketch,
+/// by its letter; an entry, by its number; or the cycle itself.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "on", rename_all = "kebab-case")]
+pub enum CycleSubjectWire {
+    Sketch { letter: String },
+    Entry { n: u32 },
+    Cycle,
+}
+
+/// One change the keeper made to a cycle, as its log shows it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleActWire {
+    /// The act's id, which never changes. Absent on an act logged before
+    /// acts had one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub at: String,
+    /// The change's kind: one of the keeper's change names, or `stale`.
+    pub kind: String,
+    /// What the act changed. Absent on an act logged before acts said so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<CycleSubjectWire>,
+    /// The sentence the log shows.
+    pub what: String,
+    /// The keeper's reason, one whole sentence, when it gave one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// The sessions, and turns of them, the change rests on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<CycleEvidenceWire>,
+}
+
+/// Something the user told the keeper, or the queue, not to do again, on
+/// what it concerns.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleCorrectionWire {
+    /// `pin` for a change the keeper may not make again, `taken-off` for an
+    /// arc its list may not bring back.
+    pub kind: String,
+    pub subject: CycleSubjectWire,
+    /// What will no longer be done, as one sentence composed on the server.
+    pub holds: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    /// The session, and the turn of it, the correction rests on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<u32>,
+    /// What the user said in that turn, when it may be kept. A private
+    /// session's words are never carried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+}
+
+/// A session, and the turn of it, an act rests on. The session id travels
+/// bare; the deck's session identity stores resolve it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleEvidenceWire {
+    pub session: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<u32>,
+}
+
+/// Unlisted work that landed since some brief ahead last changed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleStaleWire {
+    pub at: String,
+    /// The numbers of the unlisted entries that landed.
+    #[serde(default)]
+    pub landed: Vec<u32>,
+    /// The briefs ahead that are older than one of those landings, as paths
+    /// relative to the project root.
+    #[serde(default)]
+    pub briefs: Vec<String>,
+}
+
+/// The keeper's most recent run on a cycle.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleRunWire {
+    pub at: String,
+    /// `ran`, `failed` or `off`.
+    pub outcome: String,
+    /// Why the run failed, for `failed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub returned: u32,
+    #[serde(default)]
+    pub applied: u32,
+    /// Every change dropped before apply or refused at it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rejected: Vec<CycleRejectedWire>,
+}
+
+/// A change the keeper did not make, and why.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleRejectedWire {
+    /// The change's kind, or `unknown`.
+    pub change: String,
+    /// `dropped` or `refused`.
+    pub how: String,
+    pub reason: String,
 }
 
 /// One entry of a cycle: a brief, the arc it is tied to, and its state.
@@ -1424,6 +1554,12 @@ pub struct CycleEntryWire {
     /// or when the ledger has not named the line yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bound_callsign: Option<String>,
+    /// The name the arc was listed under, when it opened under another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listed_as: Option<String>,
+    /// The cycle the entry was adopted from, by id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adopted_from: Option<String>,
 }
 
 /// An entry written before the mark existed was planned work.
@@ -1482,6 +1618,73 @@ pub struct CycleSketchWire {
     /// led to further briefs and has no arc of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_id: Option<String>,
+    /// When the sketch was dropped by hand, as one no entry will come from.
+    /// Absent, and with no entry naming it, the sketch is still pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped: Option<String>,
+    /// `at-the-time` or `afterwards`: whether the sketch was written while
+    /// its conversation went on or filled in from what was left of it.
+    /// Absent when no sketch record answers for the id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written: Option<String>,
+    /// The turns the sketch came from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<CycleSourceWire>,
+    /// The letter of the earlier sketch this one follows. Absent, the sketch
+    /// is a want of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<String>,
+    /// A proposal that the sketch is a want of its own, while it waits on
+    /// the user. One the user declined or confirmed is not carried here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<CycleProposalWire>,
+    /// The user's confirmation that the sketch is a want of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed: Option<CycleConfirmationWire>,
+    /// The sketch's text as it stood before its newest version, newest
+    /// first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub versions: Vec<CycleSketchVersionWire>,
+}
+
+/// A proposal that a sketch is a want of its own, waiting on the user.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleProposalWire {
+    /// Why, in one sentence.
+    pub reason: String,
+    /// Who proposed it, as the record holds it: a session's id, or `keeper`.
+    /// Absent when the record keeps none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    pub at: String,
+}
+
+/// The user's confirmation that a sketch is a want of its own.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleConfirmationWire {
+    /// The reason of the proposal that was confirmed.
+    pub reason: String,
+    pub at: String,
+}
+
+/// One earlier version of a sketch, whole.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleSketchVersionWire {
+    pub n: u32,
+    pub at: String,
+    /// The version's whole body, with its heading and `Source:` line taken
+    /// off, as the sketch's own `text` is.
+    pub text: String,
+}
+
+/// One turn of a session a sketch came from, with the words the user said
+/// in it when they may be kept.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CycleSourceWire {
+    pub session: String,
+    pub turn: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
 }
 
 /// One project's slice of the account-global aggregate changeset snapshot.
@@ -1520,6 +1723,17 @@ pub struct ProjectChangeset {
     /// the project that lists the repository's arcs, and omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cycles: Vec<CycleWire>,
+    /// The repository's most recent closed cycles, newest closed first, at
+    /// most twenty, each whole in the shape an open cycle has. A list apart
+    /// from `cycles`, so a surface that draws open cycles never meets one.
+    /// A closed cycle holding no entry is not here. Listed by the project
+    /// that lists `cycles`, and omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed_cycles: Vec<CycleWire>,
+    /// How many closed cycles of the repository `closed_cycles` left out
+    /// past its cap; omitted when none.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub closed_more: u32,
 }
 
 /// The account-global aggregate changeset snapshot, delivered process-level on
@@ -2619,6 +2833,8 @@ mod tests {
             unattributed_draft: None,
             document_arcs: vec![],
             cycles: vec![],
+            closed_cycles: vec![],
+            closed_more: 0,
         };
         let json = serde_json::to_string(&project).unwrap();
         assert!(json.contains(r#""project_dir":"/tmp/proj""#));
@@ -2630,6 +2846,10 @@ mod tests {
         // key at all, so older readers see the payload they already understand.
         assert!(!json.contains("document_arcs"));
         assert!(!json.contains("cycles"), "no cycles, no key");
+        assert!(
+            !json.contains("closed_more"),
+            "nothing past the cap, no key"
+        );
     }
 
     #[test]
@@ -2685,16 +2905,43 @@ mod tests {
         assert!(!documents.is_empty());
     }
 
-    /// The golden's one cycle holds an entry in each state, a live binding on
-    /// the running one, and a sketch; the other project carries none.
+    /// The golden's first cycle holds an entry in each state, a live binding
+    /// on the running one, a sketch with an earlier version, and the keeper's
+    /// acts and the user's corrections; its second holds a sketch that
+    /// follows with a proposal waiting and one the user confirmed; the other
+    /// project carries none.
     #[test]
     fn test_project_changeset_carries_cycles() {
         let snapshot: WorkspacesChangesetSnapshot =
             serde_json::from_str(WORKSPACES_CHANGESET_GOLDEN).unwrap();
         let cycles = &snapshot.projects[0].cycles;
-        assert_eq!(cycles.len(), 1);
+        assert_eq!(cycles.len(), 2);
+
+        let lineage = &cycles[1].sketches;
+        assert!(lineage[0].follows.is_none() && lineage[0].proposal.is_none());
+        assert_eq!(lineage[1].follows.as_deref(), Some("A"));
+        let proposal = lineage[1].proposal.as_ref().expect("a waiting proposal");
+        assert_eq!(proposal.by.as_deref(), Some("keeper"));
+        assert!(lineage[2].follows.is_none() && lineage[2].proposal.is_none());
+        assert!(lineage[2].confirmed.is_some());
+
         let cycle = &cycles[0];
         assert_eq!(cycle.id, "3f9a1c2e");
+        assert_eq!(cycle.sketches[0].versions.len(), 1);
+        assert_eq!(cycle.sketches[0].versions[0].n, 1);
+        assert_eq!(
+            cycle.acts[0].subject,
+            Some(CycleSubjectWire::Entry { n: 2 })
+        );
+        assert!(cycle.acts[0].id.is_some());
+        assert!(cycle.acts[1].id.is_none() && cycle.acts[1].subject.is_none());
+        assert_eq!(cycle.corrections.len(), 2);
+        assert_eq!(
+            cycle.corrections[0].subject,
+            CycleSubjectWire::Sketch { letter: "A".into() }
+        );
+        assert_eq!(cycle.corrections[1].subject, CycleSubjectWire::Cycle);
+        assert!(cycle.corrections[1].words.is_none());
         assert_eq!(cycle.landed, 1);
         let states: Vec<&str> = cycle.entries.iter().map(|e| e.state.as_str()).collect();
         assert_eq!(states, ["joined", "running", "ready", "waiting"]);

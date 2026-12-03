@@ -13,15 +13,15 @@
  *   A. File ▸ Share Turns… enters share mode: the Share shade rises from the
  *      bottom of the transcript and rests on the Z2 status bar, and the
  *      composer stays where it is, with the draft typed into it still there.
- *      Tools' choices share the left edge of the title and the description;
+ *      Include's choices share the left edge of the title and the description;
  *      Select All and Clear All sit on the title's row, flush right, and hold
- *      still as the count changes; Format sits on Tools' line; Done sits at
- *      the bottom row's left, under the Tools label; and Action sits on
+ *      still as the count changes; Format sits on Include's line; Done sits at
+ *      the bottom row's left, under the Include label; and Action sits on
  *      that row, right beside the action button, at the row's right. The
- *      shade holds the keyboard: the key view starts on Tools, and Tab
+ *      shade holds the keyboard: the key view starts on Include, and Tab
  *      walks it to Format and then to Done, and back. Narrowed until the line does
  *      not fit, the form
- *      stacks Format under Tools with the two choices on one left edge, and
+ *      stacks Format under Include with the two choices on one left edge, and
  *      widened again it is one line.
  *   B. Every entry carries a check of its own — the prompt and the answer of
  *      each of the four turns, and a shell exchange seeded after them: nine.
@@ -30,20 +30,22 @@
  *      answer extends across the four entries between; a click selects the
  *      shell exchange. Each check sits at the right of its entry's header,
  *      after the address, and the participant icon still draws in its seat.
- *   C. The shade has one action button, which wears what the Action menu
- *      names and holds its width and place as the menu's choice changes.
- *      With Markdown chosen (a share starts as a PDF) and Copy chosen in the
- *      menu, Return — the action button is the shade's default — copies at
- *      once: no preview sheet takes the keyboard.
+ *   C. Next takes the shade to its second step, where the key view starts
+ *      on Include and Tab walks it to Format and then to Done. The step has
+ *      one action button, which wears what the Action menu names (Copy, on
+ *      a machine that has never shared) and holds its width and place as the
+ *      menu's choice changes. With Markdown chosen (a share starts as a PDF),
+ *      Summaries chosen and Copy in the menu, Return — the action button is
+ *      the step's default — copies at once: no preview sheet takes the
+ *      keyboard.
  *   D. Copy writes Markdown that carries `[secret]` where the key was and
  *      `~/` where the home was — in the shell's output too — holds neither
  *      the key nor the raw home, holds the shell exchange as a fenced block,
  *      holds turn 1's prompt without turn 1's answer, and holds nothing of
  *      the unselected turn 2.
- *   E. Selecting turn 2's prompt makes the held artifact stale: the action
- *      button stays open, and the next press would make a new one.
- *   E2. Select All selects all nine entries; Clear deselects them, leaving
- *      the mode on.
+ *   E. A copy that completes lowers the shade and leaves the mode.
+ *   E2. Entered again, the shade opens on step 1; Select All selects all
+ *      nine entries; Clear deselects them, leaving the mode on.
  *   F. Escape leaves share mode, and the composer's draft is intact.
  *
  * @covers tugdeck/src/components/tugways/cards/session-card.tsx
@@ -77,6 +79,11 @@ import {
   SHADE,
   UNMARKED_WORD,
   chooseFormat,
+  chooseInclude,
+  includeChoice,
+  NEXT,
+  PICK_STEP,
+  SEND_STEP,
   clickMark,
   enabledJs,
   markRowsJs,
@@ -112,7 +119,10 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
       const app = await launchTugApp({ testName: "at0819-share-turns-markdown" });
       let projectDir = "";
       try {
-        projectDir = await openSeededCard(app, SID);
+        // The tallest card the harness window holds: the census below reads
+        // every entry's mark with the shade up, and the shade pushes the
+        // transcript up by its height, so the windowed list needs the room.
+        projectDir = await openSeededCard(app, SID, undefined, true, 1000);
         const card = app.body("A");
         // A shell exchange after the four turns: ink, and shareable too.
         await app.driveSession("A", {
@@ -161,9 +171,9 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
           return Math.abs(panel.getBoundingClientRect().bottom - z2.getBoundingClientRect().top);
         })()`;
         await card.waitForCondition<boolean>(`(${restJs}) !== null && (${restJs}) <= 2`, { timeoutMs: 4_000 });
-        // Tools' choices share a left edge with the title and the
-        // description above them; Format sits on Tools' line; Done sits at
-        // the bottom row's left, under the Tools label; Action sits right beside
+        // Include's choices share a left edge with the title and the
+        // description above them; Format sits on Include's line; Done sits at
+        // the bottom row's left, under the Include label; Action sits right beside
         // the action button, at the bottom row's right. With nothing
         // selected the action button has nothing to act on.
         const layoutJs = `(function(){
@@ -221,9 +231,9 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         note(`at0819 layout: ${JSON.stringify(layout)}`);
         expect(
           Math.max(...layout.lefts) - Math.min(...layout.lefts),
-          `the header's text and Tools share a left edge: ${JSON.stringify(layout.lefts)}`,
+          `the header's text and Include share a left edge: ${JSON.stringify(layout.lefts)}`,
         ).toBeLessThanOrEqual(1);
-        expect(Math.abs(layout.toolsMid - layout.formatMid), "Format sits on Tools' line").toBeLessThanOrEqual(2);
+        expect(Math.abs(layout.toolsMid - layout.formatMid), "Format sits on Include's line").toBeLessThanOrEqual(2);
         expect(layout.layout, "the form is one line where it fits").toBe("line");
         expect(Math.abs(layout.actionMid - layout.goMid), "Action sits on the action button's row").toBeLessThanOrEqual(2);
         expect(layout.goLeft - layout.actionRight, "Action sits right beside the action button").toBeGreaterThanOrEqual(0);
@@ -231,33 +241,29 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         expect(layout.actionLeft - layout.actionLabelRight, "the Action label is right before its menu").toBeLessThanOrEqual(16);
         expect(layout.cancels, "there is no Cancel button").toBe(0);
         expect(Math.abs(layout.doneMid - layout.goMid), "Done sits on the action button's row").toBeLessThanOrEqual(2);
-        expect(Math.abs(layout.doneLeft - layout.toolsLabelLeft), "Done sits at the row's left, under the Tools label").toBeLessThanOrEqual(1);
-        // The shade holds the keyboard: the key view starts on Tools, and
-        // Tab walks it to Format and then to Done.
+        expect(Math.abs(layout.doneLeft - layout.toolsLabelLeft), "Done sits at the row's left, under the Include label").toBeLessThanOrEqual(1);
+        // The shade holds the keyboard: in step 1 the key view starts on
+        // Select All, and Tab walks past the disabled Clear All to Done.
         const keyViewJs = `(function(){
           var shade = document.querySelector(${JSON.stringify(SHADE)});
           var kv = shade.querySelector("[data-key-view], [data-key-view-kbd]");
           if (kv === null) return "none";
-          var names = ["session-share-mark-all", "session-share-clear", "session-share-tool-mode", "session-share-format", "session-share-done", "session-share-action", "session-share-go"];
+          var names = ["session-share-mark-all", "session-share-clear", "session-share-next", "session-share-change-turns", "session-share-tool-mode", "session-share-format", "session-share-done", "session-share-action", "session-share-go"];
           for (var i = 0; i < names.length; i += 1) {
-            var el = shade.querySelector('[data-testid="' + names[i] + '"]');
+            var el = shade.querySelector('[data-showing="true"] [data-testid="' + names[i] + '"]');
             if (el !== null && (el === kv || el.contains(kv) || kv.contains(el))) return names[i];
           }
           return "other:" + kv.tagName + "." + kv.className;
         })()`;
-        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-tool-mode"`, { timeoutMs: 4_000 });
-        await app.nativeKey("Tab");
-        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-format"`, { timeoutMs: 4_000 });
+        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-mark-all"`, { timeoutMs: 4_000 });
         await app.nativeKey("Tab");
         await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-done"`, { timeoutMs: 4_000 });
-        // Back to Format: while a button holds the key view, Return is that
-        // button's and the default ring stands down, as on any sheet.
         await app.nativeKey("Tab", ["shift"]);
-        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-format"`, { timeoutMs: 4_000 });
+        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-mark-all"`, { timeoutMs: 4_000 });
         expect(Math.abs(layout.marksMidY - layout.titleMidY), "Select All sits on the title's row").toBeLessThanOrEqual(2);
         expect(Math.abs(layout.clearRight - layout.goRight), "Clear All is flush with the action button's right edge").toBeLessThanOrEqual(1);
-        // Narrowed until the line does not fit, Format stacks under Tools on
-        // Tools' left edge; widened again, it is one line.
+        // Narrowed until the line does not fit, Format stacks under Include on
+        // Include's left edge; widened again, it is one line.
         const VIEW = '[data-card-id="A"] [data-slot="session-share-view"]';
         await card.evalJS<null>(`(document.querySelector(${JSON.stringify(VIEW)}).style.width = "480px", null)`);
         await card.waitForCondition<boolean>(
@@ -266,7 +272,7 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         );
         const stacked = await card.evalJS<Layout>(layoutJs);
         note(`at0819 stacked layout: ${JSON.stringify(stacked)}`);
-        expect(stacked.formatMid, "stacked, Format is under Tools").toBeGreaterThan(stacked.toolsMid + 4);
+        expect(stacked.formatMid, "stacked, Format is under Include").toBeGreaterThan(stacked.toolsMid + 4);
         expect(Math.abs(stacked.formatLeft - stacked.toolsLeft), "stacked, the choices share a left edge").toBeLessThanOrEqual(1);
         await card.evalJS<null>(`(document.querySelector(${JSON.stringify(VIEW)}).style.width = "", null)`);
         await card.waitForCondition<boolean>(
@@ -277,12 +283,12 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         expect(
           await card.evalJS<string>(`document.querySelector(${JSON.stringify(GO)}).textContent || ""`),
           "the action button wears the menu's choice",
-        ).toBe("Preview…");
+        ).toBe("Copy");
 
         const marks = await card.evalJS<Mark[]>(marksJs());
         note(`at0819 marks: ${JSON.stringify(marks)}`);
         expect(marks.length, "every entry has a check of its own, the shell's too").toBe(9);
-        const [u1, a1, u2, , u3, , , a4, shell] = marks.map((m) => m.key);
+        const [u1, a1, , , u3, , , a4, shell] = marks.map((m) => m.key);
         const rows = await card.evalJS<Record<string, number>>(markRowsJs());
         note(`at0819 marks by entry: ${JSON.stringify(rows)}`);
         expect(rows, "every entry carries a check").toEqual({ user: 4, assistant: 4, shell: 1, other: 0 });
@@ -335,14 +341,37 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         expect(seat.icons, "every marked row keeps its participant icon").toBe(seat.marks);
         expect(seat.rightOfAddress, "each check sits right of its turn address").toBe(true);
 
-        // ── C. Copy copies, with no preview between ────────────────────────
+        // ── C. Next, then Copy copies, with no preview between ─────────────
+        expect(await card.evalJS<boolean>(enabledJs(NEXT)), "Next is open once a turn is marked").toBe(true);
+        await card.nativeClickAtElement(NEXT);
+        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SEND_STEP)})`, {
+          timeoutMs: 4_000,
+        });
+        // Step 2 holds the keyboard from Include, and Tab walks it to Format
+        // and then to Done; back to Format, Return is the default's again.
+        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-tool-mode"`, { timeoutMs: 4_000 });
+        await app.nativeKey("Tab");
+        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-format"`, { timeoutMs: 4_000 });
+        await app.nativeKey("Tab");
+        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-done"`, { timeoutMs: 4_000 });
+        await app.nativeKey("Tab", ["shift"]);
+        await card.waitForCondition<boolean>(`(${keyViewJs}) === "session-share-format"`, { timeoutMs: 4_000 });
         expect(await card.evalJS<boolean>(enabledJs(GO)), "the action button is open once a turn is marked").toBe(true);
-        // It is the shade's default button, and wears the default ring.
+        // It is the step's default button, and wears the default ring.
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(GO)}).hasAttribute("data-default-ring")`,
           { timeoutMs: 4_000 },
         );
         await chooseFormat(app, "markdown");
+        // Include starts on the response only; Summaries keeps turn 4's tool
+        // call, whose path under $HOME is what the scrub is read on.
+        expect(
+          await card.evalJS<string | null>(
+            `document.querySelector(${JSON.stringify(includeChoice("response"))})?.getAttribute("aria-checked") ?? null`,
+          ),
+          "Include starts on Response only",
+        ).toBe("true");
+        await chooseInclude(app, "summaries");
         setPasteboard(SENTINEL);
         // Return presses the shade's default, the action button.
         await chooseAction(app, "copy");
@@ -379,17 +408,16 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         expect(copied, "the shell exchange is a fenced block").toContain(`## Shell\n\n\`\`\`\n$ ${SHELL_COMMAND}\n`);
         expect(copied, "the shell's home is shortened").toContain("~/src/demo/notes.txt");
 
-        // ── E. Selecting turn 2's prompt makes the held artifact stale ─────
-        await card.waitForCondition<boolean>(`window.__tug.shareState("A").held === true`, {
+        // ── E. The completed copy lowered the shade ────────────────────────
+        await card.waitForCondition<boolean>(`!document.querySelector(${JSON.stringify(SHADE)})`, {
           timeoutMs: 4_000,
         });
-        await clickMark(app, u2);
-        await card.waitForCondition<boolean>(`window.__tug.shareState("A").held === false`, {
-          timeoutMs: 4_000,
-        });
-        expect(await card.evalJS<boolean>(enabledJs(GO)), "the action button stays open").toBe(true);
 
-        // ── E2. Select All, then Clear ─────────────────────────────────────
+        // ── E2. Entered again on step 1: Select All, then Clear ─────────────
+        await app.performMenuItem("file.shareTurns");
+        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(PICK_STEP)})`, {
+          timeoutMs: 6_000,
+        });
         await card.nativeClickAtElement(MARK_ALL);
         await countIs("9 turns selected");
         expect((await card.evalJS<Mark[]>(marksJs())).every((m) => m.checked), "every turn is marked").toBe(true);

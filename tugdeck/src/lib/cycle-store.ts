@@ -24,7 +24,7 @@ import { useMemo } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { useChangesetAll } from "./changeset-all-store";
-import type { CycleWire, WorkspacesChangesetSnapshot } from "./changeset-types";
+import type { CycleWire, ProjectChangeset, WorkspacesChangesetSnapshot } from "./changeset-types";
 import { sessionLineStore } from "./session-line-store";
 
 /** The projection of one snapshot. */
@@ -51,6 +51,60 @@ function sessionsOf(cycle: CycleWire): string[] {
 }
 
 /**
+ * A project's cycles, with each arc that has opened for an entry read as that
+ * entry's.
+ *
+ * An arc opens before its cycle's record names it: for a moment the frame
+ * carries the arc, as a row of its own, and an entry still reading as not
+ * started that was queued under that arc's name. Left as the frame has it,
+ * the arc is drawn outside its cycle and the entry offers a Start for work
+ * already begun. So an entry that has not started, was queued under a name,
+ * and whose name one live arc of the same project wears that no entry of the
+ * project carries, is read as running and carried by that arc. The record
+ * says the same a moment later, and then this changes nothing.
+ *
+ * This is the one place an arc is matched to an entry by name. A name is
+ * unique only inside one generation, so the match is made only among live
+ * arcs, only for an entry that has not started, and only when it is the one
+ * arc of that name.
+ */
+export function projectCycles(project: ProjectChangeset): readonly CycleWire[] {
+  const cycles = project.cycles ?? NO_CYCLES;
+  if (cycles.length === 0) return cycles;
+  const carried = new Set<string>();
+  for (const cycle of cycles) {
+    for (const entry of cycle.entries) if (entry.owner_id !== undefined) carried.add(entry.owner_id);
+  }
+  // Each free live arc's owner key by its name; a name two arcs wear is null.
+  const free = new Map<string, string | null>();
+  const offer = (name: string, owner: string): void => {
+    if (carried.has(owner)) return;
+    const known = free.get(name);
+    free.set(name, known === undefined || known === owner ? owner : null);
+  };
+  for (const entry of project.changesets) if (entry.kind === "arc") offer(entry.display_name, entry.owner_id);
+  for (const entry of project.document_arcs ?? []) offer(entry.display_name, entry.owner_id);
+  if (free.size === 0) return cycles;
+  let changed = false;
+  const next = cycles.map((cycle) => {
+    let touched = false;
+    const entries = cycle.entries.map((entry) => {
+      if (entry.owner_id !== undefined || entry.name === undefined) return entry;
+      if (entry.state !== "ready" && entry.state !== "waiting") return entry;
+      const owner = free.get(entry.name);
+      if (owner === undefined || owner === null) return entry;
+      free.set(entry.name, null);
+      touched = true;
+      return { ...entry, owner_id: owner, state: "running" as const };
+    });
+    if (!touched) return cycle;
+    changed = true;
+    return { ...cycle, entries };
+  });
+  return changed ? next : cycles;
+}
+
+/**
  * Build the projection from a snapshot. Pure; exported for tests.
  *
  * A cycle is filed under a session once, however many times the cycle names
@@ -71,7 +125,7 @@ export function buildCycleIndex(
     else if (list[list.length - 1] !== cycle) list.push(cycle);
   };
   for (const project of snapshot.projects) {
-    for (const cycle of project.cycles ?? []) {
+    for (const cycle of projectCycles(project)) {
       all.push(cycle);
       if (!byId.has(cycle.id)) byId.set(cycle.id, cycle);
       for (const session of sessionsOf(cycle)) {

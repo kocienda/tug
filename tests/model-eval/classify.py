@@ -34,6 +34,8 @@ What is scored is the whole composed pipeline production runs, in order:
              command catalog. A `no` is decided here and NO MODEL CALL IS MADE.
              A `maybe` sends the program's own documentation along with the
              line. `yes` and `unknown` ask the plain question, as before.
+    prior    the deck's `proseFirstProgram` list: an opener like `write` that
+             did not grade `yes` goes to Claude and NO MODEL CALL IS MADE.
     model    the SharedAgent's prompt and its Haiku worker answer SHELL or PROMPT.
     veto     the deck's `vetoesShellVerdict` can refuse to honor a SHELL.
 
@@ -90,8 +92,9 @@ def grade_map(lines: list[str]) -> dict[str, dict] | None:
     return json.loads(proc.stdout)
 
 
-def veto_map() -> dict[str, bool] | None:
-    """Which corpus lines the shipping shell-shape veto refuses to execute.
+def veto_map() -> dict[str, dict] | None:
+    """Which corpus lines the shipping shell-shape veto refuses to execute, and
+    which open on a prose-first program.
 
     Obtained by running the deck's own `vetoesShellVerdict` through bun, not by
     re-expressing its rules here. The control socket this harness drives ends at
@@ -149,6 +152,18 @@ def main() -> int:
             mark = "skip" if case["label"] == "prompt" else "MISS"
             print(f"  {mark:>6}  {'prompt':6s}    no model  {case['text']}")
             continue
+        if band != "yes" and vetoes.get(case["text"], {}).get("proseFirst", False):
+            # The opener is on the deck's prose-first list and the grader did
+            # not confirm the line token by token. Production asks nobody and
+            # sends it to Claude, so that is the score.
+            rows.append({
+                **case, "band": band, "verdict": None, "routed": "prompt",
+                "vetoed": False, "ms": 0, "asked": False, "prior": True,
+                "ok": case["label"] == "prompt",
+            })
+            mark = "prior" if case["label"] == "prompt" else "miss"
+            print(f"  {mark:>6}  {'prompt':6s}    no model  {band:7s}  {case['text']}")
+            continue
         # A Maybe hands the model the program's own documentation; every other
         # band asks the plain question.
         answer = ask_classify(
@@ -162,7 +177,7 @@ def main() -> int:
         # What production would do with that verdict. The veto can only turn a
         # `shell` into a `prompt`, so `routed` and `verdict` differ in exactly
         # one direction and the model's own judgement stays legible next to it.
-        vetoed = verdict == "shell" and vetoes.get(case["text"], False)
+        vetoed = verdict == "shell" and vetoes.get(case["text"], {}).get("vetoed", False)
         routed = "prompt" if vetoed else verdict
         ok = routed == case["label"]
         # A false SHELL is the only outcome that did something irreversible, so
@@ -203,6 +218,7 @@ def main() -> int:
     print(f"  prompt recall   {len(prompt) - len(false_shell)}/{len(prompt)}")
     print(f"  median ms       {latencies[len(latencies) // 2]}")
     print(f"  model said shell, veto refused it   {len(vetoed)}")
+    print(f"  prose-first opener, model not asked {sum(1 for r in rows if r.get('prior'))}")
     print(f"  model's own false SHELL             {len(model_false_shell)}")
 
     # Per band: how many cases, how many correct, and what inference cost.

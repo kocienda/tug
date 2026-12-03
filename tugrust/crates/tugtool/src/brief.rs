@@ -58,6 +58,7 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
             name,
             wait,
             note,
+            propose,
         } => {
             let req = RecordRequest {
                 path: &path,
@@ -67,6 +68,7 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
                 name: name.as_deref(),
                 waits: wait,
                 note: note.as_deref(),
+                propose: propose.as_deref(),
             };
             ("brief record", run_record(&paths, req, json))
         }
@@ -103,6 +105,7 @@ struct RecordRequest<'a> {
     name: Option<&'a str>,
     waits: Vec<u32>,
     note: Option<&'a str>,
+    propose: Option<&'a str>,
 }
 
 /// The `--json` payload of `brief record`.
@@ -121,7 +124,7 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
     let path = crate::cycle::brief_path(&repo, req.path);
     let outcome = record::record(paths, &repo, &path, &req.sketches, &by)?;
     let from_brief = req.from_brief.map(|b| crate::cycle::brief_path(&repo, b));
-    let placed = if req.sketches.is_empty() && from_brief.is_none() {
+    let placed = if req.sketches.is_empty() && from_brief.is_none() && req.propose.is_none() {
         None
     } else {
         Some(cycle::place_brief(
@@ -131,6 +134,7 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
                 brief: &path,
                 sketch: req.sketches.first().map(String::as_str),
                 from_brief: from_brief.as_deref(),
+                propose: req.propose,
                 cycle: req.cycle,
                 name: req.name,
                 waits: req.waits,

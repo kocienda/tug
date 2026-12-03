@@ -212,6 +212,7 @@ import {
 import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import {
   ShareTurnsContext,
+  shareEntryKeyForRow,
   useShareFromHereEntries,
   useShareTurnMark,
   type ShareTurnsContextValue,
@@ -302,6 +303,19 @@ function useTurnNumber(
  * absent everywhere else, where a row counts its own place.
  */
 export const ShareTurnNumberContext = createContext<ReadonlyMap<string, number> | null>(null);
+
+/**
+ * Each shared turn's footer token figures in the card it came from, by
+ * `turnKey`. Provided once at the share page's root ([L02]: a constant for
+ * the page's life); absent everywhere else. A share page holds only the
+ * picked turns, so the per-turn delta its own snapshot walks would
+ * difference against the previous picked turn, and the first against
+ * nothing — the whole context window.
+ */
+export const ShareTurnTokensContext = createContext<ReadonlyMap<
+  string,
+  { tokens: number; agentTokens: number }
+> | null>(null);
 
 // A user-row body is rendered verbatim. There was once a `>` Code route
 // prefix — the composer convention where `>` meant "route this line to the
@@ -752,6 +766,7 @@ const UserMessageCell = React.memo(function UserMessageCell({
                     turn={row.turn}
                     bodyText={hasBody ? copyText : undefined}
                     bodyCopy={copyBody}
+                    shareEntryKey={shareEntryKeyForRow(row) ?? undefined}
                   />
                   {hasTrailing ? trailing : null}
                 </>
@@ -1901,6 +1916,8 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
   };
   const shareMark = useShareTurnMark(row);
   const shareFromHere = useShareFromHereEntries(row);
+  // On a share page the card's own figures win, as the turn number does.
+  const sharedTokens = useContext(ShareTurnTokensContext)?.get(row.turnKey ?? "");
   // `turnKey` is set for every assistant row by `rowAt`. The fallback
   // throws in dev (data-source contract violation) and falls back to
   // an index-scoped string in prod so different rows can't
@@ -2259,9 +2276,10 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
                       <SessionZ1B
                         participant="assistant"
                         turn={turn}
-                        perTurnTokens={row.perTurnTokens}
-                        agentTokens={row.agentTokens}
+                        perTurnTokens={sharedTokens?.tokens ?? row.perTurnTokens}
+                        agentTokens={sharedTokens?.agentTokens ?? row.agentTokens}
                         bodyText={copyMarkdown}
+                        shareEntryKey={shareEntryKeyForRow(row) ?? undefined}
                       />
                     ) : null}
                     {hasTrailing ? trailing : null}

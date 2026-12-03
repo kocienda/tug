@@ -401,6 +401,53 @@ fn check_commit_cells(findings: &mut Vec<ArcFinding>, rows: &[Row]) {
     }
 }
 
+/// The document the arc is driving, and whether a file stands where the
+/// record names it.
+///
+/// The plan's path is recorded when the devise stage is dispatched, which is
+/// before that stage has written anything there. So while the arc is in
+/// devise, or no stage has been seated yet, a named plan is where the plan
+/// *will* land and its absence is no finding; the document the arc is driving
+/// in that stretch is the one it opened on, and that is the one checked. From
+/// review onward the plan is owed and the plan is what is checked.
+///
+/// The reading takes nothing but the arc record, so an arc stopped in devise
+/// before its plan was written needs no repair to be read correctly.
+fn check_document(
+    findings: &mut Vec<ArcFinding>,
+    arc: &crate::arc::ArcRecord,
+    repo_root: &Path,
+    name: &str,
+) {
+    let plan_is_a_target = matches!(
+        arc.current_stage(),
+        None | Some(crate::arc::ArcStage::Devise)
+    );
+    let named = if plan_is_a_target {
+        arc.document.as_deref()
+    } else {
+        arc.plan.as_deref().or(arc.document.as_deref())
+    };
+    let Some(document) = named else {
+        return;
+    };
+    let candidate = if Path::new(document).is_absolute() {
+        std::path::PathBuf::from(document)
+    } else {
+        repo_root.join(document)
+    };
+    if !candidate.exists() && ops::ledger_file(repo_root, name).is_none() {
+        findings.push(ArcFinding {
+            code: "arc-document-missing".into(),
+            sentence: format!(
+                "the arc record names `{document}` as the document it is driving and no file \
+                 stands there, nor does the arc have a plan or task list anywhere else."
+            ),
+            repair: None,
+        });
+    }
+}
+
 /// The arc record against the table, the documents, and the binding.
 fn check_arc(
     paths: &Paths,
@@ -415,24 +462,7 @@ fn check_arc(
         return;
     };
 
-    // The document the arc is driving.
-    if let Some(plan) = arc.plan.as_deref().or(arc.document.as_deref()) {
-        let candidate = if Path::new(plan).is_absolute() {
-            std::path::PathBuf::from(plan)
-        } else {
-            repo_root.join(plan)
-        };
-        if !candidate.exists() && ops::ledger_file(repo_root, name).is_none() {
-            findings.push(ArcFinding {
-                code: "arc-document-missing".into(),
-                sentence: format!(
-                    "the arc record names `{plan}` as the document it is driving and no file \
-                     stands there, nor does the arc have a plan or task list anywhere else."
-                ),
-                repair: None,
-            });
-        }
-    }
+    check_document(findings, arc, repo_root, name);
 
     if arc.done {
         let open: Vec<String> = rows
@@ -1044,6 +1074,90 @@ mod tests {
             done: false,
             last_activity: None,
         }
+    }
+
+    /// A planned arc as the devise dispatch leaves its record: opened on a
+    /// brief, the plan's path named, `stage` the last one rotated (`None` for
+    /// an arc no stage has been seated on yet).
+    fn planned(stage: Option<crate::arc::ArcStage>) -> crate::arc::ArcRecord {
+        let mut record = implementing();
+        record.document = Some(".tug/arcs/d/brief.md".to_owned());
+        record.plan = Some(".tug/arcs/d/plan.md".to_owned());
+        record.stages.clear();
+        if let Some(stage) = stage {
+            record.stages.push(crate::arc::ArcStageLine {
+                stage,
+                session_id: "claude-1".to_owned(),
+                model: None,
+                at: "2026-09-26T00:00:00Z".to_owned(),
+            });
+        }
+        record
+    }
+
+    /// A project holding the arc's brief and nothing else.
+    fn project_with_a_brief() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join(".tug/arcs/d")).unwrap();
+        std::fs::write(dir.path().join(".tug/arcs/d/brief.md"), "# A brief\n").unwrap();
+        dir
+    }
+
+    /// A devise stage that stopped before writing its plan left a record
+    /// naming a plan path with no file at it. That path is where the plan is
+    /// going, so the arc has lost nothing, and reading it as a missing
+    /// document refused every resume of the stage that was about to write it.
+    #[test]
+    fn a_plan_not_yet_written_is_no_finding_while_the_arc_is_in_devise() {
+        use crate::arc::ArcStage;
+        let dir = project_with_a_brief();
+
+        for stage in [None, Some(ArcStage::Devise)] {
+            let mut findings = Vec::new();
+            check_document(&mut findings, &planned(stage), dir.path(), "d");
+            assert!(findings.is_empty(), "{stage:?}: {findings:#?}");
+        }
+    }
+
+    /// From review onward the plan is owed: the same record, one stage on, is
+    /// an arc whose document is gone.
+    #[test]
+    fn a_plan_absent_from_review_onward_is_a_missing_document() {
+        use crate::arc::ArcStage;
+        let dir = project_with_a_brief();
+
+        for stage in [ArcStage::Review, ArcStage::Implement, ArcStage::Audit] {
+            let mut findings = Vec::new();
+            check_document(&mut findings, &planned(Some(stage)), dir.path(), "d");
+            assert_eq!(codes(&findings), ["arc-document-missing"], "{stage:?}");
+            assert!(
+                findings[0].sentence.contains(".tug/arcs/d/plan.md"),
+                "the plan is the document named: {}",
+                findings[0].sentence
+            );
+        }
+    }
+
+    /// The brief is what a devise stage works from, so a devise arc whose
+    /// brief has gone is still caught, and the sentence names the brief.
+    #[test]
+    fn a_devise_arc_whose_brief_is_gone_is_a_missing_document() {
+        use crate::arc::ArcStage;
+        let dir = tempfile::tempdir().unwrap();
+
+        let mut findings = Vec::new();
+        check_document(
+            &mut findings,
+            &planned(Some(ArcStage::Devise)),
+            dir.path(),
+            "d",
+        );
+        assert_eq!(codes(&findings), ["arc-document-missing"]);
+        assert!(
+            findings[0].sentence.contains(".tug/arcs/d/brief.md"),
+            "{}",
+            findings[0].sentence
+        );
     }
 
     fn seat(state: &str, demoted: bool, card: Option<&str>) -> ops::SeatRow {

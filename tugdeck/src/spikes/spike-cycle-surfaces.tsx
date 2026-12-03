@@ -12,159 +12,53 @@
  * place of its phase, while the card, which also looks among plans, draws
  * both.
  *
- * This section draws the one design: a single component, `CycleSurface`,
- * renders both hosts from the same rows. The host changes only the density
- * (the map's size, the row's padding and type) and the fold control's verb
- * (the shade lowers, the card folds). The feature list above the two frames
- * says, for every feature, what each surface does today and what both do in
- * the one design.
+ * The surface itself is the shipped one: `CycleSurface`, which the Session
+ * card's shade and the sidebar card mount. This file is its fixtures, two
+ * controls and the two frames, and it feeds the surface a `CycleRead` built
+ * by hand where the product builds one from the wire. The verb row of an
+ * open arc is a stand-in for the host's own. Nothing here sends a frame.
  *
- * Every piece is a shipped component: `CycleMap` (with `TugArcTrack fit` on
- * the running tile), `CycleSeal`, `CycleWaits`, `CycleOnlyBar`,
- * `CycleEntryMark`, `TugListRow`, `TugArcAtom`, `TugAtomRef`,
- * `ArcStepItems`, `ArcLifecycleMark` and the session chip. The verb row is a
- * stand-in for `ArcVerbRow`. Nothing here sends a frame.
+ * It also draws sketch lineage. Every sketch has a letter. A sketch written
+ * in a later conversation on the same work follows an earlier one and wears
+ * its colour; a sketch that is a want of its own has a colour of its own.
+ * The map draws the link between a sketch and the one it follows, and the
+ * colour runs down the wires to the arcs; `CycleMap` draws both, wrapped to
+ * its host's width. The "second sketch" control draws one sketch in each
+ * standing it can have.
+ *
+ * And it draws what the cycle keeper did, on the thing it changed. An act
+ * hangs on its sketch or its arc as a mark, with the reason and the turns it
+ * rests on in the open row; a change nobody has opened yet is new, and the
+ * footer says so. Work that landed on no list says that, a brief older than
+ * work that landed since is flagged, and a run that failed or a change that
+ * was refused is one footer line. The keeper has no row of its own.
+ *
+ * And it tries out click, then adjust: a press that opens a row leaves its
+ * host still for a beat, then the host changes its height to show what the
+ * press opened. The two hosts and the rule are in `spike-click-then-adjust`.
  */
 
 import "./spike-cycle-surfaces.css";
 
-import React, { useId, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Play } from "lucide-react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
-import { ArcLifecycleMark } from "@/components/tugways/arc-lifecycle-mark";
-import { ArcStepItems } from "@/components/tugways/arc-step-list";
-import { recordBody } from "@/components/tugways/cards/session-arc-record";
-import { cycleListView, pressCycleAsset, pressCycleRow } from "@/components/tugways/cards/session-cycle-shade-model";
-import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
-import { CycleEntryMark } from "@/components/tugways/cycle-entry-mark";
-import { CycleMap, type CycleMapSketch, type CycleMapTile } from "@/components/tugways/cycle-map";
 import { entryKey, headsOf, NO_PICKS, sketchKey } from "@/components/tugways/cycle-map-layout";
-import { CycleOnlyBar } from "@/components/tugways/cycle-only-bar";
-import { CycleSeal } from "@/components/tugways/cycle-seal";
-import { CycleWaits } from "@/components/tugways/cycle-waits";
-import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
+import type {
+  CycleRead,
+  CycleReadEntry,
+  CycleReadKeeper,
+  CycleReadSketch,
+} from "@/components/tugways/cycle-surface/cycle-read";
+import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { arcTrackModel, type ArcTrackModel } from "@/components/tugways/tug-arc-track";
-import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
-import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { arcReadStore } from "@/lib/arc-read-store";
 import type { ArcStep } from "@/lib/changeset-types";
 import { sessionNameStore } from "@/lib/session-name-store";
-import { useSessionIdentity } from "@/lib/session-identity";
 import { sessionTagStore } from "@/lib/session-tag-store";
-
-// ---------------------------------------------------------------------------
-// The feature list
-// ---------------------------------------------------------------------------
-
-interface Feature {
-  name: string;
-  shade: string;
-  card: string;
-  one: string;
-  /** A choice the user has not yet made, drawn as such. */
-  decide?: boolean;
-}
-
-const FEATURES: readonly Feature[] = [
-  {
-    name: "Header",
-    shade: "Ghost chevron that lowers · CYCLE · name · n of m landed",
-    card: "Fold cue · name · n of m landed. No CYCLE label",
-    one: "Ghost chevron · CYCLE · name · n of m landed. The chevron lowers the shade and folds the card",
-  },
-  {
-    name: "Map",
-    shade: "CycleMap, full size",
-    card: "CycleMap, compact",
-    one: "The same, at the host's size",
-  },
-  {
-    name: "Running tile",
-    shade: "Blank while the arc is still a brief or a plan. The shade finds arcs with a branch only",
-    card: "The arc's track, shrunk to fit, step in hand breathing",
-    one: "The track on both, from one projection of the cycle that finds plans as well as arcs",
-  },
-  {
-    name: "Sketch row",
-    shade: "Seal · SKETCH A · its want · HEADS 1",
-    card: "Seal · SKETCH A · its want · HEADS 1 2 3",
-    one: "The same row. HEADS lists the entries the sketch starts (1), as the word says; the map's wires show the rest",
-  },
-  {
-    name: "Arc row, closed",
-    shade: "Number · ARC title · arc atom and “this session” (or the session) on a second line",
-    card: "Number · ARC title · “in” and the session on a second line, while running. No arc atom",
-    one: "Number · ARC title · second line: the arc atom and the session chip, once an arc carries the entry. The small-cap label is never cut; only the title gives way",
-  },
-  {
-    name: "State mark",
-    shade: "Its own copy of the mark. A running arc it cannot find reads “Running”",
-    card: "CycleEntryMark: a badge, or the arc's lifecycle mark with its phase word",
-    one: "CycleEntryMark on both, and a running arc always shows its phase",
-  },
-  {
-    name: "Waits on",
-    shade: "Only when the row is open",
-    card: "On the closed row of a waiting entry",
-    one: "On the closed row of a waiting entry, on both",
-  },
-  {
-    name: "Arc row, open",
-    shade: "Steps · brief file · waits · note · this session's own verbs",
-    card: "Steps or a sentence · session · arc atom · brief file · verbs for any live arc · join register",
-    one: "Steps, or the sentence where it stands · brief file · note · the arc's verbs, in this order on both",
-  },
-  {
-    name: "Several open",
-    shade: "A Back bar with a hint line",
-    card: "CycleOnlyBar",
-    one: "CycleOnlyBar on both",
-  },
-  {
-    name: "Now and Next",
-    shade: "Two footer lines: what this session runs, what is ready next",
-    card: "None",
-    one: "On both. The card's Now reads the session it follows",
-  },
-  {
-    name: "Folding",
-    shade: "The whole shade lowers",
-    card: "The map folds to a strip of states",
-    one: "Kept as each host's own: a shade lowers, a sidebar section folds",
-  },
-];
-
-function FeatureList(): React.ReactElement {
-  return (
-    <table className="sp-cyc-features">
-      <thead>
-        <tr>
-          <th>Feature</th>
-          <th>Shade today</th>
-          <th>Card today</th>
-          <th>One design, both</th>
-        </tr>
-      </thead>
-      <tbody>
-        {FEATURES.map((f) => (
-          <tr key={f.name} data-decide={f.decide || undefined}>
-            <th scope="row">{f.name}</th>
-            <td>{f.shade}</td>
-            <td>{f.card}</td>
-            <td>
-              {f.decide ? <span className="sp-cyc-decide">Your call · </span> : null}
-              {f.one}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
+import { BEAT_ITEMS, type HoldChange, MOVE_ITEMS, RailHost, ShadeHost } from "@/spikes/spike-click-then-adjust";
 
 // ---------------------------------------------------------------------------
 // The fixture — the cycle in the screenshots, with a ready and a waiting
@@ -173,32 +67,53 @@ function FeatureList(): React.ReactElement {
 
 const KEEPER = "6a1c0e52-0000-4000-8000-00000c5c0e01";
 const OTHER = "b38d41f7-0000-4000-8000-00000c5c0e02";
+const AUDIT = "c41f77a0-0000-4000-8000-00000c5c0e03";
 sessionNameStore.setName(KEEPER, "cycle keeper");
 sessionNameStore.setName(OTHER, "work records");
+sessionNameStore.setName(AUDIT, "records audit");
 sessionTagStore.setTag(KEEPER, "rosy-petal");
 sessionTagStore.setTag(OTHER, "mighty-cabin");
+sessionTagStore.setTag(AUDIT, "brisk-lantern");
 
-type EntryState = "joined" | "running" | "ready" | "waiting" | "dropped";
+/** The session that laid out the long run, and one that ran a round on no list. */
+const STEWARD = "81acbce8-0000-4000-8000-00000c5c0e04";
+const ROUND = "42690f8d-0000-4000-8000-00000c5c0e05";
+sessionNameStore.setName(STEWARD, "cast steward");
+sessionNameStore.setName(ROUND, "people and animals");
+sessionTagStore.setTag(STEWARD, "rotund-plaid");
+sessionTagStore.setTag(ROUND, "cozy-lawn");
 
-interface Entry {
+
+/**
+ * The read is the shipped one: the surface below draws a `CycleRead`, and
+ * the fixtures build it by hand where the product builds it from the wire.
+ */
+type Entry = CycleReadEntry;
+type Sketch = CycleReadSketch;
+type Keeper = CycleReadKeeper;
+
+/** What a fixture says of an entry. `readCycle` fills in the rest of its row. */
+interface EntryFixture {
   n: number;
+  /** The arc's own name, as the list that stated it called it. */
+  label: string;
+  /** Its brief's title. */
   title: string;
   arc?: string;
   brief: string;
   waits: number[];
   from: string[];
-  state: EntryState;
+  state: Entry["state"];
   session?: string;
   note?: string;
+  /** True for work that landed in the run without any list having named it. */
+  unlisted?: boolean;
 }
 
-interface Sketch {
-  letter: string;
-  want: string;
-  text: string;
-}
+/** What a fixture says of a sketch. `lineageAt` adds its standing; `readCycle` adds its key and the entries from it. */
+type SketchFixture = Omit<Sketch, "key" | "entries" | "standing">;
 
-const SKETCHES: readonly Sketch[] = [
+const SKETCHES: readonly SketchFixture[] = [
   {
     letter: "A",
     want: "Keep a firm grip on every sketch, brief and arc, so a long run of work shows up as one cycle",
@@ -207,11 +122,31 @@ const SKETCHES: readonly Sketch[] = [
       "- One record per kind, each with an id that never changes\n" +
       "- A session's stated run of arcs is read into its cycle\n" +
       "- A model pass tends the cycle from what it can see",
+    sources: [
+      { session: OTHER, turn: 4, said: "I can't see a long run of work as one thing. Every arc is an island." },
+      { session: OTHER, turn: 9, said: "One record per kind, and an id that survives a rename." },
+    ],
+    versions: [
+      {
+        id: "a-v1",
+        want: "Keep a record of every brief and arc",
+        text: "Keep a record of every brief and arc, so finished work can be found again.",
+        when: "Nov 19",
+        source: { session: OTHER, turn: 4, said: "" },
+      },
+    ],
   },
   {
     letter: "B",
-    want: "The shade and the sidebar card draw a cycle the same way",
-    text: "The shade and the sidebar card draw a cycle the same way, from one projection, with one set of rows.",
+    want: "Fix the faults a review found in the first three arcs",
+    text:
+      "Fix the faults a review found in the first three arcs.\n\n" +
+      "- A brief recorded twice gets one id\n" +
+      "- A queued arc whose brief moved is found again\n" +
+      "- The writer keeps every rule the skills only state",
+    when: "Nov 26",
+    sources: [{ session: AUDIT, turn: 31, said: "Audit the three arcs, then fix what the audit finds." }],
+    proposed: "The conversation turned from building the records to auditing them.",
   },
 ];
 
@@ -230,12 +165,43 @@ type Where = "here" | "elsewhere";
 /** The short cycle with every state, or the long run from the screenshots: nine of ten landed. */
 type Fixture = "short" | "long";
 
-const LONG_SKETCHES: readonly Sketch[] = [
-  { letter: "A", want: "Grow the built-in cast by a hundred members", text: "Grow the built-in cast by a hundred members, rigged, in all three styles." },
-  { letter: "B", want: "Make the people and animals of the built-in cast read as one family", text: "Make the people and animals of the built-in cast read as one family." },
+const LONG_SKETCHES: readonly SketchFixture[] = [
+  {
+    letter: "A",
+    want: "Grow the built-in cast by a hundred members",
+    text: "Grow the built-in cast by a hundred members, rigged, in all three styles.",
+    sources: [
+      { session: KEEPER, turn: 2, said: "A hundred more, and every one rigged. Batches of ten." },
+      { session: KEEPER, turn: 10, said: "All three styles for each member, or it isn't done." },
+    ],
+    versions: [
+      {
+        id: "a-v2",
+        want: "Grow the built-in cast by a hundred members",
+        text: "Grow the built-in cast by a hundred members, rigged, in the line style first.",
+        when: "Nov 20",
+        source: { session: KEEPER, turn: 6, said: "" },
+      },
+      {
+        id: "a-v1",
+        want: "More people and things in the built-in cast",
+        text: "More people and things in the built-in cast, so a document rarely needs its own drawing.",
+        when: "Nov 18",
+        source: { session: KEEPER, turn: 2, said: "" },
+      },
+    ],
+  },
+  {
+    letter: "B",
+    want: "Make the people and animals of the built-in cast read as one family",
+    text: "Make the people and animals of the built-in cast read as one family.",
+    when: "Nov 24",
+    sources: [{ session: KEEPER, turn: 21, said: "The people and the animals look like two artists drew them." }],
+    proposed: "The conversation turned from adding members to redrawing existing ones.",
+  },
 ];
 
-const LONG_ARCS = ["animals", "people", "tools", "redraw", "places", "weather", "making", "ideas", "signs", "numbers"];
+const LONG_ARCS = ["Animals", "People", "Tools", "Redraw", "Places", "Weather", "Making", "Ideas", "Signs", "Numbers"];
 
 const LONG_STEP_TITLES = [
   "The calendar",
@@ -250,30 +216,34 @@ const LONG_STEP_TITLES = [
   "The documents say what landed",
 ];
 
-function longEntries(where: Where): Entry[] {
+function longEntries(where: Where): EntryFixture[] {
   return LONG_ARCS.map((arc, i) => {
     const n = i + 1;
     const fromB = n === 4;
     return {
       n,
+      label: arc,
       title: fromB
         ? "People and animals of the built-in cast, redrawn by one hand"
         : "The cast: 100 more members, rigged, in all three styles",
-      arc: `liven-cast-${arc}`,
+      arc: `liven-cast-${arc.toLowerCase()}`,
       brief: fromB ? "briefs/liven-cast-redraw-brief.md" : "briefs/liven-rigged-cast-brief.md",
-      waits: [],
+      // The run is a chain: each arc waits on the one before it.
+      waits: n === 1 ? [] : [n - 1],
       from: [fromB ? "B" : "A"],
+      ...(fromB ? { unlisted: true } : {}),
       state: n === 10 ? "running" : "joined",
       ...(n === 10 ? { session: where === "here" ? KEEPER : OTHER } : {}),
-    } satisfies Entry;
+    } satisfies EntryFixture;
   });
 }
 
-function entriesAt(fixture: Fixture, where: Where): Entry[] {
+function entriesAt(fixture: Fixture, where: Where): EntryFixture[] {
   if (fixture === "long") return longEntries(where);
   return [
     {
       n: 1,
+      label: "Work records",
       title: "Work records: one model for sketches, briefs, arcs and cycles",
       arc: "work-records",
       brief: "briefs/work-records-brief.md",
@@ -283,6 +253,7 @@ function entriesAt(fixture: Fixture, where: Where): Entry[] {
     },
     {
       n: 2,
+      label: "Work statement",
       title: "The work statement: a fence that declares queued arcs",
       arc: "work-statement",
       brief: "briefs/work-statement-brief.md",
@@ -292,6 +263,7 @@ function entriesAt(fixture: Fixture, where: Where): Entry[] {
     },
     {
       n: 3,
+      label: "Cycle keeper",
       title: "The cycle keeper: a model pass that tends a cycle from evidence",
       arc: "cycle-keeper",
       brief: "briefs/cycle-keeper-brief.md",
@@ -302,14 +274,16 @@ function entriesAt(fixture: Fixture, where: Where): Entry[] {
     },
     {
       n: 4,
-      title: "Cycle surfaces: one projection, one set of rows",
-      brief: "briefs/cycle-surfaces-brief.md",
+      label: "Fixups",
+      title: "Work records fixups: the faults the audit found",
+      brief: "briefs/work-records-fixups-brief.md",
       waits: [2],
       from: ["B"],
       state: "ready",
     },
     {
       n: 5,
+      label: "Arc door",
       title: "The arc door offers the cycle's next arc",
       brief: "briefs/cycle-surfaces-brief.md",
       waits: [3, 4],
@@ -319,6 +293,7 @@ function entriesAt(fixture: Fixture, where: Where): Entry[] {
     },
     {
       n: 6,
+      label: "Keeper acts",
       title: "The shade shows what the keeper did",
       brief: "briefs/cycle-keeper-brief.md",
       waits: [3],
@@ -326,6 +301,67 @@ function entriesAt(fixture: Fixture, where: Where): Entry[] {
       state: "waiting",
     },
   ];
+}
+
+/**
+ * What the keeper did to each fixture. The long run's are the real ones from
+ * the cycle it is drawn from: the sketch written afterwards from the
+ * steward's turns, and the round that landed on no list.
+ */
+function keeperAt(fixture: Fixture): Keeper {
+  if (fixture === "long") {
+    return {
+      acts: [
+        {
+          id: "long-ground-a",
+          on: sketchKey("A"),
+          mark: "Filled in by the keeper",
+          what: "Wrote sketch A from the turns that settled it",
+          why: "The sketch had been written from the brief alone, so it led back to no conversation.",
+          when: "Nov 27",
+          evidence: [
+            { session: STEWARD, turn: 9, said: "When do all the 100 cast members get done? What brief is that?" },
+            { session: STEWARD, turn: 10, said: "Redo and update that brief. If you need to parcel it out, feel free." },
+          ],
+        },
+        {
+          id: "long-adopt-4",
+          on: entryKey(4),
+          mark: "Placed by the keeper",
+          what: "Put arc liven-cast-redraw on this cycle, where it landed",
+          why: "It ran in another session while the run was under way, and no list had named it.",
+          when: "Nov 27",
+          evidence: [{ session: ROUND, turn: 3, said: "The people and the animals look like two artists drew them." }],
+        },
+      ],
+      pins: [],
+      stale: { landed: [4], ahead: [10] },
+    };
+  }
+  return {
+    acts: [
+      {
+        id: "short-match-3",
+        on: entryKey(3),
+        mark: "Matched by the keeper",
+        what: "Tied arc cycle-keeper to this entry, which the list had named keeper-pass",
+        why: "The arc was opened on this entry's brief under a name no list used.",
+        when: "Nov 27",
+        evidence: [{ session: OTHER, turn: 14, said: "Open the keeper one next. Call it cycle-keeper." }],
+      },
+    ],
+    pins: [
+      {
+        on: entryKey(5),
+        holds: "The keeper will not take this arc off the queue.",
+        source: { session: OTHER, turn: 22, said: "Leave Arc door queued. It is still wanted." },
+      },
+    ],
+    run: {
+      when: "Nov 28",
+      rejected: [{ what: "A sketch for Fixups", reason: "it cited a turn the keeper was not shown" }],
+    },
+  };
 }
 
 function stepsAt(moment: Moment, fixture: Fixture): ArcStep[] {
@@ -357,37 +393,111 @@ function trackAt(moment: Moment, fixture: Fixture): ArcTrackModel {
       });
 }
 
-/** The one projection both hosts read: the rows, the tiles and the seals. */
-interface CycleRead {
-  name: string;
-  landedText: string;
-  entries: readonly Entry[];
-  sketches: readonly Sketch[];
-  tiles: readonly CycleMapTile[];
-  seals: readonly CycleMapSketch[];
-  keys: readonly string[];
-  track: ArcTrackModel;
-  steps: readonly ArcStep[];
-  heads: ReadonlyMap<string, readonly number[]>;
+/**
+ * The standing of the cycle's second sketch. `follows`: it follows A and
+ * wears A's colour. `proposed`: it follows A, and the model proposes it as a
+ * want of its own. `own`: the user confirmed that, so it has its own colour.
+ */
+type Letters = "follows" | "proposed" | "own";
+
+function lineageAt(base: readonly SketchFixture[], letters: Letters): readonly Omit<Sketch, "key" | "entries">[] {
+  const own = base.map((s) => ({ ...s, standing: "own" as const }));
+  const a = own[0];
+  const b = own[1];
+  if (a === undefined || b === undefined) return own;
+  if (letters === "own") return [a, { ...b, confirmed: b.when }];
+  return [
+    a,
+    { ...b, standing: letters, follows: a.letter, proposed: letters === "proposed" ? b.proposed : undefined },
+  ];
 }
 
-function readCycle(fixture: Fixture, moment: Moment, where: Where): CycleRead {
-  const entries = entriesAt(fixture, where);
+/** The checkout the fixture's cycle says it belongs to. No server knows it. */
+const SPIKE_PROJECT = "/spike/cycle-surfaces";
+
+/**
+ * Give the arc record store what a server would answer for the fixture's
+ * arcs that are not running, so each opens to its steps as a real one does:
+ * a landed arc to the steps it closed, a queued one to none yet.
+ */
+function seedArcRecords(read: CycleRead, fixture: Fixture): void {
+  const titles = fixture === "long" ? LONG_STEP_TITLES : STEP_TITLES;
+  for (const entry of read.entries) {
+    const name = entry.arc ?? entry.name;
+    if (name === undefined || entry.state === "running") continue;
+    const landed = entry.state === "joined";
+    arcReadStore.seed(SPIKE_PROJECT, name, entry.arcCreated, {
+      status: landed ? "joined" : "absent",
+      // Each landed arc keeps a list of its own length, so the rows differ.
+      steps: landed ? titles.slice(0, 3 + (entry.n % (titles.length - 2))).map((title) => ({ title, status: "done" })) : [],
+      stepsFrom: landed ? "tasks" : null,
+      joinSha: null,
+      endedAt: null,
+      documents: landed ? [{ kind: "tasks", path: `${SPIKE_PROJECT}/tasks.md` }] : [],
+    });
+  }
+}
+
+function readCycle(fixture: Fixture, moment: Moment, where: Where, letters: Letters): CycleRead {
   const track = trackAt(moment, fixture);
-  const sketches = fixture === "long" ? LONG_SKETCHES : SKETCHES;
-  const joined = new Set(entries.filter((e) => e.state === "joined").map((e) => e.n));
+  const steps = stepsAt(moment, fixture);
+  const stated = entriesAt(fixture, where);
+  const joined = new Set(stated.filter((e) => e.state === "joined").map((e) => e.n));
+  const entries: Entry[] = stated.map((e) => {
+    const running = e.state === "running";
+    return {
+      ...e,
+      key: entryKey(e.n),
+      briefPath: e.brief,
+      openWaits: e.waits.filter((n) => !joined.has(n)),
+      where: running ? where : null,
+      sentence: e.state,
+      arcEntry: null,
+      planEntry: null,
+      track: running ? track : null,
+      steps: running ? steps : [],
+    };
+  });
+  const sketches: Sketch[] = lineageAt(fixture === "long" ? LONG_SKETCHES : SKETCHES, letters).map((s) => ({
+    ...s,
+    key: sketchKey(s.letter),
+    entries: entries.filter((e) => e.from.includes(s.letter)).map((e) => e.n),
+  }));
+  const byLetter = new Map(sketches.map((s) => [s.letter, s]));
+  const chains = new Map<string, readonly string[]>();
+  const chainOf = (letter: string): readonly string[] => {
+    const known = chains.get(letter);
+    if (known !== undefined) return known;
+    chains.set(letter, [letter]);
+    const parent = byLetter.get(letter)?.follows;
+    const chain = parent !== undefined && byLetter.has(parent) ? [...chainOf(parent), letter] : [letter];
+    chains.set(letter, chain);
+    return chain;
+  };
+  const hues = new Map<string, number>();
+  for (const s of sketches) {
+    const want = chainOf(s.letter)[0]!;
+    if (!hues.has(want)) hues.set(want, (new Set(hues.values()).size % 8) + 1);
+    hues.set(s.letter, hues.get(want)!);
+  }
   const sources = entries.map((e) => ({ n: e.n, waits: e.waits, from: e.from }));
   const keys: string[] = [];
   for (const e of entries) {
-    for (const letter of e.from) {
+    for (const letter of e.from.flatMap(chainOf)) {
       const key = sketchKey(letter);
       if (!keys.includes(key)) keys.push(key);
     }
     keys.push(entryKey(e.n));
   }
+  const ready = entries.filter((e) => e.state === "ready");
   return {
+    id: fixture,
     name: fixture === "long" ? "Hundred more cast members" : "Sketch, brief and arc records",
+    projectDir: SPIKE_PROJECT,
+    landed: joined.size,
+    total: entries.length,
     landedText: `${joined.size} of ${entries.length} landed`,
+    atRest: false,
     entries,
     sketches,
     tiles: entries.map((e) => ({
@@ -395,444 +505,42 @@ function readCycle(fixture: Fixture, moment: Moment, where: Where): CycleRead {
       waits: e.waits,
       from: e.from,
       state: e.state,
-      elsewhere: e.state === "running" && where === "elsewhere" ? true : undefined,
-      track: e.state === "running" ? track : undefined,
-      label: `${e.title} · ${e.state}`,
+      elsewhere: e.where === "elsewhere" ? true : undefined,
+      track: e.track ?? undefined,
+      label: `${e.label ?? e.title} · ${e.title} · ${e.state}`,
     })),
     seals: sketches.map((s) => ({ letter: s.letter, want: s.want })),
     keys,
-    track,
-    steps: stepsAt(moment, fixture),
     heads: new Map(sketches.map((s) => [s.letter, headsOf(s.letter, sources)])),
+    hues,
+    chains,
+    now: entries.find((e) => e.where === "here") ?? null,
+    elsewhere: [],
+    next: ready[0] ?? null,
+    nextMore: Math.max(0, ready.length - 1),
+    keeper: keeperAt(fixture),
   };
 }
 
+
 // ---------------------------------------------------------------------------
-// The one surface
+// The host's parts, stood in for
 // ---------------------------------------------------------------------------
 
-type Host = "shade" | "rail";
-
-function SessionChip({ session }: { session: string }): React.ReactElement {
-  const identity = useSessionIdentity(session);
-  return <SessionIdentityView identity={identity} tier="chip" arc={false} tooltip={false} onOpen={() => {}} />;
-}
-
-/** Stand-in for `ArcVerbRow`: the arc's next step, its view, its housekeeping. */
-function Verbs({ entry }: { entry: Entry }): React.ReactElement | null {
+/** Stand-in for the host's verb row: the arc's next step, its view, its housekeeping. */
+function verbsOf(entry: Entry): React.ReactNode {
   const words =
-    entry.state === "running"
-      ? ["Changes", "Unbind", "Discard"]
-      : entry.state === "ready"
-        ? ["Start"]
-        : [];
+    entry.state === "running" ? ["Changes", "Unbind", "Discard"] : entry.state === "ready" ? ["Start"] : [];
   if (words.length === 0) return null;
-  return (
-    <span className="sp-cyc-verbs">
-      {words.map((w, i) => (
-        <TugPushButton
-          key={w}
-          size="2xs"
-          subtype="text"
-          emphasis={i === 0 ? "outlined" : "ghost"}
-          onClick={(e) => e?.stopPropagation()}
-        >
-          {w}
-        </TugPushButton>
-      ))}
-    </span>
-  );
+  return words.map((w, i) => (
+    <TugPushButton key={w} size="2xs" subtype="text" emphasis={i === 0 ? "outlined" : "ghost"}>
+      {w}
+    </TugPushButton>
+  ));
 }
 
-function SketchRow({
-  sketch,
-  heads,
-  open,
-  host,
-  onChoose,
-}: {
-  sketch: Sketch;
-  heads: readonly number[];
-  open: boolean;
-  host: Host;
-  onChoose: (key: string) => void;
-}): React.ReactElement {
-  const key = sketchKey(sketch.letter);
-  return (
-    <div className="sp-cyc-asset" data-kind="sketch" data-open={open || undefined}>
-      <TugListRow
-        variant="flush"
-        density={host === "rail" ? "compact" : undefined}
-        selected={open}
-        trailing={
-          heads.length > 0 ? (
-            <CycleWaits label="Heads" items={heads.map((n) => ({ n, met: true }))} checks={false} />
-          ) : undefined
-        }
-        trailingReveal="always"
-        onClick={() => onChoose(key)}
-      >
-        <span className="sp-cyc-content">
-          <span className="sp-cyc-title">
-            <span className="sp-cyc-eyebrow">Sketch</span>
-            <CycleSeal letter={sketch.letter} />
-          </span>
-          {open ? null : <span className="sp-cyc-want">{sketch.want}</span>}
-        </span>
-      </TugListRow>
-      {open ? <div className="sp-cyc-sketch-body">{recordBody(sketch.text)}</div> : null}
-    </div>
-  );
-}
-
-function EntryRow({
-  entry,
-  read,
-  open,
-  host,
-  onChoose,
-}: {
-  entry: Entry;
-  read: CycleRead;
-  open: boolean;
-  host: Host;
-  onChoose: (key: string) => void;
-}): React.ReactElement {
-  const key = entryKey(entry.n);
-  const joined = new Set(read.entries.filter((e) => e.state === "joined").map((e) => e.n));
-  const carried = entry.arc !== undefined && (entry.state === "running" || entry.state === "joined");
-  const model = entry.state === "running" ? read.track : null;
-  const facts =
-    carried || entry.session !== undefined ? (
-      <span className="sp-cyc-line">
-        {carried ? <TugArcAtom name={entry.arc!} /> : null}
-        {entry.state === "running" && entry.session !== undefined ? <SessionChip session={entry.session} /> : null}
-      </span>
-    ) : null;
-  const waits =
-    entry.state === "waiting" && entry.waits.length > 0 ? (
-      <span className="sp-cyc-line">
-        <CycleWaits label="Waits on" items={entry.waits.map((n) => ({ n, met: joined.has(n) }))} />
-      </span>
-    ) : null;
-  const sentence =
-    entry.state === "joined"
-      ? "Landed. Its rounds and commit stay on record."
-      : entry.state === "dropped"
-        ? "Dropped. Starting its brief again brings it back."
-        : entry.state === "ready"
-          ? "Ready to start: everything it waits on has landed."
-          : entry.state === "waiting"
-            ? "Waiting on the entries above."
-            : read.steps.length === 0
-              ? "Devising its plan. Its steps appear once the plan is written."
-              : null;
-  return (
-    <div className="sp-cyc-asset" data-kind="entry" data-state={entry.state} data-open={open || undefined}>
-      <TugListRow
-        variant="flush"
-        density={host === "rail" ? "compact" : undefined}
-        selected={open}
-        trailing={<CycleEntryMark state={entry.state} model={model} name={entry.arc ?? entry.title} />}
-        trailingReveal="always"
-        onClick={() => onChoose(key)}
-      >
-        <span className="sp-cyc-content">
-          <span className="sp-cyc-title">
-            <span className="sp-cyc-eyebrow">Arc</span>
-            <span className="sp-cyc-number">{entry.n}</span>
-            <span className="sp-cyc-headline">{entry.title}</span>
-          </span>
-          {facts !== null || waits !== null || open ? (
-            <span className="sp-cyc-facts">
-              {facts}
-              {waits}
-              {open ? (
-                <>
-                  {entry.state === "running" && read.steps.length > 0 ? (
-                    <span className="sp-cyc-steps">
-                      <ArcStepItems steps={read.steps} live />
-                    </span>
-                  ) : sentence !== null ? (
-                    <span className="sp-cyc-line sp-cyc-quiet">{sentence}</span>
-                  ) : null}
-                  <span className="sp-cyc-line">
-                    <TugAtomRef entity={{ kind: "file", path: entry.brief }} />
-                  </span>
-                  {entry.note !== undefined ? <span className="sp-cyc-line sp-cyc-note">{entry.note}</span> : null}
-                  <Verbs entry={entry} />
-                </>
-              ) : null}
-            </span>
-          ) : null}
-        </span>
-      </TugListRow>
-    </div>
-  );
-}
-
-function Footer({ read, host }: { read: CycleRead; host: Host }): React.ReactElement {
-  const running = read.entries.find((e) => e.state === "running");
-  const ready = read.entries.find((e) => e.state === "ready");
-  const here = running !== undefined && running.session === KEEPER;
-  return (
-    <div className="sp-cyc-footer" data-host={host}>
-      <div className="sp-cyc-footer-line">
-        <span className="sp-cyc-eyebrow sp-cyc-footer-word">Now</span>
-        {here && running !== undefined ? (
-          <span className="sp-cyc-footer-what">
-            <span className="sp-cyc-headline">{running.title}</span>
-            <ArcLifecycleMark model={read.track} name={running.arc ?? ""} size="rail" showWord />
-          </span>
-        ) : (
-          <span className="sp-cyc-quiet">
-            {host === "rail" ? "The followed session runs nothing here" : "This session runs nothing here"}
-          </span>
-        )}
-      </div>
-      <div className="sp-cyc-footer-line">
-        <span className="sp-cyc-eyebrow sp-cyc-footer-word">Next</span>
-        {ready !== undefined ? (
-          <span className="sp-cyc-footer-what">
-            <span className="sp-cyc-headline">{ready.title}</span>
-          </span>
-        ) : (
-          <span className="sp-cyc-quiet">Nothing is ready until an arc lands</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** An entry that is live: someone is working it, or someone could start it now. */
-const isLive = (e: Entry): boolean => e.state === "running" || e.state === "ready";
-
-/** The entries next up: waiting, and on nothing but arcs that are running now. */
-function nextUp(entries: readonly Entry[]): Entry[] {
-  const byN = new Map(entries.map((e) => [e.n, e]));
-  return entries.filter((e) => {
-    if (e.state !== "waiting") return false;
-    const open = e.waits.filter((n) => byN.get(n)?.state !== "joined");
-    return open.length > 0 && open.every((n) => byN.get(n)?.state === "running");
-  });
-}
-
-/** What the active view shows: the live entries and the ones next up, in number order. */
-function activeEntries(entries: readonly Entry[]): Entry[] {
-  const next = new Set(nextUp(entries).map((e) => e.n));
-  return entries.filter((e) => isLive(e) || next.has(e.n));
-}
-
-/**
- * The active view's map: what has landed as one count, each live entry as a
- * tile wide enough for its arc's track at its own size, and what still waits
- * as one count. A press on either count shows every asset.
- */
-function ActiveStrip({
-  read,
-  chosen,
-  onPress,
-  onAll,
-}: {
-  read: CycleRead;
-  chosen: ReadonlySet<string>;
-  onPress: (key: string) => void;
-  onAll: () => void;
-}): React.ReactElement {
-  const landed = read.entries.filter((e) => e.state === "joined").length;
-  const live = activeEntries(read.entries);
-  const waiting = read.entries.filter((e) => e.state === "waiting").length - live.filter((e) => e.state === "waiting").length;
-  return (
-    <div className="sp-cyc-active">
-      {landed > 0 ? (
-        <>
-          <TugTooltip content={`${landed} landed. Show every asset`}>
-            <button type="button" className="sp-cyc-stub" data-state="joined" onClick={onAll}>
-              <Check size={12} aria-hidden />
-              {landed}
-            </button>
-          </TugTooltip>
-          <span className="sp-cyc-wire" aria-hidden="true" />
-        </>
-      ) : null}
-      {live.length > 0 ? (
-        <span className="sp-cyc-live">
-          {live.map((e) => (
-            <button
-              key={e.n}
-              type="button"
-              className="sp-cyc-live-tile"
-              data-state={e.state}
-              data-chosen={chosen.has(entryKey(e.n)) || undefined}
-              onClick={() => onPress(entryKey(e.n))}
-            >
-              <span className="sp-cyc-live-n">{e.n}</span>
-              {e.state === "running" ? (
-                <ArcLifecycleLine model={read.track} />
-              ) : e.state === "waiting" ? (
-                <span className="sp-cyc-eyebrow">Next up</span>
-              ) : (
-                <span className="sp-cyc-live-ready">
-                  <Play size={12} aria-hidden />
-                  Ready
-                </span>
-              )}
-            </button>
-          ))}
-        </span>
-      ) : (
-        <span className="sp-cyc-quiet">Nothing is running or ready</span>
-      )}
-      {waiting > 0 ? (
-        <>
-          <span className="sp-cyc-wire" aria-hidden="true" />
-          <TugTooltip content={`${waiting} waiting. Show every asset`}>
-            <button type="button" className="sp-cyc-stub" data-state="waiting" onClick={onAll}>
-              +{waiting}
-            </button>
-          </TugTooltip>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-/** One line standing for the rows the active view leaves out; a press shows them. */
-function FoldRow({ text, onAll }: { text: string; onAll: () => void }): React.ReactElement {
-  return (
-    <button type="button" className="sp-cyc-fold-row" onClick={onAll}>
-      <span className="sp-cyc-quiet">{text}</span>
-      <span className="sp-cyc-eyebrow">Show all</span>
-    </button>
-  );
-}
-
-/** One cycle, on either host. Only density and the fold control's verb differ. */
-function CycleSurface({
-  read,
-  host,
-  all,
-  onAll,
-}: {
-  read: CycleRead;
-  host: Host;
-  /** Whether every asset shows. The host keeps it, so it outlasts the cycle drawn. */
-  all: boolean;
-  onAll: (all: boolean) => void;
-}): React.ReactElement {
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(NO_PICKS);
-  const [folded, setFolded] = useState(false);
-  // The proposal: a cycle opens on its active view, and `all` is the way back
-  // to every asset.
-  const active = activeEntries(read.entries);
-  const liveKeys = active.map((e) => entryKey(e.n));
-  const view = cycleListView(all ? read.keys : liveKeys, chosen);
-  const landed = read.entries.filter((e) => e.state === "joined").length;
-  const waiting =
-    read.entries.filter((e) => e.state === "waiting").length - active.filter((e) => e.state === "waiting").length;
-  const showAll = () => onAll(true);
-  const entryByKey = new Map(read.entries.map((e) => [entryKey(e.n), e]));
-  const sketchByKey = new Map(read.sketches.map((s) => [sketchKey(s.letter), s]));
-  const choose = (key: string) => setChosen((prev) => pressCycleRow(prev, key));
-  const verb = host === "shade" ? "Lower the cycle" : folded ? "Show the map" : "Hide the map";
-  return (
-    <div className="sp-cyc-surface" data-host={host} data-folded={folded || undefined}>
-      <div className="sp-cyc-header">
-        <div className="sp-cyc-header-row">
-        <TugTooltip content={verb}>
-          <TugPushButton
-            size="xs"
-            subtype="icon"
-            emphasis="ghost"
-            icon={host === "rail" && !folded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            aria-label={verb}
-            onClick={() => (host === "rail" ? setFolded((f) => !f) : undefined)}
-          />
-        </TugTooltip>
-        <span className="sp-cyc-eyebrow">Cycle</span>
-        <span className="sp-cyc-name">{read.name}</span>
-        </div>
-        <div className="sp-cyc-header-row sp-cyc-header-sub">
-        <span className="sp-cyc-landed">{read.landedText}</span>
-        <span className="sp-cyc-spacer" />
-        {folded ? null : (
-          <TugTooltip content={all ? "Show only what is running or ready" : "Show every asset"}>
-            <TugPushButton
-              size="2xs"
-              subtype="text"
-              emphasis="outlined"
-              onClick={() => {
-                onAll(!all);
-                setChosen(NO_PICKS);
-              }}
-            >
-              {all ? "Active" : "All"}
-            </TugPushButton>
-          </TugTooltip>
-        )}
-        </div>
-      </div>
-      {folded ? (
-        <div className="sp-cyc-strip" aria-hidden="true">
-          {read.entries.map((e) => (
-            <span key={e.n} data-state={e.state} />
-          ))}
-        </div>
-      ) : (
-        <>
-          <div className="sp-cyc-well">
-            {all ? (
-              <CycleMap
-                tiles={read.tiles}
-                sketches={read.seals}
-                size={host === "shade" ? "full" : "compact"}
-                chosen={chosen}
-                onPress={(key, shift) => setChosen((prev) => pressCycleAsset(prev, key, shift))}
-                onClear={() => setChosen(NO_PICKS)}
-              />
-            ) : (
-              <ActiveStrip read={read} chosen={chosen} onPress={choose} onAll={showAll} />
-            )}
-          </div>
-          {view.narrowed ? (
-            <CycleOnlyBar className="sp-cyc-only" count={chosen.size} onBack={() => setChosen(NO_PICKS)} />
-          ) : null}
-          <div className="sp-cyc-list">
-            {!all && landed > 0 ? <FoldRow text={`${landed} landed`} onAll={showAll} /> : null}
-            {view.shown.map((key) => {
-              const entry = entryByKey.get(key);
-              if (entry !== undefined) {
-                return (
-                  <EntryRow
-                    key={key}
-                    entry={entry}
-                    read={read}
-                    open={chosen.has(key)}
-                    host={host}
-                    onChoose={choose}
-                  />
-                );
-              }
-              const sketch = sketchByKey.get(key);
-              return sketch !== undefined ? (
-                <SketchRow
-                  key={key}
-                  sketch={sketch}
-                  heads={read.heads.get(sketch.letter) ?? []}
-                  open={chosen.has(key)}
-                  host={host}
-                  onChoose={choose}
-                />
-              ) : null;
-            })}
-            {!all && waiting > 0 ? <FoldRow text={`${waiting} waiting`} onAll={showAll} /> : null}
-          </div>
-          <Footer read={read} host={host} />
-        </>
-      )}
-    </div>
-  );
-}
+/** A press the spike draws and does nothing with. */
+const nothing = (): void => {};
 
 // ---------------------------------------------------------------------------
 // The section
@@ -843,66 +551,88 @@ const FIXTURE_ITEMS: TugChoiceItem[] = [
   { value: "short", label: "Short cycle, every state" },
 ];
 
-const MOMENT_ITEMS: TugChoiceItem[] = [
-  { value: "implementing", label: "Running arc mid-plan" },
-  { value: "devising", label: "Running arc devising" },
-];
 
-const WHERE_ITEMS: TugChoiceItem[] = [
-  { value: "here", label: "Running in this session" },
-  { value: "elsewhere", label: "Running in another" },
+const LETTERS_ITEMS: TugChoiceItem[] = [
+  { value: "follows", label: "Sketch B follows A" },
+  { value: "proposed", label: "B proposed as its own want" },
+  { value: "own", label: "B confirmed as its own want" },
 ];
 
 export function CycleSurfaces(): React.ReactElement {
   const [fixture, setFixture] = useState<Fixture>("long");
-  const [moment, setMoment] = useState<Moment>("implementing");
-  const [where, setWhere] = useState<Where>("here");
-  // The view is each surface's own, kept apart from the cycle it draws: the
-  // sidebar card has one, and each Session card has one.
-  const [allShade, setAllShade] = useState(false);
-  const [allRail, setAllRail] = useState(false);
+  const [letters, setLetters] = useState<Letters>("follows");
+  // Which of the keeper's changes have been opened. It belongs to the cycle,
+  // so opening a row on one surface clears its mark on the other.
+  const [seen, setSeen] = useState<ReadonlySet<string>>(NO_PICKS);
+  const markSeen = React.useCallback(
+    (ids: readonly string[]) => setSeen((prev) => new Set([...prev, ...ids])),
+    [],
+  );
+  // Click, then adjust: how long the host holds still, and how long it moves.
+  const [beat, setBeat] = useState("300");
+  const [move, setMove] = useState("350");
+  const beatId = useId();
+  const moveId = useId();
+  const beatMs = beat === "off" ? null : Number(beat);
+  // Each host's hold, for a change made outside its surface.
+  const holdShade = useRef<HoldChange | null>(null);
+  const holdRail = useRef<HoldChange | null>(null);
+  // The proposal's two buttons set the control that draws its standing.
+  const answer = React.useCallback((_letter: string, to: Letters) => setLetters(to), []);
   const fixtureId = useId();
-  const momentId = useId();
-  const whereId = useId();
+  const lettersId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     selectValue: {
       [fixtureId]: (v) => setFixture(v as Fixture),
-      [momentId]: (v) => setMoment(v as Moment),
-      [whereId]: (v) => setWhere(v as Where),
+      [lettersId]: (v) => setLetters(v as Letters),
+      [beatId]: (v) => setBeat(v as string),
+      [moveId]: (v) => setMove(v as string),
     },
   });
-  const read = useMemo(() => readCycle(fixture, moment, where), [fixture, moment, where]);
+  // The running arc is mid-plan, in this session.
+  const read = useMemo(() => readCycle(fixture, "implementing", "here", letters), [fixture, letters]);
+  useEffect(() => seedArcRecords(read, fixture), [read, fixture]);
+  const otherFixture: Fixture = fixture === "long" ? "short" : "long";
+  const readBelow = useMemo(() => readCycle(otherFixture, "implementing", "elsewhere", "follows"), [otherFixture]);
+  useEffect(() => seedArcRecords(readBelow, otherFixture), [readBelow, otherFixture]);
+  const resetKey = `${fixture}-${letters}`;
   return (
     <ResponderScope>
-      <div className="sp-cyc" ref={responderRef as (el: HTMLDivElement | null) => void}>
-        <FeatureList />
-        <p className="sp-cyc-proposal">
-          <strong>Proposed: the active view.</strong> A cycle opens showing only what is running, what is ready,
-          and what is next up: an arc waiting on nothing but arcs running now. The map becomes one line: a count
-          of what landed, each of those arcs as a tile holding its arc's whole line (track, phase, step count),
-          and a count of what else waits. Sketches are hidden. The list holds the same rows between two one-line
-          folds. The header's All button, either count, or either fold shows every asset; Active goes back.
-          Active is the default, and the choice is kept per surface: one for the sidebar card, one for each
-          Session card. Switch the fixture above and each surface keeps its view.
-        </p>
+      <div
+        className="sp-cyc"
+        style={{ "--sp-cyc-move": `${move}ms` } as React.CSSProperties}
+        ref={responderRef as (el: HTMLDivElement | null) => void}
+      >
         <div className="sp-cyc-controls">
           <TugChoiceGroup items={FIXTURE_ITEMS} value={fixture} senderId={fixtureId} size="sm" />
-          <TugChoiceGroup items={MOMENT_ITEMS} value={moment} senderId={momentId} size="sm" />
-          <TugChoiceGroup items={WHERE_ITEMS} value={where} senderId={whereId} size="sm" />
+          <TugChoiceGroup items={LETTERS_ITEMS} value={letters} senderId={lettersId} size="sm" />
+          <TugPushButton size="sm" subtype="text" emphasis="ghost" onClick={() => setSeen(NO_PICKS)}>
+            Make the keeper's changes new again
+          </TugPushButton>
+        </div>
+        <div className="sp-cyc-controls">
+          <TugChoiceGroup items={BEAT_ITEMS} value={beat} senderId={beatId} size="sm" />
+          <TugChoiceGroup items={MOVE_ITEMS} value={move} senderId={moveId} size="sm" />
         </div>
         <div className="sp-cyc-hosts">
           <figure className="sp-cyc-host sp-cyc-host-shade">
-            <figcaption>Session card · the cycle shade</figcaption>
-            <div className="sp-cyc-shade-frame">
-              <CycleSurface key={`${fixture}-${moment}-${where}`} read={read} host="shade" all={allShade} onAll={setAllShade} />
-            </div>
+            <figcaption>Session card · the cycle shade grows upward into the transcript</figcaption>
+            <ShadeHost beat={beatMs} move={Number(move)} resetKey={resetKey} holdRef={holdShade}>
+              {(adjust) => (
+                <CycleSurface key={`${fixture}-${letters}`} read={read} host="shade" seen={seen} onSeen={markSeen} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+              )}
+            </ShadeHost>
           </figure>
           <figure className="sp-cyc-host">
-            <figcaption>Cycles &amp; Arcs sidebar card</figcaption>
-            <div className="sp-cyc-rail-frame">
-              <div className="sp-cyc-rail-title">Cycles &amp; Arcs</div>
-              <CycleSurface key={`${fixture}-${moment}-${where}`} read={read} host="rail" all={allRail} onAll={setAllRail} />
-            </div>
+            <figcaption>Sidebar rail · the card takes height from its neighbours</figcaption>
+            <RailHost beat={beatMs} move={Number(move)} resetKey={resetKey} holdRef={holdRail}>
+              {(adjust) => (
+                <>
+                  <CycleSurface key={`${fixture}-${letters}`} read={read} host="rail" seen={seen} onSeen={markSeen} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                  <CycleSurface key={`below-${otherFixture}`} read={readBelow} host="rail" seen={seen} onSeen={markSeen} verbs={verbsOf} onStart={nothing} onOpenSession={nothing} onProposal={answer} {...(adjust !== undefined ? { adjust } : {})} />
+                </>
+              )}
+            </RailHost>
           </figure>
         </div>
       </div>

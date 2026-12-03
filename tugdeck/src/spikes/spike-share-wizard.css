@@ -1,0 +1,281 @@
+/**
+ * spike-share-wizard.css — the stand-in Session card the two-step Share shade
+ * is tried on: a masthead, a transcript of four entries, the shade, and the
+ * Z2 line it rests on.
+ *
+ * The shade's rows are the shipping shade's own: `.tug-sheet-header`, the
+ * `session-share-view` title row and form, and the `share-parts` bottom row,
+ * each styled by its own stylesheet. Nothing here reaches into them; this
+ * sheet only stacks the two steps in one cell.
+ *
+ * @tug-pairings
+ * | Element                                         | Surface                                           | Role          | Context                                                        |
+ * |-------------------------------------------------|---------------------------------------------------|---------------|----------------------------------------------------------------|
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .sp-sw-note, .sp-sw-knob-label, .sp-sw-z2, .sp-sw-address      |
+ * | --tug7-element-global-text-normal-default-rest  | --tug7-surface-global-primary-normal-default-rest | content       | .sp-sw-masthead-title, .sp-sw-who, .sp-sw-text                 |
+ * | --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .sp-sw-work, .sp-sw-footer-facts, .sp-sw-footer-dot            |
+ * | --tug7-surface-toggle-primary-normal-off-rest   | --tug7-surface-global-primary-normal-default-rest | informational | .sp-sw-mark (border)                                           |
+ * | --tug7-element-checkmark-icon-normal-plain-rest | --tug7-surface-toggle-primary-normal-on-rest      | control       | .sp-sw-mark-check (color)                                      |
+ */
+
+/* ---- The knobs ---------------------------------------------------------- */
+
+.sp-sw-knobs {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: var(--tug-space-sm) var(--tug-space-lg);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-knob-label,
+.sp-sw-note {
+  margin: 0;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-sw-knob-label {
+  white-space: nowrap;
+}
+
+/* ---- The card ----------------------------------------------------------- */
+
+/* A fixed-height column: masthead, transcript, shade, Z2. The transcript
+   takes what the others leave, which is the push. */
+.sp-sw-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 52rem;
+  height: 40rem;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+}
+
+.sp-sw-card[data-width="narrow"] {
+  max-width: 33rem;
+}
+
+.sp-sw-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tug-space-md);
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-masthead-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-z2 {
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  font-size: var(--tug-font-size-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The transcript ----------------------------------------------------- */
+
+.sp-sw-transcript {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xl);
+  padding: var(--tug-space-md);
+}
+
+.sp-sw-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  transition: opacity 120ms ease;
+}
+
+.sp-sw-entry-header {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-who {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-address {
+  margin-inline-start: auto;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-text {
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* The work before a response: tool calls in the code face, narration in the
+   text face, both quieter than the response. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-work {
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-sw-work[data-kind="tool"] {
+  font-family: var(--tug-font-family-mono);
+  padding: var(--tug-space-2xs) var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 0.25rem;
+}
+
+.sp-sw-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-footer-facts,
+.sp-sw-footer-dot {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* Step 2 previews the share in the transcript itself: a turn left out
+   recedes, and what a selected answer will not carry is struck through. */
+.sp-sw-card[data-mode="send"] .sp-sw-entry[data-selected="false"] {
+  opacity: 0.35;
+}
+
+.sp-sw-card[data-mode="send"][data-work="response"] .sp-sw-entry[data-selected="true"] .sp-sw-work {
+  text-decoration: line-through;
+  opacity: 0.45;
+}
+
+.sp-sw-card[data-mode="send"][data-work="summaries"] .sp-sw-entry[data-selected="true"] .sp-sw-work[data-kind="tool"] {
+  opacity: 0.7;
+}
+
+/* The check, as `share-turn-mark.css` draws it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-sw-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 1.5px solid var(--tug7-surface-toggle-primary-normal-off-rest);
+  border-radius: 0.25rem;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.sp-sw-mark[data-checked="true"] {
+  background-color: var(--tug7-surface-toggle-primary-normal-on-rest);
+  border-color: var(--tug7-surface-toggle-primary-normal-on-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-toggle-primary-normal-on-rest */
+.sp-sw-mark-check {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--tug7-element-checkmark-icon-normal-plain-rest);
+  visibility: hidden;
+}
+
+.sp-sw-mark[data-checked="true"] .sp-sw-mark-check {
+  visibility: visible;
+}
+
+/* ---- The shade ---------------------------------------------------------- */
+
+/* One grid cell for both steps: the shade is as tall as the taller, and the
+   step not showing keeps its room without being seen. */
+.sp-sw-shade {
+  flex: 0 0 auto;
+  display: grid;
+  background-color: var(--tugx-shade-bg);
+  border-top: 1px solid var(--tugx-shade-border);
+  border-bottom: 1px solid var(--tugx-shade-border);
+}
+
+.sp-sw-step {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* The shipping shade's own row spacing. */
+  gap: var(--tug-space-2xl);
+  min-width: 0;
+  padding: var(--tugx-sheet-space-b);
+}
+
+.sp-sw-step[data-showing="false"] {
+  visibility: hidden;
+}
+
+/* The column's `gap` separates the header from the row beneath it. */
+.sp-sw-header {
+  margin-bottom: 0;
+}
+
+/* Nothing in the shade may be squeezed into its neighbour. A control keeps
+   its full width, so a form line that does not fit overflows honestly and
+   the shipping fit stacks it; with controls allowed to shrink, the grid's
+   columns narrowed under them and a label ended up beneath a choice group. */
+.sp-sw-shade .sp-sw-control {
+  min-width: max-content;
+  flex-shrink: 0;
+}
+
+/* The bottom row wraps by group: Done and Back, then Action with its menu and
+   button, which stay together at the row's right edge on whichever line
+   they land. */
+.sp-sw-shade .sp-sw-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: var(--tug-space-md);
+}
+
+.sp-sw-shade .sp-sw-actions > * {
+  flex-shrink: 0;
+}
+
+/* Step 1's bottom row: Done at the left, Next pushed to the right by a
+   spacer, its label centred in its stable box. The shipping parts dropped
+   both rules when their row moved to a right-hand group, so the spike keeps
+   its own. */
+.sp-sw-shade .share-parts__spacer {
+  flex: 1 1 0;
+}
+
+.sp-sw-shade .share-parts__actions > button .share-parts__stable-label {
+  justify-items: center;
+}
+
+.sp-sw-go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tugx-sheet-space-a);
+  margin-inline-start: auto;
+}

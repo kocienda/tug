@@ -10,8 +10,8 @@
  * file reads the registers away from the receipt — the Z2 cell says `Asked`,
  * never `Stopped`, and the asking card names what stands between the arc and
  * its join — then presses Submit on the preselected recommendation and reads
- * the record: the answer is written and the stop is cleared. The reply, Keep Stopped and
- * the composer are the other `at0910` files.
+ * the record: the answer is written and the stop is cleared. The reply and Keep Stopped
+ * are the other `at0910` files.
  *
  * @family at0910
  * @covers tugdeck/src/components/tugways/cards/session-arc-receipt-block.tsx

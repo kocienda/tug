@@ -76,6 +76,7 @@ import {
 import type { IDeckManagerStore } from "@/deck-manager-store";
 import {
   deckSlotsOf,
+  railMembersOf,
   type PlaceRuns,
 } from "@/deck-store-selectors";
 import type { DeckState, TugPaneState } from "@/layout-tree";
@@ -957,7 +958,26 @@ export function useSettleEngine({
     covered: Set<string>;
     /** The covered members leaving a tile (a stack): held at it inline. */
     held: Set<string>;
-  }>({ survivors: new Set(), covered: new Set(), held: new Set() });
+    /**
+     * Every member of a rail whose ASK changed in this commit: each rides one
+     * fused `room` beat, as a flipped slot's survivor does, so the rail
+     * reapportion a Cycles & Arcs press causes is one movement rather than
+     * the neighbour shrinking, a pause, and the card growing (the reading
+     * that reversed [B20] of `briefs/cycle-click-then-adjust-brief.md`).
+     *
+     * Read off the shell, 2026-11-28, on a two-member left rail. Unfused, a
+     * reapportion played as three beats: the upper member shrank from 157 to
+     * 379 ms after the commit, a 404 px hole stood open for 400 ms, and the
+     * lower member grew from 779 to 1,016 ms. Fused, an ask for 300 px more
+     * moved both members together on one `room` beat from 145 to 546 ms,
+     * with the seam never more than 2.1 px open, and its drop played the
+     * same way back, 122 to 522 ms, to the rest exactly.
+     */
+    railAsked: Set<string>;
+  }>({ survivors: new Set(), covered: new Set(), held: new Set(), railAsked: new Set() });
+  /** The rail asks as of the last arm, so a changed ask is detectable when
+   *  the next one arms — `prevSlotModesRef`'s twin over the other record. */
+  const prevRailAsksRef = useRef<DeckState["railAsks"] | null>(null);
   /** Each slot's mode as of the last settle, keyed by slot, so a mode flip is
    *  detectable when the next one arms. A rail keeps no such record: it is
    *  always divided ([B01]), so its mode never flips. */
@@ -1616,6 +1636,7 @@ export function useSettleEngine({
     prevSlotModesRef.current = new Map(
       deckSlotsOf(store.getSnapshot(), null).map((c) => [c.slot, c.mode]),
     );
+    prevRailAsksRef.current = store.getSnapshot().railAsks;
     const arm = (landing: CommitLanding): void => {
       const el = containerRef.current;
       if (el === null) return;
@@ -1720,6 +1741,7 @@ export function useSettleEngine({
         prevSlotModesRef.current = new Map(
           deckSlotsOf(state, null).map((deckSlot) => [deckSlot.slot, deckSlot.mode]),
         );
+        prevRailAsksRef.current = state.railAsks;
         deckTrace.record({
           kind: "settle-arm",
           signature: next.full,
@@ -1988,6 +2010,24 @@ export function useSettleEngine({
       holdPlan.survivors.clear();
       holdPlan.covered.clear();
       holdPlan.held.clear();
+      holdPlan.railAsked.clear();
+      // A RAIL whose ask changed moves every member of its side on one fused
+      // beat. Read by identity: the manager returns the same record when
+      // nothing changed, so a new object is a new ask, a re-ask or a drop.
+      // A member's own press caused the commit, so the division changes by
+      // the ask alone; the record always advances, as the slot modes' does.
+      const prevRailAsks = prevRailAsksRef.current;
+      if (motion && prevRailAsks !== null && state.railAsks !== prevRailAsks) {
+        const changed = new Set<string>();
+        for (const id of Object.keys(prevRailAsks ?? {})) changed.add(id);
+        for (const id of Object.keys(state.railAsks ?? {})) changed.add(id);
+        for (const side of ["left", "right"] as const) {
+          const members = railMembersOf(state, side);
+          if (!members.some((m) => changed.has(m.componentId))) continue;
+          for (const m of members) holdPlan.railAsked.add(m.paneId);
+        }
+      }
+      prevRailAsksRef.current = state.railAsks;
       // A SLOT whose mode flipped gets the cover choreography: the frame the
       // stack actually shows is the z-frontmost member, not the top of the
       // slot's order, so that is the one that moves and every other one
@@ -3333,7 +3373,7 @@ export function useSettleEngine({
           // rides one `room` beat because its move and its height change are
           // one edge ([B01] of `briefs/column-flip-cover-brief.md`), while every
           // other frame this settle carries keeps its shrink/move/grow plan.
-          { fused: fused || holdPlan.survivors.has(paneId) },
+          { fused: fused || holdPlan.survivors.has(paneId) || holdPlan.railAsked.has(paneId) },
         );
         if (beats.length === 0) {
           endEpisode(paneId);

@@ -1,0 +1,74 @@
+/*
+ * spike-login-copy.css — the login-copy spike: each state as a Now/Proposed
+ * pair of the Configure Tug step row (whose own styling comes from
+ * spike-configure-tug.css via SetupStepRow).
+ */
+
+.sp-login-copy-state {
+  gap: var(--tug-space-sm);
+}
+
+.sp-login-copy-state-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tug-space-md);
+  max-width: 1240px;
+}
+
+.sp-login-copy-state-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sp-login-copy-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+/* Two wizard-width columns side by side, wrapping when the card is narrow. */
+.sp-login-copy-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 600px));
+  gap: var(--tug-space-lg);
+  align-items: start;
+}
+
+.sp-login-copy-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+}
+
+/* A note under the detail — the shell-variable note, the paid confirmation. */
+.sp-login-copy-note {
+  font-size: 13px;
+  line-height: 1.45;
+  opacity: 0.8;
+}
+
+/* The (i) popover's text: a narrow measure, two short paragraphs. */
+.sp-login-copy-info {
+  max-width: 320px;
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sp-login-copy-info p {
+  margin: 0;
+}
+
+.sp-login-copy-info p + p {
+  margin-top: var(--tug-space-sm);
+}
+
+.sp-login-copy-why {
+  margin: 0;
+  max-width: 1240px;
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.65;
+}

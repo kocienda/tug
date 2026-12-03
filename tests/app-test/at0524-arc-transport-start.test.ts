@@ -50,6 +50,7 @@ import {
   type ArcScratchRepo,
 } from "./arc-fixture";
 import { kindBody } from "./_harness/card-reach";
+import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -195,6 +196,9 @@ describe.skipIf(!SHOULD_RUN)("AT0524: Start on a waiting document's row", () => 
         expect(face.label).toBe(`Start arc ${ARC_NAME}`);
         expect(face.folds).toBe(0);
 
+        // The resumed card's restore gate claims every press until it has
+        // settled, the Arcs card's included, so the press waits for it.
+        await restoreSettled(app, "A");
         await kindBody(app, "dashes").nativeClickAtElement(transportWith("start"));
 
         // ── The server opened the arc the deck named ──────────────────────

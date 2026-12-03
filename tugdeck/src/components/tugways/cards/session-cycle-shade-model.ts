@@ -1,6 +1,10 @@
 /**
- * session-cycle-shade-model — what turns a cycle on the wire into what the Session
- * card's cycle shade and its CYCLE cell show.
+ * session-cycle-shade-model — which cycle the Session card's shade shows, and
+ * what its CYCLE cell reads.
+ *
+ * The rows, the tiles, the seals and the footer of a cycle are read by
+ * `readCycle` (`cycle-surface/cycle-read`), the one projection every cycle
+ * surface draws.
  *
  * Pure: no React, no DOM, no store read but the line store's default
  * `lineOf`, which every function takes as an argument so a test passes its
@@ -16,37 +20,17 @@
  *     changed cycle it belongs to.
  *   - **The body's form.** The cycle body for any cycle, a cycle of one
  *     included, and the hint for no cycle at all.
- *   - **Here and elsewhere.** A running entry is this session's when its arc
- *     is the one this session is bound to, or when its bound session is this
- *     session's segment or line. Bound to any other session it is elsewhere;
- *     bound to none it is running with nobody to name.
+ *   - **One session, two ids.** Two session ids name one session when they
+ *     are the same segment or share a line.
  *   - **The headline.** An entry is headed by its brief's title, else its
  *     brief's file name, and never by its arc's name: the entry is the brief,
  *     and the arc is what happens to it.
- *   - **Open and closed.** Every asset starts closed, the session's own
- *     entry included. A press on its row or on its mark on the map opens it
- *     alone, and a second press on the one open asset closes it; a shift-press
- *     on the map adds or removes one. The selected assets are the open ones.
- *   - **Steps.** A running entry's track, its phases and its steps, is its
- *     arc row's, found by the owner key both wear in one frame. The cycle
- *     wire carries none.
  *
  * @module components/tugways/cards/session-cycle-shade-model
  */
 
-import type { CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-map";
-import { entryKey, NO_PICKS, pickOnMap, sketchKey } from "@/components/tugways/cycle-map-layout";
-
 import { parseArcRecord } from "@/lib/arc-record-text";
-import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-model";
-import type {
-  ArcChangesetEntry,
-  ArcDocuments,
-  CycleEntryWire,
-  CycleSketchWire,
-  CycleWire,
-  WorkspacesChangesetSnapshot,
-} from "@/lib/changeset-types";
+import type { ArcDocuments, CycleEntryWire, CycleSketchWire, CycleWire } from "@/lib/changeset-types";
 import { sessionLineStore } from "@/lib/session-line-store";
 
 // ---------------------------------------------------------------------------
@@ -62,6 +46,12 @@ import { sessionLineStore } from "@/lib/session-line-store";
  * one: the shade's first job is to show the work this session is doing, so a
  * bound arc that no cycle holds finds no cycle here rather than one the
  * session merely wrote, and {@link standInCycle} stands in for it.
+ *
+ * A shelved cycle is out of view, so the first of the session's own that is
+ * not shelved is chosen. Only when every one of them is shelved is the most
+ * recently changed shelved one chosen, and it is drawn as shelved: the shade
+ * is one session's view of its cycle, and showing nothing would hide the
+ * cycle from the session that works on it.
  */
 export function chooseCycle(
   all: readonly CycleWire[],
@@ -71,20 +61,22 @@ export function chooseCycle(
   if (boundOwnerId !== null) {
     return all.find((c) => c.entries.some((e) => e.owner_id === boundOwnerId)) ?? null;
   }
-  return mine[0] ?? null;
+  return mine.find((c) => c.shelved === undefined) ?? mine[0] ?? null;
 }
 
 /**
  * The two bodies the shade draws. `several` is the cycle body: the header,
  * the map, the asset list and the footer. It is drawn for every cycle,
- * a cycle of one included, so the name is older than its meaning. `none` is
+ * a cycle of one included, so the name is older than its meaning. `shelved`
+ * is a shelved cycle's header alone, with Unshelve and no rows. `none` is
  * the hint, for a session with no cycle and no arc.
  */
-export type CycleShadeForm = "none" | "several";
+export type CycleShadeForm = "none" | "several" | "shelved";
 
-/** The body's form: `several` for any cycle with an entry, `none` otherwise. */
+/** The body's form: `shelved` or `several` for a cycle with an entry, `none` otherwise. */
 export function cycleShadeForm(cycle: CycleWire | null): CycleShadeForm {
-  return (cycle?.entries.length ?? 0) >= 1 ? "several" : "none";
+  if (cycle === null || cycle.entries.length === 0) return "none";
+  return cycle.shelved !== undefined ? "shelved" : "several";
 }
 
 /**
@@ -171,21 +163,6 @@ export function standInCycle(arc: StandInArc): CycleWire {
 // Entries
 // ---------------------------------------------------------------------------
 
-/** Where a running entry runs, as this session sees it. */
-export type CycleEntryWhere = "here" | "elsewhere" | "unbound";
-
-/** What the shade knows of the session it is drawn for. */
-export interface CycleShadeContext {
-  /** The card's session segment, or null before it has one. */
-  sessionId: string | null;
-  /** The owner key of the arc this session is bound to, or null. */
-  boundOwnerId: string | null;
-  /** The frame's arc rows by owner key; see {@link arcRowsByOwner}. */
-  arcRows: ReadonlyMap<string, ArcChangesetEntry>;
-  /** A segment's line. Defaults to the deck's line store. */
-  lineOf?: (sessionId: string) => string | null;
-}
-
 /** Whether two session ids name one session: the same segment, or one line. */
 export function sameSession(
   a: string,
@@ -198,45 +175,6 @@ export function sameSession(
   return lineA === lineB;
 }
 
-/** Where `entry` runs, or null when it is not running. */
-export function cycleEntryWhere(entry: CycleEntryWire, ctx: CycleShadeContext): CycleEntryWhere | null {
-  if (entry.state !== "running") return null;
-  if (ctx.boundOwnerId !== null && entry.owner_id === ctx.boundOwnerId) return "here";
-  if (entry.bound_session === undefined) return "unbound";
-  if (ctx.sessionId !== null && sameSession(entry.bound_session, ctx.sessionId, ctx.lineOf)) return "here";
-  return "elsewhere";
-}
-
-/** Every arc row in a frame by its owner key, the key a running entry wears. */
-export function arcRowsByOwner(snapshot: WorkspacesChangesetSnapshot): ReadonlyMap<string, ArcChangesetEntry> {
-  const rows = new Map<string, ArcChangesetEntry>();
-  for (const project of snapshot.projects) {
-    for (const entry of project.changesets) {
-      if (entry.kind === "arc" && !rows.has(entry.owner_id)) rows.set(entry.owner_id, entry);
-    }
-  }
-  return rows;
-}
-
-/** One entry, read for the shade. */
-export interface CycleShadeEntry {
-  entry: CycleEntryWire;
-  /** The key its tile and its asset share. */
-  key: string;
-  /** Where it runs; null when it is not running. */
-  where: CycleEntryWhere | null;
-  /** The waits not yet met, by number. */
-  openWaits: readonly number[];
-  /** A running entry's arc track, from its arc row; null without one. */
-  track: ArcTrackModel | null;
-  /** The running entry's arc row, for a surface that draws its steps. */
-  row: ArcChangesetEntry | null;
-  /** What the entry is called: its brief's title, else its file name. */
-  headline: string;
-  /** How the entry stands, in one sentence. */
-  sentence: string;
-}
-
 /**
  * What an entry is called on every surface: its brief's title, else the
  * brief's file name when the title is not on the wire. Never the arc's name.
@@ -247,223 +185,13 @@ export function cycleEntryHeadline(entry: CycleEntryWire): string {
   return cut === -1 ? entry.brief : entry.brief.slice(cut + 1);
 }
 
-/** A tile's tooltip and, after its number, its accessible name: the work, then where it stands. */
-export function cycleTileLabel(headline: string, sentence: string): string {
-  return `${headline} · ${sentence}`;
-}
-
-/** The sentence for how an entry stands, which a tile's label carries after the headline. */
-function sentenceOf(entry: CycleEntryWire, where: CycleEntryWhere | null, openWaits: readonly number[]): string {
-  switch (entry.state) {
-    case "joined":
-      return "Joined";
-    case "running":
-      if (where === "here") return "Running in this session";
-      return where === "elsewhere" ? "Running in another session" : "Running";
-    case "dropped":
-      return "Dropped";
-    case "ready":
-      return entry.note ?? "Ready to start";
-    default:
-      return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Waiting");
-  }
-}
-
-/** Every entry of `cycle`, in number order, read against the session. */
-export function cycleShadeEntries(cycle: CycleWire, ctx: CycleShadeContext): CycleShadeEntry[] {
-  const joined = new Set(cycle.entries.filter((e) => e.state === "joined").map((e) => e.n));
-  return [...cycle.entries]
-    .sort((a, b) => a.n - b.n)
-    .map((entry) => {
-      const where = cycleEntryWhere(entry, ctx);
-      const openWaits = entry.waits.filter((n) => !joined.has(n));
-      const row =
-        entry.state === "running" && entry.owner_id !== undefined ? (ctx.arcRows.get(entry.owner_id) ?? null) : null;
-      return {
-        entry,
-        key: entryKey(entry.n),
-        where,
-        openWaits,
-        track: row === null ? null : arcTrackModelFromEntry(row),
-        row,
-        headline: cycleEntryHeadline(entry),
-        sentence: sentenceOf(entry, where, openWaits),
-      };
-    });
-}
-
-// ---------------------------------------------------------------------------
-// The map's props
-// ---------------------------------------------------------------------------
-
-/** The map's tiles: one per entry. */
-export function cycleMapTiles(entries: readonly CycleShadeEntry[]): CycleMapTile[] {
-  return entries.map(({ entry, where, track, headline, sentence }) => ({
-    n: entry.n,
-    waits: entry.waits,
-    from: entry.from ?? [],
-    state: entry.state,
-    ...(where === "elsewhere" ? { elsewhere: true } : {}),
-    ...(track !== null ? { track } : {}),
-    label: cycleTileLabel(headline, sentence),
-  }));
-}
-
-/** The map's seals: one per sketch, with its want, or its letter when unread. */
-export function cycleMapSketches(cycle: CycleWire): CycleMapSketch[] {
-  return (cycle.sketches ?? []).map((s) => ({ letter: s.letter, want: s.want ?? `Sketch ${s.letter}` }));
-}
-
-// ---------------------------------------------------------------------------
-// The asset list
-// ---------------------------------------------------------------------------
-
-/**
- * The list's assets in order, by key: each entry in number order, with every
- * sketch it came from before it the first time that sketch is met, then any
- * sketch no entry came from.
- */
-export function cycleAssetKeys(cycle: CycleWire): string[] {
-  const letters = new Set((cycle.sketches ?? []).map((s) => s.letter));
-  const shown = new Set<string>();
-  const keys: string[] = [];
-  const sketch = (letter: string): void => {
-    if (!letters.has(letter) || shown.has(letter)) return;
-    shown.add(letter);
-    keys.push(sketchKey(letter));
-  };
-  for (const entry of [...cycle.entries].sort((a, b) => a.n - b.n)) {
-    for (const letter of entry.from ?? []) sketch(letter);
-    keys.push(entryKey(entry.n));
-  }
-  for (const letter of letters) sketch(letter);
-  return keys;
-}
-
-/**
- * What the list shows under a selection, and what it brings to its top.
- *
- * Two or more selected: only those, under Back. One selected: the whole
- * list, with that asset brought into view. A selected key the cycle no
- * longer holds is ignored.
- */
-export function cycleListView(
-  keys: readonly string[],
-  chosen: ReadonlySet<string>,
-): { shown: readonly string[]; narrowed: boolean; top: string | null } {
-  const live = keys.filter((k) => chosen.has(k));
-  if (live.length >= 2) return { shown: live, narrowed: true, top: null };
-  return { shown: keys, narrowed: false, top: live[0] ?? null };
-}
-
-/**
- * Where a list scrolled to `scrollTop`, showing `viewHeight` of itself,
- * should scroll to bring an asset at `assetTop` of height `assetHeight` into
- * view, moving as little as it can. An asset already in view leaves the list
- * where it is; one above it is brought to the top; one below it is brought
- * up until its bottom shows, or its top when it is taller than the view.
- */
-export function cycleRevealTop(scrollTop: number, viewHeight: number, assetTop: number, assetHeight: number): number {
-  const assetBottom = assetTop + assetHeight;
-  if (assetTop < scrollTop) return assetTop;
-  if (assetBottom <= scrollTop + viewHeight) return scrollTop;
-  return Math.min(assetTop, assetBottom - viewHeight);
-}
-
-/**
- * The selection after a press on an asset's mark on the map. A plain press
- * opens that asset alone, and a plain press on the one asset already open
- * closes it; a shift-press adds or removes one; a press on the map's ground
- * (`key` null) closes everything.
- */
-export function pressCycleAsset(chosen: ReadonlySet<string>, key: string | null, shift: boolean): ReadonlySet<string> {
-  if (key !== null && !shift && chosen.size === 1 && chosen.has(key)) return NO_PICKS;
-  return pickOnMap(chosen, key, shift);
-}
-
-/**
- * The selection after a press on an asset's row: the same as a plain press on
- * its mark, except that a list narrowed to several assets keeps its
- * selection, since every row it shows is already open.
- */
-export function pressCycleRow(chosen: ReadonlySet<string>, key: string): ReadonlySet<string> {
-  if (chosen.size > 1) return chosen;
-  return pressCycleAsset(chosen, key, false);
-}
-
-/** A sketch by its key's letter, or null. */
-export function cycleSketch(cycle: CycleWire, letter: string): CycleSketchWire | null {
-  return cycle.sketches?.find((s) => s.letter === letter) ?? null;
-}
-
 // ---------------------------------------------------------------------------
 // The header and the footer
 // ---------------------------------------------------------------------------
 
-/** The footer's Now line. */
-export type CycleNowLine =
-  | { kind: "entry"; entry: CycleShadeEntry }
-  | { kind: "text"; text: string };
-
-/** The footer's Next line. */
-export type CycleNextLine =
-  | { kind: "entry"; entry: CycleShadeEntry; note: string | null; more: number }
-  | { kind: "text"; text: string };
-
-/** What the header and the two-line footer say. */
-export interface CycleShadeSummary {
-  name: string;
-  landed: number;
-  total: number;
-  /** "2 of 5 landed". */
-  landedText: string;
-  /** Every entry is settled: joined or dropped. Only a pending sketch keeps such a cycle open. */
-  atRest: boolean;
-  /** What this session is running, or that it runs nothing. */
-  now: CycleNowLine;
-  /** How many entries run in other sessions. */
-  elsewhere: number;
-  /** The sessions those entries run in, each once, in entry order: the footer's chips. */
-  elsewhereSessions: readonly { id: string; tag: string | null }[];
-  /** The first ready entry, or why there is none. */
-  next: CycleNextLine;
-}
-
 /** "2 of 5 landed". */
 export function cycleLandedText(landed: number, total: number): string {
   return `${landed} of ${total} landed`;
-}
-
-/** The header's and footer's reading of a cycle. */
-export function cycleShadeSummary(cycle: CycleWire, entries: readonly CycleShadeEntry[]): CycleShadeSummary {
-  const total = entries.length;
-  const landed = entries.filter((e) => e.entry.state === "joined").length;
-  const landedText = cycleLandedText(landed, total);
-  const atRest = total > 0 && entries.every((e) => e.entry.state === "joined" || e.entry.state === "dropped");
-  const current = entries.find((e) => e.where === "here") ?? null;
-  const ready = entries.filter((e) => e.entry.state === "ready");
-  const first = ready[0];
-  return {
-    name: cycle.name,
-    landed,
-    total,
-    landedText,
-    atRest,
-    now:
-      current !== null
-        ? { kind: "entry", entry: current }
-        : { kind: "text", text: atRest ? `At rest, ${landedText}` : "No arc in this session" },
-    elsewhere: entries.filter((e) => e.where === "elsewhere").length,
-    elsewhereSessions: entries.reduce<{ id: string; tag: string | null }[]>((sessions, e) => {
-      const id = e.entry.bound_session;
-      if (e.where !== "elsewhere" || id === undefined || sessions.some((s) => s.id === id)) return sessions;
-      return [...sessions, { id, tag: e.entry.bound_callsign ?? null }];
-    }, []),
-    next:
-      first !== undefined
-        ? { kind: "entry", entry: first, note: first.entry.note ?? null, more: ready.length - 1 }
-        : { kind: "text", text: atRest ? "Nothing waiting" : "Nothing is ready until an arc lands" },
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -481,6 +209,8 @@ export function cycleShadeSummary(cycle: CycleWire, entries: readonly CycleShade
 export interface CycleCellReading {
   text: string;
   label: string;
+  /** The cycle is shelved: the cell reads its name, dimmed, and no fraction. */
+  shelved?: true;
 }
 
 /**
@@ -498,9 +228,15 @@ export const CYCLE_CELL_WIDEST_FRACTION = "0/0";
  */
 export const CYCLE_ARC_JOINER = "\u00a0:\u00a0";
 
-/** The cycle's fraction for the cycle a card shows, or null with no cycle. */
+/**
+ * The cycle's reading for the cycle a card shows, or null with no cycle: its
+ * fraction, or for a shelved cycle its name.
+ */
 export function cycleCellReading(cycle: CycleWire | null): CycleCellReading | null {
   if (cycle === null || cycle.entries.length === 0) return null;
+  if (cycle.shelved !== undefined) {
+    return { text: cycle.name, label: `cycle ${cycle.name}, shelved`, shelved: true };
+  }
   const total = cycle.entries.length;
   return {
     text: `${cycle.landed}/${total}`,

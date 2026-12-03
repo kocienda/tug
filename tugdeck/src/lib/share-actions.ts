@@ -5,10 +5,11 @@
  * An artifact is made in one place ({@link makeArtifact}). It asks a private
  * session's confirmation once per visit, slices the selected entries, sends every
  * string they show through tugcast's scrub (secrets out, `$HOME` to `~`), and
- * writes the Markdown with its header. For a PDF or an image it then has the
- * host render the scrubbed slice through the card's own cells
- * (`shareRender`): a PDF of one continuous page, or an image of the whole
- * selection, however tall.
+ * writes the Markdown with its header. For Rich Text the host converts that
+ * Markdown, drawn as plain HTML, to RTF (`share-rich-text.ts`). For a PDF or
+ * an image it has the host render the scrubbed slice through the card's own
+ * cells (`shareRender`): a PDF of one continuous page, or an image of the
+ * whole selection, however tall.
  *
  * Every action does what its name says, at once:
  *
@@ -51,12 +52,14 @@ import {
   shareHeader,
   shareSignature,
   shareTurnNumbers,
+  shareTurnTokens,
 } from "./share-turns";
 import type { ShareArtifact, ShareTurnsStore } from "./share-turns-store";
 import type { RunOfferRun } from "./run-offer-store";
 import { resolveSessionIdentity } from "./session-identity";
 import { writeClipboardViaNative } from "./tug-native-clipboard";
 import { exportBaseName } from "./transcript-export";
+import { shareRichTextHtml } from "./share-rich-text";
 
 /** Where an action's outcome is said. */
 export interface ShareNotify {
@@ -127,10 +130,12 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
     });
     // The offers' runs ride the same scrub as the turns: one request, split
     // back at the turns' count.
-    const runs = format === "markdown" ? [] : shareOfferRuns(slice, ctx.offerRuns());
+    // Markdown and Rich Text are made from the turns' text alone.
+    const textOnly = format === "markdown" || format === "rtf";
+    const runs = textOnly ? [] : shareOfferRuns(slice, ctx.offerRuns());
     // The charts' open reports ride it too: their rows are commit subjects
     // and paths, which are text like any other.
-    const charts = format === "markdown" ? EMPTY_CHART_SHARE_STATE : captureChartShareState();
+    const charts = textOnly ? EMPTY_CHART_SHARE_STATE : captureChartShareState();
     const turnTexts = collectShareStrings(slice, header);
     const runTexts = collectOfferRunStrings(runs);
     const scrubbed = await scrubShareTexts([...turnTexts, ...runTexts, ...collectChartShareStrings(charts)]);
@@ -158,6 +163,17 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
       store.holdArtifact(signature, artifact);
       return artifact;
     }
+    if (format === "rtf") {
+      const outcome = await shareRender("rtf", shareRichTextHtml(markdown));
+      if (!store.getSnapshot().active) return null;
+      if (outcome.result !== "ok") {
+        ctx.notify()?.caution(RENDER_FAILED_TEXT);
+        return null;
+      }
+      const artifact: ShareArtifact = { format, markdown, path: outcome.path, html: "" };
+      store.holdArtifact(signature, artifact);
+      return artifact;
+    }
     // The walk hands back the header it was given, scrubbed; a share always
     // has one, and an unscrubbed title never renders.
     if (applied.header === null) {
@@ -171,6 +187,7 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
       modelName: ctx.modelName(),
       slice: applied.slice,
       turnNumbers: shareTurnNumbers(applied.slice, snapshot.transcript, snapshot),
+      turnTokens: shareTurnTokens(applied.slice, snapshot.transcript, snapshot),
       offerRuns: appliedRuns,
       charts: appliedCharts,
     });
@@ -199,7 +216,10 @@ async function currentArtifact(ctx: ShareActionContext): Promise<ShareArtifact |
   return makeArtifact(ctx);
 }
 
-/** Show the selected entries, in the shade's format, in the host's preview sheet. */
+/**
+ * Show the selected entries, in the shade's format, in the host's preview
+ * sheet. A preview is a look before sending, so it never completes a share.
+ */
 export async function previewShare(ctx: ShareActionContext): Promise<void> {
   const artifact = await currentArtifact(ctx);
   if (artifact === null) return;
@@ -213,32 +233,38 @@ export async function previewShare(ctx: ShareActionContext): Promise<void> {
 }
 
 /**
- * Copy the artifact ([P13]): Markdown as plain text; a PDF or an image as
- * the rendered file itself, with the Markdown beside it as the plain-text
- * flavour. What pastes is the rendering as it was drawn — a PDF is not
+ * Copy the artifact ([P13]): Markdown as plain text; Rich Text, a PDF or an
+ * image as the rendered file itself (RTF pastes as styled text), with the
+ * Markdown beside it as the plain-text flavour. What pastes is the rendering
+ * as it was drawn — a PDF is not
  * re-expressed as HTML, which a mail client lays out its own way.
+ * Resolves `true` when the copy was made, which completes the share.
  */
-export async function copyShare(ctx: ShareActionContext): Promise<void> {
+export async function copyShare(ctx: ShareActionContext): Promise<boolean> {
   const artifact = await currentArtifact(ctx);
-  if (artifact === null) return;
+  if (artifact === null) return false;
   if (artifact.format !== "markdown") {
     const result = await shareCopyFile(artifact.path, artifact.markdown);
     if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
     else if (result !== "done") ctx.notify()?.caution("Couldn't copy the rendering");
     else ctx.notify()?.success("Copied");
-    return;
+    return result === "done";
   }
   if (!writeClipboardViaNative(artifact.markdown, "", "")) {
     ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
-    return;
+    return false;
   }
   ctx.notify()?.success("Copied");
+  return true;
 }
 
-/** Save the artifact through the host's save panel. */
-export async function saveShare(ctx: ShareActionContext): Promise<void> {
+/**
+ * Save the artifact through the host's save panel. Resolves `true` when the
+ * file was saved, which completes the share; a cancelled panel does not.
+ */
+export async function saveShare(ctx: ShareActionContext): Promise<boolean> {
   const artifact = await currentArtifact(ctx);
-  if (artifact === null) return;
+  if (artifact === null) return false;
   const result = await shareSave({
     format: artifact.format,
     text: artifact.format === "markdown" ? artifact.markdown : "",
@@ -249,18 +275,20 @@ export async function saveShare(ctx: ShareActionContext): Promise<void> {
   else if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
   else if (result === "failed") ctx.notify()?.caution("Couldn't save the turns");
   // "canceled" → no bulletin.
+  return result === "done";
 }
 
 /**
  * Share the artifact through the system share picker, anchored at the rect
  * `anchor` reads — the Share… button's, in this page's viewport, read once
- * the artifact is made.
+ * the artifact is made. Resolves `true` when the picker was shown, which
+ * completes the share: what is picked there is the picker's own.
  */
-export async function pickShare(ctx: ShareActionContext, anchor: () => ShareAnchor | null): Promise<void> {
+export async function pickShare(ctx: ShareActionContext, anchor: () => ShareAnchor | null): Promise<boolean> {
   const artifact = await currentArtifact(ctx);
-  if (artifact === null) return;
+  if (artifact === null) return false;
   const rect = anchor();
-  if (rect === null) return;
+  if (rect === null) return false;
   const result = await sharePick(
     {
       format: artifact.format,
@@ -272,4 +300,5 @@ export async function pickShare(ctx: ShareActionContext, anchor: () => ShareAnch
   if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
   else if (result === "failed") ctx.notify()?.caution("Couldn't show the share picker");
   // "shown" → the picker speaks for itself.
+  return result === "shown";
 }

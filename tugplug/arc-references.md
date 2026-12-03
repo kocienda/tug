@@ -1,15 +1,16 @@
-# Arc and sketch references
+# Arc, sketch and cycle references
 
-A prompt can name an arc or a sketch. Each arrives as a backticked marker the user put there by placing an atom, the same way they place a session, a file or a commit:
+A prompt can name an arc, a sketch or a cycle. Each arrives as a backticked marker the user put there by placing an atom, the same way they place a session, a file or a commit:
 
 - `` `@arc:<project>/<name>` `` means *the arc called `<name>` in the checkout whose directory ends in `<project>`*. An arc is a unit of work with its own branch, its brief and plan, its rounds, and how it ended.
 - `` `@sketch:<id>` `` means *the sketch whose id is the eight hex characters `<id>`*. A sketch is the converged shape of a conversation, kept as numbered versions under that id.
+- `` `@cycle:<id>` `` means *the cycle whose id is the eight hex characters `<id>`*. A cycle is the run of related work that holds sketches, briefs and the arcs opened on them, and it is open, shelved, or closed once every entry has landed or been dropped.
 
-**An arc name is a name, not an address.** It is unique only inside one checkout's arc log, and only for one generation of it: a name discarded and opened again is two arcs. A sketch id is unique on the machine, but its store lives in one checkout. So you cannot resolve either by guessing, and everything you need to act on one is given to you.
+**An arc name is a name, not an address.** It is unique only inside one checkout's arc log, and only for one generation of it: a name discarded and opened again is two arcs. A sketch id and a cycle id are unique on the machine, but each one's store lives in one checkout. So you cannot resolve any of them by guessing, and everything you need to act on one is given to you.
 
 ## The reference blocks
 
-A message carrying an arc reference ends with one block that resolves each of them, and a message carrying a sketch reference with another, after any session block:
+A message carrying an arc reference ends with one block that resolves each of them, a message carrying a sketch reference with another, and a message carrying a cycle reference with a third, after any session block:
 
 ```text
 <!-- tug:arc-refs -->
@@ -26,15 +27,22 @@ Sketch references in this message (read one with the command shown; do not guess
 - @sketch:00ff00ff — verdict: absent — this sketch is not on this machine
 ```
 
-One line per distinct reference. An arc line names the checkout, the generation's start when it is known (`created`), and its fate: `live`, `joined <sha>`, or `discarded`. A sketch line names the checkout that holds it, the arc it belongs to when it has one, and how many versions it has. Run the command the line gives: it already carries the `--created` and `--project` the reference needs.
+```text
+<!-- tug:cycle-refs -->
+Cycle references in this message (read one with the command shown; do not guess at what a reference means):
+- @cycle:7a1b2c3d — name "Search", project /u/src/tug, 2 of 3 landed, closed, verdict: here — read: tugtool cycle show 7a1b2c3d
+- @cycle:00ff00ff — verdict: absent — this cycle is not on this machine
+```
 
-The blocks are plumbing: they are addressed to you, the user does not see them, and there is no reason to quote them back. When you name an arc in your own prose, write its bare name in backticks; a sketch, its id.
+One line per distinct reference. An arc line names the checkout, the generation's start when it is known (`created`), and its fate: `live`, `joined <sha>`, or `discarded`. A sketch line names the checkout that holds it, the arc it belongs to when it has one, and how many versions it has. A cycle line names the cycle as a quoted string, the checkout that holds it, how many of its entries have landed out of all of them, and whether it is `open`, `shelved` or `closed`. Run the command the line gives: it already carries the `--created` and `--project` the reference needs.
+
+The blocks are plumbing: they are addressed to you, the user does not see them, and there is no reason to quote them back. When you name an arc in your own prose, write its bare name in backticks; a sketch or a cycle, its id.
 
 ## The verdicts
 
-- **`here`** — the arc or sketch belongs to the project you are working in.
+- **`here`** — the arc, sketch or cycle belongs to the project you are working in.
 - **`elsewhere`** — it is on this machine, in another checkout. It reads the same way; the command carries the checkout for you.
-- **`absent`** — nothing on this machine matches. Say so plainly: no such arc is recorded for that project, or the sketch is not on this machine. Do not guess at what it was about, do not infer its content from its name, and do not substitute a different arc or sketch that looks similar. An unfindable reference is a fact to report, not a gap to fill.
+- **`absent`** — nothing on this machine matches. Say so plainly: no such arc is recorded for that project, or the sketch or cycle is not on this machine. Do not guess at what it was about, do not infer its content from its name, and do not substitute a different arc, sketch or cycle that looks similar. An unfindable reference is a fact to report, not a gap to fill.
 - **`unverified`** — the client had not heard back when it sent the message. Run the `check:` command the line gives to settle it rather than assuming either way.
 
 ## The commands
@@ -47,14 +55,15 @@ tugtool arc show <name> --document brief         # one document's bytes: brief, 
 tugtool sketch show <id>                         # the latest version of a sketch
 tugtool sketch show <id> --version 2             # one version
 tugtool sketch show <id> --versions              # the list of versions
+tugtool cycle show <id>                          # a cycle: every entry, its state, and its sketches
 ```
 
 `arc show` answers for a live arc from its branch and documents, and for one that has ended from the arc archive, where its brief, plan and sketch were kept when it joined or was discarded. An arc joined before documents were archived has no documents to read, and `arc show` says so; its join commit is still named, and `git show` reads it.
 
-`sketch show` looks under every checkout on the machine, so it needs no `--project`. It exits 3 when the id is not on this machine.
+`sketch show` and `cycle show` look under every checkout on the machine, so neither needs a `--project`. Each exits 3 when the id is not on this machine. `cycle show` reads a closed cycle as readily as an open one, and each entry it lists names the arc and the brief to read next.
 
 ## Reading is reading
 
-Neither command writes anything, resumes anything, or touches the arc or sketch it reads. An arc is a record you may consult, never one you may continue, join or discard on the user's behalf; a sketch is a version you may read, never one you may rewrite because it was cited.
+No command here writes anything, resumes anything, or touches what it reads. An arc is a record you may consult, never one you may continue, join or discard on the user's behalf; a sketch is a version you may read, never one you may rewrite because it was cited; a cycle is a record you may read and report on, never one you may queue, drop, shelve or reopen because it was cited.
 
 Narrow before you read whole. Read the record first; it tells you which documents there are, and `--document` reads one of them.

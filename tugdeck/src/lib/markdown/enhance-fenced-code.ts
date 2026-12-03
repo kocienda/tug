@@ -109,8 +109,18 @@ export function enhanceFencedCode(container: HTMLElement, options?: FenceHighlig
     const lang = codeEl !== null ? readLanguage(codeEl) : null;
 
     // A statement of arcs is drawn as its rows. One whose spec does not parse
-    // (still streaming, or a mistake) keeps the fence chrome below, folded.
-    if (codeEl !== null && isArcStatementLang(lang) && buildArcStatementFrame(pre, codeEl)) continue;
+    // (still streaming, or a mistake) keeps the fence chrome below, folded,
+    // and so does one inside a blockquote: a quotation of an old list, which
+    // the core never reads as a statement, so drawing it would show a run
+    // nobody queued.
+    if (
+      codeEl !== null &&
+      isArcStatementLang(lang) &&
+      pre.closest("blockquote") === null &&
+      buildArcStatementFrame(pre, codeEl)
+    ) {
+      continue;
+    }
 
     // A runnable offer wears its own frame, not the fence chrome, and its
     // command is coloured as shell.

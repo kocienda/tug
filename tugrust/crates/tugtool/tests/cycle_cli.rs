@@ -1,4 +1,4 @@
-//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|drop|find|list|show|check`:
+//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|keep|drop|find|list|show|check`:
 //! a cycle's record written in a scratch checkout, and every entry's state
 //! read back from the arc log; and an arc-less sketch recorded on stdin, the
 //! way a skill with no arc records one; and an arc statement checked
@@ -215,6 +215,147 @@ fn a_cycle_is_written_and_its_entries_read_from_the_arc_log() {
         .output()
         .unwrap();
     assert_eq!(absent.status.code(), Some(3), "{absent:?}");
+}
+
+// The same guarantees `cycle close` was tested for, under the verb's new
+// spelling: Close became Drop All, and the old spelling has no alias.
+#[test]
+fn drop_all_drops_what_is_left_and_refuses_while_an_arc_runs() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Done"]);
+    let mut sketches = Vec::new();
+    for name in ["first", "second"] {
+        let sketch = s.root.join(format!(".tug/arcs/{name}/sketch.md"));
+        std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+        std::fs::write(&sketch, format!("# Sketch\n\nWant {name}.\n")).unwrap();
+        let recorded = s.ok(&["sketch", "record", name]);
+        sketches.push(recorded.split_whitespace().nth(1).unwrap().to_string());
+    }
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketches[0]]), "A");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketches[1]]), "B");
+    for brief in ["briefs/one.md", "briefs/two.md"] {
+        s.ok(&["cycle", "add-entry", &id, "--brief", brief, "--from", "A"]);
+    }
+
+    // An open arc refuses the drop, by name, and nothing is dropped.
+    s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
+    s.ok(&["cycle", "attach", &id, "1", "alpha"]);
+    let out = s.out(&["cycle", "drop", &id, "--all"]);
+    assert!(!out.status.success());
+    let refusal = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        refusal.contains("arc alpha (entry 1) is still open"),
+        "{refusal}"
+    );
+    assert_eq!(
+        s.json(&["cycle", "show", &id])["entries"][1]["state"],
+        "ready"
+    );
+
+    // The verb names one item or all of them, never both and never neither,
+    // and `close` is no longer a verb.
+    assert!(!s.out(&["cycle", "drop", &id]).status.success());
+    assert!(
+        !s.out(&["cycle", "drop", &id, "2", "--all"])
+            .status
+            .success()
+    );
+    assert!(!s.out(&["cycle", "close", &id]).status.success());
+    assert_eq!(
+        s.json(&["cycle", "show", &id])["entries"][1]["state"],
+        "ready"
+    );
+
+    // Landed, it drops entry 2 and sketch B and the cycle is closed.
+    s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    assert_eq!(
+        s.ok(&["cycle", "drop", &id, "--all"]),
+        format!("2  dropped\nB  dropped\n{id}  closed")
+    );
+    assert_eq!(s.ok(&["cycle", "list"]), "");
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["closed"], true);
+    assert_eq!(shown["entries"][0]["state"], "joined");
+    assert_eq!(shown["entries"][1]["state"], "dropped");
+
+    // Dropping all again drops nothing and says so in both forms.
+    let again = s.json(&["cycle", "drop", &id, "--all"]);
+    assert_eq!(again["id"], id.as_str());
+    assert_eq!(again["closed"], true);
+    assert_eq!(again["dropped"], serde_json::json!([]));
+    assert_eq!(
+        s.ok(&["cycle", "drop", &id, "--all"]),
+        format!("{id}  closed")
+    );
+}
+
+#[test]
+fn a_shelved_cycle_leaves_the_list_and_comes_back_by_hand_or_by_work() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Later"]);
+    let sketch = s.root.join(".tug/arcs/first/sketch.md");
+    std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+    std::fs::write(&sketch, "# Sketch\n\nWant first.\n").unwrap();
+    let recorded = s.ok(&["sketch", "record", "first"]);
+    let sketch_id = recorded.split_whitespace().nth(1).unwrap().to_string();
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketch_id]), "A");
+    for brief in ["briefs/one.md", "briefs/two.md"] {
+        s.ok(&["cycle", "add-entry", &id, "--brief", brief, "--from", "A"]);
+    }
+
+    // An open arc refuses the shelve, by name, and nothing is stored.
+    s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
+    s.ok(&["cycle", "attach", &id, "1", "alpha"]);
+    let out = s.out(&["cycle", "shelve", &id]);
+    assert!(!out.status.success());
+    let refusal = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        refusal.contains("cannot be shelved while arc alpha (entry 1) is still open"),
+        "{refusal}"
+    );
+    assert!(s.json(&["cycle", "show", &id]).get("shelved").is_none());
+
+    // Landed, the shelve takes the cycle off the list with nothing dropped;
+    // `--all` and `show` say shelved.
+    s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    assert_eq!(s.ok(&["cycle", "shelve", &id]), format!("{id}  shelved"));
+    assert_eq!(s.ok(&["cycle", "list"]), "");
+    assert_eq!(s.json(&["cycle", "list"]), serde_json::json!([]));
+    assert_eq!(
+        s.ok(&["cycle", "list", "--all"]),
+        format!("{id}  1/2  Later  shelved")
+    );
+    let all = s.json(&["cycle", "list", "--all"]);
+    assert!(all[0]["shelved"].is_string(), "{all}");
+    assert_eq!(all[0]["closed"], false);
+    let text = s.ok(&["cycle", "show", &id]);
+    let first = text.lines().next().unwrap_or_default();
+    assert!(first.ends_with("1/2 landed  shelved"), "{text}");
+    let shown = s.json(&["cycle", "show", &id]);
+    assert!(shown["shelved"].is_string(), "{shown}");
+    assert_eq!(shown["closed"], false);
+    assert_eq!(shown["entries"][1]["state"], "ready");
+
+    // Unshelved by hand, it is back as it was.
+    let back = s.json(&["cycle", "unshelve", &id]);
+    assert_eq!(back["changed"], true);
+    assert!(back.get("shelved").is_none(), "{back}");
+    assert_eq!(s.ok(&["cycle", "unshelve", &id]), format!("{id}  in view"));
+    assert_eq!(s.ok(&["cycle", "list"]), format!("{id}  1/2  Later"));
+
+    // Shelved again, an entry added brings it back in the same write.
+    s.ok(&["cycle", "shelve", &id]);
+    s.ok(&[
+        "cycle",
+        "add-entry",
+        &id,
+        "--brief",
+        "briefs/three.md",
+        "--from",
+        "A",
+    ]);
+    assert_eq!(s.ok(&["cycle", "list"]), format!("{id}  1/3  Later"));
+    assert!(s.json(&["cycle", "show", &id]).get("shelved").is_none());
 }
 
 #[test]
@@ -437,6 +578,181 @@ fn a_skill_records_a_free_sketch_finds_its_entry_and_renames_by_hand() {
             .success(),
         "an empty name is refused"
     );
+}
+
+#[test]
+fn a_second_sketch_that_stands_alone_is_reported_and_repaired_as_a_follower() {
+    let s = Scratch::new();
+    let check = |s: &Scratch, args: &[&str]| {
+        s.tug_in(&s.state)
+            .args(["cycle", "check"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let id = s.ok(&["cycle", "create", "--name", "Records"]);
+    let sketch = |text: &str| {
+        record_on_stdin(&s, &[], text)["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let first = sketch("# Sketch\n\nWant the records.\n");
+    let later = sketch("# Sketch\n\nWant the fixups.\n");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &first]), "A");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &later]), "B");
+    let shown = s.ok(&["cycle", "show", &id]);
+    assert!(
+        shown.contains(&format!("  B  sketch {later}  follows A")),
+        "{shown}"
+    );
+    assert!(check(&s, &[]).status.success(), "a follower breaks nothing");
+
+    // The record as it was written before a later sketch had to follow.
+    let record_path = tugtool_core::paths::project_state_dir_at(&Paths::under(&s.state), &s.root)
+        .join("cycles")
+        .join(&id)
+        .join("cycle.json");
+    let read = || -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(&record_path).unwrap()).unwrap()
+    };
+    let mut record = read();
+    assert_eq!(record["version"], 2);
+    record["version"] = 1.into();
+    record["sketches"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("follows");
+    std::fs::write(&record_path, serde_json::to_string_pretty(&record).unwrap()).unwrap();
+
+    // The plain check reports it and writes nothing.
+    let before = std::fs::read(&record_path).unwrap();
+    let broken = check(&s, &[]);
+    assert_eq!(broken.status.code(), Some(1), "{broken:?}");
+    let text = String::from_utf8_lossy(&broken.stdout);
+    assert!(text.contains(&format!("{id}  Records")), "{text}");
+    assert!(
+        text.contains("  sketch B follows no sketch and was never confirmed as a want of its own"),
+        "{text}"
+    );
+    assert_eq!(std::fs::read(&record_path).unwrap(), before);
+
+    // The repair makes it a follower under its own letter.
+    let mended = check(&s, &["--repair"]);
+    assert!(mended.status.success(), "{mended:?}");
+    let text = String::from_utf8_lossy(&mended.stdout);
+    assert!(
+        text.contains(&format!("{id}  Records  sketch B now follows A")),
+        "{text}"
+    );
+    let record = read();
+    assert_eq!(record["version"], 2);
+    assert_eq!(record["sketches"][1]["letter"], "B");
+    assert_eq!(record["sketches"][1]["follows"], "A");
+
+    let again: serde_json::Value =
+        serde_json::from_slice(&check(&s, &["--repair", "--json"]).stdout).unwrap();
+    assert_eq!(again["data"]["clean"], true);
+    assert_eq!(again["data"]["repaired"], serde_json::json!([]));
+}
+
+#[test]
+fn a_model_proposes_a_want_of_its_own_and_no_verb_confirms_it() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Records"]);
+    let sketch = |text: &str| {
+        record_on_stdin(&s, &[], text)["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let first = sketch("# Sketch\n\nWant the records.\n");
+    let later = sketch("# Sketch\n\nWant the round.\n");
+    let third = sketch("# Sketch\n\nWant the export.\n");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &first]), "A");
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &later]), "B");
+
+    let refused = |args: &[&str], why: &str| {
+        let out = s.out(args);
+        assert!(!out.status.success(), "{args:?} is refused: {out:?}");
+        let said = String::from_utf8_lossy(&out.stderr).to_string()
+            + &String::from_utf8_lossy(&out.stdout);
+        assert!(said.contains(why), "{args:?}: {said}");
+    };
+    refused(&["cycle", "propose", &id, "B"], "--reason");
+    refused(
+        &["cycle", "propose", &id, "B", "--reason", " "],
+        "needs its reason",
+    );
+    let long = "r".repeat(241);
+    refused(
+        &["cycle", "propose", &id, "B", "--reason", &long],
+        "at most 240",
+    );
+    refused(
+        &["cycle", "propose", &id, "A", "--reason", "It is first."],
+        "the cycle's first",
+    );
+    refused(
+        &["cycle", "propose", &id, "Q", "--reason", "It is absent."],
+        "has no sketch Q",
+    );
+
+    let proposed = s.json(&[
+        "cycle",
+        "propose",
+        &id,
+        "b",
+        "--reason",
+        "The round is separate work.",
+    ]);
+    assert_eq!(proposed["letter"], "B");
+    assert_eq!(proposed["follows"], "A");
+    assert_eq!(proposed["reason"], "The round is separate work.");
+    let shown = s.json(&["cycle", "show", &id]);
+    let b = &shown["sketches"][1];
+    assert_eq!(b["follows"], "A", "a proposal moves nothing");
+    assert_eq!(b["proposal"]["reason"], "The round is separate work.");
+    assert!(
+        b["proposal"].get("by").is_none(),
+        "a session nobody answered for is left off: {b}"
+    );
+    assert!(b.get("confirmed").is_none());
+    refused(
+        &["cycle", "propose", &id, "B", "--reason", "Another reason."],
+        "already has a proposal",
+    );
+
+    // The brief skill's verb proposes in the call that places the brief.
+    std::fs::create_dir_all(s.root.join("briefs")).unwrap();
+    std::fs::write(s.root.join("briefs/export.md"), "# Export\n").unwrap();
+    let placed = s.json(&[
+        "brief",
+        "record",
+        "briefs/export.md",
+        "--sketch",
+        &third,
+        "--cycle",
+        &id,
+        "--propose",
+        "Export is its own want.",
+    ]);
+    assert_eq!(placed["placed"]["cycle"], id.as_str());
+    let shown = s.json(&["cycle", "show", &id]);
+    let c = &shown["sketches"][2];
+    assert_eq!(c["letter"], "C");
+    assert_eq!(c["follows"], "A");
+    assert_eq!(c["proposal"]["reason"], "Export is its own want.");
+
+    // Nothing in tugtool confirms or declines.
+    for verb in ["confirm", "decline", "keep-following"] {
+        let out = s.out(&["cycle", verb, &id, "B"]);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "cycle {verb} is no verb: {out:?}"
+        );
+    }
 }
 
 #[test]
@@ -812,4 +1128,85 @@ fn stated_lists_a_held_statement() {
     assert_eq!(records[0]["turn"], 3);
     assert_eq!(records[0]["arcs"][1]["name"], "beta");
     assert!(records[0]["arcs"][1].get("cycle").is_none(), "{records}");
+}
+
+fn keep_lines(s: &Scratch) -> Vec<serde_json::Value> {
+    let log = tugarc_core::work_log::work_log_path(&Paths::under(&s.state), &s.root);
+    std::fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter(|l| l["kind"] == "cycle.keep")
+        .collect()
+}
+
+#[test]
+fn keep_asks_for_an_open_cycle_and_refuses_a_closed_or_unknown_one() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Kept"]);
+    let sketch = s.root.join(".tug/arcs/kept/sketch.md");
+    std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+    std::fs::write(&sketch, "# Sketch\n\nWant it kept.\n").unwrap();
+    let recorded = s.ok(&["sketch", "record", "kept"]);
+    let sketch_id = recorded.split_whitespace().nth(1).unwrap().to_string();
+    s.ok(&["cycle", "add-sketch", &id, &sketch_id]);
+    s.ok(&[
+        "cycle",
+        "add-entry",
+        &id,
+        "--brief",
+        "briefs/one.md",
+        "--from",
+        "A",
+    ]);
+
+    assert_eq!(
+        s.ok(&[
+            "cycle",
+            "keep",
+            &id,
+            "--note",
+            "that arc is not part of this run"
+        ]),
+        format!("asked the keeper to tend cycle {id}")
+    );
+    let lines = keep_lines(&s);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["object"]["cycle"], id.as_str());
+    assert_eq!(lines[0]["object"]["n"], 0);
+    assert_eq!(
+        lines[0]["detail"]["note"],
+        "that arc is not part of this run"
+    );
+    assert_eq!(lines[0]["session"], "sess-writer");
+
+    let unknown = s.out(&["cycle", "keep", "0000beef"]);
+    assert!(!unknown.status.success());
+
+    // Shelved, the cycle is left alone until it is unshelved, and no line
+    // is written.
+    s.ok(&["cycle", "shelve", &id]);
+    let shelved = s.out(&["cycle", "keep", &id]);
+    assert!(!shelved.status.success());
+    assert!(
+        String::from_utf8_lossy(&shelved.stderr).contains(&format!("cycle {id} is shelved")),
+        "{shelved:?}"
+    );
+    assert_eq!(keep_lines(&s).len(), 1);
+    s.ok(&["cycle", "unshelve", &id]);
+
+    // Every entry landed and the sketch used: closed, and left alone.
+    s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  briefs/one.md");
+    s.ok(&["cycle", "attach", &id, "1", "alpha"]);
+    s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    let closed = s.out(&["cycle", "keep", &id]);
+    assert!(!closed.status.success());
+    assert!(
+        String::from_utf8_lossy(&closed.stderr).contains(&format!(
+            "cycle {id} is closed: the keeper leaves finished work alone"
+        )),
+        "{}",
+        String::from_utf8_lossy(&closed.stderr)
+    );
+    assert_eq!(keep_lines(&s).len(), 1, "a refused keep appends nothing");
 }

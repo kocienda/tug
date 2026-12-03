@@ -21,9 +21,11 @@ import {
   ANNOTATION_DATASET_KEYS,
   annotationValue,
   datasetForPayload,
+  payloadForAtom,
   payloadFromDataset,
   type AnnotationPayload,
 } from "../payloads";
+import { atomSegmentFor } from "../atom-segment";
 import { annotationEntryFor, buildEntityMenu } from "../registry";
 import type { AnnotationKind } from "../types";
 
@@ -37,6 +39,7 @@ const ALL_KINDS: ReadonlyArray<AnnotationKind> = [
   "image",
   "commit-sha",
   "arc",
+  "cycle",
   "help",
 ];
 
@@ -65,6 +68,7 @@ const SAMPLE: Record<AnnotationKind, unknown> = {
     root: "/repo",
     joinSha: "302d43b5d1",
   },
+  cycle: { kind: "cycle", id: "7a1b2c3d", name: "Finished work", root: "/repo" },
   help: { kind: "help", doc: "recipes", anchor: "create-an-arc" },
 };
 
@@ -193,6 +197,55 @@ describe("an arc is reached through its join, or through the Arcs rail", () => {
     const entry = annotationEntryFor("arc");
     expect(entry?.primaryClick).toBeFunction();
     expect(entry?.suppressStandardItems).toBe(false);
+  });
+});
+
+describe("a cycle's name is where its atom is picked up", () => {
+  const payload: AnnotationPayload = {
+    kind: "cycle",
+    id: "7a1b2c3d",
+    name: "Finished work",
+    root: "/repo",
+  };
+
+  test("its menu takes the atom and sends it, and reaches nothing", () => {
+    const entries = bareEntries("cycle");
+    expect(entries.map((e) => e.label)).toEqual([
+      "Copy as Atom",
+      "Copy Cycle Id",
+      "Insert Atom into Prompt",
+    ]);
+    expect(entries[0]?.action).toBe(TUG_ACTIONS.COPY_ANNOTATION_ATOM);
+  });
+
+  test("no click is registered, so the row under the name keeps its press", () => {
+    const entry = annotationEntryFor("cycle");
+    expect(entry?.primaryClick).toBeUndefined();
+    expect(entry?.suppressStandardItems).toBe(false);
+  });
+
+  test("the payload round-trips through the dataset, and copies as its id", () => {
+    const stamped = datasetForPayload(payload);
+    const record: Record<string, string> = {};
+    for (const key of ANNOTATION_DATASET_KEYS) {
+      const value = stamped[key];
+      if (value !== undefined) record[key] = value;
+    }
+    expect(payloadFromDataset("cycle", record)).toEqual(payload);
+    expect(payloadFromDataset("cycle", { cycleName: "x" })).toBeNull();
+    expect(annotationValue(payload)).toBe("cycle:7a1b2c3d");
+  });
+
+  test("the atom is the cycle chip, and reads back as the same payload", () => {
+    const segment = atomSegmentFor(payload);
+    expect(segment).toEqual({
+      kind: "atom",
+      type: "cycle",
+      label: "Finished work",
+      value: "7a1b2c3d",
+      cycle: { projectDir: "/repo" },
+    });
+    expect(payloadForAtom(segment!)).toEqual(payload);
   });
 });
 

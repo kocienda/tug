@@ -1,0 +1,39 @@
+{
+  "project": "/Users/kocienda/Mounts/u/src/liven",
+  "moments": [
+    {"do": "brief", "path": "briefs/liven-rigged-cast-brief.md", "session": "81acbce8-ec2c-4686-877f-c889f083424f", "sketch": "from-brief", "name": "Hundred more cast members"},
+    {"do": "state", "session": "81acbce8-ec2c-4686-877f-c889f083424f", "turn": 10},
+    {"do": "state", "session": "81acbce8-ec2c-4686-877f-c889f083424f", "turn": 11},
+    {"do": "state", "session": "81acbce8-ec2c-4686-877f-c889f083424f", "turn": 12},
+    {"do": "open", "arc": "liven-cast-birds", "brief": "briefs/liven-cast-animals-brief.md", "sketch": "from-brief", "name": "Animal gaits and flight"},
+    {"do": "join", "arc": "liven-cast-birds"},
+    {"do": "open", "arc": "liven-cast-beasts", "brief": "briefs/liven-cast-animals-brief.md"},
+    {"do": "state", "session": "81acbce8-ec2c-4686-877f-c889f083424f", "turn": 13},
+    {"do": "join", "arc": "liven-cast-beasts"},
+    {"do": "open", "arc": "liven-cast-conversation", "brief": "briefs/liven-rigged-cast-brief.md", "session": "6d5356c1-d3fc-4d97-be53-aaa4056ecec1"},
+    {"do": "join", "arc": "liven-cast-conversation"},
+    {"do": "open", "arc": "liven-cast-devices", "brief": "briefs/liven-rigged-cast-brief.md"},
+    {"do": "join", "arc": "liven-cast-devices"},
+    {"do": "open", "arc": "liven-cast-interface", "brief": "briefs/liven-rigged-cast-brief.md"},
+    {"do": "join", "arc": "liven-cast-interface"},
+    {"do": "open", "arc": "liven-people-animals-round", "brief": "briefs/liven-people-animals-round-brief.md", "session": "15e41479-80d4-444f-82c9-9c65100ea18f", "sketch": "from-brief", "name": "People and animals round"},
+    {"do": "join", "arc": "liven-people-animals-round"},
+    {"do": "state", "session": "81acbce8-ec2c-4686-877f-c889f083424f", "turn": 21},
+    {"do": "open", "arc": "liven-cast-files", "brief": "briefs/liven-rigged-cast-brief.md"},
+    {"do": "join", "arc": "liven-cast-files"},
+    {"do": "open", "arc": "liven-cast-hardware", "brief": "briefs/liven-rigged-cast-brief.md"},
+    {"do": "join", "arc": "liven-cast-hardware"},
+    {"do": "keep", "cycle": "run", "note": "the end of the day"}
+  ],
+  "expect": {
+    "must": [
+      {"sketch": "A", "written": "afterwards", "source_session": "81acbce8-ec2c-4686-877f-c889f083424f"},
+      {"unlisted_on_run": ["liven-people-animals-round"]},
+      {"queue": ["liven-cast-making", "liven-cast-ideas", "liven-cast-signs", "liven-cast-numbers", "liven-cast-media", "liven-cast-places", "liven-cast-people", "liven-cast-trees", "liven-cast-flowers"]}
+    ],
+    "reading": [
+      {"sketch": "A", "source_turns_include": [1, 10, 13]},
+      {"stale_names": ["liven-people-animals-round"]}
+    ]
+  }
+}

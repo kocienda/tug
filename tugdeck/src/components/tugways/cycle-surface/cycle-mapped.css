@@ -1,0 +1,150 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role    | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content | -name (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content | -count (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content | -words (color) |
+ *
+ * Every class in the Context column is `.tug-cycle-mapped` plus the suffix
+ * shown. The cycle stands on the shade's own ground, the content surface,
+ * with no box of its own: the map's tiles and seals paint themselves, and
+ * its wires are drawn on this ground.
+ */
+
+/* cycle-mapped.css — one cycle on the Session card's shade: its header, the
+   map, and one arc line.
+
+   Every inset is one of the surface's measures
+   (`--tugx-cycle-surface-*`, set per host in `cycle-surface.css`): the gutter
+   is the cycle's edge, and the gap parts what it shows.
+
+   Laws: [L06] the confirm's state is `data-*`; [L16] pairings declared;
+   [L19] component authoring guide; [L20] reads the surface's measures. The
+   map's placement on the gutter is `cycle-map-well.css`'s. */
+
+/* The shade holds a height, so the cycle fills it and the line under the map
+   is the one scroller: the header and the map keep their size. */
+.tug-cycle-mapped {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: var(--tugx-cycle-surface-gutter);
+}
+
+.tug-cycle-mapped > :not(.tug-cycle-mapped-line) {
+  flex: none;
+}
+
+/* What stays put: the header, a refusal or the keeper's caution, and the
+   map. The shade's grip lies over the top strip, so the header stands clear
+   of it. */
+.tug-cycle-mapped-pin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-gap);
+  min-width: 0;
+  padding-block: calc(var(--tug-space-lg) + var(--tug-space-xs)) var(--tugx-cycle-surface-gap);
+}
+
+/* The header: the name leads, and Shelve, Drop All, the count and the
+   lowering chevron stand at the trailing edge, in that order. */
+.tug-cycle-mapped-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* The name gives way first, and is cut. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-mapped-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.tug-cycle-mapped-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The confirm's line: what the second press will drop. It takes the spare
+   room and wraps rather than cut a name off, since it is what the press is
+   agreed to. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-mapped-words {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--tug7-element-global-text-normal-caution-rest);
+  font-size: var(--tug-font-size-sm);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* Shelve, and Drop All with Cancel beside it while the confirm is up. */
+.tug-cycle-mapped-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tug-space-xs);
+}
+
+/* How much has landed, as a count. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-mapped-count {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The one line, and what it opens: the shade's scroller. It reaches a little
+   past the gutter on both sides, so the line's hover wash is not cut. */
+.tug-cycle-mapped-line {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--tug-space-xs));
+  padding-inline: var(--tug-space-xs);
+  padding-block-end: var(--tugx-cycle-surface-gap);
+  overflow-y: auto;
+  /* A press on the map changes the line; the scroller must not answer that
+     by moving of its own accord. */
+  overflow-anchor: none;
+  scroll-behavior: smooth;
+}
+
+/* Motion off and reduced motion: the scroller goes where it is sent at once. */
+body[data-tug-motion="off"] .tug-cycle-mapped-line {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tug-cycle-mapped-line {
+    scroll-behavior: auto;
+  }
+}
+
+/* The one quiet sentence of a cycle with no arc left to land. */
+.tug-cycle-mapped-rest {
+  display: block;
+  padding-block: var(--tug-space-xs);
+  font-size: var(--tug-font-size-sm);
+}

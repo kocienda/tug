@@ -1,0 +1,169 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-overlay-rest | content
+  --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-overlay-rest | content       | -word, -count (color) |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
+ * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
+ * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -seal:focus-visible, -seal[data-reading] (outline) |
+ *
+ * Every class in the Context column is `.tug-cycle-sketch` plus the suffix
+ * shown. A seal stands on its host's ground, which both hosts paint as the
+ * content surface, and its ring and letter are `CycleSeal`'s own. The reading
+ * stands on the popover's surface; its text takes the popover's ink, and the
+ * dot repeats what the reading spells out.
+ */
+
+/* cycle-sketch.css — a sketch as a seal that presses, and its reading.
+
+   The seal's size is `CycleSeal`'s (`--tugx-cycle-seal-size`), which a host
+   sets on its own class. The reading's box is two measures of its own:
+   `--tugx-cycle-sketch-inline`, how wide it stands, and
+   `--tugx-cycle-sketch-max-block`, how tall before it scrolls.
+
+   Laws: [L06] the dot's kind and a raised reading are `data-*`; [L16]
+   pairings declared; [L19] component authoring guide; [L20] owns
+   `--tugx-cycle-sketch-*`; the seal, the popover and the surface's shared
+   parts keep their own tokens. */
+
+/* The seal as a control: the ring is the whole of it, and the press area is
+   the ring's own box. */
+.tug-cycle-sketch-seal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tug-cycle-sketch-seal:hover {
+  background: var(--tug7-surface-highlight-primary-normal-hover-rest);
+}
+
+/* A seal whose reading is up wears the ring the keyboard's focus does. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-sketch-seal:focus-visible,
+.tug-cycle-sketch-seal[data-reading] {
+  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
+  outline-offset: 1px;
+}
+
+/* The corner dot, where the map's seal wears its own. */
+.tug-cycle-sketch-dot {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-sketch-dot[data-kind="fresh"] {
+  background: var(--tug7-element-tone-icon-normal-agent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-sketch-dot[data-kind="stale"],
+.tug-cycle-sketch-dot[data-kind="proposed"] {
+  background: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* The reading as a popover: as wide as its measure where the window allows,
+   as tall as its text up to its limit, and scrolling past that. */
+.tug-cycle-sketch-pop {
+  box-sizing: border-box;
+  inline-size: min(var(--tugx-cycle-sketch-inline, 420px), calc(100vw - 2 * var(--tug-space-lg)));
+  max-block-size: var(--tugx-cycle-sketch-max-block, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* What is read: its parts in a column, the text first under the head. */
+.tug-cycle-sketch-reading {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+  padding: var(--tug-space-md);
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+}
+
+.tug-cycle-sketch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-xs) var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.tug-cycle-sketch-word {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.tug-cycle-sketch-count {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-xs);
+}
+
+/* The arcs that came from it, at the head's trailing edge. */
+.tug-cycle-sketch-arcs {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+
+.tug-cycle-sketch-text {
+  min-width: 0;
+}
+
+/* Drop, at the reading's trailing edge, last. */
+.tug-cycle-sketch-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The reading drawn by the overlay beside a narrow surface's pane
+   (`overlay/overlay-side-panel.css`): the popover's width, and three fifths
+   of the room the visible canvas leaves, which the panel is told as
+   `--tugx-overlay-side-max-block`. The panel scrolls past that. */
+.tug-cycle-sketch-side {
+  inline-size: var(--tugx-cycle-sketch-inline, 420px);
+  max-block-size: calc(var(--tugx-overlay-side-max-block, 100vh) * 3 / 5);
+}
+
+/* What the overlay draws from: the reading as this page renders it, at the
+   drawn panel's width, taking no room, showing nothing and taking no
+   pointer. */
+.tug-cycle-sketch-source {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: var(--tugx-cycle-sketch-inline, 420px);
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}

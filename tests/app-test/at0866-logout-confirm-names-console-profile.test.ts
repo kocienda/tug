@@ -9,9 +9,10 @@
  *      out leaves Claude Code on the `ant` CLI's profile, and drops the
  *      promise of having to log in again, which would be false.
  *   2. **The profile is the login.** The row's label names the profile, its
- *      detail says it is not the subscription, and the row offers the `ant`
- *      CLI's own logout command rather than a Log Out… whose confirm would
- *      promise a logout Tug can't perform (that offer is at0867's subject).
+ *      detail says it is billed per token rather than to the plan, and the
+ *      row offers Log Out…, whose alert names the `ant` CLI's own logout
+ *      command instead of a confirm promising a logout Tug can't perform
+ *      (that alert is at0867's subject).
  *
  * Every press of Log Out… is answered with **Cancel** — guarded on the
  * button's own words — so the test machine's real login is never touched.
@@ -163,17 +164,14 @@ describe.skipIf(!SHOULD_RUN)("AT0866: the logout confirm names a Console profile
           profile: PROFILE,
         });
         await overlay.waitForCondition<boolean>(
-          `${text(SIGNIN_LABEL)} === 'Logged in through the "default" Console profile'`,
+          `${text(SIGNIN_LABEL)} === "Logged in with Console profile “default”"`,
           { timeoutMs: 5000 },
         );
         const detail = (await overlay.evalJS<string>(text(SIGNIN_DETAIL))).trim();
         note(`at0866 profile row detail: ${detail}`);
-        expect(detail).toContain("This is not your Claude subscription");
-        expect(detail).toContain(PROFILE.configDir);
-        // Never pressed: the copy button writes the test machine's clipboard.
-        expect((await overlay.evalJS<string>(text(SIGNIN_BUTTON))).trim()).toBe(
-          "Copy Logout Command",
-        );
+        expect(detail).toBe("Billed per token, not your Claude plan.");
+        // Not pressed here: its alert is at0867's subject.
+        expect((await overlay.evalJS<string>(text(SIGNIN_BUTTON))).trim()).toBe("Log Out…");
 
         await overlay.nativeClickAtElement(SETUP_DONE);
         await overlay.waitForCondition<boolean>(`!(${present(SETUP)})`, { timeoutMs: 8000 });

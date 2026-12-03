@@ -16,8 +16,9 @@
  * | --tug7-surface-toggle-primary-normal-on-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .session-arc-shade-grip-handle, dragged (background) |
  */
 
-/* The arc shade: a panel rooted at the bottom of the transcript slot, standing
-   over as much of it as its content needs, up to four fifths, when raised.
+/* The arc shade: a panel rooted at the bottom of the transcript slot, taking
+   as much of it as its content needs, up to four fifths, when raised. It
+   pushes: the transcript pane gives up the height the shade takes (below).
    Its pane, in `session-card.css`, fills the slot and clips, so a lowered
    shade is translated its own height down and out of sight.
 
@@ -59,9 +60,87 @@ body {
   transform: none;
 }
 
-/* A cycle's height is set when it rises and held while it is up (see
-   `session-arc-shade.tsx`), so its body fills the held height and does not
-   scroll: the list under the map is the one scroller. */
+/* The push. The transcript pane gives up the shade's height while the shade
+   is raised, so the transcript's last rows stand on the shade's top edge. The
+   height is the shade's own, written on the pane as it changes
+   (`session-arc-shade.tsx`), and so follows an adjustment and a drag of the
+   grip in the frame they happen. What the rise and the fall move is the share
+   of it given up, a registered number on the shade's own curve and duration,
+   so the pane's edge and the shade's travel together.
+
+   The Share Turns shade pushes the same pane by the same mechanism, its
+   height written by the card (`session-card.tsx`) as `--tugx-share-shade-push`
+   and its rise set by `data-share-shade-pushed`. The two shades exclude each
+   other, so one term is zero whenever the other is not; they share the one
+   rule because the pane has one bottom margin. */
+@property --tugx-arc-shade-rise {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --tugx-share-shade-rise {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* A reading's shade (`session-reading-shade.tsx`) pushes the same pane by a
+   term of its own, so each shade's height is written by that shade alone.
+   One shade is up at a time, so one term is zero whenever another is not. */
+@property --tugx-reading-shade-rise {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.session-view-pane[data-view="transcript"] {
+  --tugx-arc-shade-rise: 0;
+  --tugx-share-shade-rise: 0;
+  --tugx-reading-shade-rise: 0;
+  margin-block-end: calc(
+    var(--tugx-arc-shade-push, 0px) * var(--tugx-arc-shade-rise)
+    + var(--tugx-share-shade-push, 0px) * var(--tugx-share-shade-rise)
+    + var(--tugx-reading-shade-push, 0px) * var(--tugx-reading-shade-rise)
+  );
+  transition:
+    --tugx-arc-shade-rise var(--tugx-arc-shade-rise-ms, calc(240ms * var(--tug-timing, 1))) ease-out,
+    --tugx-share-shade-rise calc(240ms * var(--tug-timing, 1)) ease-out,
+    --tugx-reading-shade-rise var(--tugx-reading-shade-rise-ms, calc(240ms * var(--tug-timing, 1))) ease-out;
+}
+
+.session-view-pane[data-view="transcript"][data-arc-shade-pushed] {
+  --tugx-arc-shade-rise: 1;
+}
+
+.session-view-pane[data-view="transcript"][data-share-shade-pushed] {
+  --tugx-share-shade-rise: 1;
+}
+
+.session-view-pane[data-view="transcript"][data-reading-shade-pushed] {
+  --tugx-reading-shade-rise: 1;
+}
+
+/* A reading fills its shade. The body stretches it to the shade's whole
+   width, so its leading edge stands under the header's title, and the
+   reading grows until the shade meets its cap. Past the cap the reading is
+   the body's shrinking child and its list the one scroller, so a summary and
+   a footer stay in view while the rows scroll. The reading lays itself out
+   that way as the popup list's `fill` layout (`tug-popup-list.css`), which
+   also keeps the list a floor of a few rows: only a shade too short for
+   that scrolls the body. */
+.session-arc-shade[data-form="reading"] .session-arc-shade-body {
+  align-items: stretch;
+  /* A reading that is a figure rather than a list (CONTEXT's gauge) sizes
+     itself by the shade's width through a container query on this body. */
+  container-type: inline-size;
+  container-name: reading-shade;
+}
+
+/* A cycle's rest is set when it rises (see `session-arc-shade.tsx`), and its
+   body fills the shade's height and does not scroll: the list under the map
+   is the one scroller. A press never moves the map for a beat; then the
+   shade makes one movement to what the press opened, above its rest. */
 .session-arc-shade[data-form="several"] .session-arc-shade-body {
   flex: 1 1 auto;
   overflow: hidden;
@@ -69,6 +148,29 @@ body {
 
 .session-arc-shade[data-form="several"] .session-arc-shade-body > * {
   flex: 1 1 auto;
+}
+
+/* Adjusted: the shade stands above its rest to show what a press opened, as
+   far as leaves the transcript 72 px. The cap comes back once it is at rest. */
+.session-arc-shade[data-adjusted] {
+  max-height: calc(100% - 72px);
+}
+
+/* Adjusting: the one movement a beat after a press, timed by the module that
+   decides it (`cycle-adjust.ts`), beside the rise and the fall. */
+.session-arc-shade[data-adjusting] {
+  transition:
+    transform calc(240ms * var(--tug-timing, 1)) ease-out,
+    height var(--tugx-cycle-adjust-move, 350ms) var(--tug-motion-easing-standard);
+}
+
+/* Displaced: another shade is taking this one's place, so it is gone at once
+   and does not fall (`shade-displace.ts`). The attribute stands only while
+   the lowered values are resolved, and each rise term's `-ms` property above
+   is zeroed for the same moment, so the transcript has the whole slot again
+   in that frame and is then pushed by the incoming shade's whole rise. */
+.session-arc-shade[data-displaced] {
+  transition: none;
 }
 
 /* The grip on a cycle's top edge, which sets the shade's height. It lies over
@@ -107,7 +209,9 @@ body {
 /* Motion off (`body[data-tug-motion="off"]`) is answered by `styles/tug.css`,
    which zeroes every transition's duration; reduced motion is answered here. */
 @media (prefers-reduced-motion: reduce) {
-  .session-arc-shade {
+  .session-arc-shade,
+  .session-arc-shade[data-adjusting],
+  .session-view-pane[data-view="transcript"] {
     transition: none;
   }
 }

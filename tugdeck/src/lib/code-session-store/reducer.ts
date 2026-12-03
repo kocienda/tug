@@ -1155,6 +1155,17 @@ export interface CodeSessionState {
    */
   catchUp: CatchUpState;
   /**
+   * Arc notes heard while the card's stream was not current
+   * ({@link arcNoteStreamIsStale}), in arrival order, each as the event that
+   * delivered it. A note is held rather than seated while the card's turn
+   * state lags the channel the notes arrive on — the body asleep, a catch-up
+   * asked or open, a bracket replaying, or a held tail an answer will replace
+   * — because the turn it would land in then is stale, and is about to be
+   * superseded or replaced wholesale. They are seated when the stream is
+   * current again ({@link seatHeldArcNotes}), by their own clocks.
+   */
+  heldArcNotes: readonly ArcNoteActionEvent[];
+  /**
    * True only inside the reduction of a frame saying the session is gone,
    * while what it said before dying is reduced ({@link endCatchUpWithTheSession}):
    * every write to it is held back ({@link sessionIsGone}), since the session
@@ -1796,7 +1807,7 @@ function endCatchUpUnanswered(state: CodeSessionState): { state: CodeSessionStat
     effects: [],
   };
   for (const event of state.catchUp.held) {
-    const next = reduce(result.state, event);
+    const next = reduceOnce(result.state, event);
     result = { state: next.state, effects: [...result.effects, ...next.effects] };
   }
   const committed = [...result.state.committedMsgIds].filter((id) => !state.committedMsgIds.has(id));
@@ -2183,6 +2194,7 @@ export function createInitialState(
     sessionCreatedAtMs: null,
     replayPrependActive: false,
     catchUp: NO_CATCH_UP,
+    heldArcNotes: [],
     sessionGoing: false,
     replayShadowActive: false,
     replayShadowSnapshot: false,
@@ -9071,9 +9083,15 @@ function handleRequestReplayDropped(
  * the session again, every turn of it, and a turn boundary claimed from a
  * held frame would write a queued send to a socket that is gone. An open
  * bracket is left to the close, whose phase change ends it.
+ *
+ * The same holds for an ask still owed after its catch-up lapsed: its late
+ * answer was to come on this wire, so it is let go too, with the tails held
+ * for it. Kept, it would wait for an answer that cannot come, and every arc
+ * note heard meanwhile would be held for it ({@link arcNoteStreamIsStale}).
  */
 function endCatchUpWithTheWire(state: CodeSessionState): { state: CodeSessionState; effects: Effect[] } {
-  if (state.catchUp.stage !== "asked" || state.transportState === "offline") return handleTransportClose(state);
+  if (state.transportState === "offline") return handleTransportClose(state);
+  if (state.catchUp.stage !== "asked") return handleTransportClose(letAsksGo(state, state.catchUp.asks));
   const closed = handleTransportClose(moveCatchUp(letAsksGo(state, state.catchUp.asks), "none"));
   return { state: closed.state, effects: [{ kind: "cancel_timer", name: "catch_up" }, ...closed.effects] };
 }
@@ -9621,6 +9639,29 @@ export function upsertInkTurn(
 }
 
 /**
+ * Insert an arc note among a turn's messages at its own clock position.
+ *
+ * The note goes after every message whose `createdAt` is not later than its
+ * own, and before the first run of later ones — so a note carries the seat it
+ * had when it happened, never the seat its arrival order would give it. Ties
+ * keep arrival order: a note at the same instant as a message lands after it.
+ *
+ * This is the one placement rule for an arc note inside a turn, shared by the
+ * restore pass ({@link absorbArcNotes}) and the live seat, so the two readings
+ * cannot drift apart. Returns a new array; the input is not touched.
+ */
+export function insertNoteByClock(
+  messages: ReadonlyArray<Message>,
+  note: SystemNote,
+): Message[] {
+  const next = messages.slice();
+  let at = next.length;
+  while (at > 0 && next[at - 1]!.createdAt > note.createdAt) at--;
+  next.splice(at, 0, note);
+  return next;
+}
+
+/**
  * Absorb restored arc-note ink rows into the turns they narrated ([P12]).
  *
  * An arc note seated live lands INSIDE the streaming turn ({@link
@@ -9714,12 +9755,8 @@ export function absorbArcNotes(
       next.push(turn);
       continue;
     }
-    const messages = turn.messages.slice();
-    for (const note of inserts) {
-      let at = messages.length;
-      while (at > 0 && messages[at - 1]!.createdAt > note.createdAt) at--;
-      messages.splice(at, 0, note);
-    }
+    let messages: ReadonlyArray<Message> = turn.messages;
+    for (const note of inserts) messages = insertNoteByClock(messages, note);
     next.push({ ...turn, messages });
   }
   return next;
@@ -9766,15 +9803,114 @@ function handleShellExchange(
 }
 
 /**
+ * Whether the card's turn state lags the channel arc notes arrive on, so a
+ * note cannot be seated by "which turn is open now": the body sleeps and
+ * hears nothing of its session; a catch-up is asked or its bracket open; a
+ * bracket is replaying; or a turn the card holds is a held tail
+ * ({@link CatchUpAsk.heldTurns}) a late answer will replace wholesale. Notes
+ * travel on CONTROL, which a dormant body still hears, so every one of these
+ * can see notes arrive for turns the card has not yet heard.
+ */
+export function arcNoteStreamIsStale(state: CodeSessionState): boolean {
+  const { catchUp } = state;
+  return (
+    catchUp.asleep ||
+    catchUp.stage !== "none" ||
+    state.phase === "replaying" ||
+    catchUp.asks.some((ask) => ask.heldTurns.length > 0)
+  );
+}
+
+/** `held` with `event` added, or put in place of the same note heard before. */
+function withHeldArcNote(
+  held: readonly ArcNoteActionEvent[],
+  event: ArcNoteActionEvent,
+): readonly ArcNoteActionEvent[] {
+  return [...held.filter((h) => h.exchangeId !== event.exchangeId), event];
+}
+
+const ARC_NOTE_KEY_PREFIX = "arc-note-";
+
+/**
+ * The stream has just stopped being current: the arc notes already seated in
+ * the open turn are taken back out and held with the rest. That turn is the
+ * one a catch-up's bracket supersedes, or a held tail its answer replaces, and
+ * either would drop a note sitting in it; held, each keeps its ledger identity
+ * and its clock, and is seated again by them. The note's cwd is not kept on a
+ * seated note, so a held one carries none — it only shapes a fallback row,
+ * which the ledger's own copy of the row replaces by key.
+ */
+function holdSeatedArcNotes(state: CodeSessionState): CodeSessionState {
+  const turnKey = state.pendingTurn?.turnKey;
+  const entry = turnKey !== undefined ? state.scratch.get(turnKey) : undefined;
+  if (turnKey === undefined || entry === undefined) return state;
+  const isArcNote = (m: Message): m is SystemNote =>
+    m.kind === "system_note" && m.source === "arc" && m.messageKey.startsWith(ARC_NOTE_KEY_PREFIX);
+  const seated = entry.messages.filter(isArcNote);
+  if (seated.length === 0) return state;
+  let heldArcNotes = state.heldArcNotes;
+  for (const note of seated) {
+    heldArcNotes = withHeldArcNote(heldArcNotes, {
+      type: "arc_note",
+      exchangeId: note.messageKey.slice(ARC_NOTE_KEY_PREFIX.length),
+      command: note.command ?? "",
+      text: note.text,
+      cwd: "",
+      timestamp: note.createdAt,
+    });
+  }
+  return {
+    ...state,
+    heldArcNotes,
+    scratch: withScratchEntry(state.scratch, turnKey, {
+      ...entry,
+      messages: entry.messages.filter((m) => !isArcNote(m)),
+    }),
+  };
+}
+
+/**
+ * Hold and seat arc notes at the edges of a stale stream, read once per
+ * event as a transition. Going stale, the notes already seated in the open
+ * turn are held ({@link holdSeatedArcNotes}). Current with notes held, each is
+ * seated in clock order through {@link handleArcNote}, exactly as if it had
+ * arrived now: into the open turn at its clock position when it narrates
+ * that turn, and otherwise as its own ink row, which `absorbArcNotes` moves
+ * into whichever committed turn its clock falls in — the restore path's rule,
+ * so a card that slept through a run reads as one that watched it.
+ */
+function seatHeldArcNotes(
+  prev: CodeSessionState,
+  result: { state: CodeSessionState; effects: Effect[] },
+): { state: CodeSessionState; effects: Effect[] } {
+  if (arcNoteStreamIsStale(result.state)) {
+    return arcNoteStreamIsStale(prev) ? result : { ...result, state: holdSeatedArcNotes(result.state) };
+  }
+  if (result.state.heldArcNotes.length === 0) return result;
+  const held = [...result.state.heldArcNotes].sort((a, b) => a.timestamp - b.timestamp);
+  let state: CodeSessionState = { ...result.state, heldArcNotes: [] };
+  const effects = [...result.effects];
+  for (const event of held) {
+    const seated = handleArcNote(state, event);
+    state = seated.state;
+    effects.push(...seated.effects);
+  }
+  return { state, effects };
+}
+
+/**
  * `arc_note` reducer handler — seat an arc gesture's quiet line ([P12])
  * where a reader would expect the sentence in a conversation.
  *
  * A note that arrives while a turn is open narrates work THAT turn is doing —
  * the seated session ran the verb between two of its own tool calls — so it
- * appends to the open turn's scratch as a `source: "arc"` system_note,
- * exactly the mid-turn seat a live compaction boundary takes
- * ({@link handleCompactBoundary}). It renders between the tool calls it
- * arrived among and commits with the turn.
+ * goes into the open turn's scratch as a `source: "arc"` system_note, the
+ * mid-turn seat a live compaction boundary takes ({@link
+ * handleCompactBoundary}). Its place among the turn's messages is its own
+ * clock, through {@link insertNoteByClock} — the same rule the restore pass
+ * ({@link absorbArcNotes}) applies — so a note that arrives a little late on
+ * its own channel still renders between the tool calls it happened among,
+ * and the live reading and every reopen agree. It commits with the turn.
  *
  * A note with no open turn (a verb run by hand from a bare terminal, a
  * run-start line landing between stages) falls back to its own quiet ink row
@@ -9792,11 +9928,18 @@ function handleShellExchange(
  * note does not narrate the turn — it introduces it — so it takes the
  * between-turns seat, whose row sorts by its own clock and lands above the
  * pending submission rather than inside the turn, under its ask.
+ *
+ * And a note heard while the card's stream is not current is not seated at
+ * all yet: it is held ({@link arcNoteStreamIsStale}), and seated by this same
+ * handler once the stream is current again ({@link seatHeldArcNotes}).
  */
 function handleArcNote(
   state: CodeSessionState,
   event: ArcNoteActionEvent,
 ): { state: CodeSessionState; effects: Effect[] } {
+  if (arcNoteStreamIsStale(state)) {
+    return { state: { ...state, heldArcNotes: withHeldArcNote(state.heldArcNotes, event) }, effects: [] };
+  }
   const turnKey = state.pendingTurn?.turnKey;
   const entry = turnKey !== undefined ? state.scratch.get(turnKey) : undefined;
   const predatesTurn =
@@ -9834,7 +9977,7 @@ function handleArcNote(
       ...state,
       scratch: withScratchEntry(state.scratch, turnKey, {
         ...entry,
-        messages: [...entry.messages, note],
+        messages: insertNoteByClock(entry.messages, note),
       }),
     },
     effects: [],
@@ -9945,6 +10088,19 @@ function settleGoalOnCancel(
  * class wrapper in `code-session-store.ts` processes the effects.
  */
 export function reduce(
+  state: CodeSessionState,
+  event: CodeSessionEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  return seatHeldArcNotes(state, reduceOnce(state, event));
+}
+
+/**
+ * One event's reduction, before arc notes held over a stale stream are
+ * seated. A catch-up that lapses re-applies the frames it set aside through
+ * this rather than {@link reduce}, so no note is seated in the middle of that
+ * replay, before the turns it commits are recorded as held tails.
+ */
+function reduceOnce(
   state: CodeSessionState,
   event: CodeSessionEvent,
 ): { state: CodeSessionState; effects: Effect[] } {

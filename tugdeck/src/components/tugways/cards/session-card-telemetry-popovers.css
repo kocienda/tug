@@ -425,6 +425,44 @@
   padding-top: 18px;
 }
 
+/* In a reading's shade CONTEXT stays a centred figure. The gauge grows with
+   the shade, from 180 px on a card about 600 px wide to 260 px on one about
+   1,100 px wide, and the legend keeps about the width it had in a popup, so
+   each number stays beside its label. Below the width at which the two no
+   longer fit side by side, the gauge stands above the legend. All by the
+   shade body's container (`reading-shade`), with nothing measured ([L06]). */
+@container reading-shade (width >= 0px) {
+  .session-context-popover-body {
+    justify-content: center;
+  }
+
+  .session-context-popover-gauge {
+    width: clamp(180px, calc(84px + 16cqi), 260px);
+  }
+
+  .session-context-popover-grid {
+    flex: 0 1 18rem;
+  }
+}
+
+@container reading-shade (width < 30rem) {
+  .session-context-popover-body {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .session-context-popover-gauge {
+    width: min(180px, 100%);
+  }
+
+  .session-context-popover-grid {
+    flex: none;
+    width: 100%;
+    max-width: 18rem;
+    padding-top: 0;
+  }
+}
+
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .session-context-popover-legend-label {
   color: var(--tug7-element-global-text-normal-muted-rest);
@@ -518,8 +556,14 @@
 
 .session-state-log-grid {
   display: grid;
+  /* The columns keep their own widths and stand at the leading edge, however
+     wide the reading is: a log reads from its left edge, and its values are
+     short fixed forms that spreading would only set apart. The last column
+     alone gives way, so on a card narrower than the log it ellipsizes rather
+     than running off the side. */
   grid-template-columns:
-    max-content max-content max-content max-content max-content;
+    max-content max-content max-content max-content minmax(0, max-content);
+  justify-content: start;
   column-gap: var(--tug-space-xl);
   row-gap: 4px;
   align-items: center;
@@ -543,6 +587,10 @@
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .session-state-log-interrupt {
   color: var(--tug7-element-global-text-normal-muted-rest);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* ============================================================================

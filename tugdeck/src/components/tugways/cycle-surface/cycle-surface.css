@@ -1,0 +1,203 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-card-primary-normal-well-rest      | informational
+  --tug7-element-global-text-normal-caution-rest       | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-global-text-normal-caution-rest       | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-text-normal-default-rest       | --tug7-surface-global-primary-normal-overlay-rest | content
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-overlay-rest | content
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | content       | -eyebrow, -quiet in a sketch's reading (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content       | -eyebrow, -quiet in what an arc opens to and on a cycle's rest line (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-card-primary-normal-well-rest      | informational | -quiet on the sidebar card's ground (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | -note in a sketch's reading (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -note: a refusal, the keeper's caution, an arc's gate and stale brief (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | -related in a sketch's reading (border) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | -related (border) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-overlay-rest | content       | `.session-arc-record-text`, a sketch's want (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-overlay-rest | content       | `.session-arc-record-text`, the approach and parts under the want (color) |
+ *
+ * Every class in the Context column is `.tug-cycle-surface` plus the suffix
+ * shown. What an arc opens to stands on its host's ground, which both hosts
+ * paint as the content surface; a sketch's reading stands on the raised
+ * surface of the popover or the panel that holds it.
+ */
+
+/* cycle-surface.css — what both drawings of a cycle share: the margin
+   measures each host sets, and the small text parts the arc line, what an
+   arc opens to and a sketch's reading are made of.
+
+   The drawings' own rules are in `cycle-rail.css` and `cycle-mapped.css`.
+
+   Laws: [L06] tone is a class and CSS; [L16] pairings declared; [L19]
+   component authoring guide; [L20] owns `--tugx-cycle-surface-*`. */
+
+/* The margin policy. A host sets five measures once and every part of a
+   cycle reads them; no part picks an inset of its own.
+
+     -gutter  the surface's edge: everything a cycle shows starts here.
+     -number  the arc number's column on an arc's line.
+     -indent  how far what an arc opens steps in from the gutter.
+     -gap     the space between a cycle's parts, top to bottom.
+     -section the space between the parts of what an arc opens.
+
+   Both hosts lay out what an arc opens the same way: it steps in past the
+   number and the small space after it, to stand under the arc's title, and
+   its parts stand a section apart. The shade has the width, so its gutter
+   is wider; nothing else differs. */
+.tug-cycle-rail {
+  --tugx-cycle-surface-gutter: var(--tug-space-lg);
+  --tugx-cycle-surface-number: 18px;
+  --tugx-cycle-surface-indent: calc(var(--tugx-cycle-surface-number) + var(--tug-space-sm));
+  --tugx-cycle-surface-gap: var(--tug-space-sm);
+  --tugx-cycle-surface-section: var(--tug-space-md);
+}
+
+.tug-cycle-mapped {
+  --tugx-cycle-surface-gutter: var(--tug-space-xl);
+  --tugx-cycle-surface-number: 18px;
+  --tugx-cycle-surface-indent: calc(var(--tugx-cycle-surface-number) + var(--tug-space-sm));
+  --tugx-cycle-surface-gap: var(--tug-space-sm);
+  --tugx-cycle-surface-section: var(--tug-space-md);
+}
+
+/* The one small-cap label every kind is named with. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-eyebrow {
+  flex: none;
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* One line of small parts, wrapping where it must. */
+.tug-cycle-surface-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  max-inline-size: 100%;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest, --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-surface-quiet {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-note {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* A labelled block of a reading: its eyebrow, and the lines under it. */
+.tug-cycle-surface-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  padding-top: var(--tug-space-sm);
+}
+
+/* What was said, where a sketch was written from. */
+.tug-cycle-surface-said {
+  min-width: 0;
+  font-style: italic;
+}
+
+/* Something a reading names beside itself: an earlier version, or the sketch
+   this one follows. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest, --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-surface-related {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  align-self: stretch;
+  padding: var(--tug-space-xs) var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-sm, 4px);
+}
+
+.tug-cycle-surface-related-press {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tug-cycle-surface-related-want {
+  min-width: 0;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.tug-cycle-surface-related-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  padding-top: var(--tug-space-2xs);
+}
+
+/* A sketch's text, as `recordBody` writes it, in its reading and in an
+   earlier version opened there: its want in the text's full ink, and the
+   approach and its parts under it quieter, so the want is what the eye takes
+   first. The reading stands on the overlay surface of the popover or the
+   panel that holds it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.session-arc-record-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.session-arc-record-text > p {
+  margin: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.session-arc-record-text > :not(:first-child) {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.session-arc-record-text > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+/* The wrapped map's own scroll, when a run has more rows than its well
+   shows. When its host has no more height to give an open arc, the map gives
+   some of its own, down to one line of marks, in the host's one movement. */
+.tug-cycle-surface-map {
+  max-block-size: 320px;
+  overflow-y: auto;
+  transition: max-block-size var(--tugx-cycle-adjust-move, 350ms) var(--tug-motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tug-cycle-surface-map {
+    transition: none;
+  }
+}

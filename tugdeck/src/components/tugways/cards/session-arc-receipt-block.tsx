@@ -57,19 +57,15 @@ import { arcTrackModel } from "@/components/tugways/tug-arc-track";
 import { formatDurationMs } from "@/lib/session-telemetry-format";
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import {
-  QuestionWizard,
-  type ParsedQuestion,
-} from "@/components/tugways/chrome/session-question-dialog";
+import { QuestionWizard } from "@/components/tugways/chrome/session-question-dialog";
 import { arcPressStore, type ArcPressActor } from "@/lib/arc-press-store";
 import {
   arcAskAnswer,
-  arcAskEvidence,
   arcAskEvidenceLead,
-  arcAskIsLive,
-  arcAskQuestion,
   arcAskRoute,
 } from "@/lib/arc-ask-question";
+import { PendingArcQuestionContext } from "@/lib/arc-pending-question";
+import { arcStopOffer, type ArcStopOffer } from "@/lib/arc-stop-offer";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { arcNoteParts } from "@/lib/arc-note-command";
 import { CardIdContext } from "@/lib/card-id-context";
@@ -144,7 +140,7 @@ export function arcReceiptNote(parsed: ParsedArcReceipt): string {
  * leaves. A stopped arc rests on the stage it stopped in and carries the
  * reason, which is what paints the strip's stopped tone.
  *
- * Exported for the same reason `shouldOfferResume` is: the deck's tests are
+ * Exported for the same reason `arcStopOffer` is: the deck's tests are
  * pure-logic `bun:test` with no fake DOM, so a reader only the JSX reaches is
  * a reader nothing can assert.
  */
@@ -193,35 +189,6 @@ export function finishedArcTrackModel(
     arc: { stage: "audit", done: true },
     stage: "audited",
   });
-}
-
-/**
- * Whether this row should end with the offer to pick the arc back up ([B04]).
- *
- * Three facts, and **all three come from the row itself**. The receipt has to
- * be a stop; the transcript must not already carry a later row answering it
- * ([F04]); and the stop must not be one of the two that end the arc, which the
- * frozen terminal sentence is the marker of ([B05]).
- *
- * There is deliberately no fourth fact asking whether the arc is *still*
- * stopped, because the only way to ask is a live store and a receipt may not
- * read the present into a row that reports a past ([F05]). What makes that
- * safe is the server: a resume on an arc carrying no stop binds and writes
- * nothing, so the worst case — an arc something else already resumed, still
- * fronting a button here — is a press that changes nothing ([B06]).
- *
- * Pure, and exported for the test suite.
- */
-export function shouldOfferResume(
-  parsed: ParsedArcReceipt,
-  superseded: boolean | undefined,
-): boolean {
-  return (
-    parsed.outcome === "stopped" &&
-    parsed.stop !== null &&
-    !parsed.stop.terminal &&
-    superseded !== true
-  );
 }
 
 /**
@@ -351,50 +318,11 @@ export const ARC_RESUME_OFFER_TITLE = "Resume this arc";
  */
 export const ARC_ASK_KEEP_STOPPED = "Keep Stopped";
 
-/** The caption under an ask's question: who is asking ([B02]). */
-export function arcAskCaption(stage: string): string {
-  return `the ${stage} stage asks`;
-}
-
-/**
- * What a stop receipt offers, read off the row ([B02], [B04], [B07]).
- *
- * An **ask** that carries its question offers it as the app's question
- * dialog: one question built from the receipt's own text, each choice an
- * option with what it does, the recommended one first, a typed reply beside
- * them, and cancel as Keep Stopped. A receipt written with labels alone, or
- * with no choices at all, offers the same dialog with what it has. Beside it
- * stands what the stage verified, guessed and tried. Every other stop offers
- * the one Resume it always has. `null` where {@link shouldOfferResume} says
- * there is nothing to offer.
- *
- * Pure and exported: the deck's tests are `bun:test` with no fake DOM.
+/*
+ * Whether a stop offers anything, and what — Resume or the question dialog —
+ * is `arcStopOffer` in `lib/arc-stop-offer.ts`, shared with the transcript's
+ * supersession walk so the two read one predicate. This block renders it.
  */
-export type ArcStopOffer =
-  | { kind: "resume" }
-  | {
-      kind: "ask";
-      question: ParsedQuestion;
-      caption: string;
-      evidence: ReturnType<typeof arcAskEvidence>;
-    };
-
-export function arcStopOffer(
-  parsed: ParsedArcReceipt,
-  superseded: boolean | undefined,
-): ArcStopOffer | null {
-  if (!shouldOfferResume(parsed, superseded) || parsed.stop === null) return null;
-  // An ask whose question did not land is a stop with nothing to answer, so
-  // it takes the plain offer rather than a dialog with no title.
-  const question = isArcAsk(parsed) ? arcAskQuestion(parsed.stop) : null;
-  if (question === null) return { kind: "resume" };
-  return {
-    kind: "ask",
-    question,
-    caption: arcAskCaption(parsed.stop.stage),
-    evidence: arcAskEvidence(parsed.stop),
-  };
-}
 
 /** `N stages`, singular when there is one. */
 export function arcStagesPhrase(count: number): string {
@@ -583,12 +511,13 @@ function useCardSession(cardId: string | null): string | null {
  *
  * **Pending is read beside the record, never into it.** The receipt's text is
  * the frozen record of what was asked, and it stays byte-identical; whether
- * the dialog over it is still waiting is read from the live arc model, so a
- * question answered elsewhere — the composer, a terminal's `arc answer`, the
- * Arcs card — stops being offered here without this row being rewritten. It
- * also survives a restart, a restored transcript and a rotated session: none
- * of those changes what the live arc says, and nothing holds a turn open over
- * it. While a press is in flight the dialog stands down, so the same answer
+ * the dialog over it is still waiting is the card's pending arc question
+ * (`PendingArcQuestionContext`), the one fact the card also stands its
+ * composer down on. This row mounts the dialog pending exactly when that fact
+ * names its own exchange, so a question answered elsewhere — a terminal's
+ * `arc answer`, the Arcs card — stops being offered here without this row
+ * being rewritten, an earlier ask of the same arc never mounts a second
+ * dialog, and a press in flight stands the dialog down so the same answer
  * cannot be sent twice.
  *
  * When the dialog is not pending the question stays on the receipt as text,
@@ -596,27 +525,19 @@ function useCardSession(cardId: string | null): string | null {
  */
 function ArcAskQuestion({
   arc,
+  exchangeId,
   offer,
   requestId,
 }: {
   arc: string;
+  exchangeId: string;
   offer: Extract<ArcStopOffer, { kind: "ask" }>;
   requestId: string;
 }): React.ReactElement {
   const cardId = useContext(CardIdContext);
   const fact = useArcForSession(useCardSession(cardId));
-  // An answer is a resume carrying words, so it holds the resume's press.
-  const resuming = useSyncExternalStore(
-    arcPressStore.subscribe,
-    () => arcPressStore.isPending(arc, "resume"),
-    () => false,
-  );
-  const keeping = useSyncExternalStore(
-    arcPressStore.subscribe,
-    () => arcPressStore.isPending(arc, "keep"),
-    () => false,
-  );
-  const pending = arcAskIsLive(fact, arc) && !resuming && !keeping;
+  const held = useContext(PendingArcQuestionContext);
+  const pending = held !== null && held.arc === arc && held.exchangeId === exchangeId;
   // The receipt's text is frozen for the row's life, so the question built
   // from it is one value; holding it keeps the dialog's question list one
   // identity across the renders a live store beat causes.
@@ -677,15 +598,14 @@ function ArcAskQuestion({
         onSubmit={onSubmit}
         onDecline={answer}
         onCancel={keepStopped}
-        // An arc stopped to ask holds no turn, so its question holds no card:
-        // the composer keeps the keyboard and is itself a way to reply ([B07]).
-        cardModal={false}
       />
     </div>
   );
 }
 
 export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactElement {
+  // Read before any early return so the hook order holds for every row.
+  const held = useContext(PendingArcQuestionContext);
   const parsed = parseArcReceipt(props.message.output);
   if (parsed === null) return <ShellExchangeBlock {...props} />;
   // A finished arc is a quiet line, not a receipt ([B04]). The record it used
@@ -723,6 +643,10 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
   // left above, as a quiet line.
   const note = arcReceiptNote(parsed);
   const offer = arcStopOffer(parsed, props.superseded);
+  // The row whose question holds the card cannot be folded away, as a turn's
+  // live question cannot: a held card always shows what holds it.
+  const holdsCard =
+    held !== null && held.arc === parsed.arc && held.exchangeId === props.message.exchangeId;
   const identity = (
     <span className="arc-receipt-identity">
       <ArcLifecycleBlock
@@ -746,6 +670,7 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
         phase={arcReceiptPhase(parsed, demoted)}
         status="ready"
         copyText={props.message.output}
+        forceExpanded={holdsCard}
       >
         <div className="arc-receipt-body">
           <ArcRecordBlock
@@ -769,6 +694,7 @@ export function SessionArcReceiptBlock(props: CommandBlockProps): React.ReactEle
           {offer?.kind === "ask" ? (
             <ArcAskQuestion
               arc={parsed.arc}
+              exchangeId={props.message.exchangeId}
               offer={offer}
               requestId={`arc-ask/${props.message.exchangeId}`}
             />

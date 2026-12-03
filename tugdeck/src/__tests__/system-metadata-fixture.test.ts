@@ -41,26 +41,26 @@ describe("createFixtureSessionMetadataStore", () => {
     const store = createFixtureSessionMetadataStore(rawJsonl);
     const snapshot = store.getSnapshot();
 
-    // Payload counts for the shipped v2.1.325 capture (unchanged from
-    // v2.1.322, which last moved them). The tugplug skills
-    // are the prefixed set the capture recorded — eight of them, under the
-    // arc door and stage names plus `brief`, `draft` and `viz` (the plugin's
+    // Payload counts for the shipped v2.1.332 capture. The tugplug skills
+    // are the prefixed set the capture recorded — nine of them, under the
+    // arc door and stage names plus `brief`, `draft`, `explain` and `viz` (the plugin's
     // own, which replaced the unprefixed `dataviz`); the capturing account's `anthropic-skills:*`
     // and `design` skills ride along too; the agent list is the built-in
     // Claude Code set. v2.1.285 added the local `/focus` command, and
     // v2.1.311 the `plugin-authoring` skill; v2.1.322 added the
-    // `send-to-project` skill and the `web-fetch` agent:
-    //   slash_commands: 77  (41 upgrade to "skill", 36 stay "local")
+    // `send-to-project` skill and the `web-fetch` agent; v2.1.332 added the
+    // `claude-approvals` skill, and the plugin added `tugplug:explain`:
+    //   slash_commands: 79  (43 upgrade to "skill", 36 stay "local")
     //   agents: 6
-    //   total after dedup: 83
-    expect(snapshot.slashCommands.length).toBe(83);
+    //   total after dedup: 85
+    expect(snapshot.slashCommands.length).toBe(85);
 
     const byCategory = new Map<string, number>();
     for (const cmd of snapshot.slashCommands) {
       byCategory.set(cmd.category, (byCategory.get(cmd.category) ?? 0) + 1);
     }
     expect(byCategory.get("local")).toBe(36);
-    expect(byCategory.get("skill")).toBe(41);
+    expect(byCategory.get("skill")).toBe(43);
     expect(byCategory.get("agent")).toBe(6);
   });
 
@@ -68,13 +68,13 @@ describe("createFixtureSessionMetadataStore", () => {
     const store = createFixtureSessionMetadataStore(rawJsonl);
     const provider = store.getCommandCompletionProvider();
     const hits = provider("tug");
-    // Eight commands start with `tug` (the `tugplug:` family) — those are the
+    // Nine commands start with `tug` (the `tugplug:` family) — those are the
     // strong prefix matches and must lead. Fuzzy/subsequence hits (e.g.
     // `extra-usage`, where t…u…g appears in order) are still offered — that's
     // the @-file popup's behavior — but rank strictly below the prefix matches.
     const prefixed = hits.filter((h) => h.label.startsWith("tugplug:"));
-    expect(prefixed.length).toBe(8);
-    expect(hits.slice(0, 8).every((h) => h.label.startsWith("tugplug:"))).toBe(true);
+    expect(prefixed.length).toBe(9);
+    expect(hits.slice(0, 9).every((h) => h.label.startsWith("tugplug:"))).toBe(true);
     for (const h of hits) {
       expect(h.atom.type).toBe("command");
     }

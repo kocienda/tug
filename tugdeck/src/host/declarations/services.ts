@@ -456,10 +456,10 @@ export const exportSessionToHost = defineToHost({
 });
 
 /**
- * The three formats a share makes. A Markdown artifact travels as `text`; a
- * PDF or PNG is a file the host rendered, named by `path`.
+ * The four formats a share makes. A Markdown artifact travels as `text`; an
+ * RTF, PDF or PNG is a file the host rendered, named by `path`.
  */
-const shareFormat = literal("markdown", "pdf", "png");
+const shareFormat = literal("markdown", "rtf", "pdf", "png");
 
 /**
  * Show a share's artifact in the host's preview sheet: the scrubbed Markdown
@@ -474,6 +474,7 @@ export const sharePreviewToHost = defineToHost({
   samples: [
     { id: "share-1", format: "markdown", text: "# Session\n", path: "" },
     { id: "share-2", format: "pdf", text: "", path: "/tmp/tug-share/share-2.pdf" },
+    { id: "share-5", format: "rtf", text: "", path: "/tmp/tug-share/share-5.rtf" },
   ],
   refused: [
     "share-1",
@@ -534,8 +535,11 @@ export const sharePickToHost = defineToHost({
   ],
 });
 
-/** The two formats the host renders from the share page. */
-const shareRenderFormat = literal("pdf", "png");
+/**
+ * The formats the host renders: a PDF or PNG from the share page, and RTF
+ * converted from standalone HTML with no page at all.
+ */
+const shareRenderFormat = literal("pdf", "png", "rtf");
 
 /**
  * Render a share document (`ShareRenderDocument`, as JSON) to a file: the host
@@ -549,6 +553,7 @@ export const shareRenderToHost = defineToHost({
   samples: [
     { id: "share-render-1", format: "png", document: "{\"version\":1}" },
     { id: "share-render-2", format: "pdf", document: "{}" },
+    { id: "share-render-3", format: "rtf", document: "<!DOCTYPE html><p>Hi</p>" },
   ],
   refused: [
     "share-render-1",
@@ -678,6 +683,22 @@ export const pathChosenToPage = defineToPage({
     { id: "tug-path-1", path: 7, paths: [] },
     { id: "tug-path-1", path: "/Users/me/notes.md" },
   ],
+});
+
+/**
+ * The file paths a drag entering this page carries, read by the host off the
+ * drag's pasteboard — empty for a drag with no files. WebKit hides a Finder
+ * drag's locations from the page, so this is how a drop learns them.
+ */
+export const dragFilesToPage = defineToPage({
+  member: "onDragFiles",
+  to: "any",
+  codec: obj({ paths: arr(str) }),
+  samples: [
+    { paths: ["/Users/me/Desktop/notes.pdf"] },
+    { paths: [] },
+  ],
+  refused: [["/Users/me/Desktop/notes.pdf"], { paths: [7] }, {}],
 });
 
 export const exportDoneToPage = defineToPage({

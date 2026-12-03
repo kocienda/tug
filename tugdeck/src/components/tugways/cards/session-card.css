@@ -139,7 +139,8 @@
 .session-view-pane[data-view="changes"],
 .session-view-pane[data-view="history"],
 .session-view-pane[data-view="share"],
-.session-view-pane[data-view="arc"] {
+.session-view-pane[data-view="arc"],
+.session-view-pane[data-view="reading"] {
   flex: none;
   position: absolute;
   inset: 0;
@@ -154,13 +155,6 @@
    the `body` variable the shade reads live, so the wrapper's value wins. */
 .session-view-pane[data-view="share"] {
   --tugx-shade-alpha: 1;
-}
-
-/* While the Share shade stands, the transcript's jump-to-latest button rises
-   with the transcript's bottom inset, so it floats above the shade rather
-   than under it. Zero otherwise. */
-.session-view-slot .tug-jump-to-bottom-button {
-  --tugx-jump-bottom: calc(16px + var(--tugx-session-share-inset, 0px));
 }
 
 /* Changes / History slot views. Each fills its pane and scrolls its own
@@ -688,12 +682,8 @@
      pixels below the status indicator dot above. Bump just the
      end side to `2xl` (24px) so there's generous breathing room
      between the bottom-most Z1B and the status surface. */
-  /* While the Share shade stands over the transcript's bottom edge, its
-     height (`--tugx-session-share-inset`, written on the view slot by the
-     card as the shade sizes) joins the end side, so the newest turns can be
-     scrolled clear of it and marked. Zero otherwise. */
-  --tugx-list-view-padding-block-end: calc(var(--tug-space-2xl) + var(--tugx-session-share-inset, 0px));
-  --tugx-list-view-scroll-padding-end: calc(var(--tug-space-2xl) + var(--tugx-session-share-inset, 0px));
+  --tugx-list-view-padding-block-end: var(--tug-space-2xl);
+  --tugx-list-view-scroll-padding-end: var(--tug-space-2xl);
 
   /* Static fallback for the entry-header pin offset. The shared
    * PinStackController in `tug-transcript-entry.tsx` writes the live
@@ -1173,10 +1163,15 @@
   align-self: center;
 }
 
+/* The project directory strip — Browse, the path field and its chevron — is a
+   permanent part of the sheet, directly under the Sessions list. It never
+   gives up height: the list is the one part of the sheet that shrinks. */
 .session-card-picker-field {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-md);
+  flex: 0 0 auto;
+  margin-top: var(--tug-space-lg);
 }
 
 /* Keep a session row's trash icon visible while its confirm popover is open
@@ -1461,15 +1456,11 @@
   visibility: visible;
 }
 
-/* ---- The other-folder row ---------------------------------------------------
-   The door to a typed path and Browse. Quiet: it is the exception, not the
-   way in. */
-.session-card-picker-other.tug-list-row .tug-list-row-leading {
-  color: var(--tug7-element-global-icon-normal-muted-rest);
-}
-
+/* ---- The Show more row ------------------------------------------------------
+   Ends a project that holds more sessions than it shows. Quiet: it is a way
+   to see more of the list, not one of its sessions. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.session-card-picker-other .tug-list-row-title {
+.session-card-picker-more .tug-list-row-title {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 

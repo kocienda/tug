@@ -1,28 +1,34 @@
 /**
  * at0902-cycle-shade-sized-by-content.test.ts — the cycle shade is as tall as
- * what it holds when it rises, holds no blank space, and holds its height
- * while it is up, so a press on the map never moves the map.
+ * what it holds when it rises and holds no blank space; a press on the map
+ * does not move the map for a beat, and then the shade shows what it opened.
  *
  * The cycle is a cycle of one, made through `tugtool cycle` in a scratch
  * project by the card's own session: one sketch, A, and one ready entry from
  * it. Nothing is running and the session is bound to no arc, so the shade
  * shows the cycle the session wrote. What is read:
  *
- *   1. The shade's body is the cycle body, and its list holds the sketch and
- *      the entry, both closed.
+ *   1. The shade's body is the cycle body: the map, and under it one line,
+ *      the ready entry, closed. The sketch is its seal on the map and has no
+ *      row (the sketch row this file counted is removed from the shade).
  *   2. The shade is shorter than the four fifths it may take: it is sized by
  *      what it holds.
- *   3. Nothing stands under the last row: the list's bottom edge is the last
- *      asset's, and the list has nothing to scroll to.
- *   4. A press on the entry's tile opens it in place, and it is wholly in view
- *      in the list. The shade's height and the map's place on the screen are
- *      what they were before the press: the shade does not hop.
+ *   3. Nothing stands under the line: the scroller's bottom edge is the
+ *      line's, past the scroller's own padding, and it has nothing to scroll
+ *      to.
+ *   4. A press on the entry's tile opens it in place. For the frames inside
+ *      150 ms of the press, the shade's height and the map's place on the
+ *      screen are what they were before it. Once the shade has moved, the
+ *      entry stands at the list's top, wholly inside it, with nothing hidden
+ *      below it. This reverses "a press in the shade never moves the map": the map
+ *      holds still for a beat, and then the shade makes one movement.
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.css
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.css
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade-model.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-adjust.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -31,6 +37,14 @@ import { resolve } from "node:path";
 
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
+import {
+  armAdjustRecorder,
+  awaitAdjusted,
+  collectAdjustSamples,
+  expectFrames,
+  expectHeldForBeat,
+  pageBeatMs,
+} from "./cycle-adjust-probe";
 import { restoreSettled } from "./overlay-fixture";
 import {
   mkTempTugbank,
@@ -56,7 +70,7 @@ const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
-const LIST = `${BODY} [data-slot="session-cycle-shade-list"]`;
+const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const TILE_1 = `${MAP} .tug-cycle-map-tile[aria-label^="1,"]`;
 
@@ -118,10 +132,14 @@ interface SizeReading {
   mapTop: number;
   /** The list's scrollable overflow: scroll height less client height. */
   overflow: number;
-  /** From the last asset's bottom edge to the list's. */
+  /** From the last asset's bottom edge to the list's, less the list's own padding. */
   tail: number;
   /** Whether the entry's asset is wholly inside the list's visible box. */
   entryInView: boolean;
+  /** From the list's top, past its padding, to the entry's top. */
+  lead: number;
+  /** What of the list lies below its visible box. */
+  hiddenBelow: number;
 }
 
 const read = (app: App): Promise<SizeReading> =>
@@ -129,7 +147,7 @@ const read = (app: App): Promise<SizeReading> =>
     `(() => {
        const shade = document.querySelector(${JSON.stringify(SHADE)});
        const list = document.querySelector(${JSON.stringify(LIST)});
-       const assets = Array.from(list.querySelectorAll('[data-slot="session-cycle-shade-asset"]'));
+       const assets = Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"]'));
        const last = assets[assets.length - 1];
        const box = list.getBoundingClientRect();
        const entry = list.querySelector('[data-asset="e1"]')?.getBoundingClientRect();
@@ -142,8 +160,10 @@ const read = (app: App): Promise<SizeReading> =>
          hostHeight: round(shade.offsetParent.getBoundingClientRect().height),
          mapTop: round(document.querySelector(${JSON.stringify(MAP)}).getBoundingClientRect().top),
          overflow: list.scrollHeight - list.clientHeight,
-         tail: round(box.bottom - last.getBoundingClientRect().bottom),
+         tail: round(box.bottom - last.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom)),
          entryInView: entry !== undefined && entry.top >= box.top - 1 && entry.bottom <= box.bottom + 1,
+         lead: entry === undefined ? -1 : round(entry.top - box.top - parseFloat(getComputedStyle(list).paddingTop)),
+         hiddenBelow: list.scrollHeight - list.clientHeight - list.scrollTop,
        };
      })()`,
   );
@@ -193,34 +213,39 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
         const rest = await read(app);
         note("at0902 at rest", JSON.stringify(rest));
         expect(rest.form, "the shade draws the cycle body").toBe("several");
-        expect(rest.assets, "its list holds the sketch and the entry").toEqual(["sA", "e1"]);
-        expect(rest.opened, "both closed").toEqual([]);
+        expect(rest.assets, "one line stands under the map: the ready entry").toEqual(["e1"]);
+        expect(rest.opened, "closed").toEqual([]);
         expect(rest.shadeHeight, "the shade is shorter than its four-fifths cap").toBeLessThan(rest.hostHeight * 0.8 - 1);
         expect(rest.overflow, "the list has nothing to scroll to").toBeLessThanOrEqual(1);
         expect(rest.tail, "nothing stands under the last row").toBeLessThanOrEqual(1);
 
+        // The press is read frame by frame: the shade holds still for the
+        // beat, then moves once to show what the press opened.
+        await armAdjustRecorder(app.body("A"), { host: SHADE, map: MAP, scroller: LIST });
         await app.body("A").click(TILE_1);
-        // The list scrolls smoothly to bring the opened entry into view, since
-        // the shade holds its height; wait for the scroll to bring it in.
+        await awaitAdjusted(app.body("A"), SHADE, await pageBeatMs(app.body("A")));
+        const samples = await collectAdjustSamples(app.body("A"));
+        note("at0902 press frames", JSON.stringify(samples.filter((s) => s.t < 400)));
+        // The smooth scroll that brings the opened row to the top is over.
         await app.body("A").waitForCondition<boolean>(
           `(() => {
              const list = document.querySelector(${JSON.stringify(LIST)});
-             const entry = list?.querySelector('[data-asset="e1"][data-open]');
+             const entry = list?.querySelector('[data-asset="e1"]');
              if (!list || !entry) return false;
-             const box = list.getBoundingClientRect();
-             const at = entry.getBoundingClientRect();
-             return at.top >= box.top - 1 && at.bottom <= box.bottom + 1;
+             const pad = parseFloat(getComputedStyle(list).paddingTop);
+             return Math.abs(entry.getBoundingClientRect().top - list.getBoundingClientRect().top - pad) <= 1.5;
            })()`,
-          { timeoutMs: 8_000 },
-        ).catch(() => false);
-        await atRest(app);
+          { timeoutMs: 5_000 },
+        );
         const pressed = await read(app);
         note("at0902 tile pressed", JSON.stringify(pressed));
+        expectFrames(samples);
+        expectHeldForBeat(samples, 150, "the shade under the press");
         expect(pressed.opened, "the pressed entry opens in place").toEqual(["e1"]);
-        expect(pressed.entryInView, "and stands wholly in view").toBe(true);
+        expect(pressed.entryInView, "and once the shade has moved it stands wholly in view").toBe(true);
+        expect(Math.abs(pressed.lead), "at the list's top").toBeLessThanOrEqual(1.5);
+        expect(pressed.hiddenBelow, "with nothing hidden below it").toBeLessThanOrEqual(1);
         expect(pressed.tail, "still with nothing under the last row").toBeLessThanOrEqual(1);
-        expect(pressed.shadeHeight, "the shade keeps the height it rose to").toBe(rest.shadeHeight);
-        expect(pressed.mapTop, "so the map does not move under the press").toBe(rest.mapTop);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

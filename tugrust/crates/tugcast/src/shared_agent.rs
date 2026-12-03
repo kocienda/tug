@@ -80,6 +80,12 @@ fn idle_reap(class: JobClass) -> Duration {
 /// for, so the lane never became warm and every classify was a cold classify.
 const COLD_START_BUDGET: Duration = Duration::from_secs(4);
 
+/// Whether a caller of `job` waits for a freshly spawned worker rather than
+/// degrading at once: true when its ceiling is at least [`COLD_START_BUDGET`].
+pub(crate) fn waits_for_cold(job: &JobSpec) -> bool {
+    job.timeout >= COLD_START_BUDGET
+}
+
 /// Ceiling on a warmup turn — the throwaway first turn that makes a freshly
 /// spawned worker warm. Nobody is waiting on it, so it is generous; it exists
 /// only so a worker that never answers is retired rather than held forever.
@@ -389,7 +395,7 @@ impl SharedAgentPool {
         // is warm for the next question.
         let worker = match acquired {
             Acquired::Warm(worker) => worker,
-            Acquired::Cold { worker, fresh } if spec.timeout < COLD_START_BUDGET => {
+            Acquired::Cold { worker, fresh } if !waits_for_cold(spec) => {
                 if fresh {
                     self.warm(worker, turn);
                 }
@@ -1204,7 +1210,7 @@ The first word of the line ALWAYS names a real program installed on this machine
 
 SHELL — they meant to run the program. Anything after the first word is an argument to it: a file name, a directory, a flag, a path, or a subcommand.
 
-PROMPT — they were writing to the assistant. The line reads as English prose: it contains an article, a pronoun, a preposition, or it asks a question.
+PROMPT — they were writing to the assistant. The line reads as English: a request, a question, or a description of work to do. An article, a pronoun or a preposition is a sure sign, but a request needs none of them — people write to an assistant in shorthand, and a verb followed by words naming the work is a request all the same.
 
 The two mistakes are not equal. A wrong SHELL runs a command nobody asked for and cannot be taken back. A wrong PROMPT costs one keystroke to retype. When the line could be read either way, answer PROMPT.
 
@@ -1216,7 +1222,7 @@ const CLASSIFY_INSTRUCTIONS: &str = concat!(
     classify_core!(),
     "
 
-Decide by what follows the first word. A bare word that could name a file or a directory means SHELL. An English phrase means PROMPT.
+Decide by what follows the first word. A flag, a path, a file name, or one bare word that could name a file, a directory or a target means SHELL. Words that name work to be done — a thing to build, fix, find or produce — mean PROMPT, with or without an article.
 
 cd tugrust => SHELL
 rg TODO src => SHELL
@@ -1226,6 +1232,8 @@ head over to the docs => PROMPT
 open an issue for this bug => PROMPT
 make this function faster => PROMPT
 why is the test failing => PROMPT
+make login page responsive => PROMPT
+open pull request => PROMPT
 
 The line:"
 );
@@ -1256,6 +1264,7 @@ curl -sS --compressed https://example.com/api => SHELL
 curl the config down from the staging box => PROMPT
 docker compose up --detach --wait => SHELL
 docker the worker into a smaller image => PROMPT
+curl staging config => PROMPT
 
 The line:"
 );

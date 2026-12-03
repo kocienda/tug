@@ -64,8 +64,14 @@ export function arcMarkFraction(
 
 export interface ArcLifecycleMarkProps {
   model: ArcTrackModel;
-  /** `rail` beside other rails (the Arcs card's rows); `read` on a reading surface. */
-  size?: "rail" | "read";
+  /**
+   * `rail` beside other rails (the Arcs card's rows); `read` on a reading
+   * surface; `row` at the trailing edge of a row of text, where the larger
+   * pill is set beside its word and its step count at the row's own text
+   * size.
+   * @selector .tug-arc-lifecycle-mark[data-size="rail" | "read" | "row"]
+   */
+  size?: "rail" | "read" | "row";
   /** The arc's name, for the accessible sentence. */
   name?: string;
   /**
@@ -148,7 +154,7 @@ export function ArcLifecycleMark({
         />
         {/* One pixel proud of the pill's own band, the same relation the
             full register's glyph keeps to the track. */}
-        <ArcPhaseMark model={model} size={size === "read" ? 11 : 9} />
+        <ArcPhaseMark model={model} size={size === "rail" ? 9 : 11} />
         {showWord ? (
           <span
             className="tug-arc-lifecycle-mark-word"

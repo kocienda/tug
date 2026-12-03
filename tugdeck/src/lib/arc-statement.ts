@@ -62,6 +62,9 @@ export function parseArcStatement(text: string): ArcStatementParse {
     return { error: `$: not JSON: ${e instanceof Error ? e.message : String(e)}` };
   }
   if (!isObject(root)) return { error: "$: not an object" };
+  // serde_json refuses a `\u` escape that leaves half a surrogate pair, and
+  // `JSON.parse` keeps it; the twins agree on the stricter reading.
+  if (holdsLoneSurrogate(root)) return { error: "$: not JSON: a lone surrogate escape" };
   if (!("tugarcs" in root)) return { error: "tugarcs: missing" };
   if (root.tugarcs !== 1) return { error: "tugarcs: must be 1" };
   if (!("arcs" in root)) return { error: "arcs: missing" };
@@ -135,23 +138,131 @@ export function parseArcStatement(text: string): ArcStatementParse {
     out.push(arc);
   });
 
-  // An `after` naming no arc of the statement may name one already on the
-  // cycle, which only the apply can say; it is kept and warned of.
-  const names = new Set(out.map((a) => a.name));
-  out.forEach((arc, i) => {
+  const vetted = vetArcs(out);
+  if ("error" in vetted) return vetted;
+  return { arcs: vetted.arcs, warnings: [...warnings, ...vetted.warnings] };
+}
+
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+
+function holdsLoneSurrogate(value: unknown): boolean {
+  if (typeof value === "string") return LONE_SURROGATE.test(value);
+  if (Array.isArray(value)) return value.some(holdsLoneSurrogate);
+  if (isObject(value)) {
+    return Object.entries(value).some(([k, v]) => LONE_SURROGATE.test(k) || holdsLoneSurrogate(v));
+  }
+  return false;
+}
+
+/** A brief path in the one spelling entries compare in: trimmed, any leading `./` off. */
+export function normalBrief(brief: string): string {
+  let path = brief.trim();
+  while (path.startsWith("./")) path = path.slice(2);
+  return path;
+}
+
+function outsideCheckout(brief: string): boolean {
+  return brief.startsWith("/") || brief.split("/").includes("..");
+}
+
+/**
+ * What a statement keeps of its arcs: the twin of the core's `statement::vet`,
+ * the one rule its check and its reader also run. Each brief is normalized and
+ * one empty or outside the checkout is left out; an `after` naming no arc of
+ * the statement is kept and warned of; waits that loop among the statement's
+ * own arcs refuse it whole.
+ */
+export function vetArcs(arcs: StatedArc[]): { arcs: StatedArc[]; warnings: string[] } | { error: string } {
+  const warnings: string[] = [];
+  const kept: Array<[number, StatedArc]> = [];
+  arcs.forEach((arc, i) => {
+    const brief = normalBrief(arc.brief);
+    if (brief === "") {
+      warnings.push(`arcs[${i}].brief: empty, left out`);
+      return;
+    }
+    if (outsideCheckout(brief)) {
+      warnings.push(`arcs[${i}].brief: ${brief} is outside the checkout, left out`);
+      return;
+    }
+    kept.push([i, { ...arc, brief }]);
+  });
+  const names = new Set(kept.map(([, a]) => a.name));
+  for (const [i, arc] of kept) {
     for (const n of arc.after ?? []) {
       if (!names.has(n)) {
         warnings.push(`arcs[${i}].after: ${n} is not in this statement, so it must already be on the cycle`);
       }
     }
-  });
+  }
+  const at = statementLoop(kept.map(([, a]) => a));
+  if (at !== null) {
+    const [i, arc] = kept[at];
+    return { error: `arcs[${i}].after: the waits close a loop through ${arc.name}` };
+  }
+  return { arcs: kept.map(([, a]) => a), warnings };
+}
 
-  return { arcs: out, warnings };
+/** The index of an arc on a loop through the waits: its `after`, else the arc before it. */
+function statementLoop(arcs: StatedArc[]): number | null {
+  const index = new Map(arcs.map((a, k) => [a.name, k]));
+  const deps = arcs.map((a, k) =>
+    a.after !== undefined
+      ? a.after.flatMap((n) => (index.has(n) ? [index.get(n) as number] : []))
+      : k > 0
+        ? [k - 1]
+        : [],
+  );
+  const mark = new Array<number>(arcs.length).fill(0);
+  const visit = (k: number): number | null => {
+    if (mark[k] === 1) return k;
+    if (mark[k] === 2) return null;
+    mark[k] = 1;
+    for (const d of deps[k]) {
+      const at = visit(d);
+      if (at !== null) return at;
+    }
+    mark[k] = 2;
+    return null;
+  };
+  for (let k = 0; k < arcs.length; k++) {
+    const at = visit(k);
+    if (at !== null) return at;
+  }
+  return null;
+}
+
+/** The slash command that opens an arc, without its slash. */
+export const ARC_COMMAND = "arc";
+
+/** What follows the command's name when it opens a stated arc: the arc's name, then its brief. */
+export function arcCommandArgs(arc: Pick<StatedArc, "name" | "brief">): string {
+  return `${arc.name} @${arc.brief}`;
 }
 
 /** The command that opens a stated arc, as the brief skill writes it. */
 export function arcCommandText(arc: Pick<StatedArc, "name" | "brief">): string {
-  return `/arc ${arc.name} @${arc.brief}`;
+  return `/${ARC_COMMAND} ${arcCommandArgs(arc)}`;
+}
+
+/**
+ * The name `/arc` gives an arc handed a brief and no name: the brief's file
+ * stem, with a trailing `-brief` removed. `briefs/one-door-brief.md` is
+ * `one-door`.
+ */
+export function arcNameFromBrief(brief: string): string {
+  const file = brief.slice(brief.lastIndexOf("/") + 1);
+  const stem = file.endsWith(".md") ? file.slice(0, -3) : file;
+  return stem.endsWith("-brief") && stem.length > "-brief".length ? stem.slice(0, -"-brief".length) : stem;
+}
+
+/**
+ * The arc a cycle's entry opens as: the name it was queued under, else the
+ * one `/arc` would derive from its brief.
+ */
+export function entryStatedArc(entry: { name?: string; brief: string }): Pick<StatedArc, "name" | "brief"> {
+  const brief = normalBrief(entry.brief);
+  return { name: entry.name !== undefined && entry.name !== "" ? entry.name : arcNameFromBrief(brief), brief };
 }
 
 /** Where a stated arc stands. */

@@ -88,10 +88,10 @@ export function arcAskEvidenceLead(kind: "found" | "guessed" | "tried"): string 
 }
 
 /**
- * Whether `arc` is still stopped on its question in the live model — the
- * fact the dialog's pending reads, and the one the composer reads to know a
- * typed message is the answer. A fact about another arc, a finished arc, and
- * an arc that has moved on are all `false`.
+ * Whether `arc` is still stopped on its question in the live model — one of
+ * the three facts the card's pending arc question rests on
+ * (`lib/arc-pending-question.ts`). A fact about another arc, a finished arc,
+ * and an arc that has moved on are all `false`.
  */
 export function arcAskIsLive(fact: ArcSessionFact | null, arc: string): boolean {
   return (
@@ -101,14 +101,6 @@ export function arcAskIsLive(fact: ArcSessionFact | null, arc: string): boolean 
     fact.arc.done !== true &&
     fact.arc.stopped === ARC_ASK_STOP_WORD
   );
-}
-
-/**
- * The arc a card's composer is answering, or `null` when no question is up:
- * the card's arc, when it is stopped on its question.
- */
-export function arcAwaitingReply(fact: ArcSessionFact | null): string | null {
-  return fact !== null && arcAskIsLive(fact, fact.name) ? fact.name : null;
 }
 
 /** The facts the line toward the join is read from — a slice of the live fact. */

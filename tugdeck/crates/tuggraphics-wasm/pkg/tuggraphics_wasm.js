@@ -46,6 +46,22 @@ export function find_text(source, layers) {
 }
 
 /**
+ * The cycle map's routed wires, drawn by the diagram pen's connector:
+ * each wire's line and head as SVG path data, its width and its dash.
+ * @param {string} source
+ * @returns {any}
+ */
+export function map_wires(source) {
+    const ptr0 = passStringToWasm0(source, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.map_wires(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Validates and renders a layer 0 program in deck mode.
  * @param {string} source
  * @param {string} id_prefix

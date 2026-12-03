@@ -107,14 +107,19 @@ import {
   workspacePanes,
   paneRenderWidthOf,
   railAllocationOf,
+  railAskWith,
+  railAsksWithout,
   railMembersOf,
+  railRoomFor,
+  sweptRailAsks,
+  type RailRoom,
   placeMembers,
   placeRunsMoved,
   type PlaceRuns,
 } from "./deck-store-selectors";
 import { resolveCloseSuccessor } from "./lib/close-successor";
 import { FocusTrail, type FocusTrailDirection } from "./lib/focus-trail";
-import { fitHeights, railNaturalOf } from "./lib/rail-fit";
+import { fitHeights, fitOneMemberShares, railNaturalOf } from "./lib/rail-fit";
 import { sidebarWidthStore } from "./lib/sidebar-width-store";
 import {
   clampRailWidth,
@@ -2805,6 +2810,10 @@ export class DeckManager implements IDeckManagerStore {
     // reveal is removed by a writer that is not the arrival's own, so the
     // mark is swept here, where every removal lands ([B08]).
     this.deckState = sweptArriving(this.deckState);
+    // And no rail ask outlives the rail it was made of: a member leaving,
+    // arriving or moving is a change of membership, which drops the ask in
+    // the commit that made it ([B18]).
+    this.deckState = sweptRailAsks(this.deckState);
     // Dev-only invariant check. Fires after every mutation so violations
     // surface at the site that produced them rather than downstream where
     // the symptom manifests. Guarded so production builds pay no cost.
@@ -3711,6 +3720,18 @@ export class DeckManager implements IDeckManagerStore {
       if (!Number.isFinite(weight) || weight < 0) continue;
       weights[componentId] = weight;
     }
+    // A new division is the hand's, and a standing ask on this side goes
+    // with the division it was made over, in the same commit ([B18] of
+    // `briefs/cycle-click-then-adjust-brief.md`): a sash release and Resize
+    // Sidebars to Fit both land here.
+    const railAsks = railAsksWithout(
+      this.deckState.railAsks,
+      railMembersOf(this.deckState, side).map((member) => member.componentId),
+    );
+    if (railAsks !== this.deckState.railAsks) {
+      const { railAsks: _dropped, ...rest } = this.deckState;
+      this.deckState = railAsks === undefined ? rest : { ...rest, railAsks };
+    }
     this._reimpose(withRailShares(this.deckState.imposition, side, weights));
   }
 
@@ -3760,6 +3781,37 @@ export class DeckManager implements IDeckManagerStore {
       if (Object.keys(shares).length === 0) continue;
       this.setRailShares(side, shares);
     }
+  }
+
+  /**
+   * *Resize to Fit* for one rail card: stand the card of `cardId` at the
+   * height its content asks for, read from the DOM at this moment, and leave
+   * every other member where it stood — the cards below absorb the
+   * difference, and none of them is refit (`fitOneMemberShares`). The answer
+   * goes in through `setRailShares`, the path a sash's release takes, so the
+   * division is the hand's from then on, any standing ask on the rail is
+   * dropped, and nothing re-runs it — {@link resizeSidebarsToFit}'s rule.
+   *
+   * Nothing happens for a card on no shared rail of two or more, which is
+   * where {@link railRoomOf} answers `null`, nor for a card whose content
+   * cannot be read.
+   */
+  fitRailMember(cardId: string): void {
+    if (this.railRoomOf(cardId) === null) return;
+    const run = this.getRailRunHeight();
+    if (run === null) return;
+    const state = this.deckState;
+    const componentId = state.cards.find((card) => card.id === cardId)?.componentId;
+    if (componentId === undefined) return;
+    const side = sidebarSide(state.imposition, componentId);
+    const componentIds = railMembersOf(state, side).map((member) => member.componentId);
+    const index = componentIds.indexOf(componentId);
+    const natural = railNaturalOf(componentId, run);
+    if (index < 0 || natural === null) return;
+    const members = placeMembers(state, "rail", componentIds, state.imposition.rails?.[side]?.shares);
+    const shares = fitOneMemberShares(members, index, natural, run, RAIL_SEAM_PX);
+    if (Object.keys(shares).length === 0) return;
+    this.setRailShares(side, shares);
   }
 
   /**
@@ -6073,6 +6125,35 @@ export class DeckManager implements IDeckManagerStore {
     // reveal will write as the bid ([B04]); the watch standing over the
     // member re-asks its decision now that one has landed.
     this.arrivalWatches.get(memberId)?.decide();
+  }
+
+  /**
+   * The Cycles & Arcs card's passing ask for its rail height, or its drop
+   * ([B09], [B18] of `briefs/cycle-click-then-adjust-brief.md`). The whole
+   * decision is {@link railAskWith}; this is the commit around it, with
+   * {@link DeckManager.setSheetReservation}'s no-notify-on-no-change guard,
+   * so a card re-asking the height it already stands at arms no settle.
+   *
+   * The notify is what moves the rail: the canvas's settle reads the new
+   * division through `railAllocationOf` and carries every member of the side
+   * on one fused beat, the settle engine's rule for a rail ask.
+   */
+  setRailAsk(memberId: string, height: number | null): void {
+    const railAsks = railAskWith(this.deckState, memberId, height, this.getRailRunHeight());
+    if (railAsks === this.deckState.railAsks) return;
+    const { railAsks: _dropped, ...rest } = this.deckState;
+    this.deckState = railAsks === undefined ? rest : { ...rest, railAsks };
+    this.notify("setRailAsk");
+  }
+
+  /**
+   * What the card of `cardId` can ask its rail for — {@link railRoomFor} over
+   * the rail run this manager measures off its own container.
+   */
+  railRoomOf(cardId: string): RailRoom | null {
+    const componentId = this.deckState.cards.find((card) => card.id === cardId)?.componentId;
+    if (componentId === undefined) return null;
+    return railRoomFor(this.deckState, componentId, this.getRailRunHeight());
   }
 
   /**

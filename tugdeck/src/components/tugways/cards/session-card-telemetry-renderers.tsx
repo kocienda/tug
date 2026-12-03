@@ -67,6 +67,7 @@ import {
 } from "@/components/tugways/focus-manager";
 import { CardIdContext } from "@/lib/card-id-context";
 import { SessionPlacard } from "./session-placard";
+import { SessionReadingShade } from "./session-reading-shade";
 import { SessionTelemetryCell } from "./session-telemetry-cell";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
@@ -113,7 +114,8 @@ import { readModelCatalog } from "@/lib/model-catalog";
 import type { SessionMetadataStore } from "@/lib/session-metadata-store";
 import type { SideQuestionStore } from "@/lib/side-question-store";
 import type { PendingContextStore } from "@/lib/pending-context-store";
-import type { ArcShadeController } from "@/lib/arc-shade-controller";
+import type { ArcShadeController, RaisedShade, ReadingShadeKind } from "@/lib/arc-shade-controller";
+import type { ElementSlot } from "@/lib/element-slot";
 import { useSessionStateChanges } from "@/lib/session-state-changes-store";
 
 import {
@@ -249,34 +251,40 @@ export interface SessionTelemetryStatusRowProps extends SessionTelemetryProps {
    */
   pendingContextStore?: PendingContextStore;
   /**
-   * The card's arc shade store. The ARC cell toggles the shade and wears its
-   * pressed state while the shade is up; omitted in the gallery / fixtures,
-   * where the cell has no shade to raise.
+   * The card's pushup shade store, which says which shade is up. Each cell
+   * toggles its own shade, and the ARC cell wears its pressed state while the
+   * cycle shade is up; omitted in the gallery / fixtures, where a cell has no
+   * shade to raise.
    */
   arcShadeController?: ArcShadeController;
+  /**
+   * Where the readings' shade stands: the card's pane for it in the
+   * transcript slot, which the row portals the shade into. The four readings'
+   * bodies are the row's, so the shade is too. Omitted with the store.
+   */
+  readingShadeHost?: ElementSlot;
+  /** The transcript pane a raised reading pushes. */
+  transcriptPaneRef?: React.RefObject<HTMLElement | null>;
+  /** Whether a Changes or History shade stands over the pushup shades. */
+  shadeCovered?: boolean;
+  /** Take the keyboard back when a reading lowers with no key view to return to. */
+  onReturnKeyboard?: () => void;
 }
 
-/** A subscription for a row with no arc shade: nothing to hear, nothing to drop. */
+/** A subscription for a row with no shade store: nothing to hear, nothing to drop. */
 function subscribeToNothing(): () => void {
   return () => {};
 }
 
-/** The arc shade's reading for a row with no arc shade. */
-function readNotRaised(): boolean {
-  return false;
+/** The raised shade for a row with no shade store: none. */
+function readNoShade(): RaisedShade {
+  return null;
 }
 
-/**
- * Which Z2 detail surface the shared {@link SessionPlacard} shows. Each key
- * matches a status cell's `data-priority`, so the host can find the cell to
- * anchor the placard under it.
- */
-export type PlacardKind =
-  | "state"
-  | "time"
-  | "context"
-  | "jobs"
-  | "btw";
+/** The readings' shade host for a row with none. */
+function readNoElement(): HTMLElement | null {
+  return null;
+}
 
 /** The session fields the window-utilization strip draws. */
 const WINDOW_UTILIZATION_FIELDS = ["transcript", "sessionInitTokens"] as const;
@@ -306,32 +314,37 @@ const STATUS_ROW_FIELDS = [
   ...INFLIGHT_CLOCK_FIELDS,
 ] as const;
 
-/** Placard header title per surface — the placard header carries these now
- *  that the composed `TugPopupList` frames render headerless. */
-const PLACARD_TITLES: Record<PlacardKind, string> = {
+/** The title each reading's shade wears in its header; the composed
+ *  `TugPopupList` frames render headerless. */
+const READING_TITLES: Record<ReadingShadeKind, string> = {
   state: "State",
   time: "Time",
   context: "Context",
   jobs: "Jobs",
-  btw: "/btw",
 };
 
+/** The `/btw` placard's title. */
+const SIDE_QUESTION_TITLE = "/btw";
+
 /**
- * Imperative handle for {@link SessionTelemetryStatusRow}. Lets the session card open a
- * status-row placard programmatically — the surfaces the `/context` and
- * `/bashes` slash commands map to (they show the same breakdown a click on the
- * cell shows, no separate sheet). The session card passes the ref straight to
- * the row it renders into Z2; a null ref (an owner supplying its own
- * `statusBarContent` instead) makes these no-ops.
+ * Imperative handle for {@link SessionTelemetryStatusRow}. Lets the session card
+ * raise a reading's shade without a cell press — the surfaces the `/context`
+ * and `/bashes` slash commands map to (they show the same reading a press on
+ * the cell shows, no separate sheet) — and open the `/btw` placard, which has
+ * no cell. The session card passes the ref straight to the row it renders
+ * into Z2; a null ref (an owner supplying its own `statusBarContent` instead)
+ * makes these no-ops.
  */
 export interface SessionTelemetryStatusRowHandle {
-  /** Open the CONTEXT placard (the `/context`-style breakdown). */
+  /** Raise the CONTEXT shade (the `/context`-style breakdown). */
   openContext(): void;
-  /** Open the JOBS placard (goal / running / scheduled / finished) —
+  /** Raise the JOBS shade (goal / running / scheduled / finished) —
    *  the `/bashes` surface. */
   openJobs(): void;
   /** Open the `/btw` placard (the side-question body). */
   openSideQuestions(): void;
+  /** Close the `/btw` placard; a no-op when it is not open. */
+  closePlacard(): void;
 }
 
 /**
@@ -810,8 +823,9 @@ function CompactionOccupant({
  *     STATE   TIME   CONTEXT   ARC   JOBS
  *
  * Measurements sit left, work sits right, and the two work cells are
- * neighbors so the split reads as one story. Five cell anchors, each
- * opening a popover on click:
+ * neighbors so the split reads as one story. Five cells, each raising a
+ * pushup shade over the transcript on a press, one shade at a time, and
+ * wearing its pressed state while its own shade is up:
  *
  *   - **STATE** → `StateChangeLogPopoverContent` driven by
  *     `useSessionStateChanges(snap.tugSessionId)` against the
@@ -824,8 +838,9 @@ function CompactionOccupant({
  *     5-segment `cost_update`-derived fallback otherwise. Its
  *     `messages` segment is where the session's conversation total
  *     reads.
- *   - **ARC** has no placard: its cell raises and lowers the card's arc
- *     shade, and wears its pressed state while the shade is up.
+ *   - **ARC** → the card's cycle shade (`session-arc-shade.tsx`), which the
+ *     card renders; the other four readings stand in the one readings
+ *     shade this row renders (`session-reading-shade.tsx`).
  *   - **JOBS** → `JobsPopoverContent` — goal, running, scheduled and
  *     finished rows with their management actions.
  *
@@ -861,53 +876,39 @@ function CompactionOccupant({
  * running rows, scheduled rows and one active goal; it never
  * idle-demotes, because a background job genuinely runs between turns.
  * Cumulative TOTAL TIME is not a separate cell; the sum surfaces in the
- * TIME popover's summary footer (one click reveals the per-turn rows +
+ * TIME reading's summary footer (one press reveals the per-turn rows +
  * the cumulative total).
  *
  * **Mount-identity ([L26]):** the five-cell flex row and every cell
  * are unconditionally mounted across phase / transport / interrupt
- * transitions. Only the popovers' open/closed state and the cell
+ * transitions. Only which shade is raised and the cell
  * values change; the STATE indicators reconcile tone in place.
  */
 export const SessionTelemetryStatusRow = React.forwardRef<
   SessionTelemetryStatusRowHandle,
   SessionTelemetryStatusRowProps
 >(function SessionTelemetryStatusRow(
-  { codeSessionStore, sessionMetadataStore, onScrollToRow, focusGroup, focusOrderBase, focusPolicy, sideQuestionStore, pendingContextStore, arcShadeController },
+  { codeSessionStore, sessionMetadataStore, onScrollToRow, focusGroup, focusOrderBase, focusPolicy, sideQuestionStore, pendingContextStore, arcShadeController, readingShadeHost, transcriptPaneRef, shadeCovered, onReturnKeyboard },
   ref,
 ) {
-  // The Z2 detail surfaces render as ONE card-scoped SessionPlacard, toggled open
-  // on the activating cell — so only one is ever open ([P05]). `placard` names
-  // the open surface plus the horizontal offset it opens at (measured under the
-  // triggering cell, [P06]). `rowRef` locates the cells + the placard's
-  // positioned container.
+  // The `/btw` side questions stand in a card-scoped SessionPlacard. They
+  // have no cell, so the placard is opened by asking and is not a reading's
+  // shade. `placard` is where it stands while it is open; `rowRef` locates
+  // the strip it hangs from.
   const rowRef = useRef<HTMLDivElement>(null);
   const [placard, setPlacard] = useState<{
-    key: PlacardKind;
     anchorCenter: number;
     /**
-     * The line the placard hangs from, in the pane frame's coordinates: open,
+     * The line the placard stands on, in the pane frame's coordinates:
      * the distance from the frame's bottom edge up to the Z2 row's top, which
-     * the panel's `bottom` takes; folded, the row's bottom edge from the
-     * frame's top, which its `top` takes ([B06]). `null` when the placard is
+     * the panel's `bottom` takes. `null` when the placard is
      * not portaled to a frame, where the stylesheet's `100%` of the strip
      * places it.
      */
     line: number | null;
-    /**
-     * The cell this placard was opened from — the ONE node its auto-dismiss
-     * watcher exempts ([B01]), so a pointerdown on any other card's cell closes
-     * this placard rather than being read as its own trigger. `null` for the
-     * `/btw` surface, which has no cell: nothing is exempt, and the toggle it
-     * never had is nothing to preserve.
-     */
-    triggerEl: HTMLElement | null;
   } | null>(null);
-  // Mirror the open key so the toggle can read it without a stale closure.
-  const placardKeyRef = useRef<PlacardKind | null>(null);
-  placardKeyRef.current = placard?.key ?? null;
 
-  // Which form of the placard this card wears: `hidden` when it is a
+  // Which form this card wears: `hidden` when it is a
   // background tab (or has no deck at all), `open` when it is the tab on show
   // in an open pane, `folded` when the pane is folded and it is the tab on
   // show ([B01]). Deck state, so it enters React through
@@ -937,12 +938,11 @@ export const SessionTelemetryStatusRow = React.forwardRef<
     return cardFoldedOf(state, cardId) ? "folded" : "open";
   });
   const foldedShowing = cardForm === "folded";
-  // Portaled to the pane frame and lifted above the peers: every showing
-  // card's placard, open or folded. The chrome clips and the frame does not,
-  // and a Z2 placard has to be seen whole — over the masthead and the wall
-  // above it when the card is open, over the wall below when it is folded.
+  // Portaled to the pane frame and lifted above the peers: a showing card's
+  // placard. The chrome clips and the frame does not, and the placard has to
+  // be seen whole, over the masthead and the wall above it. A folded card
+  // opens none: `/btw` is asked from the composer, which is folded away.
   const overhangForm = cardForm !== "hidden" && paneFrameEl !== null;
-  const foldedForm = foldedShowing && paneFrameEl !== null;
   // In a body the pane frame is the card's content box, which is the whole
   // of the body's viewport, so an overhanging placard has nowhere to stand.
   // The overlay draws it instead (`lib/surface-mirror.ts`): it renders here,
@@ -1001,17 +1001,15 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // command gate the main transcript passes to its `TugMarkdownBlock`.
   const annotation = useAnnotationContext(sessionMetadataStore);
 
-  // On-trigger anchoring: the x the placard centers itself on, in the
+  // Where the placard stands: the x it centers itself on, in the
   // coordinates of its positioned container — the `.session-card-status-bar`
   // padding box (the placard's offsetParent; the row itself is unpositioned,
   // [P06]). `clientLeft` is the container's left border width, so
   // `barRect.left + clientLeft` is the padding-box edge the placard's `left` is
   // measured from.
   //
-  // Two anchors, because two kinds of surface open here. A cell placard is a
-  // detail view OF that cell and centers under it. The `/btw` placard is not:
-  // BTW has no cell any more, and `/btw` is a conversation the user had with
-  // the session rather than a reading off the strip — so it opens from the
+  // `/btw` has no cell: it is a conversation the user had with
+  // the session rather than a reading off the strip, so it opens from the
   // strip's own trailing edge, right-aligned to the card. `SessionPlacard` centers
   // on the x it is given and clamps in-card, so a right-edge anchor is stated
   // as the strip's own right edge; the clamp does the rest.
@@ -1019,14 +1017,11 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // Overhanging, the container is the PANE FRAME the placard portals into
   // rather than the strip ([B07]), so both numbers are measured in the
   // frame's padding box — and the second number exists at all: the line the
-  // panel hangs from is the Z2 row's own edge (its top when the panel grows
-  // up, its bottom when it hangs down), which only the frame's coordinates
-  // can state.
+  // panel stands on is the Z2 row's top edge, which only the frame's
+  // coordinates can state.
   const measurePlacement = useCallback(
-    (
-      key: PlacardKind,
-    ): { anchorCenter: number; line: number | null; triggerEl: HTMLElement | null } => {
-      const nowhere = { anchorCenter: 0, line: null, triggerEl: null };
+    (): { anchorCenter: number; line: number | null } => {
+      const nowhere = { anchorCenter: 0, line: null };
       const row = rowRef.current;
       if (row === null) return nowhere;
       const statusBar = row.closest<HTMLElement>(
@@ -1039,56 +1034,67 @@ export const SessionTelemetryStatusRow = React.forwardRef<
       const containerRect = layoutRectOf(container);
       const originX = containerRect.left + container.clientLeft;
       const barRect = layoutRectOf(statusBar);
-      let anchorCenter: number;
-      let triggerEl: HTMLElement | null = null;
-      if (key === "btw") {
-        anchorCenter =
-          container === statusBar ? statusBar.clientWidth : barRect.right - originX;
-      } else {
-        const cell = row.querySelector<HTMLElement>(
-          `[data-slot="tug-status-cell"][data-priority="${key}"]`,
-        );
-        if (cell === null) return nowhere;
-        const cellRect = layoutRectOf(cell);
-        anchorCenter = cellRect.left + cellRect.width / 2 - originX;
-        triggerEl = cell;
-      }
+      const anchorCenter =
+        container === statusBar ? statusBar.clientWidth : barRect.right - originX;
       let line: number | null = null;
       if (overhangForm) {
         const paddingTop = containerRect.top + container.clientTop;
-        line = foldedForm
-          ? barRect.bottom - paddingTop
-          : paddingTop + container.clientHeight - barRect.top;
+        line = paddingTop + container.clientHeight - barRect.top;
       }
-      return { anchorCenter, line, triggerEl };
+      return { anchorCenter, line };
     },
-    [overhangForm, foldedForm, paneFrameEl],
+    [overhangForm, paneFrameEl],
   );
 
   const showPlacard = useCallback(
-    (key: PlacardKind): void => {
-      setPlacard({ key, ...measurePlacement(key) });
+    (): void => {
+      // The placard and a pushup shade exclude each other: opening the
+      // placard lowers whichever shade is up.
+      arcShadeController?.lower();
+      setPlacard(measurePlacement());
     },
-    [measurePlacement],
-  );
-  // Cell activation toggles: re-clicking the open cell closes it ([P05]).
-  const togglePlacard = useCallback(
-    (key: PlacardKind): void => {
-      if (placardKeyRef.current === key) setPlacard(null);
-      else showPlacard(key);
-    },
-    [showPlacard],
+    [measurePlacement, arcShadeController],
   );
   const closePlacard = useCallback(() => setPlacard(null), []);
 
+  // Which of the card's pushup shades is up. A row with no shade store (the
+  // gallery) reads none.
+  const raisedShade = useSyncExternalStore(
+    arcShadeController?.subscribe ?? subscribeToNothing,
+    arcShadeController?.getSnapshot ?? readNoShade,
+  );
+  // A reading's cell raises its shade and lowers it again. A raise on a
+  // folded card opens the fold first, as the cycle's does: folded, there is
+  // no transcript for the shade to stand over.
+  const toggleReading = useCallback(
+    (kind: ReadingShadeKind): void => {
+      if (arcShadeController === undefined) return;
+      if (!arcShadeController.isRaised(kind) && cardId !== null) unfoldCardForBiddenSurface(cardId);
+      arcShadeController.toggle(kind);
+    },
+    [arcShadeController, cardId],
+  );
+  // A door (`/context`, the jobs door) raises its reading and never lowers it.
+  const raiseReading = useCallback(
+    (kind: ReadingShadeKind): void => {
+      if (arcShadeController === undefined) return;
+      if (cardId !== null) unfoldCardForBiddenSurface(cardId);
+      arcShadeController.raise(kind);
+    },
+    [arcShadeController, cardId],
+  );
+  const readingShadeHostEl = useSyncExternalStore(
+    readingShadeHost?.subscribe ?? subscribeToNothing,
+    readingShadeHost?.getSnapshot ?? readNoElement,
+  );
+
   // A change of form closes the open placard rather than re-measuring under
-  // it. The line it hangs from and the container it lives in both change with
-  // the form, and a placard the user opened on one card shape is not a reading
-  // they asked to keep on the other. The tab going to the background is a form
-  // change too: an overhanging placard stands outside the `display: none` the
-  // card is hidden with, so it closes rather than staying up over a card that
-  // is no longer showing.
-  const form = `${overhangForm}/${foldedForm}`;
+  // it. The line it stands on and the container it lives in both change with
+  // the form, and a folded card has no place for it. The tab going to the
+  // background is a form change too: an overhanging placard stands outside
+  // the `display: none` the card is hidden with, so it closes rather than
+  // staying up over a card that is no longer showing.
+  const form = `${overhangForm}/${foldedShowing}`;
   const lastFormRef = useRef(form);
   useEffect(() => {
     if (lastFormRef.current === form) return;
@@ -1122,28 +1128,28 @@ export const SessionTelemetryStatusRow = React.forwardRef<
         const frameRect = paneFrameEl.getBoundingClientRect();
         const barRect = statusBar.getBoundingClientRect();
         return {
-          title: PLACARD_TITLES[placard.key],
+          title: SIDE_QUESTION_TITLE,
           className: "session-telemetry-status-placard",
-          growth: foldedForm ? "down" : "up",
+          growth: "up",
           anchorX: frameRect.left + viewportPxOf(paneFrameEl.clientLeft + placard.anchorCenter),
-          lineY: foldedForm ? barRect.bottom : barRect.top,
+          lineY: barRect.top,
         };
       },
       closePlacard,
     );
-  }, [placard, drawnElsewhere, surfaceHost, paneFrameEl, foldedForm, closePlacard]);
+  }, [placard, drawnElsewhere, surfaceHost, paneFrameEl, closePlacard]);
 
-  // [P10] Escape ownership while a Z2 placard is open. The placard is
+  // [P10] Escape ownership while the `/btw` placard is open. The placard is
   // non-modal, focus-refusing chrome (it never pushes a focus mode of its
-  // own), so a placard opened FROM A CYCLE STOP would otherwise leave the
+  // own), so a placard opened WHILE THE CARD IS CYCLING would otherwise leave the
   // cycle mode on top — and the cycle's `escapeExits` would eat Escape,
   // exiting the whole cycle instead of just closing the placard. Pushing an
   // Escape-owning mode while the placard is open makes the placard the top
   // mode: Escape (and Space) run `onEscapeDismiss`/`spaceDismisses` → close
-  // the placard, and popping restores the ring to the triggering cell. The
+  // the placard, and popping restores the ring to where it was. The
   // cycle scope stays on the stack throughout, so the card reads as still
-  // cycling ([P10]: a cell popover is not a cycle exit). No focus is moved on
-  // push (the cell keeps the ring), matching the placard's chrome nature.
+  // cycling ([P10]: the placard is not a cycle exit). No focus is moved on
+  // push, matching the placard's chrome nature.
   const focusManager = useContext(FocusManagerContext);
   const focusCtx = useMemo(
     () => (focusManager === null ? null : focusManager.contextFor(cardId)),
@@ -1163,11 +1169,12 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      openContext: () => showPlacard("context"),
-      openJobs: () => showPlacard("jobs"),
-      openSideQuestions: () => showPlacard("btw"),
+      openContext: () => raiseReading("context"),
+      openJobs: () => raiseReading("jobs"),
+      openSideQuestions: showPlacard,
+      closePlacard,
     }),
-    [showPlacard],
+    [showPlacard, closePlacard, raiseReading],
   );
 
   // Cycle stops ([P10] revised): each cell is its own leaf stop (Tab
@@ -1233,8 +1240,8 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // are always the state of this session's own arc.
   const arcFact = useArcForSession(snap.tugSessionId);
   const cycleReading = cycleCellReading(useSessionCycle(snap.tugSessionId, arcFact?.ownerId ?? null));
-  // The session's dark calls, read afresh each time the JOBS placard opens.
-  const darkCalls = useSessionGaps(snap.tugSessionId, placard?.key === "jobs");
+  // The session's dark calls, read afresh each time the JOBS shade rises.
+  const darkCalls = useSessionGaps(snap.tugSessionId, raisedShade === "jobs");
   // The same call, in the same argument order, the masthead's identity row
   // already makes — so Z1 and Z2 cannot disagree about the numerals. Null for
   // an arc that declared no counters, which reads as the stage glyph alone.
@@ -1315,7 +1322,10 @@ export const SessionTelemetryStatusRow = React.forwardRef<
         ? cycleReading.label
         : `${cycleReading.label}; ${ownArcLabel}`;
   // The cell is empty, and reads the dimmed `None`, with no arc and no cycle.
-  const arcCellEmpty = arcFact === null && cycleReading === null;
+  // A shelved cycle with no arc of this session's reads as its name alone,
+  // dimmed as `None` is: the cycle is out of view, and the cell says which.
+  const cycleShelvedAlone = arcFact === null && cycleReading?.shelved === true;
+  const arcCellEmpty = arcFact === null && (cycleReading === null || cycleShelvedAlone);
   // The placard's one exit: this card's own Changes shade, where every decision
   // about an arc already lives ([D152]). The content scope, not the bare card
   // id — `sendToTarget` walks upward from its target and the session card's
@@ -1329,17 +1339,13 @@ export const SessionTelemetryStatusRow = React.forwardRef<
       phase: "discrete",
     });
   }, [chain, cardId]);
-  // Whether the card's arc shade is up, which the ARC cell wears as its
-  // pressed state. A row with no shade to toggle (the gallery) reads false.
-  const arcShadeRaised = useSyncExternalStore(
-    arcShadeController?.subscribe ?? subscribeToNothing,
-    arcShadeController?.getSnapshot ?? readNotRaised,
-  );
-  // The shade rising takes the place of whatever placard was open: it stands
+  // Each cell wears its own shade as its pressed state; `raisedShade` is one
+  // value, so one cell is pressed at a time and the mark moves with it.
+  // A shade rising takes the place of whatever placard was open: it stands
   // over the transcript the placard would hang across.
   useLayoutEffect(() => {
-    if (arcShadeRaised) setPlacard(null);
-  }, [arcShadeRaised]);
+    if (raisedShade !== null) setPlacard(null);
+  }, [raisedShade]);
 
   // TIME cell: live in-flight clock when a turn is in flight; after
   // commit, the last turn's activeMs extended across its background
@@ -1637,32 +1643,37 @@ export const SessionTelemetryStatusRow = React.forwardRef<
     />
   );
 
-  // The one open placard's body — the same content element the cell used to
-  // pass as its popover, now shown headerless inside the shared placard. BTW
-  // shows the side-question body (its own store, unrelated to the code
-  // session) and is only reachable when a store is present.
+  // The placard's body. The four readings stand in their shade, below, so
+  // the placard shows the `/btw` side-question body alone (its own store,
+  // unrelated to the code session), reachable only when a store is present.
   const placardBody =
-    placard === null
-      ? null
-      : placard.key === "state"
-        ? statePopover
-        : placard.key === "time"
-          ? timePopover
-          : placard.key === "context"
-            ? contextPopover
-            : placard.key === "jobs"
-              ? jobsPopover
-              : sideQuestionStore !== undefined
-                ? <SideQuestionBody store={sideQuestionStore} annotation={annotation} pendingContextStore={pendingContextStore} />
-                : null;
+    placard !== null && sideQuestionStore !== undefined
+      ? <SideQuestionBody store={sideQuestionStore} annotation={annotation} pendingContextStore={pendingContextStore} />
+      : null;
+
+  // The readings' shade: the four bodies above, each under its title, in the
+  // card's pane for it in the transcript slot. Portaled there because the
+  // bodies are this row's; only the raised one is mounted.
+  const readingShadeEl =
+    arcShadeController !== undefined && transcriptPaneRef !== undefined && readingShadeHostEl !== null
+      ? createPortal(
+          <SessionReadingShade
+            controller={arcShadeController}
+            titles={READING_TITLES}
+            bodies={{ state: statePopover, time: timePopover, context: contextPopover, jobs: jobsPopover }}
+            transcriptPaneRef={transcriptPaneRef}
+            covered={shadeCovered}
+            onReturnKeyboard={onReturnKeyboard}
+          />,
+          readingShadeHostEl,
+        )
+      : null;
 
   // The placard element itself, before it is placed. On a showing card it is
-  // portaled to the pane frame: open it stands up off the Z2 row's top, over
-  // the transcript, the masthead and whatever is above the card; folded it
-  // hangs down off the row's bottom over the wall. In the chrome (a card
-  // nobody is looking at, the gallery) it renders in place above the strip.
-  // One element every way — the form is two props and a portal, not three
-  // placards.
+  // portaled to the pane frame, where it stands up off the Z2 row's top, over
+  // the transcript, the masthead and whatever is above the card. In the
+  // chrome (a card nobody is looking at, the gallery) it renders in place
+  // above the strip. One element either way.
   //
   // The anchor line is memoised because the placard's placement effect takes
   // this object as an input: a fresh one per render would tear down and
@@ -1682,16 +1693,14 @@ export const SessionTelemetryStatusRow = React.forwardRef<
         open
         onClose={closePlacard}
         dismiss="auto"
-        triggerEl={placard.triggerEl}
         anchorCenter={placard.anchorCenter}
-        growth={foldedForm ? "down" : "up"}
-        // The visible canvas is what bounds an overhanging panel either way —
+        // The visible canvas is what bounds an overhanging panel —
         // never the card, whose masthead the open form paints over ([B06]).
         boundEl={overhangForm && paneFrameEl !== null ? paneCanvasOf(paneFrameEl) : null}
         className={drawnElsewhere ? "session-telemetry-status-placard tug-placard-drawn-elsewhere" : "session-telemetry-status-placard"}
         style={placardLineStyle}
-        title={PLACARD_TITLES[placard.key]}
-        aria-label={PLACARD_TITLES[placard.key]}
+        title={SIDE_QUESTION_TITLE}
+        aria-label={SIDE_QUESTION_TITLE}
       >
         {placardBody}
       </SessionPlacard>
@@ -1771,21 +1780,22 @@ export const SessionTelemetryStatusRow = React.forwardRef<
           </TugPushButton>
         </div>
       ) : null}
-      {/* One card-scoped placard over whichever Z2 surface is open — auto-
-          dismiss, fixed under its trigger cell, one at a time ([P05]/[P06]).
-          On a showing card it goes to the pane frame — which clips nothing,
-          where the chrome does — so it is seen whole: open, standing up off
-          Z2 over the masthead and past the frame's top; folded, hanging down
-          over the wall ([B07]). A card not on show keeps it in the chrome,
+      {/* The card-scoped `/btw` placard — auto-dismiss, at the strip's
+          trailing edge. On a showing card it goes to the pane frame — which
+          clips nothing, where the chrome does — so it is seen whole, standing
+          up off Z2 over the masthead and past the frame's top ([B07]). A card
+          not on show keeps it in the chrome,
           whose offsetParent is the (position:relative)
           `.session-card-status-bar`, so the hide reaches it. */}
       {overhangForm && placardEl !== null
         ? createPortal(placardEl, paneFrameEl as HTMLElement)
         : placardEl}
+      {readingShadeEl}
       <SessionTelemetryCell
         priority="state"
         label="STATE"
-        onActivate={() => togglePlacard("state")}
+        onActivate={() => toggleReading("state")}
+        pressed={raisedShade === "state"}
         focusGroup={focusGroup}
         focusOrder={cellOrder(0)}
         focusPolicy={focusPolicy}
@@ -1811,7 +1821,8 @@ export const SessionTelemetryStatusRow = React.forwardRef<
       <SessionTelemetryCell
         priority="time"
         label="TIME"
-        onActivate={() => togglePlacard("time")}
+        onActivate={() => toggleReading("time")}
+        pressed={raisedShade === "time"}
         focusGroup={focusGroup}
         focusOrder={cellOrder(1)}
         focusPolicy={focusPolicy}
@@ -1827,7 +1838,8 @@ export const SessionTelemetryStatusRow = React.forwardRef<
       <SessionTelemetryCell
         priority="context"
         label="CONTEXT"
-        onActivate={() => togglePlacard("context")}
+        onActivate={() => toggleReading("context")}
+        pressed={raisedShade === "context"}
         focusGroup={focusGroup}
         focusOrder={cellOrder(2)}
         focusPolicy={focusPolicy}
@@ -1848,7 +1860,7 @@ export const SessionTelemetryStatusRow = React.forwardRef<
         priority="arc"
         label="CYCLE:ARC"
         onActivate={toggleArcShade}
-        pressed={arcShadeRaised}
+        pressed={raisedShade === "cycle"}
         valueEmpty={arcCellEmpty}
         focusGroup={focusGroup}
         focusOrder={cellOrder(3)}
@@ -1868,7 +1880,7 @@ export const SessionTelemetryStatusRow = React.forwardRef<
           // watch. Nothing in the cell can be truncated now, because nothing in
           // it would still be true truncated. The name is on the cell's own
           // `ARC` label as a reading, in the accessible label in full, and on
-          // the placard one click away.
+          // the shade one press away.
           //
           // **The fraction, or the phase's word.** The whole track lived here
           // for a while and it was the wrong box for it: a five-cell strip
@@ -1878,7 +1890,7 @@ export const SessionTelemetryStatusRow = React.forwardRef<
           // the run — and before any step is declared it says where in the
           // lifecycle the arc is, in a word. The strip is on the surfaces
           // whose subject IS the arc: the Arcs card, the shade, and this cell's
-          // own placard, one press away.
+          // own shade, one press away.
           //
           // **Authored exactly as STATE is.** Three siblings inside the value
           // wrap — a dot, the reading, a dot — not one indicator carrying a
@@ -1936,6 +1948,10 @@ export const SessionTelemetryStatusRow = React.forwardRef<
             >
               {cycleReading === null ? (
                 arcReading
+              ) : cycleShelvedAlone ? (
+                <span className="session-telemetry-cycle-shelved" data-slot="session-telemetry-cycle-shelved">
+                  {cycleReading.text}
+                </span>
               ) : (
                 // Two readings in one row, written as the label is: the
                 // cycle's, a colon, the arc's. Each has its own slot, so a
@@ -1964,7 +1980,8 @@ export const SessionTelemetryStatusRow = React.forwardRef<
       <SessionTelemetryCell
         priority="jobs"
         label="JOBS"
-        onActivate={() => togglePlacard("jobs")}
+        onActivate={() => toggleReading("jobs")}
+        pressed={raisedShade === "jobs"}
         valueEmpty={jobsDisplayCount === 0}
         focusGroup={focusGroup}
         focusOrder={cellOrder(4)}

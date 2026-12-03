@@ -181,6 +181,18 @@ pub struct States {
     /// In the order given: the main line's states left to right.
     pub states: Vec<State>,
     pub transitions: Vec<Transition>,
+    /// The way the main line runs, pinned by the spec; `None` leaves the
+    /// layout to choose.
+    pub orient: Option<Orient>,
+}
+
+/// The way a states figure's main line runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Orient {
+    /// Left to right, side states beneath.
+    Horizontal,
+    /// Top to bottom, side states to the right.
+    Vertical,
 }
 
 /// How a transition is placed, by where its two ends stand.
@@ -799,7 +811,7 @@ impl Validator {
             "layers" => &["layers"],
             "stack" => &["columns", "above", "layers", "below", "across"],
             "flow" => &["columns", "edges", "legend"],
-            "states" => &["start", "states", "transitions"],
+            "states" => &["start", "states", "transitions", "orient"],
             "tree" => &["root"],
             _ => &[],
         };
@@ -1516,6 +1528,18 @@ impl Validator {
             return None;
         }
         let first = (0..out.len()).find(|&i| out[i].under.is_none())?;
+        let orient = match obj.get("orient") {
+            None => None,
+            Some(Value::String(s)) if s == "horizontal" => Some(Orient::Horizontal),
+            Some(Value::String(s)) if s == "vertical" => Some(Orient::Vertical),
+            Some(_) => {
+                self.warn(
+                    "/orient",
+                    "orient is one of horizontal, vertical, so it is left out",
+                );
+                None
+            }
+        };
         let start = match obj.get("start") {
             None => first,
             Some(Value::String(s)) => ids.get(s).copied().unwrap_or_else(|| {
@@ -1537,6 +1561,7 @@ impl Validator {
             start,
             states: out,
             transitions: Vec::new(),
+            orient,
         };
         for (k, value) in self
             .opt_array(obj, "", "transitions")

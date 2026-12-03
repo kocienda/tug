@@ -72,7 +72,7 @@ describe("pickerGroupSpecsFrom — which projects the sheet shows", () => {
     ]);
   });
 
-  it("lists a typed folder last, and only once", () => {
+  it("lists a typed directory last, and only once", () => {
     expect(pickerGroupSpecsFrom(["/tug"], ["/notes"], "", "/elsewhere")).toEqual([
       { projectDir: "/tug", inWorkspace: true },
       { projectDir: "/notes", inWorkspace: false },
@@ -126,7 +126,7 @@ describe("pickerGroupSpecsFrom — which projects the sheet shows", () => {
 });
 
 describe("isRecentGroup — which bands offer to leave the recents", () => {
-  it("is only the recents: not the workspace's, the typed folder, or the fallback", () => {
+  it("is only the recents: not the workspace's, the typed directory, or the fallback", () => {
     const [workspace, recent, typed] = pickerGroupSpecsFrom(["/tug"], ["/notes"], "", "/elsewhere");
     expect(isRecentGroup(workspace)).toBe(false);
     expect(isRecentGroup(recent)).toBe(true);

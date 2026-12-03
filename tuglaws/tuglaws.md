@@ -302,6 +302,14 @@ This law was written from an incident: the brief skill chose a cycle by "this se
 
 The test: *if the same work had been done in a different session, would any write land on a different record?* If it would, the session is acting as an owner. [L40]
 
+### L42. A sketch follows unless the user confirms it as a want of its own. {#l42}
+
+Every sketch on a cycle after the first follows an earlier one, and the cycle's writer chooses which: no caller and no skill can add a sketch as a want of its own. A model may propose that a sketch is one, with its reason in one sentence, through `tugtool` or as a keeper change. Only the user makes it one, by confirming the proposal on a cycle surface, and only the user declines it; there is no verb for either, because a verb a model can run is the model's act whatever the skill around it says. A letter therefore says that a sketch was added and nothing about what the user wants, and a new line on a cycle's map is always something the user said yes to. The rule is in [cycles.md](cycles.md#numbers-and-letters).
+
+This law was written from an incident: the brief skill told the model to record a new sketch when a brief took "a new direction", the model decided that alone, and a cycle whose user had asked for one thing drew two wants, with the second letter heading work the user thought of as the first's.
+
+The test: *could a model, following every skill to the letter, give a cycle a second want without the user pressing anything?* If it could, a judgment that is the user's has been handed to the model. [L40, L41]
+
 ---
 
 ## Licensing

@@ -15,6 +15,12 @@
 import { OVERVIEW_CARD_ID } from "@/lib/overview-card-id";
 import { layoutPxOf } from "@/lib/page-zoom-store";
 import { bodyFactsStore } from "@/lib/body-facts-store";
+import {
+  allocatePlaceHeights,
+  applyRailAsk,
+  placeSharesFromHeights,
+  type PlaceMember,
+} from "@/lib/layout-imposer";
 
 /**
  * Overview's natural, as a fraction of the run it stands in ([B10]).
@@ -128,6 +134,37 @@ export function fitHeights(
   const asked = asks.reduce((sum, ask) => sum + ask, 0);
   if (asked <= FIT_EPSILON) return floors.map((floor) => floor + pool / n);
   return floors.map((floor, i) => floor + (pool * asks[i]) / asked);
+}
+
+/**
+ * The shares that stand member `index` of a rail at `natural` and leave every
+ * other member as it stood — *Resize to Fit* for one card, where
+ * {@link fitHeights} is the whole rail's.
+ *
+ * The one card's height is answered exactly as a passing rail ask is
+ * (`applyRailAsk`): the room comes out of the neighbours' slack, the members
+ * below first and nearest first, and what the card gives up goes to the member
+ * below it. No neighbour is refit — each stands where the division put it, less
+ * or plus only what the card took or gave. The heights then invert to shares
+ * through `placeSharesFromHeights`, the path a sash's release takes, so the
+ * answer is the hand's division from then on and allocates straight back out.
+ *
+ * Empty when there is no division to write: fewer than two members, an
+ * overflowing rail, or an index out of range.
+ */
+export function fitOneMemberShares(
+  members: readonly PlaceMember[],
+  index: number,
+  natural: number,
+  run: number,
+  seam: number,
+): Record<string, number> {
+  if (members.length < 2 || index < 0 || index >= members.length) return {};
+  const rest = allocatePlaceHeights(members, run, seam);
+  if (rest.standing !== "shared") return {};
+  const floor = members[index]?.floor ?? 0;
+  const fitted = applyRailAsk(rest, members, index, Math.max(natural, floor));
+  return placeSharesFromHeights(members, fitted.heights, run, seam);
 }
 
 /**

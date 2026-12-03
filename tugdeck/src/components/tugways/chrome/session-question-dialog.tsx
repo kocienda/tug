@@ -275,17 +275,6 @@ export interface QuestionWizardProps {
   onDecline: (response: string) => void;
   /** The unified Stop / Escape gesture. */
   onCancel: () => void;
-  /**
-   * Whether the wizard holds the card while it is pending: a trapped focus
-   * mode and the inline-dialog scope, so the keyboard is the question's until
-   * it is answered. `true` (default) for a question a turn is blocked on. A
-   * host whose question blocks nothing — an arc stopped to ask, where the
-   * composer is itself a way to reply — passes `false`, and the wizard is an
-   * ordinary part of the card: its controls stay in the card's own order, its
-   * primary buttons claim no default-button Return, and the composer keeps
-   * the keyboard and its own Return.
-   */
-  cardModal?: boolean;
   /** Forwarded class name for cascade-scoped customization. */
   className?: string;
 }
@@ -1200,7 +1189,6 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   onSubmit,
   onDecline,
   onCancel,
-  cardModal = true,
   className,
 }) => {
   // Held in refs so the callbacks below do not re-create on every host render
@@ -1682,8 +1670,10 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   // (Cancel / Submit / Back / Next leaf stops + the current question's option
   // group, [P17]) and the opener's key view is restored on dismiss. The prompt
   // entry deactivates off the session's pending state (see `SessionCardBody`), and
-  // the card content around the dialog is scrimmed ([P19]). Declared above the
-  // `!isPending` early return so hook order is stable across renders.
+  // the card content around the dialog is scrimmed ([P19]). Every host gets
+  // this one behaviour: a turn's `AskUserQuestion` and an arc stopped to ask
+  // hold the card alike, so the keys and clicks are the same in both. Declared
+  // above the `!isPending` early return so hook order is stable across renders.
   // Host-less inline dialog: no Radix focus primitive, so no teardown-autofocus
   // slot to own the DOM-focus write. It does NOT defer — the engine moves DOM
   // focus to the restored key view in `popFocusMode` on close, as before.
@@ -1692,7 +1682,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   // `useInlineDialogScope`'s CANCEL_DIALOG handler runs) instead of relying on
   // Stage-1's CANCEL_DIALOG fallthrough. ⌘. stays chain-routed via the scope.
   const { FocusModeScope, scopeId } = useFocusTrap({
-    active: isPending && cardModal,
+    active: isPending,
     onEscapeDismiss: handleEscape,
   });
 
@@ -1798,7 +1788,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
       ? `${focusGroup}:${QUESTION_OPTIONS_ORDER}`
       : `${focusGroup}:${QUESTION_SUBMIT_ORDER}`;
   const { attachRoot } = useInlineDialogScope({
-    active: isPending && cardModal,
+    active: isPending,
     defaultFocusKey: seedFocusKey,
     onCancel: handleEscape,
   });
@@ -2160,8 +2150,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         size="xs"
         focusGroup={focusGroup}
         focusOrder={QUESTION_SEND_REPLY_ORDER}
-        persistentDefaultRing={cardModal}
-        neverDefaultButton={!cardModal}
+        persistentDefaultRing
         disabled={declineText.trim() === ""}
         onClick={respondDecline}
       >
@@ -2213,9 +2202,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         size="xs"
         focusGroup={focusGroup}
         focusOrder={QUESTION_SUBMIT_ORDER}
-        persistentDefaultRing={cardModal && allAnswered && isAtReview}
-        // Not card-modal: the card's Return stays the composer's ([P14]).
-        neverDefaultButton={!cardModal}
+        persistentDefaultRing={allAnswered && isAtReview}
         disabled={!allAnswered}
         onClick={handleSubmit}
       >
@@ -2229,8 +2216,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
       size="xs"
       focusGroup={focusGroup}
       focusOrder={QUESTION_SUBMIT_ORDER}
-      persistentDefaultRing={cardModal}
-      neverDefaultButton={!cardModal}
+      persistentDefaultRing
       onClick={handleSubmit}
     >
       Dismiss

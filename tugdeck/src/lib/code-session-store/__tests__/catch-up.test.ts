@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, it, expect } from "bun:test";
 
 import { CodeSessionStore, heldTurnsOf, type TimerSource, type TurnEntry } from "@/lib/code-session-store";
 import {
+  arcNoteStreamIsStale,
   buildRefsTurnEntry,
   CATCH_UP_DEADLINE_MS,
   createInitialState,
@@ -1874,4 +1875,117 @@ describe("catchUp — the card yields to tugcast's latch", () => {
     timers.advance(CATCH_UP_DEADLINE_MS);
     expect(lines).toHaveLength(1);
   });
+});
+
+describe("catchUp — arc notes heard while the card slept", () => {
+  const MIN = 60_000;
+
+  /** Turn `n` as a bracket replays it, carrying its original clocks. */
+  function emitTimedTurn(conn: TestFrameChannel, n: number, start: number, end: number): void {
+    const id = FIXTURE_IDS.MSG_ID_N(n);
+    emit(conn, { type: "add_user_message", content: [{ type: "text", text: `prompt ${n}` }], timestamp: start });
+    emit(conn, { type: "assistant_text", status: "complete", msg_id: id, text: `reply ${n}`, is_partial: false, rev: 0, seq: 0, timestamp: start + 1_000 });
+    emit(conn, { type: "turn_complete", seq: 0, msg_id: id, result: "success", timestamp: end });
+  }
+
+  function note(store: CodeSessionStore, id: number, command: string, at: number): void {
+    store.ingestArcNote({ exchangeId: `restored-${id}`, command, text: `demo: ${command}`, cwd: "/tmp/demo", timestamp: at });
+  }
+
+  /** The arc notes each turn holds, by message key, in transcript order. */
+  function notesByTurn(transcript: readonly TurnEntry[]): Array<[string | null, string[]]> {
+    return transcript.map((t) => [
+      t.msgId,
+      t.messages.flatMap((m) =>
+        m.kind === "system_note" && m.source === "arc"
+          ? [m.messageKey]
+          : m.kind === "shell_exchange" && m.command.startsWith("arc ")
+            ? [`arc-note-${m.exchangeId}`]
+            : [],
+      ),
+    ]);
+  }
+
+  it("seats each note in the turn it narrated, in clock order, exactly once, through a lapse and a held-tail replace", () => {
+    const { store, conn, timers } = makeTimedStore();
+    const T = Date.now();
+    emit(conn, { type: "replay_started" });
+    emitTimedTurn(conn, 0, T - 60 * MIN, T - 59 * MIN);
+    emit(conn, { type: "replay_complete", count: 1, firstLoadedTurnIndex: 0, totalTurns: 1, hasOlder: false });
+
+    // The card opens turn 1 and hears its first note live, inside it.
+    store.send("prompt 1", []);
+    emit(conn, { type: "assistant_text", status: "partial", msg_id: FIXTURE_IDS.MSG_ID_N(1), text: "w", is_partial: true, rev: 0, seq: 0 });
+    note(store, 1, "arc step demo start", T + 1_000);
+
+    // It sleeps with turn 1 open. The arc runs on: notes for the rest of
+    // turn 1 and for turns 2 and 3 arrive, though it hears none of its turns.
+    store.noteDormant();
+    note(store, 2, "arc commit demo", T + 7 * MIN);
+    note(store, 3, "arc step demo start", T + 11 * MIN);
+    note(store, 4, "arc step demo start", T + 21 * MIN);
+
+    // Shown again: it asks, hears turn 1's tail, and the ask lapses, so the
+    // tail stands as turn 1 until the late answer replaces it whole.
+    store.catchUp();
+    liveTail(conn, 1);
+    timers.advance(CATCH_UP_DEADLINE_MS);
+    emit(conn, { type: "replay_started", ask_id: lastAsk(conn) });
+    emitTimedTurn(conn, 1, T, T + 8 * MIN);
+    emitTimedTurn(conn, 2, T + 10 * MIN, T + 18 * MIN);
+    emitTimedTurn(conn, 3, T + 20 * MIN, T + 28 * MIN);
+    emit(conn, { type: "replay_complete", count: 3, firstLoadedTurnIndex: 1, totalTurns: 4, hasOlder: true, ask_id: lastAsk(conn) });
+
+    // The answer's copy replaced the tail the lapse committed.
+    expect(JSON.stringify(store.getSnapshot().transcript[1])).not.toContain("only the tail");
+    expect(notesByTurn(store.getSnapshot().transcript)).toEqual([
+      [FIXTURE_IDS.MSG_ID_N(0), []],
+      [FIXTURE_IDS.MSG_ID_N(1), ["arc-note-restored-1", "arc-note-restored-2"]],
+      [FIXTURE_IDS.MSG_ID_N(2), ["arc-note-restored-3"]],
+      [FIXTURE_IDS.MSG_ID_N(3), ["arc-note-restored-4"]],
+    ]);
+  });
+
+  it("stops holding notes once the wire a lapsed ask's answer was owed on has closed", () => {
+    // The answer to a lapsed ask is sent on the wire the card had then; once
+    // that wire closes it will never be heard, so no late copy is coming to
+    // replace the tail, and a note heard on the live card after the
+    // reconnect is seated rather than held for an answer that cannot come.
+    const { store, conn, timers } = makeTimedStore();
+    const step = (state: CodeSessionState, event: Record<string, unknown>) =>
+      reduce(state, event as unknown as CodeSessionEvent);
+    const T = Date.now();
+    emit(conn, { type: "replay_started" });
+    emitTimedTurn(conn, 0, T - 60 * MIN, T - 59 * MIN);
+    emit(conn, { type: "replay_complete", count: 1, firstLoadedTurnIndex: 0, totalTurns: 1, hasOlder: false });
+    store.send("prompt 1", []);
+    emit(conn, { type: "assistant_text", status: "partial", msg_id: FIXTURE_IDS.MSG_ID_N(1), text: "w", is_partial: true, rev: 0, seq: 0 });
+    store.noteDormant();
+    store.catchUp();
+    liveTail(conn, 1);
+    timers.advance(CATCH_UP_DEADLINE_MS);
+    let state = store._getInternalStateForDevPanel();
+    expect(state.catchUp.asks.some((ask) => ask.heldTurns.length > 0)).toBe(true);
+
+    for (const event of [
+      { type: "transport_close" },
+      { type: "transport_open" },
+      { type: "transport_settled" },
+      { type: "replay_started" },
+      { type: "replay_complete", count: 0, firstLoadedTurnIndex: 0, totalTurns: 2, hasOlder: false },
+    ]) {
+      state = step(state, event).state;
+    }
+    expect(arcNoteStreamIsStale(state)).toBe(false);
+    const heard = step(state, { type: "arc_note", exchangeId: "restored-9", command: "arc commit demo", text: "demo: commit", cwd: "/tmp/demo", timestamp: T + 30 * MIN });
+    expect(heard.state.heldArcNotes).toEqual([]);
+    expect(heard.effects.some((e) => e.kind === "ingest-ink-turn")).toBe(true);
+  });
+
+  /** A live turn's tail, heard from the middle: its last text and its close. */
+  function liveTail(conn: TestFrameChannel, n: number): void {
+    const id = FIXTURE_IDS.MSG_ID_N(n);
+    emit(conn, { type: "assistant_text", status: "complete", msg_id: id, text: "only the tail", is_partial: false, rev: 0, seq: 0 });
+    emit(conn, { type: "turn_complete", seq: 0, msg_id: id, result: "success" });
+  }
 });

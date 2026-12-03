@@ -2,8 +2,9 @@ import AppKit
 import PDFKit
 
 /// The sheet a share's artifact is previewed in: the scrubbed Markdown in a
-/// read-only text view, a rendered PDF in a `PDFView`, or a rendered PNG in a
-/// scrolling image view, under the title "Share Preview".
+/// read-only text view, Rich Text as the styled text it pastes as, a
+/// rendered PDF in a `PDFView`, or a rendered PNG in a scrolling image view,
+/// under the title "Share Preview".
 ///
 /// It has one button, Done. The preview is its own action: Copy, Save… and
 /// Share… act directly and never pass through here.
@@ -34,13 +35,14 @@ final class SharePreviewSheet: NSObject {
     /// An artifact read from its text or its file, with its size in points.
     private enum Artifact {
         case text(String)
+        case richText(NSAttributedString)
         case pdf(PDFDocument, CGSize)
         case image(NSImage, CGSize)
 
         /// The artifact's own size; text has none.
         var size: CGSize? {
             switch self {
-            case .text: return nil
+            case .text, .richText: return nil
             case .pdf(_, let size), .image(_, let size): return size
             }
         }
@@ -129,6 +131,13 @@ final class SharePreviewSheet: NSObject {
         switch format {
         case .markdown:
             return .text(text)
+        case .rtf:
+            guard let rich = try? NSAttributedString(
+                url: URL(fileURLWithPath: path),
+                options: [.documentType: NSAttributedString.DocumentType.rtf],
+                documentAttributes: nil
+            ) else { return nil }
+            return .richText(rich)
         case .pdf:
             guard let document = PDFDocument(url: URL(fileURLWithPath: path)),
                   let page = document.page(at: 0) else { return nil }
@@ -156,6 +165,17 @@ final class SharePreviewSheet: NSObject {
             textView.textContainerInset = NSSize(width: 12, height: 12)
             textView.string = text
             return scroll
+        case .richText(let text):
+            let scroll = NSTextView.scrollableTextView()
+            guard let textView = scroll.documentView as? NSTextView else { return nil }
+            textView.isEditable = false
+            textView.isSelectable = true
+            // The page a mail message or a TextEdit document puts it on.
+            textView.drawsBackground = true
+            textView.backgroundColor = .white
+            textView.textContainerInset = NSSize(width: 12, height: 12)
+            textView.textStorage?.setAttributedString(text)
+            return scroll
         case .pdf(let document, _):
             let view = PDFView()
             view.document = document
@@ -182,10 +202,10 @@ final class SharePreviewSheet: NSObject {
     }
 }
 
-/// A rendered share on the pasteboard: the file itself — `com.adobe.pdf` for
-/// a PDF, `public.png` for an image — with `text` as
-/// `public.utf8-plain-text`. What is pasted is the rendering as it was
-/// drawn, and an editor that takes no picture still gets the text.
+/// A rendered share on the pasteboard: the file itself — `public.rtf` for
+/// Rich Text, `com.adobe.pdf` for a PDF, `public.png` for an image — with
+/// `text` as `public.utf8-plain-text`. What is pasted is the rendering as it
+/// was drawn, and an editor that takes no picture still gets the text.
 enum SharePasteboard {
     /// Write the render at `path` with `text` beside it. False, and the
     /// pasteboard untouched, when the path is not a render's or the file
@@ -193,7 +213,8 @@ enum SharePasteboard {
     static func write(path: String, text: String) -> Bool {
         guard ShareRenderOutput.isRenderedArtifact(path: path),
               let data = try? Data(contentsOf: URL(fileURLWithPath: path)), !data.isEmpty else { return false }
-        let type: NSPasteboard.PasteboardType = path.hasSuffix(".pdf") ? .pdf : .png
+        let type: NSPasteboard.PasteboardType =
+            path.hasSuffix(".pdf") ? .pdf : path.hasSuffix(".rtf") ? .rtf : .png
         let pasteboard = NSPasteboard.general
         pasteboard.declareTypes([type, .string], owner: nil)
         pasteboard.setData(data, forType: type)

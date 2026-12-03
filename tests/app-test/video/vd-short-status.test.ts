@@ -53,7 +53,6 @@ import { TUGCODE_TRANSCRIPT_SCHEMA_VERSION, note } from "../_harness";
 import { onTestRunEnd } from "../_harness/test-cleanup";
 import { arcBriefPath, arcTasksPath, createArc, fixturePlanDocument, tugtoolPath, type ArcFixtureOpts } from "../arc-fixture";
 import { pollFor } from "../body-grounding/_frames";
-import { overlayReady } from "../overlay-fixture";
 import { stubDirectory } from "../streaming-stub-fixture";
 import { MODE, RUNS, contentSize, expectRecorded, launchForMode, outDirFor, scene, standIns, type Scene } from "../site-clips/_site-clips";
 
@@ -83,7 +82,11 @@ const cell = (priority: string) =>
   priority === "arc"
     ? `[data-slot="tug-status-cell"][data-priority="tasks"], [data-slot="tug-status-cell"][data-priority="arc"]`
     : `[data-slot="tug-status-cell"][data-priority="${priority}"]`;
-const PLACARD = ".session-telemetry-status-placard";
+/** The shade a cell raises: the cycle's for ARC, the readings' shade for the rest. */
+const shadeOf = (priority: string) =>
+  priority === "arc"
+    ? `[data-slot="session-arc-shade"][data-raised="true"]`
+    : `[data-slot="session-reading-shade"][data-raised="true"][data-kind="${priority}"]`;
 const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="tug-prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
 
 /** The arc: its name, its one line, and its seven steps. */
@@ -381,20 +384,19 @@ describe.skipIf(!RUNS)("video shot: the status-bar Short", () => {
 
         const click = (priority: string) =>
           body.evalJS<boolean>(`(function(){ var el = document.querySelector(${JSON.stringify(cell(priority))}); if (el === null) return false; el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); return true; })()`);
-        // A rehearsal, off the record: each popup opened and measured where the overlay draws it, then closed.
-        const ui = await overlayReady(app);
+        // A rehearsal, off the record: each cell's shade raised and measured where the card draws it, then lowered.
         const window = await contentSize(app);
         const placards: Record<string, Rect> = {};
         for (const p of ["state", "time", "context", "arc"]) {
           await click(p);
-          await ui.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(PLACARD)}) !== null`, { timeoutMs: 8_000 });
+          await body.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(shadeOf(p))}) !== null`, { timeoutMs: 8_000 });
           await Bun.sleep(700);
-          const r = await ui.evalJS<Rect & { vw: number }>(`(function(){ var r = document.querySelector(${JSON.stringify(PLACARD)}).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, vw: window.innerWidth }; })()`);
-          // The overlay page is the window's size: its CSS pixels are window points over its own zoom.
-          const k = window.width / r.vw;
-          placards[p] = { x: r.x * k, y: r.y * k, width: r.width * k, height: r.height * k };
+          // In window points, as the cells are.
+          const r = await rectOf(shadeOf(p));
+          expect(r !== null && r.width > 0, `the ${p} cell's shade is up`).toBe(true);
+          placards[p] = r!;
           await click(p);
-          await ui.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(PLACARD)}) === null`, { timeoutMs: 8_000 });
+          await body.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(shadeOf(p))}) === null`, { timeoutMs: 8_000 });
           await Bun.sleep(300);
         }
         notes.placards = placards;

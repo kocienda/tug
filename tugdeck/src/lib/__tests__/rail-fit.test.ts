@@ -9,7 +9,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { fitHeights, OVERVIEW_RUN_FRACTION } from "@/lib/rail-fit";
+import { fitHeights, fitOneMemberShares, OVERVIEW_RUN_FRACTION } from "@/lib/rail-fit";
 import {
   allocatePlaceHeights,
   placeSharesFromHeights,
@@ -158,5 +158,58 @@ describe("fitHeights", () => {
 describe("Overview's natural", () => {
   test("is three quarters of the run ([B10])", () => {
     expect(OVERVIEW_RUN_FRACTION).toBe(0.75);
+  });
+});
+
+describe("fitOneMemberShares", () => {
+  // Three cards on a 1000 px rail with two 4 px seams, equally divided:
+  // 330.67 each.
+  const RUN = 1000;
+  const members: PlaceMember[] = [
+    { id: "dashes", floor: 80 },
+    { id: "jots", floor: 80 },
+    { id: "cards", floor: 80 },
+  ];
+  const standAt = (shares: Record<string, number>): readonly number[] =>
+    allocatePlaceHeights(
+      members.map((m) => ({ ...m, weight: shares[m.id] })),
+      RUN,
+      SEAM,
+    ).heights;
+  const rest = allocatePlaceHeights(members, RUN, SEAM).heights;
+
+  test("a card growing to its natural takes the room from the card below, and the card above stays", () => {
+    const heights = standAt(fitOneMemberShares(members, 0, 500, RUN, SEAM));
+    expect(heights[0]).toBeCloseTo(500, 6);
+    expect(heights[1]).toBeCloseTo(rest[1] - (500 - rest[0]), 6);
+    expect(heights[2]).toBeCloseTo(rest[2], 6);
+    expect(sum(heights)).toBeCloseTo(RUN - 2 * SEAM, 6);
+  });
+
+  test("a card shrinking to its natural gives the room to the card below, the one above untouched", () => {
+    const heights = standAt(fitOneMemberShares(members, 1, 200, RUN, SEAM));
+    expect(heights[0]).toBeCloseTo(rest[0], 6);
+    expect(heights[1]).toBeCloseTo(200, 6);
+    expect(heights[2]).toBeCloseTo(rest[2] + (rest[1] - 200), 6);
+  });
+
+  test("the last card takes from and gives to the card above it", () => {
+    const heights = standAt(fitOneMemberShares(members, 2, 250, RUN, SEAM));
+    expect(heights[0]).toBeCloseTo(rest[0], 6);
+    expect(heights[1]).toBeCloseTo(rest[1] + (rest[2] - 250), 6);
+    expect(heights[2]).toBeCloseTo(250, 6);
+  });
+
+  test("a card is never stood under its floor, nor are its neighbours", () => {
+    const short = standAt(fitOneMemberShares(members, 0, 10, RUN, SEAM));
+    expect(short[0]).toBeCloseTo(80, 6);
+    const tall = standAt(fitOneMemberShares(members, 0, 5000, RUN, SEAM));
+    expect(tall[1]).toBeCloseTo(80, 6);
+    expect(tall[2]).toBeCloseTo(80, 6);
+    expect(tall[0]).toBeCloseTo(RUN - 2 * SEAM - 160, 6);
+  });
+
+  test("a rail of one has no division to write", () => {
+    expect(fitOneMemberShares(members.slice(0, 1), 0, 300, RUN, SEAM)).toEqual({});
   });
 });

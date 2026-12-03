@@ -4517,6 +4517,70 @@ export function cascadedHeights(
   return heights;
 }
 
+/**
+ * The heights a shared place stands at when member `index` ASKS to stand at
+ * `height` for a while — the Cycles & Arcs card showing what a press opened —
+ * with the stored shares untouched. The ask is answered out of the neighbours'
+ * slack and nothing else: nobody goes under a floor, the total is conserved
+ * exactly, and an ask the place cannot pay in full is paid as far as it can be.
+ *
+ * The room comes from BELOW FIRST, then from above. The card's rows grow
+ * downward from the control that was just pressed, so height taken from the
+ * member below leaves that control where it is under the pointer; only what
+ * the members below cannot give, down to their floors, comes from above, where
+ * it moves the card's top edge. Each direction is one {@link cascadedHeights}
+ * run, nearest first, so the two cascades together are the sash's own
+ * arithmetic and invert through {@link placeSharesFromHeights} without a
+ * residue — though nothing here is ever inverted and stored.
+ *
+ * The cascade refuses the last member's own index (`index + 1 >= length`) by
+ * construction, so a LAST member's growth is served by the upward cascade
+ * alone, asked at the seam above it: `cascadedHeights(…, k - 1, heights[k - 1]
+ * - more)` takes from the members above, nearest first, and the member below
+ * that seam — the asker — takes the lot. An ask BELOW the member's standing
+ * height is its lower seam moving up, which the member below takes; for a
+ * last member it is the seam above moving down, which the member above takes.
+ *
+ * Unchanged for an `overflow` standing, which has no slack to give; for an
+ * index out of range; and for a non-finite height.
+ */
+export function applyRailAsk(
+  allocation: PlaceAllocation,
+  members: readonly PlaceMember[],
+  index: number,
+  height: number,
+): PlaceAllocation {
+  if (allocation.standing !== "shared") return allocation;
+  const count = allocation.heights.length;
+  if (!Number.isInteger(index) || index < 0 || index >= count || count < 2) return allocation;
+  if (!Number.isFinite(height)) return allocation;
+  const sane = settledMembers(members, allocation.run, allocation.seam);
+  if (sane.length !== count) return allocation;
+  const standing = allocation.heights[index];
+  const more = height - standing;
+  if (Math.abs(more) <= PLACE_HEIGHT_EPSILON) return allocation;
+  const last = index === count - 1;
+  let heights: number[];
+  if (more > 0) {
+    // Below first: the members under the asker give, nearest first. Then,
+    // for whatever that fell short by, the members above.
+    heights = last ? [...allocation.heights] : cascadedHeights(allocation, sane, index, height);
+    const short = height - heights[index];
+    if (short > PLACE_HEIGHT_EPSILON && index > 0) {
+      const partial = placeAllocationOf("shared", sane, heights, allocation.run, allocation.seam);
+      heights = cascadedHeights(partial, sane, index - 1, heights[index - 1] - short);
+    }
+  } else if (last) {
+    // A last member asking for less: its seam above moves down, and the
+    // member above takes what it gives up.
+    heights = cascadedHeights(allocation, sane, index - 1, allocation.heights[index - 1] - more);
+  } else {
+    // Asking for less: the lower seam moves up, and the member below takes it.
+    heights = cascadedHeights(allocation, sane, index, height);
+  }
+  return placeAllocationOf("shared", sane, heights, allocation.run, allocation.seam);
+}
+
 /** One split member's place in its slot: which slot, which position, and how
  *  many members it divides the run with. */
 export interface SlotMemberPlacement {

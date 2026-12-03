@@ -31,6 +31,10 @@
  */
 
 import { Subscribable } from "./subscribable";
+import type {
+  CommandEntry,
+  CommandValidationSource,
+} from "@/components/tugways/command-registry";
 
 /**
  * A single title-bar item a card contributes — a COMMAND REFERENCE, not a
@@ -76,8 +80,21 @@ export interface PaneTitleBarItem {
    * Not a card's opinion: the body computes it with `validateCommand`.
    */
   enabled?: boolean;
+  /**
+   * The registry's dynamic title, asked in the page that holds the card's
+   * chain — set only for a body card's items, beside `enabled` and for the
+   * same reason. Absent, the title bar asks the command's `dynamicTitle` of
+   * its own chain, and falls back to the command's fixed title.
+   */
+  title?: string;
   /** Absent, a button in the rollup; `"menu"`, a row in the bar's `⋯` menu. */
   placement?: "menu";
+  /**
+   * For a menu row: a separator line goes before this row, ending the group
+   * above it. Ignored on the first row drawn, which has nothing above it to
+   * separate from, and on a rollup button.
+   */
+  separatorBefore?: boolean;
   /**
    * For a menu row whose command the reader should confirm: the chrome raises
    * a confirm popover off the `⋯` with this copy, and dispatches the command
@@ -110,3 +127,44 @@ class PaneTitleBarItemsStore extends Subscribable {
 }
 
 export const paneTitleBarItemsStore = new PaneTitleBarItemsStore();
+
+/** A row of the bar's `⋯` menu, in the shape the popup menu draws. */
+export type TitleBarMenuEntry =
+  | { id: string; label: string; disabled: boolean; hint?: string }
+  | { type: "separator" };
+
+/**
+ * The `⋯` menu's entries for `items`, in order: each item a row labelled and
+ * enabled as `resolve` answers from the registry, with a separator before
+ * every row that asks for one except the first. A disabled row carries its
+ * item's `unavailableHint`, which the menu draws on the row: it takes no
+ * pointer, so the reason cannot wait in a tooltip. Pure, so the rows the
+ * menu builds are read without drawing it.
+ */
+export function titleBarMenuEntries(
+  items: readonly PaneTitleBarItem[],
+  resolve: (item: PaneTitleBarItem) => { label: string; disabled: boolean },
+): TitleBarMenuEntry[] {
+  const entries: TitleBarMenuEntry[] = [];
+  for (const item of items) {
+    if (item.separatorBefore === true && entries.length > 0) entries.push({ type: "separator" });
+    const { label, disabled } = resolve(item);
+    const hint = disabled ? item.unavailableHint : undefined;
+    entries.push({ id: item.commandId, label, disabled, ...(hint !== undefined ? { hint } : {}) });
+  }
+  return entries;
+}
+
+/**
+ * What an item is called: the body's answer when it carries one, else the
+ * command's `dynamicTitle` asked of `chain` (what its next press will do, as
+ * Hide Sidebars / Show Sidebars reads), else the command's fixed title, else
+ * the bare id for a command the registry does not know.
+ */
+export function titleBarItemLabel(
+  item: PaneTitleBarItem,
+  entry: CommandEntry | undefined,
+  chain: CommandValidationSource,
+): string {
+  return item.title ?? entry?.dynamicTitle?.(chain) ?? entry?.title ?? item.commandId;
+}

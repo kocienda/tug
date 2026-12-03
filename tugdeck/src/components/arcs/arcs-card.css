@@ -175,270 +175,150 @@
 }
 
 /* ── Cycles ─────────────────────────────────────────────────────────────────
-   A cycle of two or more entries is a pin over one row per asset. The pin is
-   the cycle's head and its map; the rows are the card's own two shapes, an
-   entry and a sketch. The map, the wait chips, the seal, the state mark and
-   the Back bar are tugways parts and keep their own tokens ([L20]); what is
-   here is the section's layout and the one thing only the card draws, the
-   strip. */
-
-/* The pin's cell holds the top of the card ([B05]). The cell, not the pin
-   inside it: a sticky box is bounded by its parent, and the cell's parent is
-   the list. Nothing in CSS ends the hold where the cycle ends, so the card
-   writes the release onto this same cell as a transform (`settleCyclePins`).
-
-   Opaque, on the pane's own ground, because its assets pass under it; above
-   them, because every cell is positioned and a later one would otherwise
-   paint over it. The selector outranks the list's striping, whose bands are
-   4% washes: a pin wearing one is see-through, and the rows show through the
-   map as they pass under it. */
-.arcs-list.tug-list-view[data-row-striping] .tug-list-view-cell[data-tug-list-cell-kind="cycle-pin"],
-.arcs-list .tug-list-view-cell[data-tug-list-cell-kind="cycle-pin"] {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background-color: var(--tugx-ambient-surface);
+   Each cycle is a `CycleSurface`, which draws itself and keeps its own tokens
+   ([L20]). What is here is the column the surfaces stand in, above the loose
+   arcs. */
+.arcs-cycles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.arcs-cycle-pin {
+/* ── Shelved ────────────────────────────────────────────────────────────────
+   The disclosure at the card's foot: a head that folds, and under it one row
+   per shelved cycle. It is the card's own, in the card's secondary voice: a
+   shelved cycle is out of view, and its row is where it is brought back. */
+.arcs-shelved {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-top: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* The head is the whole press: the chevron, the word and the count. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  padding-block: var(--tug-space-sm);
+  padding-inline: var(--tug-space-md);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.arcs-shelved-title {
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.arcs-shelved-count {
+  font-size: var(--tug-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.arcs-shelved-row {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-2xs);
   min-width: 0;
-  padding-block: var(--tug-space-sm);
-  padding-inline: calc(
-    var(--tugx-list-row-padding-inline) + var(--tugx-list-row-indicator-gutter)
-  );
-  cursor: pointer;
+  padding-block: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
 }
 
-.arcs-cycle-head {
+.arcs-shelved-line {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
 }
 
-/* The name takes the room and elides; how much has landed keeps its width. */
-.arcs-cycle-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-.arcs-cycle-head > .tug-label {
-  flex: none;
-}
-
-/* The well the map stands in ([B15]): the map scrolls sideways inside it and
-   nowhere else scrolls. A press here is the map's, never the row's. */
-.arcs-cycle-well {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-xs);
-  min-width: 0;
-  cursor: default;
-}
-
-.arcs-cycle-map {
-  min-width: 0;
-}
-
-/* The strip: one segment per entry, in the tone of how it stands. */
-.arcs-cycle-strip {
-  display: flex;
-  gap: 2px;
-  block-size: 4px;
-}
-
-.arcs-cycle-strip > span {
+.arcs-shelved-name {
   flex: 1 1 0;
-  border-radius: 2px;
-  background-color: var(--tug7-element-global-border-normal-default-rest);
-}
-
-.arcs-cycle-strip > [data-state="joined"] {
-  background-color: var(--tug7-element-tone-fill-normal-success-rest);
-}
-
-.arcs-cycle-strip > [data-state="running"] {
-  background-color: var(--tug7-element-tone-fill-normal-active-rest);
-}
-
-.arcs-cycle-strip > [data-state="ready"] {
-  background-color: var(--tug7-element-tone-border-normal-accent-rest);
-}
-
-/* Given up: the plain segment, fainter than one still waiting. */
-.arcs-cycle-strip > [data-state="dropped"] {
-  opacity: 0.45;
-}
-
-/* An asset: one row, closed or open. Its number or letter and its state stay
-   at the top of the row, level with its name, however far it opens. */
-.arcs-cycle-row[data-slot] {
   min-width: 0;
-  cursor: pointer;
-  padding-inline-end: calc(
-    var(--tugx-list-row-padding-inline) + var(--tugx-list-row-indicator-gutter)
-  );
-}
-
-.arcs-cycle-row .tug-list-row-leading,
-.arcs-cycle-row .tug-list-row-trailing {
-  align-self: flex-start;
-}
-
-.arcs-cycle-row .tug-list-row-leading {
-  min-inline-size: 22px;
-  justify-content: center;
-}
-
-.arcs-cycle-row .tug-list-row-trailing {
-  min-block-size: 22px;
-}
-
-.arcs-cycle-number {
-  font-size: 12px;
-  font-weight: var(--tug-font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  line-height: 22px;
-}
-
-/* A dropped entry is given up, so its number, its name and its badge take
-   the row's secondary voice. */
-.arcs-cycle-row[data-state="dropped"] .arcs-cycle-number,
-.arcs-cycle-row[data-state="dropped"] .arcs-cycle-title,
-.arcs-cycle-row[data-state="dropped"] .tug-cycle-entry-mark {
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-}
-
-.arcs-cycle-content {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--tug-space-2xs);
-  min-width: 0;
-  flex: 1 1 auto;
-  padding-block: var(--tug-space-xs);
-}
-
-.arcs-cycle-title {
-  min-width: 0;
-  max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* A row's kind and its name: `Sketch` before a sketch's letter, `Arc` before
-   an entry's title, in the small caps the cycle shade names every kind with. */
-.arcs-cycle-heading {
-  display: flex;
-  align-items: baseline;
-  gap: var(--tug-space-xs);
-  max-inline-size: 100%;
+/* The project, in the labels' small caps, giving up its width before the
+   cycle's name gives up any. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-project {
+  flex: 0 100 auto;
   min-width: 0;
-}
-
-.arcs-cycle-eyebrow {
-  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--tug-font-size-2xs);
   font-weight: var(--tug-font-weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-subtle-rest);
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* A line of the row's secondary voice: who is running it, what it waits on,
-   where it stands, its brief. */
-.arcs-cycle-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--tug-space-xs);
-  max-inline-size: 100%;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-}
-
-.arcs-cycle-note {
-  min-width: 0;
-}
-
-/* The session chip is the link to the session ([B08]): a button with no
-   chrome of its own, so it reads as the chip it holds. */
-.arcs-cycle-session {
-  display: inline-flex;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-/* A sketch's want, on one line closed; the whole of it open. */
-.arcs-cycle-want {
-  max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-}
-
-.arcs-cycle-sketch-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-xs);
-  max-inline-size: 100%;
-  font-size: 12px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-/* Open, a sketch is drawn as the record it is, as the shade draws it: what is
-   wanted in the row's ink, then the approach and its parts, quieter. */
-.arcs-cycle-sketch-text > p,
-.arcs-cycle-sketch-text > ul {
-  margin: 0;
-}
-
-.arcs-cycle-sketch-text > ul {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-inline-start: 1.2em;
-}
-
-.arcs-cycle-sketch-text > :not(:first-child) {
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-}
-
-/* The arc's own parts, inside an entry row: the row's content column is
-   already at the reading's inset, so the loose row's inset is not added. */
-.arcs-cycle-content > .arcs-steps,
-.arcs-cycle-content > .arcs-verb-row,
-.arcs-cycle-content > .arcs-register,
-.arcs-cycle-content > .arcs-waiting {
-  padding-inline-start: 0;
-  align-self: stretch;
-}
-
-/* The room a map press may ask for under the last row ([B14]). No height of
-   its own: the card writes one at the press, from the pin's measured height. */
-.arcs-cycle-tail {
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-landed {
   flex: none;
-  block-size: 0;
+  font-size: var(--tug-font-size-2xs);
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.arcs-shelved-spacer {
+  flex: 1 1 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-refused {
+  font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* ── Completed and Dropped ──────────────────────────────────────────────────
+   The folds of closed cycles after Shelved. Each is the Shelved fold in its
+   head, its rule and its type; a row is a press that opens the cycle's whole
+   ledger beneath it, and carries no control. */
+.arcs-closed-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The row is the whole press: its name, project, what landed and when. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-closed-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-width: 0;
+  padding-block: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.arcs-closed-ledger {
+  min-width: 0;
+  padding-block-end: var(--tug-space-sm);
+  padding-inline: var(--tug-space-md);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-closed-more {
+  display: flex;
+  padding-block: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
 }

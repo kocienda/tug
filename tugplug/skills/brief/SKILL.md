@@ -66,12 +66,14 @@ Source: session <uuid>, turns <a>–<b>
 SKETCH
 ```
 
-`data.id` is the sketch's id. On a later brief in the same conversation, record nothing new while the direction holds: the brief comes from the sketch already on the cycle. Where the shape of that same direction has grown, keep the rewrite as a new version under the same id with `tugtool sketch record --id <sketch> --json`. Where the conversation has turned in a new direction since that sketch, record a fresh one with no `--id`; it becomes the cycle's next letter.
+`data.id` is the sketch's id. On a later brief in the same conversation, record nothing new while the direction holds: the brief comes from the sketch already on the cycle. Where the shape of that same direction has grown, keep the rewrite as a new version under the same id with `tugtool sketch record --id <sketch> --json`.
+
+A later conversation records a sketch of its own, with no `--id`, and step 2 places it. **Where a sketch stands on its cycle is not this skill's to decide.** The verb gives it the cycle's next letter and sets it following the sketch it continues, so a second sketch is more of the same want until the user says otherwise. Never record a fresh sketch in order to start a new letter, and never pick which sketch one follows.
 
 ### 2. Record the brief and put it on its cycle
 
 ```bash
-tugtool brief record <path> --sketch <sketch> [--from-brief <path>] [--cycle <id>] --name "<name by the rule>" [--wait <n>]… [--note "<gate>"] --json
+tugtool brief record <path> --sketch <sketch> [--from-brief <path>] [--cycle <id>] --name "<name by the rule>" [--propose "<reason>"] [--wait <n>]… [--note "<gate>"] --json
 ```
 
 `<path>` is the brief you wrote, relative to the project root. The verb gives the brief its record and writes the brief's id line, `<!-- tug-brief: <id> -->`, as the file's first line. Leave that line where it is: it is how the brief is found again after a rename, it renders as nothing, and it is part of what the commit below lands.
@@ -87,7 +89,11 @@ A cycle is found through the records the brief comes from, never through the ses
 
 Add a `--wait` for each earlier entry whose work must land before this one's, and a `--note` for a gate that is not an entry ("after you approve the spike"), **only when the conversation or the brief states it**. Never infer a wait from the files two briefs touch: a wait changes whether an entry reads as ready, and the order of the work is the user's statement to make.
 
-`data.brief.id` is the brief's record id, and `data.placed` says where it went: `cycle` and `name` name the cycle, `n` the entry, and `outcome` what the verb did, `added` for a new entry, `started` for a new cycle whose entry 1 it is, `already` when an entry already held it, and `linked` when the brief it was written from became the sketch's link and no entry was added. Never follow the call with a cycle write of your own to adjust what it chose.
+**A sketch you judge to be a want of its own is proposed, never declared.** When the conversation that produced this sketch set out to get something different from what the cycle's earlier sketches wanted, and not more of it, say so with `--propose "<reason>"`: one sentence on one line, at most 240 characters, in the user's words, saying what makes it a separate want. The proposal changes nothing about what the sketch follows. The user confirms it or keeps the sketch following, on the cycle's surface, and no verb of yours does either. Leave `--propose` off when you are unsure, since a sketch that follows is the ordinary case and costs the user nothing.
+
+The verb refuses a proposal it cannot take, and refuses the whole call with it: on a cycle's first sketch, which is a want of its own already, and on a sketch whose proposal is waiting or was declined. Run the same call again without `--propose`, and say nothing of the proposal in the hand-off.
+
+`data.brief.id` is the brief's record id, and `data.placed` says where it went: `cycle` and `name` name the cycle, `n` the entry, and `outcome` what the verb did, `added` for a new entry, `started` for a new cycle whose entry 1 it is, `already` when an entry already held it, and `linked` when the brief it was written from became the sketch's link and no entry was added. `letter` is the letter the sketch has on the cycle. Never follow the call with a cycle write of your own to adjust what it chose.
 
 **The naming rule.** A cycle is named once, when it is created, from the opening sentence of its sketch A. The name is the thing the work changes, as a noun phrase of two to four words in sentence case. It has no verb, uses the sketch's own plain words, and keeps proper nouns. It never carries an arc name, kebab-case, an id, a date, the project's name, or the words "cycle" or "work". It is what a header and a sidebar row show, so it has to read at a glance as the subject.
 
@@ -121,7 +127,7 @@ If `tugtool commit` fails, say so with its output and still hand off; a written 
 
 ## Hand off
 
-Name the path you wrote, the sha it landed as — the bare sha in backticks, `` `63de5762a` ``, never `commit 63de5762a` — and the entry it became, by number and cycle name from `data.placed` ("entry 3 of *Dockets of many briefs*"), then name the next link of the chain, an arc opened on the brief, by printing the command below, and stop. When a cycle write refused, say that instead of the entry. What happens to the brief next — an arc opened on it by `/arc`, a spike, or nothing at all — is the user's call, and the document is what makes it theirs to make. Whether that arc walks a task list or devises a plan first is the door's decision, made from the brief's content when it is handed over; this skill does not pre-empt it, and the brief's Exit section names an arc rather than a plan for that reason.
+Name the path you wrote, the sha it landed as — the bare sha in backticks, `` `63de5762a` ``, never `commit 63de5762a` — and the entry it became, by number and cycle name from `data.placed` ("entry 3 of *Dockets of many briefs*"), then name the next link of the chain, an arc opened on the brief, by printing the command below, and stop. When a cycle write refused, say that instead of the entry. When the call carried a proposal and was not refused, state it on a line of its own before the command, with the letter from `data.placed` and the reason as you gave it: "Proposed: sketch B is a want of its own. <reason>" It is a question waiting on the user, and saying it there is how they learn it was asked. What happens to the brief next — an arc opened on it by `/arc`, a spike, or nothing at all — is the user's call, and the document is what makes it theirs to make. Whether that arc walks a task list or devises a plan first is the door's decision, made from the brief's content when it is handed over; this skill does not pre-empt it, and the brief's Exit section names an arc rather than a plan for that reason.
 
 **The command goes last, on its own line, written as inline code:**
 

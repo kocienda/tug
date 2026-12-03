@@ -219,6 +219,15 @@ pub fn resume_ask(arc: &str, step: usize, through: usize) -> String {
 /// The step coordinates are the implement stage's alone; every other stage
 /// walks no ledger, so the clause ends at the stage word.
 ///
+/// **The place is the one the stage works in, named as what it is.** An
+/// implement or audit stage works in the arc's worktree, which the dispatch
+/// made before composing this, and its line reads `where: worktree <path>`.
+/// A devise or review stage works on the arc's documents in the base
+/// checkout, at a point where the arc has no branch and no worktree, and its
+/// line reads `where: checkout <path>` with the project's path. The line is
+/// handed down as a fact a stage must not probe, so it never names a
+/// directory that is not there.
+///
 /// **An open step's waiting hand-off rides the line** ([B10]). A step that
 /// yielded mid-way left a `yield:` note in the arc record — the round it
 /// landed, the files in play, what comes next — and whichever session picks
@@ -238,15 +247,19 @@ pub fn resume_ask(arc: &str, step: usize, through: usize) -> String {
 /// and reports that the wheel and the binder disagree about which session is
 /// seated.
 pub fn where_clause(
-    worktree: &Path,
+    place: &Path,
     session: &str,
     stage: &str,
     steps: Option<(usize, usize)>,
     hand_off: Option<&str>,
 ) -> String {
+    let kind = match stage {
+        "devise" | "review" => "checkout",
+        _ => "worktree",
+    };
     let mut out = format!(
-        "where: worktree {} · session {session} bound · stage {stage}",
-        worktree.display()
+        "where: {kind} {} · session {session} bound · stage {stage}",
+        place.display()
     );
     if let Some((from, through)) = steps {
         out.push_str(&format!(" · Step {from} in hand, through {through}"));
@@ -545,10 +558,10 @@ mod tests {
     }
 
     /// The `where` clause is a stage's coordinates, handed down rather than
-    /// probed for. Four facts on one line: the worktree it works in, the
-    /// session it is seated on and that the arc is bound to it, the stage it
-    /// is, and — for the one stage that walks a ledger — the step in hand and
-    /// the run's declared end.
+    /// probed for. Four facts on one line: the place it works in, the session
+    /// it is seated on and that the arc is bound to it, the stage it is, and
+    /// — for the one stage that walks a ledger — the step in hand and the
+    /// run's declared end.
     #[test]
     fn the_where_clause_hands_a_stage_its_coordinates() {
         let worktree = Path::new("/repo/.tug/worktrees/demo");
@@ -556,17 +569,28 @@ mod tests {
             where_clause(worktree, "s-1", "implement", Some((4, 9)), None),
             "where: worktree /repo/.tug/worktrees/demo · session s-1 bound · stage implement · Step 4 in hand, through 9"
         );
-        // Devise, review and audit walk no ledger, so the clause has no step
-        // coordinates to give and ends at the stage word rather than inventing
-        // a pair.
+        // Audit walks no ledger, so the clause has no step coordinates to
+        // give and ends at the stage word rather than inventing a pair.
         assert_eq!(
-            where_clause(worktree, "s-1", "devise", None, None),
-            "where: worktree /repo/.tug/worktrees/demo · session s-1 bound · stage devise"
+            where_clause(worktree, "s-1", "audit", None, None),
+            "where: worktree /repo/.tug/worktrees/demo · session s-1 bound · stage audit"
+        );
+        // Devise and review walk none either, and work in the base checkout:
+        // the arc has no worktree until its implement stage is seated, so
+        // their line names the project and calls it what it is.
+        let checkout = Path::new("/repo");
+        assert_eq!(
+            where_clause(checkout, "s-1", "devise", None, None),
+            "where: checkout /repo · session s-1 bound · stage devise"
+        );
+        assert_eq!(
+            where_clause(checkout, "s-1", "review", None, None),
+            "where: checkout /repo · session s-1 bound · stage review"
         );
 
         // In a composed prompt it sits directly under the ask, above the
         // citations: what to do, then from where, then what to read.
-        let place = where_clause(worktree, "s-1", "review", None, None);
+        let place = where_clause(checkout, "s-1", "review", None, None);
         let composed = compose(
             ASK,
             Some(&place),

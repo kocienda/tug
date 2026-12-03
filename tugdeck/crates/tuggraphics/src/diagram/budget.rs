@@ -13,7 +13,7 @@
 
 use crate::chart::ChartError;
 
-use super::spec::{err, Form, Move, Spec};
+use super::spec::{err, Form, Move, Spec, States};
 
 /// The most columns, boxes, rows in one box, rows in all, and edges a
 /// `flow` should hold.
@@ -37,10 +37,14 @@ pub const STACK_CELLS: usize = 24;
 pub const STACK_BLOCKS: usize = 4;
 pub const STACK_ACROSS: usize = 4;
 /// The most states on a `states` figure's main line, side states beneath
-/// one state, transitions, and lanes over the top.
+/// one state, and lanes over the top. A transition count has no budget: what
+/// crowds a states figure is where its transitions run (a lane, a state they
+/// pass through, the width), and each of those is checked where it is laid.
 pub const STATES_MAIN: usize = 6;
+/// The most states on a main line that runs down the page, where a state
+/// costs its height rather than its name's width.
+pub const STATES_MAIN_DOWN: usize = 9;
 pub const STATES_UNDER: usize = 1;
-pub const STATES_TRANSITIONS: usize = 12;
 pub const STATES_LANES: usize = 3;
 /// The most levels and nodes a `tree` should hold.
 pub const TREE_LEVELS: usize = 4;
@@ -48,6 +52,22 @@ pub const TREE_NODES: usize = 20;
 /// The most times a figure's edges may cross. One is sometimes the price
 /// of an order that reads well; two means the boxes want reordering.
 pub const MAX_CROSSINGS: usize = 1;
+
+/// A `states` figure's main line over its budget for the way it is drawn,
+/// across the page or down it, as a warning. Read at layout, because a
+/// figure with no `orient` turns down the page only when it is too wide.
+pub(crate) fn states_main(states: &States, down: bool) -> Option<ChartError> {
+    let have = states.main().len();
+    let most = if down { STATES_MAIN_DOWN } else { STATES_MAIN };
+    (have > most).then(|| {
+        err(
+            "/states",
+            format!(
+                "this states has {have} states on the main line; it reads well with at most {most}, so split it into two figures"
+            ),
+        )
+    })
+}
 
 /// Each budget `spec` is over, as a warning at the part that overflowed.
 pub(crate) fn check(spec: &Spec) -> Vec<ChartError> {
@@ -139,14 +159,9 @@ pub(crate) fn check(spec: &Spec) -> Vec<ChartError> {
             }
         }
         Form::States(s) => {
-            let main = s.main();
-            over(
-                "/states".into(),
-                "states on the main line",
-                main.len(),
-                STATES_MAIN,
-            );
-            for m in main {
+            // The main line's budget depends on the way it is drawn, which
+            // only the layout knows: see `states_main`.
+            for m in s.main() {
                 let under = s.states.iter().filter(|st| st.under == Some(m)).count();
                 over(
                     format!("/states/{m}"),
@@ -155,12 +170,6 @@ pub(crate) fn check(spec: &Spec) -> Vec<ChartError> {
                     STATES_UNDER,
                 );
             }
-            over(
-                "/transitions".into(),
-                "transitions",
-                s.transitions.len(),
-                STATES_TRANSITIONS,
-            );
             let lanes = s.moves().iter().filter(|m| **m == Move::Over).count();
             over(
                 "/transitions".into(),

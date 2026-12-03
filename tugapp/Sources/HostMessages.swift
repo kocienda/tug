@@ -801,15 +801,16 @@ struct ExportSession: Decodable, Equatable {
     var jsonl: String
 }
 
-/// The three formats a share makes: Markdown travels as text, a PDF or PNG
-/// is a file the host rendered.
+/// The four formats a share makes: Markdown travels as text; RTF, a PDF or
+/// a PNG is a file the host rendered.
 enum ShareFormat: String, Codable, Equatable {
-    case markdown, pdf, png
+    case markdown, rtf, pdf, png
 
     /// The file extension a saved artifact of this format takes.
     var fileExtension: String {
         switch self {
         case .markdown: return "md"
+        case .rtf: return "rtf"
         case .pdf: return "pdf"
         case .png: return "png"
         }
@@ -819,6 +820,7 @@ enum ShareFormat: String, Codable, Equatable {
     var title: String {
         switch self {
         case .markdown: return "Markdown"
+        case .rtf: return "Rich Text Document"
         case .pdf: return "PDF"
         case .png: return "PNG Image"
         }
@@ -870,13 +872,15 @@ struct SharePick: Decodable, Equatable {
     var h: Double
 }
 
-/// The two formats the host renders from the share page.
+/// The formats the host renders: a PDF or PNG from the share page, and RTF
+/// converted from standalone HTML with no page at all.
 enum ShareRenderFormat: String, Codable, Equatable {
-    case pdf, png
+    case pdf, png, rtf
 }
 
 /// `shareRender`: render a share document (the JSON of `ShareRenderDocument`)
-/// to a file in a hidden view, answered with `onShareRendered` under `id`.
+/// to a file in a hidden view — or, for `rtf`, convert `document`, standalone
+/// HTML, to an RTF file — answered with `onShareRendered` under `id`.
 struct ShareRender: Decodable, Equatable {
     var id: String
     var format: ShareRenderFormat
@@ -972,6 +976,13 @@ struct SettingsLoaded: Codable, Equatable {
         try container.encode(makerMode, forKey: .makerMode)
         try container.encode(sourceTree, forKey: .sourceTree)
     }
+}
+
+/// `onDragFiles`: the file paths a drag entering a page carries, read off its
+/// pasteboard — empty when it carries none. WebKit hides a Finder drag's
+/// locations from the page, so a drop learns them here.
+struct DragFiles: Codable, Equatable {
+    var paths: [String]
 }
 
 /// `onPathChosen`: the paths a picker chose, in its order, and the first of
@@ -1508,7 +1519,7 @@ enum ToPageMember: String, CaseIterable {
     // Page lifecycle.
     case onBodyBind, onBodyState, onBodyVisibility, onBodyTheme, onPlanStarted
     // The host's services.
-    case onSettingsLoaded, onPathChosen, onExportDone, onShareDone, onShareDocument, onShareHtmlRequest, onShareRendered, onClipboardRead, onSpellingGuesses, onNotifyStatus, onTrashResult, onThumbnail, onHostFrames
+    case onSettingsLoaded, onPathChosen, onDragFiles, onExportDone, onShareDone, onShareDocument, onShareHtmlRequest, onShareRendered, onClipboardRead, onSpellingGuesses, onNotifyStatus, onTrashResult, onThumbnail, onHostFrames
     case onDictation, onUpdateState, onPageZoom, onActivationClick, onNetworkPath, onScrollPhase
 }
 
@@ -1525,6 +1536,7 @@ enum ToPage {
     case planStarted(PlanStarted)
     case settingsLoaded(SettingsLoaded)
     case pathChosen(PathChosen)
+    case dragFiles(DragFiles)
     case exportDone(ExportDone)
     case shareDone(ShareDone)
     case shareDocument(ShareDocument)
@@ -1556,6 +1568,7 @@ enum ToPage {
         case .planStarted: return .onPlanStarted
         case .settingsLoaded: return .onSettingsLoaded
         case .pathChosen: return .onPathChosen
+        case .dragFiles: return .onDragFiles
         case .exportDone: return .onExportDone
         case .shareDone: return .onShareDone
         case .shareDocument: return .onShareDocument
@@ -1591,6 +1604,7 @@ enum ToPage {
         case .planStarted(let started): return try? encoder.encode(started)
         case .settingsLoaded(let settings): return try? encoder.encode(settings)
         case .pathChosen(let chosen): return try? encoder.encode(chosen)
+        case .dragFiles(let files): return try? encoder.encode(files)
         case .exportDone(let done): return try? encoder.encode(done)
         case .shareDone(let done): return try? encoder.encode(done)
         case .shareDocument(let document): return try? encoder.encode(document)
@@ -1629,6 +1643,7 @@ enum ToPage {
             case .onPlanStarted: return .success(.planStarted(try read(PlanStarted.self)))
             case .onSettingsLoaded: return .success(.settingsLoaded(try read(SettingsLoaded.self)))
             case .onPathChosen: return .success(.pathChosen(try read(PathChosen.self)))
+            case .onDragFiles: return .success(.dragFiles(try read(DragFiles.self)))
             case .onExportDone: return .success(.exportDone(try read(ExportDone.self)))
             case .onShareDone: return .success(.shareDone(try read(ShareDone.self)))
             case .onShareDocument: return .success(.shareDocument(try read(ShareDocument.self)))

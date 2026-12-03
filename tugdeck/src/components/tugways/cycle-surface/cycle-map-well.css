@@ -1,0 +1,14 @@
+/* cycle-map-well.css — a cycle's map, placed on its host's gutter.
+
+   The map pads itself, and a leading seal stands further in still; the well
+   takes that up, so the map's first mark starts on the gutter, under the
+   cycle's name and over the number of the line beneath it. The well paints
+   nothing, so it declares no pairing.
+
+   Laws: [L06] the lead is a custom property the component writes; [L19]
+   component authoring guide; [L20] owns `--tugx-cycle-map-well-lead`. */
+
+.tug-cycle-map-well {
+  min-width: 0;
+  margin-inline-start: calc(-1 * var(--tugx-cycle-map-well-lead, 0px));
+}

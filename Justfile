@@ -2210,6 +2210,19 @@ operator-eval *ARGS:
     @bash tugrust/scripts/compile-tugembed.sh tugrust/target/debug/tugembed
     @bun scripts/operator-eval.ts {{ARGS}}
 
+# Replay liven's recorded day through the cycle keeper: does it leave the run's
+# records true? Spends real model turns in a scratch store, so it stays out of
+# `just ci`. Run it after touching the keeper's instructions, its concerns or its
+# changes. On a machine without liven's records it says so and passes.
+#
+#   just keeper-eval
+#   just keeper-eval --show-rounds
+# Score the cycle keeper against liven's recorded day (spends real model turns).
+[group('eval')]
+keeper-eval *ARGS:
+    @cd tugrust && cargo build -p tugcast
+    @scratch="$(mktemp -d)" && tugtool test run --suite keeper-eval --kind lines --item '^(?P<status>ok|fail|skip|error) (?P<name>\S+)' -- tugrust/target/debug/tugcast keeper-replay --script tests/keeper-eval/liven-day.json --scratch "$scratch" {{ARGS}}
+
 # Score shell routing against a RUNNING instance: did that line mean the shell?
 #
 # The one agent harness with ground truth, so unlike `model-eval` it is a

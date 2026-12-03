@@ -140,6 +140,7 @@ final class ShareRenderer: NSObject, WKNavigationDelegate {
         }
         guard ShareRenderOutput.isValidId(id) else { return refuse("invalid id") }
         guard jobs[id] == nil else { return refuse("duplicate id") }
+        if format == .rtf { return writeRichText(id: id, html: document, replyTo: requester) }
         guard let origin = window.shellOrigin,
               let url = URL(string: origin + "/?share=\(id)") else { return refuse("no shell origin") }
 
@@ -204,6 +205,9 @@ final class ShareRenderer: NSObject, WKNavigationDelegate {
         case .pdf:
             size(job)
             window?.hostChannel.send(.shareHtmlRequest(ShareHtmlRequest(id: id)), to: view)
+        case .rtf:
+            // Converted at the request, never through a page.
+            break
         }
     }
 
@@ -213,6 +217,33 @@ final class ShareRenderer: NSObject, WKNavigationDelegate {
         guard let job = jobs[id], job.view === view, job.ready, job.format == .pdf, !job.hasHtml else { return }
         job.hasHtml = true
         writePDF(job, html: html)
+    }
+
+    /// Rich Text needs no page: the document is already the HTML to convert,
+    /// so it is written as RTF at once and answered.
+    private func writeRichText(id: String, html: String, replyTo requester: WKWebView) {
+        guard let window else { return }
+        let url = ShareRenderOutput.outputURL(id: id, format: .rtf)
+        let started = Date()
+        do {
+            guard let data = ShareRenderOutput.richText(fromHTML: html) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try data.write(to: url, options: .atomic)
+            TugLog.info("share", "rich text written", [
+                TugLog.field("id", id), TugLog.field("bytes", String(data.count)),
+                TugLog.field("elapsed_ms", Int(Date().timeIntervalSince(started) * 1000)),
+            ])
+            window.hostChannel.send(.shareRendered(ShareRendered(
+                id: id, result: .ok, path: url.path, height: 0, pages: 1, html: ""
+            )), to: requester)
+        } catch {
+            TugLog.warn("share", "rich text failed", [TugLog.field("id", id), TugLog.field("error", error.localizedDescription)])
+            window.hostChannel.send(.shareRendered(.failed(id: id)), to: requester)
+        }
     }
 
     /// Size the view, and the holder it stands in, to the laid-out document.

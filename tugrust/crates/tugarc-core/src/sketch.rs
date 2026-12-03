@@ -32,7 +32,9 @@ use crate::error::ArcError;
 use crate::log::{
     append_arc_log, arc_has_ended, generation_sketch_id, generation_started_at, validate_arc_name,
 };
-use crate::ops::{documents_dir, main_repo_root, record_body};
+use crate::ops::{documents_dir, record_body};
+use crate::record_store::{self, canonical_dir, project_dir_of, valid_id, write_atomically};
+use crate::record_version::{BASE_VERSION, Extra, refuse_newer, unversioned};
 use crate::work_log::{self, By, Privacy, WorkKind, WorkObject};
 
 /// The record file beside the versions.
@@ -40,6 +42,9 @@ pub const SKETCH_JSON: &str = "sketch.json";
 
 /// The file a writer of one sketch's record locks.
 const SKETCH_LOCK: &str = "sketch.json.lock";
+
+/// The file in the store's root an arc sketch's id is minted under.
+const MINT_LOCK: &str = "mint.lock";
 
 /// The arc a sketch was recorded for: its name and its generation's start.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,6 +106,9 @@ const WORDS_LIMIT: usize = 500;
 /// A sketch's record: its `sketch.json`, and where it lies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SketchRecord {
+    /// The record's version ([`crate::record_version`]); 1 when absent.
+    #[serde(default = "unversioned")]
+    pub version: u32,
     pub id: String,
     pub created: String,
     /// The checkout the sketch belongs to. Stored because a state dir's name
@@ -120,6 +128,9 @@ pub struct SketchRecord {
     pub from_brief: Option<String>,
     #[serde(default, skip_serializing_if = "Written::is_at_the_time")]
     pub written: Written,
+    /// Fields this binary does not know, kept across a save.
+    #[serde(flatten)]
+    pub extra: Extra,
     /// The record's directory. Read from where it was found, never stored.
     #[serde(skip)]
     pub dir: PathBuf,
@@ -198,10 +209,16 @@ pub(crate) fn record_arc_sketch_in(
     })?;
     crate::log::refuse_unredirected_temp_repo(paths, repo);
 
+    // Two sessions recording the same arc's sketch at once would each find
+    // no id and each mint one, so the id is decided, minted and written under
+    // the store's minting lock, held until the record is on disk.
+    let root = sketch_root(paths, repo);
+    fs::create_dir_all(&root)
+        .map_err(|e| ArcError::io("could not create the sketches", &root, e))?;
+    let _minting = crate::record_lock::hold(&root, MINT_LOCK, crate::record_lock::LockMode::Wait)?;
     let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
     let log = fs::read_to_string(&log_path).unwrap_or_default();
     let start = generation_started_at(&log, arc);
-    let root = sketch_root(paths, repo);
     let link = SketchArc {
         name: arc.to_string(),
         created: start.clone(),
@@ -222,6 +239,8 @@ pub(crate) fn record_arc_sketch_in(
     let mut record = match read_record(&dir) {
         Some(record) => record,
         None => SketchRecord {
+            version: BASE_VERSION,
+            extra: Extra::new(),
             id: id.clone(),
             created: now_iso8601(),
             project_dir: project_dir_of(repo),
@@ -311,6 +330,8 @@ pub(crate) fn record_free_sketch_in(
         None => {
             let id = mint_id(paths);
             let record = SketchRecord {
+                version: BASE_VERSION,
+                extra: Extra::new(),
                 dir: root.join(&id),
                 id,
                 created: now_iso8601(),
@@ -355,12 +376,40 @@ fn keep_version(
     text: &str,
     keep: &Keep,
 ) -> Result<(u32, bool), ArcError> {
+    append_version(record, text, keep.paths, keep.repo, keep.by, |record| {
+        let parsed = parse_source_line(text);
+        record.sources = Some(sources_of(&parsed, keep.by, keep.words));
+        record.written = keep.written;
+        record.from_brief = parsed.brief.as_deref().and_then(|path| {
+            crate::brief::ensure(keep.paths, keep.repo, path, keep.by)
+                .map_err(|e| eprintln!("could not record the sketch's brief {path}: {e}"))
+                .ok()
+                .map(|o| o.id)
+        });
+    })
+}
+
+/// The tail every writer of a version shares: under the sketch's lock, read
+/// the record again, append `text` unless it is byte-identical to the latest,
+/// let `settle` set what the version says about where it came from, write the
+/// record, and append `sketch.recorded`.
+fn append_version(
+    record: &mut SketchRecord,
+    text: &str,
+    paths: &Paths,
+    repo: &Path,
+    by: &By,
+    settle: impl FnOnce(&mut SketchRecord),
+) -> Result<(u32, bool), ArcError> {
     let dir = record.dir.clone();
     fs::create_dir_all(&dir).map_err(|e| ArcError::io("could not create the sketch", &dir, e))?;
     let _held = crate::record_lock::hold(&dir, SKETCH_LOCK, crate::record_lock::LockMode::Wait)?;
     if let Some(current) = read_record(&dir) {
         *record = current;
     }
+    // Refused before the version's text is written, so a binary too old to
+    // save the record leaves no orphaned version behind.
+    refuse_newer("sketch", &record.id, record.version)?;
     let latest = record.latest();
     if latest > 0 && read_version(record, Some(latest)).is_ok_and(|t| t == text) {
         return Ok((latest, false));
@@ -371,15 +420,7 @@ fn keep_version(
         n,
         at: now_iso8601(),
     });
-    let parsed = parse_source_line(text);
-    record.sources = Some(sources_of(&parsed, keep.by, keep.words));
-    record.written = keep.written;
-    record.from_brief = parsed.brief.as_deref().and_then(|path| {
-        crate::brief::ensure(keep.paths, keep.repo, path, keep.by)
-            .map_err(|e| eprintln!("could not record the sketch's brief {path}: {e}"))
-            .ok()
-            .map(|o| o.id)
-    });
+    settle(record);
     let json = serde_json::to_string_pretty(&*record)
         .map_err(|e| ArcError::Refused(format!("could not serialize {SKETCH_JSON}: {e}")))?;
     write_atomically(&dir.join(SKETCH_JSON), (json + "\n").as_bytes(), "sketch")?;
@@ -390,22 +431,272 @@ fn keep_version(
     let object = WorkObject::Sketch {
         sketch: record.id.clone(),
     };
-    if let Err(e) = work_log::append(
-        keep.paths,
-        keep.repo,
-        WorkKind::SketchRecorded,
-        object,
-        detail,
-        keep.by,
-    ) {
+    if let Err(e) = work_log::append(paths, repo, WorkKind::SketchRecorded, object, detail, by) {
         eprintln!("could not append sketch.recorded to the work log: {e}");
     }
     Ok((n, true))
 }
 
+/// Keep `body` as the newest version of sketch `id`, filled in afterwards
+/// from the turns in `sources`.
+///
+/// The id stays the sketch's, because the cycle's letter and the brief record
+/// both name it. The text kept is `body`, then a `Source:` line naming the
+/// first source's session and the span of its turns; the record's `sources`
+/// is the whole list, which is what holds a second session. `written` becomes
+/// [`Written::Afterwards`] and `from_brief` is left as the memory of what the
+/// sketch was first written from.
+///
+/// When the sketch's arc generation is still open, the same text is written
+/// to the arc's working copy first, so a later stage's `sketch record` keeps
+/// it rather than the text it replaced. A body that fails [`shape_problems`]
+/// is refused, as is an empty list of sources.
+///
+/// With no `id`, a fresh id is minted for a sketch tied to no arc, which is
+/// how a held list that never had a sketch is given one.
+pub fn record_grounded(
+    paths: &Paths,
+    repo: &Path,
+    id: Option<&str>,
+    body: &str,
+    sources: Vec<SketchSource>,
+    by: &By,
+) -> Result<RecordOutcome, ArcError> {
+    let problems = shape_problems(body);
+    if !problems.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "the sketch is not in its shape: {}",
+            problems.join("; ")
+        )));
+    }
+    let Some(first) = sources.first() else {
+        return Err(ArcError::Refused(
+            "a sketch filled in afterwards needs the turns it came from".into(),
+        ));
+    };
+    let session = first.session.clone();
+    let turns: Vec<u32> = sources
+        .iter()
+        .filter(|s| s.session == session)
+        .map(|s| s.turn)
+        .collect();
+    let (lo, hi) = (
+        turns.iter().copied().min().unwrap_or(first.turn),
+        turns.iter().copied().max().unwrap_or(first.turn),
+    );
+    let line = if lo == hi {
+        format!("Source: session {session}, turn {lo}")
+    } else {
+        format!("Source: session {session}, turns {lo}–{hi}")
+    };
+    let text = format!("{}\n\n{line}\n", body.trim_end());
+
+    crate::log::refuse_unredirected_temp_repo(paths, repo);
+    let root = sketch_root(paths, repo);
+    let (mut record, minted) = match id {
+        Some(id) => (
+            valid_id(id)
+                .then(|| read_record(&root.join(id)))
+                .flatten()
+                .ok_or_else(|| {
+                    ArcError::Refused(format!("sketch {id} is not in this checkout's store"))
+                })?,
+            false,
+        ),
+        None => {
+            let id = mint_id(paths);
+            let record = SketchRecord {
+                version: BASE_VERSION,
+                extra: Extra::new(),
+                dir: root.join(&id),
+                id,
+                created: now_iso8601(),
+                project_dir: project_dir_of(repo),
+                arc: None,
+                versions: Vec::new(),
+                sources: None,
+                from_brief: None,
+                written: Written::Afterwards,
+            };
+            (record, true)
+        }
+    };
+
+    if let Some(arc) = &record.arc {
+        let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
+        let log = fs::read_to_string(&log_path).unwrap_or_default();
+        let open = arc.created.is_some()
+            && generation_started_at(&log, &arc.name) == arc.created
+            && !arc_has_ended(paths, repo, &arc.name);
+        if open {
+            let dir = documents_dir(repo, &arc.name);
+            fs::create_dir_all(&dir)
+                .map_err(|e| ArcError::io("could not create the arc's documents", &dir, e))?;
+            write_atomically(&dir.join("sketch.md"), text.as_bytes(), "sketch")?;
+        }
+    }
+
+    let (version, appended) = append_version(&mut record, &text, paths, repo, by, |record| {
+        record.sources = Some(sources);
+        record.written = Written::Afterwards;
+    })?;
+    Ok(RecordOutcome {
+        id: record.id,
+        version,
+        minted,
+        appended,
+    })
+}
+
+/// The most words the want may run to.
+const WANT_WORDS: usize = 40;
+
+/// The most words a bullet may run to. The doctrine says fifteen, and its own
+/// worked example has a bullet of sixteen; the check passes the example the
+/// keeper is shown, so it allows the one word.
+const BULLET_WORDS: usize = 16;
+
+/// What keeps `text` from being a sketch in the doctrine's shape, with no
+/// `Source:` line (the writer adds that): the heading `# Sketch`; the want,
+/// one paragraph of one or two sentences and at most 40 words; the approach,
+/// one paragraph of one sentence; then three to six `- ` bullets, each short.
+/// A backtick, a decision label such as `[B03]`, and a path with a file
+/// extension are each a problem too, since the sketch is in the user's words.
+/// An empty list means the text is in shape.
+pub fn shape_problems(text: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut blocks: Vec<Vec<&str>> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for line in text.lines().map(str::trim_end) {
+        if line.trim().is_empty() {
+            if !current.is_empty() {
+                blocks.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(line);
+        }
+    }
+    if !current.is_empty() {
+        blocks.push(current);
+    }
+
+    let mut blocks = blocks.into_iter();
+    match blocks.next() {
+        Some(heading) if heading == ["# Sketch"] => {}
+        _ => problems.push("it does not open with the heading `# Sketch`".into()),
+    }
+    match blocks.next() {
+        Some(want) if !is_bullets(&want) => {
+            let want = want.join(" ");
+            let sentences = sentence_count(&want);
+            if !(1..=2).contains(&sentences) {
+                problems.push(format!("the want is {sentences} sentences, not one or two"));
+            }
+            let words = want.split_whitespace().count();
+            if words > WANT_WORDS {
+                problems.push(format!("the want is {words} words, more than {WANT_WORDS}"));
+            }
+        }
+        _ => problems.push("it has no want after the heading".into()),
+    }
+    match blocks.next() {
+        Some(approach) if !is_bullets(&approach) => {
+            let sentences = sentence_count(&approach.join(" "));
+            if sentences != 1 {
+                problems.push(format!("the approach is {sentences} sentences, not one"));
+            }
+        }
+        _ => problems.push("it has no approach after the want".into()),
+    }
+    match blocks.next() {
+        Some(bullets) if is_bullets(&bullets) => {
+            if !(3..=6).contains(&bullets.len()) {
+                problems.push(format!(
+                    "it has {} bullets, not three to six",
+                    bullets.len()
+                ));
+            }
+            for bullet in &bullets {
+                let words = bullet.trim_start()[2..].split_whitespace().count();
+                if words > BULLET_WORDS {
+                    problems.push(format!(
+                        "a bullet is {words} words, more than {BULLET_WORDS}"
+                    ));
+                }
+            }
+        }
+        _ => problems.push("it has no bullets after the approach".into()),
+    }
+    if blocks.next().is_some() {
+        problems.push("it goes on after the bullets".into());
+    }
+
+    if text.contains('`') {
+        problems.push("it holds a backtick".into());
+    }
+    if has_label(text) {
+        problems.push("it holds a label such as [B01]".into());
+    }
+    if let Some(path) = text.split_whitespace().find(|t| is_path_token(t)) {
+        problems.push(format!("it names a file: {path}"));
+    }
+    problems
+}
+
+/// Whether every line of a block is a `- ` bullet.
+fn is_bullets(block: &[&str]) -> bool {
+    block.iter().all(|l| l.trim_start().starts_with("- "))
+}
+
+/// How many sentences `text` holds: each `.`, `!` or `?` at the end of a word
+/// ends one, and text after the last of them is one more.
+fn sentence_count(text: &str) -> usize {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let ends = |w: &str| {
+        w.trim_end_matches(['"', '\'', ')', '’', '”'])
+            .ends_with(['.', '!', '?'])
+    };
+    let ended = words.iter().filter(|w| ends(w)).count();
+    let trailing = words.last().is_some_and(|w| !ends(w));
+    ended + usize::from(trailing)
+}
+
+/// Whether `text` holds a label in the documents' form: `[`, one capital
+/// letter, two or more digits, `]`.
+fn has_label(text: &str) -> bool {
+    text.match_indices('[').any(|(i, _)| {
+        let rest = &text[i + 1..];
+        let mut chars = rest.chars();
+        let Some(letter) = chars.next() else {
+            return false;
+        };
+        let digits: String = chars.clone().take_while(char::is_ascii_digit).collect();
+        letter.is_ascii_uppercase()
+            && digits.len() >= 2
+            && rest[1 + digits.len()..].starts_with(']')
+    })
+}
+
+/// Whether a token is a path with a file extension, such as `src/app.ts`.
+fn is_path_token(token: &str) -> bool {
+    let token = token.trim_matches(|c: char| {
+        !c.is_alphanumeric() && c != '/' && c != '.' && c != '_' && c != '-'
+    });
+    let token = token.trim_end_matches('.');
+    let Some(slash) = token.rfind('/') else {
+        return false;
+    };
+    let name = &token[slash + 1..];
+    let Some(dot) = name.rfind('.') else {
+        return false;
+    };
+    let ext = &name[dot + 1..];
+    dot > 0 && (1..=6).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
 /// Reads the words a session said in one turn: `(session, turn)` to the
 /// user's text, or `None` when it cannot be read.
-pub(crate) type Words = dyn Fn(&str, u32) -> Option<String>;
+pub type Words = dyn Fn(&str, u32) -> Option<String>;
 
 /// What a version is kept with: where, by whom, how, and how words are read.
 struct Keep<'a> {
@@ -454,17 +745,30 @@ pub fn turn_words(
 }
 
 /// The sources a parsed `Source:` line yields for a writer `by`: none for a
-/// private session; each named turn otherwise, with its words only when the
-/// turn is in the writer's own session and that session is public, since a
-/// writer can know only its own session's privacy.
+/// writer not known to be public, private or unanswered alike; each named
+/// turn otherwise, with its words only when the turn is in the writer's own
+/// session, since a writer can know only its own session's privacy.
 fn sources_of(parsed: &ParsedSource, by: &By, words: &Words) -> Vec<SketchSource> {
-    if by.privacy == Privacy::Private {
+    if by.privacy != Privacy::Public {
         return Vec::new();
     }
+    turns_named(parsed, &|session, turn| {
+        if by.is_own(session) {
+            words(session, turn)
+        } else {
+            None
+        }
+    })
+}
+
+/// Each turn a parsed `Source:` line names, with the words `words` gives.
+fn turns_named(
+    parsed: &ParsedSource,
+    words: &dyn Fn(&str, u32) -> Option<String>,
+) -> Vec<SketchSource> {
     let Some(session) = &parsed.session else {
         return Vec::new();
     };
-    let own = by.privacy == Privacy::Public && by.is_own(session);
     let read_at = now_iso8601();
     parsed
         .turns
@@ -472,7 +776,7 @@ fn sources_of(parsed: &ParsedSource, by: &By, words: &Words) -> Vec<SketchSource
         .map(|&turn| SketchSource {
             session: session.clone(),
             turn,
-            words: if own { words(session, turn) } else { None },
+            words: words(session, turn),
             read_at: read_at.clone(),
         })
         .collect()
@@ -548,23 +852,7 @@ pub fn brief_sourced(record: &SketchRecord) -> bool {
 /// Every record of `id` under the data root, each with the project state dir
 /// it was found in. More than one is an ambiguity the caller reports.
 pub fn find_sketch(paths: &Paths, id: &str) -> Vec<(PathBuf, SketchRecord)> {
-    if !valid_id(id) {
-        return Vec::new();
-    }
-    let projects = paths.base_data_dir.join("projects");
-    let Ok(read) = fs::read_dir(&projects) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(PathBuf, SketchRecord)> = read
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter_map(|state| {
-            let record = read_record(&state.join("sketches").join(id))?;
-            Some((state, record))
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    record_store::find_in_projects(paths, "sketches", id, read_record)
 }
 
 /// One version's text, verbatim; `None` reads the latest.
@@ -608,33 +896,9 @@ pub fn want_of(text: &str) -> Option<String> {
     (!first.is_empty()).then(|| first.to_string())
 }
 
-/// An id is eight lowercase hex characters, which also keeps it from naming
-/// anything but a directory under `sketches/`.
-pub(crate) fn valid_id(id: &str) -> bool {
-    id.len() == 8 && id.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
-}
-
 /// A fresh id no checkout's store under the data root already holds.
 fn mint_id(paths: &Paths) -> String {
-    loop {
-        let id = format!("{:08x}", rand::random::<u32>());
-        if find_sketch(paths, &id).is_empty() {
-            return id;
-        }
-    }
-}
-
-fn project_dir_of(repo: &Path) -> String {
-    // [L29]: a persisted and compared path goes through the gateway, never a
-    // bare `canonicalize`, whose firmlink-expanded `/System/Volumes/Data/…`
-    // form matches no workspace key the deck holds.
-    canonical_dir(&main_repo_root(repo))
-}
-
-fn canonical_dir(dir: &Path) -> String {
-    tugcore::pathform::resolve_to_claude_form(dir)
-        .to_string_lossy()
-        .into_owned()
+    record_store::mint_id(|id| !find_sketch(paths, id).is_empty())
 }
 
 fn read_record(dir: &Path) -> Option<SketchRecord> {
@@ -646,38 +910,20 @@ fn read_record(dir: &Path) -> Option<SketchRecord> {
     record.project_dir = canonical_dir(Path::new(&record.project_dir));
     // A record written before sources were kept has them derived from its
     // newest text, in memory only: no words, no git, no brief resolved. The
-    // next version persists what that write reads.
+    // next version persists what that write reads. No writer is involved, so
+    // this names only what the stored text already names.
     if record.sources.is_none() {
         let parsed = read_version(&record, None)
             .map(|t| parse_source_line(&t))
             .unwrap_or_default();
         let no_words: &Words = &|_, _| None;
-        record.sources = Some(sources_of(&parsed, &By::none(), no_words));
+        record.sources = Some(turns_named(&parsed, no_words));
     }
     Some(record)
 }
 
 fn records_in(root: &Path) -> Vec<SketchRecord> {
-    let Ok(read) = fs::read_dir(root) else {
-        return Vec::new();
-    };
-    read.filter_map(|e| e.ok())
-        .filter(|e| valid_id(&e.file_name().to_string_lossy()))
-        .filter_map(|e| read_record(&e.path()))
-        .collect()
-}
-
-/// Write through a dot-named sibling and rename it into place, so a reader
-/// never sees half a file. `what` names the thing written, for the error.
-pub(crate) fn write_atomically(path: &Path, bytes: &[u8], what: &str) -> Result<(), ArcError> {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.tmp-{}", std::process::id()));
-    let lead = format!("could not write the {what}");
-    fs::write(&tmp, bytes).map_err(|e| ArcError::io(&lead, &tmp, e))?;
-    fs::rename(&tmp, path).map_err(|e| ArcError::io(&lead, path, e))
+    record_store::records_in(root, read_record)
 }
 
 #[cfg(test)]
@@ -722,6 +968,34 @@ mod tests {
     const V1: &str = "# Sketch\n\nWant the archive.\n\nSource: session abc, turns 1–3\n";
     const V2: &str =
         "# Sketch\n\nWant the archive, and the atoms.\n\nSource: session abc, turns 1–5\n";
+
+    #[test]
+    fn two_sessions_recording_one_arcs_sketch_at_once_mint_one_id() {
+        let (_t, repo, paths) = scratch();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  race  arc-start  brief.md",
+        );
+        write_sketch(&repo, "race", V1);
+        let start = std::sync::Barrier::new(2);
+        let ids: Vec<String> = std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..2)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        record_arc_sketch(&paths, &repo, "race", &By::none(), Written::AtTheTime)
+                            .unwrap()
+                            .id
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        assert_eq!(ids[0], ids[1], "one id for the arc's sketch");
+        assert_eq!(sketch_lines(&paths, &repo), 1, "one arc-sketch line");
+        assert_eq!(records_in(&sketch_root(&paths, &repo)).len(), 1);
+    }
 
     #[test]
     fn record_arc_sketch_mints_once_then_appends_only_changed_text() {
@@ -1045,10 +1319,11 @@ mod tests {
             "the line names the session"
         );
 
+        // Reversed, 2026-11-28: a writer whose privacy nobody answered for
+        // once kept its turns without their words. Unknown is now private,
+        // so it keeps nothing, as a private writer does.
         let unknown = record_by(&by(UUID, Privacy::Unknown));
-        let sources = unknown.sources.unwrap();
-        assert_eq!(sources.len(), 2);
-        assert!(sources.iter().all(|s| s.words.is_none()));
+        assert_eq!(unknown.sources, Some(Vec::new()));
 
         let other = record_by(&by("another-session", Privacy::Public));
         let sources = other.sources.unwrap();
@@ -1123,6 +1398,74 @@ mod tests {
         assert!(
             after.contains("\"sources\"") && after.contains("\"afterwards\""),
             "{after}"
+        );
+    }
+
+    #[test]
+    fn a_field_this_binary_does_not_know_survives_a_new_version() {
+        let (_t, repo, paths) = scratch();
+        let dir = old_record(
+            &paths,
+            &repo,
+            "2468abcd",
+            &sourced("Source: brief briefs/x.md"),
+        );
+        let json = fs::read_to_string(dir.join(SKETCH_JSON)).unwrap();
+        let json = json.replacen("{\n", "{\n  \"later\": {\"kept\": true},\n", 1);
+        fs::write(dir.join(SKETCH_JSON), json).unwrap();
+
+        let record = find_sketch(&paths, "2468abcd").remove(0).1;
+        assert_eq!(record.version, 1, "a record with no version is version 1");
+        let next = sourced("Source: brief briefs/y.md");
+        record_free_sketch(
+            &paths,
+            &repo,
+            &next,
+            Some("2468abcd"),
+            &By::none(),
+            Written::AtTheTime,
+        )
+        .unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(SKETCH_JSON)).unwrap()).unwrap();
+        assert_eq!(after["later"], serde_json::json!({"kept": true}));
+        assert_eq!(after["version"], 1);
+    }
+
+    #[test]
+    fn a_newer_record_is_read_and_never_saved() {
+        let (_t, repo, paths) = scratch();
+        let dir = old_record(
+            &paths,
+            &repo,
+            "1357abcd",
+            &sourced("Source: brief briefs/x.md"),
+        );
+        let json = fs::read_to_string(dir.join(SKETCH_JSON)).unwrap();
+        let newer = crate::record_version::RECORD_VERSION + 1;
+        fs::write(
+            dir.join(SKETCH_JSON),
+            json.replacen("{\n", &format!("{{\n  \"version\": {newer},\n"), 1),
+        )
+        .unwrap();
+        let before = fs::read(dir.join(SKETCH_JSON)).unwrap();
+
+        assert_eq!(find_sketch(&paths, "1357abcd").remove(0).1.version, newer);
+        let next = sourced("Source: brief briefs/y.md");
+        let err = record_free_sketch(
+            &paths,
+            &repo,
+            &next,
+            Some("1357abcd"),
+            &By::none(),
+            Written::AtTheTime,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("too old"), "{err}");
+        assert_eq!(fs::read(dir.join(SKETCH_JSON)).unwrap(), before);
+        assert!(
+            !dir.join("v2.md").exists(),
+            "no version's text is left behind"
         );
     }
 
@@ -1203,6 +1546,216 @@ mod tests {
         assert_eq!(
             turn_words("0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90", 1, &env),
             None
+        );
+    }
+
+    /// The arc doctrine's worked example, without its `Source:` line.
+    const EXAMPLE: &str = "# Sketch\n\n\
+        Let a drawing take on a chosen look, and let any moment of it be saved as a picture.\n\n\
+        A look is a file the drawing points at, and a picture is one moment of the drawing, saved.\n\n\
+        - A menu chooses the look, and the drawing redraws in it at once\n\
+        - An editor changes colours, shadows, timing and typeface, and saves the result as a new look\n\
+        - A drawing with no motion is a still, and shows no timeline\n\
+        - Any moment can be given a name and returned to\n\
+        - A picture is saved at a chosen size, with or without its background\n";
+
+    fn with_bullets(bullets: &[&str]) -> String {
+        let list: String = bullets.iter().map(|b| format!("- {b}\n")).collect();
+        format!("# Sketch\n\nWant a look.\n\nA look is a file.\n\n{list}")
+    }
+
+    #[test]
+    fn the_shape_check_passes_the_doctrine_example_and_names_each_fault() {
+        assert_eq!(shape_problems(EXAMPLE), Vec::<String>::new());
+        let has = |text: &str, needle: &str| {
+            let problems = shape_problems(text);
+            assert!(
+                problems.iter().any(|p| p.contains(needle)),
+                "{needle:?} not in {problems:?}"
+            );
+        };
+        has(&EXAMPLE.replacen("# Sketch\n\n", "", 1), "heading");
+        has(&with_bullets(&["one", "two"]), "2 bullets");
+        has(
+            &with_bullets(&["a", "b", "c", "d", "e", "f", "g"]),
+            "7 bullets",
+        );
+        let long = vec!["word"; 17].join(" ");
+        has(&with_bullets(&["a", "b", &long]), "17 words");
+        has(&with_bullets(&["a", "b", "the `look` file"]), "backtick");
+        has(&with_bullets(&["a", "b", "as [B03] says"]), "label");
+        has(
+            &with_bullets(&["a", "b", "the src/app.ts file"]),
+            "names a file",
+        );
+        has(
+            &EXAMPLE.replace("saved as a picture.", "saved. As a picture. Or not."),
+            "3 sentences",
+        );
+        has(
+            &format!("{EXAMPLE}\nSource: brief briefs/x.md\n"),
+            "goes on",
+        );
+        assert!(shape_problems(&with_bullets(&["a", "b", "and/or so"])).is_empty());
+    }
+
+    fn source(session: &str, turn: u32) -> SketchSource {
+        SketchSource {
+            session: session.into(),
+            turn,
+            words: Some(format!("said {turn}")),
+            read_at: "2026-11-27T00:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn a_brief_sourced_sketch_is_filled_in_under_its_own_id() {
+        let (_t, repo, paths) = scratch();
+        let first = record_free_sketch(
+            &paths,
+            &repo,
+            &sourced("Source: brief briefs/x.md"),
+            None,
+            &By::none(),
+            Written::AtTheTime,
+        )
+        .unwrap();
+        let before = find_sketch(&paths, &first.id).remove(0).1;
+        assert!(brief_sourced(&before));
+
+        let sources = vec![
+            source(UUID, 3),
+            source(UUID, 1),
+            source("0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90", 2),
+        ];
+        let out = record_grounded(
+            &paths,
+            &repo,
+            Some(&first.id),
+            EXAMPLE,
+            sources.clone(),
+            &By::none(),
+        )
+        .unwrap();
+        assert_eq!(out.id, first.id);
+        assert!(out.appended && !out.minted);
+
+        let after = find_sketch(&paths, &first.id).remove(0).1;
+        assert_eq!(after.versions.len(), before.versions.len() + 1);
+        assert_eq!(after.sources, Some(sources));
+        assert_eq!(after.written, Written::Afterwards);
+        assert_eq!(after.from_brief, before.from_brief);
+        assert!(after.from_brief.is_some());
+        assert!(!brief_sourced(&after));
+        let text = read_version(&after, None).unwrap();
+        assert!(text.starts_with(EXAMPLE.trim_end()));
+        assert!(
+            text.ends_with(&format!("\n\nSource: session {UUID}, turns 1–3\n")),
+            "{text}"
+        );
+
+        let one = record_grounded(
+            &paths,
+            &repo,
+            Some(&first.id),
+            EXAMPLE,
+            vec![source(UUID, 4)],
+            &By::none(),
+        )
+        .unwrap();
+        let text = read_version(&find_sketch(&paths, &one.id).remove(0).1, None).unwrap();
+        assert!(
+            text.ends_with(&format!("Source: session {UUID}, turn 4\n")),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_grounded_sketch_refuses_a_bad_shape_no_source_and_an_unknown_id() {
+        let (_t, repo, paths) = scratch();
+        let first =
+            record_free_sketch(&paths, &repo, V1, None, &By::none(), Written::AtTheTime).unwrap();
+        let dir = find_sketch(&paths, &first.id).remove(0).1.dir;
+        let before = fs::read(dir.join(SKETCH_JSON)).unwrap();
+        for result in [
+            record_grounded(
+                &paths,
+                &repo,
+                Some(&first.id),
+                "# Sketch\n\nWant.\n",
+                vec![source(UUID, 1)],
+                &By::none(),
+            ),
+            record_grounded(
+                &paths,
+                &repo,
+                Some(&first.id),
+                EXAMPLE,
+                Vec::new(),
+                &By::none(),
+            ),
+            record_grounded(
+                &paths,
+                &repo,
+                Some("0000beef"),
+                EXAMPLE,
+                vec![source(UUID, 1)],
+                &By::none(),
+            ),
+        ] {
+            assert!(matches!(result, Err(ArcError::Refused(_))), "{result:?}");
+        }
+        assert_eq!(fs::read(dir.join(SKETCH_JSON)).unwrap(), before);
+    }
+
+    #[test]
+    fn the_working_copy_is_written_only_while_the_arc_is_open() {
+        let (_t, repo, paths) = scratch();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  sk  arc-start  brief.md",
+        );
+        let brief_text = sourced("Source: brief briefs/x.md");
+        write_sketch(&repo, "sk", &brief_text);
+        let made = record_arc_sketch(&paths, &repo, "sk", &By::none(), Written::AtTheTime).unwrap();
+        let working = documents_dir(&repo, "sk").join("sketch.md");
+
+        let out = record_grounded(
+            &paths,
+            &repo,
+            Some(&made.id),
+            EXAMPLE,
+            vec![source(UUID, 1)],
+            &By::none(),
+        )
+        .unwrap();
+        let kept = read_version(&find_sketch(&paths, &out.id).remove(0).1, None).unwrap();
+        assert_eq!(
+            fs::read_to_string(&working).unwrap(),
+            kept,
+            "the open arc's copy is the new text"
+        );
+
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T01:00:00Z  sk  302d43b5d1  joined",
+        );
+        fs::write(&working, &brief_text).unwrap();
+        record_grounded(
+            &paths,
+            &repo,
+            Some(&made.id),
+            EXAMPLE,
+            vec![source(UUID, 2)],
+            &By::none(),
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(&working).unwrap(),
+            brief_text,
+            "a joined arc's copy is left alone"
         );
     }
 

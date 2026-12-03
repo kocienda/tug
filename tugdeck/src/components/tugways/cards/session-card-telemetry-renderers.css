@@ -108,8 +108,8 @@
 
 /* Replay-window inerting: while a resume replay reconstructs history,
    every value cell is inert — the em-arc values come from the
-   renderer; this rule adds the dimming and drops pointer events so the
-   popovers can't open on stale mid-replay data. STATE stays live (it
+   renderer; this rule adds the dimming and drops pointer events so a
+   shade can't rise on stale mid-replay data. STATE stays live (it
    reads "Replaying"). [L06] appearance via a data attribute. */
 .session-telemetry-status-row[data-replay-inert]
   [data-priority]:not([data-priority="state"]) {
@@ -117,7 +117,7 @@
   pointer-events: none;
 }
 
-/* The Z2 detail placard stands just above the status row, over the
+/* The `/btw` placard stands just above the status row, over the
    transcript, the masthead and past the frame's top when it needs the room.
    On a showing card its container is the pane frame it was portaled into,
    so `100%` would mean the whole frame: the line it stands on is measured —
@@ -125,22 +125,13 @@
    `--tugx-placard-line` when the placard opens. In the chrome (no frame) its
    offsetParent is the (position:relative) `.session-card-status-bar`, and
    the `100%` fallback sits it right on top of the strip. `left` is written
-   imperatively by SessionPlacard from the trigger cell's offset. Width follows
-   the composed TugPopupList's own per-kind caps (the placard is a
-   shrink-to-fit absolute box), bounded by the container — the card's width
-   either way — so a wide log popup in a narrow card clips its preview column
-   instead of painting past the card edge. */
+   imperatively by SessionPlacard from the strip's trailing edge. Width
+   follows its body's own cap (the placard is a shrink-to-fit absolute box),
+   bounded by the container — the card's width either way — so it never
+   paints past the card edge. */
 .tug-placard.session-telemetry-status-placard {
   bottom: calc(var(--tugx-placard-line, 100%) + var(--tug-space-sm));
   max-width: 100%;
-}
-
-/* Folded, the same placard hangs the other way ([B06]): the same measured
-   line, now the Z2 row's bottom edge from the frame's top, and `top` takes
-   it instead of `bottom`. */
-.tug-placard.session-telemetry-status-placard[data-growth="down"] {
-  top: calc(var(--tugx-placard-line, 100%) + var(--tug-space-sm));
-  bottom: auto;
 }
 
 /* ── The Z2 occupant ──────────────────────────────────────────────────────

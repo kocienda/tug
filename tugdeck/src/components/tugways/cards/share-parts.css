@@ -16,23 +16,39 @@
   white-space: nowrap;
 }
 
-/* The control keeps its own width, at its column's start. */
+/* The control keeps its own width, at its column's start, and never shrinks
+   below it: a line that does not fit then overflows, which is what tells the
+   shade's fit to stack it, rather than narrowing the grid's columns until a
+   label lands under a choice group. */
 .share-parts__control {
   display: flex;
   justify-self: start;
-  min-width: 0;
+  min-width: max-content;
+  flex-shrink: 0;
 }
 
 /* The bottom row — `.tug-sheet-actions`, sheet spacing: Done and the
    "Rendering…" status at its leading edge; Action, its menu and the action
-   button together at its right. */
+   button together at its right, as one group. The row wraps by group: on a
+   surface too narrow for one row, the group drops under Done as a unit and
+   stays at the right, so no control is squeezed into another. */
 .share-parts__actions {
   align-items: center;
   margin-top: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: var(--tug-space-md);
 }
 
-.share-parts__spacer {
-  flex: 1 1 0;
+.share-parts__actions > * {
+  flex-shrink: 0;
+}
+
+.share-parts__go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tugx-sheet-space-a);
+  margin-inline-start: auto;
 }
 
 /* An action's name in a box as wide as the widest action's: the name and
@@ -57,7 +73,7 @@
 }
 
 /* On the action button the name is centred in its box. */
-.share-parts__actions > button .share-parts__stable-label {
+.share-parts__go > button .share-parts__stable-label {
   justify-items: center;
 }
 

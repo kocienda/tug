@@ -226,6 +226,18 @@ export function annotationEntryFor(
 }
 
 /**
+ * Place a slash command in `target`'s prompt as a draft, unsent: bring the
+ * card forward, then park the draft. False when the target has no commands
+ * to run.
+ */
+export function seedSlashCommand(target: PromptInsertTarget | undefined, name: string, args: string): boolean {
+  if (target === undefined || target.insertCommand === undefined) return false;
+  target.raise();
+  target.insertCommand(name, args);
+  return true;
+}
+
+/**
  * Seed a command into the prompt as a ready-to-run draft: bring the
  * card forward, then park the draft. A slash command seeds itself; a
  * shell command seeds into the Code route as a one-shot `/shell <cmd>`.
@@ -238,15 +250,12 @@ function seedCommand(
   // commands to run — so a target that does not offer `insertCommand` is one
   // this click has nothing to do on.
   const target = ctx.insertTarget;
-  if (target === undefined || target.insertCommand === undefined) return;
   if (payload.kind === "slash-command") {
-    target.raise();
-    target.insertCommand(payload.name, payload.args);
+    seedSlashCommand(target, payload.name, payload.args);
     return;
   }
   if (payload.kind === "shell-command") {
-    target.raise();
-    target.insertCommand("shell", payload.command);
+    seedSlashCommand(target, "shell", payload.command);
   }
 }
 
@@ -836,6 +845,25 @@ registerAnnotationKind("arc", {
     });
   },
   menuEntries: arcMenuEntries,
+  suppressStandardItems: false,
+});
+
+/**
+ * A cycle's menu — take it, send it.
+ *
+ * A cycle has no surface of its own to reach and no click: its name sits on
+ * rows whose own press opens or folds the cycle, so a click claimed here would
+ * take that press away. What the name offers is the atom, picked up by `Copy
+ * as Atom` (the assembler's row) or sent by `Insert Atom into Prompt`.
+ */
+registerAnnotationKind("cycle", {
+  menuEntries: (payload) =>
+    buildEntityMenu(payload, {
+      copy: [
+        { action: TUG_ACTIONS.COPY_ANNOTATION_VALUE, label: "Copy Cycle Id" },
+      ],
+      send: [insertEntry(payload)],
+    }),
   suppressStandardItems: false,
 });
 

@@ -241,4 +241,19 @@ fn record_writes_the_id_line_and_show_reads_the_record_back() {
     assert_eq!(absent.status.code(), Some(3), "{absent:?}");
     let missing = in_checkout(&state, &root, &["brief", "record", "briefs/none.md"]);
     assert!(!missing.status.success(), "no file, no record");
+
+    // A proposal is about the sketch the brief came from, so one with no
+    // sketch is refused.
+    let unsketched = in_checkout(
+        &state,
+        &root,
+        &[
+            "brief",
+            "record",
+            "briefs/store.md",
+            "--propose",
+            "It stands apart.",
+        ],
+    );
+    assert!(!unsketched.status.success(), "{unsketched:?}");
 }

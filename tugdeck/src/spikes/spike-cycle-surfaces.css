@@ -1,9 +1,8 @@
-/* @tug-pairings: none — spike scaffolding; the map, seals, waits, marks,
- * atoms and rows draw from their own components' stylesheets [L20] */
+/* @tug-pairings: none — spike scaffolding; the surface in each frame draws
+ * from `cycle-surface.css` and its components' own stylesheets [L20] */
 
-/* spike-cycle-surfaces — one cycle on both hosts. Every rule below is shared;
-   the only host rules are under `[data-host="rail"]`, and they change density
-   alone. Nothing here is production styling. */
+/* spike-cycle-surfaces — the controls and the two frames the shipped cycle
+   surface is drawn in. Nothing here is production styling. */
 
 .sp-cyc {
   display: flex;
@@ -15,44 +14,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--tug-space-sm);
-}
-
-/* The feature list. */
-.sp-cyc-features {
-  border-collapse: collapse;
-  font-size: var(--tug-font-size-xs);
-  line-height: 1.45;
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.sp-cyc-features th,
-.sp-cyc-features td {
-  padding: var(--tug-space-2xs) var(--tug-space-sm);
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  text-align: start;
-  vertical-align: top;
-}
-
-.sp-cyc-features thead th {
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-cyc-features tbody th {
-  font-weight: var(--tug-font-weight-semibold);
-  white-space: nowrap;
-}
-
-.sp-cyc-features td:not(:last-child) {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-cyc-decide {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-caution-rest);
 }
 
 /* The two hosts, side by side when there is room. */
@@ -76,10 +37,11 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.sp-cyc-shade-frame,
-.sp-cyc-rail-frame {
+.sp-cyc-card,
+.sp-cyc-rail {
   display: flex;
   flex-direction: column;
+  block-size: 720px;
   border: 1px solid var(--tug7-element-global-border-normal-default-rest);
   border-radius: 8px;
   background: var(--tug7-surface-global-primary-normal-content-rest);
@@ -92,16 +54,17 @@
   max-inline-size: 640px;
 }
 
-.sp-cyc-shade-frame {
+.sp-cyc-card {
   inline-size: 100%;
 }
 
 /* The sidebar's width, which no part of the surface may push past. */
-.sp-cyc-rail-frame {
+.sp-cyc-rail {
   inline-size: 340px;
 }
 
-.sp-cyc-rail-title {
+.sp-cyc-title {
+  flex: none;
   padding: var(--tug-space-xs) var(--tug-space-md);
   font-size: var(--tug-font-size-2xs);
   font-weight: var(--tug-font-weight-semibold);
@@ -112,419 +75,77 @@
   background: var(--tug7-surface-global-primary-normal-raised-rest);
 }
 
-/* The surface. */
-.sp-cyc-surface {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
+/* Click, then adjust. A host's height is written by the spike one beat after
+   a press, and the change of height is the one thing that moves. */
 
-.sp-cyc-spacer {
+/* The transcript gives the shade its room, and keeps its newest lines. */
+.sp-cyc-transcript {
   flex: 1 1 0;
-  min-width: 0;
-}
-
-/* The one small-cap label every kind is named with. */
-.sp-cyc-eyebrow {
-  flex: none;
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* Two rows: the cycle's name has the first to itself, and how much has
-   landed and the view's button share the second. */
-.sp-cyc-header-row {
-  display: flex;
-  align-items: center;
-  gap: var(--tug-space-sm);
-  min-width: 0;
-}
-
-.sp-cyc-header-sub {
-  padding-inline-start: 32px;
-}
-
-.sp-cyc-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xs);
-  padding-block: var(--tug-space-xs);
-  padding-inline: var(--tug-space-sm) var(--tug-space-md);
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-}
-
-.sp-cyc-name {
-  min-width: 0;
+  min-block-size: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--tug-font-size-lg);
-  font-weight: var(--tug-font-weight-semibold);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-md);
 }
 
-.sp-cyc-landed {
+.sp-cyc-ghost {
   flex: none;
-  font-size: var(--tug-font-size-sm);
-  white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-muted-rest);
+  block-size: 10px;
+  border-radius: 5px;
+  background: var(--tug7-element-global-border-normal-muted-rest);
 }
 
-.sp-cyc-well {
-  padding: var(--tug-space-sm) var(--tug-space-md);
-  background: var(--tug7-surface-card-primary-normal-well-rest);
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  overflow: hidden;
-}
-
-.sp-cyc-strip {
-  display: flex;
-  gap: 2px;
-  block-size: 4px;
-  margin: var(--tug-space-sm) var(--tug-space-md);
-}
-
-.sp-cyc-strip > span {
-  flex: 1 1 0;
-  border-radius: 2px;
-  background-color: var(--tug7-element-global-border-normal-default-rest);
-}
-
-.sp-cyc-strip > [data-state="joined"] {
-  background-color: var(--tug7-element-tone-fill-normal-success-rest);
-}
-
-.sp-cyc-strip > [data-state="running"] {
-  background-color: var(--tug7-element-tone-fill-normal-active-rest);
-}
-
-.sp-cyc-strip > [data-state="ready"] {
-  background-color: var(--tug7-element-tone-border-normal-accent-rest);
-}
-
-.sp-cyc-only {
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-}
-
-.sp-cyc-asset {
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-}
-
-.sp-cyc-asset[data-kind="sketch"] {
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-}
-
-.sp-cyc-asset .tug-list-row-leading {
-  align-self: flex-start;
-}
-
-/* The number follows its label on the label's own baseline. */
-.sp-cyc-number {
+.sp-cyc-shade {
   flex: none;
-  font-size: var(--tug-font-size-lg);
-  font-weight: var(--tug-font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-/* The row's own content column: the list row's title slot would clamp the
-   whole heading, label and all, to one ellipsized line. Here only the
-   headline gives way; the small-cap label is never cut. */
-.sp-cyc-content {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: var(--tug-space-2xs);
-  flex: 1 1 auto;
-  min-width: 0;
-  padding-block: var(--tug-space-xs);
+  min-block-size: 0;
+  border-top: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  transition: block-size var(--tugx-cycle-adjust-move, var(--sp-cyc-move, 350ms)) var(--tug-motion-easing-standard);
 }
 
-.sp-cyc-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--tug-space-sm);
-  min-width: 0;
-  max-inline-size: 100%;
-}
-
-.sp-cyc-headline {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-.sp-cyc-want {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--tug-font-size-sm);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-cyc-sketch-body {
-  padding: 0 var(--tug-space-md) var(--tug-space-sm) calc(var(--tug-space-lg) + 2.5em);
-  font-size: var(--tug-font-size-sm);
-  line-height: 1.5;
-}
-
-.sp-cyc-facts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--tug-space-2xs);
-  padding-top: var(--tug-space-2xs);
-  font-size: var(--tug-font-size-sm);
-}
-
-.sp-cyc-line {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--tug-space-sm);
-  max-inline-size: 100%;
-}
-
-.sp-cyc-steps {
-  display: flex;
-  flex-direction: column;
-  align-self: stretch;
-}
-
-.sp-cyc-quiet {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-cyc-note {
-  color: var(--tug7-element-global-text-normal-caution-rest);
-}
-
-.sp-cyc-verbs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--tug-space-xs);
-  padding-top: var(--tug-space-2xs);
-}
-
-.sp-cyc-footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-xs);
-  padding: var(--tug-space-sm) var(--tug-space-md);
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-  font-size: var(--tug-font-size-sm);
-}
-
-.sp-cyc-footer-line {
-  display: flex;
-  align-items: baseline;
-  gap: var(--tug-space-sm);
-  min-width: 0;
-}
-
-.sp-cyc-footer-word {
-  inline-size: 3.2em;
-}
-
-.sp-cyc-footer-what {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--tug-space-sm);
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* The proposal's note. */
-.sp-cyc-proposal {
-  margin: 0;
-  max-inline-size: 72ch;
-  font-size: var(--tug-font-size-sm);
-  line-height: 1.5;
-}
-
-/* The active view's map: landed count, live tiles, waiting count, on one line. */
-.sp-cyc-active {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  font-size: var(--tug-font-size-sm);
-}
-
-.sp-cyc-stub,
-.sp-cyc-live-tile {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
-  border-radius: 6px;
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-  color: inherit;
-  font: inherit;
-  font-weight: var(--tug-font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.sp-cyc-stub {
+.sp-cyc-status {
   flex: none;
-  gap: 3px;
-  block-size: 28px;
-  padding-inline: 8px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-cyc-stub[data-state="joined"] {
-  border-color: var(--tug7-element-tone-border-normal-success-rest);
-}
-
-.sp-cyc-wire {
-  flex: 0 1 20px;
-  min-inline-size: 8px;
-  block-size: 1.5px;
-  background: var(--tug7-element-global-border-normal-default-rest);
-}
-
-.sp-cyc-live {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-xs);
-  min-width: 0;
-}
-
-.sp-cyc-live-tile {
-  gap: var(--tug-space-sm);
-  min-block-size: 34px;
-  min-width: 0;
-  padding-inline: 10px;
-  font-weight: var(--tug-font-weight-regular);
-}
-
-.sp-cyc-live-tile .sp-cyc-live-n {
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-/* Next up: not yet startable, so the tile is drawn in a dashed outline. */
-.sp-cyc-live-tile[data-state="waiting"] {
-  border-style: dashed;
-}
-
-.sp-cyc-live-tile[data-state="running"] {
-  border-color: var(--tug7-element-tone-border-normal-active-rest);
-}
-
-.sp-cyc-live-tile[data-state="ready"] {
-  border-color: var(--tug7-element-tone-border-normal-accent-rest);
-}
-
-.sp-cyc-live-tile[data-chosen] {
-  outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
-  outline-offset: 1px;
-}
-
-.sp-cyc-live-n {
-  font-size: var(--tug-font-size-md);
-}
-
-.sp-cyc-live-ready {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: var(--tug-font-weight-regular);
-  color: var(--tug7-element-tone-icon-normal-accent-rest);
-}
-
-/* One line for the rows the active view leaves out. */
-.sp-cyc-fold-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  inline-size: 100%;
-  box-sizing: border-box;
   padding: var(--tug-space-xs) var(--tug-space-md);
-  border: 0;
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--tug-font-size-sm);
-  cursor: pointer;
-}
-
-/* The rail's live tile draws the same track at a narrower cell, so the whole
-   line holds inside the sidebar's width. */
-.sp-cyc-surface[data-host="rail"] .sp-cyc-live-tile {
-  --tugx-arc-track-cell-w: 12px;
-  --tugx-arc-track-steps-w: 48px;
-  min-block-size: 28px;
-  padding-inline: 8px;
-}
-
-.sp-cyc-surface[data-host="rail"] .sp-cyc-stub {
-  block-size: 24px;
-  padding-inline: 6px;
-}
-
-.sp-cyc-surface[data-host="rail"] .sp-cyc-fold-row {
-  padding-inline: var(--tug-space-sm);
-  font-size: var(--tug-font-size-xs);
-}
-
-.sp-cyc-surface[data-host="rail"] .sp-cyc-active {
-  font-size: var(--tug-font-size-xs);
-}
-
-/* The rail: the same rows, denser. */
-.sp-cyc-surface[data-host="rail"] .sp-cyc-header {
-  min-height: 32px;
-  padding-inline: var(--tug-space-xs) var(--tug-space-sm);
-}
-
-.sp-cyc-surface[data-host="rail"] .sp-cyc-name {
-  font-size: var(--tug-font-size-sm);
-}
-
-.sp-cyc-surface[data-host="rail"] .sp-cyc-landed {
   font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  border-top: 1px solid var(--tug7-element-global-border-normal-default-rest);
 }
 
-.sp-cyc-surface[data-host="rail"] .sp-cyc-well {
-  padding: var(--tug-space-xs) var(--tug-space-sm);
+.sp-cyc-railcard {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow: hidden;
+  transition: block-size var(--tugx-cycle-adjust-move, var(--sp-cyc-move, 350ms)) var(--tug-motion-easing-standard);
 }
 
-.sp-cyc-surface[data-host="rail"] .sp-cyc-number {
-  font-size: var(--tug-font-size-sm);
+.sp-cyc-railcard + .sp-cyc-railcard {
+  border-top: 1px solid var(--tug7-element-global-border-normal-default-rest);
 }
 
-.sp-cyc-surface[data-host="rail"] .sp-cyc-headline {
-  font-size: var(--tug-font-size-sm);
+/* The card's one scroller, and the ground the surface's pinned top paints on. */
+.sp-cyc-railcard-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  --tugx-ambient-surface: var(--tug7-surface-global-primary-normal-content-rest);
 }
 
-.sp-cyc-surface[data-host="rail"] .sp-cyc-facts,
-.sp-cyc-surface[data-host="rail"] .sp-cyc-want,
-.sp-cyc-surface[data-host="rail"] .sp-cyc-sketch-body,
-.sp-cyc-surface[data-host="rail"] .sp-cyc-footer {
-  font-size: var(--tug-font-size-xs);
+/* The map gives height to an open row when its host has no more to give. */
+.sp-cyc-card .tug-cycle-map,
+.sp-cyc-rail .tug-cycle-map {
+  transition: max-block-size var(--tugx-cycle-adjust-move, var(--sp-cyc-move, 350ms)) var(--tug-motion-easing-standard);
 }
 
-.sp-cyc-surface[data-host="rail"] .sp-cyc-footer {
-  padding: var(--tug-space-xs) var(--tug-space-sm);
+.sp-cyc-filler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-md);
+  overflow: hidden;
 }
 
-.sp-cyc-surface[data-host="rail"] .sp-cyc-footer-line {
-  flex-wrap: wrap;
-}
-
-.sp-cyc-surface[data-host="rail"] .sp-cyc-footer-what {
-  flex-wrap: wrap;
-}
-
-.sp-cyc-surface[data-host="rail"] .sp-cyc-sketch-body {
-  padding-inline: var(--tug-space-sm);
-}

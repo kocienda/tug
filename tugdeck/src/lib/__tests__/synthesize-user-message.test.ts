@@ -856,6 +856,51 @@ describe("synthesizeUserMessageFromBlocks — the `tug:landings` block", () => {
   });
 });
 
+describe("synthesizeUserMessageFromBlocks — the `tug:arc` block", () => {
+  const ARC_BLOCK: ContentBlock = {
+    type: "text",
+    text:
+      "<!-- tug:arc -->\n"
+      + "This card is bound to an arc (changes asked for here belong on its worktree):\n"
+      + "- arc lane — worktree /u/src/tug/.tug/worktrees/lane — ready to join",
+  };
+  const LANDINGS_BLOCK: ContentBlock = {
+    type: "text",
+    text:
+      "<!-- tug:landings -->\n"
+      + "Since your last turn (the user's acts; your view of the tree may be stale):\n"
+      + "- pushed main → origin/main · 1 commit(s) · a..b — the upstream now has these commits",
+  };
+
+  test("the block alone renders no text and mints no atom", () => {
+    const store = createAtomBytesStore();
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "make the ring pulse" }, ARC_BLOCK],
+      store,
+    );
+    expect(synth.text).toBe("make the ring pulse");
+    expect(synth.atoms).toEqual([]);
+  });
+
+  test("before a landings block, both are stripped", () => {
+    const store = createAtomBytesStore();
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "make the ring pulse" }, ARC_BLOCK, LANDINGS_BLOCK],
+      store,
+    );
+    expect(synth.text).toBe("make the ring pulse");
+    expect(synth.atoms).toEqual([]);
+  });
+
+  test("the bare marker typed by a user is still prose", () => {
+    const store = createAtomBytesStore();
+    for (const text of ["what does <!-- tug:arc --> mean?", "<!-- tug:arc -->\nwhat is this?"]) {
+      const synth = synthesizeUserMessageFromBlocks([{ type: "text", text }], store);
+      expect(synth.text).toBe(text);
+    }
+  });
+});
+
 describe("synthesizeUserMessageFromBlocks — the typed `@arc:` and `@sketch:` markers", () => {
   test("re-mint arc and sketch atoms, not file chips", () => {
     const store = createAtomBytesStore();
@@ -911,6 +956,61 @@ describe("synthesizeUserMessageFromBlocks — the typed `@arc:` and `@sketch:` m
         label: "sketch:0a1b2c3d",
         value: "0a1b2c3d",
         sketch: { projectDir: "/u/src/eucit" },
+      },
+    ]);
+  });
+});
+
+describe("synthesizeUserMessageFromBlocks — the typed `@cycle:` marker", () => {
+  test("re-mints a cycle atom wearing `cycle:<id>` when no block names it", () => {
+    const store = createAtomBytesStore();
+    const synth = synthesizeUserMessageFromBlocks(
+      [{ type: "text", text: "read `@cycle:7a1b2c3d`" }],
+      store,
+    );
+    expect(synth.text).toBe(`read ${C}`);
+    expect(synth.atoms).toEqual([
+      { kind: "atom", type: "cycle", label: "cycle:7a1b2c3d", value: "7a1b2c3d" },
+    ]);
+  });
+
+  test("the cycle block is stripped among the others and puts back the name and checkout", () => {
+    const store = createAtomBytesStore();
+    const wire = buildWirePayload(
+      `${C} beside ${C}`,
+      [
+        { kind: "atom", type: "cycle", label: "cycle:7a1b2c3d", value: "7a1b2c3d" },
+        { kind: "atom", type: "sketch", label: "sketch:0a1b2c3d", value: "0a1b2c3d" },
+      ],
+      store,
+      {
+        sketchVerdict: () => ({ verdict: "here", projectDir: "/u/src/tug", versions: 1 }),
+        cycleVerdict: () => ({
+          verdict: "elsewhere",
+          name: "Search, \"v2\"",
+          projectDir: "/u/src/eucit",
+          landed: 0,
+          entries: 1,
+          state: "shelved",
+        }),
+      },
+    );
+    const synth = synthesizeUserMessageFromBlocks(wire.content, store);
+    expect(synth.text).toBe(`${C} beside ${C}`);
+    expect(synth.atoms).toEqual([
+      {
+        kind: "atom",
+        type: "cycle",
+        label: "Search, \"v2\"",
+        value: "7a1b2c3d",
+        cycle: { projectDir: "/u/src/eucit" },
+      },
+      {
+        kind: "atom",
+        type: "sketch",
+        label: "sketch:0a1b2c3d",
+        value: "0a1b2c3d",
+        sketch: { projectDir: "/u/src/tug" },
       },
     ]);
   });

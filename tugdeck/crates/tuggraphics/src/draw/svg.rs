@@ -106,7 +106,7 @@ pub fn render_svg(p: &Program, opts: &RenderOpts) -> String {
     out
 }
 
-fn path_d(segs: &[Seg]) -> String {
+pub(crate) fn path_d(segs: &[Seg]) -> String {
     let mut parts = Vec::with_capacity(segs.len());
     for seg in segs {
         parts.push(match *seg {

@@ -14,7 +14,6 @@ import {
   ARC_FINISH_SLOT,
   ARC_RESUME_OFFER_TITLE,
   arcReceiptNote,
-  arcStopOffer,
   arcQuietNote,
   ARC_NOTE_SLOT,
   arcReceiptFindParts,
@@ -23,9 +22,9 @@ import {
   arcStagesPhrase,
   matchesArcReceipt,
   parseArcReceipt,
-  shouldOfferResume,
   trackModelFor,
 } from "@/components/tugways/cards/session-arc-receipt-block";
+import { arcStopOffer, shouldOfferResume } from "@/lib/arc-stop-offer";
 import { resolveCommandAttribution } from "@/components/tugways/cards/session-command-block-registry";
 import { arcNoteParts } from "@/lib/arc-note-command";
 import type { ShellExchangeMessage } from "@/lib/code-session-store/types";

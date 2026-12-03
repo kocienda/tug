@@ -31,7 +31,7 @@ When your answer ends, each arc is queued on the cycle that holds its brief, wai
 
 **A fence is the whole of what remains.** It replaces the run you stated before on each cycle it touches, so a changed list is stated again whole, never as the difference. An arc you leave out is taken off the queue, unless it has already opened: an arc that is running or has landed is never touched, and neither is an arc another session queued or one queued by hand.
 
-**A command line on its own only points.** A single `/arc <name> @<brief>` line, on a line of its own, adds that one arc or names it as next, and removes nothing. Without a fence, two or more such lines are read as a list, which replaces your earlier run only when it names an arc of it.
+**A command line only ever adds.** A `/arc <name> @<brief>` line on a line of its own adds that arc or names it as next, and removes nothing, however many such lines the answer holds: a recap of the run is never a restatement of it. Only the fence states the whole of what remains. A line counts only as your own prose, never inside a code block or a blockquote, so quoting an earlier list changes nothing; a `tugarcs` fence in a blockquote is a quotation too. Two fences in one answer are one list, the second continuing the first.
 
 ## Check it before you write it
 

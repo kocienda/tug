@@ -57,11 +57,22 @@ pub enum WorkKind {
     EntryDropped,
     #[serde(rename = "arcs.stated")]
     ArcsStated,
+    #[serde(rename = "cycle.keep")]
+    CycleKeep,
+    /// A model proposed that a sketch is a want of its own.
+    #[serde(rename = "sketch.proposed")]
+    SketchProposed,
+    /// The user confirmed a proposed sketch as a want of its own.
+    #[serde(rename = "sketch.confirmed")]
+    SketchConfirmed,
+    /// The user declined a proposal, and the sketch keeps following.
+    #[serde(rename = "sketch.declined")]
+    SketchDeclined,
 }
 
 impl WorkKind {
     /// Every kind, in the order they are documented.
-    pub const ALL: [WorkKind; 9] = [
+    pub const ALL: [WorkKind; 13] = [
         WorkKind::SketchRecorded,
         WorkKind::BriefRecorded,
         WorkKind::BriefCommitted,
@@ -71,6 +82,10 @@ impl WorkKind {
         WorkKind::ArcDiscarded,
         WorkKind::EntryDropped,
         WorkKind::ArcsStated,
+        WorkKind::CycleKeep,
+        WorkKind::SketchProposed,
+        WorkKind::SketchConfirmed,
+        WorkKind::SketchDeclined,
     ];
 
     /// The kind as it is spelled on the line and as a fact kind.
@@ -85,6 +100,10 @@ impl WorkKind {
             WorkKind::ArcDiscarded => "arc.discarded",
             WorkKind::EntryDropped => "entry.dropped",
             WorkKind::ArcsStated => "arcs.stated",
+            WorkKind::CycleKeep => "cycle.keep",
+            WorkKind::SketchProposed => "sketch.proposed",
+            WorkKind::SketchConfirmed => "sketch.confirmed",
+            WorkKind::SketchDeclined => "sketch.declined",
         }
     }
 }
@@ -139,7 +158,8 @@ pub enum Privacy {
     Public,
     /// The session is private: nothing of it is kept on a record.
     Private,
-    /// Nothing said which; its session and turn are kept, never its words.
+    /// Nothing said which. Treated as private: a record keeps no session it
+    /// could not confirm is public.
     #[default]
     Unknown,
 }
@@ -161,6 +181,16 @@ impl By {
     /// Whether `session` is the writer's own session, under any id it wore.
     pub fn is_own(&self, session: &str) -> bool {
         self.session.as_deref() == Some(session) || self.segments.iter().any(|s| s == session)
+    }
+
+    /// The session a record may name: the caller's, only when it is known to
+    /// be public. A private session and one whose privacy nobody answered
+    /// for are both kept off the record.
+    pub fn public_session(&self) -> Option<&str> {
+        match self.privacy {
+            Privacy::Public => self.session.as_deref(),
+            Privacy::Private | Privacy::Unknown => None,
+        }
     }
 }
 
@@ -218,13 +248,55 @@ pub fn append(
     Ok(line)
 }
 
-/// Every line of `text` that parses, in order; a line that does not is
-/// skipped.
+/// Every line of `text` this binary can read, in order. A line it cannot, one
+/// that does not parse, names a kind it does not know, or is written in a
+/// newer line version, is skipped and said on stderr once per process.
 pub fn read_lines(text: &str) -> Vec<WorkLine> {
-    text.lines()
-        .filter(|l| !l.trim().is_empty())
-        .filter_map(|l| serde_json::from_str(l).ok())
-        .collect()
+    let mut lines = Vec::new();
+    for l in text.lines().filter(|l| !l.trim().is_empty()) {
+        match read_line(l) {
+            Ok(line) => lines.push(line),
+            Err(why) => {
+                if first_report(l) {
+                    let shown: String = l.chars().take(120).collect();
+                    eprintln!("skipped a work-log line this binary cannot read ({why}): {shown}");
+                }
+            }
+        }
+    }
+    lines
+}
+
+/// One line of the log, or why this binary cannot read it. The version is
+/// checked before the shape, so a newer line says so rather than failing on
+/// a kind added after this binary was built.
+pub fn read_line(text: &str) -> Result<WorkLine, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(text).map_err(|e| format!("not JSON: {e}"))?;
+    match value.get("v").and_then(serde_json::Value::as_u64) {
+        None => return Err("no line version".to_string()),
+        Some(v) if v > u64::from(WORK_LOG_VERSION) => {
+            return Err(format!(
+                "line version {v}, and this binary reads only version {WORK_LOG_VERSION}"
+            ));
+        }
+        Some(_) => {}
+    }
+    serde_json::from_value(value).map_err(|e| e.to_string())
+}
+
+/// Whether this process has not yet said it skipped `line`: a follower reads
+/// the log again on every change, and one bad line is worth one report.
+fn first_report(line: &str) -> bool {
+    use parking_lot::Mutex;
+    use std::collections::HashSet;
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    use std::sync::OnceLock;
+    static SEEN: OnceLock<Mutex<HashSet<u64>>> = OnceLock::new();
+    let mut hasher = DefaultHasher::new();
+    line.hash(&mut hasher);
+    let seen = SEEN.get_or_init(|| Mutex::new(HashSet::new()));
+    seen.lock().insert(hasher.finish())
 }
 
 #[cfg(test)]
@@ -356,5 +428,28 @@ mod tests {
         let lines = read_lines(&text);
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0].kind, WorkKind::ArcOpened);
+    }
+
+    #[test]
+    fn a_newer_line_or_an_unknown_kind_is_not_read() {
+        let newer = r#"{"v":2,"id":"0000000000000002","at":"2026-11-27T00:00:00Z","kind":"arc.opened","session":null,"turn":null,"object":{"arc":"x","created":null},"detail":{}}"#;
+        let why = read_line(newer).unwrap_err();
+        assert!(why.contains("line version 2"), "{why}");
+        let unknown = r#"{"v":1,"id":"0000000000000003","at":"2026-11-27T00:00:00Z","kind":"arc.renamed","session":null,"turn":null,"object":{"arc":"x","created":null},"detail":{}}"#;
+        assert!(read_line(unknown).unwrap_err().contains("arc.renamed"));
+        assert!(
+            read_line(r#"{"id":"x"}"#)
+                .unwrap_err()
+                .contains("no line version")
+        );
+        assert!(read_lines(&format!("{newer}\n{unknown}\n")).is_empty());
+    }
+
+    #[test]
+    fn a_skipped_line_is_reported_once() {
+        let line = "a line only this test writes, 7f3e";
+        assert!(first_report(line));
+        assert!(!first_report(line));
+        assert!(first_report("another line only this test writes, 7f3e"));
     }
 }

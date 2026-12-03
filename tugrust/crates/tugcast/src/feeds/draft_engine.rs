@@ -912,6 +912,8 @@ mod tests {
                 unattributed_draft: None,
                 document_arcs: vec![],
                 cycles: vec![],
+                closed_cycles: vec![],
+                closed_more: 0,
             }],
         }
     }
@@ -945,6 +947,8 @@ mod tests {
                 unattributed_draft: None,
                 document_arcs: vec![],
                 cycles: vec![],
+                closed_cycles: vec![],
+                closed_more: 0,
             }],
         }
     }

@@ -220,7 +220,11 @@ pub fn render_text(kind: FactKind, payload: &serde_json::Value) -> String {
         | FactKind::ArcJoined
         | FactKind::ArcDiscarded
         | FactKind::EntryDropped
-        | FactKind::ArcsStated => render_work(kind, payload),
+        | FactKind::ArcsStated
+        | FactKind::CycleKeep
+        | FactKind::SketchProposed
+        | FactKind::SketchConfirmed
+        | FactKind::SketchDeclined => render_work(kind, payload),
     };
     truncate(rendered.as_str(), TEXT_CAP)
 }
@@ -290,6 +294,23 @@ fn render_work(kind: FactKind, payload: &serde_json::Value) -> String {
                 format!("{count} arcs stated")
             }
         }
+        FactKind::CycleKeep => format!("the keeper was asked to tend cycle {cycle}"),
+        FactKind::SketchProposed => format!(
+            "sketch {} of cycle {} proposed as a want of its own",
+            field("detail", "letter"),
+            field("detail", "cycle")
+        ),
+        FactKind::SketchConfirmed => format!(
+            "sketch {} of cycle {} confirmed as a want of its own",
+            field("detail", "letter"),
+            field("detail", "cycle")
+        ),
+        FactKind::SketchDeclined => format!(
+            "sketch {} of cycle {} keeps following {}",
+            field("detail", "letter"),
+            field("detail", "cycle"),
+            field("detail", "follows")
+        ),
         _ => String::new(),
     }
 }
@@ -385,7 +406,11 @@ pub fn render_detail(kind: FactKind, payload: &serde_json::Value) -> Option<serd
         | FactKind::ArcJoined
         | FactKind::ArcDiscarded
         | FactKind::EntryDropped
-        | FactKind::ArcsStated => {
+        | FactKind::ArcsStated
+        | FactKind::CycleKeep
+        | FactKind::SketchProposed
+        | FactKind::SketchConfirmed
+        | FactKind::SketchDeclined => {
             copy("object");
             copy("detail");
         }
@@ -707,6 +732,10 @@ pub fn work_fact(line: &tugarc_core::work_log::WorkLine, session: Option<&str>) 
         WorkKind::ArcDiscarded => FactKind::ArcDiscarded,
         WorkKind::EntryDropped => FactKind::EntryDropped,
         WorkKind::ArcsStated => FactKind::ArcsStated,
+        WorkKind::CycleKeep => FactKind::CycleKeep,
+        WorkKind::SketchProposed => FactKind::SketchProposed,
+        WorkKind::SketchConfirmed => FactKind::SketchConfirmed,
+        WorkKind::SketchDeclined => FactKind::SketchDeclined,
     };
     let subject = match &line.object {
         WorkObject::Sketch { sketch } => sketch.clone(),
