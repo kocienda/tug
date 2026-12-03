@@ -41,7 +41,7 @@ describe("createFixtureSessionMetadataStore", () => {
     const store = createFixtureSessionMetadataStore(rawJsonl);
     const snapshot = store.getSnapshot();
 
-    // Payload counts for the shipped v2.1.332 capture. The tugplug skills
+    // Payload counts for the shipped v2.1.335 capture. The tugplug skills
     // are the prefixed set the capture recorded — nine of them, under the
     // arc door and stage names plus `brief`, `draft`, `explain` and `viz` (the plugin's
     // own, which replaced the unprefixed `dataviz`); the capturing account's `anthropic-skills:*`
@@ -49,18 +49,19 @@ describe("createFixtureSessionMetadataStore", () => {
     // Claude Code set. v2.1.285 added the local `/focus` command, and
     // v2.1.311 the `plugin-authoring` skill; v2.1.322 added the
     // `send-to-project` skill and the `web-fetch` agent; v2.1.332 added the
-    // `claude-approvals` skill, and the plugin added `tugplug:explain`:
-    //   slash_commands: 79  (43 upgrade to "skill", 36 stay "local")
+    // `claude-approvals` skill, and the plugin added `tugplug:explain`;
+    // v2.1.335 added the account's `anthropic-skills:artifact-emulator` skill:
+    //   slash_commands: 80  (44 upgrade to "skill", 36 stay "local")
     //   agents: 6
-    //   total after dedup: 85
-    expect(snapshot.slashCommands.length).toBe(85);
+    //   total after dedup: 86
+    expect(snapshot.slashCommands.length).toBe(86);
 
     const byCategory = new Map<string, number>();
     for (const cmd of snapshot.slashCommands) {
       byCategory.set(cmd.category, (byCategory.get(cmd.category) ?? 0) + 1);
     }
     expect(byCategory.get("local")).toBe(36);
-    expect(byCategory.get("skill")).toBe(43);
+    expect(byCategory.get("skill")).toBe(44);
     expect(byCategory.get("agent")).toBe(6);
   });
 
