@@ -76,18 +76,31 @@ mod tests {
         (fds[0], fds[1])
     }
 
-    /// Whether anything but the caller still holds the pipe's write end: the
-    /// caller closes its own, then a non-blocking read answers end of file
-    /// when no writer is left and `EAGAIN` when one is.
-    fn write_end_is_held_elsewhere(read: libc::c_int, write: libc::c_int) -> bool {
+    /// Whether anything but the caller still holds the pipe's write end
+    /// after waiting up to `wait_ms` for it to be let go. The caller closes
+    /// its own end, then waits for the read end to answer end of file.
+    ///
+    /// It waits rather than reading once because `spawn()` returns when the
+    /// exec closes the standard library's own error pipe, and the exec
+    /// closes close-on-exec descriptors one at a time: on a loaded machine
+    /// the parent can look before the child has closed the stray end, and
+    /// a single read then reports a sealed child as holding it.
+    fn write_end_is_held_elsewhere(read: libc::c_int, write: libc::c_int, wait_ms: i32) -> bool {
         unsafe {
             libc::close(write);
-            let flags = libc::fcntl(read, libc::F_GETFL);
-            libc::fcntl(read, libc::F_SETFL, flags | libc::O_NONBLOCK);
-            let mut byte = 0u8;
-            let got = libc::read(read, &mut byte as *mut u8 as *mut libc::c_void, 1);
+            let mut ready = libc::pollfd {
+                fd: read,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            let held = if libc::poll(&mut ready, 1, wait_ms) > 0 {
+                let mut byte = 0u8;
+                libc::read(read, &mut byte as *mut u8 as *mut libc::c_void, 1) != 0
+            } else {
+                true
+            };
             libc::close(read);
-            got != 0
+            held
         }
     }
 
@@ -104,7 +117,8 @@ mod tests {
     fn an_unsealed_child_keeps_a_stray_write_end() {
         let (read, write) = inheritable_pipe();
         let mut child = sleeper().spawn().unwrap();
-        let held = write_end_is_held_elsewhere(read, write);
+        // The child holds the end for its whole 30 s, so a short wait answers.
+        let held = write_end_is_held_elsewhere(read, write, 200);
         child.kill().unwrap();
         child.wait().unwrap();
         assert!(
@@ -119,7 +133,9 @@ mod tests {
         let mut cmd = sleeper();
         seal(&mut cmd);
         let mut child = cmd.spawn().unwrap();
-        let held = write_end_is_held_elsewhere(read, write);
+        // Answers the moment the exec has closed the end; the bound is only
+        // for a seal that failed.
+        let held = write_end_is_held_elsewhere(read, write, 10_000);
         child.kill().unwrap();
         child.wait().unwrap();
         assert!(!held, "a sealed child must not hold the stray write end");

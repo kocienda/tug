@@ -340,11 +340,33 @@ impl FileWatchService {
         // hears it, so the chain is what makes a joined-away arc worktree
         // reach the card that had a file open inside it.
         let watched_dirs = watch_chain(&dir);
-        let watched_dirs = match register_chain(&mut self.dirs, &watched_dirs, |chain_dir| {
-            watcher
-                .watch(chain_dir, RecursiveMode::NonRecursive)
-                .map_err(|err| err.to_string())
-        }) {
+        // One batch for the whole chain. On macOS every `watch` stops the
+        // FSEvents stream, joins its thread and starts a new one, on this
+        // task's thread, and events in each gap are lost: a five-deep chain
+        // paid that five times, which on a loaded machine held the first
+        // frame past ten seconds. The batch is opened only when a directory
+        // is new, because opening it stops the stream too.
+        let registered = {
+            let any_new = watched_dirs.iter().any(|d| !self.dirs.contains_key(d));
+            let mut batch = any_new.then(|| watcher.paths_mut());
+            let registered = register_chain(&mut self.dirs, &watched_dirs, |chain_dir| {
+                // `register_chain` calls this only for a directory not yet
+                // watched, and `any_new` opened the batch for exactly that.
+                match batch.as_mut() {
+                    Some(batch) => batch
+                        .add(chain_dir, RecursiveMode::NonRecursive)
+                        .map_err(|err| err.to_string()),
+                    None => Err("no watcher batch is open".to_string()),
+                }
+            });
+            if let Some(batch) = batch
+                && let Err(err) = batch.commit()
+            {
+                warn!(dir = ?dir, error = %err, "FILE_WATCH: could not restart the watcher");
+            }
+            registered
+        };
+        let watched_dirs = match registered {
             Ok(taken) => taken,
             Err(taken) => {
                 // The file's own directory. Without it there is nothing to

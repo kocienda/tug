@@ -57,6 +57,13 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
     let bank_client: Option<Arc<TugbankClient>> = match TugbankClient::open(bank_path) {
         Ok(client) => Some(Arc::new(client)),
         Err(e) => {
+            // Said on stderr as well: tugcast exits on this a moment later
+            // (`boot::feeds`), and a harness that shows only stderr would
+            // otherwise see the exit with no cause.
+            eprintln!(
+                "tugcast: error: failed to open tugbank at {}: {e}",
+                bank_path.display()
+            );
             warn!(
                 path = %bank_path.display(),
                 error = %e,
