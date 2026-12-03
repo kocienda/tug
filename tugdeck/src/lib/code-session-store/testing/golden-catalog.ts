@@ -48,6 +48,7 @@ export const FIXTURE_IDS = {
   REQUEST_ID: "req00000-0000-4000-8000-000000000001",
   TASK_ID: "task0000-0000-4000-8000-000000000001",
   CWD: "/tmp/fixture-cwd",
+  ISO: "2026-01-01T00:00:00.000Z",
   MSG_ID_N: (n: number): string =>
     `msg00000-0000-4000-8000-${String(n).padStart(12, "0")}`,
   TOOL_USE_ID_N: (n: number): string =>
@@ -87,6 +88,8 @@ export interface GoldenProbe {
  *   enclosing JSON string).
  * - `{{cwd}}` → `FIXTURE_IDS.CWD` (stays inside the enclosing JSON string;
  *   suffix paths like `{{cwd}}/Mounts/u/src/tugtool` are preserved).
+ * - `{{iso}}` → `FIXTURE_IDS.ISO` (an ISO-8601 timestamp, e.g. the
+ *   `written_at` Claude Code 2.1.335 added to `background_tasks_changed`).
  *
  * `{{uuid}}` is NOT substituted here — it needs occurrence-aware handling
  * and runs in a second pass after JSON parse.
@@ -98,7 +101,8 @@ function preprocessRawJsonl(raw: string): string {
     .replace(/\{\{text:len=(\d+)\}\}/g, (_, n) =>
       "x".repeat(parseInt(n, 10)),
     )
-    .replace(/\{\{cwd\}\}/g, FIXTURE_IDS.CWD);
+    .replace(/\{\{cwd\}\}/g, FIXTURE_IDS.CWD)
+    .replace(/\{\{iso\}\}/g, FIXTURE_IDS.ISO);
 }
 
 /**

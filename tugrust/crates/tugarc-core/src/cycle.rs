@@ -5888,10 +5888,17 @@ mod tests {
             "the same work run again refills its entry"
         );
         let record = load(&paths, &repo, &id).unwrap();
-        assert_eq!(record.entries.len(), 1, "no unlisted entry is added beside it");
+        assert_eq!(
+            record.entries.len(),
+            1,
+            "no unlisted entry is added beside it"
+        );
         assert!(record.entries[0].listed);
         assert_eq!(
-            record.entries[0].arc.as_ref().and_then(|a| a.created.as_deref()),
+            record.entries[0]
+                .arc
+                .as_ref()
+                .and_then(|a| a.created.as_deref()),
             Some("2026-11-01T00:05:00Z"),
             "the entry links the new generation"
         );
