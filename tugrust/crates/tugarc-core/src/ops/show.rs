@@ -2251,6 +2251,37 @@ mod tests {
             "with no branch id left, an open discard is this one's tail"
         );
 
+        // The op is left open for good, as a crash in the teardown leaves it,
+        // and the name is opened again: the new arc has no branch yet, and
+        // the old discard's op must not park it.
+        crate::arc::append_arc_start(&paths, &root, "discarding", ".tug/arcs/discarding/brief.md")
+            .unwrap();
+        assert!(
+            !crate::ops::discard_in_flight(&paths, &root, "discarding"),
+            "an arc started again since the op was recorded is not that discard's tail"
+        );
+
+        // And a discard whose terminal line landed but whose op never closed
+        // is over, branch id or none.
+        let (_temp, root, paths) = wheeled_arc("line-landed");
+        let before = crate::oplog::capture_before(&root, "line-landed").unwrap();
+        crate::oplog::record_begin(
+            &paths,
+            &root,
+            crate::oplog::OpVerb::Discard,
+            "line-landed",
+            before,
+            &[],
+        )
+        .unwrap();
+        let _ = git_output(&root, &["config", "--unset", "branch.tugarc/line-landed.tugid"]);
+        assert!(crate::ops::discard_in_flight(&paths, &root, "line-landed"));
+        crate::log::append_arc_log(&paths, &root, "line-landed", "discarded", "").unwrap();
+        assert!(
+            !crate::ops::discard_in_flight(&paths, &root, "line-landed"),
+            "the terminal line ends the discard, whatever its op says"
+        );
+
         let (_temp, root, paths) = wheeled_arc("discarded");
         crate::ops::discard_in(&paths, &root, "discarded", None).unwrap();
         assert!(

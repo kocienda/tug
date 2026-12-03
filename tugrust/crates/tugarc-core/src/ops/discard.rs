@@ -154,8 +154,15 @@ fn documents_fate(
 ///
 /// The op's `tugid` must match the branch's, so an open op a crash left
 /// behind on an earlier arc of the same name never parks a later one. Once
-/// the branch is deleted it has no `tugid` to compare, and an open discard
-/// with no branch is this one's tail, between the delete and the line.
+/// the branch is deleted it has no `tugid` to compare, and the arc log
+/// answers instead: an open discard with no branch is this one's tail,
+/// between the delete and the line, only while the log has neither ended the
+/// arc nor started it again since the op was recorded. A discard can leave
+/// its op open for good — the process dies in the teardown, or the op's
+/// completion fails after `discarded` is written — and an arc opened on the
+/// name afterwards has no branch until its first seat is made. Read as the
+/// old discard's tail it would be parked on every tick, with no stop and no
+/// receipt, so a later `arc-start` or a terminal line retires the op here.
 pub fn discard_in_flight(paths: &Paths, repo: &Path, name: &str) -> bool {
     let repo = main_repo_root(repo);
     let Some(op) = crate::oplog::newest_incomplete(paths, &repo, name, crate::oplog::OpVerb::Discard)
@@ -163,9 +170,22 @@ pub fn discard_in_flight(paths: &Paths, repo: &Path, name: &str) -> bool {
         return false;
     };
     match super::git::config_get(&repo, &super::tugid_config_key(name)) {
-        None => true,
+        None => !ended_or_restarted_since(paths, &repo, name, &op.recorded_at),
         Some(id) => op.before.config.tugid.as_deref() == Some(id.as_str()),
     }
+}
+
+/// Whether the arc log says `name` ended, or was started again, after
+/// `since` — an ISO stamp from the same clock the log's lines carry, so the
+/// two compare as text. A log that cannot be read, or never names the arc,
+/// says neither.
+fn ended_or_restarted_since(paths: &Paths, repo: &Path, name: &str, since: &str) -> bool {
+    let path = tugtool_core::paths::arc_log_path_at(paths, repo);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    text.lines()
+        .filter_map(crate::log::split_log_line)
+        .filter(|(stamp, arc, _, _)| *arc == name && *stamp >= since)
+        .any(|(_, _, marker, note)| marker == "arc-start" || crate::log::is_terminal(marker, note))
 }
 
 /// Release an arc in `repo_root`: tear down its worktree + branch without
