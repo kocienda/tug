@@ -34,7 +34,7 @@
  * `userEvent` is how every other programmatic door into this editor names
  * itself (`input.tug-atom`, `input.paste`).
  *
- * References: [B04], [B06], [P05], [P08], [P10], Spec S05, [L03], [L06],
+ * References: [B04], [B06], [P05], [P10], Spec S05, [L03], [L06],
  * [L22].
  *
  * @module components/tugways/tug-text-editor/dictation-span
@@ -56,11 +56,19 @@ import { suppressCompletionDetection } from "./completion-extension";
 /**
  * Where a live dictation session sits in the document.
  *
- * `padPending` records that the session opened at the end of a non-empty
- * draft, so the first non-empty write owes a leading newline ([P08]). It is
- * carried here rather than decided at write time because by then the caret
- * may have moved and the document may have grown — the rule is about where
- * the session *began*.
+ * `spacePending` records that the session opened right after a character
+ * that is not whitespace, so the first non-empty write owes one leading space
+ * — dictating after "needed." must not run into the full stop. It is carried
+ * here rather than decided at write time because by then the caret may have
+ * moved and the document may have grown — the rule is about where the
+ * session *began*.
+ *
+ * A session never owes a newline. The user put the caret where the words go;
+ * after `- ` on a list item that is the item itself, and pushing the sentence
+ * onto the next line would split it off its bullet. This reverses the earlier
+ * rule that borrowed `applyAppendInsertion`'s newline (dictation-mic brief,
+ * [B06]): that rule is right for text sent in from elsewhere and wrong for
+ * text spoken at a caret the user placed.
  */
 export interface DictationSpanValue {
   /** Start of the session's text. Settled text runs from here. */
@@ -69,8 +77,8 @@ export interface DictationSpanValue {
   readonly committedTo: number;
   /** End of the provisional tail. Equal to `committedTo` when there is none. */
   readonly to: number;
-  /** The first non-empty write owes a leading newline ([P08]). */
-  readonly padPending: boolean;
+  /** The first non-empty write owes one leading space. */
+  readonly spacePending: boolean;
 }
 
 /** What the store asks of the span, before positions are worked out. */
@@ -93,11 +101,11 @@ export type DictationSpanAction =
  * The four effects carry the **resolved** span rather than the text, in the
  * transaction's final coordinates.
  *
- * That is not an arbitrary split. A padded first write inserts `"\n" + text`
- * at the caret, and the span's `from` must land *after* that newline so the
- * padding is not part of the session's text and survives `end()` ([P08]) —
- * and no choice of `mapPos` assoc yields that, because both assocs of an
- * insertion point are the newline's own two sides. The builder computes the
+ * That is not an arbitrary split. A spaced first write inserts `" " + text`
+ * at the caret, and the span's `from` must land *after* that space so the
+ * space is not part of the session's text and survives `end()` — and no
+ * choice of `mapPos` assoc yields that, because both assocs of an insertion
+ * point are the space's own two sides. The builder computes the
  * change, so the builder is the one place that knows where the span ended up.
  */
 export const beginDictationEffect = StateEffect.define<DictationSpanValue>();
@@ -138,7 +146,7 @@ export const dictationSpanField = StateField.define<DictationSpanValue | null>({
         from: tr.changes.mapPos(next.from, 1),
         committedTo: tr.changes.mapPos(next.committedTo, 1),
         to: tr.changes.mapPos(next.to, 1),
-        padPending: next.padPending,
+        spacePending: next.spacePending,
       };
     }
 
@@ -221,20 +229,19 @@ export function dictationSpanTransaction(
 
   if (action.kind === "begin") {
     const head = state.selection.main.head;
-    // [P08], restated rather than imported. The rule's home is
-    // `applyAppendInsertion` in `prompt-entry.tsx`, pinned by
-    // `__tests__/append-insertion.test.ts`; importing it from here would
-    // close the cycle `tug-text-editor.tsx` → `dictation-span.ts` →
-    // `prompt-entry.tsx` → `tug-text-editor.tsx`, with a large React
-    // component module inside it, for one conditional.
-    const padPending = state.doc.length > 0 && head === state.doc.length;
+    // The words go exactly at the caret. The only thing owed is one space
+    // after a character that is not whitespace, so a new sentence does not
+    // run into the last word. At the start of the document, a line, or after
+    // any whitespace — `- ` on a list item included — nothing is added.
+    const before = head > 0 ? state.doc.sliceString(head - 1, head) : "";
+    const spacePending = before !== "" && !/\s/.test(before);
     return {
       effects: [
         beginDictationEffect.of({
           from: head,
           committedTo: head,
           to: head,
-          padPending,
+          spacePending,
         }),
       ],
       ...DICTATION_STAMP,
@@ -260,8 +267,8 @@ export function dictationSpanTransaction(
   }
 
   const { text } = action;
-  const pad = span.padPending && text.length > 0;
-  const insert = pad ? `\n${text}` : text;
+  const pad = span.spacePending && text.length > 0;
+  const insert = pad ? ` ${text}` : text;
   const shift = pad ? 1 : 0;
   const from = span.from + shift;
   const tailStart = span.committedTo + shift;
@@ -275,8 +282,8 @@ export function dictationSpanTransaction(
 
   const value: DictationSpanValue =
     action.kind === "volatile"
-      ? { from, committedTo: tailStart, to, padPending: span.padPending && !pad }
-      : { from, committedTo: to, to, padPending: span.padPending && !pad };
+      ? { from, committedTo: tailStart, to, spacePending: span.spacePending && !pad }
+      : { from, committedTo: to, to, spacePending: span.spacePending && !pad };
 
   return {
     changes: { from: span.committedTo, to: span.to, insert },

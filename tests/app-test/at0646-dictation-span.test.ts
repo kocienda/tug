@@ -36,9 +36,10 @@
  *    in the transcript, because dictation writes text and nothing acts on its
  *    own ([B03] of `briefs/dictation-finish-brief.md`).
  *
- * Then [P08], in the app: with a draft already in the field and the caret at its
- * end, the next session opens on a new line rather than running into the word
- * the user last typed.
+ * Then where the next session lands: with a draft already in the field and the
+ * caret at its end, the words go on at the caret, after one space, and never on
+ * a new line. The earlier rule that moved them to a new line split a dictated
+ * sentence off the list item the user was writing.
  *
  * @covers tugdeck/src/components/tugways/cards/dictation-button.tsx
  * @covers tugdeck/src/components/tugways/cards/dictation-button.css
@@ -192,10 +193,9 @@ describe.skipIf(!SHOULD_RUN)("AT0646: dictation lands in the Session composer", 
         // to use mid-thought ([B03]).
         expect(await app.body("A").evalJS<boolean>(exists(USER_TURN))).toBe(false);
 
-        // ── 5. [P08] in the app: the next session opens on its own line. ───
-        // The draft is non-empty and the caret is at its end (the settle left it
-        // there), so the append rule applies and the padding is what keeps the
-        // new sentence off the end of the old one.
+        // ── 5. The next session continues at the caret, after one space. ───
+        // The draft ends in a word and the caret is at its end (the settle left
+        // it there), so the session owes one space and no newline.
         await app.body("A").nativeClickAtElement(MIC);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(MIC)}).getAttribute("data-mode") === "live"`,
@@ -211,20 +211,17 @@ describe.skipIf(!SHOULD_RUN)("AT0646: dictation lands in the Session composer", 
           `(document.querySelector(${JSON.stringify(EDITOR)}).textContent || "").indexOf("and again") !== -1`,
           { timeoutMs: 10_000 },
         );
-        // CodeMirror draws each line as its own element, so the padding reads as
-        // a second line rather than as a newline in the text content.
+        // CodeMirror draws each line as its own element, so a newline would read
+        // as a second line. There must be only the one.
         const lines = await app.body("A").evalJS<number>(
           `document.querySelectorAll(${JSON.stringify(`${EDITOR} .cm-line`)}).length`,
         );
-        const secondLine = await app.body("A").evalJS<string>(
-          `(function(){
-             var lines = document.querySelectorAll(${JSON.stringify(`${EDITOR} .cm-line`)});
-             return lines.length < 2 ? "" : (lines[1].textContent || "");
-           })()`,
+        const firstLine = await app.body("A").evalJS<string>(
+          `(document.querySelector(${JSON.stringify(`${EDITOR} .cm-line`)})?.textContent || "")`,
         );
-        note("lines after the second start", `${lines} / second: ${secondLine}`);
-        expect(lines).toBe(2);
-        expect(secondLine).toBe("and again");
+        note("lines after the second start", `${lines} / first: ${firstLine}`);
+        expect(lines).toBe(1);
+        expect(firstLine).toBe("hello world again and again");
       } finally {
         await app.close();
       }

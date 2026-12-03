@@ -11,12 +11,11 @@
  *  - **The two regions.** Settled text and the provisional tail are one field
  *    with two boundaries, and only the tail is decorated. A `final` moves the
  *    boundary rather than inserting anywhere new.
- *  - **Where the first write lands** ([P08]). At the end of a non-empty draft
- *    it goes on its own line, and `from` records the position *after* that
- *    newline so the padding is not the session's text. Anywhere else it is a
- *    plain insert at the caret. This restates a rule whose home is
- *    `applyAppendInsertion`, so it is pinned against the same two cases
- *    `append-insertion.test.ts` covers.
+ *  - **Where the first write lands.** Exactly at the caret, never on a new
+ *    line. After a character that is not whitespace it owes one space, and
+ *    `from` records the position *after* that space so it is not the
+ *    session's text. At the start of the document or a line, or after any
+ *    whitespace — a list item's `- ` — it is a plain insert.
  *  - **The tail is dropped at `end`, never promoted.** The recogniser never
  *    called it settled.
  *  - **The span survives edits it did not make.** It is a `StateField` mapping
@@ -103,11 +102,11 @@ function volatileRanges(state: EditorState): Array<[number, number]> {
 describe("a session over an empty document", () => {
   test("volatile writes the tail and decorates exactly it", () => {
     let state = apply(makeState(""), { kind: "begin" });
-    expect(span(state)).toEqual({ from: 0, committedTo: 0, to: 0, padPending: false });
+    expect(span(state)).toEqual({ from: 0, committedTo: 0, to: 0, spacePending: false });
 
     state = apply(state, { kind: "volatile", text: "hel" });
     expect(state.doc.toString()).toBe("hel");
-    expect(span(state)).toEqual({ from: 0, committedTo: 0, to: 3, padPending: false });
+    expect(span(state)).toEqual({ from: 0, committedTo: 0, to: 3, spacePending: false });
     expect(volatileRanges(state)).toEqual([[0, 3]]);
   });
 
@@ -116,7 +115,7 @@ describe("a session over an empty document", () => {
     state = apply(state, { kind: "volatile", text: "hel" });
     state = apply(state, { kind: "volatile", text: "hello" });
     expect(state.doc.toString()).toBe("hello");
-    expect(span(state)).toEqual({ from: 0, committedTo: 0, to: 5, padPending: false });
+    expect(span(state)).toEqual({ from: 0, committedTo: 0, to: 5, spacePending: false });
     expect(volatileRanges(state)).toEqual([[0, 5]]);
   });
 
@@ -148,45 +147,61 @@ describe("a session over an empty document", () => {
 });
 
 // ---------------------------------------------------------------------------
-// [P08] — where the first write lands
+// Where the first write lands
 // ---------------------------------------------------------------------------
 
-describe("the first write onto a non-empty draft ([P08])", () => {
-  test("a caret at the end of the draft pads onto its own line", () => {
-    let state = apply(makeState("draft", 5), { kind: "begin" });
-    expect(span(state)?.padPending).toBe(true);
+describe("the first write onto a non-empty draft", () => {
+  test("after a word, the first write owes one space and never a newline", () => {
+    let state = apply(makeState("needed.", 7), { kind: "begin" });
+    expect(span(state)?.spacePending).toBe(true);
+
+    state = apply(state, { kind: "volatile", text: "More" });
+    expect(state.doc.toString()).toBe("needed. More");
+    // `from` is past the space: the space is not the session's text, which is
+    // what lets it survive `end()`.
+    expect(span(state)).toEqual({ from: 8, committedTo: 8, to: 12, spacePending: false });
+    expect(volatileRanges(state)).toEqual([[8, 12]]);
+  });
+
+  test("after a list item's `- `, the words land on the item itself", () => {
+    let state = apply(makeState("- one\n- "), { kind: "begin" });
+    expect(span(state)?.spacePending).toBe(false);
+
+    state = apply(state, { kind: "final", text: "two" });
+    expect(state.doc.toString()).toBe("- one\n- two");
+    expect(span(state)).toEqual({ from: 8, committedTo: 11, to: 11, spacePending: false });
+  });
+
+  test("at the start of a line, the words go in plainly", () => {
+    let state = apply(makeState("draft\n"), { kind: "begin" });
+    expect(span(state)?.spacePending).toBe(false);
 
     state = apply(state, { kind: "volatile", text: "more" });
     expect(state.doc.toString()).toBe("draft\nmore");
-    // `from` is past the newline: the padding is not the session's text, which
-    // is what lets it survive `end()`.
-    expect(span(state)).toEqual({ from: 6, committedTo: 6, to: 10, padPending: false });
-    expect(volatileRanges(state)).toEqual([[6, 10]]);
   });
 
-  test("a caret mid-draft inserts plainly, with no newline", () => {
+  test("mid-word, the words still go at the caret, after one space", () => {
     let state = apply(makeState("draft", 2), { kind: "begin" });
-    expect(span(state)?.padPending).toBe(false);
+    expect(span(state)?.spacePending).toBe(true);
 
     state = apply(state, { kind: "volatile", text: "more" });
-    expect(state.doc.toString()).toBe("drmoreaft");
-    expect(span(state)).toEqual({ from: 2, committedTo: 2, to: 6, padPending: false });
-    expect(volatileRanges(state)).toEqual([[2, 6]]);
+    expect(state.doc.toString()).toBe("dr moreaft");
+    expect(span(state)).toEqual({ from: 3, committedTo: 3, to: 7, spacePending: false });
   });
 
-  test("the padding is paid once — a second volatile does not re-pad", () => {
+  test("the space is paid once — a second volatile does not re-pad", () => {
     let state = apply(makeState("draft", 5), { kind: "begin" });
     state = apply(state, { kind: "volatile", text: "more" });
     state = apply(state, { kind: "volatile", text: "more text" });
-    expect(state.doc.toString()).toBe("draft\nmore text");
-    expect(span(state)).toEqual({ from: 6, committedTo: 6, to: 15, padPending: false });
+    expect(state.doc.toString()).toBe("draft more text");
+    expect(span(state)).toEqual({ from: 6, committedTo: 6, to: 15, spacePending: false });
   });
 
-  test("the padding survives end, and only the tail goes", () => {
+  test("the space survives end, and only the tail goes", () => {
     let state = apply(makeState("draft", 5), { kind: "begin" });
     state = apply(state, { kind: "final", text: "more" });
     state = apply(state, { kind: "end", promote: false });
-    expect(state.doc.toString()).toBe("draft\nmore");
+    expect(state.doc.toString()).toBe("draft more");
   });
 });
 
@@ -269,24 +284,24 @@ describe("an unrelated edit", () => {
     // Somebody types ahead of the span. Nothing dictation dispatched.
     state = state.update({ changes: { from: 0, insert: "xx" } }).state;
     expect(state.doc.toString()).toBe("xxhel");
-    expect(span(state)).toEqual({ from: 2, committedTo: 2, to: 5, padPending: false });
+    expect(span(state)).toEqual({ from: 2, committedTo: 2, to: 5, spacePending: false });
 
     state = apply(state, { kind: "volatile", text: "hello" });
     expect(state.doc.toString()).toBe("xxhello");
-    expect(span(state)).toEqual({ from: 2, committedTo: 2, to: 7, padPending: false });
+    expect(span(state)).toEqual({ from: 2, committedTo: 2, to: 7, spacePending: false });
   });
 
   test("a caret the user moved out of the span stays where they put it", () => {
-    let state = apply(makeState("draft", 2), { kind: "begin" });
+    let state = apply(makeState("dr aft", 3), { kind: "begin" });
     state = apply(state, { kind: "volatile", text: "more" });
-    // The user clicks at the very end of the document, outside [2, 6].
-    state = state.update({ selection: EditorSelection.cursor(9) }).state;
+    // The user clicks at the very end of the document, outside [3, 7].
+    state = state.update({ selection: EditorSelection.cursor(10) }).state;
 
     state = apply(state, { kind: "volatile", text: "more text" });
-    // Still after "aft", which is now at 14 because the tail grew ahead of it —
+    // Still after "aft", which is now at 15 because the tail grew ahead of it —
     // that is the caret keeping its place, not losing it. What must not happen
     // is the caret being dragged to the tail's end.
-    expect(state.doc.toString()).toBe("drmore textaft");
+    expect(state.doc.toString()).toBe("dr more textaft");
     expect(state.selection.main.head).toBe(state.doc.length);
     expect(state.selection.main.head).not.toBe(span(state)?.to);
   });
@@ -370,7 +385,7 @@ describe("a dictated trigger character does not open the typeahead ([P10])", () 
     let state = apply(base, { kind: "begin" });
     state = apply(state, { kind: "volatile", text: "/hel" });
 
-    expect(state.doc.toString()).toBe("draft\n/hel");
+    expect(state.doc.toString()).toBe("draft /hel");
     expect(state.field(completionField).active).toBe(false);
   });
 
@@ -388,7 +403,7 @@ describe("a dictated trigger character does not open the typeahead ([P10])", () 
     });
 
     const state = base.update({
-      changes: { from: 5, insert: "\n/hel" },
+      changes: { from: 5, insert: " /hel" },
       selection: EditorSelection.cursor(10),
       userEvent: "input.type",
     }).state;
