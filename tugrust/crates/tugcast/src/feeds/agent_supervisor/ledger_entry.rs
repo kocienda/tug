@@ -379,6 +379,12 @@ pub struct LedgerEntry {
     /// launched inside — [`AgentSupervisor::end_step_jobs`], because a job
     /// whose step is over has nothing left to report to (brief [B01]).
     pub open_jobs: std::collections::BTreeMap<String, OpenJob>,
+    /// The launching calls' `tool_use_id`s whose provisional jobs a step
+    /// close ended before their `task_started` arrived. That confirmation,
+    /// when it comes, is consumed here and opens nothing — even when it says
+    /// `is_backgrounded` — so a job whose step is over is not reopened by a
+    /// frame that was merely late.
+    pub ended_launches: std::collections::BTreeSet<String>,
     /// The Bash calls a running command's progress report may belong to,
     /// keyed by `tool_use_id` ([`OpenRun`] has the lifecycle).
     ///
@@ -568,6 +574,7 @@ impl LedgerEntry {
             turn_cancelled: false,
             step_closed_this_turn: None,
             open_jobs: std::collections::BTreeMap::new(),
+            ended_launches: std::collections::BTreeSet::new(),
             open_runs: std::collections::BTreeMap::new(),
             report_marks: std::collections::HashMap::new(),
             quiesced: Arc::new(tokio::sync::Notify::new()),
@@ -1037,6 +1044,7 @@ mod tests {
         OpenJob {
             since,
             kind: JobKind::Bash,
+            from_roster: false,
         }
     }
 

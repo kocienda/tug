@@ -88,12 +88,13 @@ import {
   type AgentTranscriptEntry,
 } from "@/components/tugways/body-kinds/agent-transcript-block";
 
-import type { ToolUseMessage } from "@/lib/code-session-store";
+import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store";
 import { useJobForToolUse } from "@/lib/code-session-store/hooks/use-job-for-tool-use";
+import type { JobItem } from "@/lib/code-session-store/select-jobs";
 
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
-import type { ToolBlockProps } from "../../blocks/types";
+import type { ChildToolCallsMap, ToolBlockProps } from "../../blocks/types";
 
 // ---------------------------------------------------------------------------
 // Wire-shape narrowings
@@ -370,6 +371,70 @@ export function isHandbackStub(text: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// A run, composed from its sources
+// ---------------------------------------------------------------------------
+
+/** One agent run as a block renders it: its job, its calls, its report. */
+export interface AgentRun {
+  /** The JOBS row this call started, when it started one. */
+  job: JobItem | undefined;
+  /** The run's final answer and stats, narrowed. */
+  structured: AgentStructuredResult;
+  /** The run's calls from both sources, deduped by id. */
+  childToolCalls: ReadonlyArray<ToolUseMessage> | undefined;
+  /** The transcript the embedded `AgentTranscriptBlock` draws. */
+  transcriptData: AgentTranscriptData | undefined;
+  /** The header badge's count of the run's calls. */
+  nestedCallCount: number;
+}
+
+/**
+ * The agent run a call started, read from the job ledger and the
+ * turn-attached children. Shared by the `Agent` block, whose call
+ * launches a run, and the `SendMessage` block, whose call restarts one:
+ * both key the run by the call's own `toolUseId`, so one composition
+ * serves both. `fallbackStructured` is the call's own structured
+ * result, the reload-path answer when the job carries none.
+ *
+ * [L02]: the job enters through `useJobForToolUse`'s
+ * `useSyncExternalStore`; everything else is derived with `useMemo`.
+ */
+export function useAgentRun(
+  session: CodeSessionStore | undefined,
+  toolUseId: string,
+  childToolCallsByParent: ChildToolCallsMap | undefined,
+  agentInput: AgentToolInput,
+  fallbackStructured: unknown,
+): AgentRun {
+  const job = useJobForToolUse(session, toolUseId);
+  // `job.agentStructuredResult` is the live composed answer (emitted only
+  // on genuine completion); for a background run the call's own
+  // structured result is just the launch or restart echo.
+  const jobStructured = job?.agentStructuredResult;
+  const structured = React.useMemo(
+    () => narrowAgentStructured(jobStructured ?? fallbackStructured),
+    [jobStructured, fallbackStructured],
+  );
+  const jobChildCalls = job?.childCalls;
+  const childToolCalls = React.useMemo(
+    () =>
+      mergeChildToolCalls(childToolCallsByParent?.get(toolUseId), jobChildCalls),
+    [childToolCallsByParent, toolUseId, jobChildCalls],
+  );
+  const transcriptData = React.useMemo(
+    () => composeAgentTranscriptData(agentInput, structured, childToolCalls),
+    [agentInput, structured, childToolCalls],
+  );
+  return {
+    job,
+    structured,
+    childToolCalls,
+    transcriptData,
+    nestedCallCount: agentNestedCallCount(childToolCalls, structured),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
@@ -390,31 +455,17 @@ export const TaskToolBlock: React.FC<ToolBlockProps> = ({
   // The launched background job (if any) for this call. A backgrounded
   // agent's children and composed final answer arrive inter-turn on the
   // job ledger — the live counterpart of the turn-attached sources.
-  const job = useJobForToolUse(session, toolUseId);
   const agentInput = React.useMemo(() => narrowAgentInput(input), [input]);
-  // The final answer + footer stats. `job.agentStructuredResult` is the
-  // live composed answer (emitted only on genuine completion); the
-  // launching call's `structuredResult` prop is the reload-path value —
-  // for a background agent the prop alone is just the async-launch echo.
-  const jobStructured = job?.agentStructuredResult;
-  const structured = React.useMemo(
-    () => narrowAgentStructured(jobStructured ?? structuredResult),
-    [jobStructured, structuredResult],
-  );
-  // This subagent's own intermediate tool calls — the turn-attached
-  // children whose `parentToolUseId` is this call's `toolUseId`
-  // ([#step-17-5]), merged with the job ledger's live children and
-  // deduped by id. The full map is threaded on to `AgentTranscriptBlock`
-  // so deeper subagents resolve theirs.
-  const jobChildCalls = job?.childCalls;
-  const childToolCalls = React.useMemo(
-    () =>
-      mergeChildToolCalls(childToolCallsByParent?.get(toolUseId), jobChildCalls),
-    [childToolCallsByParent, toolUseId, jobChildCalls],
-  );
-  const transcriptData = React.useMemo(
-    () => composeAgentTranscriptData(agentInput, structured, childToolCalls),
-    [agentInput, structured, childToolCalls],
+  // The final answer + footer stats, and this subagent's own calls from
+  // the turn-attached children and the job ledger, deduped by id. The
+  // full map is threaded on to `AgentTranscriptBlock` so deeper
+  // subagents resolve theirs.
+  const { structured, transcriptData, nestedCallCount } = useAgentRun(
+    session,
+    toolUseId,
+    childToolCallsByParent,
+    agentInput,
+    structuredResult,
   );
 
   // Header detail — the agent type plus the task description. Read
@@ -449,7 +500,6 @@ export const TaskToolBlock: React.FC<ToolBlockProps> = ({
   // Trailing badge — the subagent's nested-call count, the `Agent`
   // analog of `Read`'s "N lines". Present in both collapsed and
   // expanded states because it rides the chrome's one badge slot.
-  const nestedCallCount = agentNestedCallCount(childToolCalls, structured);
   const resultSummary: ToolResultSummary | undefined =
     nestedCallCount > 0
       ? { kind: "count", count: nestedCallCount, noun: "call" }

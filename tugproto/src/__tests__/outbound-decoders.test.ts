@@ -55,6 +55,19 @@ describe("task_started", () => {
     expect(isDecodeError(decodeOutbound("task_started", bare))).toBe(false);
   });
 
+  test("accepts the run and background fields, and rejects a drifted one", () => {
+    const frame = {
+      ...STARTED,
+      is_backgrounded: true,
+      run_id: "0mx99x4ap-614dc29d",
+      owned_by_subagent: true,
+      parent_task_id: "a0d7f29090112c6fc",
+    };
+    expect(decodeOutbound("task_started", frame)).toBe(frame);
+    const r = decodeOutbound("task_started", { ...STARTED, is_backgrounded: "yes" });
+    expect(isDecodeError(r) && r.path).toBe("$.is_backgrounded");
+  });
+
   test("rejects a drifted field, naming it", () => {
     const r = decodeOutbound("task_started", { ...STARTED, tool_use_id: 7 });
     expect(isDecodeError(r) && { ...r }).toEqual({

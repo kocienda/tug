@@ -1506,17 +1506,22 @@ export interface AssistantOpener {
 /**
  * Background-task lifecycle opener — a verbatim forward of claude's
  * `system/task_started` event minus the `type/subtype` envelope. Fired
- * when a background task starts (`Bash` / `Agent` with
- * `run_in_background: true`) — and ALSO for foreground subagents, whose
- * frames are shape-identical: the wire carries no backgrounded
- * discriminant. Consumers that only want background jobs must gate on
- * the launching tool call's `input.run_in_background` via
- * `tool_use_id`.
+ * for every task claude starts — background and foreground agents,
+ * Bash calls, monitors, and the tasks a subagent starts itself — and
+ * again when a finished agent is restarted by `SendMessage`, under the
+ * same `task_id` with a new `run_id` and `tool_use_id` naming the
+ * `SendMessage` call.
+ *
+ * `is_backgrounded` is the wire's statement of whether the task is
+ * background work; consumers that want background jobs read it rather
+ * than inferring it from the launching call. `owned_by_subagent` and
+ * `parent_task_id` mark a task a subagent started inside its own run.
+ * All four were added to the wire around `v2.1.285`, so each is optional.
  *
  * `task_type` distinguishes the task's kind (`"local_bash"` /
- * `"local_agent"` observed), not its foreground/background mode.
+ * `"local_agent"` / `"monitor"` observed), not its foreground/background mode.
  * Empirical contract: `tugrust/crates/tugcast/tests/fixtures/`
- * `stream-json-catalog/v2.1.173-jobs-spike/`.
+ * `stream-json-catalog/`.
  */
 export interface TaskStarted {
   type: "task_started";
@@ -1526,6 +1531,14 @@ export interface TaskStarted {
   description: string;
   task_type: string;
   subagent_type?: string;
+  /** Whether claude runs this task in the background. */
+  is_backgrounded?: boolean;
+  /** This run of the task; a restart keeps `task_id` and gets a new `run_id`. */
+  run_id?: string;
+  /** True for a task a subagent started inside its own run. */
+  owned_by_subagent?: boolean;
+  /** The task of the subagent that started this one, when it is a subagent's own. */
+  parent_task_id?: string;
   ipc_version: number;
 }
 
@@ -1591,10 +1604,11 @@ export interface TaskProgress {
  * `tugcode/probes/background-bash-wake/FINDINGS.md`.
  *
  * `payload` is the raw event minus its `type` / `subtype` envelope, so a
- * field claude adds arrives without a tugcode release. Nothing downstream
- * decides on it today: tugcast logs it under `dev::ledger`, which is what
- * makes a disagreement between the roster and the open-job set legible
- * afterwards instead of only reproducible.
+ * field claude adds arrives without a tugcode release. Both job ledgers —
+ * tugcast's open-job set and the deck's JOBS rows — fold `payload.tasks`
+ * open-only: a listed task no job holds is opened, and a job the list omits
+ * is left to its own closing edge. The roster arrives a beat before the
+ * `task_started` it announces.
  */
 export interface BackgroundTasksChanged {
   type: "background_tasks_changed";

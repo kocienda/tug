@@ -173,7 +173,15 @@ export function terseWakeSummary(summary: string): string {
  * Pure factory for the {@link WakeStarted} IPC frame from a
  * `system/task_notification` event. Returns null for events that
  * are not task notifications, or for ones missing the expected
- * `task_id` field.
+ * `task_id` field, or for a notification about a subagent's own task
+ * (`owned_by_subagent: true`).
+ *
+ * A background agent's own long Bash call is a task of the agent's, and
+ * claude notifies its completion on the parent's stream like any other
+ * (2.1.335). The agent takes that notification as its own input; the
+ * parent session takes no turn for it. Opened as a wake, it left a
+ * bracket no turn ever closed, under which the parent's real wake, when
+ * the agent itself finished, was dropped as nested.
  *
  * The SDK's `SDKTaskNotificationMessage` payload
  * (`@anthropic-ai/claude-agent-sdk/sdk.d.ts:1659-1668`) is forwarded
@@ -206,6 +214,9 @@ export function buildWakeStartedMessage(
   }
   const taskId = event.task_id;
   if (typeof taskId !== "string" || taskId.length === 0) {
+    return null;
+  }
+  if (event.owned_by_subagent === true) {
     return null;
   }
   return {
@@ -252,11 +263,12 @@ function noteUnhandledSystemSubtype(subtype: string): void {
  * ones missing the required `task_id` / `tool_use_id` strings —
  * permissive on the optional fields so a partial frame still forwards.
  *
- * Note the frame fires for foreground subagents too (shape-identical
- * to the background case); tugcode forwards verbatim and leaves the
- * background gate to the consumer, which holds the launching tool
- * call's `input.run_in_background`. Empirical contract:
- * `stream-json-catalog/v2.1.173-jobs-spike/`.
+ * The frame fires for every task, foreground and background alike, and
+ * for each restart of an agent. It carries the wire's own answer to
+ * whether the task is background work — `is_backgrounded` — beside
+ * `run_id`, `owned_by_subagent` and `parent_task_id`, and tugcode
+ * forwards all four when claude sends them, leaving the gate to the
+ * consumer. Empirical contract: `stream-json-catalog/`.
  */
 export function buildTaskStartedMessage(
   event: Record<string, unknown>,
@@ -270,6 +282,10 @@ export function buildTaskStartedMessage(
   if (typeof taskId !== "string" || taskId.length === 0) return null;
   if (typeof toolUseId !== "string" || toolUseId.length === 0) return null;
   const subagentType = event.subagent_type;
+  const isBackgrounded = event.is_backgrounded;
+  const runId = event.run_id;
+  const ownedBySubagent = event.owned_by_subagent;
+  const parentTaskId = event.parent_task_id;
   return {
     type: "task_started",
     session_id: sessionId,
@@ -278,6 +294,14 @@ export function buildTaskStartedMessage(
     description: typeof event.description === "string" ? event.description : "",
     task_type: typeof event.task_type === "string" ? event.task_type : "",
     ...(typeof subagentType === "string" ? { subagent_type: subagentType } : {}),
+    ...(typeof isBackgrounded === "boolean" ? { is_backgrounded: isBackgrounded } : {}),
+    ...(typeof runId === "string" && runId.length > 0 ? { run_id: runId } : {}),
+    ...(typeof ownedBySubagent === "boolean"
+      ? { owned_by_subagent: ownedBySubagent }
+      : {}),
+    ...(typeof parentTaskId === "string" && parentTaskId.length > 0
+      ? { parent_task_id: parentTaskId }
+      : {}),
     ipc_version: IPC_VERSION,
   };
 }
@@ -360,6 +384,50 @@ export function extractAsyncLaunch(
       block.tool_use_id.length > 0
     ) {
       return { parentToolUseId: block.tool_use_id, agentId, outputFile };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The pair a `SendMessage` restart answer hands tugcode: the
+ * `SendMessage` call's id (stamps every frame of the run it started) and
+ * the restarted agent's id (its task id, and the name of its transcript).
+ */
+export interface AgentResume {
+  parentToolUseId: string;
+  agentId: string;
+}
+
+/**
+ * Narrow a raw claude stdout event to an {@link AgentResume}, or
+ * `undefined` for anything that is not the answer to a call that
+ * restarted an agent.
+ *
+ * The answer is a `user` event whose live `tool_use_result` carries
+ * `resumedAgentId`, and whose `message.content` holds the `tool_result`
+ * block naming the call. The gate is that field and never the tool's
+ * name: `SendMessage` also carries messages that restart nothing, and
+ * those answers have no `resumedAgentId`.
+ */
+export function extractAgentResume(
+  event: Record<string, unknown>,
+): AgentResume | undefined {
+  if (event.type !== "user") return undefined;
+  const result = event.tool_use_result;
+  if (!isRecord(result)) return undefined;
+  const agentId = result.resumedAgentId;
+  if (typeof agentId !== "string" || agentId.length === 0) return undefined;
+  const content = isRecord(event.message) ? event.message.content : undefined;
+  if (!Array.isArray(content)) return undefined;
+  for (const block of content) {
+    if (
+      isRecord(block) &&
+      block.type === "tool_result" &&
+      typeof block.tool_use_id === "string" &&
+      block.tool_use_id.length > 0
+    ) {
+      return { parentToolUseId: block.tool_use_id, agentId };
     }
   }
   return undefined;

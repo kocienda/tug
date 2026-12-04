@@ -85,6 +85,7 @@ import type {
   TaskStartedEvent,
   TaskUpdatedEvent,
   TaskProgressEvent,
+  BackgroundTasksChangedEvent,
   TurnCompleteEvent,
   TurnCancelledEvent,
   InterruptNoopEvent,
@@ -145,6 +146,7 @@ import {
   applyJobChildToolUse,
   applyJobFlip,
   applyJobProgress,
+  applyRoster,
   clearTerminalJobs,
   EMPTY_JOBS_LEDGER,
   insertJob,
@@ -152,7 +154,9 @@ import {
   jobExistsForParent,
   jobIdForChild,
   jobKindForLaunch,
+  jobKindFromTaskType,
   markRunningJobsStopped,
+  opensOnClaudesWord,
   parseBackgroundLaunchResult,
   parseMovedCallResult,
   terminalJobStatusFromWire,
@@ -4107,13 +4111,20 @@ function handleToolResult(
 /**
  * Whether a `structured_result` is the async-launch echo of a
  * backgrounded `Agent` (`{ isAsync: true }` / `{ status: "async_launched" }`)
- * rather than a real composed answer. Used so the echo can't overwrite the
- * tailer's composed result on the job.
+ * or the restart echo of a `SendMessage` that restarted one
+ * (`{ resumedAgentId }` with no `content`), rather than a real composed
+ * answer. Used so the echo can't stand in for the tailer's composed result
+ * on the job: it stays on the call that carried it. A replayed run's
+ * composed answer also names `resumedAgentId`, and carries `content`.
  */
 function isAsyncLaunchEcho(structured: unknown): boolean {
   if (structured === null || typeof structured !== "object") return false;
   const s = structured as Record<string, unknown>;
-  return s.isAsync === true || s.status === "async_launched";
+  return (
+    s.isAsync === true ||
+    s.status === "async_launched" ||
+    (typeof s.resumedAgentId === "string" && !Array.isArray(s.content))
+  );
 }
 
 function handleToolUseStructured(
@@ -8446,7 +8457,9 @@ function handleWakeStarted(
   // cannot flip anything.
   const wakeNow = Date.now();
   const wireStatus = terminalJobStatusFromWire(trigger.status);
-  const foldTarget = state.jobs.find((j) => j.jobId === trigger.taskId);
+  const foldTarget =
+    state.jobs.find((j) => j.jobId === trigger.taskId && j.status === "running") ??
+    state.jobs.find((j) => j.jobId === trigger.taskId);
   const flipped =
     wireStatus !== undefined &&
     foldTarget !== undefined &&
@@ -8571,17 +8584,22 @@ function handleWakeStarted(
 // ---------------------------------------------------------------------------
 
 /**
- * `task_started` — primary ledger insert. The frame fires for
- * foreground subagents too (no backgrounded discriminant on the
- * wire), so the insert is gated on the launching tool call — looked
- * up by `toolUseId` in the in-flight turn's scratch — via
- * `isJobLaunch`: explicitly backgrounded, or a `Monitor` watcher
- * (background activity by nature; its frame's `task_type` reads
- * `local_bash` and cannot discriminate, so kind derives from the
- * tool name). A frame whose launching call isn't visible in our
- * stream (e.g. an async subagent's internal jobs) or isn't a job
- * launch is ignored. Replay never reaches here — task frames aren't
- * part of the replay stream.
+ * `task_started` — primary ledger insert, one row per run. Two gates
+ * admit a row:
+ *
+ *  - **claude's word.** The frame says `isBackgrounded` and the task is
+ *    one {@link opensOnClaudesWord} admits — not Bash, not a subagent's
+ *    own. That is how an agent launched without the flag, or restarted
+ *    by `SendMessage`, becomes a row; a restart's row is keyed by the
+ *    `SendMessage` call and sits beside the earlier run's finished row.
+ *  - **the launching call.** Looked up by `toolUseId` in the in-flight
+ *    turn's scratch and passed through `isJobLaunch`: explicitly
+ *    backgrounded, or a `Monitor` watcher (its frame's `task_type` reads
+ *    `local_bash` and cannot discriminate, so kind derives from the tool
+ *    name). This is the gate Bash keeps.
+ *
+ * Anything else is ignored. Replay never reaches here — task frames
+ * aren't part of the replay stream.
  */
 function handleTaskStarted(
   state: CodeSessionState,
@@ -8601,6 +8619,29 @@ function handleTaskStarted(
     entry !== undefined && arrayIdx !== undefined
       ? entry.messages[arrayIdx]
       : undefined;
+  const launchingCall = launching?.kind === "tool_use" ? launching : undefined;
+  if (
+    event.isBackgrounded === true &&
+    opensOnClaudesWord(event.taskType, event.ownedBySubagent)
+  ) {
+    const kind =
+      launchingCall !== undefined
+        ? jobKindForLaunch(launchingCall.toolName, event.taskType)
+        : jobKindFromTaskType(event.taskType);
+    const jobs = insertJob(state.jobs, {
+      jobId: event.taskId,
+      source: "claude",
+      kind,
+      toolUseId: event.toolUseId,
+      description: event.description,
+      status: "running",
+      startedAtMs: Date.now(),
+      endedAtMs: null,
+    });
+    return jobs === state.jobs
+      ? { state, effects: [] }
+      : { state: { ...state, jobs }, effects: [] };
+  }
   if (launching === undefined || launching.kind !== "tool_use") {
     return { state, effects: [] };
   }
@@ -8650,6 +8691,15 @@ function handleTaskUpdated(
   if (status === undefined) {
     return { state, effects: [] };
   }
+  const ending = state.jobs.find(
+    (j) => j.jobId === event.taskId && j.status === "running",
+  );
+  if (ending?.fromRoster === true) {
+    devLog.warn(
+      "code-session-store",
+      `job ${event.taskId} ended having been opened only from claude's roster — no task_started confirmed it`,
+    );
+  }
   const jobs = applyJobFlip(
     state.jobs,
     event.taskId,
@@ -8688,7 +8738,14 @@ function handleTaskProgress(
   event: TaskProgressEvent,
 ): { state: CodeSessionState; effects: Effect[] } {
   let jobs = state.jobs;
-  const known = jobs.some((j) => j.jobId === event.taskId);
+  // Known when the tick's own run has a row, or the task has a running one
+  // (a roster row still learning its call). A finished earlier run of the
+  // same task is not this tick's row.
+  const known = jobs.some(
+    (j) =>
+      j.jobId === event.taskId &&
+      (j.toolUseId === event.toolUseId || j.status === "running"),
+  );
   if (!known && state.phase !== "replaying") {
     const turnKey = state.pendingTurn?.turnKey;
     const scratchEntry =
@@ -8713,6 +8770,25 @@ function handleTaskProgress(
     return { state, effects: [] };
   }
   return { state: { ...state, jobs }, effects: [] };
+}
+
+/**
+ * `background_tasks_changed` — claude's whole roster, folded open-only
+ * by {@link applyRoster}. It arrives a beat ahead of each launch's and
+ * restart's `task_started`, which then confirms the row it opened.
+ * Replay carries no roster, and the guard keeps that structural.
+ */
+function handleBackgroundTasksChanged(
+  state: CodeSessionState,
+  event: BackgroundTasksChangedEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  if (state.phase === "replaying") {
+    return { state, effects: [] };
+  }
+  const jobs = applyRoster(state.jobs, event, Date.now());
+  return jobs === state.jobs
+    ? { state, effects: [] }
+    : { state: { ...state, jobs }, effects: [] };
 }
 
 /**
@@ -10380,6 +10456,8 @@ function reduceEvent(
       return handleTaskUpdated(state, event);
     case "task_progress":
       return handleTaskProgress(state, event);
+    case "background_tasks_changed":
+      return handleBackgroundTasksChanged(state, event);
     case "clear_jobs_action":
       return handleClearJobs(state);
     case "bind_resume_acknowledged":

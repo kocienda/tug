@@ -47,7 +47,7 @@ import type {
 } from "./types.ts";
 import { IPC_VERSION } from "./types.ts";
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, resolve as resolvePath } from "node:path";
+import { isAbsolute, join, resolve as resolvePath } from "node:path";
 import { logSessionLifecycle } from "./session-lifecycle-log.ts";
 import { mustNotEndATurn, type TeardownReason } from "./teardown.ts";
 import {
@@ -83,6 +83,7 @@ import {
   defaultJsonlWriter,
   isSubmissionId,
   jsonlPathFor,
+  subagentsDirFor,
 } from "./journal.ts";
 
 // Journal reading lives in its own module; re-exported so importers of
@@ -110,6 +111,7 @@ import {
   buildTaskUpdatedMessage,
   buildWakeStartedMessage,
   extractAsyncLaunch,
+  extractAgentResume,
   mapStreamEvent,
   reportedAdditionalDirectories,
   routeTopLevelEvent,
@@ -122,6 +124,7 @@ import {
 // `session.ts` are unchanged.
 export {
   type AsyncLaunch,
+  type AgentResume,
   type EventMappingContext,
   type EventMappingResult,
   type ResultMetadata,
@@ -133,6 +136,7 @@ export {
   buildTaskUpdatedMessage,
   buildWakeStartedMessage,
   extractAsyncLaunch,
+  extractAgentResume,
   mapStreamEvent,
   parseGoalFeedbackText,
   parseToolInputProgress,
@@ -667,13 +671,26 @@ export class SessionManager {
   /**
    * Live tailers for running background agents, keyed by `agentId`
    * (= the agent's task id on its lifecycle frames). Started from the
-   * async-launch echo ({@link extractAsyncLaunch}), stopped with a
-   * final flush on the agent's terminal `task_updated` /
-   * `task_notification` or on claude teardown, and rewound to offset 0
-   * by `runReplay` so a reconnecting deck re-receives the full child
-   * set (the deck's id-keyed dedup absorbs the overlap).
+   * async-launch echo ({@link extractAsyncLaunch}) or a restart answer
+   * ({@link extractAgentResume}), stopped with a final flush on the
+   * agent's terminal `task_updated` / `task_notification` or on claude
+   * teardown, and rewound to the start of their run by `runReplay` so a
+   * reconnecting deck re-receives the run's full child set (the deck's
+   * id-keyed dedup absorbs the overlap).
    */
   private subagentTailers = new Map<string, SubagentTailer>();
+  /**
+   * Each background agent's transcript path, as its launch echo gave it,
+   * and the tailer of its latest run, keyed by `agentId`. Outlives the
+   * tailer's place in {@link subagentTailers}, so a later `SendMessage`
+   * restart can tail the same file and cap the run before it; an agent
+   * launched before this tugcode started is found where the replay path
+   * finds it ({@link agentTranscriptPath}).
+   */
+  private agentTranscripts = new Map<
+    string,
+    { path: string; lastRun: SubagentTailer }
+  >();
   /** Where Claude Code keeps the JSONL archive; defaults to the environment's. */
   private claudeHome: ClaudeHome;
   /**
@@ -2424,7 +2441,7 @@ export class SessionManager {
 
   /**
    * Start / stop live background-agent tailers from the raw claude
-   * event stream. Three signals:
+   * event stream. Four signals:
    *
    *  - **Launch** — the async-launch echo ({@link extractAsyncLaunch})
    *    starts a {@link SubagentTailer} on the echo's `outputFile`,
@@ -2432,6 +2449,12 @@ export class SessionManager {
    *    accounted emit with seqs from the shared live counter, exactly
    *    like any other live frame; its re-read after a replay rewind goes
    *    out uncounted.
+   *  - **Restart** — a `tool_use_result` carrying `resumedAgentId`
+   *    ({@link extractAgentResume}) starts a tailer for the agent's new
+   *    run on the same transcript, from the file's size at that moment,
+   *    stamped with the restarting call's id. The run before it is
+   *    capped at that size, so a final flush still settling cannot read
+   *    the new run's lines under the old run's call.
    *  - **Genuine completion** — a terminal `system/task_updated`
    *    (`completed` / `failed` / `stopped`) or a
    *    `system/task_notification` (the wake trigger) for the agent's
@@ -2446,18 +2469,41 @@ export class SessionManager {
     try {
       const launch = extractAsyncLaunch(event);
       if (launch !== undefined && !this.subagentTailers.has(launch.agentId)) {
-        const tailer = new SubagentTailer({
+        this.startAgentRun({
           parentToolUseId: launch.parentToolUseId,
           agentId: launch.agentId,
           outputFile: launch.outputFile,
-          // New entries are the agent's live work and are counted; the
-          // re-read after a replay rewind is old work and is not.
-          emit: (frame) => this.emitCounted(frame),
-          emitReplay: (frame) => writeLine(frame),
-          nextSeq: () => this.nextSeq(),
+          toolName: "Agent",
+          startOffset: 0,
         });
-        this.subagentTailers.set(launch.agentId, tailer);
-        tailer.start();
+        return;
+      }
+      const resume = extractAgentResume(event);
+      if (resume !== undefined) {
+        if (this.subagentTailers.has(resume.agentId)) return;
+        const known = this.agentTranscripts.get(resume.agentId);
+        const outputFile =
+          known?.path ??
+          this.agentTranscriptPath(
+            resume.agentId,
+            typeof event.session_id === "string" && event.session_id.length > 0
+              ? event.session_id
+              : this.sessionId,
+          );
+        let size = 0;
+        try {
+          size = statSync(outputFile).size;
+        } catch {
+          // No file yet — the whole of it will be this run.
+        }
+        known?.lastRun.capAt(size);
+        this.startAgentRun({
+          parentToolUseId: resume.parentToolUseId,
+          agentId: resume.agentId,
+          outputFile,
+          toolName: "SendMessage",
+          startOffset: size,
+        });
         return;
       }
       if (event.type !== "system") return;
@@ -2484,6 +2530,53 @@ export class SessionManager {
     } catch {
       // Tailer bookkeeping must never kill the drain.
     }
+  }
+
+  /**
+   * Start a tailer for one run of a background agent and record it as
+   * the agent's latest run. Its new entries are the agent's live work
+   * and are counted; the re-read after a replay rewind is old work and
+   * is not.
+   */
+  private startAgentRun(run: {
+    parentToolUseId: string;
+    agentId: string;
+    outputFile: string;
+    toolName: string;
+    startOffset: number;
+  }): void {
+    const tailer = new SubagentTailer({
+      ...run,
+      emit: (frame) => this.emitCounted(frame),
+      emitReplay: (frame) => writeLine(frame),
+      nextSeq: () => this.nextSeq(),
+    });
+    this.subagentTailers.set(run.agentId, tailer);
+    this.agentTranscripts.set(run.agentId, {
+      path: run.outputFile,
+      lastRun: tailer,
+    });
+    tailer.start();
+  }
+
+  /**
+   * Where a background agent's transcript lives when no launch echo in
+   * this process named it — the agent was launched before a tugcode
+   * restart. The same place the replay path reads it from:
+   * `<project>/<claude session>/subagents/agent-<id>.jsonl` under the
+   * canonical project directory.
+   */
+  private agentTranscriptPath(agentId: string, claudeSessionId: string): string {
+    let canonicalProjectDir = this.projectDir;
+    try {
+      canonicalProjectDir = realpathSync(this.projectDir);
+    } catch {
+      // Unresolvable (test fixture, deleted dir) — keep the raw path.
+    }
+    return join(
+      subagentsDirFor(this.claudeHome, canonicalProjectDir, claudeSessionId),
+      `agent-${agentId}.jsonl`,
+    );
   }
 
   /**

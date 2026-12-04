@@ -1457,37 +1457,80 @@ pub static PROBES: &[ProbeRecord] = &[
         env: &[],
         skip_reason: None,
     },
-    // --- Test 45: Background-agent transcript restore on resume ---
-    // A backgrounded Agent persists its child calls out-of-band in
-    // `subagents/agent-<id>.jsonl`; on resume tugcode splices them back
-    // under the parent Agent (this suite's subject). Verifying it
-    // end-to-end needs a launch → await-completion → RESUME capture, which
-    // the recurring single-session probe harness does not model: resume
-    // re-spawns tugcode in replay mode reading the prior session's JSONL —
-    // a different artifact than a live stream-json turn — and awaiting a
-    // background agent's completion is nondeterministic (cf. test-43). The
-    // DETERMINISTIC gating coverage lives in the tugcode + tugdeck
-    // real-fixture tests (`tugcode/src/__tests__/subagent-resume.test.ts`
-    // and `tugdeck/src/__tests__/subagent-resume-replay.test.ts`), which
-    // drive the actual captured subagent transcript through the real
-    // translator and reducer. Registered here (skipped) so the recurring
-    // suite carries the intent; un-skip if the harness gains resume capture.
+    // --- Test 45: a background agent restarted by SendMessage ---
+    // An `Agent` launched with no `run_in_background` flag still runs in
+    // the background (`task_started.is_backgrounded: true`), finishes, and
+    // wakes the session; a `SendMessage` to the same agent then restarts
+    // it. The restart's `task_started` keeps the task id, carries a new
+    // `run_id`, and names the `SendMessage` call as its `tool_use_id`; its
+    // answer carries `resumedAgentId`; the run ticks `task_progress` under
+    // that call and ends on a second `task_updated` and wake. Both ledgers
+    // open a job on the first edge and keep one row per run; this pins the
+    // wire they read it from. The script keys its beats on the agent's
+    // `task_updated`, not on `wake_started`: the subagent's own long Bash
+    // call (`owned_by_subagent`) can wake the session too, so a wake does
+    // not say which run ended. Turn 1's `turn_complete` is consumed, the
+    // first run's end is awaited, and the wake turn's `turn_complete` is
+    // consumed before the restart prompt; after the restart turn, the
+    // first run's `task_updated` is consumed so the terminator gates on
+    // the second run's. The first run's end is therefore absent from the
+    // fixture, and the second run's carries the shape.
     ProbeRecord {
         name: "test-45-bg-agent-resume",
-        input_script: &[ProbeMsg::UserMessage {
-            text: "Use the Agent tool exactly once with run_in_background set to \
-                   true, subagent_type \"general-purpose\", and a prompt instructing \
-                   it to run the Bash command `sleep 4 && echo AGENT_OK` and then \
-                   report the single word done. After the Agent tool returns its \
-                   async-launch acknowledgement, end your turn immediately with the \
-                   single word: launched. Do not poll, do not read the output file, \
-                   do not call any other tools.",
-        }],
+        input_script: &[
+            ProbeMsg::UserMessage {
+                text: "Use the Agent tool exactly once (subagent_type \
+                       \"general-purpose\", description \"probe one\", and do NOT pass \
+                       run_in_background at all) with the prompt: \"Run the Bash \
+                       command `sleep 3 && echo ONE` and report the single word: \
+                       one\". As soon as the tool call returns, reply with exactly \
+                       launched and end your turn. When you are later notified that \
+                       it finished, reply with exactly: first done. Do not poll, do \
+                       not read the output file, do not call any other tools.",
+            },
+            ProbeMsg::WaitForEvent {
+                event_type: "task_started",
+                max_secs: 60,
+            },
+            ProbeMsg::ConsumeEvent {
+                event_type: "turn_complete",
+                max_secs: 90,
+            },
+            ProbeMsg::WaitForEvent {
+                event_type: "task_updated",
+                max_secs: 90,
+            },
+            ProbeMsg::ConsumeEvent {
+                event_type: "turn_complete",
+                max_secs: 90,
+            },
+            ProbeMsg::UserMessage {
+                text: "Now use SendMessage to continue that same agent (to: its \
+                       agentId, summary \"probe two\") with the message: \"Run the \
+                       Bash command `sleep 4 && echo TWO`, then report the single \
+                       word: two\". Do not launch a new agent. As soon as the \
+                       SendMessage call returns, reply with exactly resumed and end \
+                       your turn. When you are later notified that it finished, \
+                       reply with exactly: second done. Do not call any other tools.",
+            },
+            ProbeMsg::ConsumeEvent {
+                event_type: "turn_complete",
+                max_secs: 90,
+            },
+            ProbeMsg::ConsumeEvent {
+                event_type: "task_updated",
+                max_secs: 30,
+            },
+            ProbeMsg::WaitForEvent {
+                event_type: "task_updated",
+                max_secs: 120,
+            },
+        ],
         required_events: &[
             "system_metadata",
             "tool_use",
             "task_started",
-            "turn_complete",
+            "task_updated",
         ],
         optional_events: &[
             "thinking_text",
@@ -1495,19 +1538,15 @@ pub static PROBES: &[ProbeRecord] = &[
             "cost_update",
             "tool_result",
             "task_progress",
-            "wake_started",
-            "task_updated",
             "session_init",
+            "turn_complete",
+            "wake_started",
+            "background_tasks_changed",
         ],
         prerequisites: &[],
-        timeout_secs: 150,
+        timeout_secs: 300,
         env: &[],
-        skip_reason: Some(
-            "resume-replay restore needs a launch->await->resume capture the \
-             recurring single-session harness does not model, and awaiting bg-agent \
-             completion is nondeterministic; deterministic coverage is the \
-             tugcode/tugdeck real-fixture tests (subagent-resume*.test)",
-        ),
+        skip_reason: None,
     },
     // --- Test 46: autocompact override fires on the second turn ---
     // Settles the first of the mid-step-compaction brief's open questions:

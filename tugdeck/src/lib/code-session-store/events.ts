@@ -1332,13 +1332,13 @@ export type AssistantOpenerEvent = WireEvent<Wire.AssistantOpener> & { turnKey: 
  * `TaskCreate` / `TaskUpdate` *tool calls* that drive the todo list
  * ([D100]).
  *
- * The frame fires for foreground subagents too (shape-identical — the
- * wire carries no backgrounded discriminant), so the reducer gates
- * ledger inserts on the launching tool call's
- * `input.run_in_background` via {@link TaskStartedEvent.toolUseId}.
- * `taskType` distinguishes kind (`"local_bash"` / `"local_agent"`),
- * not mode. Empirical contract:
- * `stream-json-catalog/v2.1.173-jobs-spike/`.
+ * The frame fires for every task, foreground and background, and again
+ * for each `SendMessage` restart of an agent (same `taskId`, new `runId`,
+ * `toolUseId` naming the `SendMessage` call). `isBackgrounded` is claude's
+ * own statement of whether the task is background work; `ownedBySubagent`
+ * marks a task a subagent started inside its own run. `taskType`
+ * distinguishes kind (`"local_bash"` / `"local_agent"`), not mode.
+ * Empirical contract: `stream-json-catalog/`.
  */
 export interface TaskStartedEvent {
   type: "task_started";
@@ -1347,6 +1347,26 @@ export interface TaskStartedEvent {
   description: string;
   taskType: string;
   subagentType?: string;
+  isBackgrounded?: boolean;
+  runId?: string;
+  ownedBySubagent?: boolean;
+  tug_session_id?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * claude's whole background roster — `system/background_tasks_changed`,
+ * every task it is running in the background, sent at each launch,
+ * restart and finish, a beat ahead of the `task_started` it announces.
+ * The reducer folds it open-only into the jobs ledger.
+ */
+export interface BackgroundTasksChangedEvent {
+  type: "background_tasks_changed";
+  tasks: readonly {
+    taskId: string;
+    taskType: string;
+    description: string;
+  }[];
   tug_session_id?: string;
   [key: string]: unknown;
 }
@@ -1745,6 +1765,7 @@ export type CodeSessionEvent =
   | TaskStartedEvent
   | TaskUpdatedEvent
   | TaskProgressEvent
+  | BackgroundTasksChangedEvent
   | ClearJobsActionEvent
   | BindResumeAcknowledgedEvent
   | BeginLoadPreviousEvent

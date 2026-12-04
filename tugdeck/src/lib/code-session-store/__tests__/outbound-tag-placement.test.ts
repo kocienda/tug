@@ -40,7 +40,6 @@ const HANDLED_ELSEWHERE: Record<string, string> = {
 const DROPPED_ON_PURPOSE: Record<string, string> = {
   protocol_ack: "the handshake's reply to protocol_init, which tugcast sends and the deck never does",
   activity_delta: "consumed by tugcast's session-metadata feed and supervisor",
-  background_tasks_changed: "consumed by tugcast's supervisor",
   control_request_cancel: "consumed by tugcast's session digest",
   session_rewound: "consumed by tugcast's supervisor",
   session_title: "consumed by tugcast's agent bridge, which carries titles on its own feeds",

@@ -232,11 +232,15 @@
     },
     "task_started": {
       "optional_fields": {
+        "owned_by_subagent": "boolean",
+        "parent_task_id": "string",
         "subagent_type": "string"
       },
       "required_fields": {
         "description": "string",
         "ipc_version": "integer",
+        "is_backgrounded": "boolean",
+        "run_id": "string",
         "session_id": "string",
         "task_id": "string",
         "task_type": "string",
@@ -289,7 +293,8 @@
     },
     "tool_result": {
       "optional_fields": {
-        "parent_tool_use_id": "string"
+        "parent_tool_use_id": "string",
+        "timestamp": "integer"
       },
       "required_fields": {
         "ipc_version": "integer",
@@ -319,6 +324,17 @@
     "tool_use_structured": {
       "by_tool_name": {
         "": {
+          "optional_fields": {},
+          "required_fields": {
+            "ipc_version": "integer",
+            "structured_result": "object",
+            "tool_name": "string",
+            "tool_use_id": "string",
+            "tug_session_id": "string",
+            "type": "string"
+          }
+        },
+        "Agent": {
           "optional_fields": {},
           "required_fields": {
             "ipc_version": "integer",
@@ -1752,7 +1768,91 @@
       ]
     },
     "test-45-bg-agent-resume": {
-      "required_sequence": []
+      "required_sequence": [
+        "session_init",
+        "context_breakdown",
+        "system_metadata",
+        "session_capabilities",
+        "command_lifecycle",
+        "command_lifecycle",
+        "system_metadata",
+        "context_breakdown",
+        "prompt_anchor",
+        "streaming_usage",
+        "content_block_start",
+        "tool_use",
+        "content_block_start",
+        "tool_use",
+        "background_tasks_changed",
+        "task_started",
+        "tool_result",
+        "tool_use_structured",
+        "streaming_usage",
+        "rate_limit_event",
+        "streaming_usage",
+        "content_block_start",
+        "assistant_text",
+        "streaming_usage",
+        "cost_update",
+        "assistant_text",
+        "context_breakdown",
+        "command_lifecycle",
+        "task_progress",
+        "tool_use",
+        "task_started",
+        "tool_result",
+        "wake_started",
+        "background_tasks_changed",
+        "system_metadata",
+        "context_breakdown",
+        "tool_use_structured",
+        "streaming_usage",
+        "content_block_start",
+        "assistant_text",
+        "streaming_usage",
+        "cost_update",
+        "assistant_text",
+        "context_breakdown",
+        "command_lifecycle",
+        "command_lifecycle",
+        "system_metadata",
+        "context_breakdown",
+        "prompt_anchor",
+        "streaming_usage",
+        "content_block_start",
+        "thinking_text",
+        "thinking_text",
+        "content_block_start",
+        "tool_use",
+        "content_block_start",
+        "tool_use",
+        "tool_result",
+        "tool_use_structured",
+        "streaming_usage",
+        "streaming_usage",
+        "content_block_start",
+        "tool_use",
+        "content_block_start",
+        "tool_use",
+        "background_tasks_changed",
+        "task_started",
+        "tool_result",
+        "tool_use_structured",
+        "streaming_usage",
+        "streaming_usage",
+        "content_block_start",
+        "assistant_text",
+        "streaming_usage",
+        "cost_update",
+        "assistant_text",
+        "context_breakdown",
+        "command_lifecycle",
+        "task_progress",
+        "tool_use",
+        "task_started",
+        "tool_result",
+        "task_updated"
+      ]
     },
     "test-46-autocompact-pct-override": {
       "required_sequence": [

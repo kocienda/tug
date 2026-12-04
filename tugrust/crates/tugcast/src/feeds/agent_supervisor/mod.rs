@@ -1215,6 +1215,12 @@ pub struct OpenJob {
     /// [`LedgerEntry::reap_stuck_jobs`].
     pub since: std::time::Instant,
     pub kind: JobKind,
+    /// Opened from claude's roster (`background_tasks_changed`) and not yet
+    /// confirmed by the task's own `task_started`. The roster arrives a beat
+    /// before the `task_started` it announces, so an entry that is confirmed
+    /// was early rather than missed; one that closes still unconfirmed is a
+    /// task the edges never told this ledger about, and its close says so.
+    pub from_roster: bool,
 }
 
 /// What kind of background work an open job is, as its launching `tool_use`
@@ -1491,6 +1497,7 @@ fn rekey_moved_run(
         .or_insert(OpenJob {
             since,
             kind: JobKind::Bash,
+            from_roster: false,
         });
     entry.touch_turn();
 }
@@ -1633,9 +1640,9 @@ fn nonempty_task_id(value: &serde_json::Value) -> Option<String> {
 /// background work — `run_in_background: true` in the input, or the `Monitor`
 /// tool, which is background activity by nature. This is the deck's
 /// `isJobLaunch` gate (`select-jobs.ts`), applied at tugcast's fold so the two
-/// readers of one wire count the same jobs. Everything else — including a
-/// foreground `Agent` call, whose later `task_started` must open nothing —
-/// answers `None`.
+/// readers of one wire count the same jobs. Everything else answers `None`:
+/// an `Agent` call with no flag is answered by its `task_started`, which says
+/// whether claude backgrounded it ([`parse_backgrounded_task`]).
 ///
 /// The name rides along because the launch is the only frame that carries it,
 /// and the job's kind is recorded from it at the open ([P03]).
@@ -1661,6 +1668,88 @@ fn parse_background_launch(payload: &[u8]) -> Option<(String, JobKind)> {
             JobKind::from(tool_name.unwrap_or("")),
         )
     })
+}
+
+/// The kind of job a task is, read from claude's `task_type` — for a job
+/// opened with no launching `tool_use` to name it: an agent launched without
+/// the flag, an agent restarted by `SendMessage`, or a task the roster names.
+fn job_kind_for_task_type(task_type: &str) -> JobKind {
+    match task_type {
+        "local_agent" => JobKind::Agent,
+        "local_bash" => JobKind::Bash,
+        "monitor" | "local_monitor" => JobKind::Monitor,
+        other => JobKind::Other(other.to_ascii_lowercase()),
+    }
+}
+
+/// Whether a task claude named is one this ledger opens on claude's word
+/// alone: anything but a Bash task, and not a task a subagent started inside
+/// its own run.
+///
+/// Bash is left out on purpose. A `task_started` arrives for every foreground
+/// Bash call that runs a few seconds, and when it says the call is
+/// backgrounded — at its start, or at a move — is not yet pinned by a
+/// capture; a foreground call that finishes in the foreground gets no
+/// `task_updated` to end it. So a Bash job opens at its flagged launch or at
+/// the move its `tool_result` states, as it always has.
+fn task_opens_on_claudes_word(value: &serde_json::Value) -> Option<JobKind> {
+    if value.get("owned_by_subagent").and_then(|b| b.as_bool()) == Some(true) {
+        return None;
+    }
+    let task_type = value
+        .get("task_type")
+        .and_then(|t| t.as_str())
+        .unwrap_or("");
+    if task_type == "local_bash" {
+        return None;
+    }
+    Some(job_kind_for_task_type(task_type))
+}
+
+/// The kind of background job a `task_started` frame announces, when the
+/// frame itself says claude runs the task in the background
+/// (`is_backgrounded: true`) and [`task_opens_on_claudes_word`] admits it.
+///
+/// This is the wire's own statement of the fact the launch gate infers, and
+/// it is the only evidence there is for an agent launched without
+/// `run_in_background` and for an agent restarted by `SendMessage`, whose
+/// `tool_use_id` names the `SendMessage` call. A frame with the field absent
+/// or `false` answers `None`.
+fn parse_backgrounded_task(payload: &[u8]) -> Option<JobKind> {
+    let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    if value.get("type")?.as_str()? != "task_started" {
+        return None;
+    }
+    if value.get("is_backgrounded").and_then(|b| b.as_bool()) != Some(true) {
+        return None;
+    }
+    task_opens_on_claudes_word(&value)
+}
+
+/// The tasks a `background_tasks_changed` frame lists that this ledger would
+/// open on the roster's word, as `(task_id, kind)`. tugcode forwards claude's
+/// event under `payload`, so the list is `payload.tasks`.
+fn parse_roster_tasks(payload: &[u8]) -> Vec<(String, JobKind)> {
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(payload) else {
+        return Vec::new();
+    };
+    if value.get("type").and_then(|t| t.as_str()) != Some("background_tasks_changed") {
+        return Vec::new();
+    }
+    let Some(tasks) = value
+        .get("payload")
+        .and_then(|p| p.get("tasks"))
+        .and_then(|t| t.as_array())
+    else {
+        return Vec::new();
+    };
+    tasks
+        .iter()
+        .filter_map(|task| {
+            let id = nonempty_task_id(task)?;
+            Some((id, task_opens_on_claudes_word(task)?))
+        })
+        .collect()
 }
 
 /// The `tool_use_id` of an errored `tool_result` — the answer a launch that
@@ -3345,6 +3434,11 @@ impl AgentSupervisor {
         let (keys, quiet) = {
             let mut guard = entry.lock().await;
             let keys: Vec<String> = std::mem::take(&mut guard.open_jobs).into_keys().collect();
+            for key in &keys {
+                if let Some(tool_use_id) = key.strip_prefix(LAUNCH_KEY_PREFIX) {
+                    guard.ended_launches.insert(tool_use_id.to_owned());
+                }
+            }
             // The transition into quiet, notified from inside the guard that
             // wrote it so a waiter cannot observe a half-applied edge ([P05]).
             let quiet = guard.is_quiet();
@@ -4155,6 +4249,7 @@ impl AgentSupervisor {
             OpenJob {
                 since: std::time::Instant::now(),
                 kind: kind.clone(),
+                from_roster: false,
             },
         );
         entry.touch_turn();
@@ -4501,18 +4596,16 @@ impl AgentSupervisor {
         let mut ended_background: Option<(String, OpenRun)> = None;
         match edge {
             JobEdge::Opened(task) => {
-                // Gated on the launching call ([Q01], resolved by the Step 1
-                // capture): the frame carries no backgrounded discriminant, so
-                // a provisional `launch:` entry is the only honest evidence.
-                // An unmatched `task_started` opens nothing — the launch
-                // cannot have gone unobserved, because the merger consumes
-                // each session's whole stream from registration and a
-                // background job cannot outlive the claude process that
-                // launched it, so every live `task_started` follows its
-                // `tool_use` on the same stream; the replayed kind never
-                // reaches this point (the bracket guard above). What an
-                // unmatched frame actually is, is the foreground shape this
-                // gate exists to refuse.
+                // Two kinds of evidence open a job here. A provisional
+                // `launch:` entry — a call flagged `run_in_background`, or a
+                // `Monitor` — is matched and re-keyed. With no launch, the
+                // frame's own `is_backgrounded` decides: that is how an agent
+                // launched without the flag, or restarted by `SendMessage`,
+                // becomes a job ([`parse_backgrounded_task`]). Bash is never
+                // opened that way; a `task_started` naming a foreground Bash
+                // call opens nothing, and the move is read from its
+                // `tool_result`. The replayed kind never reaches this point
+                // (the bracket guard above).
                 //
                 // The match is a **re-key**, not an open: the provisional
                 // entry's stamp moves onto the `task_id`, so the reaper
@@ -4522,8 +4615,19 @@ impl AgentSupervisor {
                 let launched = launch_id
                     .as_ref()
                     .and_then(|id| entry.open_jobs.remove(&launch_key(id)));
-                match launched {
-                    Some(job) => {
+                // A launch the step close already ended stays ended: its
+                // confirmation arriving late is not a job reopened past its
+                // own step.
+                let ended_by_step = launch_id
+                    .as_ref()
+                    .is_some_and(|id| entry.ended_launches.remove(id));
+                let backgrounded = if launched.is_none() && !ended_by_step {
+                    parse_backgrounded_task(payload)
+                } else {
+                    None
+                };
+                match (launched, backgrounded) {
+                    (Some(job), _) => {
                         entry.open_jobs.insert(task.clone(), job);
                         // A background Bash run's progress reports stay
                         // attachable for as long as this job lives, under
@@ -4540,7 +4644,37 @@ impl AgentSupervisor {
                             open_jobs = entry.open_jobs.len(),
                         );
                     }
-                    None => {
+                    (None, Some(kind)) => {
+                        let confirmed_roster = match entry.open_jobs.get_mut(&task) {
+                            // Already open — the roster announced it a beat
+                            // ahead. Its stamp stands; it is confirmed now.
+                            Some(job) => std::mem::replace(&mut job.from_roster, false),
+                            None => {
+                                entry.open_jobs.insert(
+                                    task.clone(),
+                                    OpenJob {
+                                        since: std::time::Instant::now(),
+                                        kind: kind.clone(),
+                                        from_roster: false,
+                                    },
+                                );
+                                false
+                            }
+                        };
+                        entry.touch_turn();
+                        tracing::debug!(
+                            target: "dev::ledger",
+                            event = "job_opened",
+                            session_id = %session_id,
+                            task_id = %task,
+                            kind = kind.as_str(),
+                            frame = frame_family(payload),
+                            confirmed_roster,
+                            open_jobs = entry.open_jobs.len(),
+                            "task_started says backgrounded",
+                        );
+                    }
+                    (None, None) => {
                         // A `task_started` naming a live *foreground* Bash
                         // call is not a move. The harness sends one for
                         // every foreground call that runs a few seconds,
@@ -4555,15 +4689,27 @@ impl AgentSupervisor {
                             event = "job_open_rejected",
                             session_id = %session_id,
                             task_id = %task,
-                            "task_started with no observed background launch — \
-                             foreground work, not a job to track",
+                            ended_by_step,
+                            "task_started with no observed background launch and \
+                             not backgrounded by claude's word — not a job to track",
                         );
                         return false;
                     }
                 }
             }
             JobEdge::Closed(task) => {
-                let was_open = entry.open_jobs.remove(&task).is_some();
+                let removed = entry.open_jobs.remove(&task);
+                let was_open = removed.is_some();
+                if removed.is_some_and(|job| job.from_roster) {
+                    warn!(
+                        target: "dev::ledger",
+                        event = "job_roster_only",
+                        session_id = %session_id,
+                        task_id = %task,
+                        "a job only claude's roster named has ended — no \
+                         task_started ever opened it, so the edges missed it",
+                    );
+                }
                 // A moved call's job ending is the end of the run the session
                 // waited on: it leaves the map here, and is recorded below.
                 let moved_id = entry
@@ -4628,6 +4774,60 @@ impl AgentSupervisor {
             self.record_settled(&id, &run, claude_session_id);
         }
         quiet
+    }
+
+    /// Check the session's open jobs against claude's own roster
+    /// (`background_tasks_changed`), which lists every task it is running in
+    /// the background, at each launch, restart and finish.
+    ///
+    /// **Open-only.** A listed task no job holds is opened, marked
+    /// [`OpenJob::from_roster`]; a job the list omits is left to its own
+    /// closing edge, because closing on an omission would end work on a frame
+    /// nobody has studied for closes. The roster arrives a beat before the
+    /// `task_started` it announces, so most opens here are early rather than
+    /// missed; the `task_started` confirms them, and a job that ends still
+    /// unconfirmed is warned of at its close. Bash and a subagent's own tasks
+    /// are left to their own rules ([`task_opens_on_claudes_word`]).
+    ///
+    /// Replay-guarded like every fold here.
+    pub(super) async fn apply_roster(&self, session_id: &TugSessionId, payload: &[u8]) {
+        let listed = parse_roster_tasks(payload);
+        if listed.is_empty() {
+            return;
+        }
+        let entry_arc = {
+            let ledger = self.ledger.lock().await;
+            ledger.get(session_id).cloned()
+        };
+        let Some(entry_arc) = entry_arc else {
+            return;
+        };
+        let mut entry = entry_arc.lock().await;
+        if entry.replay_brackets_open != 0 {
+            return;
+        }
+        for (task, kind) in listed {
+            if entry.open_jobs.contains_key(&task) {
+                continue;
+            }
+            entry.open_jobs.insert(
+                task.clone(),
+                OpenJob {
+                    since: std::time::Instant::now(),
+                    kind: kind.clone(),
+                    from_roster: true,
+                },
+            );
+            entry.touch_turn();
+            tracing::debug!(
+                target: "dev::ledger",
+                event = "job_opened_from_roster",
+                session_id = %session_id,
+                task_id = %task,
+                kind = kind.as_str(),
+                open_jobs = entry.open_jobs.len(),
+            );
+        }
     }
 
     /// Fold tugcode's answer to a `stop_all_work` ([P12]): the session's jobs
@@ -4995,12 +5195,9 @@ impl AgentSupervisor {
                             }
                         }
                     }
-                    // claude's whole background roster. Logged rather than
-                    // folded: the supervisor's `open_jobs` is built from
-                    // edges, and this frame is the independent statement of
-                    // the same fact — so a session stuck busy, or gone quiet
-                    // early, is answerable from one log rather than from a
-                    // reproduction.
+                    // claude's whole background roster, folded open-only: a
+                    // listed task no job holds is opened, and a job the list
+                    // omits is left to its own closing edge.
                     if is_background_tasks_changed(&frame.payload) {
                         tracing::debug!(
                             target: "dev::ledger",
@@ -5008,6 +5205,7 @@ impl AgentSupervisor {
                             session_id = %id,
                             payload_len = frame.payload.len(),
                         );
+                        self.apply_roster(&id, &frame.payload).await;
                     }
                     // A background job opening or closing. Tracked beside the
                     // turn flag because the two together are what "finished"
@@ -6367,6 +6565,7 @@ mod tests {
         OpenJob {
             since,
             kind: JobKind::Bash,
+            from_roster: false,
         }
     }
 
@@ -8201,12 +8400,15 @@ mod tests {
             vec![launch_key("toolu_1")],
         );
 
-        let started = br#"{"type":"task_started","session_id":"c","task_id":"t1","tool_use_id":"toolu_1","description":"a sweep","task_type":"local_agent","ipc_version":2}"#;
+        // The confirmation says backgrounded, as claude's always does for a
+        // background launch — and still opens nothing, because the step close
+        // ended the launch it confirms.
+        let started = br#"{"type":"task_started","session_id":"c","task_id":"t1","tool_use_id":"toolu_1","description":"a sweep","task_type":"local_agent","is_backgrounded":true,"ipc_version":2}"#;
         assert!(!sup.apply_job_edge(&id, started).await);
         assert!(
             entry.lock().await.open_jobs.is_empty(),
-            "the launch is gone, so its confirmation is the unmatched shape \
-             the gate refuses — not a job reopened past its own step",
+            "the launch is gone, so its confirmation opens nothing — not a \
+             job reopened past its own step",
         );
     }
 
@@ -8366,11 +8568,11 @@ mod tests {
         assert_eq!(guard.open_jobs.len(), 1, "a ticked job is alive, not stuck");
     }
 
-    /// The incident's shape (the capture's foreground-Agent phase): the
-    /// launching call carries no `run_in_background`, its `task_started` is
-    /// byte-identical to a background one, and no `task_updated` ever
-    /// follows. Opening it wedges the session busy forever, so the gate must
-    /// refuse it.
+    /// The incident's shape (the capture's foreground-Agent phase): a
+    /// foreground subagent's `task_started` says `is_backgrounded: false`,
+    /// and no `task_updated` ever follows. Opening it wedges the session busy
+    /// forever, so the gate must refuse it — on claude's word, not on the
+    /// missing flag, since an agent with no flag can be backgrounded too.
     #[tokio::test]
     async fn a_foreground_launch_opens_no_job() {
         let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
@@ -8388,7 +8590,9 @@ mod tests {
         let launch = br#"{"type":"tool_use","msg_id":"m1","seq":1,"tool_name":"Agent","tool_use_id":"toolu_fg","input":{"prompt":"review this"},"ipc_version":2}"#;
         sup.record_job_launch(&id, launch).await;
 
-        let started = br#"{"type":"task_started","session_id":"c","task_id":"t9","tool_use_id":"toolu_fg","description":"a subagent","task_type":"local_agent","ipc_version":2}"#;
+        // claude says so on the frame: a foreground subagent's task is not
+        // backgrounded.
+        let started = br#"{"type":"task_started","session_id":"c","task_id":"t9","tool_use_id":"toolu_fg","description":"a subagent","task_type":"local_agent","is_backgrounded":false,"ipc_version":2}"#;
         assert!(!sup.apply_job_edge(&id, started).await);
         assert!(
             entry.lock().await.open_jobs.is_empty(),
@@ -8398,6 +8602,147 @@ mod tests {
         // The turn ends with no job held open — the session is quiet, not
         // wedged behind an entry nothing will ever close.
         entry.lock().await.stage_turn_active(false);
+        assert!(entry.lock().await.is_quiet());
+    }
+
+    /// **An agent launched without the flag, and restarted by `SendMessage`,
+    /// is a job on claude's word.** The frames are the probe's (`claude`
+    /// 2.1.335), in its order: the roster announces each run a beat before
+    /// its `task_started`, the restart keeps the task id and names the
+    /// `SendMessage` call, and a subagent's own Bash task rides inside the
+    /// run. Each run holds the session busy past its turn's end and its
+    /// finish lets it go quiet.
+    #[tokio::test]
+    async fn a_flagless_launch_and_a_restart_each_open_a_job() {
+        let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+        sup.handle_control("spawn_session", &spawn_payload("card-rs", "sess-rs"), 10)
+            .await
+            .expect_handled();
+        let id = TugSessionId::new("sess-rs");
+        let entry = {
+            let ledger = sup.ledger.lock().await;
+            ledger.get(&id).unwrap().clone()
+        };
+        let task = "a0d7f29090112c6fc";
+
+        // First run: the flagless `Agent` call records no launch.
+        entry.lock().await.stage_turn_active(true);
+        let launch = br#"{"type":"tool_use","msg_id":"m1","seq":1,"tool_name":"Agent","tool_use_id":"toolu_019NTRsWa8hSYLzF5MUTRFS3","input":{"description":"probe one","prompt":"Run the Bash command"},"ipc_version":2}"#;
+        sup.record_job_launch(&id, launch).await;
+        assert!(entry.lock().await.open_jobs.is_empty());
+
+        let roster = br#"{"type":"background_tasks_changed","session_id":"c","payload":{"tasks":[{"task_id":"a0d7f29090112c6fc","run_id":"0mx99wxtx-9856e2af","task_type":"local_agent","subagent_type":"general-purpose","description":"probe one"}]},"ipc_version":2}"#;
+        sup.apply_roster(&id, roster).await;
+        assert!(entry.lock().await.open_jobs[task].from_roster);
+
+        let started = br#"{"type":"task_started","session_id":"c","task_id":"a0d7f29090112c6fc","tool_use_id":"toolu_019NTRsWa8hSYLzF5MUTRFS3","description":"probe one","task_type":"local_agent","subagent_type":"general-purpose","is_backgrounded":true,"run_id":"0mx99wxtx-9856e2af","ipc_version":2}"#;
+        assert!(!sup.apply_job_edge(&id, started).await);
+        {
+            let guard = entry.lock().await;
+            assert_eq!(guard.open_jobs.len(), 1);
+            assert_eq!(guard.open_jobs[task].kind, JobKind::Agent);
+            assert!(
+                !guard.open_jobs[task].from_roster,
+                "confirmed by its task_started"
+            );
+        }
+
+        // The agent's own Bash call is the agent's work, not a second job.
+        let own = br#"{"type":"task_started","session_id":"c","task_id":"bhdhw3vzf","tool_use_id":"toolu_01WAQvYjV8XLt5zVQLE8wc9b","description":"sleep 3 && echo ONE","task_type":"local_bash","is_backgrounded":false,"owned_by_subagent":true,"parent_task_id":"a0d7f29090112c6fc","run_id":"0mx99x0w1-4debc82a","ipc_version":2}"#;
+        assert!(!sup.apply_job_edge(&id, own).await);
+        assert_eq!(entry.lock().await.open_jobs.len(), 1);
+
+        entry.lock().await.stage_turn_active(false);
+        assert!(!entry.lock().await.is_quiet(), "the agent is still working");
+        let finished = br#"{"type":"task_updated","session_id":"c","task_id":"a0d7f29090112c6fc","status":"completed","ipc_version":2}"#;
+        assert!(
+            sup.apply_job_edge(&id, finished).await,
+            "its finish is the quiet edge"
+        );
+
+        // Second run: a `SendMessage` restart, same task, new run.
+        entry.lock().await.stage_turn_active(true);
+        let roster = br#"{"type":"background_tasks_changed","session_id":"c","payload":{"tasks":[{"task_id":"a0d7f29090112c6fc","run_id":"0mx99x4ap-614dc29d","task_type":"local_agent","subagent_type":"general-purpose","description":"probe one"}]},"ipc_version":2}"#;
+        sup.apply_roster(&id, roster).await;
+        let restarted = br#"{"type":"task_started","session_id":"c","task_id":"a0d7f29090112c6fc","tool_use_id":"toolu_01BnLTDXVz4xWy9A2y8ApKou","description":"probe one","task_type":"local_agent","subagent_type":"general-purpose","is_backgrounded":true,"run_id":"0mx99x4ap-614dc29d","ipc_version":2}"#;
+        assert!(!sup.apply_job_edge(&id, restarted).await);
+        assert_eq!(entry.lock().await.open_jobs.len(), 1);
+        entry.lock().await.stage_turn_active(false);
+        assert!(
+            !entry.lock().await.is_quiet(),
+            "the restarted agent is still working"
+        );
+        assert!(sup.apply_job_edge(&id, finished).await);
+        assert!(entry.lock().await.open_jobs.is_empty());
+
+        // With no roster ahead of it, the `task_started` alone opens the job.
+        let lone = br#"{"type":"task_started","session_id":"c","task_id":"a1","tool_use_id":"toolu_lone","description":"d","task_type":"local_agent","is_backgrounded":true,"ipc_version":2}"#;
+        assert!(!sup.apply_job_edge(&id, lone).await);
+        assert!(!entry.lock().await.open_jobs["a1"].from_roster);
+    }
+
+    /// The roster reader is pinned to the frame as tugcast receives it — the
+    /// captured `background_tasks_changed` line of a background agent, with
+    /// claude's fields under tugcode's `payload` envelope.
+    #[test]
+    fn the_roster_reader_reads_the_captured_frame() {
+        let capture = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/stream-json-catalog/v2.1.335/test-42-bg-agent-progress.jsonl"
+        ));
+        let line = capture
+            .lines()
+            .find(|l| {
+                l.contains("\"type\":\"background_tasks_changed\"") && l.contains("local_agent")
+            })
+            .expect("the capture carries the launch's roster");
+        assert_eq!(
+            parse_roster_tasks(line.as_bytes()),
+            vec![("{{uuid}}".to_string(), JobKind::Agent)],
+        );
+    }
+
+    /// **The roster is a backstop, and only for what the edges leave
+    /// unread.** A task it lists that no job holds is opened, and stays open
+    /// until its own closing edge; a roster that omits an open job closes
+    /// nothing. Bash keeps its own rule: neither a backgrounded Bash
+    /// `task_started` with no launch nor a roster's Bash task opens a job,
+    /// because a foreground Bash call that finishes in the foreground has no
+    /// closing edge.
+    #[tokio::test]
+    async fn the_roster_opens_an_unheld_task_and_closes_nothing() {
+        let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+        sup.handle_control("spawn_session", &spawn_payload("card-ro", "sess-ro"), 10)
+            .await
+            .expect_handled();
+        let id = TugSessionId::new("sess-ro");
+        let entry = {
+            let ledger = sup.ledger.lock().await;
+            ledger.get(&id).unwrap().clone()
+        };
+
+        let roster = br#"{"type":"background_tasks_changed","session_id":"c","payload":{"tasks":[{"task_id":"unheld","run_id":"r1","task_type":"local_agent","description":"a"},{"task_id":"bashy","run_id":"r2","task_type":"local_bash","description":"b"}]},"ipc_version":2}"#;
+        sup.apply_roster(&id, roster).await;
+        {
+            let guard = entry.lock().await;
+            assert_eq!(guard.open_jobs.keys().collect::<Vec<_>>(), vec!["unheld"]);
+            assert!(!guard.is_quiet());
+        }
+
+        let empty = br#"{"type":"background_tasks_changed","session_id":"c","payload":{"tasks":[]},"ipc_version":2}"#;
+        sup.apply_roster(&id, empty).await;
+        assert_eq!(
+            entry.lock().await.open_jobs.len(),
+            1,
+            "an omission closes nothing"
+        );
+
+        let bash = br#"{"type":"task_started","session_id":"c","task_id":"bashy","tool_use_id":"toolu_b","description":"b","task_type":"local_bash","is_backgrounded":true,"ipc_version":2}"#;
+        assert!(!sup.apply_job_edge(&id, bash).await);
+        assert!(!entry.lock().await.open_jobs.contains_key("bashy"));
+
+        let closed = br#"{"type":"task_updated","session_id":"c","task_id":"unheld","status":"completed","ipc_version":2}"#;
+        assert!(sup.apply_job_edge(&id, closed).await);
         assert!(entry.lock().await.is_quiet());
     }
 

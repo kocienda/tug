@@ -750,6 +750,25 @@ const settledRuns = obj({
 });
 
 // ---------------------------------------------------------------------------
+// The background roster — `background_tasks_changed`
+// ---------------------------------------------------------------------------
+
+/** One task on claude's roster. Only the id is required to key a job by. */
+const rosterTask = obj({
+  task_id: str,
+  task_type: opt(str),
+  run_id: opt(str),
+  description: opt(str),
+  subagent_type: opt(str),
+});
+
+const backgroundTasksChanged = obj({
+  type: lit("background_tasks_changed"),
+  ...envelope,
+  payload: obj({ tasks: opt(arr(rosterTask)) }),
+});
+
+// ---------------------------------------------------------------------------
 // Background tasks — `task_started` / `task_updated` / `task_progress`
 // ---------------------------------------------------------------------------
 
@@ -761,6 +780,10 @@ const taskStarted = obj({
   description: str,
   task_type: str,
   subagent_type: opt(str),
+  is_backgrounded: opt(bool),
+  run_id: opt(str),
+  owned_by_subagent: opt(bool),
+  parent_task_id: opt(str),
 });
 
 const taskUpdated = obj({
@@ -843,6 +866,7 @@ export const OUTBOUND_DECODERS = {
   task_started: taskStarted,
   task_updated: taskUpdated,
   task_progress: taskProgress,
+  background_tasks_changed: backgroundTasksChanged,
   // Unwrapped before admission: the store's `routeFrame` and `divertProgress`
   // decode these, and none of them reaches the reducer as itself.
   replay_batch: replayBatch,

@@ -165,6 +165,20 @@ interface JsonlEnvelope {
    * — {@link computeDeadEntryIndices} never marks them dead.
    */
   isSidechain?: boolean;
+  /**
+   * The prompt an entry belongs to. Not a run boundary: a second restart
+   * can reuse the previous run's, and an image companion entry mid-run
+   * gets a new one ({@link splitSubagentRuns} reads `origin` instead).
+   */
+  promptId?: string;
+  /** The agent whose transcript holds the entry (agent transcripts only). */
+  agentId?: string;
+  /**
+   * Who wrote an injected entry. In an agent's transcript a message the
+   * coordinator sent it reads `{kind: "coordinator"}`, which is where a
+   * `SendMessage` restart's run begins.
+   */
+  origin?: unknown;
 }
 
 /** A `user` record: a submission, a tool-result echo, or SDK bookkeeping. */
@@ -441,6 +455,14 @@ export interface SubagentTranscriptMeta {
 export interface SubagentTranscript {
   meta: SubagentTranscriptMeta;
   entries: JsonlEntry[];
+  /**
+   * The tool of the call this transcript's run splices under: `Agent`
+   * for the launch (the default), `SendMessage` for a run a later
+   * message restarted ({@link splitSubagentTranscriptsIntoRuns}).
+   */
+  parentToolName?: string;
+  /** The restarted agent's id, set on a run a `SendMessage` started. */
+  resumedAgentId?: string;
 }
 
 /**
@@ -587,6 +609,9 @@ export function composeAgentStructuredResult(
   return {
     ...(transcript.meta.agentType !== undefined
       ? { agentType: transcript.meta.agentType }
+      : {}),
+    ...(transcript.resumedAgentId !== undefined
+      ? { resumedAgentId: transcript.resumedAgentId }
       : {}),
     status: "completed",
     content,
@@ -2983,8 +3008,9 @@ function turnsByMsgId(
 /**
  * Collect the `Agent` `tool_use.id`s that were launched in the BACKGROUND —
  * a `user` entry whose `toolUseResult` is the async-launch echo (`isAsync ===
- * true` or `status === "async_launched"`). The linkage id is the entry's first
- * `tool_result` block's `tool_use_id`.
+ * true` or `status === "async_launched"`) — and the `SendMessage` ids whose
+ * answer restarted one (`resumedAgentId`), whose echo is no answer either.
+ * The linkage id is the entry's first `tool_result` block's `tool_use_id`.
  *
  * The child SPLICE is not gated on this set — every parent with a
  * `subagents/` transcript is spliced (foreground children live only
@@ -3003,7 +3029,9 @@ function collectAsyncAgentToolUseIds(
     const tur = entry.toolUseResult;
     const isAsync =
       tur !== undefined &&
-      (tur.isAsync === true || tur.status === "async_launched");
+      (tur.isAsync === true ||
+        tur.status === "async_launched" ||
+        typeof tur.resumedAgentId === "string");
     if (!isAsync) continue;
     const content = entry.message?.content;
     if (!Array.isArray(content)) continue;
@@ -3019,6 +3047,159 @@ function collectAsyncAgentToolUseIds(
     }
   }
   return ids;
+}
+
+/**
+ * Whether an entry is a message the coordinator sent the agent: a `user`
+ * entry of string content stamped `origin: {kind: "coordinator"}`. A
+ * `SendMessage` restart opens its run on one. Neither a change of
+ * `promptId` nor string content alone marks a run: an image the agent
+ * reads leaves a string-content companion entry under a new `promptId`
+ * mid-run, and a second restart can reuse the previous run's `promptId`
+ * (both recorded by `claude` 2.1.33x).
+ */
+function isCoordinatorMessage(entry: JsonlEntry): boolean {
+  if (entry.type !== "user" || typeof entry.message?.content !== "string") {
+    return false;
+  }
+  const origin = entry.origin;
+  return (
+    typeof origin === "object" &&
+    origin !== null &&
+    (origin as { kind?: unknown }).kind === "coordinator"
+  );
+}
+
+/**
+ * Split a background agent's transcript into the stretches a coordinator
+ * message opens. A `SendMessage` that restarts a finished agent appends
+ * the new run to the same `agent-<id>.jsonl`, opened by a coordinator
+ * message ({@link isCoordinatorMessage}); a message queued to a running
+ * agent is delivered the same way at its next tool round, so not every
+ * stretch after the first is a restart —
+ * {@link splitSubagentTranscriptsIntoRuns} pairs them with the restart
+ * answers. A transcript with no coordinator message is returned whole.
+ */
+export function splitSubagentRuns(entries: readonly JsonlEntry[]): JsonlEntry[][] {
+  const runs: JsonlEntry[][] = [];
+  let current: JsonlEntry[] = [];
+  for (const entry of entries) {
+    if (isCoordinatorMessage(entry) && current.length > 0) {
+      runs.push(current);
+      current = [];
+    }
+    current.push(entry);
+  }
+  if (current.length > 0) runs.push(current);
+  return runs;
+}
+
+/** One `SendMessage` call whose answer restarted an agent. */
+export interface AgentRestart {
+  /** The `SendMessage` call's id. */
+  toolUseId: string;
+  /** When the answer was written, epoch ms, when the entry says. */
+  atMs: number | undefined;
+}
+
+/**
+ * How far apart a restart's answer in the main JSONL and the coordinator
+ * message that opens its run in the agent's transcript may be written.
+ * claude writes the two within a few milliseconds of each other; a
+ * message queued to a running agent is delivered at its next tool round,
+ * with no restart answer of its own.
+ */
+const RESTART_PAIR_WINDOW_MS = 5_000;
+
+/**
+ * The `SendMessage` calls whose answers restarted an agent, in the order
+ * the main JSONL holds them, per agent id: each `user` entry whose
+ * `toolUseResult` carries `resumedAgentId`, named by its first
+ * `tool_result` block's `tool_use_id`.
+ */
+export function collectAgentRestarts(
+  parsedEntries: ReadonlyArray<JsonlEntry | null>,
+): Map<string, AgentRestart[]> {
+  const restarts = new Map<string, AgentRestart[]>();
+  for (const entry of parsedEntries) {
+    if (entry === null || entry.type !== "user") continue;
+    const agentId = entry.toolUseResult?.resumedAgentId;
+    if (typeof agentId !== "string" || agentId.length === 0) continue;
+    const content = entry.message?.content;
+    if (!Array.isArray(content)) continue;
+    const block = content.find(
+      (b) => b.type === "tool_result" && typeof b.tool_use_id === "string" && b.tool_use_id.length > 0,
+    );
+    if (block === undefined) continue;
+    const list = restarts.get(agentId) ?? [];
+    list.push({ toolUseId: String(block.tool_use_id), atMs: parseEntryTimestamp(entry) });
+    restarts.set(agentId, list);
+  }
+  return restarts;
+}
+
+/**
+ * The next restart a run's opening coordinator message pairs with, from
+ * `from` on: the first whose answer was written within
+ * {@link RESTART_PAIR_WINDOW_MS} of the message, or, when either side
+ * carries no timestamp, simply the next one. Returns its index, or -1
+ * when none pairs — a message queued to a running agent.
+ */
+function pairRestart(
+  calls: readonly AgentRestart[],
+  from: number,
+  openerMs: number | undefined,
+): number {
+  for (let i = from; i < calls.length; i++) {
+    const atMs = calls[i].atMs;
+    if (openerMs === undefined || atMs === undefined) return i;
+    if (Math.abs(atMs - openerMs) <= RESTART_PAIR_WINDOW_MS) return i;
+  }
+  return -1;
+}
+
+/**
+ * Give each run of each agent the call that started it. The first run
+ * stays under the launching `Agent` call (`meta.toolUseId`); each later
+ * stretch a coordinator message opened goes under the `SendMessage` call
+ * whose restart answer it pairs with ({@link pairRestart}), in order. A
+ * stretch no restart pairs with — a message delivered to the agent while
+ * it ran — stays part of the run before it, so no call is lost; an agent
+ * with one run is returned exactly as it came.
+ */
+export function splitSubagentTranscriptsIntoRuns(
+  transcripts: readonly SubagentTranscript[],
+  restarts: ReadonlyMap<string, readonly AgentRestart[]>,
+): SubagentTranscript[] {
+  const out: SubagentTranscript[] = [];
+  for (const transcript of transcripts) {
+    const runs = splitSubagentRuns(transcript.entries);
+    if (runs.length <= 1) {
+      out.push(transcript);
+      continue;
+    }
+    const agentId = transcript.entries.find((e) => typeof e.agentId === "string")?.agentId;
+    const calls = agentId === undefined ? [] : (restarts.get(agentId) ?? []);
+    let last: SubagentTranscript = { ...transcript, entries: runs[0] };
+    out.push(last);
+    let next = 0;
+    for (let i = 1; i < runs.length; i++) {
+      const paired = pairRestart(calls, next, parseEntryTimestamp(runs[i][0]));
+      if (paired === -1) {
+        last.entries = [...last.entries, ...runs[i]];
+        continue;
+      }
+      next = paired + 1;
+      last = {
+        meta: { ...transcript.meta, toolUseId: calls[paired].toolUseId },
+        entries: runs[i],
+        parentToolName: "SendMessage",
+        resumedAgentId: agentId,
+      };
+      out.push(last);
+    }
+  }
+  return out;
 }
 
 function* spliceSubagentChildren(
@@ -3049,7 +3230,7 @@ function* spliceSubagentChildren(
   const structured: ToolUseStructured = {
     type: "tool_use_structured",
     tool_use_id: parentToolUseId,
-    tool_name: "Agent",
+    tool_name: transcript.parentToolName ?? "Agent",
     structured_result: composeAgentStructuredResult(transcript),
     ipc_version: IPC_VERSION,
   };
@@ -3111,10 +3292,10 @@ export async function* translateJsonlSession(
   // `tool_use.id` (`meta.toolUseId`). When that parent tool_use is emitted
   // below, its children splice in mid-turn. `consumedSubagents` ensures each
   // transcript splices at most once across the pass.
+  // Filled once the main JSONL is parsed: an agent restarted by
+  // `SendMessage` has one transcript holding every run, and each run is
+  // keyed by the call that started it.
   const subagentsByParent = new Map<string, SubagentTranscript>();
-  for (const transcript of input.subagents ?? []) {
-    subagentsByParent.set(transcript.meta.toolUseId, transcript);
-  }
   const consumedSubagents = new Set<string>();
   // Synthesize a `system_metadata` IPC each time the active model
   // changes across the replayed `assistant` entries. The JSONL's
@@ -3184,6 +3365,13 @@ export async function* translateJsonlSession(
   }
 
   hoistCompactCommandEnvelope(parsedEntries);
+
+  for (const transcript of splitSubagentTranscriptsIntoRuns(
+    input.subagents ?? [],
+    collectAgentRestarts(parsedEntries),
+  )) {
+    subagentsByParent.set(transcript.meta.toolUseId, transcript);
+  }
 
   // Which parent `Agent` calls were launched in the BACKGROUND — their
   // main-JSONL result is the async-launch echo (`isAsync` / `status:

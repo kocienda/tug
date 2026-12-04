@@ -26,6 +26,12 @@ import { ConnectionLifecycle } from "@/lib/connection-lifecycle";
 import type { TugConnection } from "@/connection";
 import { TestFrameChannel } from "@/lib/code-session-store/testing/mock-feed-store";
 import { FeedId } from "@/protocol";
+import {
+  composeAgentTranscriptData,
+  narrowAgentStructured,
+} from "@/components/tugways/cards/blocks/task-tool-block";
+import { sendMessageHasRun } from "@/components/tugways/cards/blocks/send-message-tool-block";
+import { collapseDefaultForMessage } from "@/components/tugways/cards/blocks/tool-collapse-defaults";
 
 const TUG = "tug-subagent-resume";
 const IPC_VERSION = 2;
@@ -258,5 +264,63 @@ describe("subagent-resume — deck reconstruction", () => {
     // One message despite two tool_use frames sharing the id.
     expect(dupes).toHaveLength(1);
     expect(dupes[0].parentToolUseId).toBe(AGENT_ID);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A restarted agent: two runs in one transcript
+// ---------------------------------------------------------------------------
+
+/**
+ * The frames tugcode's replay emits for the restart probe (`claude`
+ * 2.1.335: a flagless `Agent` launch, then a `SendMessage` that restarts
+ * it), recorded in `tugcode/src/__tests__/fixtures/agent-restart/
+ * replay-frames.jsonl` and pinned to the translator's live output by
+ * tugcode's `agent-restart` test. Replayed into the real store, each
+ * run's calls must sit under the call that started it.
+ */
+describe("subagent-resume — a restarted agent's runs after a reload", () => {
+  const AGENT_CALL = "toolu_019NTRsWa8hSYLzF5MUTRFS3";
+  const SEND_MESSAGE_CALL = "toolu_01BnLTDXVz4xWy9A2y8ApKou";
+  const FIRST_RUN = ["toolu_01WAQvYjV8XLt5zVQLE8wc9b"];
+  const SECOND_RUN = ["toolu_018Zv6hHsibdWYcm7CNhgxWm", "toolu_01QftERrmwkv6HepTwkJRFf6"];
+
+  async function replayed(): Promise<CodeSessionStore> {
+    const path = new URL(
+      "../../../tugcode/src/__tests__/fixtures/agent-restart/replay-frames.jsonl",
+      import.meta.url,
+    ).pathname;
+    const frames = (await Bun.file(path).text())
+      .split("\n")
+      .filter((l) => l.length > 0)
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+    const { store, conn } = makeStore();
+    for (const f of frames) emit(conn, f);
+    return store;
+  }
+
+  it("each run's calls link under the call that started it", async () => {
+    const calls = committedToolCalls(await replayed());
+    const under = (parent: string) =>
+      calls.filter((m) => m.parentToolUseId === parent).map((m) => m.toolUseId);
+    expect(under(AGENT_CALL)).toEqual(FIRST_RUN);
+    expect(under(SEND_MESSAGE_CALL)).toEqual(SECOND_RUN);
+  });
+
+  it("the SendMessage block reads its run's report, and mounts open", async () => {
+    const calls = committedToolCalls(await replayed());
+    const send = calls.find((m) => m.toolUseId === SEND_MESSAGE_CALL)!;
+    const agent = calls.find((m) => m.toolUseId === AGENT_CALL)!;
+    const children = calls.filter((m) => m.parentToolUseId === SEND_MESSAGE_CALL);
+
+    const data = composeAgentTranscriptData({}, narrowAgentStructured(send.structuredResult), children);
+    expect(sendMessageHasRun(undefined, data)).toBe(true);
+    const texts = (data?.entries ?? []).filter((e) => e.kind === "text");
+    expect(texts.length).toBeGreaterThan(0);
+    expect(data?.toolUseCount).toBe(SECOND_RUN.length);
+    expect(collapseDefaultForMessage(send)).toBe(false);
+
+    // The launch keeps the first run's report alone.
+    expect(narrowAgentStructured(agent.structuredResult).totalToolUseCount).toBe(FIRST_RUN.length);
   });
 });

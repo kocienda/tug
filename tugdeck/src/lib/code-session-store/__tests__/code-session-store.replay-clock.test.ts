@@ -522,6 +522,7 @@ describe("BRACKET_FRAME_TYPES — the partition is total", () => {
     "task_started",
     "task_updated",
     "task_progress",
+    "background_tasks_changed",
     // A folder grant's or removal's answer — a live tugcode's, never a replay's.
     "directory_result",
     // Where a live claude has got to with a message, and the follow-on turn

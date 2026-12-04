@@ -14,13 +14,28 @@
  *
  * Wire shapes are pinned by the captured fixtures at
  * `tugrust/crates/tugcast/tests/fixtures/stream-json-catalog/`
- * `v2.1.173-jobs-spike/` — notably: `task_started` fires for
- * foreground subagents too, with no backgrounded discriminant on the
- * frame, so consumers gate on the launching tool call via `toolUseId`
- * ({@link isJobLaunch}: backgrounded, or a `Monitor` watcher). A
- * monitor's only `task_notification` is terminal (mid-life events
- * wake claude via task-id-less re-inits), and its terminal statuses
- * agree with `task_updated`.
+ * — notably: `task_started` fires for every task, foreground and
+ * background, and says which with `is_backgrounded`. An agent that
+ * frame calls backgrounded is a job however it was started — with the
+ * flag, without it, or restarted by `SendMessage` — unless a subagent
+ * started it inside its own run ({@link opensOnClaudesWord}). Bash keeps
+ * the launch gate ({@link isJobLaunch}: backgrounded, or a `Monitor`
+ * watcher) and the moved-call sentence, because a foreground Bash call
+ * also gets a `task_started` and no closing edge. A monitor's only
+ * `task_notification` is terminal (mid-life events wake claude via
+ * task-id-less re-inits), and its terminal statuses agree with
+ * `task_updated`.
+ *
+ * **A row is one run.** It is keyed by the task id *and* the call that
+ * started the run: an agent restarted by `SendMessage` keeps its task id
+ * and gets a second row under the `SendMessage` call, beside the first
+ * run's finished row, which is never reopened. The task id groups an
+ * agent's runs; `task_updated`, which names only the task, ends the
+ * task's one running row.
+ *
+ * claude's roster (`background_tasks_changed`) is folded open-only
+ * ({@link applyRoster}): a listed task no row holds gets a running row,
+ * and a row the roster omits is left to its own closing edge.
  *
  * @module lib/code-session-store/select-jobs
  */
@@ -28,6 +43,7 @@
 import type { DecodedFrame } from "@tugproto/outbound-decoders";
 import type { ToolUseMessage } from "./types";
 import type {
+  BackgroundTasksChangedEvent,
   TaskStartedEvent,
   TaskUpdatedEvent,
   TaskProgressEvent,
@@ -126,6 +142,14 @@ export interface JobItem {
    * for the final answer + footer. Absent until produced.
    */
   agentStructuredResult?: unknown;
+  /**
+   * Opened from claude's roster and not yet confirmed by the run's own
+   * `task_started`, which is what supplies its launching call (until then
+   * `toolUseId` is empty). The roster arrives a beat ahead of that frame,
+   * so a confirmed row was early, not missed; a row that ends still
+   * unconfirmed is one the edges never told the ledger about.
+   */
+  fromRoster?: true;
 }
 
 /**
@@ -162,7 +186,14 @@ export const EMPTY_JOBS_LEDGER: readonly JobItem[] = EMPTY_JOBS;
 export function taskStartedEvent(
   frame: DecodedFrame<"task_started">,
 ): TaskStartedEvent | undefined {
-  const { task_id: taskId, tool_use_id: toolUseId, subagent_type: subagentType } = frame;
+  const {
+    task_id: taskId,
+    tool_use_id: toolUseId,
+    subagent_type: subagentType,
+    is_backgrounded: isBackgrounded,
+    run_id: runId,
+    owned_by_subagent: ownedBySubagent,
+  } = frame;
   if (taskId.length === 0 || toolUseId.length === 0) return undefined;
   return {
     type: "task_started",
@@ -171,8 +202,30 @@ export function taskStartedEvent(
     description: frame.description,
     taskType: frame.task_type,
     ...(subagentType !== undefined ? { subagentType } : {}),
+    ...(isBackgrounded !== undefined ? { isBackgrounded } : {}),
+    ...(runId !== undefined ? { runId } : {}),
+    ...(ownedBySubagent !== undefined ? { ownedBySubagent } : {}),
     ...tugSessionIdOf(frame),
   };
+}
+
+/**
+ * Map a decoded `background_tasks_changed` frame onto the camelCase
+ * {@link BackgroundTasksChangedEvent}. tugcode forwards claude's event
+ * under `payload`; a listed task with an empty id is dropped, since no
+ * row can be keyed by it.
+ */
+export function backgroundTasksChangedEvent(
+  frame: DecodedFrame<"background_tasks_changed">,
+): BackgroundTasksChangedEvent {
+  const tasks = (frame.payload.tasks ?? [])
+    .filter((task) => task.task_id.length > 0)
+    .map((task) => ({
+      taskId: task.task_id,
+      taskType: task.task_type ?? "",
+      description: task.description ?? "",
+    }));
+  return { type: "background_tasks_changed", tasks, ...tugSessionIdOf(frame) };
 }
 
 /**
@@ -292,6 +345,22 @@ export function isJobLaunch(
   input: Record<string, unknown> | null,
 ): boolean {
   return input?.run_in_background === true || toolName === "Monitor";
+}
+
+/**
+ * Whether claude's word alone opens a row for a task: anything but a
+ * Bash task, and not a task a subagent started inside its own run. A
+ * `task_started` saying `is_backgrounded` for such a task, or a roster
+ * listing it, is enough. Bash is left out because a foreground Bash call
+ * gets a `task_started` too and, finishing in the foreground, no closing
+ * edge — and a `Monitor` reports `local_bash` as well — so both keep the
+ * launch gate ({@link isJobLaunch}) and the moved-call sentence.
+ */
+export function opensOnClaudesWord(
+  taskType: string,
+  ownedBySubagent: boolean | undefined,
+): boolean {
+  return ownedBySubagent !== true && taskType !== "local_bash";
 }
 
 /**
@@ -451,21 +520,31 @@ function launchEchoText(result: unknown): string | undefined {
 // ---------------------------------------------------------------------------
 
 /**
- * Insert-or-enrich a job keyed by `jobId`. A fresh id appends a
- * `running` row (insertion order is display order). An existing id
- * keeps its row — only absent `description` / `outputFile` fields are
- * filled in — so the `task_started` and launch-echo insert paths
- * compose idempotently in either arrival order.
+ * Insert-or-enrich one run's row. A row is one run: the same task id and
+ * the same launching call, or the task's row that has not ended (a roster
+ * row waiting for its call, a second frame for a run already open, or a
+ * scheduled row registered again). Such a row keeps its place — only absent `description` /
+ * `outputFile` / `toolUseId` fields are filled in, and a roster row is
+ * confirmed — so the `task_started`, launch-echo and roster insert paths
+ * compose idempotently in any arrival order. Anything else appends a
+ * `running` row (insertion order is display order): a fresh task, or a
+ * restart of a task whose earlier runs have all ended.
  */
 export function insertJob(
   jobs: readonly JobItem[],
   item: JobItem,
 ): readonly JobItem[] {
-  const idx = jobs.findIndex((j) => j.jobId === item.jobId);
+  const idx = jobs.findIndex(
+    (j) =>
+      j.jobId === item.jobId &&
+      (j.toolUseId === item.toolUseId || !isTerminalJobStatus(j.status)),
+  );
   if (idx === -1) return [...jobs, item];
   const existing = jobs[idx];
+  // A roster row is confirmed by a frame that names its launching call.
+  const confirms = existing.fromRoster === true && item.fromRoster !== true;
   const enriched: JobItem = {
-    ...existing,
+    ...(confirms ? withoutRosterMark(existing) : existing),
     description:
       existing.description.length > 0 ? existing.description : item.description,
     ...(existing.outputFile === undefined && item.outputFile !== undefined
@@ -474,16 +553,63 @@ export function insertJob(
     ...(existing.kind === "unknown" && item.kind !== "unknown"
       ? { kind: item.kind }
       : {}),
+    ...(existing.toolUseId.length === 0 && item.toolUseId.length > 0
+      ? { toolUseId: item.toolUseId }
+      : {}),
   };
   if (
+    !confirms &&
     enriched.description === existing.description &&
     enriched.outputFile === existing.outputFile &&
-    enriched.kind === existing.kind
+    enriched.kind === existing.kind &&
+    enriched.toolUseId === existing.toolUseId
   ) {
     return jobs;
   }
   const next = jobs.slice();
   next[idx] = enriched;
+  return next;
+}
+
+/** A row without its unconfirmed-roster mark. */
+function withoutRosterMark(job: JobItem): JobItem {
+  const { fromRoster: _fromRoster, ...rest } = job;
+  return rest;
+}
+
+/**
+ * Fold claude's roster into the ledger, open-only: each listed task
+ * {@link opensOnClaudesWord} admits that has no running row gets one,
+ * marked {@link JobItem.fromRoster} and keyed by the task alone until its
+ * `task_started` names the launching call. A row the roster omits is
+ * left to its own closing edge — closing on an omission would end work on
+ * a frame nobody has studied for closes. Returns the input array when
+ * nothing opens.
+ */
+export function applyRoster(
+  jobs: readonly JobItem[],
+  ev: BackgroundTasksChangedEvent,
+  nowMs: number,
+): readonly JobItem[] {
+  let next = jobs;
+  for (const task of ev.tasks) {
+    if (!opensOnClaudesWord(task.taskType, undefined)) continue;
+    if (next.some((j) => j.jobId === task.taskId && j.status === "running")) continue;
+    next = [
+      ...next,
+      {
+        jobId: task.taskId,
+        source: "claude",
+        kind: jobKindFromTaskType(task.taskType),
+        toolUseId: "",
+        description: task.description,
+        status: "running",
+        startedAtMs: nowMs,
+        endedAtMs: null,
+        fromRoster: true,
+      },
+    ];
+  }
   return next;
 }
 
@@ -500,9 +626,10 @@ export function applyJobFlip(
   status: Exclude<JobStatus, "running">,
   endedAtMs: number,
 ): readonly JobItem[] {
-  const idx = jobs.findIndex((j) => j.jobId === jobId);
+  // The task's one running row: `task_updated` names the task, not the run,
+  // and every earlier run of it has already ended.
+  const idx = jobs.findIndex((j) => j.jobId === jobId && j.status === "running");
   if (idx === -1) return jobs;
-  if (jobs[idx].status !== "running") return jobs;
   const next = jobs.slice();
   next[idx] = { ...jobs[idx], status, endedAtMs };
   return next;
@@ -520,7 +647,14 @@ export function applyJobProgress(
   jobs: readonly JobItem[],
   ev: TaskProgressEvent,
 ): readonly JobItem[] {
-  const idx = jobs.findIndex((j) => j.jobId === ev.taskId);
+  // The tick's own run — it names the call that started it — else the
+  // task's running row (a roster row that has not learned its call yet).
+  let idx = jobs.findIndex(
+    (j) => j.jobId === ev.taskId && j.toolUseId === ev.toolUseId,
+  );
+  if (idx === -1) {
+    idx = jobs.findIndex((j) => j.jobId === ev.taskId && j.status === "running");
+  }
   if (idx === -1) return jobs;
   if (jobs[idx].status !== "running") return jobs;
   const progress: JobProgress = {

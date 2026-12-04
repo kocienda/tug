@@ -33,6 +33,20 @@
  *    the summary, which is what the user scans). Copy collects the
  *    message text.
  *
+ * A restarted run ([B04]): a `SendMessage` to a background agent that
+ * had finished restarts it, and claude starts the new run under this
+ * call's id. The block then draws that run as the `Agent` block draws a
+ * launched one: `useAgentRun` reads the run's JOBS row and its calls,
+ * keyed by this call's `toolUseId`, and the embedded
+ * `AgentTranscriptBlock` draws them as they arrive and then the run's
+ * final report, beneath the message rows; the header carries the
+ * call-count badge. The block mounts collapsed, as every `SendMessage`
+ * does, before its answer says whether it restarted anything, so it
+ * opens itself once when its run first appears in this mount; a reload
+ * mounts it open through `collapseDefaultForMessage`, which reads the
+ * call's `resumedAgentId` echo. A `SendMessage` that restarts nothing
+ * has no run and stays the plain block.
+ *
  * Streaming / error (Spec S03):
  *  - `status === "streaming"` → body is `null` (the header dot is the in-flight signal).
  *  - `status === "error"` → chrome paints the error band; body
@@ -40,7 +54,10 @@
  *  - `status === "ready"` → header + body.
  *
  * Laws:
- *  - [L06] no React state for appearance.
+ *  - [L02] the run's JOBS row enters through `useAgentRun`'s
+ *    `useSyncExternalStore` read.
+ *  - [L06] no React state for appearance; the one open-on-run is the
+ *    collapse handle's own body mount, not a style.
  *  - [L19] `data-slot="send-message-tool-block"`. The paired `.css`
  *    file carries only the header's two-part args layout.
  *  - [L20] reuses the chrome's `--tugx-block-*` and the body-bits'
@@ -59,6 +76,12 @@ import "./send-message-tool-block.css";
 import React from "react";
 
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import {
+  AgentTranscriptBlock,
+  type AgentTranscriptData,
+} from "@/components/tugways/body-kinds/agent-transcript-block";
+import { ToolBlockCollapseContext } from "@/components/tugways/blocks/collapse-context";
+import type { JobItem } from "@/lib/code-session-store/select-jobs";
 
 import {
   BlockBody,
@@ -66,7 +89,9 @@ import {
   BlockPre,
 } from "../../blocks/block-bits";
 import { BlockChrome } from "../../blocks/block-chrome";
+import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
+import { useAgentRun, type AgentToolInput } from "./task-tool-block";
 
 // ---------------------------------------------------------------------------
 // Wire-shape narrowing
@@ -140,21 +165,73 @@ export function composeSendMessageHeaderTarget(
 }
 
 // ---------------------------------------------------------------------------
+// The restarted run
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether this call restarted an agent run the block should draw: a
+ * JOBS row for an agent keyed by this call, or any of the run's calls
+ * or report already in hand (a reload, where no row survives). A
+ * `SendMessage` to a teammate or a session has neither.
+ */
+export function sendMessageHasRun(
+  job: JobItem | undefined,
+  transcriptData: AgentTranscriptData | undefined,
+): boolean {
+  if (job !== undefined && job.kind === "agent") return true;
+  return transcriptData !== undefined && transcriptData.entries.length > 0;
+}
+
+/** A restart names no agent type or description of its own. */
+const NO_AGENT_INPUT: AgentToolInput = {};
+
+// ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
 export const SendMessageToolBlock: React.FC<ToolBlockProps> = ({
+  toolUseId,
   input,
+  structuredResult,
   textOutput,
   status,
   phase,
   caution,
+  depth = 0,
+  childToolCallsByParent,
+  turnInterrupted = false,
+  session,
 }) => {
   const messageInput = React.useMemo(
     () => narrowSendMessageInput(input),
     [input],
   );
   const label = composeSendMessageLabel(messageInput);
+
+  // The run this call restarted, if any: the same composition the
+  // `Agent` block reads, keyed by this call. The call's own structured
+  // result is the restart echo, which narrows to nothing, so a reload's
+  // answer can still land through it.
+  const run = useAgentRun(
+    session,
+    toolUseId,
+    childToolCallsByParent,
+    NO_AGENT_INPUT,
+    structuredResult,
+  );
+  const hasRun = sendMessageHasRun(run.job, run.transcriptData);
+
+  // Open once when the run first appears in this mount. The block
+  // mounted collapsed before its answer said it restarted anything; a
+  // block that mounts with its run already in hand was placed by the
+  // expansion record or the reload default, and is left as it is.
+  const collapse = React.useContext(ToolBlockCollapseContext);
+  const sawRun = React.useRef(hasRun);
+  React.useLayoutEffect(() => {
+    if (!hasRun || sawRun.current) return;
+    sawRun.current = true;
+    if (collapse !== null && collapse.collapsed) collapse.toggle(false);
+  }, [hasRun, collapse]);
 
   const argsSummary =
     messageInput.to !== undefined || label !== undefined ? (
@@ -188,6 +265,28 @@ export const SendMessageToolBlock: React.FC<ToolBlockProps> = ({
   } else {
     body = renderSendMessageBody({ input: messageInput, textOutput });
   }
+  const hasEntries =
+    run.transcriptData !== undefined && run.transcriptData.entries.length > 0;
+  if (hasRun && hasEntries && status !== "error") {
+    body = (
+      <>
+        {body}
+        <AgentTranscriptBlock
+          data={run.transcriptData}
+          depth={depth}
+          childToolCallsByParent={childToolCallsByParent}
+          turnInterrupted={turnInterrupted}
+          embedded
+          className="send-message-tool-block-run"
+          componentStatePreservationKey={`${toolUseId}-run`}
+        />
+      </>
+    );
+  }
+  const resultSummary: ToolResultSummary | undefined =
+    hasRun && run.nestedCallCount > 0
+      ? { kind: "count", count: run.nestedCallCount, noun: "call" }
+      : undefined;
 
   const copyText = messageInput.message;
 
@@ -196,6 +295,7 @@ export const SendMessageToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="send-message-tool-block"
       toolName="SendMessage"
       argsSummary={argsSummary}
+      resultSummary={resultSummary}
       status={status}
       phase={phase}
       caution={caution}

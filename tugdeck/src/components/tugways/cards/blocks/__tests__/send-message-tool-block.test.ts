@@ -15,7 +15,12 @@ import {
   composeSendMessageHeaderTarget,
   composeSendMessageLabel,
   narrowSendMessageInput,
+  sendMessageHasRun,
 } from "../send-message-tool-block";
+import type { JobItem } from "@/lib/code-session-store/select-jobs";
+import type { ToolUseMessage } from "@/lib/code-session-store";
+import { composeAgentTranscriptData } from "../task-tool-block";
+import { collapseDefaultForMessage } from "../tool-collapse-defaults";
 import { BESPOKE_FACTORY_BY_NAME } from "../../session-assistant-renderer-registrations";
 
 describe("narrowSendMessageInput", () => {
@@ -79,6 +84,69 @@ describe("composeSendMessageHeaderTarget", () => {
 
   test("is undefined when the input carries neither", () => {
     expect(composeSendMessageHeaderTarget({})).toBeUndefined();
+  });
+});
+
+describe("a restarted run", () => {
+  const job = (kind: JobItem["kind"]): JobItem => ({
+    jobId: "a0d7f29090112c6fc",
+    source: "claude",
+    kind,
+    toolUseId: "toolu_send",
+    description: "restarted",
+    status: "running",
+    startedAtMs: 0,
+    endedAtMs: null,
+  });
+  const child: ToolUseMessage = {
+    kind: "tool_use",
+    messageKey: "agent-child-toolu_c1",
+    createdAt: 0,
+    toolUseId: "toolu_c1",
+    toolName: "Bash",
+    input: { command: "ls" },
+    status: "done",
+    result: "a",
+    structuredResult: null,
+    parentToolUseId: "toolu_send",
+    toolWallMs: null,
+  };
+
+  test("an agent row keyed by the call is a run, before any call arrives", () => {
+    expect(sendMessageHasRun(job("agent"), undefined)).toBe(true);
+  });
+
+  test("the run's calls alone are a run, as on a reload with no row", () => {
+    const data = composeAgentTranscriptData({}, {}, [child]);
+    expect(sendMessageHasRun(undefined, data)).toBe(true);
+  });
+
+  test("a SendMessage that restarts nothing is the plain block", () => {
+    expect(sendMessageHasRun(undefined, undefined)).toBe(false);
+    // The restart echo alone narrows to nothing to draw.
+    const echo = composeAgentTranscriptData({}, {}, []);
+    expect(sendMessageHasRun(undefined, echo)).toBe(false);
+    // Another kind of row under the same id is not an agent run.
+    expect(sendMessageHasRun(job("bash"), undefined)).toBe(false);
+  });
+
+  const call = (structuredResult: unknown): ToolUseMessage => ({
+    kind: "tool_use",
+    messageKey: "m",
+    createdAt: 0,
+    toolUseId: "toolu_send",
+    toolName: "SendMessage",
+    input: { to: "a0d7f29", message: "again" },
+    status: "done",
+    result: null,
+    structuredResult,
+    toolWallMs: null,
+  });
+
+  test("a restart answer mounts open on reload; a plain delivery stays collapsed", () => {
+    expect(collapseDefaultForMessage(call({ success: true, resumedAgentId: "a0d7f29090112c6fc" }))).toBe(false);
+    expect(collapseDefaultForMessage(call({ success: true, message: "Message sent" }))).toBe(true);
+    expect(collapseDefaultForMessage(call(null))).toBe(true);
   });
 });
 

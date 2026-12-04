@@ -4357,6 +4357,7 @@ mod tests {
         super::super::agent_supervisor::OpenJob {
             since,
             kind: super::super::agent_supervisor::JobKind::Bash,
+            from_roster: false,
         }
     }
 

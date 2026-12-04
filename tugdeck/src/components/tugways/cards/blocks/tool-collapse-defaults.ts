@@ -70,6 +70,9 @@ export function collapseDefaultFor(toolName: string): boolean {
  * alone can't see: a `Bash` call that rendered the commit receipt
  * (`parseGitCommit` recognizes a successful `git commit`) mounts expanded
  * — the user reads and acts on it, like the AskUserQuestion artifact.
+ * And a `SendMessage` whose answer says it restarted an agent
+ * (`resumedAgentId`) mounts expanded like the `Agent` call that launched
+ * one, since its block now draws the run.
  */
 export function collapseDefaultForMessage(message: ToolUseMessage): boolean {
   if (message.toolName.toLowerCase() === "bash") {
@@ -91,6 +94,11 @@ export function collapseDefaultForMessage(message: ToolUseMessage): boolean {
     if (typeof command === "string" && parseGitCommit(command, stdout) !== null) {
       return false;
     }
+  }
+  if (message.toolName.toLowerCase() === "sendmessage") {
+    const resumed = (message.structuredResult as { resumedAgentId?: unknown } | null)
+      ?.resumedAgentId;
+    if (typeof resumed === "string" && resumed.length > 0) return false;
   }
   return collapseDefaultFor(message.toolName);
 }

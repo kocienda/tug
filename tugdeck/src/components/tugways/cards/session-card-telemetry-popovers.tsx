@@ -2452,7 +2452,7 @@ export function JobsPopoverContent({
   const counts = countJobs(jobs);
   const renderRow = (job: JobItem): React.ReactElement => (
     <JobRow
-      key={job.jobId}
+      key={`${job.jobId}:${job.toolUseId}`}
       job={job}
       transcript={transcript}
       turnNumberBase={turnNumberBase}

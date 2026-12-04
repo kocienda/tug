@@ -275,11 +275,10 @@
       "status": "passed"
     },
     {
-      "event_count": 0,
+      "event_count": 83,
       "name": "test-45-bg-agent-resume",
       "runtime_ms": "{{i64}}",
-      "skip_reason": "resume-replay restore needs a launch->await->resume capture the recurring single-session harness does not model, and awaiting bg-agent completion is nondeterministic; deterministic coverage is the tugcode/tugdeck real-fixture tests (subagent-resume*.test)",
-      "status": "skipped"
+      "status": "passed"
     },
     {
       "event_count": 49,

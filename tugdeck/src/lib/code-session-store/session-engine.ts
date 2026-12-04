@@ -63,7 +63,7 @@ export {
   type TimerSource,
 } from "./render-tracker";
 import type { CardSessionMode } from "@/lib/card-session-binding-store";
-import { taskStartedEvent, taskUpdatedEvent, taskProgressEvent, terminalJobStatusFromWire, parseMovedCallResult } from "./select-jobs";
+import { backgroundTasksChangedEvent, taskStartedEvent, taskUpdatedEvent, taskProgressEvent, terminalJobStatusFromWire, parseMovedCallResult } from "./select-jobs";
 import {
   createInitialState,
   isTextOnlyChange,
@@ -909,6 +909,10 @@ export class SessionEngine {
         // latest tick's tool and usage onto the running job row, and never
         // inserts one.
         return taskProgressEvent(frame) ?? null;
+      case "background_tasks_changed":
+        // claude's background roster, folded open-only into the jobs
+        // ledger: a listed task no row holds is opened.
+        return backgroundTasksChangedEvent(frame);
       case "prompt_anchor":
       case "rewind_preview_result":
       case "rewind_result":

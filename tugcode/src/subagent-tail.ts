@@ -32,11 +32,18 @@
  *    background agent's file misbehaved.
  *
  * On a deck reconnect the owning session calls `resetForReplay()` so
- * the tailer re-streams the full child set from offset 0 into the
+ * the tailer re-streams the full child set from its base offset into the
  * re-hydrated job; the deck's id-keyed dedup absorbs the overlap with
  * the replay's turn-attached children. Frames re-read from bytes already
  * streamed before the reset go out through `emitReplay`, not `emit`, so
  * the session can tell a re-read of old work from new work.
+ *
+ * **One tailer is one run.** An agent restarted by `SendMessage` appends
+ * its second run to the same transcript file. Its tailer is started with
+ * `startOffset` at the file's size when the restart was answered, stamps
+ * its frames with the `SendMessage` call, and never reads below that
+ * offset — so the first run's calls are not sent again under the second
+ * run's call.
  *
  * @module subagent-tail
  */
@@ -56,11 +63,28 @@ import { IPC_VERSION } from "./types.ts";
 export const DEFAULT_TAIL_INTERVAL_MS = 250;
 
 export interface SubagentTailerOptions {
-  /** The launching `Agent` call's `tool_use.id` — stamps every child frame. */
+  /**
+   * The call that started this run — the launching `Agent` call, or the
+   * `SendMessage` call that restarted the agent. Stamps every child frame.
+   */
   parentToolUseId: string;
+  /**
+   * The tool name the run's final answer is composed under — `Agent` for a
+   * launch (the default), `SendMessage` for a restart.
+   */
+  toolName?: string;
+  /**
+   * Byte offset this run begins at — 0 for a launch, the transcript's size
+   * when the restart was answered for a restarted run. Reads and rewinds
+   * never go below it.
+   */
+  startOffset?: number;
   /** The background agent's id (the tailer map key; diagnostics only here). */
   agentId: string;
-  /** Absolute path of the live-growing transcript (`tasks/<agentId>.output`). */
+  /**
+   * Absolute path of the live-growing transcript (`tasks/<agentId>.output`,
+   * or `subagents/agent-<agentId>.jsonl` it links to).
+   */
   outputFile: string;
   /**
    * Live frame sink — the session passes its accounted emit, so each newly
@@ -86,6 +110,8 @@ export interface SubagentTailerOptions {
  */
 export class SubagentTailer {
   readonly parentToolUseId: string;
+  readonly toolName: string;
+  readonly startOffset: number;
   readonly agentId: string;
   readonly outputFile: string;
 
@@ -95,15 +121,20 @@ export class SubagentTailer {
   private readonly intervalMs: number;
 
   /** Byte offset of the next unread byte in `outputFile`. */
-  private offset = 0;
+  private offset: number;
   /**
    * Highest byte offset streamed before the last rewind. A line ending at
    * or below it is a re-read of something already emitted live, so its
    * frames go to {@link emitReplay}.
    */
-  private replayedThrough = 0;
+  private replayedThrough: number;
   /** Raw bytes after the last newline — an incomplete trailing line. */
   private pending: Buffer = Buffer.alloc(0);
+  /**
+   * Byte offset this run ends at, once a later run of the same agent has
+   * begun — reads never go past it. Unbounded until {@link capAt}.
+   */
+  private endOffset = Number.POSITIVE_INFINITY;
   /** Every entry parsed so far — the compose input on completion. */
   private entries: JsonlEntry[] = [];
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -114,6 +145,10 @@ export class SubagentTailer {
 
   constructor(options: SubagentTailerOptions) {
     this.parentToolUseId = options.parentToolUseId;
+    this.toolName = options.toolName ?? "Agent";
+    this.startOffset = Math.max(0, options.startOffset ?? 0);
+    this.offset = this.startOffset;
+    this.replayedThrough = this.startOffset;
     this.agentId = options.agentId;
     this.outputFile = options.outputFile;
     this.emit = options.emit;
@@ -131,16 +166,25 @@ export class SubagentTailer {
   }
 
   /**
-   * Rewind to the start of the file so the next poll re-streams the
-   * agent's full child set — the deck-reconnect path. The deck's
+   * Rewind to the start of this run so the next poll re-streams the
+   * run's full child set — the deck-reconnect path. The deck's
    * id-keyed dedup fuses the re-streamed frames with the replay's
    * turn-attached children.
    */
   resetForReplay(): void {
     this.replayedThrough = Math.max(this.replayedThrough, this.offset);
-    this.offset = 0;
+    this.offset = this.startOffset;
     this.pending = Buffer.alloc(0);
     this.entries = [];
+  }
+
+  /**
+   * End this run at `offset`: the agent was restarted, and every byte
+   * from there on belongs to the next run's tailer. A final flush still
+   * settling reads up to the cap and no further.
+   */
+  capAt(offset: number): void {
+    this.endOffset = Math.max(this.startOffset, offset);
   }
 
   /**
@@ -200,7 +244,7 @@ export class SubagentTailer {
           const structured: ToolUseStructured = {
             type: "tool_use_structured",
             tool_use_id: this.parentToolUseId,
-            tool_name: "Agent",
+            tool_name: this.toolName,
             structured_result: composeAgentStructuredResult(this.transcript()),
             ipc_version: IPC_VERSION,
           };
@@ -225,14 +269,15 @@ export class SubagentTailer {
    */
   private async drainNewBytes(): Promise<boolean> {
     const st = await stat(this.outputFile);
+    const size = Math.min(st.size, this.endOffset);
     if (st.size < this.offset) {
       // The file shrank (rotated / rewritten): start over. Re-emitted
       // frames are id-keyed, so the deck dedups the overlap.
       this.resetForReplay();
     }
-    if (st.size === this.offset) return false;
+    if (size <= this.offset) return false;
 
-    const length = st.size - this.offset;
+    const length = size - this.offset;
     const chunk = Buffer.alloc(length);
     const fh = await open(this.outputFile, "r");
     let bytesRead = 0;
