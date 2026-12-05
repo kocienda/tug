@@ -293,6 +293,11 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
         tug_session_id: tugSessionId,
       });
     }
+    // A rebind keeps the stores it found only while the ack names the address
+    // they were built for. Taken before the binding moves, so a rebind whose
+    // ack comes back under another address can tell its stores were rebuilt.
+    const storesBefore = cardServicesStore.getServices(cardId);
+    const readBefore = cardServicesStore.transcriptReason(cardId);
     // Both pairs, and only one of them seats the line: the address is a
     // segment of this line that the line is not sitting on, so it is `bind`
     // rather than `seat`, and the line's seat is the segment the server says
@@ -316,7 +321,22 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
     });
     // The binding above built this card's stores and asked them for nothing;
     // the reason taken before it reads the transcript into them.
-    if (reloadReason === "rebind") {
+    const rebuiltOnRebind =
+      reloadReason === "rebind" && cardServicesStore.getServices(cardId) !== storesBefore;
+    if (rebuiltOnRebind) {
+      // A rebind whose ack moved the card to another address. The reconnect
+      // re-spawns under the session the ledger names, which for a rotated card
+      // is its seat; when the server reaped the address's bridge while the
+      // wire was down, that spawn makes a new bridge keyed by the seat, and the
+      // ack says so. The binding moved, so the stores were rebuilt empty, and
+      // nothing else will read them: read them now, for the reason the card's
+      // first read was made.
+      logSessionLifecycle("spawn.rebind_rebuilt", {
+        card_id: cardId,
+        tug_session_id: tugSessionId,
+      });
+      cardServicesStore.requestTranscript(cardId, readBefore ?? "launch");
+    } else if (reloadReason === "rebind") {
       // A same-server reconnect re-asserting a card whose stores stood
       // through it ([B03]). The binding above matched them, so nothing was
       // built and nothing is read: the ack is the server holding the session
