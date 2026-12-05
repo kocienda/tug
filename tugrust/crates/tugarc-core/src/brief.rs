@@ -182,7 +182,10 @@ fn write_id_line(file: &Path, id: &str) -> Result<bool, ArcError> {
 /// A brief path as the record keeps it: trimmed, any leading `./` taken off,
 /// and a path inside the checkout made relative to its root. A path outside
 /// the checkout, as a Briefs Directory set elsewhere gives, is kept absolute
-/// in the gateway's form ([L29]). Refused when empty or the root itself.
+/// in the gateway's form ([L29]). A path inside an arc's worktree is the path
+/// it has in that tree, since a worktree is a second checkout of the same
+/// commits and its copy of a brief is the brief, not a copy of it. Refused
+/// when empty or the root itself.
 pub(crate) fn relative_path(repo: &Path, brief: &str) -> Result<String, ArcError> {
     let brief = crate::cycle::normal_brief(brief);
     if brief.is_empty() {
@@ -193,7 +196,7 @@ pub(crate) fn relative_path(repo: &Path, brief: &str) -> Result<String, ArcError
         .components()
         .any(|c| matches!(c, std::path::Component::ParentDir));
     if !given.is_absolute() && !climbs {
-        return Ok(brief.to_string());
+        return Ok(in_its_tree(brief).to_string());
     }
     let root = main_repo_root(repo);
     let full = lexical(&root.join(given));
@@ -209,11 +212,30 @@ pub(crate) fn relative_path(repo: &Path, brief: &str) -> Result<String, ArcError
                 .map(Path::to_path_buf)
         });
     match inside {
-        Some(rel) if !rel.as_os_str().is_empty() => Ok(rel.to_string_lossy().into_owned()),
+        Some(rel) if !rel.as_os_str().is_empty() => {
+            Ok(in_its_tree(&rel.to_string_lossy()).to_string())
+        }
         Some(_) => Err(ArcError::Refused(format!(
             "{brief} is the checkout's root, not a brief"
         ))),
         None => Ok(canonical(&full).to_string_lossy().into_owned()),
+    }
+}
+
+/// `rel`, relative to the main checkout's root, read relative to the arc
+/// worktree it is under: `.tug/worktrees/<arc>/briefs/x.md`, or the legacy
+/// `.tugtree/<dir>/briefs/x.md`, is `briefs/x.md`. Any other path, and a
+/// worktree's own directory, is returned as it is.
+fn in_its_tree(rel: &str) -> &str {
+    let Some(rest) = rel
+        .strip_prefix(".tug/worktrees/")
+        .or_else(|| rel.strip_prefix(".tugtree/"))
+    else {
+        return rel;
+    };
+    match rest.split_once('/') {
+        Some((tree, inner)) if !tree.is_empty() && !inner.is_empty() => inner,
+        _ => rel,
     }
 }
 
@@ -1255,5 +1277,75 @@ mod tests {
         );
         let out = ensure(&paths, &repo, &through.to_string_lossy(), &By::none()).unwrap();
         assert_eq!(out.path, "briefs/a-brief.md");
+    }
+
+    #[test]
+    fn a_brief_read_inside_an_arc_worktree_is_the_bases_brief() {
+        let (_t, repo, paths) = scratch_repo();
+        write(&repo, "briefs/x-brief.md", BODY);
+        let original = record(&paths, &repo, "briefs/x-brief.md", &[], &By::none()).unwrap();
+        commit_all(&repo, "Add the brief");
+        git(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                "-b",
+                "tugarc/other",
+                ".tug/worktrees/other",
+            ],
+        );
+        let tree = repo.join(".tug/worktrees/other");
+        let copy = fs::read_to_string(tree.join("briefs/x-brief.md")).unwrap();
+        assert_eq!(id_line(&copy), Some(original.id.as_str()));
+
+        let abs = tree
+            .join("briefs/x-brief.md")
+            .to_string_lossy()
+            .into_owned();
+        let spellings = [
+            ".tug/worktrees/other/briefs/x-brief.md",
+            "./.tug/worktrees/other/briefs/x-brief.md",
+            abs.as_str(),
+        ];
+        for from in [&repo, &tree] {
+            for spelling in spellings {
+                assert_eq!(
+                    relative_path(from, spelling).unwrap(),
+                    "briefs/x-brief.md",
+                    "{spelling}"
+                );
+                assert_eq!(
+                    resolve(&paths, from, spelling).unwrap().id,
+                    original.id,
+                    "{spelling}"
+                );
+                let out = ensure(&paths, from, spelling, &By::none()).unwrap();
+                assert!(!out.minted, "{spelling}");
+                assert_eq!(out.id, original.id);
+                assert_eq!(out.moved_from, None);
+            }
+        }
+        assert_eq!(briefs(&paths, &repo).len(), 1, "no second record");
+        let kept = resolve(&paths, &repo, "briefs/x-brief.md").unwrap();
+        assert_eq!(kept.path, "briefs/x-brief.md");
+    }
+
+    #[test]
+    fn only_a_path_under_a_worktree_loses_its_prefix() {
+        assert_eq!(in_its_tree(".tug/worktrees/a/briefs/x.md"), "briefs/x.md");
+        assert_eq!(
+            in_its_tree(".tugtree/tugdash__a/briefs/x.md"),
+            "briefs/x.md"
+        );
+        for kept in [
+            ".tug/worktrees/a",
+            ".tug/worktrees/a/",
+            ".tug/arcs/a/brief.md",
+            "briefs/x.md",
+            "/elsewhere/.tug/worktrees/a/x.md",
+        ] {
+            assert_eq!(in_its_tree(kept), kept);
+        }
     }
 }

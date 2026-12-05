@@ -37,7 +37,7 @@ In liven, `looks-check` was one of the arcs of the cycle *Instant frames*. It is
 
 ## Open Questions {#open-questions}
 
-- **How the path arrived with the worktree prefix.** Either the door was given `@briefs/…` and resolved it against a shell that stood in the worktree, or the path was typed that way. `relative_path` and `main_repo_root` in `brief.rs` decide the first; the transcript of `2568e760-51ce-4b57-9d0e-a26216264409` shows which it was. The decision in [B01] covers both.
+- **How the path arrived with the worktree prefix. (settled)** The path was handed in that way. The transcript of `2568e760-51ce-4b57-9d0e-a26216264409` opens with `/tugplug:arc looks-check` citing `@.tug/worktrees/liven-rig-engine-tools/briefs/instant-frames-brief.md`, every command in it ran from the liven base checkout, and the door passed the same prefixed path to `tugtool cycle place --brief`. No shell stood in a worktree. Nothing resolves a cited brief against the shell's cwd either: `brief_path` in `tugrust/crates/tugtool/src/cycle.rs` makes an absolute path relative to the repository root, `find_repo_root_from` answers a linked worktree with the main checkout, and `relative_path` in `brief.rs` reads what is left against that root. So [B01] covers the arrival whole, and the door needed no change.
 
 ---
 

@@ -1740,7 +1740,12 @@ mod apply_tests {
         let stated = state_arcs(&paths, &repo, &st, &by(S1, 1)).unwrap();
         assert_eq!(fs::read(&file).unwrap(), bytes);
         assert_eq!(stated.status, StatedStatus::Refused);
-        assert!(stated.refused.as_deref().is_some_and(|r| r.contains("loop")));
+        assert!(
+            stated
+                .refused
+                .as_deref()
+                .is_some_and(|r| r.contains("loop"))
+        );
         assert!(
             stated
                 .arcs
@@ -1798,7 +1803,11 @@ mod apply_tests {
                     let c = format!("t{t}-cc");
                     let st = statement(
                         Source::Fence,
-                        &[(a.as_str(), a.as_str()), (b.as_str(), b.as_str()), (c.as_str(), c.as_str())],
+                        &[
+                            (a.as_str(), a.as_str()),
+                            (b.as_str(), b.as_str()),
+                            (c.as_str(), c.as_str()),
+                        ],
                     );
                     state_arcs(paths, repo, &st, &by(&session, 1)).unwrap();
                 });
@@ -2087,7 +2096,13 @@ mod apply_tests {
     fn a_discarded_arc_frees_its_brief_and_a_joined_one_is_left_alone() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
-        open(&paths, &repo, "alpha", "briefs/p-brief.md", "2026-11-02T00:00:00Z");
+        open(
+            &paths,
+            &repo,
+            "alpha",
+            "briefs/p-brief.md",
+            "2026-11-02T00:00:00Z",
+        );
         log_append(&paths, &repo, "2026-11-02T01:00:00Z  alpha  discarded");
         let stated = state_arcs(
             &paths,
@@ -2105,8 +2120,18 @@ mod apply_tests {
         let id = cycle_with(&paths, &repo, "p");
         let run = statement(Source::Fence, &[("alpha", "p"), ("bb", "bb")]);
         state_arcs(&paths, &repo, &run, &by(S1, 1)).unwrap();
-        open(&paths, &repo, "alpha", "briefs/p-brief.md", "2026-11-02T00:00:00Z");
-        log_append(&paths, &repo, "2026-11-02T01:00:00Z  alpha  302d43b5d1  joined");
+        open(
+            &paths,
+            &repo,
+            "alpha",
+            "briefs/p-brief.md",
+            "2026-11-02T00:00:00Z",
+        );
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-02T01:00:00Z  alpha  302d43b5d1  joined",
+        );
         let landed = record(&paths, &repo, &id).entry(1).cloned().unwrap();
         let again = state_arcs(&paths, &repo, &run, &by(S1, 2)).unwrap();
         assert_ne!(again.status, StatedStatus::Refused, "{again:?}");

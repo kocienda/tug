@@ -12,9 +12,9 @@ use crate::cycle::{
     CycleEntry, EntryState, arc_log_text, brief_holder, cycles, entry_states, is_carried,
     normal_brief,
 };
-use crate::work_log::By;
 use crate::log::validate_arc_name;
 use crate::ops::main_repo_root;
+use crate::work_log::By;
 
 /// The fence language a statement is written under.
 pub const FENCE_LANG: &str = "tugarcs";
@@ -310,9 +310,14 @@ pub fn held(paths: &Paths, repo: &Path, statement: &Statement, by: &By) -> Resul
         if restated {
             continue;
         }
-        if let Some(holder) =
-            brief_holder(&log, &records, Some(&brief.id), &arc.brief, &arc.name, &released)
-        {
+        if let Some(holder) = brief_holder(
+            &log,
+            &records,
+            Some(&brief.id),
+            &arc.brief,
+            &arc.name,
+            &released,
+        ) {
             return Err(format!(
                 "arcs[{i}].brief: {} already carries arc {}; write a brief of its own for {}",
                 arc.brief, holder.arc, arc.name

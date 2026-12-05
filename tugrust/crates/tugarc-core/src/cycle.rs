@@ -4894,7 +4894,11 @@ mod tests {
 
         let mut dropped = on_brief(1, Some("alpha"), None);
         dropped.dropped = Some(T2.into());
-        assert_eq!(holder_of("", vec![dropped], "beta"), None, "dropped by hand");
+        assert_eq!(
+            holder_of("", vec![dropped], "beta"),
+            None,
+            "dropped by hand"
+        );
         assert_eq!(
             holder_of("", vec![on_brief(1, None, None)], "beta"),
             None,
@@ -4903,12 +4907,19 @@ mod tests {
 
         let mut listed = on_brief(1, Some("alpha-v1"), None);
         listed.listed_as = Some("alpha".into());
-        assert_eq!(holder_of("", vec![listed], "alpha"), None, "listed as the arc");
+        assert_eq!(
+            holder_of("", vec![listed], "alpha"),
+            None,
+            "listed as the arc"
+        );
 
         assert_eq!(
             holder_of(
                 "",
-                vec![on_brief(1, Some("alpha"), None), on_brief(2, Some("gamma"), None)],
+                vec![
+                    on_brief(1, Some("alpha"), None),
+                    on_brief(2, Some("gamma"), None)
+                ],
                 "alpha"
             )
             .map(|h| h.arc),
@@ -4936,11 +4947,19 @@ mod tests {
         let mut old = on_brief(1, Some("alpha"), None);
         old.brief_id = String::new();
         let found = |id: Option<&str>, path: &str| {
-            brief_holder("", &[of(vec![old.clone()])], id, path, "beta", &|_, _, _| {
-                false
-            })
+            brief_holder(
+                "",
+                &[of(vec![old.clone()])],
+                id,
+                path,
+                "beta",
+                &|_, _, _| false,
+            )
         };
-        assert_eq!(found(Some("0000b00f"), "./briefs/held.md").map(|h| h.n), Some(1));
+        assert_eq!(
+            found(Some("0000b00f"), "./briefs/held.md").map(|h| h.n),
+            Some(1)
+        );
         assert_eq!(found(None, "briefs/held.md").map(|h| h.n), Some(1));
         assert_eq!(found(Some("0000b00f"), "briefs/other.md"), None);
 
@@ -5923,7 +5942,11 @@ mod tests {
             matches!(&again, Err(ArcError::Refused(m)) if m.contains("already carries arc alpha")),
             "a landed brief run again is a second arc: {again:?}"
         );
-        assert_eq!(cycles(&paths, &repo).remove(0), before, "nothing is written");
+        assert_eq!(
+            cycles(&paths, &repo).remove(0),
+            before,
+            "nothing is written"
+        );
     }
 
     /// Write `text` as the brief at `rel` in `repo`, and its copy as arc
@@ -5985,7 +6008,11 @@ mod tests {
         let dir = documents_dir(&repo, "alpha");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("brief.md"), "# X\n").unwrap();
-        assert!(crate::ops::open_arc(&paths, &repo, "alpha").unwrap().started);
+        assert!(
+            crate::ops::open_arc(&paths, &repo, "alpha")
+                .unwrap()
+                .started
+        );
     }
 
     #[test]
@@ -6034,7 +6061,11 @@ mod tests {
         let dir = documents_dir(&repo, "alpha");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("brief.md"), "# Z\n").unwrap();
-        assert!(crate::ops::open_arc(&paths, &repo, "alpha").unwrap().started);
+        assert!(
+            crate::ops::open_arc(&paths, &repo, "alpha")
+                .unwrap()
+                .started
+        );
         assert!(crate::ops::open_arc(&paths, &repo, "beta").unwrap().started);
     }
 
@@ -6074,6 +6105,31 @@ mod tests {
         place_arc(&paths, &repo, place("alpha", "briefs/v.md", &by)).unwrap();
         door_copy(&repo, "briefs/v.md", "# V\n", "beta", "# Written by hand\n");
         assert!(crate::ops::open_arc(&paths, &repo, "beta").unwrap().started);
+    }
+
+    #[test]
+    fn an_arc_placed_on_a_worktree_spelling_of_its_brief_joins_the_briefs_cycle() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  looks  arc-start  .tug/worktrees/other/briefs/a.md",
+        );
+        let placed = place_arc(
+            &paths,
+            &repo,
+            place("looks", ".tug/worktrees/other/briefs/a.md", &by),
+        )
+        .unwrap();
+        assert_eq!(
+            (placed.cycle.as_str(), placed.n, placed.outcome),
+            (id.as_str(), Some(1), Outcome::Filled)
+        );
+        assert_eq!(cycles(&paths, &repo).len(), 1, "no cycle of its own");
+        assert_eq!(crate::brief::briefs(&paths, &repo).len(), 1);
     }
 
     #[test]
