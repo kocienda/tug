@@ -274,6 +274,26 @@ function isClipped(el: Element): boolean {
 }
 
 /**
+ * The room a bubble keeps from the edge of the pane it is bounded by, in px.
+ */
+const PANE_COLLISION_PADDING_PX = 4;
+
+/**
+ * The pane a trigger stands in, which bounds its bubble.
+ *
+ * A card's content runs in its own page, whose view is the pane outset by the
+ * apron (`lib/chrome-placement.ts`). Radix keeps a bubble inside the page's
+ * viewport, which is that whole view, so a card standing at the window's edge
+ * put its bubble in the apron that hangs past the window, and the window cut
+ * it off. Bounding the bubble by the pane keeps it on the deck canvas, where
+ * the pane always stands. A trigger in no pane (the shell's own chrome) is
+ * bounded by the viewport, which is the window.
+ */
+function paneBoundaryOf(trigger: Element | null): Element | null {
+  return trigger?.closest(".tug-pane") ?? null;
+}
+
+/**
  * Inline tooltip API. Wrap any element to give it a tooltip:
  *
  * ```tsx
@@ -517,6 +537,10 @@ export function TugTooltip({
     ref: composeRefs(refOfElement<Element>(children), triggerCallbackRef),
   } as Record<string, unknown>);
 
+  // Read off the live trigger while the bubble stands, which is the only time
+  // the content renders ([L06]).
+  const paneBoundary = effectiveOpen ? paneBoundaryOf(triggerElRef.current) : null;
+
   return (
     <Tooltip.Root {...rest} {...rootProps}>
       <Tooltip.Trigger asChild>{trigger}</Tooltip.Trigger>
@@ -528,6 +552,8 @@ export function TugTooltip({
           side={side}
           align={align}
           sideOffset={sideOffset}
+          collisionBoundary={paneBoundary ?? []}
+          collisionPadding={paneBoundary !== null ? PANE_COLLISION_PADDING_PX : 0}
         >
           {content}
           {shortcut && <kbd className="tug-tooltip-shortcut">{shortcut}</kbd>}
