@@ -65,7 +65,7 @@ import { deckTrace } from "./deck-trace";
 /** Callback for receiving frames from a specific feed */
 export type FrameCallback = (payload: Uint8Array) => void;
 
-/** State emitted to TugBannerProvider when connection status changes. */
+/** State emitted to the connection pill (`connection-pill-store.ts`) when connection status changes. */
 export interface DisconnectState {
   /** true = disconnected/reconnecting, false = connected */
   disconnected: boolean;
@@ -110,7 +110,7 @@ export const ingestTaskCounter: IngestTaskCounter = {
 
 if (typeof window !== "undefined") window.__tugIngest = ingestTaskCounter;
 
-/** The banner's reason when the ingest Worker failed and the host moved to the page. */
+/** The connection pill's reason when the ingest Worker failed and the host moved to the page. */
 export const INGEST_WORKER_FAILED_REASON = "ingest worker failed";
 
 /**
@@ -343,7 +343,7 @@ export class TugConnection {
   private socketOpen: boolean = false;
 
   /**
-   * The banner state the host last reported, so the connected state raised
+   * The disconnect state the host last reported, so the connected state raised
    * at the handshake carries the same countdown and reason it always did.
    */
   private lastDisconnect: DisconnectState = { disconnected: true, countdown: 0, reason: null, reconnecting: false };
@@ -479,7 +479,7 @@ export class TugConnection {
 
   /**
    * The channel's host failed. Replace it with one on this thread, told what
-   * the old one was told; close the wire it held in words, so the banner names
+   * the old one was told; close the wire it held in words, so the pill names
    * the failure; and reconnect if the wire was wanted. Only the live channel's
    * failure counts: one already replaced has nothing left to report.
    */
@@ -552,7 +552,7 @@ export class TugConnection {
    * mirror is dropped. A batch that arrives inside a closed motion gate was
    * posted before the host heard of the hold; it waits for the gate's open.
    * A batch of the wire's state alone is the host posting through the hold,
-   * and applies at once: the open-socket mirror and the banner never wait on
+   * and applies at once: the open-socket mirror and the pill never wait on
    * motion, whatever order that puts them in against the parked frames.
    */
   private applyBatch(batch: SessionBatch): void {

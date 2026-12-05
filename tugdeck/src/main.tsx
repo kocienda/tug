@@ -114,6 +114,7 @@ import {
   prepareForTerminationCall,
   requestQuitCall,
   reauthenticateCall,
+  reconnectNowCall,
   saveStateCall,
 } from "./host/declarations/lifecycle";
 import { reauthenticate } from "./lib/reauthenticate";
@@ -1001,6 +1002,10 @@ async function loadTestSurface(
   answerPageCall(prepareForTerminationCall, (): Promise<TerminationVerdict> => deck.prepareForTermination());
   answerPageCall(requestQuitCall, () => ({ willAsk: quitGuard.request() }));
   answerPageCall(reauthenticateCall, (payload) => reauthenticate(payload, connection));
+  answerPageCall(reconnectNowCall, () => {
+    connection.forceReconnect();
+    return null;
+  });
   window.tugdeck = {
     ...tugdeckPageCalls(),
 

@@ -55,8 +55,11 @@ import { connectionTransport } from "../bus/transport";
 import { TugConnection } from "../connection";
 import { applyTheme, followShellTheme, getOnScreenTheme } from "../contexts/theme-provider";
 import { focusRingModalityStore, normalizeFocusRingModality } from "../focus-ring-modality-store";
-import { installHostChannel, postToHost } from "../host/channel";
-import { overlayClaimToHost } from "../host/declarations/overlay";
+import { answerPageCall, installHostChannel, postToHost, tugdeckPageCalls } from "../host/channel";
+import { overlayClaimToHost, wireRetryToHost } from "../host/declarations/overlay";
+import { reauthenticateCall, reconnectNowCall } from "../host/declarations/lifecycle";
+import { setConnectionRetrySink } from "../lib/connection-pill-store";
+import { reauthenticate } from "../lib/reauthenticate";
 import { keyboardAccessStore, normalizeKeyboardAccessMode } from "../keyboard-access-store";
 import { KEYMAP_DOMAIN, keymapOverrideStore } from "../keymap-override-store";
 import { applyShellModifierLatch } from "../components/tugways/modifier-latch";
@@ -128,6 +131,18 @@ setTugbankClient(tugbankClient);
 connectionLifecycle.observeConnectionDidOpen(() => transportStateStore.set("online"));
 connectionLifecycle.observeConnectionDidEnterReconnecting(() => transportStateStore.set("reconnecting"));
 connectionLifecycle.observeConnectionDidClose(() => transportStateStore.set("offline"));
+
+// The connection pill is drawn here, over every card, from this page's own
+// connection. Its Try Now asks the host to reconnect every page, since the
+// bus that could tell them is the thing that is down; and this page answers
+// that call, and a restarted tugcast's, as the shell and the bodies do.
+setConnectionRetrySink(() => postToHost(wireRetryToHost, {}));
+answerPageCall(reauthenticateCall, (payload) => reauthenticate(payload, connection));
+answerPageCall(reconnectNowCall, () => {
+  connection.forceReconnect();
+  return null;
+});
+window.tugdeck = { ...tugdeckPageCalls() } as unknown as typeof window.tugdeck;
 
 // The gates this page shows for the shell take the shell's truth, not their
 // own: adopted before anything reads them, so neither store starts a fold of
@@ -231,6 +246,7 @@ follow(deckFacts, (facts) => {
   // reaches it here.
   if (import.meta.env.DEV || window.__tugTestMode === true) {
     window.tugdeck = {
+      ...tugdeckPageCalls(),
       lab: {
         dispatch: (action: string, payload?: Record<string, unknown>) => dispatchAction({ ...payload, action }),
       },

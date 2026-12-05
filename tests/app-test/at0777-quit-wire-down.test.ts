@@ -11,11 +11,13 @@
  * @covers tugapp/Sources/MainWindow.swift
  * @covers tugapp/Sources/BridgeHandler.swift
  * @covers tugdeck/src/lib/quit-guard-store.ts
+ * @covers tugdeck/src/lib/connection-pill-store.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
 import { note } from "./_harness";
+import { overlayReady } from "./overlay-fixture";
 import { EXIT_WITHIN_MS, launchStreaming, present, pressQuit, quitReasons } from "./quit-guard-fixture";
 import { PLACED_MS, pollFor } from "./session-body-fixture";
 
@@ -23,7 +25,10 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 60_000;
 /** Minutes of stream at the fixture's pace: longer than this file runs. */
 const LONG_TURN_MESSAGES = 40;
-const DISCONNECTED = '.tug-banner[data-visible="true"]';
+/** The connection pill, in the overlay page: up once the drop outlasts its 2 s grace. */
+const DISCONNECTED = '[data-slot="connection-pill"]';
+/** The pill's grace plus the time to draw it. */
+const PILL_MS = PLACED_MS + 2_000;
 
 describe.skipIf(!SHOULD_RUN)("at0777: ⌘Q with tugcast gone", () => {
   test(
@@ -31,13 +36,14 @@ describe.skipIf(!SHOULD_RUN)("at0777: ⌘Q with tugcast gone", () => {
     async () => {
       const app = await launchStreaming("at0777-wire-down", LONG_TURN_MESSAGES);
       try {
+        const overlay = await overlayReady(app);
         await app.stopTugcast();
         const disconnected = await pollFor(
-          () => app.evalJS<boolean>(present(DISCONNECTED)),
+          () => overlay.evalJS<boolean>(present(DISCONNECTED)),
           (shown) => shown,
-          PLACED_MS,
+          PILL_MS,
         );
-        expect(disconnected, "the shell has seen the wire go").toBe(true);
+        expect(disconnected, "the deck has seen the wire go").toBe(true);
         pressQuit(app);
         expect(await app.awaitExit(EXIT_WITHIN_MS), "⌘Q exits with the wire down").toBe(true);
 

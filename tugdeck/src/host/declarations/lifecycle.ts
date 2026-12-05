@@ -672,3 +672,18 @@ export const reauthenticateCall = definePageCall({
   replies: [null],
   refusedReplies: [true],
 });
+
+/**
+ * Reconnect now rather than on the backoff: the connection pill's Try Now,
+ * which the host makes in every page (`wireRetryToHost`).
+ */
+export const reconnectNowCall = definePageCall({
+  receiver: "tugdeck",
+  member: "reconnectNow",
+  codec: empty,
+  replyCodec: noReply,
+  samples: [{}],
+  refused: [true],
+  replies: [null],
+  refusedReplies: [true],
+});

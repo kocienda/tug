@@ -1737,9 +1737,12 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         hostChannel.send(message, to: webView)
     }
 
-    /// Every view that holds a page: the shell, then each body.
+    /// Every view that holds a page: the shell, then each body, then the
+    /// overlay, which holds a socket of its own like the rest.
     var pageViews: [WKWebView] {
-        [webView] + (bodies?.webViews ?? [])
+        var views: [WKWebView] = [webView] + (bodies?.webViews ?? [])
+        if let overlay = bodies?.overlayView { views.append(overlay) }
+        return views
     }
 
     /// A body is gone: whatever the host kept for its card goes with it.
@@ -3416,6 +3419,12 @@ extension MainWindow {
             bodies.createOverlay()
         case .overlayClaim(let claim):
             bodies.overlayClaimed(claim)
+        case .wireRetry:
+            // Every page holds its own socket, and the bus that could tell
+            // them is tugcast's, which is down: each is called directly.
+            for view in pageViews {
+                hostChannel.call(.reconnectNow, in: view)
+            }
         case .cardPlan(let plan):
             bodies.runPlan(plan)
         case .crossingReady(let ready):

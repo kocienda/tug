@@ -1,0 +1,125 @@
+/*
+ * connection-pill — the deck's word about losing tugcast, anchored at the
+ * window's top centre.
+ *
+ * The update pill's anchor and metrics (28px tall, 12px medium text, square
+ * where it meets the window's top edge), on a quiet raised surface: the tone
+ * is carried by the glyph alone, so a reconnect reads as a status rather
+ * than an alarm. The one exception is the stuck state, whose border takes
+ * the danger tone beside its glyph.
+ *
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | .tugx-connection-pill text, Try Now |
+ * | --tug7-element-global-border-normal-strong-rest  | --tug7-surface-global-primary-normal-raised-rest  | control       | .tugx-connection-pill border |
+ * | --tug7-element-global-border-normal-danger-rest  | --tug7-surface-global-primary-normal-raised-rest  | control       | .tugx-connection-pill[data-phase="stuck"] border |
+ * | --tug7-element-global-text-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | .tugx-connection-pill[data-phase="back"] glyph |
+ * | --tug7-element-global-text-normal-danger-rest    | --tug7-surface-global-primary-normal-raised-rest  | informational | .tugx-connection-pill[data-phase="stuck"] glyph |
+ */
+
+/* ---- The anchor ----
+ *
+ * The update pill's, kept exactly: centred on the window with auto margins
+ * over a `fit-content` box (never a transform, which would make the anchor a
+ * containing block for fixed descendants), pinned to the top edge. The
+ * anchor takes no pointer; the pill does. The update pill steps aside while
+ * this one stands, so the two never share the spot. */
+.tugx-connection-pill-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(var(--tug-viewport-width, 100vw) - 2 * var(--tug-space-lg));
+  pointer-events: none;
+}
+
+.tugx-connection-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  height: 1.75rem; /* 28px — the update pill's height. */
+  padding-inline: 0.75rem;
+  border: 1px solid var(--tug7-element-global-border-normal-strong-rest);
+  border-top-width: 0;
+  border-radius: var(--tug-radius-xs);
+  /* Square where it meets the window's edge. */
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background-color: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  box-shadow: var(--tug7-element-global-shadow-normal-md-rest);
+  font-size: 0.75rem; /* 12px — the update pill's text. */
+  font-weight: var(--tug-font-weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+  min-width: 0;
+  pointer-events: auto;
+  opacity: 1;
+  /* The fade `connection-pill-store.ts` waits out (FADE_MS). */
+  transition: opacity 400ms ease-out;
+}
+
+.tugx-connection-pill[data-fading] {
+  opacity: 0;
+}
+
+.tugx-connection-pill:has(.tugx-connection-pill-try) {
+  padding-inline-end: var(--tug-space-2xs);
+}
+
+.tugx-connection-pill-glyph {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tugx-connection-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* The countdown changes digits in place without the pill changing width. */
+  font-variant-numeric: tabular-nums;
+}
+
+.tugx-connection-pill[data-phase="back"] .tugx-connection-pill-glyph {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.tugx-connection-pill[data-phase="stuck"] {
+  border-color: var(--tug7-element-global-border-normal-danger-rest);
+}
+
+.tugx-connection-pill[data-phase="stuck"] .tugx-connection-pill-glyph {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* Try Now: the update pill's bare-button idiom, the pill's own ink as its
+   wash, so it reads as part of the pill rather than a control dropped on it. */
+.tugx-connection-pill-try {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: var(--tug-space-xs);
+  margin-inline-start: var(--tug-space-2xs);
+  border-radius: var(--tug-radius-xs);
+  color: inherit;
+  cursor: default;
+  font-weight: var(--tug-font-weight-semibold);
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.tugx-connection-pill-try:hover {
+  background-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.tugx-connection-pill-try:active {
+  background-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.tugx-connection-pill-try:focus-visible {
+  outline: 2px solid var(--tug7-element-global-text-normal-default-rest);
+  outline-offset: -2px;
+}

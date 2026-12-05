@@ -70,6 +70,12 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "The update notice. Shares one zoom rect with the wizard, so it is drawn in the wizard's page; reads the same relayed state.",
   },
   {
+    module: "components/chrome/connection-pill.tsx",
+    page: "overlay",
+    how: "self-hosted",
+    why: "The word about losing tugcast. Reads the overlay's own connection, because the relay from the shell is a tugcast feed and goes down with what it would report; its Try Now asks the host (`wireRetry`), not the shell.",
+  },
+  {
     module: "components/chrome/zoom-rects.ts",
     page: "overlay",
     how: "relayed",

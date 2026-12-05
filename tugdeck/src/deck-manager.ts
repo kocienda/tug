@@ -148,7 +148,6 @@ import {
   CANVAS_BACKGROUND_ATTRIBUTE_SELECTOR,
   SPACE_SWITCHING_ATTRIBUTE,
 } from "./components/chrome/space-layer";
-import { TugBannerProvider } from "./components/chrome/tug-banner-bridge";
 import { RateLimitBulletinBridge } from "./components/chrome/rate-limit-bulletin-bridge";
 import { RateLimitStore } from "./lib/rate-limit-store";
 import { autoResumeStore } from "./lib/auto-resume-store";
@@ -2643,9 +2642,6 @@ export class DeckManager implements IDeckManagerStore {
         React.createElement(
           React.Fragment,
           null,
-          React.createElement(TugBannerProvider, {
-            connection: this.connection,
-          }),
           React.createElement(RateLimitBulletinBridge, {
             store: this.rateLimitStore,
           }),

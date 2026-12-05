@@ -556,6 +556,17 @@
       ]
     },
     {
+      "name": "wireRetry",
+      "from": "overlay",
+      "samples": [
+        {}
+      ],
+      "refused": [
+        "now",
+        []
+      ]
+    },
+    {
       "name": "bodyHello",
       "from": "body",
       "samples": [
@@ -3483,6 +3494,22 @@
         {
           "token": 7
         }
+      ],
+      "replies": [
+        null
+      ],
+      "refusedReplies": [
+        true
+      ]
+    },
+    {
+      "receiver": "tugdeck",
+      "member": "reconnectNow",
+      "samples": [
+        {}
+      ],
+      "refused": [
+        true
       ],
       "replies": [
         null

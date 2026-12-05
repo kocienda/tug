@@ -46,6 +46,7 @@
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/connection.ts
+ * @covers tugdeck/src/lib/connection-pill-store.ts
  * @covers tugdeck/src/lib/code-session-store/reducer.ts
  * @covers tugdeck/src/lib/session-restore.ts
  * @covers tugdeck/src/lib/card-services-store.ts
@@ -53,6 +54,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { launchTugApp, type App } from "./_harness";
+import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 
@@ -163,12 +165,13 @@ function submitButtonMode(app: App, cardId: CardId): Promise<string | null> {
   );
 }
 
-/** Whether the app-level "Disconnected — reconnecting…" strip is up. */
-function disconnectStripVisible(app: App): Promise<boolean> {
-  // card-dom: shell — the app-level strip is the deck's, in the shell page.
-  return app.evalJS<boolean>(
-    `document.querySelector('.tug-banner[data-visible="true"]') !== null`,
-  );
+/** The connection pill's selector, in the overlay page. */
+const CONNECTION_PILL = '[data-slot="connection-pill"]';
+
+/** Whether the connection pill is up. It is drawn in the overlay, over every card. */
+async function connectionPillVisible(app: App): Promise<boolean> {
+  const overlay = await overlayReady(app);
+  return overlay.evalJS<boolean>(`document.querySelector('${CONNECTION_PILL}') !== null`);
 }
 
 async function waitForSubmitMode(
@@ -236,9 +239,9 @@ describe.skipIf(!SHOULD_RUN)(
           await waitForSubmitMode(app, "A", "stop");
 
           // --- The real close ------------------------------------------
-          // Every page rides a socket of its own — the shell's and each
-          // card's body's — so the close the user experiences (the wire
-          // going down) drops the shell's and every wire card's.
+          // Every page rides a socket of its own — the shell's, each
+          // card's body's and the overlay's — so the close the user
+          // experiences (the wire going down) drops all of them.
           expect(
             await app.connectionClose(),
             "the app had a connection to close",
@@ -249,14 +252,18 @@ describe.skipIf(!SHOULD_RUN)(
               `${id}: the card's body had a connection to close`,
             ).toBe(true);
           }
+          expect(
+            await (await overlayReady(app)).evalJS<boolean>(`window.__tug.connectionClose()`),
+            "the overlay had a connection to close",
+          ).toBe(true);
 
           // The deck notices the wire is down: submit clamps to the
           // inert Reconnecting mode on a card that had nothing in
           // flight. This is the condition being *represented* — the
           // point is what it is NOT, asserted next.
           //
-          // The app-level disconnect strip is deliberately not asserted
-          // here: it has a 2 s show delay and the reconnect backoff
+          // The connection pill is deliberately not asserted
+          // here: it has a 2 s grace and the reconnect backoff
           // also starts at 2 s, so whether it ever paints is a genuine
           // coin flip. Its end state below is the reliable half.
           await waitForSubmitMode(app, "B", "reconnecting");
@@ -278,13 +285,13 @@ describe.skipIf(!SHOULD_RUN)(
           // The connection retries on its own backoff (2 s doubling to
           // a 30 s cap). The deck must not be left announcing a
           // disconnect — no gesture from the user, and no reload.
-          // card-dom: shell — the app-level strip is the deck's, in the shell page.
-          await app.waitForCondition<boolean>(
-            `document.querySelector('.tug-banner[data-visible="true"]') === null`,
+          // The pill restores, says Reconnected and fades: it is gone after.
+          await (await overlayReady(app)).waitForCondition<boolean>(
+            `document.querySelector('${CONNECTION_PILL}') === null`,
             { timeoutMs: 90_000 },
           );
           expect(
-            await disconnectStripVisible(app),
+            await connectionPillVisible(app),
             "the deck is not left stuck announcing a disconnect",
           ).toBe(false);
 

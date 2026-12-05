@@ -1234,7 +1234,7 @@ enum ToHostName: String, CaseIterable {
     // Placement and gestures.
     case placeCards, cardGesture, cardPlan, spaceCut
     // The overlay's view.
-    case overlayCreate, overlayClaim
+    case overlayCreate, overlayClaim, wireRetry
     // Page lifecycle.
     case bodyHello, painted, bodyThemed, bodyStale, frontendReady, frontendLaunchStalled, launchLap, pageFault, quitConfirmed, quitRequested
     case crossingReady, crossingSolved, bodySurface, bodyCreate, bodyDestroy, bodyDelays, bodyKept, bodyFocus, hmrUpdate
@@ -1261,9 +1261,10 @@ enum ToHostName: String, CaseIterable {
         }
     }
 
-    /// Whether only the overlay page may post it: where it takes the pointer.
+    /// Whether only the overlay page may post it: where it takes the pointer,
+    /// and the connection pill's Try Now.
     var overlayOnly: Bool {
-        self == .overlayClaim
+        self == .overlayClaim || self == .wireRetry
     }
 }
 
@@ -1302,6 +1303,8 @@ enum ToHost {
     case spaceCut(SpaceCut)
     case overlayCreate
     case overlayClaim(CardHitRegion.Claim)
+    /// The connection pill's Try Now: reconnect every page now.
+    case wireRetry
     case bodyHello
     case painted(BodyPainted)
     case bodyThemed(BodyThemed)
@@ -1375,6 +1378,7 @@ enum ToHost {
         case .spaceCut: return .spaceCut(try read(SpaceCut.self))
         case .overlayCreate: _ = try read(EmptyPayload.self); return .overlayCreate
         case .overlayClaim: return .overlayClaim(try read(CardHitRegion.Claim.self))
+        case .wireRetry: _ = try read(EmptyPayload.self); return .wireRetry
         case .bodyHello: _ = try read(EmptyPayload.self); return .bodyHello
         case .painted: return .painted(try read(BodyPainted.self))
         case .bodyThemed: return .bodyThemed(try read(BodyThemed.self))
@@ -1697,6 +1701,8 @@ enum PageCall {
     case requestQuit
     /// Tugcast restarted: take its new cookie for `token`, and reconnect.
     case reauthenticate(token: String)
+    /// Reconnect now rather than on the backoff (the connection pill's Try Now).
+    case reconnectNow
     /// Write the deck root's zoom; resolves once the factor has painted.
     case pageZoomApply(factor: Double)
     /// A rail member's page, as a hand presses its rail's edge: the colours
@@ -1709,13 +1715,14 @@ enum PageCall {
         ("tugdeck", "prepareForTermination"),
         ("tugdeck", "requestQuit"),
         ("tugdeck", "reauthenticate"),
+        ("tugdeck", "reconnectNow"),
         ("bridge", "onPageZoomApply"),
         ("bridge", "onRailEdge"),
     ]
 
     var receiver: String {
         switch self {
-        case .saveState, .prepareForTermination, .requestQuit, .reauthenticate: return "tugdeck"
+        case .saveState, .prepareForTermination, .requestQuit, .reauthenticate, .reconnectNow: return "tugdeck"
         case .pageZoomApply, .railEdge: return "bridge"
         }
     }
@@ -1726,6 +1733,7 @@ enum PageCall {
         case .prepareForTermination: return "prepareForTermination"
         case .requestQuit: return "requestQuit"
         case .reauthenticate: return "reauthenticate"
+        case .reconnectNow: return "reconnectNow"
         case .pageZoomApply: return "onPageZoomApply"
         case .railEdge: return "onRailEdge"
         }
@@ -1740,7 +1748,7 @@ enum PageCall {
     func payloadJSON() -> Data? {
         let encoder = JSONEncoder()
         switch self {
-        case .saveState, .prepareForTermination, .requestQuit, .railEdge: return try? encoder.encode(EmptyPayload())
+        case .saveState, .prepareForTermination, .requestQuit, .railEdge, .reconnectNow: return try? encoder.encode(EmptyPayload())
         case .reauthenticate(let token): return try? encoder.encode(Token(token: token))
         case .pageZoomApply(let factor): return try? encoder.encode(factor)
         }

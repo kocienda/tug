@@ -27,7 +27,13 @@
 import { INVALID } from "../bus/codec";
 import { tugDevLogStore } from "../lib/tug-dev-log-store/tug-dev-log-store";
 import type { PageCall, ToHost, ToPage } from "./declare";
-import { prepareForTerminationCall, reauthenticateCall, requestQuitCall, saveStateCall } from "./declarations/lifecycle";
+import {
+  prepareForTerminationCall,
+  reauthenticateCall,
+  reconnectNowCall,
+  requestQuitCall,
+  saveStateCall,
+} from "./declarations/lifecycle";
 import { PAGE_CALLS, TO_PAGE } from "./registry";
 
 interface HostHandler {
@@ -181,6 +187,7 @@ export interface TugdeckPageCalls {
   prepareForTermination(payload?: unknown): unknown;
   requestQuit(payload?: unknown): unknown;
   reauthenticate(payload?: unknown): unknown;
+  reconnectNow(payload?: unknown): unknown;
 }
 
 /** The `window.tugdeck` members the host calls, each answered through `answerPageCall`. */
@@ -190,5 +197,6 @@ export function tugdeckPageCalls(): TugdeckPageCalls {
     prepareForTermination: callMemberOf(prepareForTerminationCall as PageCall<unknown, unknown>),
     requestQuit: callMemberOf(requestQuitCall as PageCall<unknown, unknown>),
     reauthenticate: callMemberOf(reauthenticateCall as PageCall<unknown, unknown>),
+    reconnectNow: callMemberOf(reconnectNowCall as PageCall<unknown, unknown>),
   };
 }

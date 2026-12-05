@@ -142,6 +142,7 @@ import {
   type BodyBind,
   prepareForTerminationCall,
   reauthenticateCall,
+  reconnectNowCall,
   saveStateCall,
 } from "../host/declarations/lifecycle";
 import { bodyCrossingToPage } from "../host/declarations/geometry";
@@ -1106,6 +1107,10 @@ async function bindBody(bind: BodyBind): Promise<void> {
     },
   );
   answerPageCall(reauthenticateCall, (payload) => reauthenticate(payload, connection));
+  answerPageCall(reconnectNowCall, () => {
+    connection.forceReconnect();
+    return null;
+  });
   window.tugdeck = {
     ...tugdeckPageCalls(),
     diag: {

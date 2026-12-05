@@ -56,3 +56,17 @@ export const overlayClaimToHost = defineToHost<OverlayClaim>({
   samples: [{ all: true }, { rects: [] }, { rects: [{ x: 1, y: 2, width: 3, height: 4 }] }],
   refused: [[], {}, { all: false }, { rects: [{ x: "bad", y: 2, width: 3, height: 4 }] }],
 });
+
+/**
+ * The connection pill's Try Now: reconnect every page now rather than on its
+ * backoff. Every page holds a socket of its own, and the bus between them is
+ * the thing that is down, so the host makes the call in each
+ * (`reconnectNowCall`, `declarations/lifecycle.ts`).
+ */
+export const wireRetryToHost = defineToHost<Record<string, never>>({
+  name: "wireRetry",
+  from: "overlay",
+  codec: empty,
+  samples: [{}],
+  refused: ["now", []],
+});

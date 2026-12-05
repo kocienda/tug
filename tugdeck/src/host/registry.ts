@@ -50,6 +50,7 @@ import {
   requestQuitCall,
   railEdgeCall,
   reauthenticateCall,
+  reconnectNowCall,
   saveStateCall,
 } from "./declarations/lifecycle";
 import {
@@ -106,7 +107,7 @@ import {
   updateActionToHost,
   updateStateToPage,
 } from "./declarations/services";
-import { overlayClaimToHost, overlayCreateToHost } from "./declarations/overlay";
+import { overlayClaimToHost, overlayCreateToHost, wireRetryToHost } from "./declarations/overlay";
 
 /** Every page→host message. */
 export const TO_HOST: readonly ToHost<unknown>[] = [
@@ -118,6 +119,7 @@ export const TO_HOST: readonly ToHost<unknown>[] = [
   // overlay
   overlayCreateToHost,
   overlayClaimToHost,
+  wireRetryToHost,
   // lifecycle
   bodyHelloToHost,
   paintedToHost,
@@ -215,5 +217,6 @@ export const PAGE_CALLS: readonly PageCall<unknown, unknown>[] = [
   requestQuitCall,
   railEdgeCall,
   reauthenticateCall,
+  reconnectNowCall,
   pageZoomApplyCall,
 ] as readonly PageCall<unknown, unknown>[];

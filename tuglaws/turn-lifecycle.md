@@ -30,7 +30,7 @@ The equivalence is the point: because `canSubmit` and `submitButtonMode` are two
 The distinction is what each surface is for. The error banner is the one surface allowed to lock the card body (it sets `inert`), and it is reserved for breakage that does not heal itself. A dropped wire heals itself: the connection retries on its own backoff and the deck restores every card. What the user gets instead is non-blocking and already complete without any error stamp —
 
 - `projectNotices` (`transient-notice.ts`) raises the "Reconnecting… / Lost the connection to the agent." bulletin from `transportState === "offline"`,
-- `tug-banner-bridge.tsx` shows the app-level "Disconnected — reconnecting in Ns…" strip,
+- the connection pill (`connection-pill.tsx`, driven by `connection-pill-store.ts`) stands above every card in the overlay page once a drop outlasts its 2 s grace: "Reconnecting to Tug's server" with a countdown and Try Now, then "Restoring your sessions…", then "Reconnected" and a fade, or "Tug's server isn't answering" after 30 s,
 - and `canSubmit` above already clamps the composer, because it conjoins `transportState === "online"`.
 
 So the stamp bought nothing and cost the card: it was also *sticky*, since no recovery edge cleared it — worst in exactly the case where the wire never came back. `handleTransportOpen` and `handleTransportSettled` now clear a `transport_closed` cause if one reaches them from anywhere, and leave every other cause alone: a `session_state_errored` that merely coincided with an outage is real breakage and still banners.

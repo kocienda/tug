@@ -21,6 +21,8 @@
  *   Claude Code is installed, signed in, and the first session is opened.
  * - `UpdateTug` and `UpdatePill` — the update wizard and its modeless pill,
  *   which hand one zoom rect between them and so share a page.
+ * - `ConnectionPill` — the word about losing tugcast and getting it back,
+ *   which must stand above every card. The update pill steps aside for it.
  * - `WorkspaceNameDialog` — the name New Workspace and Duplicate
  *   Workspace ask for before they make anything, the question the shell
  *   asked (`workspace-name-request.ts`), answered through the gate deck.
@@ -30,6 +32,7 @@
 
 import React from "react";
 
+import { ConnectionPill } from "@/components/chrome/connection-pill";
 import { UpdatePill } from "@/components/chrome/update-pill";
 import { ConfigureTug } from "./configure-tug";
 import { RestoreGate } from "@/components/chrome/restore-gate";
@@ -45,6 +48,7 @@ export function AppGates(): React.ReactElement {
       <ConfigureTug />
       <UpdateTug />
       <UpdatePill />
+      <ConnectionPill />
       <WorkspaceNameDialog />
     </>
   );

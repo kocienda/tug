@@ -98,6 +98,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { useConnectionPillShown } from "@/lib/connection-pill-store";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useUpdateState, type UpdateStage } from "@/lib/update-store";
 import {
@@ -151,7 +152,9 @@ export function UpdatePill(): ReactElement | null {
   const [hidden, setHidden] = useState(false);
 
   const live = isUpdateLive(state.stage);
-  const showing = live && !hidden && !wizardOpen;
+  // The connection pill takes the anchor while it stands; this one comes back after.
+  const connectionShown = useConnectionPillShown();
+  const showing = live && !hidden && !wizardOpen && !connectionShown;
   const pillRef = useRef<HTMLDivElement | null>(null);
 
   // The hide lasts the rest of *this* update's flow and no longer. The component
