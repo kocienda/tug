@@ -115,6 +115,16 @@ pub struct UnitPlan {
     /// an id of its own, so nothing it reports touches the first run's rows.
     #[serde(default)]
     pub run_id: String,
+    /// The call the run began under, when it began under one. Its items are
+    /// that call's: a `start` or `done` from another call begins a run of its
+    /// own rather than landing in this one, whose block is another's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub call: Option<String>,
+    /// Whether `plan` declared the run. An unplanned run is taken over by a
+    /// `plan` its own call makes, so a loop that starts an item before it
+    /// knows the whole list draws one run, not an orphan holding that item.
+    #[serde(default)]
+    pub planned: bool,
 }
 
 impl UnitPlan {
@@ -125,6 +135,7 @@ impl UnitPlan {
             label: label.to_string(),
             unit: "test".into(),
             created_ms: now,
+            call: crate::report::tool_use_id(),
             ..UnitPlan::default()
         }
     }
@@ -359,6 +370,46 @@ impl UnitRun {
         }
     }
 
+    /// This unplanned run under `plan`, the run a `plan` from the call that
+    /// began it takes over. Each row moves to the first cell of the plan
+    /// that lists its name and no earlier row took, keeping its status and
+    /// start, and the run keeps its id, so the panel it already drew is the
+    /// one that fills. A run with a landed row, or one whose row the plan
+    /// does not list, is not taken over: `None`, and the plan is a run of
+    /// its own.
+    fn replanned(&self, mut plan: UnitPlan) -> Option<UnitRun> {
+        let mut taken = vec![false; plan.names.len()];
+        let mut moved = Vec::new();
+        for (old, row) in &self.rows {
+            if row.status.landed() {
+                return None;
+            }
+            let name = self.plan.names.get(*old)?;
+            let index = (0..plan.names.len()).find(|&i| !taken[i] && plan.names[i] == *name)?;
+            taken[index] = true;
+            moved.push((index, row.clone()));
+        }
+        plan.run_id = self.plan.run_id.clone();
+        let mut run = UnitRun {
+            plan,
+            rows: BTreeMap::new(),
+        };
+        for (index, row) in moved {
+            let median = row.median.or(run.plan.median(index));
+            let name = run.display_name(index);
+            run.rows.insert(
+                index,
+                UnitRow {
+                    name,
+                    index,
+                    median,
+                    ..row
+                },
+            );
+        }
+        Some(run)
+    }
+
     /// Item `name` starts now, in the cell [`Self::slot_for_start`] names. A
     /// plan's median rides the row unless `median` overrides it. A landed
     /// cell is final, so a start on one changes nothing; answers the index
@@ -581,7 +632,20 @@ fn current_run_dir(label_dir: &Path) -> Option<PathBuf> {
 /// that never calls `plan` still draws. The first caller's id is linked into
 /// place, so two parallel first calls agree on one run.
 fn live_run_dir(label_dir: &Path) -> Option<PathBuf> {
+    let caller = crate::report::tool_use_id();
     if let Some(dir) = current_run_dir(label_dir) {
+        let theirs = run_call(&dir);
+        let another_call = caller.is_some() && theirs.is_some() && theirs != caller;
+        if !another_call {
+            return Some(dir);
+        }
+        // The live run is another call's. This call's run is named for the
+        // call, so parallel first calls from it agree on one run.
+        let id = format!("call-{}", safe_label(caller.as_deref().unwrap_or_default()));
+        let dir = label_dir.join(&id);
+        if current_run_dir(label_dir).as_ref() != Some(&dir) {
+            write_whole(&label_dir.join("current"), id.as_bytes());
+        }
         return Some(dir);
     }
     std::fs::create_dir_all(label_dir).ok()?;
@@ -594,6 +658,12 @@ fn live_run_dir(label_dir: &Path) -> Option<PathBuf> {
         Ok(()) => Some(label_dir.join(id)),
         Err(_) => current_run_dir(label_dir),
     }
+}
+
+/// The call the run in `dir` began under, as its plan recorded it.
+fn run_call(dir: &Path) -> Option<String> {
+    let bytes = std::fs::read(dir.join("plan.json")).ok()?;
+    serde_json::from_slice::<UnitPlan>(&bytes).ok()?.call
 }
 
 /// Begin a planned run: its directory, `current` repointed at it by rename,
@@ -744,6 +814,42 @@ fn last_text(dir: &Path) -> String {
     std::fs::read_to_string(dir.join("text")).unwrap_or_default()
 }
 
+/// The run a `plan` reports to, written with its plan and rows. A plan is a
+/// new run, whatever ran under the label before it, with one exception: the
+/// unplanned run this same call began, which it takes over while none of its
+/// items has landed (see [`UnitRun::replanned`]).
+fn plan_run(label_dir: &Path, plan: UnitPlan, now: i64) -> (PathBuf, UnitRun) {
+    let caller = crate::report::tool_use_id();
+    let adopted = current_run_dir(label_dir).and_then(|dir| {
+        let prior = load(&dir, &plan.label, now);
+        let began_here = !prior.plan.planned && caller.is_some() && prior.plan.call == caller;
+        let run = began_here
+            .then(|| prior.replanned(plan.clone()))
+            .flatten()?;
+        Some((dir, prior, run))
+    });
+    if let Some((dir, prior, run)) = adopted {
+        for old in prior.rows.keys().filter(|i| !run.rows.contains_key(i)) {
+            let _ = std::fs::remove_file(dir.join("units").join(format!("{old}.json")));
+        }
+        save_plan(&dir, &run.plan);
+        for row in run.rows.values() {
+            save_row(&dir, row);
+        }
+        return (dir, run);
+    }
+    let dir = begin_run(label_dir, &mint_run_id(), now);
+    let run = UnitRun {
+        plan: UnitPlan {
+            run_id: run_id_of(&dir),
+            ..plan
+        },
+        rows: BTreeMap::new(),
+    };
+    save_plan(&dir, &run.plan);
+    (dir, run)
+}
+
 /// `report` as the run's last: it says the run finished.
 fn finished(report: RunReport) -> RunReport {
     RunReport {
@@ -804,15 +910,7 @@ pub fn run_unit(call: UnitCall) {
         return;
     };
     let now = now_ms();
-    let dir = match &call {
-        // A plan is a new run, whatever ran under the label before it.
-        UnitCall::Plan { .. } => Some(begin_run(&label_dir, &mint_run_id(), now)),
-        _ => live_run_dir(&label_dir),
-    };
-    let Some(dir) = dir else {
-        return;
-    };
-    match call {
+    let call = match call {
         UnitCall::Plan {
             label,
             text,
@@ -823,24 +921,31 @@ pub fn run_unit(call: UnitCall) {
             of,
         } => {
             let medians = parse_medians(&medians, of.len());
-            let run = UnitRun {
-                plan: UnitPlan {
-                    label,
-                    unit: unit.unwrap_or_else(|| "test".into()),
-                    jobs,
-                    needles,
-                    names: of,
-                    medians,
-                    created_ms: now,
-                    run_id: run_id_of(&dir),
-                },
-                rows: BTreeMap::new(),
+            let plan = UnitPlan {
+                label,
+                unit: unit.unwrap_or_else(|| "test".into()),
+                jobs,
+                needles,
+                names: of,
+                medians,
+                created_ms: now,
+                run_id: String::new(),
+                call: crate::report::tool_use_id(),
+                planned: true,
             };
-            save_plan(&dir, &run.plan);
-            let text =
-                text.unwrap_or_else(|| format!("{} {}s", run.plan.names.len(), run.plan.unit));
+            let text = text.unwrap_or_else(|| format!("{} {}s", plan.names.len(), plan.unit));
+            let (dir, run) = plan_run(&label_dir, plan, now);
             post(&dir, &run, &text);
+            return;
         }
+        other => other,
+    };
+    let Some(dir) = live_run_dir(&label_dir) else {
+        return;
+    };
+    match call {
+        // Answered above: a plan picks its own run.
+        UnitCall::Plan { .. } => {}
         UnitCall::Start {
             name,
             slot: None,
@@ -1207,6 +1312,8 @@ mod tests {
                 names,
                 created_ms: 0,
                 run_id: "run-a".into(),
+                call: None,
+                planned: true,
             },
             rows: BTreeMap::new(),
         }
@@ -1578,5 +1685,53 @@ mod tests {
         let again = live_run_dir(label.path()).unwrap();
         assert_eq!(first, again);
         assert!(!run_id_of(&first).is_empty());
+    }
+
+    /// A loop that starts its first item before it knows the list: the plan
+    /// that follows takes the run over, the running item lands in the plan's
+    /// cell for it, and the run keeps its id.
+    #[test]
+    fn a_plan_takes_over_the_unplanned_run_it_follows() {
+        let mut early = UnitRun {
+            plan: UnitPlan {
+                run_id: "run-u".into(),
+                ..UnitPlan::unplanned("looks", 0)
+            },
+            rows: BTreeMap::new(),
+        };
+        early.start("build", None, None, 5);
+        let plan = planned(&["build", "a", "b"], &["30", "-", "-"]).plan;
+        let run = early.replanned(plan).expect("taken over");
+        assert_eq!(run.plan.run_id, "run-u");
+        assert_eq!(run.plan.names, ["build", "a", "b"]);
+        assert!(run.plan.planned);
+        let build = &run.rows[&0];
+        assert_eq!(
+            (build.status, build.started_at_ms, build.median),
+            (UnitStatus::Running, Some(5), Some(30.0))
+        );
+        assert_eq!(
+            statuses(&run),
+            [
+                UnitStatus::Running,
+                UnitStatus::Pending,
+                UnitStatus::Pending
+            ]
+        );
+    }
+
+    /// An early item that landed, or one the plan does not list, keeps the
+    /// unplanned run as it was: the plan is a run of its own.
+    #[test]
+    fn a_plan_leaves_an_unplanned_run_with_a_landed_or_unlisted_item() {
+        let plan = planned(&["build", "a"], &[]).plan;
+
+        let mut landed = UnitRun::default();
+        landed.done("build", None, UnitStatus::Pass, Landing::default(), 5);
+        assert_eq!(landed.replanned(plan.clone()), None);
+
+        let mut unlisted = UnitRun::default();
+        unlisted.start("compile", None, None, 5);
+        assert_eq!(unlisted.replanned(plan), None);
     }
 }

@@ -614,6 +614,34 @@ describe("a reconnect re-binds the same server and reloads only a restarted one"
     expect(sentActions().filter((a) => a.startsWith("request_"))).toEqual(["request_inflight"]);
   });
 
+  it("the same server, a rotated card whose bridge was reaped: the ack's new address is rebuilt and read", () => {
+    // The card's stores are keyed by the address it first spawned under; a
+    // rotation seated the line on a later segment. While the wire was down
+    // the server reaped the address's bridge, so the reconnect's resume
+    // spawn, sent under the seat the ledger names, comes back under the seat
+    // as a new address. The binding moves, the stores are rebuilt — and a
+    // rebuilt bag holds nothing until it is read.
+    const cardId = "reconnect-rotated-reaped";
+    const address = "sess-rotated-address";
+    const seat = "sess-rotated-seat";
+    const { deck, services } = launched(cardId, address);
+    const binding = cardSessionBindingStore.getBinding(cardId)!;
+    cardSessionBindingStore.setBinding(cardId, { ...binding, seatedSessionId: seat });
+
+    bounceTheWire();
+    reassertOnReconnect(asDeck(deck), reconnectedConnection("srv-A", "srv-A"));
+    answerTheBindingsQuery(cardId, seat);
+    sentFrames.length = 0;
+    ack(cardId, seat, "resume");
+
+    const rebuilt = cardServicesStore.getServices(cardId);
+    expect(rebuilt, "the stores follow the ack's address").not.toBe(services);
+    expect(rebuilt?.tugSessionId).toBe(seat);
+    expect(findRequestReplayFrames(), "a rebuilt bag is read, for its first reason").toEqual([
+      { tugSessionId: seat, reason: "launch" },
+    ]);
+  });
+
   it("the same server, a card the ledger no longer names: that card alone is cleared", () => {
     const cardId = "reconnect-unlisted";
     const { deck } = launched(cardId, "sess-reconnect-unlisted");

@@ -516,6 +516,60 @@ fn a_second_plan_under_one_label_is_a_second_run() {
     );
 }
 
+/// A loop that starts an item before it can list them all (a build, then
+/// the items the build lists) plans after that start. The plan takes over
+/// the run its own call began, so the early item is the plan's cell and the
+/// block draws one run, not an orphan left running beside the real one. A
+/// plan from another call never takes a run over.
+#[test]
+fn a_plan_after_an_early_start_in_one_call_is_one_run() {
+    let (_dir, tmp) = scratch();
+    let (port, requests) = fake_tugcast(Answer::Ok);
+    register_fake_instance(&tmp, port);
+    let call = |tool_use: &str, args: &[&str]| {
+        let mut cmd = report(&tmp);
+        cmd.env("TUG_SESSION_ID", "seg-0")
+            .env("TUG_TOOL_USE_ID", tool_use)
+            .arg("unit")
+            .args(args);
+        silent(&mut cmd);
+        requests.recv_timeout(Duration::from_secs(5)).unwrap()
+    };
+
+    let early = call("toolu_A", &["start", "looks", "build"]);
+    let planned = call(
+        "toolu_A",
+        &[
+            "plan", "looks", "--unit", "picture", "--of", "build", "a", "b",
+        ],
+    );
+    assert_eq!(
+        planned["run_id"], early["run_id"],
+        "the plan took the run over"
+    );
+    assert_eq!(planned["unit"], "picture");
+    let units = planned["units"].as_array().unwrap();
+    assert_eq!(units.len(), 3);
+    assert_eq!(
+        (units[0]["name"].clone(), units[0]["status"].clone()),
+        ("build".into(), "running".into())
+    );
+    let landed = call("toolu_A", &["done", "looks", "build", "pass"]);
+    assert_eq!(landed["run_id"], early["run_id"]);
+    assert_eq!(landed["units"][0]["status"], "pass");
+
+    // The next call's early start does not land in this call's finished
+    // run, whose block is another's: it begins its own, which its plan
+    // then takes over.
+    let again = call("toolu_B", &["start", "looks", "build"]);
+    assert_ne!(again["run_id"], early["run_id"]);
+    let units = again["units"].as_array().unwrap();
+    assert_eq!(units.len(), 1, "no row of the earlier run rides along");
+    let replanned = call("toolu_B", &["plan", "looks", "--of", "build", "a"]);
+    assert_eq!(replanned["run_id"], again["run_id"]);
+    assert_eq!(replanned["units"][0]["status"], "running");
+}
+
 /// With no calling session a unit loop keeps nothing and sends nothing.
 #[test]
 fn a_unit_loop_with_no_calling_session_keeps_nothing() {
