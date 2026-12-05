@@ -45,10 +45,8 @@ pub const REPORT_GAPS_SCHEMA_VERSION: i64 = 3;
 
 /// Registered migrations, each keyed by the on-disk version it upgrades
 /// *from*.
-const REPORT_GAPS_MIGRATIONS: &[(i64, &str)] = &[
-    (1, CREATE_CALL_TIMES_SQL),
-    (2, CREATE_SESSION_CLEARS_SQL),
-];
+const REPORT_GAPS_MIGRATIONS: &[(i64, &str)] =
+    &[(1, CREATE_CALL_TIMES_SQL), (2, CREATE_SESSION_CLEARS_SQL)];
 
 /// How long a Bash call runs before its silence is worth a row.
 pub const GAP_THRESHOLD_MS: i64 = 20_000;

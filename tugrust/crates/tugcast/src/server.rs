@@ -273,7 +273,9 @@ async fn report_gaps_clear_handler(
     let (Some(session), Some(through)) = (session, through) else {
         return (
             StatusCode::BAD_REQUEST,
-            axum::Json(serde_json::json!({ "status": "error", "message": "needs session and through" })),
+            axum::Json(
+                serde_json::json!({ "status": "error", "message": "needs session and through" }),
+            ),
         )
             .into_response();
     };
