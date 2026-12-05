@@ -2518,28 +2518,42 @@ fn with_reaudit(place: String, stage: ArcStage, reading: &ArcReading) -> String 
 /// than regretted after: a branch carrying rounds with no worktree is an
 /// `Err`, and the arc stops with the sentence that says how to get the seat
 /// back.
+///
+/// **A seat is never made over an arc that has ended.** The dispatch asks
+/// whether the arc ended before it calls this, and awaits lie between that
+/// answer and the seat, so a join can land in the gap. The question is asked
+/// again in here, where the writes are: an implement seat is made through
+/// [`tugarc_core::ops::create_for_dispatch`], which asks it beside the
+/// `created` line, and an audit asks it before it reads the seat. Either
+/// answers [`SeatRefusal::Ended`], which the caller stops on without writing
+/// a stop, since any line over an ended arc starts its record again.
 fn seat_for(
     paths: &tugcore::instance::Paths,
     project: &Path,
     name: &str,
     stage: ArcStage,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, SeatRefusal> {
     match stage {
         ArcStage::Implement => {
             let rounds = tugarc_core::ops::rounds_a_rebuild_would_lose(project, name);
             if rounds > 0 {
-                return Err(format!(
+                return Err(SeatRefusal::Unavailable(format!(
                     "the arc's branch carries {rounds} round(s) and its worktree is gone, so \
                      making the seat would rebuild the branch from its base and lose them. \
                      Re-attach the worktree by hand — `git worktree add .tug/worktrees/{name} \
                      tugarc/{name}` from the project root — and run the arc again."
-                ));
+                )));
             }
-            tugarc_core::ops::create_in(paths, project, name, None, false, None)
-                .map(|outcome| PathBuf::from(outcome.worktree))
-                .map_err(|e| e.to_string())
+            match tugarc_core::ops::create_for_dispatch(paths, project, name) {
+                Ok(Some(outcome)) => Ok(PathBuf::from(outcome.worktree)),
+                Ok(None) => Err(SeatRefusal::Ended),
+                Err(e) => Err(SeatRefusal::Unavailable(e.to_string())),
+            }
         }
         ArcStage::Audit => {
+            if tugarc_core::ops::generation_ended_or_ending(paths, project, name) {
+                return Err(SeatRefusal::Ended);
+            }
             let worktree = tugarc_core::ops::worktree_path(project, name);
             let branch = tugarc_core::ops::branch_exists(project, &format!("tugarc/{name}"));
             if branch && worktree.is_dir() {
@@ -2550,32 +2564,57 @@ fn seat_for(
                 (false, true) => "its branch is",
                 _ => "its worktree is",
             };
-            Err(format!(
+            Err(SeatRefusal::Unavailable(format!(
                 "the audit has nothing to read: {missing} gone, and an audit never makes a \
                  seat, since one made here would be an empty arc cut from the base. If the \
                  arc was joined or discarded, there is nothing left to audit; if its worktree \
                  was removed by hand, re-attach it with `git worktree add .tug/worktrees/{name} \
                  tugarc/{name}` from the project root and run the arc again."
-            ))
+            )))
         }
         ArcStage::Devise | ArcStage::Review => Ok(project.to_path_buf()),
     }
+}
+
+/// Why [`seat_for`] made no seat.
+#[derive(Debug, PartialEq)]
+enum SeatRefusal {
+    /// The arc's newest generation has ended, or a join or discard of it is
+    /// in flight. Nothing was made and nothing may be written.
+    Ended,
+    /// The seat could not be made; the sentence says why, and rides the stop.
+    Unavailable(String),
 }
 
 /// [`seat_for`] off the blocking pool, and the stop when it fails.
 ///
 /// `Some(seat)` is a path that exists for the stages that need one. `None`
 /// means the arc has already been stopped as `seat unavailable`, its note
-/// carrying `create_in`'s error, and the caller returns.
+/// carrying `create_in`'s error, or that the arc has ended and nothing was
+/// written; either way the caller returns.
 async fn seat_or_stop(ctx: &ArcContext, arc: &BoundArc, stage: ArcStage) -> Option<PathBuf> {
     let (project, name) = (arc.project.clone(), arc.name.clone());
     let paths = Arc::clone(&ctx.paths);
     let outcome = tokio::task::spawn_blocking(move || seat_for(&paths, &project, &name, stage))
         .await
-        .unwrap_or_else(|join| Err(format!("the seat task did not finish: {join}")));
+        .unwrap_or_else(|join| {
+            Err(SeatRefusal::Unavailable(format!(
+                "the seat task did not finish: {join}"
+            )))
+        });
     match outcome {
         Ok(seat) => Some(seat),
-        Err(error) => {
+        Err(SeatRefusal::Ended) => {
+            info!(
+                target: "dev::session-lifecycle",
+                event = "arc.seat_skipped",
+                arc = %arc.name,
+                stage = stage.as_str(),
+                reason = "the arc has ended",
+            );
+            None
+        }
+        Err(SeatRefusal::Unavailable(error)) => {
             // The error rides as a note, the carriage `NeedsDecision` and
             // `RecordsDisagree` use: the reason vocabulary is closed and
             // cannot carry a payload, and a receipt that only says the seat
@@ -2588,6 +2627,37 @@ async fn seat_or_stop(ctx: &ArcContext, arc: &BoundArc, stage: ArcStage) -> Opti
             None
         }
     }
+}
+
+/// What [`dispatch_lines`] did.
+enum DispatchLines {
+    /// The arc had ended, or was ending, and no line was written.
+    Ended(&'static str),
+    /// The owner line (when there is an instance to name) and the dispatch
+    /// line were appended, each with its own outcome.
+    Written {
+        owner: Option<Result<(), tugtool_core::error::TugError>>,
+        dispatch: Result<(), tugtool_core::error::TugError>,
+    },
+}
+
+/// The owner and dispatch lines a rotation writes, behind one last
+/// [`ended_reason`] taken in the same blocking task, so nothing yields between
+/// the answer and the append. A rotation's guards above this one are cheap
+/// early outs; this is the one that stands beside the write.
+fn dispatch_lines(
+    paths: &Paths,
+    project: &Path,
+    name: &str,
+    instance: Option<&str>,
+    stage: ArcStage,
+) -> DispatchLines {
+    if let Some(reason) = ended_reason(paths, project, name) {
+        return DispatchLines::Ended(reason);
+    }
+    let owner = instance.map(|instance| append_arc_owner(paths, project, name, instance));
+    let dispatch = append_arc_dispatch(paths, project, name, stage);
+    DispatchLines::Written { owner, dispatch }
 }
 
 /// Why the arc is no longer the runner's to act on, read fresh, or `None`
@@ -3193,20 +3263,6 @@ async fn rotate(
         ));
 
     let dispatched_at = reading.record.stages.len();
-    // **The last look before the first line.** The seat and the doctor took
-    // awaits of their own, and a join can begin and end inside them; the
-    // owner and dispatch lines below are the first this rotation writes, and
-    // over an arc that has ended they would be the arc recreated.
-    if let Some(reason) = arc_ended_or_joining(ctx, arc).await {
-        info!(
-            target: "dev::session-lifecycle",
-            event = "arc.rotate_skipped",
-            arc = %arc.name,
-            stage = rotation.stage.as_str(),
-            reason,
-        );
-        return;
-    }
     // **The seat's owner, before the seat exists.** The arc log is shared
     // across every instance over one checkout, so a second tugcast reads this
     // arc and — unable to snapshot a session living in this process — cannot
@@ -3216,15 +3272,7 @@ async fn rotate(
     // the gap must not leave a seat nobody can attribute. No instance id
     // (a standalone launch, a `cargo`-driven test) writes nothing at all —
     // an unowned arc is every runner's to judge, which is today's behavior.
-    if let Some(instance) = ctx.paths.instance_id.clone() {
-        let outcome = tokio::task::spawn_blocking({
-            let paths = Arc::clone(&ctx.paths);
-            let (project, name) = (project.clone(), name.clone());
-            move || append_arc_owner(&paths, &project, &name, &instance)
-        })
-        .await;
-        report_append(&project, &name, "arc-owner", outcome);
-    }
+    //
     // **Intent before the act.** A crash between the wheel firing and the
     // bridge's `arc-stage` line leaves a seat the record cannot explain, and
     // the restarted runner read it as a taken card — a wrong stop, and one
@@ -3232,13 +3280,48 @@ async fn rotate(
     // "re-rotate this stage" instead. It reports the way every other append
     // here reports, and does not stop the rotation: a rotation that happened
     // is better than one refused over its own footnote.
-    let outcome = tokio::task::spawn_blocking({
+    //
+    // **The last look is taken where the lines are written.** The seat and
+    // the doctor took awaits of their own, and a join can begin and end
+    // inside them; these are the first lines this rotation writes, and over
+    // an arc that has ended they would be the arc recreated.
+    let written = tokio::task::spawn_blocking({
         let paths = Arc::clone(&ctx.paths);
         let (project, name, stage) = (project.clone(), name.clone(), rotation.stage);
-        move || append_arc_dispatch(&paths, &project, &name, stage)
+        let instance = ctx.paths.instance_id.clone();
+        move || dispatch_lines(&paths, &project, &name, instance.as_deref(), stage)
     })
     .await;
-    report_append(&project, &name, "arc-dispatch", outcome);
+    match written {
+        Ok(DispatchLines::Ended(reason)) => {
+            info!(
+                target: "dev::session-lifecycle",
+                event = "arc.rotate_skipped",
+                arc = %arc.name,
+                stage = rotation.stage.as_str(),
+                reason,
+            );
+            return;
+        }
+        Ok(DispatchLines::Written { owner, dispatch }) => {
+            if let Some(owner) = owner {
+                report_append(&project, &name, "arc-owner", Ok(owner));
+            }
+            report_append(&project, &name, "arc-dispatch", Ok(dispatch));
+        }
+        Err(join) => {
+            // A task that did not finish reads as ended, as
+            // [`arc_ended_or_joining`] reads it: nothing is known to have
+            // been written, and a rotation sent without its dispatch line is
+            // the gap that line exists to explain.
+            warn!(
+                arc = %arc.name,
+                error = %join,
+                "the dispatch lines' task did not finish; the rotation is skipped",
+            );
+            return;
+        }
+    }
     // **The pick-up is said before the ask** ([B03]). A rotated resume is the
     // arc running again, and the line that says so goes down before the
     // rotation sends its prompt, so the transcript reads in the order things
@@ -7161,6 +7244,87 @@ Some context.
         }
     }
 
+    /// **The seat and the dispatch lines ask whether the arc ended where they
+    /// write.** A rotation's early guard answers before awaits a join can land
+    /// inside, so the seat and the owner and dispatch lines ask again beside
+    /// their own writes. Asked for after a terminal line, an implement seat,
+    /// an audit seat and the dispatch lines each write nothing to the log —
+    /// no `created`, no stop, no `arc-owner` and no `arc-dispatch` — and make
+    /// no branch and no worktree.
+    #[tokio::test]
+    async fn a_seat_or_dispatch_asked_for_after_a_terminal_line_writes_nothing() {
+        for ending in ["joined via card", "discarded"] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            plain_arc_at_implement(root);
+            let paths = Paths::from_env();
+            let (ctx, entry, _register_rx) = harness(root).await;
+            let arc = bound_arcs(&ctx)
+                .await
+                .into_iter()
+                .next()
+                .expect("the bound arc");
+            match ending {
+                "discarded" => {
+                    tugarc_core::append_arc_log(&paths, root, "demo", "discarded", "").unwrap()
+                }
+                _ => tugarc_core::append_arc_log(&paths, root, "demo", "abc1234", ending).unwrap(),
+            }
+            let after_ending = demo_markers(root);
+
+            for stage in [ArcStage::Implement, ArcStage::Audit] {
+                assert_eq!(
+                    seat_for(&paths, root, "demo", stage),
+                    Err(SeatRefusal::Ended),
+                    "{ending}: the {} seat reads the arc as ended",
+                    stage.as_str()
+                );
+                assert_eq!(seat_or_stop(&ctx, &arc, stage).await, None);
+            }
+            assert!(matches!(
+                dispatch_lines(&paths, root, "demo", Some("release-main"), ArcStage::Audit),
+                DispatchLines::Ended(_)
+            ));
+
+            assert_eq!(
+                demo_markers(root),
+                after_ending,
+                "{ending}: nothing was written after the terminal line"
+            );
+            assert!(
+                !tugarc_core::ops::branch_exists(root, "tugarc/demo"),
+                "{ending}: no branch was cut"
+            );
+            assert!(
+                !tugarc_core::ops::worktree_path(root, "demo").exists(),
+                "{ending}: no seat was made"
+            );
+            assert!(prompt_texts(&queued(&entry).await).is_empty());
+        }
+    }
+
+    /// The dispatch lines over a live arc are written, owner first.
+    #[tokio::test]
+    async fn the_dispatch_lines_over_a_live_arc_are_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        plain_arc_at_implement(root);
+        let paths = Paths::from_env();
+        let before = demo_markers(root);
+        let DispatchLines::Written { owner, dispatch } =
+            dispatch_lines(&paths, root, "demo", Some("release-main"), ArcStage::Implement)
+        else {
+            panic!("a live arc's dispatch lines are written");
+        };
+        assert!(owner.is_some_and(|o| o.is_ok()));
+        assert!(dispatch.is_ok());
+        let after = demo_markers(root);
+        assert_eq!(
+            &after[before.len()..],
+            ["arc-owner release-main", "arc-dispatch implement"]
+        );
+    }
+
     /// **An audit never makes its seat.** An audit dispatched for an arc with
     /// no branch and no worktree has nothing to read, so it stops as seat
     /// unavailable with a sentence saying so, and the branch an idempotent
@@ -7172,7 +7336,10 @@ Some context.
         plain_arc_at_implement(root);
         let paths = Paths::from_env();
 
-        let refused = seat_for(&paths, root, "demo", ArcStage::Audit).unwrap_err();
+        let Err(SeatRefusal::Unavailable(refused)) = seat_for(&paths, root, "demo", ArcStage::Audit)
+        else {
+            panic!("the audit's seat is refused with a sentence");
+        };
         assert!(refused.contains("nothing to read"), "{refused}");
         assert!(!tugarc_core::ops::branch_exists(root, "tugarc/demo"));
 

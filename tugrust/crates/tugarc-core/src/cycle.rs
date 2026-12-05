@@ -2856,6 +2856,13 @@ pub enum LinkStatus {
 /// an undo of a join or a discard rebuilds the arc, so the generation reads
 /// open again, and a redo re-applies the ending it undid. Neither opens a new
 /// generation, because the rebuilt arc is the same one.
+///
+/// A join stands against any later `discarded` or `released` line in the
+/// same generation: the work is on the base, so such a line discards a
+/// leftover of the arc and never the landed work. Only an undo that reverses
+/// the join changes how the generation reads, after which a later discard
+/// reads as discarded again. This is what `arc show` reads too, so the cycle
+/// and the arc agree on a log where a stage was seated after the join.
 pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
     link_ending(log_text, link).0
 }
@@ -2901,7 +2908,10 @@ fn link_ending<'a>(log_text: &'a str, link: &CycleArc) -> (LinkStatus, Option<&'
             } else {
                 LinkStatus::Joined
             };
-            *ending = Some((status, timestamp));
+            let joined = matches!(*ending, Some((LinkStatus::Joined, _)));
+            if !(joined && status == LinkStatus::Discarded) {
+                *ending = Some((status, timestamp));
+            }
         } else if marker == "undone" {
             let reverses = match *ending {
                 Some((LinkStatus::Joined, _)) => note.starts_with("reversed join"),
@@ -5053,6 +5063,58 @@ mod tests {
 2026-11-01T02:00:00Z  a  undone  reversed replay (operation 3)
 ";
         assert_eq!(link_status(replayed, &link), LinkStatus::Joined);
+    }
+
+    #[test]
+    fn a_join_stands_against_a_later_discard_in_its_generation() {
+        // The Liven arc log: a stage seated 300 ms after the join, and the
+        // user discarding what it left ten minutes later. The work is on the
+        // base, so the entry is joined and the cycle has landed it.
+        let start = "2026-12-03T16:05:19.189Z";
+        let log = format!(
+            "{start}  liven-script-refinements  arc-start  brief.md\n\
+2026-12-03T17:17:48.503Z  liven-script-refinements  559bc7e7  joined via card
+2026-12-03T17:17:48.809Z  liven-script-refinements  created
+2026-12-03T17:17:48.907Z  liven-script-refinements  arc-owner  release-main
+2026-12-03T17:17:48.907Z  liven-script-refinements  arc-dispatch  audit
+2026-12-03T17:17:49.157Z  liven-script-refinements  arc-stage  audit 1ac2c4c9-419a-4779-bddd-c6178be877c5 opus
+2026-12-03T17:28:26.697Z  liven-script-refinements  discarded  via card
+"
+        );
+        let link = CycleArc {
+            name: "liven-script-refinements".into(),
+            created: Some(start.into()),
+        };
+        assert_eq!(link_status(&log, &link), LinkStatus::Joined);
+        assert_eq!(
+            link_ending(&log, &link).1,
+            Some("2026-12-03T17:17:48.503Z")
+        );
+        let one = of(vec![linked(1, &[], Some(("liven-script-refinements", start)))]);
+        assert_eq!(entry_states(&log, &one), vec![(1, EntryState::Joined)]);
+        let view = view_cycle_in(&log, &one);
+        assert_eq!(view.landed, 1);
+        assert!(view.closed);
+
+        // The historical spelling of a discard is held to the same rule.
+        let released = log.replace("discarded  via card", "released");
+        assert_eq!(link_status(&released, &link), LinkStatus::Joined);
+
+        // An undo that reverses the join clears it, and a discard after that
+        // drops the entry as it always did.
+        let undone = "\
+2026-11-01T00:00:00Z  a  arc-start  brief.md
+2026-11-01T01:00:00Z  a  302d43b5d1  joined
+2026-11-01T02:00:00Z  a  undone  reversed join (operation 4)
+2026-11-01T03:00:00Z  a  discarded
+";
+        let a = CycleArc {
+            name: "a".into(),
+            created: Some(T0.into()),
+        };
+        assert_eq!(link_status(undone, &a), LinkStatus::Discarded);
+        let one_a = of(vec![linked(1, &[], Some(("a", T0)))]);
+        assert_eq!(entry_states(undone, &one_a), vec![(1, EntryState::Dropped)]);
     }
 
     #[test]

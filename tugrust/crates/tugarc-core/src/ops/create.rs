@@ -133,8 +133,54 @@ pub fn create_in(
     carry: bool,
     base: Option<&str>,
 ) -> Result<CreateOutcome, ArcError> {
+    create(paths, repo_root, name, description, carry, base, false)
+        .map(|outcome| outcome.expect("an unguarded create always answers with an arc"))
+}
+
+/// [`create_in`] for a stage's seat: `Ok(None)` when the name's newest
+/// generation has ended or is ending, with nothing made and nothing written.
+///
+/// A dispatch reads the arc and seats a stage after awaits of its own, and a
+/// join can land in between. A seat made then is the arc recreated: a branch
+/// cut fresh from the base, and a `created` line after the terminal one that
+/// starts the arc log's record of the name again. So the question is asked
+/// twice, here where the writes are: before any git runs, and again
+/// immediately before the `created` line, where a generation that ended
+/// while the worktree was being made has the branch and worktree it just
+/// made rolled back and its line left unwritten. The answer is
+/// [`crate::log::arc_has_ended`]'s, beside a join or discard in flight, so
+/// there is one reading of the log's grammar.
+pub fn create_for_dispatch(
+    paths: &Paths,
+    repo_root: &Path,
+    name: &str,
+) -> Result<Option<CreateOutcome>, ArcError> {
+    create(paths, repo_root, name, None, false, None, true)
+}
+
+/// Whether the name's newest generation has ended, or a join or discard of
+/// it is between its first act and its terminal line.
+pub fn generation_ended_or_ending(paths: &Paths, repo_root: &Path, name: &str) -> bool {
+    let repo_root = main_repo_root(repo_root);
+    crate::log::arc_has_ended(paths, &repo_root, name)
+        || super::join_in_flight(paths, &repo_root, name)
+        || super::discard_in_flight(paths, &repo_root, name)
+}
+
+fn create(
+    paths: &Paths,
+    repo_root: &Path,
+    name: &str,
+    description: Option<String>,
+    carry: bool,
+    base: Option<&str>,
+    guarded: bool,
+) -> Result<Option<CreateOutcome>, ArcError> {
     validate_arc_name(name).map_err(ArcError::InvalidName)?;
     let repo_root = main_repo_root(repo_root);
+    if guarded && generation_ended_or_ending(paths, &repo_root, name) {
+        return Ok(None);
+    }
     reconcile_branches(paths, &repo_root, &mut Vec::new());
     let base_branch = match base {
         Some(requested) => {
@@ -171,7 +217,7 @@ pub fn create_in(
         };
         let (base_dirt, off_base) = base_census(&repo_root, &base);
         let base_dirt = with_carried(base_dirt, carried);
-        return Ok(CreateOutcome {
+        return Ok(Some(CreateOutcome {
             name: name.to_string(),
             id,
             description,
@@ -182,7 +228,7 @@ pub fn create_in(
             created: false,
             base_dirt,
             off_base,
-        });
+        }));
     }
 
     // Clean up any partial leftovers from a half-built or stale incarnation.
@@ -262,6 +308,18 @@ pub fn create_in(
     // `tugcast`'s draft engine is a second parser of this file that keeps every
     // non-empty note as a per-round authoring instruction, and skips empty ones.
     // A note here would read as an instruction the user never gave.
+    //
+    // A seat's create asks again here, the last moment before the line: a
+    // generation that ended while the worktree was being made gets no line,
+    // and the branch and worktree made for it are taken back down.
+    if guarded && generation_ended_or_ending(paths, &repo_root, name) {
+        let _ = git_output(
+            &repo_root,
+            &["worktree", "remove", "--force", &worktree.to_string_lossy()],
+        );
+        let _ = git_output(&repo_root, &["branch", "-D", &branch]);
+        return Ok(None);
+    }
     let _ = append_arc_log(paths, &repo_root, name, "created", "");
 
     // Hydrate the worktree; on failure, roll it (and the branch) back so a
@@ -295,7 +353,7 @@ pub fn create_in(
 
     let (base_dirt, off_base) = base_census(&repo_root, &base_branch);
     let base_dirt = with_carried(base_dirt, carried);
-    Ok(CreateOutcome {
+    Ok(Some(CreateOutcome {
         name: name.to_string(),
         id,
         description,
@@ -306,7 +364,7 @@ pub fn create_in(
         created: true,
         base_dirt,
         off_base,
-    })
+    }))
 }
 
 /// What `create` reports about the base checkout it is leaving behind: the
