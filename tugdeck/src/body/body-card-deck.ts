@@ -121,7 +121,7 @@ export class BodyCardDeck implements CardDeck {
   private readonly componentId: string;
   private readonly reserve: (reservations: CardReservationsValue) => void;
   private readonly railAsk: (height: number | null) => void;
-  private reservations: CardReservationsValue = { sheetPx: null, openingBidPx: null };
+  private reservations: CardReservationsValue = { sheetPx: null, openingBidPx: null, shadePx: null };
   private context: CardContextValue = NO_CARD_CONTEXT;
   /** Whether a context from the shell has arrived: the first one sets the geometry baseline. */
   private contextArrived = false;
@@ -472,6 +472,10 @@ export class BodyCardDeck implements CardDeck {
   };
   setOpeningBid = (_memberId: string, height: number | null): void => {
     this.reservations = { ...this.reservations, openingBidPx: height };
+    this.reserve(this.reservations);
+  };
+  setShadeReservation = (_memberId: string, height: number | null): void => {
+    this.reservations = { ...this.reservations, shadePx: height };
     this.reserve(this.reservations);
   };
   // A body holds one card, so the member and the card are its own: the ask

@@ -35,6 +35,7 @@ import {
   type PlaceMember,
 } from "@/lib/layout-imposer";
 import { registerCard, _resetForTest } from "../card-registry";
+import { sheetReservationsWith } from "../deck-manager";
 
 
 function makeCard(id: string, componentId = "probe"): CardState {
@@ -1187,6 +1188,123 @@ describe("a reserving member's place divides around the claim", () => {
     );
     expect(allocation.standing).toBe("overflow");
     expect(allocation.heights).toEqual([FLOOR, FLOOR]);
+  });
+});
+
+describe("a raised shade's claim is its member's want", () => {
+  // A shade on a card in a split slot asks for the member height that holds
+  // it whole. The slot pays that from the neighbours down to their floors and
+  // no further, the larger of a sheet's claim and a shade's binds, and the
+  // claim dropping gives the neighbour back exactly the stored division.
+  const FLOOR = 300;
+  const RUN = 1000;
+  const SEAM = 8;
+  const SHARES = { "pane-a": 1, "pane-b": 3 };
+
+  function registerPlain(): void {
+    _resetForTest();
+    registerCard({
+      componentId: "plain",
+      contentFactory: () => null,
+      defaultMeta: { title: "Plain", closable: true },
+      sizePolicy: {
+        min: { width: 400, height: FLOOR },
+        preferred: { width: 600, height: 900 },
+      },
+    });
+  }
+
+  function splitState(
+    claims: Pick<DeckState, "sheetReservations" | "shadeReservations"> = {},
+  ): DeckState {
+    const pane = (id: string, cardId: string) => ({
+      ...makePane(id, [cardId], cardId),
+      slot: 0,
+    });
+    return {
+      cards: [makeCard("card-a", "plain"), makeCard("card-b", "plain")],
+      panes: [pane("pane-a", "card-a"), pane("pane-b", "card-b")],
+      activePaneId: "pane-a",
+      imposition: { sidebars: {} },
+      hasFocus: true,
+      ...claims,
+    };
+  }
+
+  function heightsOf(state: DeckState): readonly number[] {
+    return allocatePlaceHeights(
+      placeMembers(state, "slot", ["pane-a", "pane-b"], SHARES),
+      RUN,
+      SEAM,
+    ).heights;
+  }
+
+  test("the shaded member stands at its claim and the neighbour keeps the rest", () => {
+    registerPlain();
+    const before = heightsOf(splitState());
+    expect(before[0]).toBeLessThan(500);
+    const heights = heightsOf(splitState({ shadeReservations: { "pane-a": 500 } }));
+    expect(heights[0]).toBe(500);
+    expect(heights[1]).toBe(RUN - SEAM - 500);
+  });
+
+  test("a claim past the room takes the neighbour to its floor and no further", () => {
+    registerPlain();
+    const allocation = allocatePlaceHeights(
+      placeMembers(
+        splitState({ shadeReservations: { "pane-a": RUN } }),
+        "slot",
+        ["pane-a", "pane-b"],
+        SHARES,
+      ),
+      RUN,
+      SEAM,
+    );
+    // The slot does not overflow and the neighbour is not folded: it gives
+    // way down to its floor, and the shade scrolls in what the card got.
+    expect(allocation.standing).toBe("shared");
+    expect(allocation.heights[1]).toBeCloseTo(FLOOR, 6);
+    expect(allocation.heights[0]).toBeCloseTo(RUN - SEAM - FLOOR, 6);
+  });
+
+  test("the larger of a sheet's claim and a shade's is the one want", () => {
+    registerPlain();
+    const shadeLarger = placeMembers(
+      splitState({ sheetReservations: { "pane-a": 400 }, shadeReservations: { "pane-a": 550 } }),
+      "slot",
+      ["pane-a", "pane-b"],
+      SHARES,
+    );
+    expect(shadeLarger[0].want).toBe(550);
+    const sheetLarger = placeMembers(
+      splitState({ sheetReservations: { "pane-a": 650 }, shadeReservations: { "pane-a": 550 } }),
+      "slot",
+      ["pane-a", "pane-b"],
+      SHARES,
+    );
+    expect(sheetLarger[0].want).toBe(650);
+  });
+
+  test("dropping the claim gives back exactly the stored division", () => {
+    registerPlain();
+    const resting = heightsOf(splitState());
+    const raised = { "pane-a": 500 };
+    expect(heightsOf(splitState({ shadeReservations: raised }))).not.toEqual(resting);
+    // The drop the manager commits: the record goes away with its last entry.
+    const dropped = sheetReservationsWith(raised, "pane-a", null);
+    expect(dropped).toBeUndefined();
+    expect(heightsOf(splitState({ shadeReservations: dropped }))).toEqual(resting);
+  });
+
+  test("a member already taller than the claim does not move", () => {
+    registerPlain();
+    const resting = heightsOf(splitState());
+    expect(heightsOf(splitState({ shadeReservations: { "pane-b": resting[1] - 50 } }))).toEqual(resting);
+  });
+
+  test("a shade's claim marks no member unbound — that reading is the sheet's alone", () => {
+    registerPlain();
+    expect(isUnboundMember(splitState({ shadeReservations: { "pane-a": 500 } }), "pane-a")).toBe(false);
   });
 });
 

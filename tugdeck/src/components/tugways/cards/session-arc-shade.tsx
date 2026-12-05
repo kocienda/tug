@@ -91,6 +91,8 @@ import {
 } from "@/components/tugways/shade-height";
 
 import { clampCycleShadeFrac, cycleShadeForm, cycleShadeHeightKey } from "./session-cycle-shade-model";
+import { cardChromeAround, naturalShadePx, reportShadeHeight } from "@/lib/shade-reservation";
+
 import { snapShadeDown } from "./shade-displace";
 import { useShadeCycle } from "./use-session-cycle";
 
@@ -292,10 +294,12 @@ export function SessionArcShade({
   // closes, the shade comes back to fit what is left, not to the height it
   // happened to rise at.
   const fitRef = useRef(false);
-  const fitOf = useCallback((root: HTMLElement): number | null => {
-    const pane = root.parentElement;
+  // What a several-cycle shade holds, uncapped: its chrome, its list's rows
+  // and the list's padding. The fitting rest is this under the cap, and the
+  // room the shade asks of its card's slot is this whole.
+  const holdsOf = useCallback((root: HTMLElement): number | null => {
     const list = root.querySelector<HTMLElement>('[data-slot="cycle-surface-list"]');
-    if (!fitRef.current || pane === null || list === null) return null;
+    if (list === null) return null;
     const surface = list.closest<HTMLElement>('[data-slot="cycle-surface"]');
     const chrome = root.offsetHeight - list.clientHeight + (surface !== null ? mapSqueezeOf(surface) : 0);
     const first = list.firstElementChild;
@@ -304,10 +308,17 @@ export function SessionArcShade({
     const pads = (Number.parseFloat(style.paddingBlockStart) || 0) + (Number.parseFloat(style.paddingBlockEnd) || 0);
     const content =
       first === null || last === null ? 0 : layoutPxOf(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top);
+    return chrome + content + pads;
+  }, []);
+  const fitOf = useCallback((root: HTMLElement): number | null => {
+    const pane = root.parentElement;
+    if (!fitRef.current || pane === null) return null;
+    const holds = holdsOf(root);
+    if (holds === null) return null;
     // The CSS cap at rest: four fifths of the pane.
     const cap = layoutPxOf(pane.getBoundingClientRect().height) * 0.8;
-    return Math.ceil(Math.min(chrome + content + pads, cap));
-  }, []);
+    return Math.ceil(Math.min(holds, cap));
+  }, [holdsOf]);
   const adjustHost = useMemo<CycleAdjustHost>(
     () => ({
       leads: true,
@@ -424,6 +435,44 @@ export function SessionArcShade({
       delete pane.dataset.arcShadePushed;
     };
   }, [raised, several, setFrac, cycleId, transcriptPaneRef]);
+
+  // Raised, the shade asks its card's slot for the room that holds its rest
+  // whole, and a fitting rest follows the room it is given. The rest is what
+  // the shade holds (`holdsOf`) for several cycles, or the shade's body for a
+  // single one; a height set with the grip is a share of the slot, so it asks
+  // for nothing past the click's bid. When the slot grows under a fitting
+  // rest that the cap had cut short, the rest is fitted again, so the shade
+  // stands whole in the room it asked for. The card drops the claim when no
+  // shade is up. DOM measurement and writes, never React state ([L06],
+  // [L22]).
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const pane = root?.parentElement ?? null;
+    if (root === null || pane === null || !raised || setFrac !== null) return;
+    const report = (): void => {
+      // A resize delivered after the lower must not claim the room back.
+      if (!controller.isRaised("cycle")) return;
+      if (fitRef.current && root.dataset.adjusted === undefined) {
+        const fit = fitOf(root);
+        if (fit !== null && Math.abs(fit - root.offsetHeight) >= 0.5) root.style.height = `${fit}px`;
+      }
+      const chrome = cardChromeAround(root);
+      if (chrome === null) return;
+      const holds = several
+        ? holdsOf(root)
+        : naturalShadePx(root, root.querySelector<HTMLElement>(".session-arc-shade-body"));
+      if (holds === null) return;
+      reportShadeHeight(cardId, "cycle", Math.ceil(holds), chrome);
+    };
+    const observer = new ResizeObserver(report);
+    observer.observe(pane);
+    const list = root.querySelector<HTMLElement>('[data-slot="cycle-surface-list"]');
+    if (list !== null) for (const row of list.children) observer.observe(row);
+    const body = root.querySelector<HTMLElement>(".session-arc-shade-body");
+    if (body !== null) for (const child of body.children) observer.observe(child);
+    report();
+    return () => observer.disconnect();
+  }, [raised, several, setFrac, cycleId, cardId, controller, fitOf, holdsOf]);
 
   // Displaced. A reading raised in this shade's place makes it disappear at
   // once: the fall is skipped and the transcript has the whole slot again in

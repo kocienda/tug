@@ -393,6 +393,10 @@ function strippedOfPane(deck: DeckState, paneId: string): DeckState {
   if (reservations === undefined) delete next.sheetReservations;
   else next.sheetReservations = reservations;
 
+  const shades = withoutRecordKey(next.shadeReservations, paneId);
+  if (shades === undefined) delete next.shadeReservations;
+  else next.shadeReservations = shades;
+
   const bids = withoutRecordKey(next.openingBids, paneId);
   if (bids === undefined) delete next.openingBids;
   else next.openingBids = bids;

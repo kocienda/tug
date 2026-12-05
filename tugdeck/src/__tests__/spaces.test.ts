@@ -425,6 +425,7 @@ describe("moveCardBetweenDecks ([B07])", () => {
       ...sourceDeck(),
       bullseyePaneId: "p-a",
       sheetReservations: { "p-a": 300, "p-b": 100 },
+      shadeReservations: { "p-a": 900 },
       openingBids: { "p-a": 220 },
       arriving: { "p-a": true },
     };
@@ -435,6 +436,7 @@ describe("moveCardBetweenDecks ([B07])", () => {
     // Emptied records go away rather than standing as `{}` — absence is the
     // one reading of "nothing here".
     expect("openingBids" in moved.source).toBe(false);
+    expect("shadeReservations" in moved.source).toBe(false);
     expect("arriving" in moved.source).toBe(false);
     // And none of them follows the pane into the destination.
     expect("arriving" in moved.dest).toBe(false);

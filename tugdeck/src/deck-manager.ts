@@ -228,6 +228,7 @@ import {
   type SidebarEntry,
   type SidebarSide,
 } from "./lib/layout-imposer";
+import { sheetReservationMemberIdOf } from "./lib/sheet-reservation";
 import {
   chooseOpeningSlot,
   readOpeningDeck,
@@ -6182,6 +6183,41 @@ export class DeckManager implements IDeckManagerStore {
   }
 
   /**
+   * Commit the height a raised shade on `memberId` asks for, or drop it with
+   * `null` — {@link DeckState.shadeReservations}.
+   *
+   * {@link DeckManager.setSheetReservation}'s twin in the no-notify-on-no-change
+   * guard, and nothing else: a shade's claim supersedes no bid and has no
+   * first-report handoff, because its bid and its report are the same record
+   * — the bid is written there before the unfold and the measured report
+   * overwrites it, and the one commit that moves the allocation is the one
+   * that changes the number.
+   *
+   * A drop for a member the active deck does not hold lands on the parked
+   * workspace that does, so a card that went to the back with its shade up
+   * does not come back under a claim nothing stands on.
+   */
+  setShadeReservation(memberId: string, height: number | null): void {
+    if (height === null && !this.deckState.panes.some((p) => p.id === memberId)) {
+      for (const space of this.spacesStore.list) {
+        const deck = space.deck;
+        if (deck === null) continue;
+        const parked = sheetReservationsWith(deck.shadeReservations, memberId, null);
+        if (parked === deck.shadeReservations) continue;
+        const { shadeReservations: _dropped, ...rest } = deck;
+        space.deck = parked === undefined ? rest : { ...rest, shadeReservations: parked };
+        this.spacesStore.notify();
+        return;
+      }
+    }
+    const next = sheetReservationsWith(this.deckState.shadeReservations, memberId, height);
+    if (next === this.deckState.shadeReservations) return;
+    const { shadeReservations: _standing, ...rest } = this.deckState;
+    this.deckState = next === undefined ? rest : { ...rest, shadeReservations: next };
+    this.notify("setShadeReservation");
+  }
+
+  /**
    * Drop `memberId`'s claim — its sheet reservation and the bid the claim
    * takes down with it, or its bid alone — from the PARKED workspace that
    * holds it, when the member is not one of the active deck's.
@@ -7885,6 +7921,21 @@ export class DeckManager implements IDeckManagerStore {
   /** The card-addressed twin of {@link setPaneFolded} — see `fold.setCardFolded`. */
   setCardFolded(cardId: string, folded: boolean): void {
     fold.setCardFolded(this.foldDeps, cardId, folded);
+  }
+
+  /**
+   * Open `cardId`'s fold for a shade, with the shade's claim of `shadePx` on
+   * the card's member, in ONE commit: the slot settles once, straight to the
+   * division that holds the shade, rather than opening the card at its old
+   * size and then growing it. The claim is {@link setShadeReservation}'s; the
+   * member is named the way `placeMembers` names it.
+   */
+  unfoldCardForShade(cardId: string, shadePx: number): void {
+    this.batchGesture(() => {
+      const member = sheetReservationMemberIdOf(this.deckState, cardId);
+      if (member !== null) this.setShadeReservation(member, shadePx);
+      fold.setCardFolded(this.foldDeps, cardId, false);
+    });
   }
 
   // ---- Layout Persistence ----

@@ -57,6 +57,7 @@ import {
   useIsCompactingCard,
 } from "@/lib/compaction-progress-store";
 import { unfoldCardForBiddenSurface } from "@/lib/card-fold";
+import { bidShadeAndUnfold } from "@/lib/shade-reservation";
 import { afterFoldCrossing } from "@/lib/fold-crossing";
 import { isTugMotionEnabled } from "@/lib/scale-timing";
 import { COMPACTION_REFUSAL_TEXT } from "@/components/tugways/cards/compaction-progress-sheet";
@@ -1068,10 +1069,14 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // A reading's cell raises its shade and lowers it again. A raise on a
   // folded card opens the fold first, as the cycle's does: folded, there is
   // no transcript for the shade to stand over.
+  //
+  // Every raise bids the room the shade needs in the card's slot before the
+  // shade mounts, folded or open; on a folded card the bid rides the unfold,
+  // so the slot settles once, straight to the division that holds it.
   const toggleReading = useCallback(
     (kind: ReadingShadeKind): void => {
       if (arcShadeController === undefined) return;
-      if (!arcShadeController.isRaised(kind) && cardId !== null) unfoldCardForBiddenSurface(cardId);
+      if (!arcShadeController.isRaised(kind)) bidShadeAndUnfold(cardId, kind);
       arcShadeController.toggle(kind);
     },
     [arcShadeController, cardId],
@@ -1080,7 +1085,8 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   const raiseReading = useCallback(
     (kind: ReadingShadeKind): void => {
       if (arcShadeController === undefined) return;
-      if (cardId !== null) unfoldCardForBiddenSurface(cardId);
+      if (!arcShadeController.isRaised(kind)) bidShadeAndUnfold(cardId, kind);
+      else unfoldCardForBiddenSurface(cardId);
       arcShadeController.raise(kind);
     },
     [arcShadeController, cardId],

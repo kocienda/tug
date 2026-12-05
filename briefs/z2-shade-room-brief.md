@@ -45,8 +45,8 @@ The case is a split slot holding two Session cards: one folded, showing only its
 
 ## Open Questions {#open-questions}
 
-- **The default bid for a kind that has never risen.** Something between a few lines of reading and the four-fifths cap. Settle it by measuring the readings' typical heights during implementation.
-- **A rail member.** Session cards normally stand in slots, but the sheet reservation is also keyed for rail members. Whether a shade on a rail card should claim the same way should be checked when the claim is wired in, not assumed.
+- **The default bid for a kind that has never risen.** Settled during implementation: 320 px of shade, about a dozen rows of a reading, over a card chrome default of the folded tier's masthead and Z2 row plus the composer. Neither number was measured in the running app; both are replaced by the first rise's report, and every later bid is the kind's last risen height over the card's own measured chrome.
+- **A rail member.** Settled during implementation: the claim resolves its member through the same function a sheet's claim does, which already names a pinned rail member by its componentId, so a shade on a rail card claims the same way with no code of its own. Session cards are not sidebar cards, so today no shade stands on one.
 
 ---
 

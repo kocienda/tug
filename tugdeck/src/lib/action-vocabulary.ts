@@ -756,6 +756,9 @@ export const TUG_ACTIONS = {
   TOGGLE_MARKDOWN_PREVIEW: "toggle-markdown-preview",
   // SET_CARD_FOLDED: payload — `{ cardId: string, folded: boolean }`. Write
   //                  one card's pane into or out of the folded form.
+  //                  An unfold may carry `shadePx`, the member height a
+  //                  shade the unfold was made for asks for; the claim and
+  //                  the unfold then land in one deck commit.
   //                  Internal: its doors are TOGGLE_CARD_FOLD and the Z2
   //                  fold control, and it is the one write path, so every
   //                  door lands the same deck commit. Handled in

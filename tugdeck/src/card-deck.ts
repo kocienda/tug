@@ -177,6 +177,15 @@ export interface CardDeck {
   setOpeningBid: (memberId: string, height: number | null) => void;
 
   /**
+   * Commit the height a raised shade on `memberId` asks for, or drop the
+   * claim with a `null` height. Keyed exactly as
+   * {@link IDeckManagerStore.setSheetReservation} is, and read beside it as the
+   * member's one want — the larger of the two binds. Session-only for the
+   * reservation's reason.
+   */
+  setShadeReservation: (memberId: string, height: number | null) => void;
+
+  /**
    * Ask for `memberId`'s rail height for a while, or drop the ask with `null`.
    * `memberId` is a rail member's componentId, as `placeMembers` names it.
    *

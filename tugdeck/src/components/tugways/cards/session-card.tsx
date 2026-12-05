@@ -322,6 +322,7 @@ import {
   useIsCardFolded,
 } from "@/lib/card-fold";
 import { reserveSheetHeightForCard } from "@/lib/sheet-reservation";
+import { bidShadeAndUnfold, reserveShadeHeightForCard } from "@/lib/shade-reservation";
 import { openingBidForCard } from "@/lib/opening-bid";
 import { registerCardCloseAdvice } from "@/lib/card-close-advice";
 import {
@@ -3799,6 +3800,22 @@ export function SessionCardBody({
       offArc();
     };
   }, [arcShadeController, shareTurnsStore]);
+  // A pushup shade's room in the card's slot lasts as long as some shade is
+  // up ([B05]): the raise bid it and the shade's report keeps it true, and
+  // the moment no shade stands the claim drops and the neighbours have their
+  // height back. One reading giving way to another, or the cycle shade taking
+  // a reading's place, keeps a shade up, so the claim stands through it and
+  // the incoming shade's report replaces it. A card that goes away takes its
+  // claim with it. Observed on the store itself ([L22]).
+  useLayoutEffect(() => {
+    const off = arcShadeController.subscribe(() => {
+      if (!arcShadeController.anyRaised()) reserveShadeHeightForCard(cardId, null);
+    });
+    return () => {
+      off();
+      reserveShadeHeightForCard(cardId, null);
+    };
+  }, [arcShadeController, cardId]);
   // The Share shade follows the mode, as the other shades follow the
   // controller's view choice; a self-initiated close (Escape, ⌘.) leaves the
   // mode through `onOpenChange`.
@@ -5352,9 +5369,10 @@ export function SessionCardBody({
       },
       // Raise or lower the arc shade. A raise on a folded card opens the fold
       // first, as every bidden surface does: folded, there is no transcript
-      // for the shade to stand over.
+      // for the shade to stand over. The raise bids the room the shade needs
+      // in the card's slot, and on a folded card the bid rides the unfold.
       [TUG_ACTIONS.TOGGLE_ARC_SHADE]: (_event: ActionEvent) => {
-        if (!arcShadeController.isRaised("cycle")) unfoldCardForBiddenSurface(cardId);
+        if (!arcShadeController.isRaised("cycle")) bidShadeAndUnfold(cardId, "cycle");
         arcShadeController.toggle("cycle");
       },
       // Swift Session-menu "Show/Hide History" and the ⌃⌘H deck twin.

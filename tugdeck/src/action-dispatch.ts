@@ -867,6 +867,15 @@ function wireActionDispatch(
       console.warn("set-card-folded: missing or invalid folded", payload);
       return;
     }
+    // An unfold made for a shade carries the shade's claim, and the two land
+    // in one commit: the slot settles once, straight to the division that
+    // holds the shade, rather than opening the card at its old size and then
+    // growing it.
+    const shadePx = payload.shadePx;
+    if (!folded && typeof shadePx === "number" && Number.isFinite(shadePx)) {
+      deckManager.unfoldCardForShade(cardId, shadePx);
+      return;
+    }
     deckManager.setCardFolded(cardId, folded);
   });
 

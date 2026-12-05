@@ -302,18 +302,23 @@ export const cardGuardAsks = defineSharedStore<boolean>({
   initial: false,
 });
 
-/** The room the card asks of its pane: a sheet's floor, and the opening bid of an arriving card. */
+/**
+ * The room the card asks of its pane: a sheet's floor, the opening bid of an
+ * arriving card, and a raised shade's want. Each is already the MEMBER's
+ * height — the deck's chrome added — so the shell only names the member.
+ */
 export interface CardReservationsValue {
   sheetPx: number | null;
   openingBidPx: number | null;
+  shadePx: number | null;
 }
 
 export const cardReservations = defineSharedStore<CardReservationsValue>({
   key: "card.reservations",
   owner: "card",
   scope: { card: true },
-  codec: obj({ sheetPx: nullable(num), openingBidPx: nullable(num) }),
-  initial: { sheetPx: null, openingBidPx: null },
+  codec: obj({ sheetPx: nullable(num), openingBidPx: nullable(num), shadePx: nullable(num) }),
+  initial: { sheetPx: null, openingBidPx: null, shadePx: null },
 });
 
 /**

@@ -259,11 +259,19 @@ const CARD_DECK_EVIDENCE: { [K in keyof CardDeck]-?: Evidence<CardDeck> } = {
   },
   setSheetReservation: (d, { reserved }) => {
     d.setSheetReservation(CARD, 240);
-    expect(reserved).toEqual([{ sheetPx: 240, openingBidPx: null }]);
+    expect(reserved).toEqual([{ sheetPx: 240, openingBidPx: null, shadePx: null }]);
   },
   setOpeningBid: (d, { reserved }) => {
     d.setOpeningBid(CARD, 120);
-    expect(reserved).toEqual([{ sheetPx: null, openingBidPx: 120 }]);
+    expect(reserved).toEqual([{ sheetPx: null, openingBidPx: 120, shadePx: null }]);
+  },
+  setShadeReservation: (d, { reserved }) => {
+    d.setShadeReservation(CARD, 900);
+    d.setShadeReservation(CARD, null);
+    expect(reserved).toEqual([
+      { sheetPx: null, openingBidPx: null, shadePx: 900 },
+      { sheetPx: null, openingBidPx: null, shadePx: null },
+    ]);
   },
   // The rail ask goes up as `card.railAsk`, and the room comes down as
   // `card.railRoom`: a body holds one card, so both are its own.

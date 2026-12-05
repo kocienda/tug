@@ -466,6 +466,31 @@ export interface DeckState {
    */
   sheetReservations?: Readonly<Record<string, number>>;
   /**
+   * The height a RAISED SHADE asks for its member, in pixels — keyed the way
+   * {@link DeckState.sheetReservations} is, pane id for a slot member and
+   * componentId for a rail one.
+   *
+   * The same KIND of thing as the sheet's claim: a WANT the allocator pays
+   * after every member's hard floor, from the neighbours down to their floors
+   * and no further, so a slot too short to pay it gives the card less and the
+   * shade scrolls inside what it got. `placeMembers` reads the member's one
+   * want as the larger of this, the sheet's claim and the opening bid. It is a
+   * record of its own rather than a second writer of the sheet's because the
+   * sheet's record carries meaning a shade must not: its presence is what
+   * marks an UNBOUND member (`isUnboundMember`), and its claims supersede
+   * opening bids. A shade does neither.
+   *
+   * Written when a shade rises — a bid of the kind's last risen height before
+   * the card unfolds, so the claim and the unfold settle as one commit — then
+   * superseded by the shade's own measured report, and dropped when the shade
+   * lowers, which gives the neighbours their height back.
+   *
+   * Session state only, and never serialized, for the sheet's reason: no
+   * shade is up across a restart. Absent, rather than empty, when no shade
+   * is claiming.
+   */
+  shadeReservations?: Readonly<Record<string, number>>;
+  /**
    * The OPENING BID, in pixels, a member arrived carrying — keyed the way
    * {@link DeckState.sheetReservations} above is keyed — pane id for a slot
    * member and componentId for a rail one, which is how `placeMembers` names

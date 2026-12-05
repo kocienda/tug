@@ -806,8 +806,15 @@ export function placeMembers(
     // pay it gives the card less, and the picker lays out for less — its list
     // gives way — instead of the slot overflowing into a strip with the
     // card's bottom off the canvas.
+    //
+    // A raised shade's claim is the same kind of want and joins the same
+    // `Math.max`: one want per member, the larger of whatever stands on it.
     const floor = getStackSizePolicy(componentIds, { unbound }).min.height;
-    const want = Math.max(state.sheetReservations?.[id] ?? 0, declared ?? 0);
+    const want = Math.max(
+      state.sheetReservations?.[id] ?? 0,
+      state.shadeReservations?.[id] ?? 0,
+      declared ?? 0,
+    );
     return {
       id,
       floor,

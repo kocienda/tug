@@ -664,6 +664,8 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
   releases.push(closeRefusalStore.onRefuse((cardId) => flashCardPane(deck, cardId)));
   /** The member each card's sheet reservation was claimed under. */
   const reservedUnder = new Map<string, string>();
+  /** The member each card's shade claim was made under, so a drop can name it once the card stands in nothing. */
+  const shadedUnder = new Map<string, string>();
   /** Each body card's deck-scope surface, relayed to the overlay at its card's rest rect. */
   const surfaces = createSurfaceRelay({
     book: overlaySurfaceBook,
@@ -765,6 +767,10 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     perCard.get(cardId)?.();
     perCard.delete(cardId);
     reservedUnder.delete(cardId);
+    // A detached body's shade went with its page: the claim it stood on goes too.
+    const shaded = shadedUnder.get(cardId);
+    shadedUnder.delete(cardId);
+    if (shaded !== undefined) deck.setShadeReservation(shaded, null);
     // A detached body's rail ask goes with it: the rail's division stands.
     const kind = kindOf(cardId);
     if (kind !== undefined) deck.setRailAsk(kind, null);
@@ -1521,6 +1527,20 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
       }
     }
     if (next.openingBidPx !== prev.openingBidPx) openingBidForCard(cardId, next.openingBidPx);
+    if (next.shadePx !== prev.shadePx) {
+      // A shade is raised by a press on a card the user can see, so its claim
+      // is the active deck's; a drop for a card that has since gone to the
+      // back is found on its parked record by the manager.
+      const standing = sheetReservationMemberIdOf(ownDeckOf(deck, cardId), cardId);
+      if (next.shadePx === null) {
+        const claimed = standing ?? shadedUnder.get(cardId);
+        shadedUnder.delete(cardId);
+        if (claimed !== undefined) deck.setShadeReservation(claimed, null);
+      } else if (standing !== null) {
+        shadedUnder.set(cardId, standing);
+        deck.setShadeReservation(standing, next.shadePx);
+      }
+    }
   };
 
   watchCardStore(cardFacts, (cardId, facts) => {

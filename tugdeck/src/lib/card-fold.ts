@@ -56,14 +56,22 @@ export function isCardFolded(cardId: string | null): boolean {
  * this same gesture and an `inert` body would refuse it; and the unfold is
  * marked as bidden, so the fold's own keyboard hand-back stands aside for the
  * surface ({@link takeBiddenUnfold}).
+ *
+ * `claim` is the member height a pushup shade the unfold is made for asks
+ * for; it rides the unfold command so the claim and the unfold land in one
+ * deck commit (`lib/shade-reservation.ts`).
  */
-export function unfoldCardForBiddenSurface(cardId: string | null): boolean {
+export function unfoldCardForBiddenSurface(cardId: string | null, claim?: { shadePx: number }): boolean {
   if (!isCardFolded(cardId)) return false;
   if (cardId !== null) {
     openFoldedBody(cardId);
     biddenUnfolds.add(cardId);
   }
-  dispatchCommand(TUG_ACTIONS.SET_CARD_FOLDED, { cardId, folded: false });
+  dispatchCommand(TUG_ACTIONS.SET_CARD_FOLDED, {
+    cardId,
+    folded: false,
+    ...(claim !== undefined ? { shadePx: claim.shadePx } : {}),
+  });
   return true;
 }
 

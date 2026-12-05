@@ -114,17 +114,21 @@ describe("splitRail / joinRail", () => {
       ...deck("a"),
       railOffsets: { left: 12 },
       sheetReservations: { "wr-cards": 200, "a-p1": 300 },
+      shadeReservations: { "wr-cards": 640, "a-p1": 900 },
       openingBids: { "wr-layout": 150 },
       railAsks: { "wr-cards": { height: 400, members: ["wr-cards", "wr-layout"] } },
     };
     const { deck: bare, rail } = splitRail(d);
     expect(bare.sheetReservations).toEqual({ "a-p1": 300 });
+    expect(bare.shadeReservations).toEqual({ "a-p1": 900 });
     expect(bare.openingBids).toBeUndefined();
     expect(bare.railAsks).toBeUndefined();
     expect(bare.railOffsets).toBeUndefined();
     expect(rail.sheetReservations).toEqual({ "wr-cards": 200 });
+    expect(rail.shadeReservations).toEqual({ "wr-cards": 640 });
     expect(rail.railAsks).toEqual({ "wr-cards": { height: 400, members: ["wr-cards", "wr-layout"] } });
     expect(lastingRail(rail).sheetReservations).toBeUndefined();
+    expect(lastingRail(rail).shadeReservations).toBeUndefined();
     expect(lastingRail(rail).railAsks).toBeUndefined();
     expect(joinRail(bare, rail)).toEqual(d);
   });

@@ -49,6 +49,8 @@ import { CardIdContext } from "@/lib/card-id-context";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { layoutPxOf } from "@/lib/page-zoom-store";
 
+import { cardChromeAround, naturalShadePx, reportShadeHeight } from "@/lib/shade-reservation";
+
 import { snapShadeDown } from "./shade-displace";
 
 /** Focus order of the header's lowering control, the shade's landing stop. */
@@ -222,6 +224,34 @@ export function SessionReadingShade({
       delete pane.dataset.readingShadePushed;
     };
   }, [raised, kind, transcriptPaneRef]);
+
+  // Raised, the shade asks its card's slot for the room that holds it whole:
+  // its natural height, what its body holds with no cap over it, and the
+  // card's chrome around the slot. The report supersedes the bid the click
+  // made, and follows the reading as it grows or shrinks; the card drops the
+  // claim when no shade is up. A folded card's slot is shut and reports
+  // nothing. Observed by DOM measurement, never React state ([L06], [L22]).
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const body = bodyRef.current;
+    if (root === null || body === null || kind === null) return;
+    const report = (): void => {
+      // A resize delivered after the lower, before this effect is torn down,
+      // must not claim the room back.
+      if (readingShadeOf(controller.getSnapshot()) !== kind) return;
+      const chrome = cardChromeAround(root);
+      if (chrome === null) return;
+      reportShadeHeight(cardId, kind, naturalShadePx(root, body), chrome);
+    };
+    const observer = new ResizeObserver(report);
+    observer.observe(root);
+    observer.observe(body);
+    for (const child of body.children) observer.observe(child);
+    const slot = root.closest(".session-view-slot");
+    if (slot !== null) observer.observe(slot);
+    report();
+    return () => observer.disconnect();
+  }, [kind, cardId, controller]);
 
   // Lowered, the body leaves once the fall has ended, or at once when there
   // is no fall to wait for: no transition, or the cycle shade in its place.
