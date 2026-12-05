@@ -27,6 +27,12 @@
 //! Retention is bounded: the most recent [`RETAINED_ROWS`] rows are kept,
 //! pruned at record time. The schema is gated on `PRAGMA user_version` with
 //! a registered migration list, the regime of every shared ledger here.
+//!
+//! The Jobs placard's Clear is kept here too, in `session_clears`: one row
+//! per session saying it was cleared through the newest call the card showed.
+//! A clear destroys nothing. Every gap row stays, `tugtool report gaps` still
+//! ranks it, and only [`ReportGaps::session`], the card's own read, leaves
+//! out the calls a clear covered.
 
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -35,11 +41,14 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OpenFlags, params};
 
 /// Current on-disk schema version, stamped into `PRAGMA user_version`.
-pub const REPORT_GAPS_SCHEMA_VERSION: i64 = 2;
+pub const REPORT_GAPS_SCHEMA_VERSION: i64 = 3;
 
 /// Registered migrations, each keyed by the on-disk version it upgrades
 /// *from*.
-const REPORT_GAPS_MIGRATIONS: &[(i64, &str)] = &[(1, CREATE_CALL_TIMES_SQL)];
+const REPORT_GAPS_MIGRATIONS: &[(i64, &str)] = &[
+    (1, CREATE_CALL_TIMES_SQL),
+    (2, CREATE_SESSION_CLEARS_SQL),
+];
 
 /// How long a Bash call runs before its silence is worth a row.
 pub const GAP_THRESHOLD_MS: i64 = 20_000;
@@ -88,6 +97,16 @@ const CREATE_CALL_TIMES_SQL: &str = "
         ended_at_ms INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS call_times_head ON call_times(head);
+";
+
+/// Each session's Clear: the newest `ended_at_ms` it covered, and when it was
+/// asked for. A request, never a deletion: the gap rows it covers stay.
+const CREATE_SESSION_CLEARS_SQL: &str = "
+    CREATE TABLE IF NOT EXISTS session_clears (
+        session_id         TEXT PRIMARY KEY,
+        cleared_through_ms INTEGER NOT NULL,
+        cleared_at_ms      INTEGER NOT NULL
+    );
 ";
 
 /// One long, unreported Bash call.
@@ -241,7 +260,8 @@ impl ReportGaps {
         };
         let migrated = crate::ledger_db::migrate(&conn, &schema, |conn| {
             conn.execute_batch(CREATE_REPORT_GAPS_SQL)?;
-            conn.execute_batch(CREATE_CALL_TIMES_SQL)
+            conn.execute_batch(CREATE_CALL_TIMES_SQL)?;
+            conn.execute_batch(CREATE_SESSION_CLEARS_SQL)
         })?;
         if let crate::ledger_db::Migrated::TooNew { on_disk } = migrated {
             return Err(ReportGapsError::SchemaTooNew {
@@ -293,14 +313,46 @@ impl ReportGaps {
         Ok(())
     }
 
+    /// Record that `session_id`'s dark calls were cleared through
+    /// `through_ms`, the newest `ended_at_ms` the card showed. A clear only
+    /// ever moves forward, and it deletes no gap row. The clears are pruned
+    /// to [`RETAINED_ROWS`], the oldest first.
+    pub fn clear_session(
+        &self,
+        session_id: &str,
+        through_ms: i64,
+        cleared_at_ms: i64,
+    ) -> Result<(), ReportGapsError> {
+        let conn = self.db.lock();
+        conn.execute(
+            "INSERT INTO session_clears (session_id, cleared_through_ms, cleared_at_ms)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(session_id) DO UPDATE SET
+                cleared_through_ms = MAX(cleared_through_ms, excluded.cleared_through_ms),
+                cleared_at_ms = excluded.cleared_at_ms",
+            params![session_id, through_ms, cleared_at_ms],
+        )?;
+        conn.execute(
+            "DELETE FROM session_clears WHERE session_id NOT IN
+                (SELECT session_id FROM session_clears ORDER BY cleared_at_ms DESC LIMIT ?1)",
+            params![RETAINED_ROWS],
+        )?;
+        Ok(())
+    }
+
     /// One session's dark calls, newest first, at most
-    /// [`SESSION_GAPS_SHOWN`] of them. A read that fails answers with
-    /// nothing: the list is a view, never a reason to fail the card.
+    /// [`SESSION_GAPS_SHOWN`] of them, leaving out the calls its last Clear
+    /// covered. A read that fails answers with nothing: the list is a view,
+    /// never a reason to fail the card.
     pub fn session(&self, session_id: &str) -> Vec<SessionGap> {
         let conn = self.db.lock();
         let Ok(mut stmt) = conn.prepare(
             "SELECT head, wall_ms, ended_at_ms FROM report_gaps
-             WHERE session_id = ?1 ORDER BY id DESC LIMIT ?2",
+             WHERE session_id = ?1
+               AND ended_at_ms > COALESCE(
+                   (SELECT cleared_through_ms FROM session_clears WHERE session_id = ?1),
+                   -1)
+             ORDER BY id DESC LIMIT ?2",
         ) else {
             return Vec::new();
         };
@@ -563,6 +615,53 @@ mod tests {
             ]
         );
         assert!(gaps.session("nobody").is_empty());
+    }
+
+    #[test]
+    fn a_clear_hides_what_it_covered_and_keeps_every_row() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("report_gaps.db");
+        let gaps = ReportGaps::open(&path).unwrap();
+        gaps.record(&row("cargo nextest", 30_000, 100)).unwrap();
+        gaps.record(&row("just app-test", 45_000, 200)).unwrap();
+        gaps.clear_session("sess", 200, 1_000).unwrap();
+        assert!(gaps.session("sess").is_empty());
+        // A call that ends after the clear is shown.
+        gaps.record(&row("swift build", 111_000, 300)).unwrap();
+        assert_eq!(
+            gaps.session("sess"),
+            vec![SessionGap {
+                head: "swift build".into(),
+                wall_ms: 111_000,
+                ended_at_ms: 300,
+            }]
+        );
+        // A stale clear never moves the mark back.
+        gaps.clear_session("sess", 100, 2_000).unwrap();
+        assert_eq!(gaps.session("sess").len(), 1);
+        drop(gaps);
+        // Nothing was destroyed: every row is still in the record.
+        assert_eq!(gap_rows(&path).len(), 3);
+        assert_eq!(summarize(&path).len(), 3);
+        // And the clear survives a reopen.
+        let gaps = ReportGaps::open(&path).unwrap();
+        assert_eq!(gaps.session("sess").len(), 1);
+    }
+
+    #[test]
+    fn a_version_two_record_upgrades_to_take_clears() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("report_gaps.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(CREATE_REPORT_GAPS_SQL).unwrap();
+            conn.execute_batch(CREATE_CALL_TIMES_SQL).unwrap();
+            conn.pragma_update(None, "user_version", 2i64).unwrap();
+        }
+        let gaps = ReportGaps::open(&path).unwrap();
+        gaps.record(&row("cargo nextest", 30_000, 100)).unwrap();
+        gaps.clear_session("sess", 100, 1).unwrap();
+        assert!(gaps.session("sess").is_empty());
     }
 
     #[test]

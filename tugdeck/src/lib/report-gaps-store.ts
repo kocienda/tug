@@ -11,8 +11,11 @@
  *
  * The placard's Clear hides the calls it showed, as it clears finished jobs:
  * a per-session mark at the newest call cleared, so a later read keeps only
- * calls that ended after it. The record itself is never touched (it is what
- * `tugtool report gaps` ranks), and the mark is deck-local.
+ * calls that ended after it. The mark is saved in the record
+ * (`POST /api/report-gaps/clear`), so the list stays cleared across a
+ * restart, and nothing is deleted: every gap row stays for `tugtool report
+ * gaps`. The mark is also held here, so a read already in flight when Clear
+ * is pressed cannot bring the calls back.
  */
 
 import { useEffect } from "react";
@@ -66,15 +69,24 @@ function notify(): void {
   for (const cb of [...listeners]) cb();
 }
 
-/** Hide every dark call `tugSessionId` shows now; later calls still appear. */
+/**
+ * Hide every dark call `tugSessionId` shows now, and save that the clear was
+ * asked for; later calls still appear. A failed save keeps the clear for this
+ * run of the app.
+ */
 export function clearSessionGaps(tugSessionId: string): void {
   const shown = gapsBySession.get(tugSessionId) ?? EMPTY;
   if (shown.length === 0) return;
   const newest = Math.max(...shown.map((g) => g.endedAtMs));
   const prior = clearedThroughBySession.get(tugSessionId) ?? newest;
-  clearedThroughBySession.set(tugSessionId, Math.max(newest, prior));
+  const through = Math.max(newest, prior);
+  clearedThroughBySession.set(tugSessionId, through);
   gapsBySession.set(tugSessionId, EMPTY);
   notify();
+  void fetch(
+    `/api/report-gaps/clear?session=${encodeURIComponent(tugSessionId)}&through=${through}`,
+    { method: "POST" },
+  ).catch(() => undefined);
 }
 
 /** Read `tugSessionId`'s dark calls from the record and publish them. */
