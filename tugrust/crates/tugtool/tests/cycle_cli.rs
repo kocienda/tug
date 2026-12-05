@@ -768,7 +768,7 @@ fn an_old_entry_is_repaired_and_the_check_reads_the_whole_machine() {
     assert!(clean.status.success(), "{clean:?}");
     assert_eq!(
         String::from_utf8_lossy(&clean.stdout).trim(),
-        "every cycle on this machine is whole, and every live arc is on one"
+        "every cycle on this machine is whole, every live arc is on one, and every brief has its own path"
     );
 
     // A record written before every entry had to name a sketch.
@@ -850,6 +850,55 @@ fn an_old_entry_is_repaired_and_the_check_reads_the_whole_machine() {
     assert_eq!(report["data"]["unattached"][0]["arc"], "loose");
     s.write_log("2026-11-03T00:01:00.000Z  loose  discarded  by hand");
     assert!(check(&s).status.success(), "a discarded arc is no gap");
+
+    // A second record of the brief, made under a worktree path before such a
+    // path was read in its own tree, is named with its twin and its repair.
+    let store =
+        tugtool_core::paths::project_state_dir_at(&Paths::under(&s.state), &s.root).join("briefs");
+    let twin_dir = std::fs::read_dir(&store)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .find(|p| {
+            std::fs::read_to_string(p.join("brief.json"))
+                .is_ok_and(|t| t.contains("\"path\": \"briefs/index.md\""))
+        })
+        .expect("the entry's brief has a record");
+    let twin = twin_dir.file_name().unwrap().to_string_lossy().into_owned();
+    let mut stray: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(twin_dir.join("brief.json")).unwrap())
+            .unwrap();
+    assert_eq!(stray["path"], "briefs/index.md");
+    stray["id"] = "0000aaaa".into();
+    stray["path"] = ".tug/worktrees/looks/briefs/index.md".into();
+    std::fs::create_dir_all(store.join("0000aaaa")).unwrap();
+    std::fs::write(
+        store.join("0000aaaa/brief.json"),
+        serde_json::to_string_pretty(&stray).unwrap(),
+    )
+    .unwrap();
+    let strayed = check(&s);
+    assert_eq!(strayed.status.code(), Some(1), "{strayed:?}");
+    let text = String::from_utf8_lossy(&strayed.stdout);
+    assert!(
+        text.contains(&format!(
+            "brief 0000aaaa  {}  is recorded at .tug/worktrees/looks/briefs/index.md, not briefs/index.md, which brief {twin} holds: tugtool brief merge 0000aaaa {twin}",
+            stray["project_dir"].as_str().unwrap()
+        )),
+        "{text}"
+    );
+    let report: serde_json::Value = serde_json::from_slice(
+        &s.tug_in(&s.state)
+            .args(["cycle", "check", "--json"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    assert_eq!(report["data"]["strays"][0]["id"], "0000aaaa");
+    assert_eq!(report["data"]["strays"][0]["twin"], twin.as_str());
+    std::fs::remove_dir_all(store.join("0000aaaa")).unwrap();
+    assert!(check(&s).status.success(), "the stray is gone");
 
     // The brief is found through its entry; a brief only a sketch carries is
     // found through the sketch.

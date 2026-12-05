@@ -2,7 +2,9 @@
 //!
 //! `record` gives a brief its record and id line and, when it came from a
 //! sketch or a brief, puts it on its cycle; `show`, `find` and `list` read
-//! the records back.
+//! the records back; `merge` folds a brief's second record into its first,
+//! and `rename` gives a record made under a worktree path the path it should
+//! have.
 //!
 //! `dir` answers where a brief is written. The answer is the
 //! project's own `briefs/` unless the user set a different one, and the
@@ -88,6 +90,12 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
             ),
         ),
         BriefCommands::List => ("brief list", run_find(&paths, None, None, None, json)),
+        BriefCommands::Merge { stray, keep, force } => {
+            ("brief merge", run_merge(&paths, &stray, &keep, force, json))
+        }
+        BriefCommands::Rename { id, path, force } => {
+            ("brief rename", run_rename(&paths, &id, &path, force, json))
+        }
     };
     changes::finish(command, json, result)
 }
@@ -174,6 +182,76 @@ struct ShowPayload {
     #[serde(flatten)]
     record: BriefRecord,
     placements: Vec<Placement>,
+}
+
+/// Fold record `stray` into record `keep` and say what moved.
+fn run_merge(
+    paths: &Paths,
+    stray: &str,
+    keep: &str,
+    force: bool,
+    json: bool,
+) -> Result<(), AppError> {
+    let by = crate::session_identity::work_by(None);
+    let outcome = record::merge(paths, stray, keep, force, &by)?;
+    if json {
+        print_ok("brief merge", &outcome);
+        return Ok(());
+    }
+    println!(
+        "brief {} merged into {}  {}",
+        outcome.stray, outcome.keep, outcome.path
+    );
+    for r in &outcome.relinked {
+        match (r.entry, &r.sketch) {
+            (Some(n), _) => println!("relinked  entry {n} of cycle {}", r.cycle),
+            (None, Some(letter)) => println!("relinked  sketch {letter} of cycle {}", r.cycle),
+            (None, None) => {
+                if let Some(arc) = &r.taken_off {
+                    println!("relinked  arc {arc} taken off cycle {}", r.cycle);
+                }
+            }
+        }
+    }
+    for s in &outcome.sketches_added {
+        println!("sketch    {s}");
+    }
+    for p in &outcome.paths_added {
+        println!("path      {p}");
+    }
+    for v in &outcome.versions_added {
+        println!("version   {v}");
+    }
+    Ok(())
+}
+
+/// Give record `id` the path `path` and say what moved.
+fn run_rename(
+    paths: &Paths,
+    id: &str,
+    path: &str,
+    force: bool,
+    json: bool,
+) -> Result<(), AppError> {
+    let by = crate::session_identity::work_by(None);
+    let outcome = record::rename(paths, id, path, force, &by)?;
+    if json {
+        print_ok("brief rename", &outcome);
+        return Ok(());
+    }
+    println!("brief {}  {} -> {}", outcome.id, outcome.from, outcome.path);
+    for r in &outcome.relinked {
+        match (r.entry, &r.sketch) {
+            (Some(n), _) => println!("relinked  entry {n} of cycle {}", r.cycle),
+            (None, Some(letter)) => println!("relinked  sketch {letter} of cycle {}", r.cycle),
+            (None, None) => {
+                if let Some(arc) = &r.taken_off {
+                    println!("relinked  arc {arc} taken off cycle {}", r.cycle);
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Whether `text` is shaped like a record id: eight lowercase hex characters.

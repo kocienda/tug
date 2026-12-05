@@ -47,6 +47,10 @@ use crate::work_log::{self, By, WorkKind, WorkObject};
 /// The record file in each brief's directory.
 pub const BRIEF_JSON: &str = "brief.json";
 
+/// The file a record merged into another leaves in its place: the id it went
+/// into, and the record as it was ([`merge`]).
+pub const MERGED_JSON: &str = "merged.json";
+
 /// The file a writer of one brief's record locks.
 const BRIEF_LOCK: &str = "brief.json.lock";
 
@@ -706,9 +710,10 @@ fn add_versions(record: &mut BriefRecord, versions: &[BriefVersion]) -> bool {
 }
 
 /// Every record of `id` under the data root, each with the project state dir
-/// it was found in.
+/// it was found in. An id merged into another record ([`merge`]) is found as
+/// the record it went into.
 pub fn find_brief(paths: &Paths, id: &str) -> Vec<(PathBuf, BriefRecord)> {
-    record_store::find_in_projects(paths, "briefs", id, read_record)
+    record_store::find_in_projects(paths, "briefs", id, read_following)
 }
 
 /// This checkout's briefs, the most recently changed first.
@@ -716,6 +721,540 @@ pub fn briefs(paths: &Paths, repo: &Path) -> Vec<BriefRecord> {
     let mut all = records_in(&brief_root(paths, repo));
     all.sort_by(|a, b| b.updated().cmp(a.updated()));
     all
+}
+
+/// A brief record whose path lies under an arc worktree: made before a path
+/// read inside a worktree was read as the path it has in its own tree, so it
+/// names the brief by a path no later write will ever give it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StrayBrief {
+    pub id: String,
+    /// The checkout whose store holds it, canonical ([L29]).
+    pub project_dir: String,
+    /// The path the record holds, under the worktree.
+    pub path: String,
+    /// The path it should have: the same path read in its own tree.
+    pub real_path: String,
+    /// The record in the same store that already holds `real_path`, when one
+    /// does: the brief's real record, which this one duplicates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub twin: Option<String>,
+    /// The command that repairs it: a merge into the twin, or a rename to the
+    /// real path when there is none.
+    pub repair: String,
+}
+
+/// Every brief record on this machine whose path lies under an arc worktree,
+/// ordered by checkout and then by id. Read-only.
+pub fn stray_briefs(paths: &Paths) -> Vec<StrayBrief> {
+    let projects = paths.base_data_dir.join("projects");
+    let Ok(read) = fs::read_dir(&projects) else {
+        return Vec::new();
+    };
+    let mut strays: Vec<StrayBrief> = read
+        .filter_map(|e| e.ok())
+        .flat_map(|e| strays_in(&records_in(&e.path().join("briefs"))))
+        .collect();
+    strays.sort_by(|a, b| {
+        a.project_dir
+            .cmp(&b.project_dir)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    strays
+}
+
+/// The strays among `records`, one store's records, each with its twin in
+/// that store when one holds its real path.
+fn strays_in(records: &[BriefRecord]) -> Vec<StrayBrief> {
+    records
+        .iter()
+        .filter_map(|record| {
+            let real = in_its_tree(&record.path);
+            if real == record.path {
+                return None;
+            }
+            let twin = records
+                .iter()
+                .find(|r| {
+                    r.id != record.id && r.path == real && r.project_dir == record.project_dir
+                })
+                .map(|r| r.id.clone());
+            let repair = match &twin {
+                Some(keep) => format!("tugtool brief merge {} {keep}", record.id),
+                None => format!("tugtool brief rename {} {real}", record.id),
+            };
+            Some(StrayBrief {
+                id: record.id.clone(),
+                project_dir: record.project_dir.clone(),
+                path: record.path.clone(),
+                real_path: real.to_string(),
+                twin,
+                repair,
+            })
+        })
+        .collect()
+}
+
+/// What a merged record's directory holds in place of its `brief.json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct MergedInto {
+    /// The merged record's own id.
+    id: String,
+    /// The record it went into.
+    into: String,
+    /// When it was merged.
+    at: String,
+    /// The record as it was when it was merged, kept whole.
+    #[serde(default)]
+    record: serde_json::Value,
+}
+
+/// One link a merge moved from the stray to the kept record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Relinked {
+    /// The cycle that holds the link.
+    pub cycle: String,
+    /// The entry's number, for an entry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entry: Option<u32>,
+    /// The sketch's letter, for a cycle sketch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sketch: Option<String>,
+    /// The arc's name, for a mark that keeps an arc taken off the queue off
+    /// it when its list is stated again: the mark holds only for the brief
+    /// it names, so a mark left naming the stray would hold for nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taken_off: Option<String>,
+}
+
+/// What [`merge`] did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MergeOutcome {
+    pub stray: String,
+    pub keep: String,
+    /// The kept record's path.
+    pub path: String,
+    /// Every entry and cycle sketch now linking the kept record, each still
+    /// on its own cycle.
+    pub relinked: Vec<Relinked>,
+    /// The sketches, paths and versions the kept record gained.
+    pub sketches_added: Vec<String>,
+    pub paths_added: Vec<String>,
+    pub versions_added: Vec<String>,
+}
+
+/// Fold brief record `stray` into record `keep`: two records of one brief.
+///
+/// Every cycle entry and cycle sketch of the checkout that links `stray` is
+/// relinked to `keep`, on the cycle it is on; nothing moves between cycles,
+/// since which cycle a piece belongs on is not a merge's call. `keep` gains
+/// the sketches, paths and versions it lacks. `stray` is then retired, not
+/// deleted: its directory holds a `merged.json` naming `keep` and carrying
+/// the record as it was, so [`find_brief`] still answers its id, with `keep`.
+///
+/// Refused unless both records are in one checkout's store and `stray`'s path
+/// read in its own tree is `keep`'s path, unless `force`. A `stray` already
+/// merged into `keep` is relinked again and nothing else, so a merge cut
+/// short is finished by running it again.
+///
+/// Locks are taken in the record order: the checkout's placement lock for the
+/// whole merge, so no placement decides from a half-relinked state; the
+/// brief store's and then each record's while the records change; then each
+/// cycle's in turn, with no brief lock held.
+pub fn merge(
+    paths: &Paths,
+    stray: &str,
+    keep: &str,
+    force: bool,
+    by: &By,
+) -> Result<MergeOutcome, ArcError> {
+    for id in [stray, keep] {
+        if !valid_id(id) {
+            return Err(ArcError::Refused(format!(
+                "{id} is not a brief id: eight lowercase hex characters"
+            )));
+        }
+    }
+    if stray == keep {
+        return Err(ArcError::Refused(format!(
+            "{stray} and {keep} are one record"
+        )));
+    }
+    let kept = one_record(paths, keep)?;
+    if kept.id != keep {
+        return Err(ArcError::Refused(format!(
+            "brief {keep} was itself merged into {}: merge into that",
+            kept.id
+        )));
+    }
+    let store = kept
+        .dir
+        .parent()
+        .map(Path::to_path_buf)
+        .ok_or_else(|| ArcError::Refused(format!("brief {keep} has no store")))?;
+    let repo = PathBuf::from(&kept.project_dir);
+
+    let _placement = crate::cycle::hold_placement(paths, &repo)?;
+
+    let held = hold(&store, STORE_LOCK, LockMode::Wait)?;
+    let stray_dir = store.join(stray);
+    let folded = match read_record(&stray_dir) {
+        Some(record) => {
+            refuse_unless_twins(&record, &kept, force)?;
+            Some(fold(&stray_dir, record, &kept.dir)?)
+        }
+        None => match merged_into(&stray_dir) {
+            Some(m) if m.into == keep => None,
+            Some(m) => {
+                return Err(ArcError::Refused(format!(
+                    "brief {stray} was already merged into {}",
+                    m.into
+                )));
+            }
+            None => {
+                let elsewhere = !find_brief(paths, stray).is_empty();
+                return Err(ArcError::Refused(if elsewhere {
+                    format!("brief {stray} is not in the same checkout as brief {keep}")
+                } else {
+                    format!("no brief record {stray} on this machine")
+                }));
+            }
+        },
+    };
+    drop(held);
+
+    let relinked = relink_cycles(paths, &repo, stray, &kept)?;
+    let Folded {
+        sketches: sketches_added,
+        paths: paths_added,
+        versions: versions_added,
+    } = folded.unwrap_or_default();
+    log_line(
+        paths,
+        &repo,
+        WorkKind::BriefRecorded,
+        keep,
+        serde_json::json!({
+            "path": kept.path,
+            "merged_from": stray,
+            "title": kept.title,
+            "relinked": relinked,
+        }),
+        by,
+    );
+    Ok(MergeOutcome {
+        stray: stray.to_string(),
+        keep: keep.to_string(),
+        path: kept.path,
+        relinked,
+        sketches_added,
+        paths_added,
+        versions_added,
+    })
+}
+
+/// The one record of `id` on this machine; refused when there is none or
+/// more than one.
+fn one_record(paths: &Paths, id: &str) -> Result<BriefRecord, ArcError> {
+    let mut found = find_brief(paths, id);
+    match found.len() {
+        0 => Err(ArcError::Refused(format!(
+            "no brief record {id} on this machine"
+        ))),
+        1 => Ok(found.remove(0).1),
+        _ => Err(ArcError::Refused(format!(
+            "brief {id} is in more than one checkout"
+        ))),
+    }
+}
+
+/// Refused unless `stray` and `kept` are one brief's two records: one
+/// checkout's, and `stray`'s path read in its own tree is `kept`'s. `force`
+/// waives the second, never the first.
+fn refuse_unless_twins(
+    stray: &BriefRecord,
+    kept: &BriefRecord,
+    force: bool,
+) -> Result<(), ArcError> {
+    if stray.project_dir != kept.project_dir {
+        return Err(ArcError::Refused(format!(
+            "brief {} is in {} and brief {} in {}: a merge is within one checkout",
+            stray.id, stray.project_dir, kept.id, kept.project_dir
+        )));
+    }
+    if !force && in_its_tree(&stray.path) != kept.path {
+        return Err(ArcError::Refused(format!(
+            "brief {} is {} and brief {} is {}: not one brief's two records (--force merges them anyway)",
+            stray.id, stray.path, kept.id, kept.path
+        )));
+    }
+    Ok(())
+}
+
+/// What [`fold`] added to the kept record: sketch ids, paths and version shas.
+#[derive(Debug, Default)]
+struct Folded {
+    sketches: Vec<String>,
+    paths: Vec<String>,
+    versions: Vec<String>,
+}
+
+/// Add what `stray` holds and the record in `kept_dir` lacks, then retire
+/// `stray` in its directory. Returns the sketches, paths and versions added.
+/// The caller holds the store's lock.
+fn fold(stray_dir: &Path, stray: BriefRecord, kept_dir: &Path) -> Result<Folded, ArcError> {
+    let mut added = Folded::default();
+    update(kept_dir, |r| {
+        let mut changed = false;
+        for s in &stray.sketches {
+            if !r.sketches.contains(s) {
+                r.sketches.push(s.clone());
+                added.sketches.push(s.clone());
+            }
+        }
+        let current = r.paths.pop();
+        for p in &stray.paths {
+            let held = r
+                .paths
+                .iter()
+                .chain(current.as_ref())
+                .any(|h| h.path == p.path);
+            if !held {
+                r.paths.push(p.clone());
+                added.paths.push(p.path.clone());
+            }
+        }
+        r.paths.sort_by(|a, b| a.at.cmp(&b.at));
+        r.paths.extend(current);
+        added.versions = stray
+            .versions
+            .iter()
+            .filter(|v| !r.versions.iter().any(|h| h.sha == v.sha))
+            .map(|v| v.sha.clone())
+            .collect();
+        add_versions(r, &stray.versions);
+        if r.written_by.is_none() && stray.written_by.is_some() {
+            r.written_by = stray.written_by.clone();
+            changed = true;
+        }
+        changed
+            || !(added.sketches.is_empty() && added.paths.is_empty() && added.versions.is_empty())
+    })?;
+    let _held = hold(stray_dir, BRIEF_LOCK, LockMode::Wait)?;
+    let original = fs::read_to_string(stray_dir.join(BRIEF_JSON))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let merged = MergedInto {
+        id: stray.id.clone(),
+        into: kept_dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        at: now_iso8601(),
+        record: original,
+    };
+    let json = serde_json::to_string_pretty(&merged)
+        .map_err(|e| ArcError::Refused(format!("could not serialize {MERGED_JSON}: {e}")))?;
+    write_atomically(
+        &stray_dir.join(MERGED_JSON),
+        (json + "\n").as_bytes(),
+        "merged brief",
+    )?;
+    let record_file = stray_dir.join(BRIEF_JSON);
+    fs::remove_file(&record_file)
+        .map_err(|e| ArcError::io("could not retire the merged record", &record_file, e))?;
+    Ok(added)
+}
+
+/// What [`rename`] did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RenameOutcome {
+    pub id: String,
+    /// The path the record held.
+    pub from: String,
+    /// The path it holds now.
+    pub path: String,
+    /// The entries and cycle sketches whose path cache now reads `path`;
+    /// each still links the same id on the same cycle.
+    pub relinked: Vec<Relinked>,
+}
+
+/// Give brief record `id` the path `to`, keeping its id, its versions, its
+/// sketches and every cycle link: the repair for a record made under an arc
+/// worktree's path when no other record holds the path it should have.
+///
+/// `to` is appended to the record's paths as its current one, and every
+/// entry and cycle sketch of the checkout linking `id` has its path cache
+/// refreshed in place. Refused when another record of the checkout already
+/// holds `to` (that pair is [`merge`]'s), and, unless `force`, when `to` is
+/// not the record's path read in its own tree.
+///
+/// Locks: the checkout's placement lock for the whole rename, the brief
+/// store's and then the record's while the record changes, then each
+/// cycle's in turn.
+pub fn rename(
+    paths: &Paths,
+    id: &str,
+    to: &str,
+    force: bool,
+    by: &By,
+) -> Result<RenameOutcome, ArcError> {
+    if !valid_id(id) {
+        return Err(ArcError::Refused(format!(
+            "{id} is not a brief id: eight lowercase hex characters"
+        )));
+    }
+    let to = crate::cycle::normal_brief(to).to_string();
+    if to.is_empty() {
+        return Err(ArcError::Refused("no path was given".into()));
+    }
+    let found = one_record(paths, id)?;
+    if found.id != id {
+        return Err(ArcError::Refused(format!(
+            "brief {id} was merged into {}: rename that",
+            found.id
+        )));
+    }
+    let store = found
+        .dir
+        .parent()
+        .map(Path::to_path_buf)
+        .ok_or_else(|| ArcError::Refused(format!("brief {id} has no store")))?;
+    let repo = PathBuf::from(&found.project_dir);
+
+    let _placement = crate::cycle::hold_placement(paths, &repo)?;
+    let held = hold(&store, STORE_LOCK, LockMode::Wait)?;
+    let records = records_in(&store);
+    let Some(current) = records.iter().find(|r| r.id == id) else {
+        return Err(ArcError::Refused(format!(
+            "no brief record {id} on this machine"
+        )));
+    };
+    let from = current.path.clone();
+    if let Some(holder) = records.iter().find(|r| r.id != id && r.path == to) {
+        return Err(ArcError::Refused(format!(
+            "brief {} already holds {to}: merge with `tugtool brief merge {id} {}`",
+            holder.id, holder.id
+        )));
+    }
+    if from == to {
+        drop(held);
+        let relinked = relink_cycles(paths, &repo, id, current)?;
+        return Ok(RenameOutcome {
+            id: id.to_string(),
+            from,
+            path: to,
+            relinked,
+        });
+    }
+    if !force && in_its_tree(&from) != to {
+        return Err(ArcError::Refused(format!(
+            "brief {id} is {from}, which read in its own tree is {}, not {to} (--force renames it anyway)",
+            in_its_tree(&from)
+        )));
+    }
+    let renamed = update(&current.dir, |r| {
+        r.path = to.clone();
+        r.paths.push(BriefPath {
+            path: to.clone(),
+            at: now_iso8601(),
+        });
+        true
+    })?
+    .ok_or_else(|| ArcError::Refused(format!("no brief record {id} on this machine")))?;
+    drop(held);
+
+    let relinked = relink_cycles(paths, &repo, id, &renamed)?;
+    log_line(
+        paths,
+        &repo,
+        WorkKind::BriefRecorded,
+        id,
+        serde_json::json!({ "path": to, "moved_from": from, "title": renamed.title }),
+        by,
+    );
+    Ok(RenameOutcome {
+        id: id.to_string(),
+        from,
+        path: to,
+        relinked,
+    })
+}
+
+/// Relink every entry and cycle sketch of `repo`'s cycles that links brief
+/// `stray` to `kept`, each cycle under its own lock, none moved.
+fn relink_cycles(
+    paths: &Paths,
+    repo: &Path,
+    stray: &str,
+    kept: &BriefRecord,
+) -> Result<Vec<Relinked>, ArcError> {
+    let mut relinked = Vec::new();
+    for found in crate::cycle::cycles(paths, repo) {
+        let stale_entry = |e: &crate::cycle::CycleEntry| {
+            e.brief_id == stray && (e.brief_id != kept.id || e.brief != kept.path)
+        };
+        let stale_sketch = |s: &crate::cycle::CycleSketch| {
+            s.brief_id.as_deref() == Some(stray)
+                && (stray != kept.id || s.brief.as_deref() != Some(kept.path.as_str()))
+        };
+        // A taken-off mark carries the id alone, so only a merge moves it.
+        let stale_mark =
+            |t: &crate::keeper::TakenOff| stray != kept.id && t.brief_id.as_deref() == Some(stray);
+        let links = found.entries.iter().any(stale_entry)
+            || found.sketches.iter().any(stale_sketch)
+            || found.taken_off.iter().any(stale_mark);
+        if !links {
+            continue;
+        }
+        let Some(_held) = crate::cycle::hold_cycle(paths, repo, &found.id)? else {
+            continue;
+        };
+        let mut record = crate::cycle::load(paths, repo, &found.id)?;
+        let mut changed = false;
+        for e in record.entries.iter_mut().filter(|e| stale_entry(e)) {
+            e.brief_id = kept.id.clone();
+            e.brief = kept.path.clone();
+            changed = true;
+            relinked.push(Relinked {
+                cycle: record.id.clone(),
+                entry: Some(e.n),
+                sketch: None,
+                taken_off: None,
+            });
+        }
+        for s in record.sketches.iter_mut().filter(|s| stale_sketch(s)) {
+            s.brief_id = Some(kept.id.clone());
+            s.brief = Some(kept.path.clone());
+            changed = true;
+            relinked.push(Relinked {
+                cycle: record.id.clone(),
+                entry: None,
+                sketch: Some(s.letter.clone()),
+                taken_off: None,
+            });
+        }
+        for t in record.taken_off.iter_mut().filter(|t| stale_mark(t)) {
+            t.brief_id = Some(kept.id.clone());
+            changed = true;
+            relinked.push(Relinked {
+                cycle: record.id.clone(),
+                entry: None,
+                sketch: None,
+                taken_off: Some(t.arc_name.clone()),
+            });
+        }
+        // The kept brief may already have carried the same mark.
+        let mut seen = std::collections::BTreeSet::new();
+        record
+            .taken_off
+            .retain(|t| seen.insert((t.arc_name.clone(), t.session.clone(), t.brief_id.clone())));
+        if changed {
+            crate::cycle::save(&mut record)?;
+        }
+    }
+    Ok(relinked)
 }
 
 /// Change the record in `dir` under its lock: re-read it, let `change` say
@@ -796,6 +1335,28 @@ fn read_record(dir: &Path) -> Option<BriefRecord> {
     record.dir = dir.to_path_buf();
     record.project_dir = canonical_dir(Path::new(&record.project_dir));
     Some(record)
+}
+
+/// The record in `dir`, or, when its id was merged into another, the record
+/// it went into, in the same store. A chain is followed a few links deep and
+/// no further, so a loop written by hand ends.
+fn read_following(dir: &Path) -> Option<BriefRecord> {
+    let mut at = dir.to_path_buf();
+    for _ in 0..8 {
+        if let Some(record) = read_record(&at) {
+            return Some(record);
+        }
+        let into = merged_into(&at)?;
+        at = at.parent()?.join(into.into);
+    }
+    None
+}
+
+/// What `<dir>/merged.json` says, when the record in `dir` was merged.
+fn merged_into(dir: &Path) -> Option<MergedInto> {
+    let text = fs::read_to_string(dir.join(MERGED_JSON)).ok()?;
+    let merged: MergedInto = serde_json::from_str(&text).ok()?;
+    valid_id(&merged.into).then_some(merged)
 }
 
 fn write_record(record: &BriefRecord) -> Result<(), ArcError> {
@@ -1329,6 +1890,334 @@ mod tests {
         assert_eq!(briefs(&paths, &repo).len(), 1, "no second record");
         let kept = resolve(&paths, &repo, "briefs/x-brief.md").unwrap();
         assert_eq!(kept.path, "briefs/x-brief.md");
+    }
+
+    /// A record written as one made before worktree paths were read in their
+    /// own tree: `path` kept exactly as given.
+    fn stray_by_hand(paths: &Paths, repo: &Path, id: &str, path: &str) {
+        let record = BriefRecord {
+            version: BASE_VERSION,
+            extra: Extra::new(),
+            id: id.to_string(),
+            created: "2026-12-05T03:04:00Z".into(),
+            project_dir: project_dir_of(repo),
+            path: path.to_string(),
+            paths: vec![BriefPath {
+                path: path.to_string(),
+                at: "2026-12-05T03:04:00Z".into(),
+            }],
+            title: None,
+            sketches: Vec::new(),
+            written_by: None,
+            versions: Vec::new(),
+            dir: brief_root(paths, repo).join(id),
+        };
+        write_record(&record).unwrap();
+    }
+
+    #[test]
+    fn a_record_under_either_worktree_spelling_is_reported_with_its_twin() {
+        let (_t, repo, paths) = scratch_repo();
+        write(&repo, "briefs/twinned-brief.md", BODY);
+        let real = record(&paths, &repo, "briefs/twinned-brief.md", &[], &By::none()).unwrap();
+        assert!(stray_briefs(&paths).is_empty(), "a whole store has none");
+
+        stray_by_hand(
+            &paths,
+            &repo,
+            "0000aaaa",
+            ".tug/worktrees/looks/briefs/twinned-brief.md",
+        );
+        stray_by_hand(
+            &paths,
+            &repo,
+            "0000bbbb",
+            ".tugtree/tugdash__old/briefs/lone-brief.md",
+        );
+        let before =
+            fs::read_to_string(brief_root(&paths, &repo).join("0000aaaa").join(BRIEF_JSON))
+                .unwrap();
+
+        let strays = stray_briefs(&paths);
+        assert_eq!(strays.len(), 2, "{strays:?}");
+        let twinned = &strays[0];
+        assert_eq!(twinned.id, "0000aaaa");
+        assert_eq!(twinned.path, ".tug/worktrees/looks/briefs/twinned-brief.md");
+        assert_eq!(twinned.real_path, "briefs/twinned-brief.md");
+        assert_eq!(twinned.twin.as_deref(), Some(real.id.as_str()));
+        assert_eq!(
+            twinned.repair,
+            format!("tugtool brief merge 0000aaaa {}", real.id)
+        );
+        let lone = &strays[1];
+        assert_eq!(lone.id, "0000bbbb");
+        assert_eq!(lone.real_path, "briefs/lone-brief.md");
+        assert_eq!(lone.twin, None);
+        assert_eq!(
+            lone.repair,
+            "tugtool brief rename 0000bbbb briefs/lone-brief.md"
+        );
+
+        // Reporting writes nothing.
+        let after = fs::read_to_string(brief_root(&paths, &repo).join("0000aaaa").join(BRIEF_JSON))
+            .unwrap();
+        assert_eq!(before, after);
+        assert_eq!(briefs(&paths, &repo).len(), 3);
+    }
+
+    /// A cycle named `name` whose entry 1 links brief `brief_id` at `path`,
+    /// and whose sketch A, when `sketch_brief` is given, links that brief.
+    fn cycle_linking(
+        paths: &Paths,
+        repo: &Path,
+        name: &str,
+        brief_id: &str,
+        path: &str,
+        sketch_brief: Option<&str>,
+    ) -> String {
+        let id = crate::cycle::create_cycle(paths, repo, name, None)
+            .unwrap()
+            .id;
+        let _held = crate::cycle::hold_cycle(paths, repo, &id).unwrap();
+        let mut record = crate::cycle::load(paths, repo, &id).unwrap();
+        record.entries.push(crate::cycle::CycleEntry {
+            n: 1,
+            brief: path.to_string(),
+            brief_id: brief_id.to_string(),
+            from: vec!["A".into()],
+            added: "2026-12-05T03:04:00Z".into(),
+            ..Default::default()
+        });
+        record.next_n = 2;
+        record.sketches.push(
+            serde_json::from_value(serde_json::json!({
+                "letter": "A",
+                "id": "5ce7c4a1",
+                "brief": sketch_brief.map(|_| path),
+                "brief_id": sketch_brief,
+                "added": "2026-12-05T03:04:00Z",
+            }))
+            .unwrap(),
+        );
+        crate::cycle::save(&mut record).unwrap();
+        id
+    }
+
+    #[test]
+    fn a_merge_relinks_every_cycle_in_place_and_the_stray_id_still_answers() {
+        let (_t, repo, paths) = scratch_repo();
+        write(&repo, "briefs/frames-brief.md", BODY);
+        let keep = record(&paths, &repo, "briefs/frames-brief.md", &[], &By::none())
+            .unwrap()
+            .id;
+        let stray = "0000aaaa";
+        let stray_path = ".tug/worktrees/rig/briefs/frames-brief.md";
+        stray_by_hand(&paths, &repo, stray, stray_path);
+        update(&brief_root(&paths, &repo).join(stray), |r| {
+            r.sketches.push("5ce7c4a1".into());
+            r.versions.push(BriefVersion {
+                sha: "abc1234".into(),
+                at: "2026-12-05T03:05:00Z".into(),
+            });
+            true
+        })
+        .unwrap();
+        let home = cycle_linking(&paths, &repo, "Home", &keep, "briefs/frames-brief.md", None);
+        let looks = cycle_linking(&paths, &repo, "Looks", stray, stray_path, Some(stray));
+        // An arc taken off the Looks queue while it held the stray, and the
+        // same mark already made under the kept brief, which the merge folds
+        // into one.
+        {
+            let _held = crate::cycle::hold_cycle(&paths, &repo, &looks).unwrap();
+            let mut record = crate::cycle::load(&paths, &repo, &looks).unwrap();
+            for brief_id in [stray, keep.as_str()] {
+                record.taken_off.push(
+                    serde_json::from_value(serde_json::json!({
+                        "arc_name": "looks-check",
+                        "session": "s-1",
+                        "brief_id": brief_id,
+                    }))
+                    .unwrap(),
+                );
+            }
+            crate::cycle::save(&mut record).unwrap();
+        }
+
+        let out = merge(&paths, stray, &keep, false, &By::none()).unwrap();
+        assert_eq!(out.path, "briefs/frames-brief.md");
+        assert_eq!(
+            out.relinked,
+            vec![
+                Relinked {
+                    cycle: looks.clone(),
+                    entry: Some(1),
+                    sketch: None,
+                    taken_off: None,
+                },
+                Relinked {
+                    cycle: looks.clone(),
+                    entry: None,
+                    sketch: Some("A".into()),
+                    taken_off: None,
+                },
+                Relinked {
+                    cycle: looks.clone(),
+                    entry: None,
+                    sketch: None,
+                    taken_off: Some("looks-check".into()),
+                },
+            ]
+        );
+        assert_eq!(out.sketches_added, vec!["5ce7c4a1".to_string()]);
+        assert_eq!(out.paths_added, vec![stray_path.to_string()]);
+        assert_eq!(out.versions_added, vec!["abc1234".to_string()]);
+
+        // The entry is on its own cycle still, now linking the real record.
+        let moved = &crate::cycle::find_cycle(&paths, &looks)[0].1;
+        assert_eq!(moved.entries.len(), 1);
+        assert_eq!(moved.entries[0].brief_id, keep);
+        assert_eq!(moved.entries[0].brief, "briefs/frames-brief.md");
+        assert_eq!(moved.sketches[0].brief_id.as_deref(), Some(keep.as_str()));
+        assert_eq!(moved.taken_off.len(), 1, "{:?}", moved.taken_off);
+        assert_eq!(moved.taken_off[0].brief_id.as_deref(), Some(keep.as_str()));
+        let untouched = &crate::cycle::find_cycle(&paths, &home)[0].1;
+        assert_eq!(untouched.entries.len(), 1);
+        assert_eq!(untouched.entries[0].brief_id, keep);
+
+        // The stray's id answers with the kept record; the stray is listed
+        // nowhere, and its record is kept beside the forwarding.
+        let found = find_brief(&paths, stray);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1.id, keep);
+        assert_eq!(found[0].1.path, "briefs/frames-brief.md");
+        assert_eq!(
+            found[0].1.paths.last().unwrap().path,
+            "briefs/frames-brief.md",
+            "the current path stays last"
+        );
+        assert_eq!(briefs(&paths, &repo).len(), 1);
+        assert!(stray_briefs(&paths).is_empty());
+        let merged = merged_into(&brief_root(&paths, &repo).join(stray)).unwrap();
+        assert_eq!(merged.into, keep);
+        assert_eq!(merged.record["path"], stray_path);
+
+        // Again: nothing left to fold, nothing left to relink.
+        let again = merge(&paths, stray, &keep, false, &By::none()).unwrap();
+        assert!(again.relinked.is_empty());
+        assert!(again.paths_added.is_empty());
+        let lines = work_lines(&paths, &repo);
+        assert!(
+            lines.iter().any(|l| l.detail["merged_from"] == stray
+                && l.object
+                    == WorkObject::Brief {
+                        brief: keep.clone()
+                    }),
+            "the merge is logged"
+        );
+    }
+
+    #[test]
+    fn a_merge_of_two_different_briefs_is_refused_unless_forced() {
+        let (_t, repo, paths) = scratch_repo();
+        write(&repo, "briefs/one-brief.md", BODY);
+        write(&repo, "briefs/two-brief.md", BODY);
+        let one = record(&paths, &repo, "briefs/one-brief.md", &[], &By::none())
+            .unwrap()
+            .id;
+        let two = record(&paths, &repo, "briefs/two-brief.md", &[], &By::none())
+            .unwrap()
+            .id;
+        stray_by_hand(
+            &paths,
+            &repo,
+            "0000bbbb",
+            ".tug/worktrees/rig/briefs/two-brief.md",
+        );
+
+        for stray in [two.as_str(), "0000bbbb"] {
+            let err = merge(&paths, stray, &one, false, &By::none()).unwrap_err();
+            assert!(
+                err.to_string().contains("not one brief's two records"),
+                "{err}"
+            );
+        }
+        assert!(merge(&paths, &one, &one, false, &By::none()).is_err());
+        assert!(merge(&paths, "0000cccc", &one, false, &By::none()).is_err());
+        assert_eq!(briefs(&paths, &repo).len(), 3, "nothing was written");
+
+        merge(&paths, &two, &one, true, &By::none()).unwrap();
+        assert_eq!(find_brief(&paths, &two)[0].1.id, one);
+        let err = merge(&paths, &one, &two, false, &By::none()).unwrap_err();
+        assert!(err.to_string().contains("was itself merged into"), "{err}");
+    }
+
+    #[test]
+    fn a_stray_with_no_twin_is_renamed_in_place_and_keeps_everything() {
+        let (_t, repo, paths) = scratch_repo();
+        write(&repo, "briefs/held-brief.md", BODY);
+        let held = record(&paths, &repo, "briefs/held-brief.md", &[], &By::none())
+            .unwrap()
+            .id;
+        let stray = "0000bbbb";
+        let stray_path = ".tugtree/tugdash__old/briefs/lone-brief.md";
+        stray_by_hand(&paths, &repo, stray, stray_path);
+        update(&brief_root(&paths, &repo).join(stray), |r| {
+            r.sketches.push("5ce7c4a1".into());
+            r.versions.push(BriefVersion {
+                sha: "abc1234".into(),
+                at: "2026-12-05T03:05:00Z".into(),
+            });
+            true
+        })
+        .unwrap();
+        let cycle = cycle_linking(&paths, &repo, "Looks", stray, stray_path, Some(stray));
+        assert_eq!(
+            stray_briefs(&paths)[0].repair,
+            format!("tugtool brief rename {stray} briefs/lone-brief.md")
+        );
+
+        // A path another record holds is the merge's, and a path that is
+        // not this record's own in its tree is refused without --force.
+        let err = rename(&paths, stray, "briefs/held-brief.md", false, &By::none()).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains(&format!("brief {held} already holds")),
+            "{err}"
+        );
+        let err = rename(&paths, stray, "briefs/elsewhere.md", false, &By::none()).unwrap_err();
+        assert!(err.to_string().contains("--force"), "{err}");
+        assert_eq!(
+            find_brief(&paths, stray)[0].1.path,
+            stray_path,
+            "nothing was written"
+        );
+
+        let out = rename(&paths, stray, "./briefs/lone-brief.md", false, &By::none()).unwrap();
+        assert_eq!(out.from, stray_path);
+        assert_eq!(out.path, "briefs/lone-brief.md");
+        assert_eq!(out.relinked.len(), 2, "{:?}", out.relinked);
+
+        let renamed = &find_brief(&paths, stray)[0].1;
+        assert_eq!(renamed.id, stray);
+        assert_eq!(renamed.path, "briefs/lone-brief.md");
+        let kept_paths: Vec<&str> = renamed.paths.iter().map(|p| p.path.as_str()).collect();
+        assert_eq!(kept_paths, vec![stray_path, "briefs/lone-brief.md"]);
+        assert_eq!(renamed.versions[0].sha, "abc1234");
+        assert_eq!(renamed.sketches, vec!["5ce7c4a1".to_string()]);
+        let linked = &crate::cycle::find_cycle(&paths, &cycle)[0].1;
+        assert_eq!(linked.entries[0].brief_id, stray);
+        assert_eq!(linked.entries[0].brief, "briefs/lone-brief.md");
+        assert_eq!(linked.sketches[0].brief_id.as_deref(), Some(stray));
+        assert_eq!(
+            linked.sketches[0].brief.as_deref(),
+            Some("briefs/lone-brief.md")
+        );
+        assert!(stray_briefs(&paths).is_empty(), "the check reports nothing");
+
+        // Again: already there, nothing to relink.
+        let again = rename(&paths, stray, "briefs/lone-brief.md", false, &By::none()).unwrap();
+        assert!(again.relinked.is_empty());
+        assert_eq!(find_brief(&paths, stray)[0].1.paths.len(), 2);
     }
 
     #[test]

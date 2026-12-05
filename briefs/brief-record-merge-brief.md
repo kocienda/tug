@@ -39,7 +39,7 @@ In the Liven project `briefs/instant-frames-brief.md` has two records: 55fa2e8b 
 
 ## Open Questions {#open-questions}
 
-- Whether a retired record id is kept as an alias file or as a field on the kept record. The record store's existing rename handling decides it; either satisfies [B02].
+- Whether a retired record id is kept as an alias file or as a field on the kept record. The record store's existing rename handling decides it; either satisfies [B02]. **Settled while building it: an alias file.** The record store had no rename or alias handling to decide it. The stray's directory keeps a `merged.json` that names the kept id and holds the stray's record as it was, in place of its `brief.json`; `find_brief` follows it, so the id answers with the kept record and the stray leaves every list. The merge is logged as a `brief.recorded` line on the kept record with `merged_from` in its detail, the way a move carries `moved_from`, rather than as a work kind of its own.
 
 ---
 

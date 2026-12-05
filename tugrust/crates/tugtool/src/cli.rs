@@ -1014,11 +1014,13 @@ pub enum CycleCommands {
     /// sketch after a cycle's first that follows no sketch and was never
     /// confirmed as a want of its own. Beside them, every live arc no entry
     /// carries, in each checkout that keeps cycles: an arc the door opened
-    /// and never attached.
+    /// and never attached. And every brief recorded under an arc worktree's
+    /// path, with the path it should have, the record already holding that
+    /// path when one does, and the command that repairs it.
     ///
     /// Read-only unless `--repair` is given, and needs no repository. Exits
-    /// 0 when every record is whole and every live arc is on a cycle, and 1
-    /// otherwise.
+    /// 0 when every record is whole, every live arc is on a cycle and no
+    /// brief is recorded under a worktree, and 1 otherwise.
     Check {
         /// Make each sketch that stands alone unconfirmed a follower of the
         /// most recent want before it, then check. The sketch keeps its
@@ -1421,6 +1423,43 @@ pub enum BriefCommands {
     },
     /// List every brief in this checkout, the most recently changed first.
     List,
+    /// Fold one brief record into another: two records of one brief, one
+    /// made under an arc worktree's path before such a path was read in its
+    /// own tree.
+    ///
+    /// Every cycle entry, cycle sketch and taken-off mark linking the stray
+    /// is relinked to the kept record on the cycle it is on, and the kept record gains the
+    /// stray's sketches, paths and versions it lacks. The stray is retired,
+    /// not deleted: its id still answers, with the kept record. Refused
+    /// unless both are in one checkout and the stray's path, read in its own
+    /// tree, is the kept record's path. Running it again finishes a merge
+    /// that was cut short.
+    Merge {
+        /// The record to fold away, by id.
+        stray: String,
+        /// The record to keep, by id.
+        keep: String,
+        /// Merge two records of one checkout whose paths do not match.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Give a brief record the path it should have, keeping its id: the
+    /// repair for a record made under an arc worktree's path when no other
+    /// record holds the path it has in its own tree.
+    ///
+    /// The record keeps its versions, its sketches and every cycle link;
+    /// each entry and cycle sketch linking it shows the new path. Refused
+    /// when another record already holds the path (merge them instead), and
+    /// when the path is not the record's path read in its own tree.
+    Rename {
+        /// The record, by id.
+        id: String,
+        /// The path it should have, relative to the project root.
+        path: String,
+        /// Rename it to a path other than its own path read in its tree.
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[derive(Subcommand)]

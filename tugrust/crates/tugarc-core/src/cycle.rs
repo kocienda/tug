@@ -5086,11 +5086,12 @@ mod tests {
             created: Some(start.into()),
         };
         assert_eq!(link_status(&log, &link), LinkStatus::Joined);
-        assert_eq!(
-            link_ending(&log, &link).1,
-            Some("2026-12-03T17:17:48.503Z")
-        );
-        let one = of(vec![linked(1, &[], Some(("liven-script-refinements", start)))]);
+        assert_eq!(link_ending(&log, &link).1, Some("2026-12-03T17:17:48.503Z"));
+        let one = of(vec![linked(
+            1,
+            &[],
+            Some(("liven-script-refinements", start)),
+        )]);
         assert_eq!(entry_states(&log, &one), vec![(1, EntryState::Joined)]);
         let view = view_cycle_in(&log, &one);
         assert_eq!(view.landed, 1);

@@ -15,6 +15,7 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use tugarc_core::brief::StrayBrief;
 use tugarc_core::cycle::{
     self, ChainBreak, CycleArc, CycleView, DroppedItem, EntryState, LineageRepair, NewEntry,
     Outcome, PlaceArc, Placed, QueueArc, UnattachedArc,
@@ -821,12 +822,15 @@ struct CheckPayload {
     breaks: Vec<ChainBreak>,
     /// Live arcs no cycle's entry carries.
     unattached: Vec<UnattachedArc>,
+    /// Brief records whose path lies under an arc worktree.
+    strays: Vec<StrayBrief>,
     /// The sketches `--repair` made followers on this run.
     repaired: Vec<LineageRepair>,
 }
 
-/// `cycle check`: every cycle on the machine that breaks the chain, and every
-/// live arc on no cycle. Exits 1 when there is either, so the verb is a check
+/// `cycle check`: every cycle on the machine that breaks the chain, every
+/// live arc on no cycle, and every brief recorded under a worktree path with
+/// the command that repairs it. Exits 1 when there is any, so the verb is a check
 /// a script can branch on. With `repair`, each sketch that stands alone
 /// unconfirmed is made a follower first, and the check reads what is left.
 fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
@@ -840,7 +844,8 @@ fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
     };
     let breaks = cycle::check_cycles(paths);
     let unattached = cycle::unattached_arcs(paths);
-    let clean = breaks.is_empty() && unattached.is_empty();
+    let strays = tugarc_core::brief::stray_briefs(paths);
+    let clean = breaks.is_empty() && unattached.is_empty() && strays.is_empty();
     if json {
         print_ok(
             "cycle check",
@@ -848,6 +853,7 @@ fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
                 clean,
                 breaks,
                 unattached,
+                strays,
                 repaired,
             },
         );
@@ -859,7 +865,9 @@ fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
             );
         }
         if clean {
-            println!("every cycle on this machine is whole, and every live arc is on one");
+            println!(
+                "every cycle on this machine is whole, every live arc is on one, and every brief has its own path"
+            );
         }
         for b in &breaks {
             println!("{}  {}  {}", b.id, b.name, b.project_dir);
@@ -869,6 +877,16 @@ fn run_check(paths: &Paths, repair: bool, json: bool) -> ExitCode {
         }
         for u in &unattached {
             println!("arc {}  {}  is on no cycle", u.arc, u.project_dir);
+        }
+        for s in &strays {
+            let held = match &s.twin {
+                Some(twin) => format!(", which brief {twin} holds"),
+                None => String::new(),
+            };
+            println!(
+                "brief {}  {}  is recorded at {}, not {}{held}: {}",
+                s.id, s.project_dir, s.path, s.real_path, s.repair
+            );
         }
     }
     if clean {

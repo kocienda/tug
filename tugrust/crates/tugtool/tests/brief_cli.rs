@@ -20,6 +20,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
+use tugcore::instance::Paths;
 use tugcore::test_fixtures::git::{GitFixture, git};
 
 /// A project that declares itself with a `.tugtool/` directory and no git.
@@ -256,4 +257,69 @@ fn record_writes_the_id_line_and_show_reads_the_record_back() {
         ],
     );
     assert!(!unsketched.status.success(), "{unsketched:?}");
+}
+
+#[test]
+fn merge_folds_a_worktree_record_into_its_twin_and_show_follows_the_stray() {
+    let (_repo, _state, root, state) = checkout();
+    fs::create_dir_all(root.join("briefs")).unwrap();
+    fs::write(root.join("briefs/frames.md"), "# Frames\n\nFound.\n").unwrap();
+    fs::write(root.join("briefs/other.md"), "# Other\n\nFound.\n").unwrap();
+    let keep = stdout_of(&in_checkout(
+        &state,
+        &root,
+        &["brief", "record", "briefs/frames.md"],
+    ));
+    let other = stdout_of(&in_checkout(
+        &state,
+        &root,
+        &["brief", "record", "briefs/other.md"],
+    ));
+
+    // A record made under a worktree path, before such a path was read in
+    // its own tree.
+    let store =
+        tugtool_core::paths::project_state_dir_at(&Paths::under(&state), &root).join("briefs");
+    let mut stray: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(store.join(&keep).join("brief.json")).unwrap())
+            .unwrap();
+    stray["id"] = "0000aaaa".into();
+    stray["path"] = ".tug/worktrees/rig/briefs/frames.md".into();
+    stray["paths"] = serde_json::json!([
+        {"path": ".tug/worktrees/rig/briefs/frames.md", "at": "2026-12-05T03:04:00Z"}
+    ]);
+    fs::create_dir_all(store.join("0000aaaa")).unwrap();
+    fs::write(
+        store.join("0000aaaa/brief.json"),
+        serde_json::to_string_pretty(&stray).unwrap(),
+    )
+    .unwrap();
+
+    let refused = in_checkout(&state, &root, &["brief", "merge", "0000aaaa", &other]);
+    assert!(!refused.status.success(), "{refused:?}");
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("not one brief's two records"),
+        "{refused:?}"
+    );
+
+    let merged = in_checkout(
+        &state,
+        &root,
+        &["--json", "brief", "merge", "0000aaaa", &keep],
+    );
+    assert!(merged.status.success(), "{merged:?}");
+    let data: serde_json::Value = serde_json::from_slice(&merged.stdout).unwrap();
+    assert_eq!(data["data"]["keep"], keep.as_str());
+    assert_eq!(
+        data["data"]["paths_added"],
+        serde_json::json!([".tug/worktrees/rig/briefs/frames.md"])
+    );
+
+    let shown = in_checkout(&state, &root, &["brief", "show", "0000aaaa", "--json"]);
+    assert!(shown.status.success(), "{shown:?}");
+    let shown: serde_json::Value = serde_json::from_slice(&shown.stdout).unwrap();
+    assert_eq!(shown["data"]["id"], keep.as_str());
+    assert_eq!(shown["data"]["path"], "briefs/frames.md");
+    let listed = stdout_of(&in_checkout(&state, &root, &["brief", "list"]));
+    assert!(!listed.contains("0000aaaa"), "{listed}");
 }
