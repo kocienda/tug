@@ -1433,10 +1433,18 @@ export function OverviewContent({
     const el = scrollRef.current;
     if (el === null) return;
     const firstKey = column.firstKey;
+    // A prepend leaves the old first post in the column, below what arrived.
+    // A new first key with the old one gone is the front trim at the row cap,
+    // and that is not a prepend: the column's growth then is the post that
+    // arrived at the bottom less the one that left the top, and pushing by it
+    // walked the reader by a post at every arrival. The window's drain hold
+    // owns the reader's line across a trim.
+    const prevFirst = prevFirstKeyRef.current;
     const prepended =
-      prevFirstKeyRef.current !== null &&
+      prevFirst !== null &&
       firstKey !== null &&
-      firstKey !== prevFirstKeyRef.current;
+      firstKey !== prevFirst &&
+      overviewPostsRef.current.some((p) => p.key === prevFirst);
     if (followingRef.current) {
       // [L06]: following the newest post is a scroll write, not React state.
       pinToBottom(el);

@@ -416,9 +416,17 @@ export function useOverviewWindow<P extends { key: string }>(
     // Older posts prepended with heights still to measure: the drain above
     // would walk the reader's line down, so hold it. The card's own prepend
     // compensation stands aside while a hold owns the position.
+    //
+    // A first post that left the column was trimmed at the row cap, by a
+    // newer post arriving at the bottom in the same commit. The trimmed
+    // height leaves from above the reader, and WebKit has no scroll
+    // anchoring, so without the hold every arrival in a full column walks
+    // the reader's line up by the post that left. The hold re-lands the
+    // reader's post by key, which needs no arithmetic about what left.
     if (prevFirstKey !== null && postKeys[0] !== prevFirstKey) {
       const at = postKeys.indexOf(prevFirstKey);
-      if (at > 0 && ledger.pendingCount(postKeys.slice(0, at)) > 0) installHold();
+      if (at === -1) installHold();
+      else if (at > 0 && ledger.pendingCount(postKeys.slice(0, at)) > 0) installHold();
     }
     landHold();
   });
