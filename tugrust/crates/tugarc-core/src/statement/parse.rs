@@ -641,6 +641,19 @@ pub fn read_answer(text: &str) -> Option<(Statement, Vec<String>)> {
     (!arcs.is_empty()).then_some((Statement { arcs, source }, warnings))
 }
 
+/// Whether an answer opens a `tugarcs` fence outside a blockquote, closed or
+/// not, parsed or not: the answer meant to state a run, whatever
+/// [`read_answer`] made of it.
+pub fn holds_fence(text: &str) -> bool {
+    text.lines().filter_map(fence_line).any(|f| {
+        f.quote == 0
+            && f.info
+                .split_whitespace()
+                .next()
+                .is_some_and(|lang| lang.eq_ignore_ascii_case(FENCE_LANG))
+    })
+}
+
 /// What the disk says about a statement: a warning for each arc whose name
 /// is not a valid arc name and each whose brief is not a file in the
 /// checkout.
@@ -848,6 +861,21 @@ mod tests {
         let (statement, _) = read_answer(text).unwrap();
         assert_eq!(statement.arcs, vec![arc("two", "briefs/b.md")]);
         assert_eq!(read_answer("~~~\n/arc one @briefs/a.md\n~~~\n"), None);
+    }
+
+    #[test]
+    fn an_answer_holds_a_fence_it_opened_whatever_became_of_it() {
+        assert!(holds_fence(
+            "The run:\n\n```tugarcs\n{\"tugarcs\": 1\n```\n"
+        ));
+        assert!(
+            holds_fence("~~~TugArcs\nnot json\n~~~\n"),
+            "tildes, any case"
+        );
+        assert!(holds_fence("```tugarcs\n{\"tugarcs\": 1,"), "unclosed");
+        assert!(!holds_fence("> ```tugarcs\n> {}\n> ```\n"), "a quotation");
+        assert!(!holds_fence("```bash\ntugtool cycle statement -\n```\n"));
+        assert!(!holds_fence("Write a tugarcs fence to state it."));
     }
 
     #[test]

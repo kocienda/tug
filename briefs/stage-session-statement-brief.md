@@ -43,7 +43,7 @@
 
 ## Open Questions {#open-questions}
 
-- **Whether [F06] is the cause.** The test of [B03] settles it. If the tick's id is already the segment's, the cause is elsewhere in `state_session` or `ended_turn_text`, and [B04]'s line is what finds it; the decision in [B01] holds either way.
+- **Whether [F06] is the cause. Settled: it is.** The supervisor's ledger is keyed by the card's spawn id (`TugSessionId`), which after a rotation is no longer the live segment, and the merger sends that key on the tick. The test of [B03], `a_turn_ended_in_a_later_segment_states_from_that_segments_transcript` in `work_statement.rs`, drives that tick against a line that rotated from the door to a stage segment and reads `NoStatement`: the door's transcript was read, not the stage's. **(verified)**
 
 ---
 

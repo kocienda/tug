@@ -25,8 +25,8 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, info, warn};
-use tugarc_core::statement::{Stated, read_answer, state_arcs};
+use tracing::{Level, debug, info, warn};
+use tugarc_core::statement::{Stated, holds_fence, read_answer, state_arcs};
 use tugarc_core::work_log::{By, Privacy};
 use tugcore::instance::Paths;
 use tugcore::session_transcript::{self, Transcript};
@@ -77,29 +77,44 @@ pub async fn run_statement_follower(
             .collect();
         let ledger = Arc::clone(&ctx.sessions);
         match tokio::task::spawn_blocking(move || {
-            state_session(
-                &ledger,
-                &Paths::from_env(),
-                &roots,
-                &tick.session,
-                Some(tick.ended_at_ms),
-            )
+            read_tick(&ledger, &Paths::from_env(), &roots, &tick)
         })
         .await
         {
-            Ok(Read::Stated(stated)) => {
-                if let Some(reason) = &stated.refused {
-                    info!(session = %session, reason = %reason, "arc statement refused")
+            Ok((segment, read)) => {
+                let (level, what) = verdict(&read);
+                if let Read::Failed(err) = &read {
+                    warn!(session = %session, segment = %segment, error = %err, "{what}")
+                } else if level == Level::WARN {
+                    warn!(session = %session, segment = %segment, read = ?read, "{what}")
+                } else if level == Level::INFO {
+                    info!(session = %session, segment = %segment, read = ?read, "{what}")
                 } else {
-                    debug!(session = %session, status = ?stated.status, arcs = stated.arcs.len(), "arc statement applied")
+                    debug!(session = %session, segment = %segment, read = ?read, "{what}")
                 }
             }
-            Ok(Read::Failed(err)) => {
-                warn!(session = %session, error = %err, "arc statement could not be applied")
-            }
-            Ok(other) => debug!(session = %session, read = ?other, "no arc statement"),
             Err(err) => warn!(session = %session, error = %err, "arc statement read failed"),
         }
+    }
+}
+
+/// The level a read is logged at, and what the line says. A read that met
+/// a `tugarcs` fence and applied nothing is at info, where the default log
+/// keeps it, because a fence is the session saying a run was laid out; the
+/// common answer, a turn that states nothing, stays at debug.
+fn verdict(read: &Read) -> (Level, &'static str) {
+    match read {
+        Read::Failed(_) => (Level::WARN, "arc statement could not be applied"),
+        Read::Stated(stated) if stated.refused.is_some() => (Level::INFO, "arc statement refused"),
+        Read::Stated(_) => (Level::DEBUG, "arc statement applied"),
+        Read::NoStatement { fenced: true } => {
+            (Level::INFO, "arc statement fence read but nothing applied")
+        }
+        Read::NotOpen { fenced: true } => (
+            Level::INFO,
+            "arc statement fence read in a project not open here",
+        ),
+        _ => (Level::DEBUG, "no arc statement"),
     }
 }
 
@@ -110,16 +125,63 @@ enum Read {
     Private,
     /// The session has no row in this instance's ledger.
     Unknown,
-    /// The session's project is not open in this instance.
-    NotOpen,
+    /// The session's project is not open in this instance. `fenced` when
+    /// the turn's text held a `tugarcs` fence all the same.
+    NotOpen { fenced: bool },
     /// No transcript on disk, or one with no turn.
     NoTranscript,
-    /// The turn's answer states no arcs.
-    NoStatement,
+    /// The turn's answer states no arcs. `fenced` when its text held a
+    /// `tugarcs` fence all the same, which the reader could not take.
+    NoStatement { fenced: bool },
     /// The statement was applied.
     Stated(Stated),
     /// The statement could not be applied.
     Failed(String),
+}
+
+/// Read the turn a tick says ended, and apply the statement it makes: the
+/// segment that wrote it, and what reading it came to.
+fn read_tick(
+    ledger: &SessionLedger,
+    paths: &Paths,
+    roots: &[PathBuf],
+    tick: &TurnEnded,
+) -> (String, Read) {
+    let segment = ended_segment(ledger, &tick.session, Some(tick.ended_at_ms));
+    let read = state_session(ledger, paths, roots, &segment, Some(tick.ended_at_ms));
+    (segment, read)
+}
+
+/// The segment of `key`'s line that wrote the turn ending at `ended_at_ms`.
+///
+/// `key` is the id the supervisor keys the card by, which is the card's
+/// spawn id; once the card's line has rotated, the turn was written by the
+/// line's live segment. A segment born after the turn ended did not write
+/// it: the turn's end can set off a rotation, or close the card, before the
+/// tick is read, so then the turn is the newest segment's born by then. An
+/// id the ledger knows no line for is read as itself.
+fn ended_segment(ledger: &SessionLedger, key: &str, ended_at_ms: Option<i64>) -> String {
+    let born_by_then = |row: &crate::session_ledger::SessionRow| {
+        ended_at_ms.is_none_or(|end| row.created_at <= end)
+    };
+    let live = ledger.live_segment_of(key).ok().flatten();
+    if let Some(live) = live
+        && ledger
+            .get(&live)
+            .ok()
+            .flatten()
+            .is_some_and(|row| born_by_then(&row))
+    {
+        return live;
+    }
+    ledger
+        .line_segments_of(key)
+        .iter()
+        .filter_map(|id| ledger.get(id).ok().flatten())
+        .filter(born_by_then)
+        .max_by_key(|row| (row.created_at, row.last_used_at))
+        .map(|row| row.session_id)
+        .unwrap_or_else(|| key.to_owned())
 }
 
 /// Read the turn of session `session` that ended at `ended_at_ms`, or its
@@ -139,23 +201,27 @@ fn state_session(
         return Read::Unknown;
     };
     let project_dir = PathBuf::from(&row.project_dir);
-    if !super::work_log::is_open(paths, roots, &project_dir) {
-        return Read::NotOpen;
-    }
     let path =
         crate::session_ledger::transcript_path(ledger.claude_home(), &row.project_dir, session);
-    if !path.is_file() {
-        return Read::NoTranscript;
+    let ended = path
+        .is_file()
+        .then(|| ended_turn_text(&session_transcript::read(&path), ended_at_ms))
+        .flatten();
+    if !super::work_log::is_open(paths, roots, &project_dir) {
+        return Read::NotOpen {
+            fenced: ended.is_some_and(|(_, text)| holds_fence(&text)),
+        };
     }
-    let Some((turn, text)) = ended_turn_text(&session_transcript::read(&path), ended_at_ms) else {
+    let Some((turn, text)) = ended else {
         return Read::NoTranscript;
     };
     // The cheap test first: most answers name no arc at all.
-    if !text.contains("/arc") && !text.contains(tugarc_core::statement::FENCE_LANG) {
-        return Read::NoStatement;
+    let fenced = holds_fence(&text);
+    if !text.contains("/arc") && !fenced {
+        return Read::NoStatement { fenced: false };
     }
     let Some((statement, warnings)) = read_answer(&text) else {
-        return Read::NoStatement;
+        return Read::NoStatement { fenced };
     };
     for warning in &warnings {
         debug!(session, warning = %warning, "arc statement repaired");
@@ -282,10 +348,15 @@ mod tests {
     impl Scratch {
         /// Write the session's transcript, one JSON record per line.
         fn transcript(&self, records: &[serde_json::Value]) {
+            self.transcript_of(SESSION, records);
+        }
+
+        /// Write `session`'s transcript, one JSON record per line.
+        fn transcript_of(&self, session: &str, records: &[serde_json::Value]) {
             let path = crate::session_ledger::transcript_path(
                 self.ledger.claude_home(),
                 self.repo.to_str().unwrap(),
-                SESSION,
+                session,
             );
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             let text: Vec<String> = records.iter().map(|r| r.to_string()).collect();
@@ -392,7 +463,7 @@ mod tests {
             user("thanks"),
             says("You are welcome."),
         ]);
-        assert!(matches!(s.read(), Read::NoStatement));
+        assert!(matches!(s.read(), Read::NoStatement { fenced: false }));
         assert!(s.named().is_empty());
         assert!(s.stated_lines().is_empty());
     }
@@ -448,9 +519,111 @@ mod tests {
             user("how do I open one?"),
             says("Type `/arc alpha @briefs/a-brief.md` in the composer to open it."),
         ]);
-        assert!(matches!(s.read(), Read::NoStatement));
+        assert!(matches!(s.read(), Read::NoStatement { fenced: false }));
         assert!(s.named().is_empty());
         assert!(s.stated_lines().is_empty());
+    }
+
+    /// An arc's later stage session the user keeps talking in: the card was
+    /// spawned as [`SESSION`] (the door), and the line has since rotated to
+    /// a stage segment whose own Claude session wrote the turn.
+    const STAGE: &str = "7d2b9e41-3c55-4f0a-a1d8-6b0e2f9c4a13";
+
+    /// Record [`STAGE`] on the door's line, born at `created_at`.
+    fn rotate_to_stage(s: &Scratch, created_at: i64) {
+        s.ledger
+            .record_spawn(
+                STAGE,
+                "ws",
+                s.repo.to_str().unwrap(),
+                "card-0",
+                created_at,
+                "line-0",
+                None,
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn a_turn_ended_in_a_later_segment_states_from_that_segments_transcript() {
+        let s = scratch();
+        rotate_to_stage(&s, 2_000);
+        // The door's transcript ends on its own last turn, which states
+        // nothing; the stage's ends on the fence.
+        s.transcript(&[user("open the arc"), says("Opened.")]);
+        s.transcript_of(STAGE, &[user("lay out the run"), says(FENCE)]);
+
+        // The tick the supervisor's merger sends at the turn's end: its
+        // ledger is keyed by the card's spawn id, which is the door's.
+        let tick = TurnEnded {
+            session: SESSION.to_owned(),
+            ended_at_ms: tugcore::session_index::now_ms(),
+        };
+        let (segment, read) = read_tick(&s.ledger, &s.paths, std::slice::from_ref(&s.repo), &tick);
+        assert_eq!(segment, STAGE);
+        assert!(matches!(read, Read::Stated(_)), "{read:?}");
+        assert_eq!(s.named(), ["alpha", "beta"]);
+        let lines = s.stated_lines();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(
+            lines[0].session.as_deref(),
+            Some(STAGE),
+            "the statement is the stage segment's, which wrote it"
+        );
+        let records = tugarc_core::statement::statements(&s.paths, &s.repo);
+        assert_eq!(records.len(), 1, "one record for the line");
+        assert_eq!(records[0].session, STAGE);
+    }
+
+    #[test]
+    fn a_segment_born_after_the_turn_ended_did_not_write_it() {
+        let s = scratch();
+        // The door's last turn states the run, and its end seats the stage
+        // on the card before the follower reads the tick.
+        s.transcript(&[user("lay out the run"), says(FENCE)]);
+        rotate_to_stage(&s, 3_000);
+        s.transcript_of(STAGE, &[]);
+        let tick = TurnEnded {
+            session: SESSION.to_owned(),
+            ended_at_ms: 2_000,
+        };
+        let (segment, read) = read_tick(&s.ledger, &s.paths, std::slice::from_ref(&s.repo), &tick);
+        assert_eq!(segment, SESSION, "the door wrote the turn");
+        assert!(matches!(read, Read::Stated(_)), "{read:?}");
+        assert_eq!(s.named(), ["alpha", "beta"]);
+        assert_eq!(s.stated_lines()[0].session.as_deref(), Some(SESSION));
+    }
+
+    #[test]
+    fn a_fence_that_applies_nothing_is_logged_at_info() {
+        let s = scratch();
+        s.transcript(&[
+            user("lay out the run"),
+            says("The run:\n\n```tugarcs\n{\"tugarcs\": 1, \"arcs\": [\n```"),
+        ]);
+        let read = s.read();
+        assert!(
+            matches!(read, Read::NoStatement { fenced: true }),
+            "{read:?}"
+        );
+        assert_eq!(verdict(&read).0, Level::INFO);
+    }
+
+    #[test]
+    fn a_read_with_no_fence_is_logged_at_debug() {
+        let s = scratch();
+        s.transcript(&[user("thanks"), says("You are welcome.")]);
+        assert_eq!(verdict(&s.read()).0, Level::DEBUG);
+        assert_eq!(verdict(&Read::NotOpen { fenced: false }).0, Level::DEBUG);
+        assert_eq!(verdict(&Read::Private).0, Level::DEBUG);
+    }
+
+    #[test]
+    fn an_applied_statement_is_debug_and_a_failure_is_a_warning() {
+        let s = scratch();
+        s.transcript(&[user("lay out the run"), says(FENCE)]);
+        assert_eq!(verdict(&s.read()).0, Level::DEBUG);
+        assert_eq!(verdict(&Read::Failed("disk".into())).0, Level::WARN);
     }
 
     #[test]
@@ -460,10 +633,19 @@ mod tests {
         let elsewhere = s.repo.parent().unwrap().join("other");
         fs::create_dir_all(&elsewhere).unwrap();
         assert!(matches!(
-            state_session(&s.ledger, &s.paths, &[elsewhere], SESSION, None),
-            Read::NotOpen
+            state_session(
+                &s.ledger,
+                &s.paths,
+                std::slice::from_ref(&elsewhere),
+                SESSION,
+                None
+            ),
+            Read::NotOpen { fenced: true }
         ));
         assert!(s.named().is_empty());
         assert!(s.stated_lines().is_empty());
+        // The fence it could not apply is logged where it can be seen.
+        let read = state_session(&s.ledger, &s.paths, &[elsewhere], SESSION, None);
+        assert_eq!(verdict(&read).0, Level::INFO);
     }
 }
