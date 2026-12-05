@@ -9,6 +9,8 @@
    "arcs": [{"name": "one", "brief": "briefs/one.md", "after": ["two"]}, {"name": "two", "brief": "briefs/two.md", "after": []}], "warnings": 0},
   {"name": "after naming an arc not in the statement is kept", "spec": "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\", \"after\": [\"elsewhere\"]}]}",
    "arcs": [{"name": "one", "brief": "briefs/a.md", "after": ["elsewhere"]}], "warnings": 1},
+  {"name": "after naming a record outside the cycle is kept and not warned of", "spec": "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\", \"after\": [\"brief:briefs/b.md\", \"0a1b2c3d/2\", \"entry:0a1b2c3d/3\", \"sketch:fce767f1\"]}]}",
+   "arcs": [{"name": "one", "brief": "briefs/a.md", "after": ["brief:briefs/b.md", "0a1b2c3d/2", "entry:0a1b2c3d/3", "sketch:fce767f1"]}], "warnings": 0},
   {"name": "after naming itself is left out", "spec": "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\", \"after\": [\"one\"]}]}",
    "arcs": [{"name": "one", "brief": "briefs/a.md", "after": []}], "warnings": 1},
   {"name": "an after item that is not a string is left out", "spec": "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/one.md\"}, {\"name\": \"two\", \"brief\": \"briefs/two.md\", \"after\": [3, \"one\"]}]}",

@@ -372,6 +372,21 @@ mod tests {
             ),
             (
                 line(
+                    WorkKind::BriefSettled,
+                    WorkObject::Brief {
+                        brief: "11223344".into(),
+                    },
+                    serde_json::json!({
+                        "path": "briefs/a.md",
+                        "title": "The store",
+                        "outcome": "replaced",
+                        "replaced_by": "arc:store-two",
+                    }),
+                ),
+                "brief The store settled replaced by arc:store-two",
+            ),
+            (
+                line(
                     WorkKind::ArcQueued,
                     cycle(),
                     serde_json::json!({ "arc": "alpha", "brief": "11223344" }),
@@ -649,9 +664,11 @@ mod tests {
                 WorkKind::SketchRecorded => WorkObject::Sketch {
                     sketch: "0a1b2c3d".into(),
                 },
-                WorkKind::BriefRecorded | WorkKind::BriefCommitted => WorkObject::Brief {
-                    brief: "11223344".into(),
-                },
+                WorkKind::BriefRecorded | WorkKind::BriefCommitted | WorkKind::BriefSettled => {
+                    WorkObject::Brief {
+                        brief: "11223344".into(),
+                    }
+                }
                 WorkKind::ArcOpened | WorkKind::ArcJoined | WorkKind::ArcDiscarded => {
                     WorkObject::Arc {
                         arc: "alpha".into(),

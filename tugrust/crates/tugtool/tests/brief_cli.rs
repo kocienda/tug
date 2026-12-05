@@ -323,3 +323,93 @@ fn merge_folds_a_worktree_record_into_its_twin_and_show_follows_the_stray() {
     let listed = stdout_of(&in_checkout(&state, &root, &["brief", "list"]));
     assert!(!listed.contains("0000aaaa"), "{listed}");
 }
+
+#[test]
+fn settle_is_shown_and_listed_and_unrecorded_names_the_files_with_no_record() {
+    let (_repo, _state, root, state) = checkout();
+    fs::create_dir_all(root.join("briefs")).unwrap();
+    fs::write(
+        root.join("briefs/store.md"),
+        "# The brief store\n\n## Exit\n\n**A design spike.** Drawn first.\n",
+    )
+    .unwrap();
+    fs::write(root.join("briefs/older.md"), "# An older brief\n").unwrap();
+    fs::write(root.join("briefs/oldest.md"), "# The oldest brief\n").unwrap();
+
+    let unrecorded = |json: bool| {
+        let args: &[&str] = if json {
+            &["--json", "brief", "list", "--unrecorded"]
+        } else {
+            &["brief", "list", "--unrecorded"]
+        };
+        in_checkout(&state, &root, args)
+    };
+    assert_eq!(
+        stdout_of(&unrecorded(false)),
+        "briefs/older.md\nbriefs/oldest.md\nbriefs/store.md"
+    );
+
+    let id = stdout_of(&in_checkout(
+        &state,
+        &root,
+        &["brief", "record", "briefs/store.md"],
+    ));
+    let out = unrecorded(true);
+    assert!(out.status.success(), "{out:?}");
+    let data: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        data["data"]["unrecorded"],
+        serde_json::json!(["briefs/older.md", "briefs/oldest.md"])
+    );
+    assert_eq!(
+        data["data"]["dir"],
+        root.join("briefs").display().to_string()
+    );
+
+    let shown = stdout_of(&in_checkout(&state, &root, &["brief", "show", &id]));
+    assert!(shown.contains("outcome   open\n"), "{shown}");
+    assert!(shown.contains("exit      spike"), "{shown}");
+
+    let settled = in_checkout(
+        &state,
+        &root,
+        &[
+            "brief",
+            "settle",
+            "briefs/store.md",
+            "replaced",
+            "--by",
+            "store-two",
+        ],
+    );
+    assert!(settled.status.success(), "{settled:?}");
+    assert_eq!(
+        stdout_of(&settled),
+        format!("{id}  briefs/store.md  replaced by arc:store-two")
+    );
+    let shown = stdout_of(&in_checkout(&state, &root, &["brief", "show", &id]));
+    assert!(
+        shown.contains("outcome   replaced by arc:store-two"),
+        "{shown}"
+    );
+
+    let listed = in_checkout(&state, &root, &["--json", "brief", "list"]);
+    let data: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
+    assert_eq!(data["data"][0]["outcome"], "replaced");
+    assert_eq!(data["data"][0]["derived"], false);
+    assert_eq!(data["data"][0]["exit"], "spike");
+    let listed = stdout_of(&in_checkout(&state, &root, &["brief", "list"]));
+    assert_eq!(
+        listed,
+        format!("{id}  briefs/store.md  replaced  The brief store")
+    );
+
+    let refused = in_checkout(
+        &state,
+        &root,
+        &["brief", "settle", &id, "done", "--by", "x1"],
+    );
+    assert!(!refused.status.success(), "done names no replacement");
+    let absent = in_checkout(&state, &root, &["brief", "settle", "00ff00ff", "done"]);
+    assert_eq!(absent.status.code(), Some(3), "{absent:?}");
+}

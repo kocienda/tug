@@ -7311,9 +7311,13 @@ Some context.
         plain_arc_at_implement(root);
         let paths = Paths::from_env();
         let before = demo_markers(root);
-        let DispatchLines::Written { owner, dispatch } =
-            dispatch_lines(&paths, root, "demo", Some("release-main"), ArcStage::Implement)
-        else {
+        let DispatchLines::Written { owner, dispatch } = dispatch_lines(
+            &paths,
+            root,
+            "demo",
+            Some("release-main"),
+            ArcStage::Implement,
+        ) else {
             panic!("a live arc's dispatch lines are written");
         };
         assert!(owner.is_some_and(|o| o.is_ok()));
@@ -7336,7 +7340,8 @@ Some context.
         plain_arc_at_implement(root);
         let paths = Paths::from_env();
 
-        let Err(SeatRefusal::Unavailable(refused)) = seat_for(&paths, root, "demo", ArcStage::Audit)
+        let Err(SeatRefusal::Unavailable(refused)) =
+            seat_for(&paths, root, "demo", ArcStage::Audit)
         else {
             panic!("the audit's seat is refused with a sentence");
         };

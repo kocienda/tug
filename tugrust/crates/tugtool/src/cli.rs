@@ -339,6 +339,11 @@ pub enum Commands {
     #[command(subcommand)]
     Cycle(CycleCommands),
 
+    /// The checkout's open work: every item still to do, in the order the
+    /// waits give, each with what it is blocked on.
+    #[command(subcommand)]
+    Work(WorkCommands),
+
     /// The plugin's Claude Code hooks — payload in on stdin, decision out.
     #[command(subcommand)]
     Hook(crate::commands::HookCommands),
@@ -725,6 +730,16 @@ pub enum SketchCommands {
 }
 
 #[derive(Subcommand)]
+pub enum WorkCommands {
+    /// Every open item of this checkout, in the order the waits give, each
+    /// with what it is blocked on: entries on open cycles (a shelved cycle's
+    /// marked, and last), owed entries, open briefs no entry holds,
+    /// unrecorded briefs, running arcs and open spikes; and under the list,
+    /// what the reading doubts. Read-only.
+    Open,
+}
+
+#[derive(Subcommand)]
 pub enum CycleCommands {
     /// Create a cycle in this checkout and print its id.
     ///
@@ -749,9 +764,11 @@ pub enum CycleCommands {
         /// The brief's path, relative to the project root.
         #[arg(long)]
         brief: String,
-        /// An entry this one waits on, by number. Repeatable.
+        /// What this entry waits on: an entry number, or a record outside
+        /// the cycle as brief:<id or path>, <cycle>/<n> or sketch:<id>.
+        /// Repeatable.
         #[arg(long)]
-        wait: Vec<u32>,
+        wait: Vec<String>,
         /// The letter of a sketch on the cycle this entry came from.
         /// Required, and repeatable.
         #[arg(long)]
@@ -759,6 +776,19 @@ pub enum CycleCommands {
         /// Free text, for a gate that is not an entry.
         #[arg(long)]
         note: Option<String>,
+    },
+    /// Add waits to an entry: entry numbers of its cycle, or records outside
+    /// it, as brief:<id or path>, <cycle>/<n> or sketch:<id>, each met when
+    /// that record's work has landed. Every name is checked before anything
+    /// is written; a wait already there is kept as it is.
+    Wait {
+        /// The cycle's id.
+        id: String,
+        /// The entry's number.
+        n: u32,
+        /// What it waits on. One or more.
+        #[arg(required = true)]
+        waits: Vec<String>,
     },
     /// Add sketch letters to an entry already on record, and print the
     /// letters it comes from.
@@ -901,9 +931,11 @@ pub enum CycleCommands {
         /// A short label for the queued arc.
         #[arg(long)]
         label: Option<String>,
-        /// An entry the arc waits on, by number. Repeatable.
+        /// What the arc waits on: an entry number, or a record outside the
+        /// cycle as brief:<id or path>, <cycle>/<n> or sketch:<id>.
+        /// Repeatable.
         #[arg(long)]
-        wait: Vec<u32>,
+        wait: Vec<String>,
         /// A queued or carried arc this one waits on, by name.
         #[arg(long)]
         after: Option<String>,
@@ -1351,6 +1383,26 @@ impl From<CliStrategy> for JoinStrategy {
     }
 }
 
+/// What became of a brief, as `brief settle` takes it.
+#[derive(Copy, Clone, Debug, ValueEnum)]
+pub enum BriefOutcomeArg {
+    Open,
+    Done,
+    Wontfix,
+    Replaced,
+}
+
+impl From<BriefOutcomeArg> for tugarc_core::brief::Outcome {
+    fn from(arg: BriefOutcomeArg) -> Self {
+        match arg {
+            BriefOutcomeArg::Open => Self::Open,
+            BriefOutcomeArg::Done => Self::Done,
+            BriefOutcomeArg::Wontfix => Self::Wontfix,
+            BriefOutcomeArg::Replaced => Self::Replaced,
+        }
+    }
+}
+
 #[derive(Subcommand)]
 pub enum BriefCommands {
     /// Print the directory a brief is written to.
@@ -1385,9 +1437,11 @@ pub enum BriefCommands {
         /// The name of a cycle to start, when no cycle holds the work.
         #[arg(long)]
         name: Option<String>,
-        /// An entry the brief's entry waits on, by number. Repeatable.
+        /// What the brief's entry waits on: an entry number, or a record
+        /// outside the cycle as brief:<id or path>, <cycle>/<n> or
+        /// sketch:<id>. Repeatable.
         #[arg(long)]
-        wait: Vec<u32>,
+        wait: Vec<String>,
         /// Free text, for a gate that is not an entry.
         #[arg(long)]
         note: Option<String>,
@@ -1397,6 +1451,12 @@ pub enum BriefCommands {
         /// for a cycle's first sketch and for a sketch already proposed.
         #[arg(long, value_name = "REASON")]
         propose: Option<String>,
+        /// The owed entry, by number, whose piece this brief is written
+        /// for: the entry takes the brief and becomes an ordinary one. Name
+        /// the cycle with `--cycle`, or the brief that promised the piece
+        /// with `--from-brief`.
+        #[arg(long, value_name = "N")]
+        owed: Option<u32>,
     },
     /// Print a brief's record — its path, title, the sketches it came from,
     /// and every commit that changed it — and where it sits on cycles.
@@ -1421,8 +1481,54 @@ pub enum BriefCommands {
         #[arg(long)]
         session: Option<String>,
     },
-    /// List every brief in this checkout, the most recently changed first.
-    List,
+    /// List every brief in this checkout, the most recently changed first,
+    /// with how each stands and what its Exit says it spawns.
+    ///
+    /// With `--unrecorded`, list instead every brief file in the briefs
+    /// directory that has no record. Adopt one with `brief record`, then
+    /// `brief settle` it when it is finished: there is no bulk adopt, since
+    /// what became of each brief is a judgment.
+    List {
+        /// List the brief files that have no record.
+        #[arg(long)]
+        unrecorded: bool,
+    },
+    /// Record pieces a brief promised and no brief of their own carries yet,
+    /// each as an owed entry on the brief's cycle.
+    ///
+    /// An owed entry has no brief: it holds its cycle open and never reads
+    /// ready, and `brief record <path> --owed <n>` fills it when a brief is
+    /// written for the piece. Drop one with `cycle drop`. A piece already
+    /// owed is that entry again. Nothing reads the brief to guess its
+    /// pieces: name each one.
+    Owe {
+        /// The brief that promised the pieces: its id or its path.
+        brief: String,
+        /// Each piece, in a few words, as separate arguments.
+        #[arg(required = true)]
+        pieces: Vec<String>,
+        /// The cycle's id, when more than one holds the brief.
+        #[arg(long)]
+        cycle: Option<String>,
+    },
+    /// Say what became of a brief: open, done, wontfix, or replaced by an
+    /// arc or another brief.
+    ///
+    /// The outcome is stored, because only the user knows it. A brief with
+    /// no outcome reads done once a joined arc carried it and nothing
+    /// holding it is still to land, and open otherwise; settling it `open`
+    /// takes a settlement back.
+    Settle {
+        /// The brief's id (eight hex characters) or its path.
+        brief: String,
+        /// What became of it.
+        #[arg(value_enum)]
+        outcome: BriefOutcomeArg,
+        /// What replaced it, for `replaced`: a brief by id or path, or an
+        /// arc by name.
+        #[arg(long = "by", value_name = "ARC_OR_BRIEF")]
+        replaced_by: Option<String>,
+    },
     /// Fold one brief record into another: two records of one brief, one
     /// made under an arc worktree's path before such a path was read in its
     /// own tree.

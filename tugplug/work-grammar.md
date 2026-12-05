@@ -48,17 +48,10 @@ Each kind is read and written by `tugtool`, with the same four verbs where a kin
 
 ### What remains
 
-When the user asks what work is still open, what is left, or what has not been finished, the answer comes from several records, and no one of them answers it whole.
+When the user asks what work is still open, what is left, or what has not been finished, run `tugtool work open` and answer from what it prints. It reads every record that holds open work, in the order the waits give, each item with what it waits on: entries on open cycles, owed pieces a brief promised and no brief carries yet, open briefs no entry holds, brief files no record holds, running arcs no entry carries, open spikes, and last the entries of shelved cycles, marked. `--json` carries the same.
 
-**Each record proves what it holds and no more.** A closed cycle proves that every arc queued on it landed or was dropped. It does not prove that a brief's Exit was delivered, since a brief can promise pieces that were never queued; it does not prove that every brief in the project was recorded; and it does not prove that a `ready` entry can start, since an entry whose brief exits as a spike reads `ready` and can never be opened with `/arc`. Read an entry's note beside its state, because a gate it waits on may be written only there.
+**Each record proves what it holds and no more.** A closed cycle proves that every entry on it landed or was dropped. It does not prove that a brief's Exit was delivered: a brief that promised several pieces holds its cycle open only for the pieces recorded as owed (`tugtool brief owe`), so a piece nobody recorded is invisible to every record. Read an entry's note beside its state, because a gate it waits on may be written only there; `work open` shows each note as one of the entry's waits.
 
-**The reading that answers it today** is these four, together:
-
-- every cycle, open, shelved and closed: `tugtool cycle list --all`, then `tugtool cycle show` on each one that is not closed and on each whose brief names more than one piece;
-- the briefs directory (`tugtool brief dir`) against `tugtool brief list`, for brief files that have no record;
-- each open brief's Exit against the arcs that joined on it;
-- `tugtool arc list`, for what is running now.
-
-A brief whose Exit is a spike or a wontfix is read from its own text and the project's history, because no record holds its outcome.
+**The doubts under the list are part of the answer.** `work open` ends with what it could not settle: a note naming a brief or an entry its waits do not carry, a brief whose Exit kind is unknown or disagrees with its entry, a brief recorded twice, and spike entries nothing checked because the project declares no spike reader. Carry each into the answer; never drop them to make the list look finished.
 
 **An answer says what it did not check.** A session that read only part of this, such as cycle state alone, says so in the answer, in a sentence, and never presents a partial reading as the whole. A confident list with gaps costs the user a hunt for each straggler; one sentence naming what was not read costs them nothing.

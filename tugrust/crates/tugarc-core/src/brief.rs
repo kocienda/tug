@@ -101,6 +101,14 @@ pub struct BriefRecord {
     /// One per commit that changed it, oldest first.
     #[serde(default)]
     pub versions: Vec<BriefVersion>,
+    /// What became of it, when somebody said: set by [`settle`] and by
+    /// nothing else, because only the user knows it. Absent reads as open,
+    /// or as done when a joined arc carried it ([`standing`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled: Option<Settlement>,
+    /// What its Exit section says it spawns, read each time it is recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit: Option<ExitReading>,
     /// Fields this binary does not know, kept across a save.
     #[serde(flatten)]
     pub extra: Extra,
@@ -140,6 +148,150 @@ pub struct BriefOutcome {
     pub moved_from: Option<String>,
     /// Whether this call wrote the id line into the brief.
     pub id_line_written: bool,
+}
+
+/// What became of a brief.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Outcome {
+    /// Its work is still to do.
+    Open,
+    /// Its work is done.
+    Done,
+    /// Its finding is real and the answer is to do nothing.
+    Wontfix,
+    /// Other work took its place: [`Settlement::replaced_by`] names it.
+    Replaced,
+}
+
+impl Outcome {
+    /// The outcome's spelling, the same word its serde form writes.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Outcome::Open => "open",
+            Outcome::Done => "done",
+            Outcome::Wontfix => "wontfix",
+            Outcome::Replaced => "replaced",
+        }
+    }
+}
+
+/// The user's word on what became of a brief, as [`settle`] stored it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settlement {
+    pub outcome: Outcome,
+    /// What replaced it, for [`Outcome::Replaced`] alone: `arc:<name>` or
+    /// `brief:<id>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<String>,
+    /// When it was said.
+    pub at: String,
+}
+
+/// What a brief's Exit section says it spawns, by the four exits the brief
+/// skeleton offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExitKind {
+    Arc,
+    Spike,
+    Wontfix,
+    Briefs,
+    /// An Exit whose opening phrase names none of the four, or no Exit.
+    Unknown,
+}
+
+impl ExitKind {
+    /// The kind's spelling, the same word its serde form writes.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ExitKind::Arc => "arc",
+            ExitKind::Spike => "spike",
+            ExitKind::Wontfix => "wontfix",
+            ExitKind::Briefs => "briefs",
+            ExitKind::Unknown => "unknown",
+        }
+    }
+}
+
+/// A brief's Exit, as [`read_exit`] reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExitReading {
+    pub kind: ExitKind,
+    /// Whether the opening phrase promises more than one piece: several
+    /// arcs, or a spike and then arcs. One brief carries one arc, so such a
+    /// brief's other pieces are owed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub several: bool,
+    /// The opening phrase it was read from, as written; empty with no Exit.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub phrase: String,
+    /// The Exit's whole opening line, as written: where a spike's directory
+    /// is named, often in the sentence after the phrase. Empty with no Exit,
+    /// and on a record read before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub opening: String,
+}
+
+/// Read the kind of a brief's Exit from its opening phrase: the bold phrase
+/// its first line opens with, or, with none, the first line up to its first
+/// stop. Never refuses: an Exit that cannot be read, or none, is
+/// [`ExitKind::Unknown`].
+pub fn read_exit(text: &str) -> ExitReading {
+    let mut lines = text.lines().skip_while(|l| !is_exit_heading(l)).skip(1);
+    let first = lines.find(|l| !l.trim().is_empty()).map(str::trim);
+    let Some(first) = first.filter(|l| !l.starts_with('#')) else {
+        return ExitReading {
+            kind: ExitKind::Unknown,
+            several: false,
+            phrase: String::new(),
+            opening: String::new(),
+        };
+    };
+    let first = first.trim_start_matches(['>', ' ']);
+    let phrase = match first.strip_prefix("**").and_then(|r| r.split_once("**")) {
+        Some((bold, _)) => bold,
+        None => first
+            .split(['.', ',', ':', '—', ';'])
+            .next()
+            .unwrap_or_default(),
+    };
+    let phrase = phrase.trim().trim_end_matches(['.', ',', ':', ';']).trim();
+    let lower = phrase.to_lowercase();
+    // The kind is the phrase's head: what it names before any `, then …`.
+    let head = lower
+        .split([',', '.', ':', ';', '—', '('])
+        .next()
+        .unwrap_or_default()
+        .trim();
+    let words: Vec<&str> = head.split_whitespace().collect();
+    let names = |w: &str| words.iter().any(|x| x.trim_matches('*') == w);
+    let kind = if names("spike") {
+        ExitKind::Spike
+    } else if names("wontfix") || head.contains("won't fix") || head.starts_with("a wont") {
+        ExitKind::Wontfix
+    } else if names("brief") || names("briefs") {
+        ExitKind::Briefs
+    } else if names("arc") || names("arcs") {
+        ExitKind::Arc
+    } else {
+        ExitKind::Unknown
+    };
+    let several = names("arcs") || lower.contains(" then ") || lower.contains(", then");
+    ExitReading {
+        kind,
+        several: several && kind != ExitKind::Briefs,
+        phrase: phrase.to_string(),
+        opening: first.to_string(),
+    }
+}
+
+/// Whether `line` is a brief's Exit heading: a second-level heading whose
+/// text is `Exit`, with or without an anchor.
+fn is_exit_heading(line: &str) -> bool {
+    line.strip_prefix("## ")
+        .map(|h| h.split('{').next().unwrap_or_default().trim())
+        .is_some_and(|h| h.eq_ignore_ascii_case("exit"))
 }
 
 /// `<project_state_dir>/briefs`.
@@ -452,16 +604,23 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
     let file = main_repo_root(repo).join(&rel);
     let text = fs::read_to_string(&file).ok();
     let title = text.as_deref().and_then(first_heading);
+    // The Exit is read wherever the brief is reached, so a brief first met
+    // by a placement is known as a spike's before any arc is put on it.
+    let exit = text.as_deref().map(read_exit);
 
     let outcome = match resolve_moving(paths, repo, &rel) {
         Some((record, moved_from)) => {
             let id = record.id.clone();
-            if text.is_some() && record.title != title && record.project_dir == project_dir_of(repo)
+            if text.is_some()
+                && (record.title != title || record.exit != exit)
+                && record.project_dir == project_dir_of(repo)
             {
                 let title = title.clone();
+                let exit = exit.clone();
                 if let Err(e) = update(&record.dir, move |r| {
-                    let changed = r.title != title;
+                    let changed = r.title != title || r.exit != exit;
                     r.title = title.clone();
+                    r.exit = exit.clone();
                     changed
                 }) {
                     eprintln!("could not refresh brief {id}'s title: {e}");
@@ -508,6 +667,8 @@ pub fn ensure(paths: &Paths, repo: &Path, path: &str, by: &By) -> Result<BriefOu
                 sketches: Vec::new(),
                 written_by: by.public_session().map(str::to_owned),
                 versions: Vec::new(),
+                settled: None,
+                exit,
                 dir: store.join(&id),
             };
             write_record(&record)?;
@@ -566,6 +727,7 @@ pub fn record(
         .unwrap_or_else(|| brief_root(paths, repo).join(&outcome.id));
     let _held = hold(&dir, BRIEF_LOCK, LockMode::Wait)?;
     outcome.id_line_written = write_id_line(&file, &outcome.id)?;
+    let exit = fs::read_to_string(&file).ok().map(|text| read_exit(&text));
     if let Some(mut current) = read_record(&dir) {
         let before = current.sketches.len();
         for sketch in sketches {
@@ -573,11 +735,233 @@ pub fn record(
                 current.sketches.push(sketch.clone());
             }
         }
-        if current.sketches.len() != before {
+        let exit_changed = exit.is_some() && current.exit != exit;
+        if exit_changed {
+            current.exit = exit;
+        }
+        if current.sketches.len() != before || exit_changed {
             write_record(&current)?;
         }
     }
     Ok(outcome)
+}
+
+/// Say what became of brief `id`: [`Outcome::Replaced`] takes `replaced_by`,
+/// the work that took its place, and every other outcome refuses one.
+/// `replaced_by` is a brief, by id or by path in the brief's checkout, or an
+/// arc by name. Settling a brief open again is how a settlement is taken
+/// back. Returns the record as it now stands.
+pub fn settle(
+    paths: &Paths,
+    id: &str,
+    outcome: Outcome,
+    replaced_by: Option<&str>,
+    by: &By,
+) -> Result<BriefRecord, ArcError> {
+    let record = one_record(paths, id)?;
+    let project = PathBuf::from(&record.project_dir);
+    let replaced_by = match (outcome, replaced_by.map(str::trim)) {
+        (Outcome::Replaced, Some(by)) if !by.is_empty() => {
+            Some(replacement(paths, &project, &record.id, by)?)
+        }
+        (Outcome::Replaced, _) => {
+            return Err(ArcError::Refused(
+                "a replaced brief names what replaced it: an arc or a brief".into(),
+            ));
+        }
+        (_, Some(_)) => {
+            return Err(ArcError::Refused(format!(
+                "only a replaced brief names what replaced it, not one {}",
+                outcome.as_str()
+            )));
+        }
+        (_, None) => None,
+    };
+    let settlement = Settlement {
+        outcome,
+        replaced_by,
+        at: now_iso8601(),
+    };
+    let stored = settlement.clone();
+    let updated = update(&record.dir, move |r| {
+        let same = r
+            .settled
+            .as_ref()
+            .is_some_and(|s| s.outcome == stored.outcome && s.replaced_by == stored.replaced_by);
+        if same {
+            return false;
+        }
+        r.settled = Some(stored);
+        true
+    })?;
+    let Some(updated) = updated else {
+        return Ok(record);
+    };
+    log_line(
+        paths,
+        &project,
+        WorkKind::BriefSettled,
+        &updated.id,
+        serde_json::json!({
+            "path": updated.path,
+            "title": updated.title,
+            "outcome": settlement.outcome,
+            "replaced_by": settlement.replaced_by,
+        }),
+        by,
+    );
+    Ok(updated)
+}
+
+/// What `text` names as having replaced brief `id`, as it is stored: a
+/// brief's record as `brief:<id>`, else an arc's name as `arc:<name>`.
+fn replacement(paths: &Paths, project: &Path, id: &str, text: &str) -> Result<String, ArcError> {
+    let brief = if valid_id(text) {
+        find_brief(paths, text).into_iter().next().map(|(_, r)| r)
+    } else {
+        resolve(paths, project, text)
+    };
+    if let Some(other) = brief {
+        if other.id == id {
+            return Err(ArcError::Refused(format!(
+                "brief {id} cannot be replaced by itself"
+            )));
+        }
+        return Ok(format!("brief:{}", other.id));
+    }
+    let name = text.strip_prefix("arc:").unwrap_or(text);
+    crate::log::validate_arc_name(name).map_err(|e| {
+        ArcError::Refused(format!(
+            "{text} is neither a recorded brief nor an arc name: {e}"
+        ))
+    })?;
+    Ok(format!("arc:{name}"))
+}
+
+/// How a brief stands: its outcome, and whether that was derived rather than
+/// said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Standing {
+    pub outcome: Outcome,
+    /// True when no settlement says it and the cycles do: a joined arc
+    /// carried it and nothing holding it is still to land.
+    pub derived: bool,
+}
+
+/// How `record` stands, read against `cycles` and the arc log text `log` of
+/// its checkout. A settlement is the user's word and wins. Without one, a
+/// brief some cycle entry holds reads done when at least one entry holding
+/// it joined, every entry holding it is settled, and no piece it promised is
+/// still owed ([`crate::cycle::owe`]), so a brief being run again is open until the new run lands; any other brief reads open.
+///
+/// `cycles` are the checkout's cycles, each beside its entries' states as
+/// [`crate::cycle::entry_states_with`] reads them, spikes included, so a
+/// brief whose spike closed reads done as one whose arc joined does.
+pub fn standing(
+    record: &BriefRecord,
+    cycles: &[(
+        crate::cycle::CycleRecord,
+        Vec<(u32, crate::cycle::EntryState)>,
+    )],
+) -> Standing {
+    if let Some(s) = &record.settled {
+        return Standing {
+            outcome: s.outcome,
+            derived: false,
+        };
+    }
+    let mut joined = false;
+    let mut unsettled = false;
+    for c in cycles
+        .iter()
+        .filter(|(c, _)| c.project_dir == record.project_dir)
+    {
+        let (c, states) = c;
+        for (e, &(_, state)) in c.entries.iter().zip(states) {
+            // A piece it promised that no brief carries yet is still owed.
+            if e.dropped.is_none() && e.owed.as_ref().is_some_and(|o| o.brief_id == record.id) {
+                unsettled = true;
+            }
+            if e.brief_id != record.id {
+                continue;
+            }
+            joined |= state == crate::cycle::EntryState::Joined;
+            unsettled |= !state.is_settled();
+        }
+    }
+    let done = joined && !unsettled;
+    Standing {
+        outcome: if done { Outcome::Done } else { Outcome::Open },
+        derived: done,
+    }
+}
+
+/// How each of `records`, this checkout's, stands, in their order: one read
+/// of the checkout's cycles and arc log for all of them.
+pub fn standings(paths: &Paths, repo: &Path, records: &[BriefRecord]) -> Vec<Standing> {
+    let reader = crate::waits::OutsideReader::for_checkout(paths, repo);
+    records
+        .iter()
+        .map(|r| standing(r, reader.landed()))
+        .collect()
+}
+
+/// Every brief file in `dir` that no record of this checkout holds, as a path
+/// relative to the project root (absolute when `dir` is outside it), sorted.
+///
+/// A brief file is a `.md` file directly in `dir`. One is held when its id
+/// line names a record of this checkout, when a record's path is its path,
+/// or when a record whose path is gone from disk was renamed to it, which
+/// takes one walk of history for all of them. Read-only: nothing is minted
+/// and no record is moved.
+pub fn unrecorded(paths: &Paths, repo: &Path, dir: &Path) -> Vec<String> {
+    let Ok(read) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = read
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "md"))
+        .collect();
+    files.sort();
+    let root = main_repo_root(repo);
+    let records = briefs(paths, repo);
+    let store = brief_root(paths, repo);
+    let mut left: Vec<String> = Vec::new();
+    for file in files {
+        let Ok(rel) = relative_path(repo, &file.to_string_lossy()) else {
+            continue;
+        };
+        let carried = fs::read_to_string(&file)
+            .ok()
+            .and_then(|t| id_line(&t).map(str::to_string));
+        let held = carried.is_some_and(|id| store.join(&id).join(BRIEF_JSON).is_file())
+            || records.iter().any(|r| r.path == rel);
+        if !held {
+            left.push(rel);
+        }
+    }
+    if left.is_empty() {
+        return left;
+    }
+    let gone: Vec<&BriefRecord> = records
+        .iter()
+        .filter(|r| !r.path.starts_with(".tug/") && !root.join(&r.path).exists())
+        .collect();
+    if gone.is_empty() {
+        return left;
+    }
+    let since = gone
+        .iter()
+        .filter_map(|r| r.paths.last().map(|p| p.at.as_str()))
+        .min();
+    let froms: Vec<&str> = gone.iter().map(|r| r.path.as_str()).collect();
+    let renamed: Vec<String> = follow_renames(&root, &froms, since)
+        .into_iter()
+        .flatten()
+        .collect();
+    left.retain(|rel| !renamed.contains(rel));
+    left
 }
 
 /// Add commit `sha` as a version of every brief record whose path is among
@@ -761,6 +1145,12 @@ pub fn stray_briefs(paths: &Paths) -> Vec<StrayBrief> {
             .then_with(|| a.id.cmp(&b.id))
     });
     strays
+}
+
+/// The strays among this checkout's own records ([`stray_briefs`] for one
+/// checkout). Read-only.
+pub fn strays_of(paths: &Paths, repo: &Path) -> Vec<StrayBrief> {
+    strays_in(&records_in(&brief_root(paths, repo)))
 }
 
 /// The strays among `records`, one store's records, each with its twin in
@@ -1910,6 +2300,8 @@ mod tests {
             sketches: Vec::new(),
             written_by: None,
             versions: Vec::new(),
+            settled: None,
+            exit: None,
             dir: brief_root(paths, repo).join(id),
         };
         write_record(&record).unwrap();
@@ -2236,5 +2628,210 @@ mod tests {
         ] {
             assert_eq!(in_its_tree(kept), kept);
         }
+    }
+
+    fn exit_of(exit: &str) -> ExitReading {
+        read_exit(&format!(
+            "# A brief\n\n## Decisions\n\n**[B01] An arc.** Not the exit.\n\n## Exit {{#exit}}\n\n{exit}\n\n- a part\n"
+        ))
+    }
+
+    #[test]
+    fn the_exit_kind_is_read_from_its_opening_phrase() {
+        let cases: [(&str, ExitKind, bool); 13] = [
+            ("**An arc.** Its parts, in order:", ExitKind::Arc, false),
+            ("An arc. A likely order:", ExitKind::Arc, false),
+            (
+                "**An arc**, in this repo alone. Its shape:",
+                ExitKind::Arc,
+                false,
+            ),
+            (
+                "An arc, or more likely three in order",
+                ExitKind::Arc,
+                false,
+            ),
+            (
+                "**Two arcs, in turn**, since both edit it.",
+                ExitKind::Arc,
+                true,
+            ),
+            (
+                "**Arcs, one word at a time.** One name.",
+                ExitKind::Arc,
+                true,
+            ),
+            (
+                "**A design spike.** A folder under spikes.",
+                ExitKind::Spike,
+                false,
+            ),
+            (
+                "**A design spike, then an arc.** The spike is first.",
+                ExitKind::Spike,
+                true,
+            ),
+            (
+                "**A design spike, as the arc `x`**, run once.",
+                ExitKind::Spike,
+                false,
+            ),
+            (
+                "**A wontfix.** The finding is real.",
+                ExitKind::Wontfix,
+                false,
+            ),
+            (
+                "**The briefs written from it**, in order:",
+                ExitKind::Briefs,
+                false,
+            ),
+            (
+                "**Done.** The arc this exit names has landed.",
+                ExitKind::Unknown,
+                false,
+            ),
+            ("**Direct work now, then an arc.**", ExitKind::Unknown, true),
+        ];
+        for (exit, kind, several) in cases {
+            let read = exit_of(exit);
+            assert_eq!((read.kind, read.several), (kind, several), "{exit}");
+        }
+        assert_eq!(
+            exit_of("**Two arcs, in turn**, since.").phrase,
+            "Two arcs, in turn"
+        );
+        assert_eq!(exit_of("An arc. A likely order:").phrase, "An arc");
+
+        let none = read_exit("# A brief\n\nNo exit at all.\n");
+        assert_eq!((none.kind, none.phrase.as_str()), (ExitKind::Unknown, ""));
+        let empty = read_exit("# A brief\n\n## Exit\n\n## Non-goals\n\nNothing.\n");
+        assert_eq!(empty.kind, ExitKind::Unknown, "an Exit with nothing in it");
+    }
+
+    #[test]
+    fn record_reads_the_exit_and_refuses_nothing_over_it() {
+        let (_t, repo, paths) = scratch_repo();
+        write(
+            &repo,
+            "briefs/a.md",
+            "# A\n\n## Exit\n\n**A design spike.** Drawn.\n",
+        );
+        write(&repo, "briefs/b.md", "# B\n\nNo exit.\n");
+        let a = record(&paths, &repo, "briefs/a.md", &[], &By::none()).unwrap();
+        let b = record(&paths, &repo, "briefs/b.md", &[], &By::none()).unwrap();
+        let read = |id: &str| find_brief(&paths, id).remove(0).1;
+        assert_eq!(read(&a.id).exit.unwrap().kind, ExitKind::Spike);
+        assert_eq!(read(&b.id).exit.unwrap().kind, ExitKind::Unknown);
+
+        // Recorded again after an edit, the reading follows the brief.
+        let text = fs::read_to_string(repo.join("briefs/a.md")).unwrap();
+        fs::write(
+            repo.join("briefs/a.md"),
+            text.replace("A design spike", "An arc"),
+        )
+        .unwrap();
+        record(&paths, &repo, "briefs/a.md", &[], &By::none()).unwrap();
+        assert_eq!(read(&a.id).exit.unwrap().kind, ExitKind::Arc);
+    }
+
+    #[test]
+    fn settle_stores_the_outcome_once_and_names_what_replaced_it() {
+        let (_t, repo, paths) = scratch_repo();
+        write(&repo, "briefs/a.md", BODY);
+        write(&repo, "briefs/b.md", "# B\n");
+        let a = record(&paths, &repo, "briefs/a.md", &[], &By::none())
+            .unwrap()
+            .id;
+        let b = record(&paths, &repo, "briefs/b.md", &[], &By::none())
+            .unwrap()
+            .id;
+        let settled = |n: usize| {
+            work_lines(&paths, &repo)
+                .into_iter()
+                .filter(|l| l.kind == WorkKind::BriefSettled)
+                .count()
+                == n
+        };
+
+        let done = settle(&paths, &a, Outcome::Done, None, &By::none()).unwrap();
+        assert_eq!(done.settled.as_ref().unwrap().outcome, Outcome::Done);
+        assert!(settled(1));
+        settle(&paths, &a, Outcome::Done, None, &By::none()).unwrap();
+        assert!(settled(1), "saying it again writes nothing");
+
+        let refused = |outcome, by| settle(&paths, &a, outcome, by, &By::none()).is_err();
+        assert!(
+            refused(Outcome::Replaced, None),
+            "replaced names its replacement"
+        );
+        assert!(refused(Outcome::Done, Some("other-arc")), "done names none");
+        assert!(refused(Outcome::Replaced, Some(a.as_str())), "never itself");
+        assert!(
+            refused(Outcome::Replaced, Some("Not An Arc")),
+            "nor a bad name"
+        );
+
+        let by_brief = settle(
+            &paths,
+            &a,
+            Outcome::Replaced,
+            Some("briefs/b.md"),
+            &By::none(),
+        );
+        let s = by_brief.unwrap().settled.unwrap();
+        assert_eq!(s.replaced_by, Some(format!("brief:{b}")));
+        let by_id = settle(&paths, &a, Outcome::Replaced, Some(b.as_str()), &By::none());
+        assert_eq!(
+            by_id.unwrap().settled.unwrap().replaced_by,
+            Some(format!("brief:{b}"))
+        );
+        let by_arc = settle(
+            &paths,
+            &a,
+            Outcome::Replaced,
+            Some("liven-import"),
+            &By::none(),
+        );
+        let s = by_arc.unwrap().settled.unwrap();
+        assert_eq!(s.replaced_by.as_deref(), Some("arc:liven-import"));
+        assert!(settled(3));
+
+        let open = settle(&paths, &a, Outcome::Open, None, &By::none()).unwrap();
+        assert_eq!(
+            open.settled.unwrap().replaced_by,
+            None,
+            "open takes it back"
+        );
+        assert!(settle(&paths, "00ff00ff", Outcome::Done, None, &By::none()).is_err());
+    }
+
+    #[test]
+    fn unrecorded_names_the_brief_files_no_record_holds() {
+        let (_t, repo, paths) = scratch_repo();
+        let body = "# Renamed brief\n\nA long enough body that git sees a rename.\n\
+                    One line.\nTwo lines.\nThree lines.\nFour lines.\nFive lines.\n";
+        write(&repo, "briefs/carried.md", BODY);
+        write(&repo, "briefs/by-path.md", "# By path\n");
+        write(&repo, "briefs/old-name.md", body);
+        write(&repo, "briefs/loose.md", "# Loose\n");
+        write(&repo, "briefs/notes.txt", "not a brief\n");
+        write(&repo, "briefs/deeper/inner.md", "# Inner\n");
+        record(&paths, &repo, "briefs/carried.md", &[], &By::none()).unwrap();
+        ensure(&paths, &repo, "briefs/by-path.md", &By::none()).unwrap();
+        ensure(&paths, &repo, "briefs/old-name.md", &By::none()).unwrap();
+        commit_all(&repo, "Add the briefs");
+        git(&repo, &["mv", "briefs/old-name.md", "briefs/new-name.md"]);
+        commit_all(&repo, "Rename one");
+
+        let walked = walks();
+        let dir = repo.join("briefs");
+        assert_eq!(unrecorded(&paths, &repo, &dir), ["briefs/loose.md"]);
+        assert_eq!(walks(), walked + 1, "one walk of history for every file");
+        assert_eq!(
+            resolve(&paths, &repo, "briefs/new-name.md").map(|r| r.path),
+            Some("briefs/new-name.md".to_string()),
+        );
+        assert!(unrecorded(&paths, &repo, &repo.join("absent")).is_empty());
     }
 }

@@ -215,6 +215,7 @@ pub fn render_text(kind: FactKind, payload: &serde_json::Value) -> String {
         FactKind::SketchRecorded
         | FactKind::BriefRecorded
         | FactKind::BriefCommitted
+        | FactKind::BriefSettled
         | FactKind::ArcQueued
         | FactKind::ArcOpened
         | FactKind::ArcJoined
@@ -273,6 +274,18 @@ fn render_work(kind: FactKind, payload: &serde_json::Value) -> String {
         FactKind::BriefCommitted => {
             let sha: String = field("detail", "sha").chars().take(SHA_TEXT_LEN).collect();
             format!("brief {} committed in {sha}", field("detail", "path"))
+        }
+        FactKind::BriefSettled => {
+            let path = field("detail", "path");
+            let title = field("detail", "title");
+            let name = if title.is_empty() { &path } else { &title };
+            let outcome = field("detail", "outcome");
+            let replaced_by = field("detail", "replaced_by");
+            if replaced_by.is_empty() {
+                format!("brief {name} settled {outcome}")
+            } else {
+                format!("brief {name} settled {outcome} by {replaced_by}")
+            }
         }
         FactKind::ArcQueued => format!(
             "arc {} queued as entry {n} of cycle {cycle}",
@@ -401,6 +414,7 @@ pub fn render_detail(kind: FactKind, payload: &serde_json::Value) -> Option<serd
         FactKind::SketchRecorded
         | FactKind::BriefRecorded
         | FactKind::BriefCommitted
+        | FactKind::BriefSettled
         | FactKind::ArcQueued
         | FactKind::ArcOpened
         | FactKind::ArcJoined
@@ -726,6 +740,7 @@ pub fn work_fact(line: &tugarc_core::work_log::WorkLine, session: Option<&str>) 
         WorkKind::SketchRecorded => FactKind::SketchRecorded,
         WorkKind::BriefRecorded => FactKind::BriefRecorded,
         WorkKind::BriefCommitted => FactKind::BriefCommitted,
+        WorkKind::BriefSettled => FactKind::BriefSettled,
         WorkKind::ArcQueued => FactKind::ArcQueued,
         WorkKind::ArcOpened => FactKind::ArcOpened,
         WorkKind::ArcJoined => FactKind::ArcJoined,

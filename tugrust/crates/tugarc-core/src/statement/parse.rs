@@ -227,7 +227,9 @@ pub fn vet(arcs: Vec<StatedArc>) -> Result<(Vec<StatedArc>, Vec<String>), String
     let names: BTreeSet<&str> = kept.iter().map(|(_, a)| a.name.as_str()).collect();
     for (i, arc) in &kept {
         for n in arc.after.iter().flatten() {
-            if !names.contains(n.as_str()) {
+            // A record outside the cycle is not an arc of any list: the
+            // disk check ([`check`]) says whether it is there.
+            if !names.contains(n.as_str()) && !crate::waits::names_a_record(n) {
                 warnings.push(format!(
                     "arcs[{i}].after: {n} is not in this statement, so it must already be on the cycle"
                 ));
@@ -290,6 +292,12 @@ pub fn held(paths: &Paths, repo: &Path, statement: &Statement, by: &By) -> Resul
         let Some(brief) = crate::brief::resolve(paths, repo, &arc.brief) else {
             continue;
         };
+        if crate::spike::is_spike(&brief) {
+            return Err(format!(
+                "arcs[{i}].brief: {}",
+                crate::spike::refusal(&arc.brief)
+            ));
+        }
         if let Some(first) = seen.get(&brief.id) {
             return Err(format!(
                 "arcs[{i}].brief: {} is also the brief of {first}; every arc needs a brief of its own",
@@ -655,9 +663,9 @@ pub fn holds_fence(text: &str) -> bool {
 }
 
 /// What the disk says about a statement: a warning for each arc whose name
-/// is not a valid arc name and each whose brief is not a file in the
-/// checkout.
-pub fn check(_paths: &Paths, repo: &Path, statement: &Statement) -> Vec<String> {
+/// is not a valid arc name, each whose brief is not a file in the
+/// checkout, and each `after` naming a record that is not there.
+pub fn check(paths: &Paths, repo: &Path, statement: &Statement) -> Vec<String> {
     let root = main_repo_root(repo);
     let mut warnings = Vec::new();
     for arc in &statement.arcs {
@@ -666,6 +674,15 @@ pub fn check(_paths: &Paths, repo: &Path, statement: &Statement) -> Vec<String> 
         }
         if !root.join(&arc.brief).is_file() {
             warnings.push(format!("{}: no brief at {}", arc.name, arc.brief));
+        }
+        // An `after` may name a brief, another cycle's entry or a sketch
+        // ([`crate::waits`]); one that names nothing is left out.
+        for name in arc.after.iter().flatten() {
+            if crate::waits::names_a_record(name) {
+                if let Err(e) = crate::waits::resolve(paths, repo, "", name) {
+                    warnings.push(format!("{}: after {name}: {e}", arc.name));
+                }
+            }
         }
     }
     warnings

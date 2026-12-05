@@ -1331,3 +1331,75 @@ fn keep_asks_for_an_open_cycle_and_refuses_a_closed_or_unknown_one() {
     );
     assert_eq!(keep_lines(&s).len(), 1, "a refused keep appends nothing");
 }
+
+#[test]
+fn a_brief_owes_its_unbuilt_pieces_and_a_brief_for_one_fills_it() {
+    let s = Scratch::new();
+    let promising = write_brief(&s, "frames");
+    let id = s.ok(&["cycle", "create", "--name", "Frames"]);
+    let sketch = record_on_stdin(&s, &[], "# Sketch\n\nWant frames.\n");
+    let sketch_id = sketch["id"].as_str().unwrap().to_string();
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketch_id]), "A");
+    s.ok(&[
+        "cycle",
+        "add-entry",
+        &id,
+        "--brief",
+        &promising,
+        "--from",
+        "A",
+    ]);
+    s.write_log("2026-11-01T00:00:00.000Z  frames  arc-start  brief.md");
+    s.ok(&["cycle", "attach", &id, "1", "frames"]);
+    s.write_log("2026-11-01T01:00:00.000Z  frames  302d43b5d1  joined");
+    assert_eq!(s.json(&["cycle", "show", &id])["closed"], true);
+
+    let owed = s.ok(&["brief", "owe", &promising, "the motion pass", "the export"]);
+    assert_eq!(
+        owed,
+        format!("{id}  entry 2  owed: the motion pass\n{id}  entry 3  owed: the export")
+    );
+    let again = s.ok(&["brief", "owe", &promising, "the export"]);
+    assert_eq!(again, format!("{id}  entry 3  already owed: the export"));
+
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["closed"], false, "owed pieces hold the cycle open");
+    assert_eq!(shown["entries"][1]["state"], "waiting");
+    assert_eq!(shown["entries"][1]["owed"]["piece"], "the motion pass");
+    assert_eq!(shown["entries"][1]["owed"]["brief"], promising.as_str());
+    let text = s.ok(&["cycle", "show", &id]);
+    assert!(
+        text.contains(&format!(
+            "2  owed     owed by {promising}: the motion pass  from A"
+        )),
+        "{text}"
+    );
+    let check = s.out(&["cycle", "check"]);
+    assert!(
+        check.status.success(),
+        "an owed entry breaks no chain: {check:?}"
+    );
+
+    let motion = write_brief(&s, "motion");
+    let filled = s.json(&[
+        "brief",
+        "record",
+        &motion,
+        "--from-brief",
+        &promising,
+        "--owed",
+        "2",
+    ]);
+    assert_eq!(filled["placed"]["n"], 2);
+    assert_eq!(filled["placed"]["outcome"], "filled");
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["entries"][1]["brief"], motion.as_str());
+    assert_eq!(shown["entries"][1]["state"], "ready");
+    assert!(shown["entries"][1].get("owed").is_none());
+
+    assert_eq!(s.ok(&["cycle", "drop", &id, "3"]), "3  dropped");
+    assert_eq!(s.ok(&["cycle", "drop", &id, "2"]), "2  dropped");
+    assert_eq!(s.json(&["cycle", "show", &id])["closed"], true);
+    let refused = s.out(&["brief", "owe", "briefs/none.md", "x"]);
+    assert!(!refused.status.success(), "{refused:?}");
+}

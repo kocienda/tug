@@ -24,6 +24,7 @@ mod sketch;
 mod splash;
 mod test_ledger_cli;
 mod test_run;
+mod work;
 
 use std::process::ExitCode;
 
@@ -187,6 +188,9 @@ fn main() -> ExitCode {
 
         // A cycle's record: related arcs, briefs and sketches, written and read.
         Some(Commands::Cycle(cmd)) => cycle::dispatch(cmd, json),
+
+        // Every open item of the checkout, in wait order, with its doubts.
+        Some(Commands::Work(cmd)) => work::dispatch(cmd, json),
 
         // The plugin's hooks, answered from the binary.
         Some(Commands::Hook(cmd)) => {

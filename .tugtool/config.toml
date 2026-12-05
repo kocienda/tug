@@ -43,6 +43,18 @@ audit_model = "opus"
 # it is 300000.
 # implement_compact_tokens = 300000
 
+# Where this project's spikes live, for a project that keeps them. A cycle
+# entry whose brief's Exit is a spike reads open or closed from the spike its
+# Exit names, never ready, and a closed spike counts as landed. `files` is a
+# glob matching one TOML file per spike, whose directory is the spike; `state`
+# is the key whose value "closed" closes it. Tug keeps no spikes, so it
+# declares none, and a spike entry here is settled by `tugtool brief settle`.
+# Schema: SpikesConfig in tugtool-core/src/config.rs.
+#
+# [tugtool.spikes]
+# files = "spikes/*/spike.toml"
+# state = "state"
+
 # The commands the PreToolUse hook draws a report panel for, beside the runners
 # tugtool knows (`tugtool report runners` lists both). A row with a `kind` is
 # wrapped in `tugtool test run --kind <kind>`; a row with only a `unit` is a

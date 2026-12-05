@@ -45,6 +45,9 @@ pub enum WorkKind {
     BriefRecorded,
     #[serde(rename = "brief.committed")]
     BriefCommitted,
+    /// The user said what became of a brief.
+    #[serde(rename = "brief.settled")]
+    BriefSettled,
     #[serde(rename = "arc.queued")]
     ArcQueued,
     #[serde(rename = "arc.opened")]
@@ -72,10 +75,11 @@ pub enum WorkKind {
 
 impl WorkKind {
     /// Every kind, in the order they are documented.
-    pub const ALL: [WorkKind; 13] = [
+    pub const ALL: [WorkKind; 14] = [
         WorkKind::SketchRecorded,
         WorkKind::BriefRecorded,
         WorkKind::BriefCommitted,
+        WorkKind::BriefSettled,
         WorkKind::ArcQueued,
         WorkKind::ArcOpened,
         WorkKind::ArcJoined,
@@ -94,6 +98,7 @@ impl WorkKind {
             WorkKind::SketchRecorded => "sketch.recorded",
             WorkKind::BriefRecorded => "brief.recorded",
             WorkKind::BriefCommitted => "brief.committed",
+            WorkKind::BriefSettled => "brief.settled",
             WorkKind::ArcQueued => "arc.queued",
             WorkKind::ArcOpened => "arc.opened",
             WorkKind::ArcJoined => "arc.joined",

@@ -181,18 +181,30 @@ function outsideCheckout(brief: string): boolean {
 }
 
 /**
+ * Whether an `after` name names a record outside the cycle rather than an
+ * arc: a `brief:`, `sketch:` or `entry:` prefix, or a `/`, none of which an
+ * arc name can hold. The same rule as tugarc-core's `waits::names_a_record`.
+ */
+export function namesARecord(name: string): boolean {
+  const t = name.trim();
+  return t.startsWith("brief:") || t.startsWith("sketch:") || t.startsWith("entry:") || t.includes("/");
+}
+
+/**
  * What a statement keeps of its arcs: the twin of the core's `statement::vet`,
  * the one rule its check and its reader also run. Each brief is normalized and
  * one empty or outside the checkout is left out; an `after` naming no arc of
- * the statement is kept and warned of; two arcs naming one brief, and waits
- * that loop among the statement's own arcs, refuse it whole.
+ * the statement is kept and warned of, unless it names a record outside the
+ * cycle (`brief:`, `sketch:`, `entry:` or `<cycle>/<n>`), which the disk
+ * check answers for; two arcs naming one brief, and waits that loop among
+ * the statement's own arcs, refuse it whole.
  */
 export function vetArcs(arcs: StatedArc[]): { arcs: StatedArc[]; warnings: string[] } | { error: string } {
   const { indexed: kept, warnings } = keepBriefs(arcs);
   const names = new Set(kept.map(([, a]) => a.name));
   for (const [i, arc] of kept) {
     for (const n of arc.after ?? []) {
-      if (!names.has(n)) {
+      if (!names.has(n) && !namesARecord(n)) {
         warnings.push(`arcs[${i}].after: ${n} is not in this statement, so it must already be on the cycle`);
       }
     }

@@ -133,6 +133,9 @@ struct Plan {
     /// same list:
     /// kept in the statement record and placed on no entry.
     taken: bool,
+    /// The records outside its cycle its `after` names
+    /// ([`crate::waits::Wait`]), resolved before any cycle is held.
+    outside: Vec<crate::waits::Wait>,
 }
 
 impl Plan {
@@ -146,6 +149,7 @@ impl Plan {
             n: None,
             skip: Some(reason),
             taken: false,
+            outside: Vec::new(),
         }
     }
 
@@ -240,16 +244,33 @@ fn apply(
             continue;
         }
         match crate::brief::ensure(paths, repo, &arc.brief, by) {
-            Ok(found) => plans.push(Plan {
-                arc: arc.clone(),
-                brief_id: found.id,
-                brief_path: found.path,
-                class: Class::New,
-                cycle: None,
-                n: None,
-                skip: None,
-                taken: false,
-            }),
+            Ok(found) => {
+                // An `after` that names a record rather than an arc is a
+                // wait outside the cycle; one that names nothing is said and
+                // left out, as an arc with no entry is.
+                let mut outside = Vec::new();
+                for name in arc.after.iter().flatten() {
+                    if !crate::waits::names_a_record(name) {
+                        continue;
+                    }
+                    match crate::waits::resolve(paths, repo, "", name) {
+                        Ok(crate::waits::WaitName::Record(w)) => outside.push(w),
+                        Ok(crate::waits::WaitName::Number(_)) => {}
+                        Err(e) => out.warnings.push(format!("{}: {e}", arc.name)),
+                    }
+                }
+                plans.push(Plan {
+                    arc: arc.clone(),
+                    brief_id: found.id,
+                    brief_path: found.path,
+                    class: Class::New,
+                    cycle: None,
+                    n: None,
+                    skip: None,
+                    taken: false,
+                    outside,
+                })
+            }
             Err(e) => plans.push(Plan::skipped(arc, e.to_string())),
         }
     }
@@ -781,6 +802,7 @@ impl CyclePass<'_> {
             let mut targets: Vec<u32> = match &p.arc.after {
                 Some(after) => after
                     .iter()
+                    .filter(|name| !crate::waits::names_a_record(name))
                     .filter_map(|name| {
                         let found = order
                             .iter()
@@ -803,11 +825,26 @@ impl CyclePass<'_> {
             };
             targets.retain(|&t| t != n);
             targets.dedup();
+            // A wait on an entry of this same cycle is a numbered wait; the
+            // rest wait outside it.
+            let mut outside: Vec<crate::waits::Wait> = Vec::new();
+            for w in &p.outside {
+                match w {
+                    crate::waits::Wait::Entry(c, t) if *c == record.id => {
+                        if *t != n && !targets.contains(t) {
+                            targets.push(*t);
+                        }
+                    }
+                    _ if !outside.contains(w) => outside.push(w.clone()),
+                    _ => {}
+                }
+            }
             let first_kept = !self.replaces && k == 0 && p.class == Class::Mine;
             let Some(e) = record.entries.iter_mut().find(|e| e.n == n) else {
                 continue;
             };
             if self.replaces {
+                e.waits_on = outside;
                 let mut waits: Vec<u32> = e
                     .waits
                     .iter()
@@ -824,6 +861,11 @@ impl CyclePass<'_> {
                 for t in targets {
                     if !e.waits.contains(&t) {
                         e.waits.push(t);
+                    }
+                }
+                for w in outside {
+                    if !e.waits_on.contains(&w) {
+                        e.waits_on.push(w);
                     }
                 }
             }
@@ -1725,6 +1767,70 @@ mod apply_tests {
         assert!(get("aa").waits.is_empty());
         assert!(get("bb").waits.is_empty());
         assert_eq!(get("cc").waits, [get("aa").n]);
+    }
+
+    #[test]
+    fn after_names_a_record_outside_the_cycle_and_check_warns_on_one_that_is_not_there() {
+        use crate::waits::Wait;
+        let (_t, repo, paths) = scratch();
+        let other = cycle_with(&paths, &repo, "xx");
+        let yy = crate::brief::ensure(&paths, &repo, &brief(&repo, "yy"), &By::none()).unwrap();
+        let id = cycle_with(&paths, &repo, "p");
+        let mut st = statement(Source::Fence, &[("aa", "p"), ("bb", "bb")]);
+        st.arcs[1].after = Some(vec![
+            "aa".into(),
+            format!("{id}/1"),
+            format!("{other}/1"),
+            "brief:briefs/yy-brief.md".into(),
+            "sketch:00000000".into(),
+        ]);
+        // The parser takes the names; the check says which names nothing.
+        let (parsed, warnings) = parse_fence(
+            &serde_json::json!({
+                "tugarcs": 1,
+                "arcs": [
+                {"name": "aa", "brief": "briefs/p-brief.md"},
+                {"name": "bb", "brief": "briefs/bb-brief.md", "after": st.arcs[1].after},
+            ],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let checked = check(&paths, &repo, &parsed);
+        assert_eq!(checked.len(), 1, "{checked:?}");
+        assert!(checked[0].contains("sketch:00000000"), "{checked:?}");
+
+        let stated = state_arcs(&paths, &repo, &st, &by(S1, 1)).unwrap();
+        assert!(
+            stated
+                .warnings
+                .iter()
+                .any(|w| w.contains("no sketch 00000000")),
+            "{:?}",
+            stated.warnings
+        );
+        let entries = queued(&paths, &repo, &id);
+        let get = |n: &str| {
+            entries
+                .iter()
+                .find(|e| e.arc_name.as_deref() == Some(n))
+                .unwrap()
+        };
+        assert_eq!(get("bb").waits, [get("aa").n]);
+        assert_eq!(
+            get("bb").waits_on,
+            [Wait::Entry(other.clone(), 1), Wait::Brief(yy.id.clone())]
+        );
+
+        // Stated again without them, a fence takes them off.
+        st.arcs[1].after = Some(vec!["aa".into()]);
+        state_arcs(&paths, &repo, &st, &by(S1, 2)).unwrap();
+        assert!(
+            queued(&paths, &repo, &id)
+                .iter()
+                .all(|e| e.waits_on.is_empty())
+        );
     }
 
     #[test]

@@ -21,6 +21,7 @@ use tugarc_core::cycle::{
     Outcome, PlaceArc, Placed, QueueArc, UnattachedArc,
 };
 use tugarc_core::statement::{self, StatedArc};
+use tugarc_core::waits::{self, WaitName};
 use tugcore::instance::Paths;
 
 use crate::changes::AppError;
@@ -47,6 +48,9 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
         ),
         CycleCommands::AddFrom { id, n, from } => {
             ("cycle add-from", run_add_from(&paths, &id, n, from, json))
+        }
+        CycleCommands::Wait { id, n, waits } => {
+            ("cycle wait", run_wait(&paths, &id, n, &waits, json))
         }
         CycleCommands::AddSketch { id, sketch, brief } => (
             "cycle add-sketch",
@@ -297,7 +301,7 @@ struct QueueRequest<'a> {
     brief: &'a str,
     cycle: Option<&'a str>,
     label: Option<&'a str>,
-    waits: Vec<u32>,
+    waits: Vec<String>,
     after: Option<&'a str>,
     from: Vec<String>,
     turn: Option<u32>,
@@ -307,6 +311,7 @@ fn run_queue(paths: &Paths, req: QueueRequest, json: bool) -> Result<(), AppErro
     let repo = repo()?;
     let by = crate::session_identity::work_by(req.turn);
     let brief = brief_path(&repo, req.brief);
+    let (waits, records) = split_waits(paths, &repo, req.waits)?;
     let placed = cycle::queue_arc(
         paths,
         &repo,
@@ -315,14 +320,99 @@ fn run_queue(paths: &Paths, req: QueueRequest, json: bool) -> Result<(), AppErro
             brief: &brief,
             cycle: req.cycle,
             label: req.label,
-            waits: req.waits,
+            waits,
             after: req.after,
             from: req.from,
             by: &by,
         },
     )?;
+    add_record_waits(paths, &repo, &placed, &records)?;
     print_placed("cycle queue", placed, json);
     Ok(())
+}
+
+/// Split written waits into entry numbers and the records outside the
+/// cycle, checking every record name before anything is placed, so a
+/// placement is never written beside a wait that names nothing.
+pub(crate) fn split_waits(
+    paths: &Paths,
+    repo: &Path,
+    names: Vec<String>,
+) -> Result<(Vec<u32>, Vec<String>), AppError> {
+    let mut numbers = Vec::new();
+    let mut records = Vec::new();
+    for name in names {
+        match waits::resolve(paths, repo, "", &name)? {
+            WaitName::Number(n) => numbers.push(n),
+            WaitName::Record(_) => records.push(name),
+        }
+    }
+    Ok((numbers, records))
+}
+
+/// Put the record waits on the entry `placed` names, when there are any.
+pub(crate) fn add_record_waits(
+    paths: &Paths,
+    repo: &Path,
+    placed: &cycle::Placed,
+    records: &[String],
+) -> Result<(), AppError> {
+    if let (false, Some(n)) = (records.is_empty(), placed.n) {
+        waits::add_waits(paths, repo, &placed.cycle, n, records)?;
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct WaitPayload {
+    id: String,
+    n: u32,
+    waits: Vec<String>,
+    changed: bool,
+}
+
+/// `cycle wait`: add waits to an entry, and print every wait it now has.
+fn run_wait(paths: &Paths, id: &str, n: u32, names: &[String], json: bool) -> Result<(), AppError> {
+    let repo = repo()?;
+    let changed = waits::add_waits(paths, &repo, id, n, names)?;
+    let record = cycle::find_cycle(paths, id)
+        .into_iter()
+        .next()
+        .map(|(_, r)| r)
+        .ok_or_else(|| {
+            AppError::from(tugarc_core::error::ArcError::Refused(format!(
+                "no cycle {id}"
+            )))
+        })?;
+    let all = record.entry(n).map(wait_words).unwrap_or_default();
+    if json {
+        print_ok(
+            "cycle wait",
+            WaitPayload {
+                id: id.to_string(),
+                n,
+                waits: all,
+                changed,
+            },
+        );
+    } else {
+        let verb = if changed {
+            "waits on"
+        } else {
+            "already waits on"
+        };
+        println!("{id}  entry {n}  {verb} {}", all.join(", "));
+    }
+    Ok(())
+}
+
+/// Every wait of an entry as it is written: its numbers, then its records.
+fn wait_words(e: &cycle::CycleEntry) -> Vec<String> {
+    e.waits
+        .iter()
+        .map(u32::to_string)
+        .chain(e.waits_on.iter().map(ToString::to_string))
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -416,24 +506,28 @@ fn run_add_entry(
     paths: &Paths,
     id: &str,
     brief: &str,
-    waits: Vec<u32>,
+    waits: Vec<String>,
     from: Vec<String>,
     note: Option<String>,
     json: bool,
 ) -> Result<(), AppError> {
     let repo = repo()?;
+    let (numbers, records) = split_waits(paths, &repo, waits)?;
     let n = cycle::add_entry(
         paths,
         &repo,
         id,
         NewEntry {
             brief: brief_path(&repo, brief),
-            waits,
+            waits: numbers,
             from,
             note,
             ..NewEntry::default()
         },
     )?;
+    if !records.is_empty() {
+        waits::add_waits(paths, &repo, id, n, &records)?;
+    }
     if json {
         print_ok(
             "cycle add-entry",
@@ -933,17 +1027,32 @@ fn render(view: &CycleView) -> String {
         ));
     }
     for e in &view.entries {
-        let mut line = format!(
-            "  {}  {:<7}  {}",
-            e.entry.n,
-            state_word(e.state),
-            e.entry.brief
-        );
+        // An owed entry has no brief: it names the brief that promised it.
+        let (state, brief) = match (&e.entry.owed, e.state) {
+            (Some(o), EntryState::Waiting) => ("owed", format!("owed by {}: {}", o.brief, o.piece)),
+            (Some(o), _) => (
+                state_word(e.state),
+                format!("owed by {}: {}", o.brief, o.piece),
+            ),
+            (None, _) => (state_word(e.state), e.entry.brief.clone()),
+        };
+        // A spike entry reads its spike's own word, and names the spike.
+        let state = match &e.spike {
+            Some(s) if e.state != EntryState::Dropped => s.state.as_str(),
+            _ => state,
+        };
+        let mut line = format!("  {}  {:<7}  {brief}", e.entry.n, state);
+        if let Some(s) = &e.spike {
+            match &s.spike {
+                Some(dir) => line.push_str(&format!("  spike {dir}")),
+                None => line.push_str("  spike"),
+            }
+        }
         if let Some(arc) = &e.entry.arc {
             line.push_str(&format!("  arc {}", arc.name));
         }
-        if !e.entry.waits.is_empty() {
-            let waits: Vec<String> = e.entry.waits.iter().map(u32::to_string).collect();
+        let waits = wait_words(&e.entry);
+        if !waits.is_empty() {
             line.push_str(&format!("  waits {}", waits.join(",")));
         }
         if !e.entry.from.is_empty() {

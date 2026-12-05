@@ -25,7 +25,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use serde::Serialize;
-use tugarc_core::brief::{self as record, BriefOutcome, BriefRecord};
+use tugarc_core::brief::{self as record, BriefOutcome, BriefRecord, Outcome, Standing};
 use tugarc_core::cycle::{self, PlaceBrief, Placed};
 use tugcore::instance::Paths;
 use tugtool_core::briefs::{
@@ -61,6 +61,7 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
             wait,
             note,
             propose,
+            owed,
         } => {
             let req = RecordRequest {
                 path: &path,
@@ -71,9 +72,18 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
                 waits: wait,
                 note: note.as_deref(),
                 propose: propose.as_deref(),
+                owed,
             };
             ("brief record", run_record(&paths, req, json))
         }
+        BriefCommands::Owe {
+            brief,
+            pieces,
+            cycle,
+        } => (
+            "brief owe",
+            run_owe(&paths, &brief, &pieces, cycle.as_deref(), json),
+        ),
         BriefCommands::Show { brief } => ("brief show", run_show(&paths, &brief, json)),
         BriefCommands::Find {
             path,
@@ -89,7 +99,18 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
                 json,
             ),
         ),
-        BriefCommands::List => ("brief list", run_find(&paths, None, None, None, json)),
+        BriefCommands::List { unrecorded: true } => ("brief list", run_unrecorded(&paths, json)),
+        BriefCommands::List { unrecorded: false } => {
+            ("brief list", run_find(&paths, None, None, None, json))
+        }
+        BriefCommands::Settle {
+            brief,
+            outcome,
+            replaced_by,
+        } => (
+            "brief settle",
+            run_settle(&paths, &brief, outcome.into(), replaced_by.as_deref(), json),
+        ),
         BriefCommands::Merge { stray, keep, force } => {
             ("brief merge", run_merge(&paths, &stray, &keep, force, json))
         }
@@ -111,9 +132,10 @@ struct RecordRequest<'a> {
     from_brief: Option<&'a str>,
     cycle: Option<&'a str>,
     name: Option<&'a str>,
-    waits: Vec<u32>,
+    waits: Vec<String>,
     note: Option<&'a str>,
     propose: Option<&'a str>,
+    owed: Option<u32>,
 }
 
 /// The `--json` payload of `brief record`.
@@ -132,7 +154,12 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
     let path = crate::cycle::brief_path(&repo, req.path);
     let outcome = record::record(paths, &repo, &path, &req.sketches, &by)?;
     let from_brief = req.from_brief.map(|b| crate::cycle::brief_path(&repo, b));
-    let placed = if req.sketches.is_empty() && from_brief.is_none() && req.propose.is_none() {
+    let (waits, records) = crate::cycle::split_waits(paths, &repo, req.waits)?;
+    let placed = if req.sketches.is_empty()
+        && from_brief.is_none()
+        && req.propose.is_none()
+        && req.owed.is_none()
+    {
         None
     } else {
         Some(cycle::place_brief(
@@ -145,12 +172,16 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
                 propose: req.propose,
                 cycle: req.cycle,
                 name: req.name,
-                waits: req.waits,
+                waits,
                 note: req.note,
+                owed: req.owed,
                 by: &by,
             },
         )?)
     };
+    if let Some(placed) = &placed {
+        crate::cycle::add_record_waits(paths, &repo, placed, &records)?;
+    }
     if json {
         print_ok(
             "brief record",
@@ -182,6 +213,8 @@ struct ShowPayload {
     #[serde(flatten)]
     record: BriefRecord,
     placements: Vec<Placement>,
+    /// How it stands: its outcome, said or derived.
+    standing: Standing,
 }
 
 /// Fold record `stray` into record `keep` and say what moved.
@@ -259,7 +292,9 @@ fn looks_like_id(text: &str) -> bool {
     text.len() == 8 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
+/// The record `brief` names: an id, read from any checkout, or a path in
+/// this one. Exit 3 when none answers.
+fn find_record(paths: &Paths, brief: &str) -> Result<BriefRecord, AppError> {
     let found = if looks_like_id(brief) {
         record::find_brief(paths, brief)
             .into_iter()
@@ -269,16 +304,122 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
         let repo = repo()?;
         record::resolve(paths, &repo, &crate::cycle::brief_path(&repo, brief))
     };
-    let Some(mut found) = found else {
-        return Err(AppError::Exit3(
+    found.ok_or_else(|| {
+        AppError::Exit3(
             "brief_absent",
             format!("no brief record answers for {brief}"),
-        ));
+        )
+    })
+}
+
+/// The words a standing is shown in: `done`, or `done (derived)` when no
+/// settlement said it.
+fn standing_text(standing: Standing) -> String {
+    if standing.derived {
+        format!("{} (derived)", standing.outcome.as_str())
+    } else {
+        standing.outcome.as_str().to_string()
+    }
+}
+
+/// Record the pieces a brief promised as owed entries on its cycle, and say
+/// where each one is.
+fn run_owe(
+    paths: &Paths,
+    brief: &str,
+    pieces: &[String],
+    cycle: Option<&str>,
+    json: bool,
+) -> Result<(), AppError> {
+    let repo = repo()?;
+    let brief = if looks_like_id(brief) {
+        brief.to_string()
+    } else {
+        crate::cycle::brief_path(&repo, brief)
     };
+    let placed = cycle::owe(paths, &repo, &brief, pieces, cycle)?;
+    if json {
+        print_ok("brief owe", &placed);
+        return Ok(());
+    }
+    for (p, piece) in placed.iter().zip(pieces) {
+        let n = p.n.unwrap_or_default();
+        let how = match p.outcome {
+            cycle::Outcome::Already => "already owed",
+            _ => "owed",
+        };
+        println!("{}  entry {n}  {how}: {}", p.cycle, piece.trim());
+    }
+    Ok(())
+}
+
+/// Say what became of a brief and print how it now stands.
+fn run_settle(
+    paths: &Paths,
+    brief: &str,
+    outcome: Outcome,
+    replaced_by: Option<&str>,
+    json: bool,
+) -> Result<(), AppError> {
+    let found = find_record(paths, brief)?;
+    let by = crate::session_identity::work_by(None);
+    let settled = record::settle(paths, &found.id, outcome, replaced_by, &by)?;
+    if json {
+        print_ok("brief settle", &settled);
+        return Ok(());
+    }
+    let replaced = settled
+        .settled
+        .as_ref()
+        .and_then(|s| s.replaced_by.as_deref())
+        .map(|r| format!(" by {r}"))
+        .unwrap_or_default();
+    println!(
+        "{}  {}  {}{replaced}",
+        settled.id,
+        settled.path,
+        outcome.as_str()
+    );
+    Ok(())
+}
+
+/// The `--json` payload of `brief list --unrecorded`.
+#[derive(Serialize)]
+struct UnrecordedPayload {
+    /// The briefs directory that was read.
+    dir: String,
+    /// Each brief file in it with no record, relative to the project root.
+    unrecorded: Vec<String>,
+}
+
+/// Every brief file in the briefs directory that has no record.
+fn run_unrecorded(paths: &Paths, json: bool) -> Result<(), AppError> {
+    let repo = repo()?;
+    let dir = briefs_dir()?;
+    let unrecorded = record::unrecorded(paths, &repo, &dir);
+    if json {
+        print_ok(
+            "brief list",
+            UnrecordedPayload {
+                dir: dir.to_string_lossy().into_owned(),
+                unrecorded,
+            },
+        );
+        return Ok(());
+    }
+    for path in &unrecorded {
+        println!("{path}");
+    }
+    Ok(())
+}
+
+fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
+    let mut found = find_record(paths, brief)?;
     let project = PathBuf::from(&found.project_dir);
     if let Err(e) = record::refresh_versions(paths, &project, &mut found) {
         eprintln!("brief show: could not read the brief's commits: {e}");
     }
+    let standing = record::standings(paths, &project, std::slice::from_ref(&found))[0];
     let mut placements = Vec::new();
     for c in cycle::all_cycles(paths)
         .into_iter()
@@ -309,6 +450,7 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
             ShowPayload {
                 record: found,
                 placements,
+                standing,
             },
         );
         return Ok(());
@@ -316,6 +458,21 @@ fn run_show(paths: &Paths, brief: &str, json: bool) -> Result<(), AppError> {
     println!("{}  {}", found.id, found.path);
     if let Some(title) = &found.title {
         println!("title     {title}");
+    }
+    let replaced = found
+        .settled
+        .as_ref()
+        .and_then(|s| s.replaced_by.as_deref())
+        .map(|r| format!(" by {r}"))
+        .unwrap_or_default();
+    println!("outcome   {}{replaced}", standing_text(standing));
+    if let Some(exit) = &found.exit {
+        let several = if exit.several {
+            ", promises several"
+        } else {
+            ""
+        };
+        println!("exit      {}{several}", exit.kind.as_str());
     }
     if !found.sketches.is_empty() {
         println!("sketches  {}", found.sketches.join(", "));
@@ -341,6 +498,13 @@ struct ListedBrief {
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     updated: String,
+    /// Its outcome, said or derived.
+    outcome: Outcome,
+    /// Whether no settlement said the outcome.
+    derived: bool,
+    /// What its Exit says it spawns, when it was read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exit: Option<record::ExitKind>,
 }
 
 /// This checkout's briefs that match, the most recently changed first: the
@@ -364,10 +528,15 @@ fn run_find(
             .filter(|b| session.is_none_or(|s| b.written_by.as_deref() == Some(s)))
             .collect(),
     };
+    let standings = record::standings(paths, &repo, &found);
     let listed: Vec<ListedBrief> = found
         .into_iter()
-        .map(|b| ListedBrief {
+        .zip(standings)
+        .map(|(b, s)| ListedBrief {
             updated: b.updated().to_string(),
+            outcome: s.outcome,
+            derived: s.derived,
+            exit: b.exit.map(|e| e.kind),
             id: b.id,
             path: b.path,
             title: b.title,
@@ -383,7 +552,12 @@ fn run_find(
         return Ok(());
     }
     for b in &listed {
-        println!("{}  {}  {}", b.id, b.path, b.title.as_deref().unwrap_or(""));
+        let standing = standing_text(Standing {
+            outcome: b.outcome,
+            derived: b.derived,
+        });
+        let title = b.title.as_deref().unwrap_or("");
+        println!("{}  {}  {standing}  {title}", b.id, b.path);
     }
     Ok(())
 }
@@ -423,18 +597,30 @@ fn read_briefs_template() -> Option<String> {
     }
 }
 
-fn run_dir(ensure: bool, json: bool) -> Result<(), AppError> {
+/// The project root, the briefs-path template, and where the template came
+/// from: `"setting"` or `"default"`.
+fn briefs_template() -> Result<(PathBuf, String, &'static str), AppError> {
     let project_dir = tugtool_core::find_project_root().map_err(|_| {
         AppError::Exit1(
             "failed",
             "not inside a project — run from a checkout".to_string(),
         )
     })?;
-
     let (template, source) = match read_briefs_template() {
         Some(t) => (t, "setting"),
         None => (DEFAULT_BRIEFS_TEMPLATE.to_string(), "default"),
     };
+    Ok((project_dir, template, source))
+}
+
+/// The directory a brief is written to.
+pub(crate) fn briefs_dir() -> Result<PathBuf, AppError> {
+    let (project_dir, template, _) = briefs_template()?;
+    Ok(resolve_briefs_dir(&project_dir, &template))
+}
+
+fn run_dir(ensure: bool, json: bool) -> Result<(), AppError> {
+    let (project_dir, template, source) = briefs_template()?;
     let dir = resolve_briefs_dir(&project_dir, &template);
 
     if ensure {

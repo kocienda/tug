@@ -33,6 +33,10 @@ pub struct TugConfig {
     #[serde(default)]
     pub lines: LinesConfig,
 
+    /// Where this project keeps its spikes and how one says it is closed.
+    #[serde(default)]
+    pub spikes: SpikesConfig,
+
     /// The retired `[tugtool.dash]` table, bound only so the loader can see it
     /// and refuse. Nothing reads its value: a project whose declarations are
     /// still under the old key would look configured while declaring nothing
@@ -58,6 +62,21 @@ pub struct SemanticConfig {
     /// surface named `prose`.
     #[serde(default)]
     pub documents: Option<Vec<String>>,
+}
+
+/// The `[tugtool.spikes]` table: the project's spike reader. A spike is a
+/// project's own design exploration, and Tug reads only whether one is open
+/// or closed. `files` is a glob, relative to the project root, matching one
+/// TOML file per spike, whose directory is the spike (`spikes/*/spike.toml`);
+/// `state` is the key in that file whose value `closed` closes it (`state`
+/// when absent). A project that declares no `files` has no reader, and its
+/// spike entries are settled by hand with `brief settle`.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct SpikesConfig {
+    #[serde(default)]
+    pub files: Option<String>,
+    #[serde(default)]
+    pub state: Option<String>,
 }
 
 /// The `[tugtool.lines]` table: the glob patterns that make a path a test, a

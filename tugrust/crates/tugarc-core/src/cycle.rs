@@ -107,9 +107,31 @@ pub struct CycleEntry {
     /// the run its arc landed in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adopted_from: Option<String>,
+    /// The piece a brief promised and no brief of its own carries yet. An
+    /// owed entry has no brief: it holds its cycle open, never reads ready,
+    /// and becomes an ordinary entry when a brief is recorded for the piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owed: Option<Owed>,
+    /// Records outside this cycle the entry waits on, beside its numbered
+    /// waits: a brief, another cycle's entry, or a sketch
+    /// ([`crate::waits::Wait`]), each met when that record's work has landed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits_on: Vec<crate::waits::Wait>,
     /// Fields this binary does not know, kept across a save.
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// What an owed entry is owed for: the brief that promised it, and the
+/// piece in a few words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Owed {
+    /// The promising brief's path: a display cache, as an entry's is.
+    pub brief: String,
+    /// The promising brief's record id.
+    pub brief_id: String,
+    /// The piece, as the user or a session stated it.
+    pub piece: String,
 }
 
 /// Every entry written before the mark existed was planned work.
@@ -135,6 +157,8 @@ impl Default for CycleEntry {
             dropped: None,
             listed_as: None,
             adopted_from: None,
+            owed: None,
+            waits_on: Vec::new(),
             extra: Extra::new(),
         }
     }
@@ -699,6 +723,8 @@ pub(crate) fn add_entry_held(
         dropped: None,
         listed_as: None,
         adopted_from: None,
+        owed: None,
+        waits_on: Vec::new(),
     });
     if let Some(at) = wait_loop(&entries) {
         return Err(ArcError::Refused(format!(
@@ -1556,6 +1582,9 @@ pub struct PlaceBrief<'a> {
     pub name: Option<&'a str>,
     pub waits: Vec<u32>,
     pub note: Option<&'a str>,
+    /// The owed entry, by number, whose piece this brief is written for: the
+    /// entry takes the brief and becomes an ordinary one ([`owe`]).
+    pub owed: Option<u32>,
     pub by: &'a By,
 }
 
@@ -1647,6 +1676,10 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
 
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
     refresh_brief(paths, repo, &brief.id);
+    // A spike's brief is carried by its spike, never by an arc.
+    if crate::spike::brief_is_spike(paths, &brief.id) {
+        return Err(ArcError::Refused(crate::spike::refusal(&brief.path)));
+    }
 
     // An entry dropped, or whose arc was a generation since discarded, is
     // history: the name it was queued under is free for any brief.
@@ -1889,6 +1922,59 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         }
     }
 
+    if let Some(n) = req.owed {
+        let waits = match req.waits.is_empty() {
+            true => None,
+            false => Some(checked_waits(&record, n, req.waits.clone())?),
+        };
+        let Some(e) = record.entries.iter_mut().find(|e| e.n == n) else {
+            return Err(ArcError::Refused(format!(
+                "cycle {cycle_id} has no entry {n}"
+            )));
+        };
+        let Some(owed) = e
+            .owed
+            .clone()
+            .filter(|_| e.dropped.is_none() && e.arc.is_none())
+        else {
+            return Err(ArcError::Refused(format!(
+                "entry {n} of cycle {cycle_id} is owed no brief"
+            )));
+        };
+        if owed.brief_id == brief.id {
+            return Err(ArcError::Refused(format!(
+                "brief {} promised entry {n}; the piece is a brief of its own",
+                brief.path
+            )));
+        }
+        e.brief = brief.path.clone();
+        e.brief_id = brief.id.clone();
+        e.label = e.label.take().or(Some(owed.piece));
+        e.owed = None;
+        // A sketch this placement named comes into the entry, or it would
+        // stay pending and hold the cycle open with nothing to come from it.
+        if let Some(letter) = &letter {
+            if !e.from.contains(letter) {
+                e.from.push(letter.clone());
+            }
+        }
+        if let Some(waits) = waits {
+            e.waits = waits;
+        }
+        if let Some(note) = req.note.map(str::trim).filter(|s| !s.is_empty()) {
+            e.note = Some(note.to_string());
+        }
+        if let Some(at) = wait_loop(&record.entries) {
+            return Err(ArcError::Refused(format!(
+                "the waits would close a loop through entry {at}"
+            )));
+        }
+        record.shelved = None;
+        save(&mut record)?;
+        log_proposed(paths, repo, &record, proposed.then_some(&letter), req.by);
+        return Ok(placed(&record, Some(n), Outcome::Filled));
+    }
+
     let free = record
         .entries
         .iter()
@@ -1968,6 +2054,114 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
     Ok(placed(&record, Some(n), outcome))
 }
 
+/// Record the pieces brief `brief` (a path or a record id) promised and no
+/// brief of their own carries yet, each as an owed entry on the cycle that
+/// holds the brief: `cycle` when given, else the most recently changed one
+/// with an entry or a sketch holding it.
+///
+/// An owed entry comes from the letters the brief came from, has no brief,
+/// waits on nothing, and is listed work. A piece already owed by the brief
+/// on the cycle, and not dropped, is that entry again, so saying it twice
+/// writes nothing. Refused for an empty piece, a brief with no record, and a
+/// brief no cycle holds. Nothing reads a brief's Exit to guess its pieces:
+/// this is the user's or a session's statement.
+pub fn owe(
+    paths: &Paths,
+    repo: &Path,
+    brief: &str,
+    pieces: &[String],
+    cycle: Option<&str>,
+) -> Result<Vec<Placed>, ArcError> {
+    let pieces: Vec<String> = pieces.iter().map(|p| p.trim().to_string()).collect();
+    if pieces.is_empty() || pieces.iter().any(String::is_empty) {
+        return Err(ArcError::Refused(
+            "name each piece the brief owes, in a few words".into(),
+        ));
+    }
+    let record = if valid_id(brief) {
+        crate::brief::find_brief(paths, brief)
+            .into_iter()
+            .next()
+            .map(|(_, r)| r)
+    } else {
+        crate::brief::resolve(paths, repo, brief)
+    }
+    .ok_or_else(|| ArcError::Refused(format!("no brief record answers for {brief}")))?;
+    let _placing = hold_placement(paths, repo)?;
+    let holds = |r: &CycleRecord| {
+        r.entries.iter().any(|e| e.brief_id == record.id)
+            || r.sketches
+                .iter()
+                .any(|s| s.brief_id.as_deref() == Some(record.id.as_str()))
+    };
+    let cycle_id = match cycle {
+        Some(id) => {
+            let found = load(paths, repo, id)?;
+            if !holds(&found) {
+                return Err(ArcError::Refused(format!(
+                    "cycle {} does not hold brief {}",
+                    found.id, record.path
+                )));
+            }
+            found.id
+        }
+        None => cycles(paths, repo)
+            .into_iter()
+            .find(|r| holds(r))
+            .map(|r| r.id)
+            .ok_or_else(|| {
+                ArcError::Refused(format!(
+                    "brief {} is on no cycle: record it on its cycle before owing its pieces",
+                    record.path
+                ))
+            })?,
+    };
+    let _held = hold_cycle(paths, repo, &cycle_id)?;
+    let mut cycle = load(paths, repo, &cycle_id)?;
+    let from = letters_of(&cycle, &record.id);
+    if from.is_empty() {
+        return Err(ArcError::Refused(format!(
+            "brief {} has no sketch on cycle {cycle_id} for its pieces to come from",
+            record.path
+        )));
+    }
+    let mut placed_pieces = Vec::new();
+    let mut changed = false;
+    for piece in pieces {
+        let already = cycle.entries.iter().find(|e| {
+            e.dropped.is_none()
+                && e.owed
+                    .as_ref()
+                    .is_some_and(|o| o.brief_id == record.id && o.piece == piece)
+        });
+        if let Some(e) = already {
+            placed_pieces.push(placed(&cycle, Some(e.n), Outcome::Already));
+            continue;
+        }
+        let n = next_number(&cycle);
+        cycle.entries.push(CycleEntry {
+            n,
+            from: from.clone(),
+            added: now_iso8601(),
+            owed: Some(Owed {
+                brief: record.path.clone(),
+                brief_id: record.id.clone(),
+                piece,
+            }),
+            ..CycleEntry::default()
+        });
+        cycle.next_n = n + 1;
+        undrop_sketches(&mut cycle, n);
+        cycle.shelved = None;
+        changed = true;
+        placed_pieces.push(placed(&cycle, Some(n), Outcome::Added));
+    }
+    if changed {
+        save(&mut cycle)?;
+    }
+    Ok(placed_pieces)
+}
+
 /// The work-log line for a proposal a placement wrote, once the record that
 /// holds it is saved. `letter` is the proposed sketch, when one was.
 fn log_proposed(
@@ -2012,6 +2206,9 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
         }
     }
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
+    if crate::spike::brief_is_spike(paths, &brief.id) {
+        return Err(ArcError::Refused(crate::spike::refusal(&brief.path)));
+    }
     if let Some(h) = brief_holder(
         &log,
         &all,
@@ -2426,7 +2623,12 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
     let log = arc_log_text(paths, repo);
-    let states = entry_states(&log, &record);
+    // A closed spike has landed and an entry waiting on a landed record is
+    // ready, so both are read before anything is marked dropped: a spike
+    // entry read alone looks unstarted, and dropping it would hide that it
+    // landed.
+    let outside = crate::waits::OutsideReader::for_checkout(paths, repo);
+    let states = entry_states_with(&log, &record, &outside.outside(&record));
     let running = running_arcs(&record, &states);
     if !running.is_empty() {
         return Err(ArcError::Refused(format!(
@@ -2454,7 +2656,10 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
             log_entry_dropped(paths, repo, &record, at);
         }
     }
-    let closed = cycle_closed(&record, &entry_states(&log, &record));
+    let closed = cycle_closed(
+        &record,
+        &entry_states_with(&log, &record, &outside.outside(&record)),
+    );
     Ok(ClosedCycle { dropped, closed })
 }
 
@@ -2595,14 +2800,18 @@ pub struct ChainBreak {
 /// The links `record` breaks by itself: an entry with no brief, an entry
 /// that names no sketch, an entry whose brief has no record, a letter that
 /// names no sketch on the cycle, and a sketch after the first that follows
-/// nothing and was never confirmed as a want of its own.
+/// nothing and was never confirmed as a want of its own. An owed entry has
+/// no brief by design and is not a break.
 pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
     let mut problems = Vec::new();
     for e in &record.entries {
-        if e.brief.trim().is_empty() {
-            problems.push(format!("entry {} has no brief", e.n));
-        } else if e.brief_id.is_empty() {
-            problems.push(format!("entry {} has no brief record", e.n));
+        // An owed piece has no brief yet, by design.
+        if e.owed.is_none() {
+            if e.brief.trim().is_empty() {
+                problems.push(format!("entry {} has no brief", e.n));
+            } else if e.brief_id.is_empty() {
+                problems.push(format!("entry {} has no brief record", e.n));
+            }
         }
         if e.from.is_empty() {
             problems.push(format!("entry {} names no sketch", e.n));
@@ -2947,29 +3156,75 @@ fn link_ending<'a>(log_text: &'a str, link: &CycleArc) -> (LinkStatus, Option<&'
 /// joined is joined, one whose arc is open is running, one whose arc was
 /// discarded or that was dropped by hand is dropped, and any other is
 /// waiting while some entry it waits on is not joined and ready once all
-/// are. A dropped entry satisfies no wait.
+/// are. A dropped entry satisfies no wait. An owed entry is waiting until a
+/// brief is recorded for its piece, so it never reads ready. It reads nothing
+/// outside the cycle, so an entry waiting on a record reads waiting:
+/// [`entry_states_with`] reads those.
 pub fn entry_states(log_text: &str, record: &CycleRecord) -> Vec<(u32, EntryState)> {
+    entry_states_with(log_text, record, &Outside::default())
+}
+
+/// What lies outside a cycle that its entries' states read: its spike
+/// entries ([`crate::spike::SpikeReader::entries`]) and which records its
+/// entries wait on have landed ([`crate::waits::OutsideReader::outside`]).
+#[derive(Debug, Clone, Default)]
+pub struct Outside {
+    pub spikes: crate::spike::SpikeEntries,
+    pub met: BTreeSet<crate::waits::Wait>,
+}
+
+/// [`entry_states`], with what lies outside the cycle read. A spike entry is
+/// never ready: a closed spike reads joined and meets the waits on it, a
+/// spike its brief abandoned reads dropped, and any other reads waiting. An
+/// arc that carries the entry, or a hand drop, outranks the spike. An entry
+/// is ready only when every record it waits on is in `outside.met` as well
+/// as every entry it waits on by number is joined.
+pub fn entry_states_with(
+    log_text: &str,
+    record: &CycleRecord,
+    outside: &Outside,
+) -> Vec<(u32, EntryState)> {
+    use crate::spike::SpikeState;
+    let spikes = &outside.spikes;
     let status = |e: &CycleEntry| {
         e.arc
             .as_ref()
             .map_or(LinkStatus::NotStarted, |link| link_status(log_text, link))
     };
+    let spike = |e: &CycleEntry| {
+        spikes
+            .get(&e.n)
+            .filter(|_| e.arc.is_none() && e.dropped.is_none())
+            .map(|r| r.state)
+    };
     let joined: BTreeSet<u32> = record
         .entries
         .iter()
-        .filter(|e| status(e) == LinkStatus::Joined)
+        .filter(|e| status(e) == LinkStatus::Joined || spike(e) == Some(SpikeState::Closed))
         .map(|e| e.n)
         .collect();
     record
         .entries
         .iter()
         .map(|e| {
+            let spike = spike(e);
             let state = match status(e) {
                 LinkStatus::Joined => EntryState::Joined,
                 LinkStatus::Open => EntryState::Running,
                 LinkStatus::Discarded => EntryState::Dropped,
                 LinkStatus::NotStarted if e.dropped.is_some() => EntryState::Dropped,
-                LinkStatus::NotStarted if e.waits.iter().all(|w| joined.contains(w)) => {
+                // A spike entry reads its spike, and is never ready.
+                LinkStatus::NotStarted if spike.is_some() => match spike {
+                    Some(SpikeState::Closed) => EntryState::Joined,
+                    Some(SpikeState::Dropped) => EntryState::Dropped,
+                    _ => EntryState::Waiting,
+                },
+                // An owed entry waits on its own brief, which is not written.
+                LinkStatus::NotStarted if e.owed.is_some() => EntryState::Waiting,
+                LinkStatus::NotStarted
+                    if e.waits.iter().all(|w| joined.contains(w))
+                        && e.waits_on.iter().all(|w| outside.met.contains(w)) =>
+                {
                     EntryState::Ready
                 }
                 LinkStatus::NotStarted => EntryState::Waiting,
@@ -2993,7 +3248,9 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
 
 /// Whether a cycle whose entries read `states` is closed: it has at least
 /// one entry, every entry is settled ([`EntryState::is_settled`]), and no
-/// sketch is pending ([`pending_sketches`]).
+/// sketch is pending ([`pending_sketches`]). An owed entry is never settled
+/// until it is dropped or its arc lands, so it holds the cycle open as a
+/// pending sketch does.
 ///
 /// Derived on every read, beside [`entry_states`], and never stored, so a
 /// cycle cannot disagree with its arcs: adding an entry, relinking a dropped
@@ -3052,6 +3309,10 @@ pub struct EntryView {
     pub state: EntryState,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stages: Vec<ArcStageLine>,
+    /// The spike that carries the entry, when its brief's Exit is a spike
+    /// ([`crate::spike`]): its state, and its directory when found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spike: Option<crate::spike::SpikeReading>,
 }
 
 /// A cycle as a reader sees it: the record, with every entry's state.
@@ -3104,7 +3365,8 @@ pub fn view_cycle(paths: &Paths, record: &CycleRecord) -> CycleView {
     let repo = Path::new(&record.project_dir);
     let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
     let log = fs::read_to_string(&log_path).unwrap_or_default();
-    view_cycle_in(&log, record)
+    let outside = crate::waits::OutsideReader::for_checkout(paths, repo).outside(record);
+    view_cycle_with(&log, record, &outside)
 }
 
 /// Read `record` against arc log text already in hand.
@@ -3112,8 +3374,17 @@ pub fn view_cycle(paths: &Paths, record: &CycleRecord) -> CycleView {
 /// The text must be the log of the cycle's own `project_dir`. Every cycle of
 /// one checkout reads the same log, so a caller composing all of them reads
 /// it once and passes it to each; [`view_cycle`] is this over a fresh read.
+/// It reads nothing outside the cycle, no spike and no named wait:
+/// [`view_cycle_with`] does.
 pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
-    let states = entry_states(log, record);
+    view_cycle_with(log, record, &Outside::default())
+}
+
+/// [`view_cycle_in`], with what lies outside the cycle read
+/// ([`crate::waits::OutsideReader::outside`]).
+pub fn view_cycle_with(log: &str, record: &CycleRecord, outside: &Outside) -> CycleView {
+    let spikes = &outside.spikes;
+    let states = entry_states_with(log, record, outside);
     let closed = cycle_closed(record, &states);
     let closed_at = cycle_closed_at(log, record, closed);
     let entries: Vec<EntryView> = record
@@ -3132,6 +3403,10 @@ pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
                 entry: entry.clone(),
                 state,
                 stages,
+                spike: spikes
+                    .get(&entry.n)
+                    .filter(|_| entry.arc.is_none())
+                    .cloned(),
             }
         })
         .collect();
@@ -3780,6 +4055,7 @@ mod tests {
                     name: None,
                     waits: Vec::new(),
                     note: None,
+                    owed: None,
                     by: &by,
                 },
             )
@@ -4247,6 +4523,7 @@ mod tests {
                     name,
                     waits: Vec::new(),
                     note: None,
+                    owed: None,
                     by: &by,
                 },
             )
@@ -5620,6 +5897,472 @@ mod tests {
     }
 
     #[test]
+    fn a_brief_reads_done_once_its_joined_arc_leaves_nothing_holding_it_to_land() {
+        use crate::brief::{Outcome, Standing, resolve, settle, standings};
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Store");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/b.md", &[])).unwrap();
+        let a = resolve(&paths, &repo, "briefs/a.md").unwrap();
+        let b = resolve(&paths, &repo, "briefs/b.md").unwrap();
+        let open = Standing {
+            outcome: Outcome::Open,
+            derived: false,
+        };
+        let done = Standing {
+            outcome: Outcome::Done,
+            derived: true,
+        };
+        let read = || {
+            let a = resolve(&paths, &repo, "briefs/a.md").unwrap();
+            let b = resolve(&paths, &repo, "briefs/b.md").unwrap();
+            standings(&paths, &repo, &[a, b])
+        };
+        assert_eq!(read(), [open, open], "nothing has run");
+
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        assert_eq!(read(), [open, open], "a running arc is not done");
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T02:00:00Z  aa  302d43b5d1  joined",
+        );
+        assert_eq!(read(), [done, open], "a joined arc carried a");
+
+        // The brief is run again: the new entry is still to land, so the
+        // brief is open until it does.
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        assert_eq!(read()[0], open, "a second run is still to land");
+
+        // A settlement is the user's word, and wins over the cycles.
+        settle(&paths, &b.id, Outcome::Wontfix, None, &By::none()).unwrap();
+        settle(&paths, &a.id, Outcome::Done, None, &By::none()).unwrap();
+        assert_eq!(
+            read(),
+            [
+                Standing {
+                    outcome: Outcome::Done,
+                    derived: false,
+                },
+                Standing {
+                    outcome: Outcome::Wontfix,
+                    derived: false,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_wait_on_another_record_is_met_when_its_work_lands() {
+        use crate::waits::{Wait, add_waits};
+        let (_t, repo, paths) = scratch();
+        let one = sketched(&paths, &repo, "One");
+        add_entry(&paths, &repo, &one, entry("briefs/a.md", &[])).unwrap();
+        let sketch_a = load(&paths, &repo, &one).unwrap().sketches[0].id.clone();
+        let two = sketched(&paths, &repo, "Two");
+        add_entry(&paths, &repo, &two, entry("briefs/b.md", &[])).unwrap();
+        let gate = NewEntry {
+            note: Some("after you approve the sheet".into()),
+            ..entry("briefs/c.md", &[])
+        };
+        add_entry(&paths, &repo, &two, gate).unwrap();
+        let names = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+        let waits = names(&[
+            &format!("{one}/1"),
+            "brief:briefs/a.md",
+            &format!("sketch:{sketch_a}"),
+            &format!("entry:{two}/2"),
+        ]);
+        assert!(add_waits(&paths, &repo, &two, 1, &waits).unwrap());
+        assert!(
+            !add_waits(&paths, &repo, &two, 1, &waits).unwrap(),
+            "said again, nothing changes"
+        );
+        let a = crate::brief::resolve(&paths, &repo, "briefs/a.md").unwrap();
+        let stored = load(&paths, &repo, &two).unwrap();
+        let e = stored.entry(1).unwrap();
+        assert_eq!(e.waits, [2], "an entry of its own cycle is a numbered wait");
+        assert_eq!(
+            e.waits_on,
+            [
+                Wait::Entry(one.clone(), 1),
+                Wait::Brief(a.id.clone()),
+                Wait::Sketch(sketch_a.clone()),
+            ]
+        );
+
+        // Each refusal names what is wrong, and writes nothing.
+        for bad in [
+            "brief:briefs/nowhere.md",
+            "sketch:00000000",
+            "00000000/1",
+            &format!("{one}/9"),
+            &format!("{two}/1"),
+            "soon",
+        ] {
+            let err = add_waits(&paths, &repo, &two, 1, &names(&[bad])).unwrap_err();
+            assert!(
+                err.to_string().contains("a wait is") || err.to_string().contains("itself"),
+                "{bad}: {err}"
+            );
+        }
+        assert_eq!(load(&paths, &repo, &two).unwrap(), stored);
+
+        let state = |n: u32| {
+            let view = view_cycle(&paths, &load(&paths, &repo, &two).unwrap());
+            view.entries.iter().find(|e| e.entry.n == n).unwrap().state
+        };
+        // An entry with a note and nothing to wait on reads ready, its note
+        // beside it.
+        assert_eq!(state(2), EntryState::Ready);
+        assert!(view_cycle(&paths, &stored).entries[1].entry.note.is_some());
+        // Nothing of cycle One has landed.
+        assert_eq!(state(1), EntryState::Waiting);
+
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &one, 1, "aa").unwrap();
+        assert_eq!(state(1), EntryState::Waiting, "running is not landed");
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T02:00:00Z  aa  302d43b5d1  joined",
+        );
+        // Its own wait on entry 2 still holds it: a note is no landing.
+        assert_eq!(state(1), EntryState::Waiting);
+        let mut held = load(&paths, &repo, &two).unwrap();
+        held.entries[0].waits.clear();
+        save(&mut held).unwrap();
+        assert_eq!(
+            state(1),
+            EntryState::Ready,
+            "the entry, the brief and the sketch landed"
+        );
+        // Read alone, a cycle cannot see outside itself.
+        let log = arc_log_text(&paths, &repo);
+        assert_eq!(entry_states(&log, &held)[0].1, EntryState::Waiting);
+    }
+
+    #[test]
+    fn a_spike_entry_reads_its_spike_and_is_never_run_as_an_arc() {
+        let (_t, repo, paths) = scratch();
+        let write = |rel: &str, text: &str| {
+            let path = repo.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        let spike_brief = |name: &str| {
+            format!(
+                "# {name}\n\n## Exit {{#exit}}\n\n**A design spike, `spikes/{name}/`,** then an arc.\n"
+            )
+        };
+        write("briefs/light.md", &spike_brief("light"));
+        write("briefs/frames.md", &spike_brief("frames"));
+        write("briefs/after.md", "# After\n\n## Exit\n\n**An arc.**\n");
+        write("spikes/light/spike.toml", "state = \"open\"\n");
+        let id = sketched(&paths, &repo, "Spikes");
+        add_entry(&paths, &repo, &id, entry("briefs/light.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/after.md", &[1])).unwrap();
+        let view = || view_cycle(&paths, &load(&paths, &repo, &id).unwrap());
+        let states = || {
+            view()
+                .entries
+                .iter()
+                .map(|e| (e.state, e.spike.as_ref().map(|s| s.state)))
+                .collect::<Vec<_>>()
+        };
+        use crate::spike::SpikeState as S;
+
+        // No reader declared: the spike entries are not checked, and never ready.
+        assert_eq!(
+            states(),
+            [
+                (EntryState::Waiting, Some(S::Unchecked)),
+                (EntryState::Waiting, Some(S::Unchecked)),
+                (EntryState::Waiting, None),
+            ]
+        );
+
+        // Declared: the open spike is open, the one not begun is open with no
+        // spike found, and the arc waiting on the first still waits.
+        write(
+            ".tugtool/config.toml",
+            "[tugtool.spikes]\nfiles = \"spikes/*/spike.toml\"\nstate = \"state\"\n",
+        );
+        assert_eq!(
+            states(),
+            [
+                (EntryState::Waiting, Some(S::Open)),
+                (EntryState::Waiting, Some(S::Open)),
+                (EntryState::Waiting, None),
+            ]
+        );
+        let light = view().entries[0].spike.clone().unwrap();
+        assert_eq!(light.spike.as_deref(), Some("spikes/light"));
+        assert_eq!(view().entries[1].spike.clone().unwrap().spike, None);
+
+        // A closed spike counts as landed, and meets the wait on it.
+        write("spikes/light/spike.toml", "state = \"closed\"\n");
+        assert_eq!(
+            states(),
+            [
+                (EntryState::Joined, Some(S::Closed)),
+                (EntryState::Waiting, Some(S::Open)),
+                (EntryState::Ready, None),
+            ]
+        );
+        assert_eq!(view().landed, 1);
+
+        // A spike brief settled wontfix is dropped; the cycle is open while
+        // the arc entry is.
+        let frames = crate::brief::resolve(&paths, &repo, "briefs/frames.md").unwrap();
+        crate::brief::settle(
+            &paths,
+            &frames.id,
+            crate::brief::Outcome::Wontfix,
+            None,
+            &By::none(),
+        )
+        .unwrap();
+        assert_eq!(states()[1], (EntryState::Dropped, Some(S::Dropped)));
+        assert!(!view().closed);
+
+        // Closing the cycle by hand drops the arc entry still to start, and
+        // leaves the closed spike's entry landed rather than dropped.
+        let closed = close_cycle(&paths, &repo, &id).unwrap();
+        assert_eq!(closed.dropped, [DroppedItem::Entry(3)]);
+        assert!(closed.closed);
+        let record = load(&paths, &repo, &id).unwrap();
+        assert!(record.entry(1).unwrap().dropped.is_none());
+        assert_eq!(states()[0], (EntryState::Joined, Some(S::Closed)));
+
+        // `/arc`, a queue and a stated run each refuse a spike's brief.
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  light-arc  arc-start  brief.md",
+        );
+        let by = By::none();
+        let placed = place_arc(
+            &paths,
+            &repo,
+            PlaceArc {
+                arc: "light-arc",
+                brief: "briefs/light.md",
+                sketch: None,
+                name: None,
+                by: &by,
+            },
+        );
+        assert!(
+            placed
+                .as_ref()
+                .is_err_and(|e| e.to_string().contains("a spike is not run as an arc")),
+            "{placed:?}"
+        );
+        let queued = queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "frames-arc",
+                brief: "briefs/frames.md",
+                cycle: None,
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: Vec::new(),
+                by: &by,
+            },
+        );
+        assert!(
+            queued
+                .as_ref()
+                .is_err_and(|e| e.to_string().contains("a spike is not run as an arc")),
+            "{queued:?}"
+        );
+        let (statement, _) = crate::statement::parse_fence(
+            r#"{"tugarcs": 1, "arcs": [{"name": "light-arc", "brief": "briefs/light.md"}]}"#,
+        )
+        .unwrap();
+        let held = crate::statement::held(&paths, &repo, &statement, &by);
+        assert!(
+            held.as_ref()
+                .is_err_and(|e| e.contains("arcs[0].brief") && e.contains("spike")),
+            "{held:?}"
+        );
+        assert!(
+            load(&paths, &repo, &id)
+                .unwrap()
+                .entries
+                .iter()
+                .all(|e| e.arc.is_none())
+        );
+    }
+
+    #[test]
+    fn an_owed_piece_holds_its_cycle_open_until_a_brief_fills_it_or_it_drops() {
+        use crate::brief::{Outcome as Settled, standings};
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Frames");
+        add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
+        let promising = crate::brief::resolve(&paths, &repo, "briefs/frames.md").unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T02:00:00Z  aa  302d43b5d1  joined",
+        );
+        let read = || {
+            let record = load(&paths, &repo, &id).unwrap();
+            let log = arc_log_text(&paths, &repo);
+            let states = entry_states(&log, &record);
+            let closed = cycle_closed(&record, &states);
+            let standing = standings(&paths, &repo, std::slice::from_ref(&promising))[0];
+            (record, states, closed, standing.outcome)
+        };
+        assert!(read().2, "one entry, landed: closed");
+        assert_eq!(read().3, Settled::Done);
+
+        let pieces = vec!["piece five".to_string(), " piece six ".to_string()];
+        let placed = owe(&paths, &repo, "briefs/frames.md", &pieces, None).unwrap();
+        let ns: Vec<_> = placed.iter().map(|p| (p.n, p.outcome)).collect();
+        assert_eq!(ns, [(Some(2), Outcome::Added), (Some(3), Outcome::Added)]);
+        let (record, states, closed, standing) = read();
+        let owed = record.entry(3).unwrap().owed.clone().unwrap();
+        assert_eq!(owed.piece, "piece six");
+        assert_eq!(owed.brief_id, promising.id);
+        assert!(
+            record.entry(3).unwrap().brief.is_empty(),
+            "no brief of its own"
+        );
+        assert_eq!(record.entry(3).unwrap().from, ["A"]);
+        assert_eq!(states[1].1, EntryState::Waiting, "owed is never ready");
+        assert!(!closed, "an owed piece holds the cycle open");
+        assert_eq!(standing, Settled::Open, "the brief owes a piece");
+        assert!(
+            chain_breaks(&record).is_empty(),
+            "{:?}",
+            chain_breaks(&record)
+        );
+
+        // Said again, the piece is the same entry.
+        let again = owe(&paths, &repo, &promising.id, &pieces[..1], None).unwrap();
+        assert_eq!((again[0].n, again[0].outcome), (Some(2), Outcome::Already));
+        assert_eq!(load(&paths, &repo, &id).unwrap().entries.len(), 3);
+        assert!(owe(&paths, &repo, "briefs/frames.md", &[" ".into()], None).is_err());
+        assert!(owe(&paths, &repo, "briefs/nowhere.md", &pieces, None).is_err());
+
+        // A brief written for piece five fills its entry.
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/five.md"), "# Five\n").unwrap();
+        let by = By::none();
+        let fill = |brief: &'static str, n: u32| {
+            place_brief(
+                &paths,
+                &repo,
+                PlaceBrief {
+                    brief,
+                    sketch: None,
+                    from_brief: Some("briefs/frames.md"),
+                    propose: None,
+                    cycle: None,
+                    name: None,
+                    waits: Vec::new(),
+                    note: None,
+                    owed: Some(n),
+                    by: &by,
+                },
+            )
+        };
+        let filled = fill("briefs/five.md", 2).unwrap();
+        assert_eq!((filled.n, filled.outcome), (Some(2), Outcome::Filled));
+        assert!(
+            fill("briefs/five.md", 1).is_err(),
+            "entry 1 is owed nothing"
+        );
+        let (record, states, closed, _) = read();
+        let five = record.entry(2).unwrap();
+        assert_eq!(five.brief, "briefs/five.md");
+        assert!(five.owed.is_none());
+        assert_eq!(five.label.as_deref(), Some("piece five"));
+        assert_eq!(states[1].1, EntryState::Ready, "an ordinary entry now");
+        assert!(!closed);
+
+        // Piece six drops like any entry, and piece five's work is its own
+        // brief's: the promising brief owes nothing more.
+        drop_item(&paths, &repo, &id, "3").unwrap();
+        drop_item(&paths, &repo, &id, "2").unwrap();
+        let (_, _, closed, standing) = read();
+        assert!(closed, "nothing owed and nothing pending");
+        assert_eq!(standing, Settled::Done);
+    }
+
+    #[test]
+    fn a_brief_filling_an_owed_piece_brings_the_sketch_it_names_into_the_entry() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Frames");
+        add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
+        owe(
+            &paths,
+            &repo,
+            "briefs/frames.md",
+            &["piece five".into()],
+            None,
+        )
+        .unwrap();
+        fs::create_dir_all(repo.join("briefs")).unwrap();
+        fs::write(repo.join("briefs/five.md"), "# Five\n").unwrap();
+        let five = record_sketch(&paths, &repo, "five");
+        let by = By::none();
+        let filled = place_brief(
+            &paths,
+            &repo,
+            PlaceBrief {
+                brief: "briefs/five.md",
+                sketch: Some(&five),
+                from_brief: None,
+                propose: None,
+                cycle: Some(&id),
+                name: None,
+                waits: Vec::new(),
+                note: None,
+                owed: Some(2),
+                by: &by,
+            },
+        )
+        .unwrap();
+        assert_eq!((filled.n, filled.outcome), (Some(2), Outcome::Filled));
+        let record = load(&paths, &repo, &id).unwrap();
+        let letter = record
+            .sketches
+            .iter()
+            .find(|s| s.id == five)
+            .unwrap()
+            .letter
+            .clone();
+        assert_eq!(record.entry(2).unwrap().from, ["A".to_string(), letter]);
+        assert!(
+            pending_sketches(&record).is_empty(),
+            "the sketch came into the entry, so nothing is left pending"
+        );
+    }
+
+    #[test]
     fn several_cycles_view_from_one_log_text() {
         let (_t, repo, paths) = scratch();
         let first = sketched(&paths, &repo, "First");
@@ -6275,6 +7018,7 @@ mod tests {
             name: None,
             waits: Vec::new(),
             note: None,
+            owed: None,
             by: &by,
         };
         let first = place_brief(&paths, &repo, req.clone()).unwrap();
@@ -6317,6 +7061,7 @@ mod tests {
             name: None,
             waits: Vec::new(),
             note: None,
+            owed: None,
             by: &by,
         };
         let first = place_brief(&paths, &repo, req.clone()).unwrap();
@@ -6380,6 +7125,7 @@ mod tests {
                 name: Some("Nowhere"),
                 waits: Vec::new(),
                 note: None,
+                owed: None,
                 by: &by,
             },
         );
@@ -6550,6 +7296,7 @@ mod tests {
                 name: Some("Next"),
                 waits: vec![1],
                 note: None,
+                owed: None,
                 by: &by,
             },
         );

@@ -42,6 +42,17 @@ pub mod record_version;
 /// or an arc, which tugcast reads into facts.
 pub mod work_log;
 
+/// Spike entries: an entry whose brief's Exit is a spike, read open or
+/// closed through the spike reader the project declares.
+pub mod spike;
+
+/// Waits that name a record outside the cycle: a brief, another cycle's
+/// entry, or a sketch, each met when that record's work has landed.
+pub mod waits;
+
+/// Every open item of one checkout, in wait order, with its doubts.
+pub mod open_work;
+
 /// The arc statement: a session's declared run of arcs, read from a
 /// `tugarcs` fence or from whole command lines of its answer.
 pub mod statement;

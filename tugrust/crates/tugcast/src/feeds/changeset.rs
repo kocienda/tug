@@ -2199,9 +2199,10 @@ fn cycle_lists_in(
     }
     let log_path = tugtool_core::paths::arc_log_path_at(paths, root);
     let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    let outside = tugarc_core::waits::OutsideReader::for_checkout(paths, root);
     let (closed, open): (Vec<_>, Vec<_>) = records
         .iter()
-        .map(|record| tugarc_core::cycle::view_cycle_in(&log, record))
+        .map(|record| tugarc_core::cycle::view_cycle_with(&log, record, &outside.outside(record)))
         .partition(|view| view.closed);
     let closed = newest_closed_first(closed);
     let closed_more = closed.len().saturating_sub(MAX_WIRE_CLOSED_CYCLES) as u32;
@@ -2248,10 +2249,13 @@ pub(crate) fn closed_cycles_page(
     let records = tugarc_core::cycle::cycles(paths, root);
     let log_path = tugtool_core::paths::arc_log_path_at(paths, root);
     let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    let outside = tugarc_core::waits::OutsideReader::for_checkout(paths, root);
     let closed = newest_closed_first(
         records
             .iter()
-            .map(|record| tugarc_core::cycle::view_cycle_in(&log, record))
+            .map(|record| {
+                tugarc_core::cycle::view_cycle_with(&log, record, &outside.outside(record))
+            })
             .filter(|view| view.closed)
             .collect(),
     );

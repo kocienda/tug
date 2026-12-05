@@ -28,6 +28,7 @@ sha2.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 tugcore.workspace = true
 tugchanges-core.workspace = true
 tugtool-core.workspace = true

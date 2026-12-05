@@ -31,6 +31,8 @@ pub enum FactKind {
     BriefRecorded,
     /// A commit changed a brief.
     BriefCommitted,
+    /// The user said what became of a brief.
+    BriefSettled,
     /// An arc was named for a brief on a cycle.
     ArcQueued,
     /// An arc was opened.
@@ -56,7 +58,7 @@ pub enum FactKind {
 impl FactKind {
     /// Every kind, in the order a reader sees them listed. This is the whole
     /// vocabulary and nothing is held back.
-    pub const ALL: [FactKind; 25] = [
+    pub const ALL: [FactKind; 26] = [
         FactKind::Prompt,
         FactKind::Shell,
         FactKind::TestRun,
@@ -72,6 +74,7 @@ impl FactKind {
         FactKind::SketchRecorded,
         FactKind::BriefRecorded,
         FactKind::BriefCommitted,
+        FactKind::BriefSettled,
         FactKind::ArcQueued,
         FactKind::ArcOpened,
         FactKind::ArcJoined,
@@ -109,6 +112,7 @@ impl FactKind {
             FactKind::SketchRecorded => "sketch.recorded",
             FactKind::BriefRecorded => "brief.recorded",
             FactKind::BriefCommitted => "brief.committed",
+            FactKind::BriefSettled => "brief.settled",
             FactKind::ArcQueued => "arc.queued",
             FactKind::ArcOpened => "arc.opened",
             FactKind::ArcJoined => "arc.joined",
