@@ -192,6 +192,48 @@ describe("resolveModelContextMax — the resumed-session bare name", () => {
   });
 });
 
+describe("resolveModelContextMax — a selector seeded before the turn", () => {
+  // The catalog claude 2.1.335 reports: the window is stated nowhere, and the
+  // alias rows name their version only in the display name.
+  const ALIAS_ROWS: CapabilityModel[] = [
+    {
+      value: "default",
+      displayName: "Default (recommended)",
+      description: "Opus 5.5 · Best for everyday, complex tasks",
+    },
+    {
+      value: "opus",
+      displayName: "Opus 5.5",
+      description: "For complex work and everyday tasks",
+    },
+    {
+      value: "haiku",
+      displayName: "Haiku 5.5",
+      description: "Fastest for quick answers",
+    },
+  ];
+
+  it("sizes an unversioned alias by the version its row names", () => {
+    // The mount-restore seeds `opus` optimistically; it must size the same
+    // as the `claude-opus-5-5` the next turn reports, never drop to 200k.
+    expect(resolveModelContextMax("opus", ALIAS_ROWS)).toBe(
+      EXTENDED_CONTEXT_MAX_TOKENS,
+    );
+    expect(resolveModelContextMax("default", ALIAS_ROWS)).toBe(
+      EXTENDED_CONTEXT_MAX_TOKENS,
+    );
+    expect(resolveModelContextMax("claude-opus-5-5", ALIAS_ROWS)).toBe(
+      EXTENDED_CONTEXT_MAX_TOKENS,
+    );
+  });
+
+  it("keeps a family with no 1M floor at the default", () => {
+    expect(resolveModelContextMax("haiku", ALIAS_ROWS)).toBe(
+      DEFAULT_CONTEXT_MAX_TOKENS,
+    );
+  });
+});
+
 describe("parseContextAnnotation", () => {
   it("reads claude's M / K idiom", () => {
     expect(parseContextAnnotation("1M")).toBe(1_000_000);

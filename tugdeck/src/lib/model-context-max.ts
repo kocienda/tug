@@ -142,12 +142,28 @@ function rowContextMax(row: CapabilityModel): number | null {
 }
 
 /**
+ * A model key read from a catalog row's title — `"Opus 5.5"` → `opus-5-5` —
+ * in the shape {@link splitFamilyVersion} reads. The name segment alone: any
+ * `· 1M` annotation is the window tier's business, not the version's.
+ */
+function titleModelKey(row: CapabilityModel): string {
+  const name = modelRowTitle(row).split("·")[0].trim().toLowerCase();
+  return name.replace(/[\s.]+/g, "-");
+}
+
+/**
  * Resolve the context-window maximum for a model name, preferring what
  * claude's own capability rows say over anything hardcoded here.
  *
  * `rows` is the live capability list, else the persisted catalog (callers pass
  * `knownModelRows(snapshot.models, readModelCatalog())`); omit it and the
  * resolution falls back to the family/version floor.
+ *
+ * A selector that names no version (`opus`, `default`) takes its version from
+ * the catalog row it matches — the row's title is `"Opus 5.5"`. The card's
+ * mount-restore seeds exactly such a selector optimistically, and reading it
+ * as unversioned sized an Opus 5.5 session at 200k until the next turn's
+ * `system/init` named the full id.
  */
 export function resolveModelContextMax(
   model: string | null | undefined,
@@ -166,7 +182,10 @@ export function resolveModelContextMax(
     if (stated !== null) return stated;
   }
 
-  const [family, version] = splitFamilyVersion(canonicalModelKey(model));
+  let [family, version] = splitFamilyVersion(canonicalModelKey(model));
+  if (version.length === 0 && row !== null) {
+    [family, version] = splitFamilyVersion(titleModelKey(row));
+  }
   const floor = NATIVE_EXTENDED_MIN_VERSION.get(family);
   if (floor !== undefined && atLeastVersion(version, floor)) {
     return EXTENDED_CONTEXT_MAX_TOKENS;
