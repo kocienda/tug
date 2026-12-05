@@ -140,7 +140,7 @@ import { useArcForSession } from "@/lib/arc-session-index";
 import { CYCLE_ARC_JOINER, CYCLE_CELL_WIDEST_FRACTION, cycleCellReading } from "./session-cycle-shade-model";
 import { useSessionCycle } from "./use-session-cycle";
 import { arcCellReadingWord, reauditCellReading } from "@/lib/reaudit-row";
-import { useSessionGaps } from "@/lib/report-gaps-store";
+import { clearSessionGaps, useSessionGaps } from "@/lib/report-gaps-store";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import { useJobsState } from "@/lib/code-session-store/hooks/use-jobs-state";
@@ -1568,6 +1568,10 @@ export const SessionTelemetryStatusRow = React.forwardRef<
     () => codeSessionStore.clearJobs(),
     [codeSessionStore],
   );
+  const clearDarkCalls = useCallback(
+    () => clearSessionGaps(snap.tugSessionId),
+    [snap.tugSessionId],
+  );
   const cancelScheduledWork = useCallback(
     (jobId: string) => codeSessionStore.cancelScheduledWork(jobId),
     [codeSessionStore],
@@ -1644,6 +1648,7 @@ export const SessionTelemetryStatusRow = React.forwardRef<
       onCancelScheduledWork={cancelScheduledWork}
       onStopLoop={stopLoop}
       onClearJobs={clearJobs}
+      onClearDarkCalls={clearDarkCalls}
       reports={codeSessionStore.reports}
       darkCalls={darkCalls}
     />

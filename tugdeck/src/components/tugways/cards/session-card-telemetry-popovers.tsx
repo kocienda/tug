@@ -2398,6 +2398,7 @@ export function JobsPopoverContent({
   onCancelScheduledWork,
   onStopLoop,
   onClearJobs,
+  onClearDarkCalls,
   reports,
   darkCalls,
 }: {
@@ -2416,6 +2417,8 @@ export function JobsPopoverContent({
   onCancelScheduledWork?: (jobId: string) => void;
   onStopLoop?: (jobId: string) => void;
   onClearJobs?: () => void;
+  /** Hide the dark calls shown; Clear does this beside clearing finished jobs. */
+  onClearDarkCalls?: () => void;
   /**
    * The session's live run progress: each running job's latest report, and
    * the card's report no call claimed. Optional — a surface without one
@@ -2450,6 +2453,12 @@ export function JobsPopoverContent({
     );
   }
   const counts = countJobs(jobs);
+  const canClearJobs = counts.finished > 0 && onClearJobs !== undefined;
+  const canClearDark = hasDark && onClearDarkCalls !== undefined;
+  const clearAll = (): void => {
+    if (canClearJobs) onClearJobs?.();
+    if (canClearDark) onClearDarkCalls?.();
+  };
   const renderRow = (job: JobItem): React.ReactElement => (
     <JobRow
       key={`${job.jobId}:${job.toolUseId}`}
@@ -2532,10 +2541,10 @@ export function JobsPopoverContent({
             emphasis="outlined"
             role="action"
             size="2xs"
-            aria-label="Clear finished jobs"
-            title="Clear finished jobs (running and scheduled rows are kept)"
-            disabled={counts.finished === 0 || onClearJobs === undefined}
-            onClick={onClearJobs}
+            aria-label="Clear finished jobs and dark calls"
+            title="Clear finished jobs and dark calls (running and scheduled rows are kept)"
+            disabled={!canClearJobs && !canClearDark}
+            onClick={clearAll}
           >
             Clear
           </TugPushButton>

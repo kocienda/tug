@@ -8,6 +8,11 @@
  * is taken each time the placard opens: the list changes at the end of a
  * long call, never while one is being looked at. A failed read keeps what
  * was shown. Reads enter React through `useSyncExternalStore` [L02].
+ *
+ * The placard's Clear hides the calls it showed, as it clears finished jobs:
+ * a per-session mark at the newest call cleared, so a later read keeps only
+ * calls that ended after it. The record itself is never touched (it is what
+ * `tugtool report gaps` ranks), and the mark is deck-local.
  */
 
 import { useEffect } from "react";
@@ -23,6 +28,8 @@ export interface SessionGap {
 
 const EMPTY: readonly SessionGap[] = Object.freeze([]);
 const gapsBySession = new Map<string, readonly SessionGap[]>();
+/** Per session, the `endedAtMs` of the newest call Clear hid. */
+const clearedThroughBySession = new Map<string, number>();
 const listeners = new Set<() => void>();
 
 /** The record's answer, narrowed: a row with a field of the wrong type is dropped. */
@@ -46,6 +53,30 @@ export function narrowSessionGaps(body: unknown): SessionGap[] {
   return out;
 }
 
+/** The calls that ended after `clearedThroughMs`; all of them when nothing was cleared. */
+export function gapsAfterClear(
+  gaps: readonly SessionGap[],
+  clearedThroughMs: number | undefined,
+): readonly SessionGap[] {
+  if (clearedThroughMs === undefined) return gaps;
+  return gaps.filter((g) => g.endedAtMs > clearedThroughMs);
+}
+
+function notify(): void {
+  for (const cb of [...listeners]) cb();
+}
+
+/** Hide every dark call `tugSessionId` shows now; later calls still appear. */
+export function clearSessionGaps(tugSessionId: string): void {
+  const shown = gapsBySession.get(tugSessionId) ?? EMPTY;
+  if (shown.length === 0) return;
+  const newest = Math.max(...shown.map((g) => g.endedAtMs));
+  const prior = clearedThroughBySession.get(tugSessionId) ?? newest;
+  clearedThroughBySession.set(tugSessionId, Math.max(newest, prior));
+  gapsBySession.set(tugSessionId, EMPTY);
+  notify();
+}
+
 /** Read `tugSessionId`'s dark calls from the record and publish them. */
 export async function refreshSessionGaps(tugSessionId: string): Promise<void> {
   if (tugSessionId.length === 0) return;
@@ -54,11 +85,17 @@ export async function refreshSessionGaps(tugSessionId: string): Promise<void> {
       `/api/report-gaps?session=${encodeURIComponent(tugSessionId)}`,
     );
     if (!response.ok) return;
-    gapsBySession.set(tugSessionId, narrowSessionGaps(await response.json()));
+    gapsBySession.set(
+      tugSessionId,
+      gapsAfterClear(
+        narrowSessionGaps(await response.json()),
+        clearedThroughBySession.get(tugSessionId),
+      ),
+    );
   } catch {
     return;
   }
-  for (const cb of [...listeners]) cb();
+  notify();
 }
 
 /**
