@@ -98,13 +98,19 @@
  *
  * **Workspaces restore lazily, and reconnect does not change that.** Boot and
  * reconnect both restore the ACTIVE workspace's cards only ([B04]): ten
- * workspaces must not spawn ten sets of tugcode at launch. A parked
- * workspace's cards are restored by {@link restoreSpaceSessions} at the moment
- * it is activated, reading `spaceBindingsLedgerStore` so the expectation is
- * registered before the cards mount. A reconnect to a RESTARTED tugcast clears
- * every binding and re-runs this pass for the active deck; the parked
- * workspaces had their bindings cleared too, so each re-restores at its next
- * activation, which is the same path a first activation takes. A reconnect to
+ * workspaces must not spawn ten sets of tugcode at launch, because a resume
+ * starts the session's processes. A parked workspace's idle cards are
+ * restored by {@link restoreSpaceSessions} at the moment it is activated,
+ * reading `spaceBindingsLedgerStore` so the expectation is registered before
+ * the cards mount. The exception is a bound card whose session is kept (not
+ * Idle) or whose process already runs: make-ahead (`body-make-ahead.ts`)
+ * resumes it ahead through {@link resumeAhead}, since its processes exist or
+ * are about to, and the activation's pass passes over a card so resumed
+ * whose binding has not landed yet rather than resuming it twice. A
+ * reconnect to a RESTARTED tugcast clears every binding and re-runs this
+ * pass for the active deck; the parked workspaces had their bindings cleared
+ * too, so each re-restores at its next activation, which is the same path a
+ * first activation takes. A reconnect to
  * the SAME tugcast clears nothing: {@link reassertOnReconnect} re-binds every
  * card whose stores stood through the drop ([B03]).
  *
@@ -160,8 +166,8 @@ export {
   stashQueuedSends,
 };
 
-/** Component id for dev cards. Matches `registerSessionCard`'s registration. */
-const SESSION_COMPONENT_ID = "session";
+/** Component id for Session cards. Matches `registerSessionCard`'s registration. */
+export const SESSION_COMPONENT_ID = "session";
 
 /**
  * Per-card restore timeout.
@@ -1074,12 +1080,21 @@ export function restoreSpaceSessions(
   const unanswered = new Set<string>();
   let resumedCount = 0;
   let freshCount = 0;
+  let aheadCount = 0;
   const shown: string[] = [];
 
   for (const card of spaceDeck.cards) {
     if (card.componentId !== SESSION_COMPONENT_ID) continue;
     const cardId = card.id;
     if (cardSessionBindingStore.getBinding(cardId) !== undefined) continue;
+    // Resumed ahead while its workspace was parked, its binding not yet
+    // landed: its page was handed the resume already, and a second would
+    // replay it. Any other page with no binding (one a restarted tugcast
+    // unbound) is handed its resume below, as before.
+    if (resumedAhead(cardId)) {
+      aheadCount += 1;
+      continue;
+    }
     // `fireFreshSpawn` registers a hold too, so this one test covers both a
     // restore and a fresh spawn already in flight.
     if (sessionRestoreRegistry.has(cardId)) continue;
@@ -1120,6 +1135,7 @@ export function restoreSpaceSessions(
     ).length,
     restore_count: resumedCount,
     fresh_spawn_count: freshCount,
+    ahead_count: aheadCount,
     unanswered_count: unanswered.size,
     cached_rows: spaceBindingsLedgerStore.getSnapshot().size,
   });
@@ -1139,13 +1155,46 @@ export function restoreSpaceSessions(
  * Whether a card's ledger row is a session to resume rather than one to
  * spawn fresh: the one truth table a pass reads a cached row by.
  */
-function rowResumes(row: CardBinding): boolean {
+export function rowResumes(row: CardBinding): boolean {
   return row.has_jsonl === true || row.turn_count > 0 || row.is_alive === true;
 }
 
 /**
+ * Cards make-ahead resumed ({@link resumeAhead}) whose binding has not
+ * landed yet. Each leaves the set when its binding lands, so a card a
+ * restarted tugcast later unbinds is restored again like any other.
+ */
+const aheadResumes = new Set<string>();
+let aheadWatch: (() => void) | null = null;
+
+/**
+ * Resume a parked workspace's bound card ahead of its first visit: the
+ * restore pass's own resume, handed to the card's page, and remembered so
+ * the visit's pass does not resume it a second time.
+ */
+export function resumeAhead(cardId: string, row: CardBinding, connection: TugConnection): void {
+  aheadResumes.add(cardId);
+  aheadWatch ??= cardSessionBindingStore.subscribe(() => {
+    for (const id of [...aheadResumes]) {
+      if (cardSessionBindingStore.getBinding(id) !== undefined) aheadResumes.delete(id);
+    }
+  });
+  fireRestore(cardId, row.session_id, row.project_dir, connection, "restore-open", {
+    title: null,
+    turnCount: row.turn_count,
+  });
+}
+
+/** Whether `cardId` was resumed ahead and its page still stands to answer it. */
+function resumedAhead(cardId: string): boolean {
+  if (!aheadResumes.has(cardId) || !isBodyCard(cardId)) return false;
+  const state = bodyCardsStore.stateOf(cardId);
+  return state !== "failed" && state !== "evicted";
+}
+
+/**
  * Name, for the restore gate, the bound Session cards a workspace switch
- * has just asked for again after the host's clock evicted their pages
+ * has just asked for again after memory pressure evicted their pages
  * (`reviveWanted`, `body-shell.ts`). Their pages come back on the restore
  * path, each resuming its session, so the switch is an arrival like a
  * first visit: named here, they open one gate together, held to its floor

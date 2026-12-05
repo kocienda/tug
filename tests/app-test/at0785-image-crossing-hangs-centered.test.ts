@@ -136,8 +136,15 @@ describe.skipIf(!SHOULD_RUN)("at0785 — an image card's crossing hangs from its
         ).toBe("center");
         await wait(AFTER_LAND_MS);
 
-        // The viewer opened into the focused card's slot, stacked over its
-        // members: split it, and every member's height crosses.
+        // Stack the viewer over the focused card's slot, whichever slot the
+        // open placed it in (a fresh card is placed from the card the open
+        // came from), so the slot holds the viewer and members to split
+        // with: split it, and every member's height crosses.
+        const viewerId = await app.evalJS<string>(
+          `window.tugdeck.diag.getDeckState().cards.find(function (c) { return c.componentId === "file-view"; }).id`,
+        );
+        await app.dispatchControlAction("assign-slot", { cardId: viewerId, slot: 0 });
+        await wait(AFTER_LAND_MS);
         const slot = await app.evalJS<number | null>(
           `(function () {
             var s = window.tugdeck.diag.getDeckState();
@@ -147,7 +154,7 @@ describe.skipIf(!SHOULD_RUN)("at0785 — an image card's crossing hangs from its
           })()`,
         );
         note("viewer slot", slot);
-        expect(slot, "the viewer stands in a numbered slot").not.toBeNull();
+        expect(slot, "the viewer stands in the focused card's slot").toBe(0);
         await setSlotMode(app, slot as number, "split");
         expect(await splitFrameCount(app), "the slot is split").toBeGreaterThanOrEqual(2);
 

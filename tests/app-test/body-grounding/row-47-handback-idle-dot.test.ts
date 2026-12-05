@@ -40,9 +40,8 @@ const A = "r47d-a";
 const CARDS = "r47d-cards";
 const SESSION_SPACE = "r47d-session";
 const CARDS_SPACE = "r47d-cards-space";
-/** The body's delay before dormancy, shortened; eviction is held far off so the card stays dormant. */
+/** The body's delay before dormancy, shortened. */
 const DORMANT_AFTER_MS = 800;
-const EVICT_AFTER_MS = 600_000;
 const WORDS = 200;
 /** How long the turn streams, at the stub's pace (a delta a word). */
 const TURN_MS = WORDS * STREAM_PACE_MS;
@@ -123,7 +122,10 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 47: a hidden card's hand-back",
         restoreInTestMode: true,
       });
       try {
-        await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS, evictAfterMs: EVICT_AFTER_MS });
+        await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS });
+        // Held out of the kept set, so the body sleeps through a turn as a
+        // card the shell does not keep would: what this test reads.
+        await app.unkeptCards("all");
         const sid = randomUUID();
         const projectDir = realpathSync(mkdtempSync(join(tmpdir(), "tug-r47d-project-")));
         onTestRunEnd(() => rmSync(projectDir, { recursive: true, force: true }));

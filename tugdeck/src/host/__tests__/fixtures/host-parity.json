@@ -945,13 +945,11 @@
       "samples": [
         {
           "dormantAfterMs": null,
-          "evictAfterMs": 1500,
-          "readyDeadlineMs": null,
+          "readyDeadlineMs": 1500,
           "contentPaintDelayMs": null
         },
         {
           "dormantAfterMs": 400,
-          "evictAfterMs": null,
           "readyDeadlineMs": 50,
           "contentPaintDelayMs": {
             "c1": 1200
@@ -961,11 +959,34 @@
       "refused": [
         1500,
         {
-          "dormantAfterMs": null,
-          "evictAfterMs": "1500",
+          "dormantAfterMs": "400",
           "readyDeadlineMs": null,
           "contentPaintDelayMs": null
         }
+      ]
+    },
+    {
+      "name": "bodyKept",
+      "from": "shell",
+      "samples": [
+        {
+          "cardIds": []
+        },
+        {
+          "cardIds": [
+            "c1",
+            "c2"
+          ]
+        }
+      ],
+      "refused": [
+        [
+          "c1"
+        ],
+        {
+          "cardIds": "c1"
+        },
+        {}
       ]
     },
     {
@@ -2346,17 +2367,20 @@
         {
           "shown": true,
           "since": 1760000000000,
-          "dormant": false
+          "dormant": false,
+          "kept": false
         },
         {
           "shown": false,
           "since": 1760000060000.5,
-          "dormant": false
+          "dormant": false,
+          "kept": true
         },
         {
           "shown": false,
           "since": 1760000060000.5,
-          "dormant": true
+          "dormant": true,
+          "kept": false
         }
       ],
       "refused": [
@@ -2364,7 +2388,8 @@
         {
           "shown": "yes",
           "since": 0,
-          "dormant": false
+          "dormant": false,
+          "kept": false
         },
         {
           "shown": false
@@ -2372,6 +2397,17 @@
         {
           "shown": false,
           "since": 0
+        },
+        {
+          "shown": false,
+          "since": 0,
+          "dormant": false
+        },
+        {
+          "shown": false,
+          "since": 0,
+          "dormant": false,
+          "kept": "yes"
         }
       ]
     },

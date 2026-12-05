@@ -3,17 +3,17 @@
  * is not shown, so it goes dormant and is evicted like any hidden body.
  *
  * The app launches on two workspaces, a Text card on the first and a Hello
- * card on the second, never shown — a kind with no close guard, since the
- * clock never takes the page of a kind that guards its close, and a Text
- * card's does. The second is visited and left again two frames later, before
+ * card on the second, never shown — a kind with no close guard, since a
+ * memory warning never takes the page of a kind that guards its close, and a
+ * Text card's does. The second is visited and left again two frames later, before
  * its card's body has painted: the visit makes the body, and it is parked
  * before the user ever sees it. A body not yet shown once is hidden by
  * opacity rather than `isHidden`, so it keeps painting the frame a showing
  * would reveal — and the host must still report it as not shown, because
  * shown is what the user can see, not whether the container paints. Its page
- * is told so, its dormant clock runs, and the time trigger's eviction is
- * armed: past the delays, shortened here, it is dormant and then evicted,
- * while the shown workspace's card keeps its body.
+ * is told so and its dormant clock runs: past the delay, shortened here, it
+ * is dormant, and a memory warning then evicts it, while the shown
+ * workspace's card keeps its body.
  *
  * @covers tugapp/Sources/BodyViewController.swift
  * @covers tugdeck/src/body/body-dormancy.ts
@@ -108,7 +108,7 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 35: a body never shown", () => 
         expect(await app.body(W).evalJS<boolean>("window.__tug.bodyDormancy().shown"), "its page is told it is not shown").toBe(false);
         expect((await bodyOf(app, H))?.shown, "the shown workspace's card is shown").toBe(true);
 
-        // ---- Past the delays it sleeps, and the clock evicts it ----
+        // ---- Past the delay it sleeps, and a memory warning evicts it ----
         const tiered = await intoTier(app, "evicted", "never shown");
         expect(tiered, "the never-shown body is the one hidden body, and it went dormant, then was evicted").toEqual([W]);
         expect(await bodyOf(app, H), "the shown card keeps its body, shown").toMatchObject({ state: "ready", shown: true });

@@ -26,6 +26,12 @@
  * box on every reveal for a late landing on a few. A landing that moves
  * something a reader sees is the transcript's to land still.
  *
+ * A sleeping body the shell keeps awake (`kept`: its session started while
+ * it was hidden) catches up the same way without being shown, and when that
+ * catch-up closes while it is still hidden it says it has painted its
+ * content (`paintedHidden`), so the host knows its layer is current again
+ * and the picture standing for it can come down.
+ *
  * The decisions are {@link nextDormancy}, pure over the visibility snapshot,
  * so they are unit tests over data; {@link installBodyDormancy} wires them to
  * the page.
@@ -55,15 +61,16 @@ export type DormancyAct = "sleep" | "catch-up" | "wake" | null;
 /**
  * The next state, and what to do, for a visibility snapshot. A hidden body
  * that the store calls dormant sleeps; a sleeping body that is shown catches
- * up; a body the store no longer calls dormant — it woke — is awake, and
- * one caught up says so through {@link caughtUp}.
+ * up, and so does one the shell keeps awake while it is hidden; a body the
+ * store no longer calls dormant — it woke — is awake, and one caught up says
+ * so through {@link caughtUp}.
  */
 export function nextDormancy(
   state: DormancyState,
-  visibility: Pick<BodyVisibilitySnapshot, "shown" | "dormant">,
+  visibility: Pick<BodyVisibilitySnapshot, "shown" | "dormant"> & { readonly kept?: boolean },
 ): { state: DormancyState; act: DormancyAct } {
   if (state.asleep) {
-    if (visibility.shown) return { state: { asleep: false, catchingUp: true }, act: "catch-up" };
+    if (visibility.shown || visibility.kept === true) return { state: { asleep: false, catchingUp: true }, act: "catch-up" };
     return { state, act: null };
   }
   if (state.catchingUp) return { state, act: null };
@@ -113,6 +120,11 @@ export interface BodyDormancyEffects {
    * Returns a release for the wait.
    */
   catchUp(done: () => void): () => void;
+  /**
+   * A catch-up closed while the page is still hidden: say its content has
+   * painted, on the next frame, as a paint as shown does.
+   */
+  paintedHidden(): void;
 }
 
 export interface InstalledBodyDormancy {
@@ -149,6 +161,7 @@ export function installBodyDormancy(
         releaseWait = effects.catchUp(() => {
           releaseWait = null;
           act(caughtUp(state));
+          if (!store.getSnapshot().shown) effects.paintedHidden();
         });
         effects.rescope();
         return;

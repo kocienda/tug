@@ -9,10 +9,9 @@
  * Session card's, and the Cards body lists the parked card.
  * The parked body goes dormant past its delay, shortened here, and is then
  * evicted by critical memory pressure, so for most of the turn the card has
- * a body that hears nothing, and then none. Pressure rather than the hidden
- * clock: a page the clock evicts is made again ahead once the lane is idle
- * (`body-make-ahead.ts`), and one pressure takes stays bodiless, which is
- * the card this row is about. Its row's dot in the Cards body reads
+ * a body that hears nothing, and then none: a page pressure takes stays
+ * bodiless, which is the card this row is about. Its row's dot in the Cards
+ * body reads
  * working through both tiers, and when the turn ends on tugcast — which no
  * page of that card hears — the dot goes still. The facts the body last
  * published said streaming, so a dot read from them would run for ever.
@@ -129,6 +128,9 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 43: a bodiless card's dot follo
       });
       try {
         await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS });
+        // Held out of the kept set, so the body sleeps through a turn as a
+        // card the shell does not keep would: what this test reads.
+        await app.unkeptCards("all");
         const sid = randomUUID();
         const projectDir = realpathSync(mkdtempSync(join(tmpdir(), "tug-r43-project-")));
         onTestRunEnd(() => rmSync(projectDir, { recursive: true, force: true }));

@@ -13,6 +13,12 @@
  * it has caught up ({@link BodyVisibilityStore.wake}), because the frames
  * between the show and the catch-up are still the stale ones.
  *
+ * A body the shell keeps awake (`kept`: its session is working, or waiting on
+ * the user) runs no clock while it is kept, however long it is hidden, so it
+ * never sleeps on its own; the host keeps it awake on its side too. Let go
+ * while hidden (its session went Idle), its clock counts from that moment
+ * (`restFrom`) rather than from when it was hidden: the rest starts there.
+ *
  * Host plumbing for one page, so not a bus store: no other page reads a
  * body's visibility, and a replica would make every page a reader of every
  * other's for no reader.
@@ -51,6 +57,14 @@ export interface BodyVisibilitySnapshot {
   readonly since: number;
   /** Hidden past the dormant delay, and not yet caught up since. */
   readonly dormant: boolean;
+  /** The shell keeps the card awake, so no dormant clock runs. */
+  readonly kept: boolean;
+  /**
+   * When the shell last let the card go while it was hidden, wall-clock ms
+   * on the page's clock; 0 when it never has. The clock counts from the
+   * later of this and `since`.
+   */
+  readonly restFrom: number;
 }
 
 /** The clock the dormant timer runs on: wall-clock ms and one-shot timers. */
@@ -67,7 +81,7 @@ const SYSTEM_CLOCK: DormantClock = {
 };
 
 /** Before the host has said anything the page is taken as shown: a bound page is being looked at. */
-const INITIAL: BodyVisibilitySnapshot = { shown: true, since: 0, dormant: false };
+const INITIAL: BodyVisibilitySnapshot = { shown: true, since: 0, dormant: false, kept: false, restFrom: 0 };
 
 export class BodyVisibilityStore extends Subscribable {
   private snapshot: BodyVisibilitySnapshot = INITIAL;
@@ -92,11 +106,21 @@ export class BodyVisibilityStore extends Subscribable {
    * A hidden body the host declares `dormant` is dormant at once, whatever
    * the page's own clock has done: the host's clock is the one WebKit cannot
    * freeze, and it has already told tugcast to send this body nothing.
+   * `kept` alone moving is a change: a kept body arms no clock, and one no
+   * longer kept while hidden arms it again, counted from now.
    */
-  apply(visibility: Pick<BodyVisibility, "shown" | "since"> & { readonly dormant?: boolean }): void {
+  apply(
+    visibility: Pick<BodyVisibility, "shown" | "since"> & { readonly dormant?: boolean; readonly kept?: boolean },
+  ): void {
     const current = this.snapshot;
     const declared = visibility.dormant === true && !visibility.shown;
-    if (current.shown === visibility.shown && current.since === visibility.since && (!declared || current.dormant)) {
+    const kept = visibility.kept === true;
+    if (
+      current.shown === visibility.shown &&
+      current.since === visibility.since &&
+      current.kept === kept &&
+      (!declared || current.dormant)
+    ) {
       return;
     }
     this.snapshot = {
@@ -104,6 +128,8 @@ export class BodyVisibilityStore extends Subscribable {
       shown: visibility.shown,
       since: visibility.since,
       dormant: current.dormant || declared,
+      kept,
+      restFrom: current.kept && !kept && !visibility.shown ? this.clock.now() : current.restFrom,
     };
     this.rearm();
     this.notify();
@@ -111,7 +137,7 @@ export class BodyVisibilityStore extends Subscribable {
 
   /**
    * A new delay. A hidden body's clock is re-armed against it, still counted
-   * from when it was hidden, so a delay shortened past the time already spent
+   * from when it began to rest, so a delay shortened past the time already spent
    * hidden makes it dormant at once.
    */
   setDormantAfterMs(ms: number): void {
@@ -135,12 +161,12 @@ export class BodyVisibilityStore extends Subscribable {
 
   private rearm(): void {
     this.disarm();
-    const { shown, since, dormant } = this.snapshot;
-    if (shown || dormant) return;
-    const remaining = Math.max(0, this.dormantAfterMs - (this.clock.now() - since));
+    const { shown, since, dormant, kept, restFrom } = this.snapshot;
+    if (shown || dormant || kept) return;
+    const remaining = Math.max(0, this.dormantAfterMs - (this.clock.now() - Math.max(since, restFrom)));
     this.timer = this.clock.setTimeout(() => {
       this.timer = null;
-      if (this.snapshot.shown || this.snapshot.dormant) return;
+      if (this.snapshot.shown || this.snapshot.dormant || this.snapshot.kept) return;
       this.snapshot = { ...this.snapshot, dormant: true };
       this.notify();
     }, remaining);

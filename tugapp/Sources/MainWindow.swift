@@ -2418,6 +2418,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         // page-loaded callback are the shell's alone.
         guard webView === self.webView else {
             let isOverlay = bodies?.overlayView.map { $0 === webView } ?? false
+            bodies?.body(for: webView)?.loadedAt = Date().timeIntervalSince1970 * 1000
             TugLog.info("bodies", "page loaded", [
                 TugLog.field("card", isOverlay ? "overlay" : bodies?.body(for: webView)?.cardId ?? "spare"),
             ])
@@ -3407,6 +3408,8 @@ extension MainWindow {
             bodies.destroy(cardId: destroy.cardId, save: destroy.save)
         case .bodyDelays(let delays):
             bodies.setDelays(delays)
+        case .bodyKept(let kept):
+            bodies.setKept(Set(kept.cardIds))
         case .bodyFocus(let focus):
             bodies.focus(cardId: focus.cardId)
         case .overlayCreate:

@@ -1,19 +1,20 @@
 /**
  * row-44-switch-evicted.test.ts — a workspace switch onto Session cards
- * whose bodies the clock evicted holds each card's title, at three quarters
+ * whose bodies memory pressure evicted holds each card's title, at three quarters
  * of the settled title's ink or more, from the first switched frame, and
  * shows no more canvas in a pane than the settled frame does.
  *
  * The app launches on two workspaces: two Session cards side by side, shown,
  * and a Text card's, parked. The Text card's workspace is shown, which parks
- * the Session cards'; past the host's eviction delay, shortened here, both
- * Session bodies are evicted by the clock. Then the Session workspace is
+ * the Session cards'; a memory warning then evicts both Session bodies.
+ * Then the Session workspace is
  * shown again and read frame by frame until both new bodies have painted.
  * Each card comes back as the picture the host already stands for it in the
  * parked workspace's stage, so the first switched frame shows it: the last
  * frame it kept at the eviction where that has not aged out, else the
- * card's skeleton — the host drops a cover older than the eviction delay,
- * which the row shortens, so either may be what stands. The Text card's
+ * card's skeleton — the host drops a cover older than its two-hour cover
+ * age, so the kept frame is what stands here, and the skeleton where it is
+ * not. The Text card's
  * view stood across both panes, and the cut hides it in the transaction
  * that shows the Session cards' stage, so the first switched frame shows
  * their pictures where the Text card stood, and no picture is left standing
@@ -36,7 +37,7 @@ import { describe, expect, test } from "bun:test";
 import { launchTugApp } from "../_harness";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch, tugbankWrite } from "../_harness/tugbank-helpers";
 import { STUB_TRANSCRIPT_DIR_ENV, stubDirectory } from "../streaming-stub-fixture";
-import { bodyOf, settleFor, sessionPane, spawnStub } from "./_bodies";
+import { bodyOf, evictByWarning, settleFor, sessionPane, spawnStub } from "./_bodies";
 import { activate, readSwitch, SHOULD_RUN, TEST_TIMEOUT_MS, textDeck } from "./_row-44";
 
 const A = "r44e-a";
@@ -44,7 +45,6 @@ const B = "r44e-b";
 const T = "r44e-text";
 const SESSION_SPACE = "r44e-session";
 const TEXT_SPACE = "r44e-text-space";
-const EVICT_AFTER_MS = 1_500;
 
 const LAYOUT = {
   version: 5,
@@ -83,7 +83,6 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 44: a workspace switch onto evi
         restoreInTestMode: true,
       });
       try {
-        await app.bodyDelays({ evictAfterMs: EVICT_AFTER_MS });
         // ---- Two Session cards, each with a session, shown ----
         await Promise.all([spawnStub(app, A, stubDir, 2), spawnStub(app, B, stubDir, 2)]);
         for (const id of [A, B]) {
@@ -91,10 +90,9 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 44: a workspace switch onto evi
           expect(up?.visible, `${id}: its body is ready and shown`).toBe(true);
         }
 
-        // ---- Parked, and evicted by the clock ----
+        // ---- Parked, and evicted by a memory warning ----
         await activate(app, TEXT_SPACE);
-        const gone = await settleFor(() => app.bodies(), (all) => !all.some((b) => b.cardId === A || b.cardId === B), EVICT_AFTER_MS + 6_000);
-        expect(gone.some((b) => b.cardId === A || b.cardId === B), "both parked bodies are evicted").toBe(false);
+        expect(await evictByWarning(app, [A, B]), "both parked bodies are evicted").toEqual([]);
 
         // ---- The switch back, read frame by frame ----
         const bad = await readSwitch(app, SESSION_SPACE, [A, B], "row-44-switch-evicted");

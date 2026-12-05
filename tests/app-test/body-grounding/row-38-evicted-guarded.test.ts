@@ -1,15 +1,14 @@
 /**
  * row-38-evicted-guarded.test.ts — a card whose kind may veto its close keeps
- * that veto through every eviction: the clock and a warning leave its page
- * alone, and after critical pressure takes it, closing the card still asks.
+ * that veto through every eviction: a warning leaves its page alone, and
+ * after critical pressure takes it, closing the card still asks.
  *
  * Two Text cards in manual save mode share a pane, each on a real file. The
  * second takes an unsaved edit, then the first tab is chosen. Only the
  * card's own page can answer whether its close should ask, so:
  *
- * - With `evictAfterMs` shortened and the workspace parked, the host arms
- *   no clock for either hidden page, and both stand through a warning: the
- *   clock and a warning never take a page that guards its close.
+ * - With the workspace parked, both hidden pages stand through a warning:
+ *   a warning never takes a page that guards its close.
  * - Back home, critical pressure — which must be able to take every page not
  *   shown — takes the dirty sibling. Its page wrote its edits aside as it
  *   went.
@@ -55,8 +54,6 @@ const TEST_TIMEOUT_MS = 90_000;
 
 const A = "r38g-a";
 const B = "r38g-b";
-/** The reader's delay before eviction, shortened from fifteen minutes for the row. */
-const EVICT_AFTER_MS = 1_000;
 const ORIGINAL_B = "other\n";
 const EDIT = "UNSAVED ";
 const ACTIVE_SPACE = "window.tugdeck.diag.getSpaces().activeSpaceId";
@@ -72,7 +69,7 @@ const settle = (ms = 450): Promise<void> => new Promise((r) => setTimeout(r, ms)
 
 describe.skipIf(!SHOULD_RUN)("body-grounding row 38: a guarded card through eviction", () => {
   test(
-    "the clock and a warning keep a dirty Text card's page, and after critical its close still asks",
+    "a warning keeps a dirty Text card's page, and after critical its close still asks",
     async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tug-r38g-"));
       onTestRunEnd(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -136,8 +133,7 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 38: a guarded card through evic
         await app.body(B).click(`[data-testid="tug-tab-${A}"]`);
         await pollFor(() => bodyOf(app, B), (b) => b !== null && !b.visible, 5_000);
 
-        // ---- Hidden past the clock, and through a warning: both pages stand ----
-        await app.bodyDelays({ evictAfterMs: EVICT_AFTER_MS });
+        // ---- Hidden, and through a warning: both pages stand ----
         const home = await app.evalJS<string>(ACTIVE_SPACE);
         await app.evalJS<null>(`(window.tugdeck.lab.createSpace(), null)`);
         await pollFor(() => app.evalJS<string>(ACTIVE_SPACE), (id) => id !== home, 5_000);
@@ -147,9 +143,6 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 38: a guarded card through evic
           5_000,
         );
         expect(hidden.map((b) => b?.shown), "the parked workspace's pages are hidden").toEqual([false, false]);
-        // The host arms the clock as it hides a page; one that guards its
-        // close is given none, which is the clock passing over it.
-        expect(hidden.map((b) => b?.evictDue), "the clock armed no eviction for either page that guards its close").toEqual([false, false]);
 
         await app.simulateMemoryPressure("warning");
         await settle(750);

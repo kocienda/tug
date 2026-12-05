@@ -97,6 +97,9 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 35: dormancy and the catch-up",
         await waitForBody(app, A);
         const body = app.body(A);
         await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS });
+        // Held out of the kept set, so the body sleeps through a turn as a
+        // card the shell does not keep would: what this test reads.
+        await app.unkeptCards("all");
         const before = await body.evalJS<Read>(READ);
         expect(before, "shown, awake and unlidded before anything is hidden").toMatchObject({ shown: true, dormant: false, lidded: false });
 

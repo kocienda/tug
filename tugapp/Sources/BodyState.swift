@@ -144,33 +144,6 @@ struct BodyState: Equatable {
         phase == .evicting && eviction == count
     }
 
-    /// Whether the eviction clock may stand for the body at all: never for
-    /// a gone body, and never for a kind that may veto its close, which
-    /// only its page can answer — critical pressure alone takes that one.
-    func clockArms(guardsClose: Bool) -> Bool {
-        phase != .gone && !guardsClose
-    }
-
-    /// What the eviction clock does when it falls due.
-    enum ClockFall: Equatable {
-        /// Evict the body now.
-        case evict
-        /// The body cannot be taken yet — in the host's hand, say — so the
-        /// clock is set again a whole delay on.
-        case again
-        /// Nothing, and no clock after it: the body is going, an eviction
-        /// already under way settles its own, or it has no clock.
-        case stop
-    }
-
-    /// The clock falls due for the body, which `takeable` says may or may
-    /// not be evicted now.
-    func clockFalls(takeable: Bool, guardsClose: Bool) -> ClockFall {
-        guard clockArms(guardsClose: guardsClose) else { return .stop }
-        if takeable { return .evict }
-        return phase == .evicting ? .stop : .again
-    }
-
     /// What a WebContent termination does to the body.
     enum TerminationAnswer: Equatable {
         /// Nothing: the card closed and its page was going anyway.
@@ -279,6 +252,16 @@ struct PressureEpisode: Equatable {
         reasked.insert(again.serial)
         return again.serial
     }
+
+    /// The body a step asks next, a card the shell keeps awake last: asked
+    /// among the bodies not in `kept` first, and among the kept ones only
+    /// when none of the others is left to ask. `next(among:)` counts a body
+    /// asked again only when it answers with one, so the second ask never
+    /// counts twice.
+    mutating func next(among candidates: [(serial: Int, hiddenSince: Double)], kept: Set<Int>) -> Int? {
+        if let unkept = next(among: candidates.filter { !kept.contains($0.serial) }) { return unkept }
+        return next(among: candidates.filter { kept.contains($0.serial) })
+    }
 }
 
 /// The first of an answer and its deadline, once: a question that may never
@@ -317,20 +300,43 @@ final class AnswerOrDeadline<Value> {
 }
 
 /// What a body's page is to be told of its visibility, or nil for nothing:
-/// whether it is shown, and whether the host has declared it dormant. Said
-/// only when the page can hear, and only when either half differs from what
-/// it was last told — so a dormant declaration made while the page could not
-/// hear is said the first time it can, from the same `declaredDormant`
-/// tugcast was told, and the two halves of the declaration never part.
+/// whether it is shown, whether the host has declared it dormant, and
+/// whether the shell keeps it awake. Said only when the page can hear, and
+/// only when any of them differs from what it was last told — so a dormant
+/// declaration made while the page could not hear is said the first time it
+/// can, from the same `declaredDormant` tugcast was told, and the two halves
+/// of the declaration never part.
 func visibilityToTell(
     shown: (value: Bool, since: Double)?,
     canHear: Bool,
     declaredDormant: Bool,
+    kept: Bool,
     toldShown: Bool?,
-    toldDormant: Bool?
+    toldDormant: Bool?,
+    toldKept: Bool?
 ) -> BodyVisibility? {
     guard let shown, canHear else { return nil }
     let dormant = declaredDormant && !shown.value
-    guard toldShown != shown.value || toldDormant != dormant else { return nil }
-    return BodyVisibility(shown: shown.value, since: shown.since, dormant: dormant)
+    guard toldShown != shown.value || toldDormant != dormant || toldKept != kept else { return nil }
+    return BodyVisibility(shown: shown.value, since: shown.since, dormant: dormant, kept: kept)
+}
+
+/// How long until a hidden body's dormant clock falls, in ms: `after` from
+/// when it began to rest — hidden at `hiddenSince`, or let go by the shell
+/// at `keptEndedAt` if that is later, since a session going Idle starts its
+/// rest. Never negative: a clock already past is due now.
+func dormancyDelay(after: Double, hiddenSince: Double, keptEndedAt: Double?, now: Double) -> Double {
+    max(0, after - (now - max(hiddenSince, keptEndedAt ?? 0)))
+}
+
+/// Whether the spare whose page loaded at `loadedAt` may still take a card
+/// at `now`, both wall-clock ms: not when its page has sat hidden longer than
+/// `limit`, the dormant delay. A page hidden that long may have lost its
+/// socket to tugcast's heartbeat while the app was idle, and it does not
+/// reconnect until its throttled timers run, so a card handed to it waits
+/// out its whole ready deadline. A spare still loading is usable: it has
+/// not sat yet.
+func spareUsable(loadedAt: Double?, now: Double, limit: Double) -> Bool {
+    guard let loadedAt else { return true }
+    return now - loadedAt <= limit
 }

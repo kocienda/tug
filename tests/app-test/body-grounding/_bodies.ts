@@ -64,6 +64,40 @@ export async function bodyOf(app: App, cardId: string): Promise<BodyViewSnapshot
 }
 
 /**
+ * Evict the hidden bodies of `cardIds` as the host does: a memory warning,
+ * which takes hidden bodies one at a time, oldest-hidden first, each keeping
+ * its last frame as the cover its card comes back under; then the level goes
+ * back to normal. The host evicts by nothing else. The warning is said once
+ * every named body reads hidden, since a warning takes only hidden pages, and
+ * once each has its park cover, the host's mark that the cut that parked it
+ * has gone quiet: a frame taken sooner may catch the page mid-switch.
+ * Answers the cards whose bodies still stand when it gives up, empty when
+ * every one went.
+ */
+export async function evictByWarning(app: App, cardIds: readonly string[], timeoutMs = 4_000 + 2_000 * cardIds.length): Promise<string[]> {
+  await settleFor(
+    () => app.bodies(),
+    (all) => all.every((b) => b.cardId === null || !cardIds.includes(b.cardId) || b.shown === false),
+    5_000,
+  );
+  await settleFor(
+    async () => app.tugappLog(),
+    (log) => cardIds.every((id) => log.split("\n").some((line) => line.includes("tugapp::bodies: park cover") && line.includes(`card=${id}`))),
+    5_000,
+  );
+  await app.simulateMemoryPressure("warning");
+  try {
+    return await settleFor(
+      async () => (await app.bodies()).filter((b) => b.cardId !== null && cardIds.includes(b.cardId)).map((b) => b.cardId!),
+      (ids) => ids.length === 0,
+      timeoutMs,
+    );
+  } finally {
+    await app.simulateMemoryPressure("normal");
+  }
+}
+
+/**
  * Spawn a stub session into `cardId`, its transcript `messages` long over
  * `turns` turns, in a scratch project dir unless `projectDir` names one. The
  * transcript plays only when a prompt is sent; until then the card is empty.

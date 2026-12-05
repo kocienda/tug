@@ -28,6 +28,7 @@ import {
   bodyDelaysToHost,
   bodyFocusToHost,
   bodyHelloToHost,
+  bodyKeptToHost,
   bodyStateToPage,
   bodySurfaceToHost,
   bodyVisibilityToPage,
@@ -134,6 +135,7 @@ export const TO_HOST: readonly ToHost<unknown>[] = [
   bodyCreateToHost,
   bodyDestroyToHost,
   bodyDelaysToHost,
+  bodyKeptToHost,
   bodyFocusToHost,
   hmrUpdateToHost,
   // services

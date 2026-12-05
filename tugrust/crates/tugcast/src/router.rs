@@ -4563,6 +4563,25 @@ mod tests {
             false,
             "s-a"
         ));
+        // The shell: subscribed with the ACTIVITY feed and scoped to every
+        // session, it hears any session's activity, so it can follow a
+        // session whose own body is asleep or not made.
+        assert!(listens_to_activity(
+            Some(&activity),
+            &all,
+            &none,
+            &watch_feeds,
+            false,
+            "s-a"
+        ));
+        assert!(listens_to_activity(
+            Some(&activity),
+            &all,
+            &none,
+            &HashSet::new(),
+            false,
+            "s-z"
+        ));
         // Bound to the session, or watching it.
         assert!(listens_to_activity(
             Some(&activity),

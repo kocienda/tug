@@ -6,7 +6,7 @@
  * The one failure a cold reveal can show. The app launches on two
  * workspaces: a Session card's, shown, and a Text card's, parked. The Session
  * card resumes a transcript of plain turns; its workspace is parked and its
- * body evicted by the clock, its eviction delay shortened. The host's ready
+ * body evicted by a memory warning. The host's ready
  * deadline is then shortened below any real page's load (`bodyDelays`), and
  * the Session workspace is shown again: the card's new body misses its
  * deadline, the shell asks once more, and that body misses it too. The
@@ -30,7 +30,7 @@ import { launchTugApp, note } from "../_harness";
 import { claudeProjectDir } from "../_harness/claude-home";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch, tugbankWrite } from "../_harness/tugbank-helpers";
 import { onTestRunEnd } from "../_harness/test-cleanup";
-import { bodyOf, pollFor, settleFor, sessionPane } from "./_bodies";
+import { bodyOf, evictByWarning, pollFor, settleFor, sessionPane } from "./_bodies";
 import { activate, textDeck } from "./_row-44";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -40,7 +40,6 @@ const A = "r37f-a";
 const T = "r37f-text";
 const SESSION_SPACE = "r37f-session";
 const TEXT_SPACE = "r37f-text-space";
-const EVICT_AFTER_MS = 1_500;
 /** The host's deadline for a body's ready while the card is shown again: no real page loads this fast. */
 const MISSED_DEADLINE_MS = 50;
 const TURNS = 10;
@@ -143,14 +142,12 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 37: a cold reveal that fails", 
       });
       try {
         await pollFor(() => bodyOf(app, A), (b) => b?.state === "ready" && b.visible, 30_000);
-        await app.bodyDelays({ evictAfterMs: EVICT_AFTER_MS });
         await app.spawnSessionResume(A, { tugSessionId: sid, projectDir });
         await app.body(A).waitForCondition<boolean>(SETTLED_WITH_LAST, { timeoutMs: 15_000 });
 
-        // ---- Parked, and evicted by the clock ----
+        // ---- Parked, and evicted by a memory warning ----
         await activate(app, TEXT_SPACE);
-        const gone = await settleFor(() => app.bodies(), (all) => !all.some((b) => b.cardId === A), EVICT_AFTER_MS + 6_000);
-        expect(gone.some((b) => b.cardId === A), "the parked body is evicted").toBe(false);
+        expect(await evictByWarning(app, [A]), "the parked body is evicted").toEqual([]);
 
         // ---- Shown again, and its next two bodies fail ----
         await app.bodyDelays({ readyDeadlineMs: MISSED_DEADLINE_MS });

@@ -22,16 +22,16 @@ final class BodyStateTests: XCTestCase {
     func testADeclarationThePageCouldNotHearIsSaidOnceItCan() {
         let hidden: (value: Bool, since: Double) = (false, 1_000)
         XCTAssertNil(
-            visibilityToTell(shown: hidden, canHear: false, declaredDormant: true, toldShown: false, toldDormant: false),
+            visibilityToTell(shown: hidden, canHear: false, declaredDormant: true, kept: false, toldShown: false, toldDormant: false, toldKept: false),
             "nothing reaches a page that cannot hear"
         )
         XCTAssertEqual(
-            visibilityToTell(shown: hidden, canHear: true, declaredDormant: true, toldShown: false, toldDormant: false),
-            BodyVisibility(shown: false, since: 1_000, dormant: true),
+            visibilityToTell(shown: hidden, canHear: true, declaredDormant: true, kept: false, toldShown: false, toldDormant: false, toldKept: false),
+            BodyVisibility(shown: false, since: 1_000, dormant: true, kept: false),
             "once it can, it is told it is dormant, though its shown has not moved"
         )
         XCTAssertNil(
-            visibilityToTell(shown: hidden, canHear: true, declaredDormant: true, toldShown: false, toldDormant: true),
+            visibilityToTell(shown: hidden, canHear: true, declaredDormant: true, kept: false, toldShown: false, toldDormant: true, toldKept: false),
             "and told once"
         )
     }
@@ -40,10 +40,47 @@ final class BodyStateTests: XCTestCase {
     /// in one message; a page never shown has nothing to hear.
     func testShownAgainIsNotDormantAndANeverPlacedPageHearsNothing() {
         XCTAssertEqual(
-            visibilityToTell(shown: (true, 2_000), canHear: true, declaredDormant: true, toldShown: false, toldDormant: true),
-            BodyVisibility(shown: true, since: 2_000, dormant: false)
+            visibilityToTell(shown: (true, 2_000), canHear: true, declaredDormant: true, kept: false, toldShown: false, toldDormant: true, toldKept: false),
+            BodyVisibility(shown: true, since: 2_000, dormant: false, kept: false)
         )
-        XCTAssertNil(visibilityToTell(shown: nil, canHear: true, declaredDormant: true, toldShown: nil, toldDormant: nil))
+        XCTAssertNil(visibilityToTell(shown: nil, canHear: true, declaredDormant: true, kept: false, toldShown: nil, toldDormant: nil, toldKept: false))
+    }
+
+    /// A hidden body's dormant clock counts from when it began to rest: when
+    /// it was hidden, or when the shell let it go, whichever is later.
+    func testDormancyCountsFromTheLaterOfHiddenAndLetGo() {
+        XCTAssertEqual(dormancyDelay(after: 400, hiddenSince: 1_000, keptEndedAt: nil, now: 1_100), 300, "from hidden")
+        XCTAssertEqual(dormancyDelay(after: 400, hiddenSince: 1_000, keptEndedAt: 5_000, now: 5_100), 300, "from let go")
+        XCTAssertEqual(dormancyDelay(after: 400, hiddenSince: 6_000, keptEndedAt: 5_000, now: 6_100), 300, "an older let-go is passed over")
+        XCTAssertEqual(dormancyDelay(after: 400, hiddenSince: 1_000, keptEndedAt: nil, now: 9_000), 0, "a clock past is due now")
+    }
+
+    /// A spare that has sat hidden past the dormant delay is not handed a
+    /// card: its socket may be gone, and it would miss its ready deadline.
+    func testASpareOlderThanTheDormantDelayIsPassedOver() {
+        XCTAssertTrue(spareUsable(loadedAt: 1_000, now: 1_300, limit: 400), "a young spare takes the card")
+        XCTAssertTrue(spareUsable(loadedAt: 1_000, now: 1_400, limit: 400), "at the delay it still does")
+        XCTAssertFalse(spareUsable(loadedAt: 1_000, now: 1_401, limit: 400), "past it, it is passed over")
+        XCTAssertTrue(spareUsable(loadedAt: nil, now: 9_000, limit: 400), "a spare still loading has not sat")
+    }
+
+    /// The shell keeping a card awake, or letting it go, is told alone: the
+    /// page's own dormant clock reads it.
+    func testKeptAloneMovingIsTold() {
+        let hidden: (value: Bool, since: Double) = (false, 1_000)
+        XCTAssertEqual(
+            visibilityToTell(shown: hidden, canHear: true, declaredDormant: false, kept: true, toldShown: false, toldDormant: false, toldKept: false),
+            BodyVisibility(shown: false, since: 1_000, dormant: false, kept: true)
+        )
+        XCTAssertNil(
+            visibilityToTell(shown: hidden, canHear: true, declaredDormant: false, kept: true, toldShown: false, toldDormant: false, toldKept: true),
+            "and told once"
+        )
+        XCTAssertEqual(
+            visibilityToTell(shown: hidden, canHear: true, declaredDormant: false, kept: false, toldShown: false, toldDormant: false, toldKept: true),
+            BodyVisibility(shown: false, since: 1_000, dormant: false, kept: false),
+            "let go is told too"
+        )
     }
 
     // MARK: - The table
@@ -213,32 +250,7 @@ final class BodyStateTests: XCTestCase {
         XCTAssertFalse(state.evicting(since: begun))
         XCTAssertFalse(state.apply(.decline), "the abandoned eviction cannot hand the body back")
         XCTAssertTrue(state.apply(.ready))
-        XCTAssertTrue(state.apply(.evict), "once ready the clock may ask it again")
-    }
-
-    // MARK: - The eviction clock
-
-    /// A kind that may veto its close has no clock: none is armed for it,
-    /// whatever it declined, and one falling due for it sets no other.
-    func testAGuardedKindHasNoClockAndNoneFallsAgain() {
-        let ready = state(.hello, .bind, .ready)
-        XCTAssertFalse(ready.clockArms(guardsClose: true))
-        XCTAssertTrue(ready.clockArms(guardsClose: false))
-        let declined = state(.hello, .bind, .ready, .evict, .decline)
-        XCTAssertFalse(declined.clockArms(guardsClose: true), "a critical eviction it declined arms nothing")
-        XCTAssertEqual(ready.clockFalls(takeable: false, guardsClose: true), .stop)
-        XCTAssertEqual(ready.clockFalls(takeable: true, guardsClose: true), .stop)
-    }
-
-    func testTheClockEvictsATakeableBodyAndAsksAnUntakeableOneAgain() {
-        let ready = state(.hello, .bind, .ready)
-        XCTAssertEqual(ready.clockFalls(takeable: true, guardsClose: false), .evict)
-        XCTAssertEqual(ready.clockFalls(takeable: false, guardsClose: false), .again, "in the host's hand: asked a delay on")
-        let evicting = state(.hello, .bind, .ready, .evict)
-        XCTAssertEqual(evicting.clockFalls(takeable: false, guardsClose: false), .stop, "an eviction under way settles its own")
-        let gone = state(.hello, .bind, .ready, .close)
-        XCTAssertFalse(gone.clockArms(guardsClose: false))
-        XCTAssertEqual(gone.clockFalls(takeable: false, guardsClose: false), .stop)
+        XCTAssertTrue(state.apply(.evict), "once ready pressure may ask it again")
     }
 
     func testATerminationOfAClosedBodyDoesNothing() {
@@ -298,6 +310,28 @@ final class BodyStateTests: XCTestCase {
         XCTAssertNil(episode.next(among: left), "and asks the declined body no third time")
         XCTAssertEqual(episode.after(.warning, .critical), PressureEpisode())
         XCTAssertEqual(episode.after(.critical, .warning), PressureEpisode())
+    }
+
+    /// A warning asks a body the shell does not keep while one is left, the
+    /// oldest hidden first, and only then the oldest kept one.
+    func testAWarningTakesKeptBodiesLast() {
+        var episode = PressureEpisode()
+        let all: [(serial: Int, hiddenSince: Double)] = [(1, 10), (2, 20), (3, 30)]
+        XCTAssertEqual(episode.next(among: all, kept: [1, 2]), 3, "the unkept one, though hidden last")
+        XCTAssertEqual(episode.next(among: [(1, 10), (2, 20)], kept: [1, 2]), 1, "then the oldest kept")
+        XCTAssertNil(episode.next(among: [], kept: []))
+    }
+
+    /// A declined unkept body asked again still goes before a kept one, and
+    /// the second ask counts no body twice.
+    func testAWarningsSecondAskOverKeptCountsOnce() {
+        var episode = PressureEpisode()
+        episode.decline(3)
+        let all: [(serial: Int, hiddenSince: Double)] = [(1, 10), (3, 30)]
+        XCTAssertEqual(episode.next(among: all, kept: [1]), 3, "the declined unkept body, asked again")
+        episode.decline(3)
+        XCTAssertEqual(episode.next(among: all, kept: [1]), 1, "then the kept one")
+        XCTAssertEqual(episode.reasked, [3], "only the body asked again is counted so")
     }
 
     // MARK: - The warning's step chain

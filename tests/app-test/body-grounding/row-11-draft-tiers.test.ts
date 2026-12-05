@@ -6,12 +6,11 @@
  * Row 11's draft reading against the two tiers a hidden body passes
  * through. The app launches on two workspaces: a Session card's, shown, and
  * a Text card's, parked. A draft is typed in the Session card and its
- * workspace parked, with the dormant and eviction delays shortened
- * (`bodyDelays`). Once the body is dormant the card's bag on the
- * run's tugbank file carries the draft — the body writes it as it sleeps,
- * so a crash while it sleeps loses nothing. Past the eviction delay the body
- * is evicted, and the card shown again comes back with the draft in its
- * composer.
+ * workspace parked, with the dormant delay shortened (`bodyDelays`). Once
+ * the body is dormant the card's bag on the run's tugbank file carries the
+ * draft — the body writes it as it sleeps, so a crash while it sleeps loses
+ * nothing. A memory warning then evicts the body, and the card shown again
+ * comes back with the draft in its composer.
  *
  * @covers tugdeck/src/body/body-dormancy.ts
  * @covers tugdeck/src/body/body-main.ts
@@ -26,7 +25,7 @@ import { join } from "node:path";
 import { launchTugApp, note } from "../_harness";
 import { onTestRunEnd } from "../_harness/test-cleanup";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch, tugbankRead, tugbankWrite } from "../_harness/tugbank-helpers";
-import { bodyOf, composerText, focusBody, pollFor, settleFor, sessionPane } from "./_bodies";
+import { bodyOf, composerText, evictByWarning, focusBody, pollFor, settleFor, sessionPane } from "./_bodies";
 import { activate, textDeck } from "./_row-44";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -36,9 +35,8 @@ const A = "r11t-a";
 const T = "r11t-text";
 const SESSION_SPACE = "r11t-session";
 const TEXT_SPACE = "r11t-text-space";
-/** The delays before dormancy and before eviction, shortened for the row. */
+/** The delay before dormancy, shortened for the row. */
 const DORMANT_AFTER_MS = 800;
-const EVICT_AFTER_MS = 2_500;
 const DRAFT = "row11 draft across the tiers";
 const CARDSTATE = "dev.tugapp.deck.cardstate";
 
@@ -82,7 +80,7 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 11: a draft across the dormant 
         env: { TUGBANK_PATH: tugbankPath },
       });
       try {
-        await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS, evictAfterMs: EVICT_AFTER_MS });
+        await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS });
         await pollFor(() => bodyOf(app, A), (b) => b?.state === "ready" && b.visible, 30_000);
         await app.spawnSessionNew(A, { tugSessionId: randomUUID(), projectDir });
 
@@ -102,8 +100,8 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 11: a draft across the dormant 
         expect(dormantBag, "the dormant card's bag on disk carries the draft").toContain(DRAFT);
 
         // ---- Evicted: no body at all ----
-        const gone = await settleFor(() => app.bodies(), (all) => !all.some((b) => b.cardId === A), EVICT_AFTER_MS + 6_000);
-        expect(gone.some((b) => b.cardId === A), "the parked body is evicted past the eviction delay").toBe(false);
+        const left = await evictByWarning(app, [A]);
+        expect(left, "a memory warning evicts the parked body").toEqual([]);
         note(`evicted ${Date.now() - parkedAt} ms after the park`);
 
         // ---- Shown again: the card is back with its draft ----

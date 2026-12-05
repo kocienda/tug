@@ -142,6 +142,9 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 35: a bracket open at sleep", (
         const read = await settleFor(() => body.evalJS<Read>(READ), (r) => r.newest === 1 && r.coldFirst === 1 && r.phase === "idle", 30_000);
         expect(read, "the cold read holds the last ten turns and nothing older").toMatchObject({ turns: COLD_WINDOW, newest: 1, coldFirst: 1, pageFirst: 0 });
         await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS });
+        // Held out of the kept set, so the body sleeps through a turn as a
+        // card the shell does not keep would: what this test reads.
+        await app.unkeptCards("all");
 
         // ---- Parked; asleep, it pages older turns in, and the bracket opens ----
         const home = await app.evalJS<string>(ACTIVE_SPACE);

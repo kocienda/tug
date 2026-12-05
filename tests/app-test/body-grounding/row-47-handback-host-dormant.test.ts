@@ -29,8 +29,6 @@ const TEST_TIMEOUT_MS = 60_000;
 const A = "r47h-a";
 /** The host's delay before dormancy, shortened; the pages keep their constant. */
 const HOST_DORMANT_AFTER_MS = 800;
-/** Eviction held far off, so the body stays dormant rather than going. */
-const EVICT_AFTER_MS = 600_000;
 /** How long past the host's delay the declaration may take to land. */
 const DECLARED_WITHIN_MS = 3_000;
 const ACTIVE_SPACE = "window.tugdeck.diag.getSpaces().activeSpaceId";
@@ -61,7 +59,7 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 47: a hidden card's hand-back",
         await spawnStub(app, A, stubDir);
         await waitForBody(app, A);
         const body = app.body(A);
-        await app.bodyDelays({ dormantAfterMs: HOST_DORMANT_AFTER_MS, pageDormantAfterMs: null, evictAfterMs: EVICT_AFTER_MS });
+        await app.bodyDelays({ dormantAfterMs: HOST_DORMANT_AFTER_MS, pageDormantAfterMs: null });
         expect(declarations(app.tugappLog(), A), "no declaration while the card is shown").toEqual([]);
 
         // ---- Parked: the host's clock runs, the page's stays minutes off ----

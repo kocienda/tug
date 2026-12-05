@@ -303,6 +303,18 @@ final class BodyViewController {
         /// The page was declared dormant since it was last shown: asleep, it
         /// heard nothing, so its picture may be behind. Cleared when shown.
         var sleptSinceShown = false
+        /// Woken while hidden: declared dormant, then kept by the shell, so
+        /// its declaration was withdrawn and it paints parked under the last
+        /// frame it slept on until its catch-up's content paint makes it
+        /// current again. Cleared by that paint, or when it is shown.
+        var wokenHidden = false
+        /// When the shell last stopped keeping it, wall-clock ms: a hidden
+        /// body's dormant clock counts from here when this is later than
+        /// when it was hidden, since a session going Idle is its rest.
+        var keptEndedAt: Double?
+        /// When its page finished loading, wall-clock ms; nil until it has.
+        /// A spare older than the dormant delay is not handed a card.
+        var loadedAt: Double?
         /// Whether the page's picture stands for what it would draw now: not
         /// stale, and not slept since it was shown.
         var current: Bool { !stale && !sleptSinceShown }
@@ -369,9 +381,9 @@ final class BodyViewController {
         /// with it. Kept so a declaration made while the page could not hear
         /// reaches it once it can, rather than waiting for a rebind.
         var toldDormant: Bool?
-        /// The time trigger's eviction, armed while the body is hidden and
-        /// due `evictAfterMs` after it was hidden.
-        var evictDue: DispatchWorkItem?
+        /// The `kept` its page was last told, beside `toldShown` and reset
+        /// with it.
+        var toldKept: Bool?
         /// The dormant clock, armed while the body is hidden and due
         /// `dormantAfterMs` after it was hidden (`BodyLifecycle.armDormancy`).
         var dormantDue: DispatchWorkItem?
@@ -691,6 +703,18 @@ final class BodyViewController {
             ])
             return
         }
+        if let spare, !spareUsable(loadedAt: spare.loadedAt, now: Date().timeIntervalSince1970 * 1000, limit: lifecycle.dormantAfterMs) {
+            // A spare that has sat hidden past the dormant delay may have
+            // lost its socket while the app idled, and would not answer its
+            // bind before the ready deadline: the card goes to the lane cold
+            // and a fresh spare is made behind it.
+            TugLog.info("bodies", "spare aged out", [
+                TugLog.field("card", cardId),
+                TugLog.field("age_ms", Int(Date().timeIntervalSince1970 * 1000 - (spare.loadedAt ?? 0))),
+            ])
+            remove(spare)
+            scheduleSpare()
+        }
         if let spare {
             spare.cardId = cardId
             spare.componentId = componentId
@@ -700,10 +724,10 @@ final class BodyViewController {
             spare.askedAt = CACurrentMediaTime()
             // The card's hidden clock starts now, not when the spare was
             // made: every placement since then named the spare hidden, and a
-            // `since` carried over would let a spare older than the eviction
-            // delay be evicted the moment its card is ready — before its
-            // first paint can place it visible — taking a Run in New
-            // Session's opening command with the page.
+            // `since` carried over would count the spare's age toward its
+            // card's dormant clock, so a spare older than the dormant delay
+            // would be declared dormant the moment its card is ready, before
+            // its first paint can place it visible.
             spare.shown = nil
             lifecycle.standCover(over: spare)
             armDeadline(spare)
@@ -811,6 +835,7 @@ final class BodyViewController {
         // A page bound afresh has not heard whether it is shown.
         body.toldShown = nil
         body.toldDormant = nil
+        body.toldKept = nil
         reportVisibility(body)
         // A page bound afresh — a reload, a spare taking a card — has not
         // been told where its pane stands in its view.
@@ -836,9 +861,7 @@ final class BodyViewController {
             TugLog.field("start", body.warm ? "warm" : "cold"),
         ])
         notifyShell(BodyStateReport(cardId: cardId, state: .ready, readyMs: readyMs, start: body.warm ? .warm : .cold))
-        // A body hidden before it was ready has had its clock running.
-        lifecycle.armEviction(body)
-        // And whatever the host declared while its page could not hear is
+        // Whatever the host declared while its page could not hear is
         // said now, so tugcast's half and the page's half stand together.
         tellVisibility(body)
         // Its page has left the lane; the next waiting card's may start.
@@ -914,6 +937,16 @@ final class BodyViewController {
         // it, and its page beneath it, until its own content paints ([B05]).
         landPaint(body)
         if content { lifecycle.paintTakesDownCover(body) }
+        // A page woken while hidden has caught up and painted what it draws
+        // now: it is current again, and its picture is chosen again below,
+        // which is then its own live page.
+        if content, body.wokenHidden, !body.seen, let cardId = body.cardId {
+            TugLog.info("bodies", "woken painted", [TugLog.field("card", cardId)])
+            body.wokenHidden = false
+            body.sleptSinceShown = false
+            body.stale = false
+            body.staleClass = nil
+        }
         // A page made ahead goes to sleep once its content is up: this is its
         // park, so its last frame is taken now.
         if content, madeAhead(body) {
@@ -929,7 +962,7 @@ final class BodyViewController {
     /// sibling standing for its pane. A card the shell places nowhere is in
     /// no stage, so it is one made ahead too; a rail card is the window's and
     /// always shown, and an arriving card is the active stage's by the cut.
-    private func madeAhead(_ body: Body) -> Bool {
+    func madeAhead(_ body: Body) -> Bool {
         guard !body.life.shownOnce, body.contentPainted, !body.visible, !body.sibling,
               let cardId = body.cardId else { return false }
         guard let (entry, _) = placedEntries[cardId] else { return true }
@@ -1018,11 +1051,12 @@ final class BodyViewController {
             // Shown before: hide it as any hidden page is, so WebKit
             // throttles a parked or folded body.
             body.container.isHidden = true
-        } else if madeAhead(body) {
+        } else if madeAhead(body), !isKept(body) {
             // Made ahead for a parked workspace: its content has painted and
             // no placement wants it shown, so it sleeps as a parked page
             // does — hidden, so WebKit throttles it, and dormant now rather
-            // than at the hidden clock, since nobody has ever seen it.
+            // than at the hidden clock, since nobody has ever seen it. One
+            // the shell keeps awake paints as a page not shown yet does.
             body.container.isHidden = true
             declareDormant(body, true)
         } else {
@@ -1040,10 +1074,12 @@ final class BodyViewController {
     /// once, painted and ready, a card that would show were its workspace
     /// the one on screen, standing in that workspace's hidden stage, and not
     /// declared dormant. A folded card, a card in the host's hand and a card
-    /// under a cover or a picture are hidden as before.
+    /// under a cover or a picture are hidden as before — save one woken while
+    /// hidden, which paints under the last frame it slept on so its
+    /// catch-up's content paint can come ([P06]).
     private func parkedPainting(_ body: Body) -> Bool {
         guard !body.visible, !body.declaredDormant, body.contentPainted, body.state == .ready,
-              !body.covered, body.picture == nil, let cardId = body.cardId,
+              !body.covered, body.picture == nil || body.wokenHidden, let cardId = body.cardId,
               let placed = cardPlacements[cardId], placed.staged, placed.rail == nil,
               let stage = stages.stage(placed.spaceId), stage !== stages.active,
               body.container.superview === stage.view else { return false }
@@ -1059,7 +1095,6 @@ final class BodyViewController {
         let shown = body.seen
         if body.shown?.value != shown {
             body.shown = (shown, Date().timeIntervalSince1970 * 1000)
-            lifecycle.armEviction(body)
             lifecycle.armDormancy(body)
             // Shown again: tugcast hears first, so the body's catch-up is
             // answered on a wire that sends it its session again. A page
@@ -1069,6 +1104,7 @@ final class BodyViewController {
                 if !body.current, body.contentPainted { body.owedPaint = true }
                 declareDormant(body, false)
                 body.sleptSinceShown = false
+                body.wokenHidden = false
             } else {
                 body.pastHorizon = false
             }
@@ -1085,11 +1121,14 @@ final class BodyViewController {
             shown: body.shown,
             canHear: body.state == .bound || body.life.isLive,
             declaredDormant: body.declaredDormant,
+            kept: isKept(body),
             toldShown: body.toldShown,
-            toldDormant: body.toldDormant
+            toldDormant: body.toldDormant,
+            toldKept: body.toldKept
         ) else { return }
         body.toldShown = told.shown
         body.toldDormant = told.dormant
+        body.toldKept = told.kept
         send(.bodyVisibility(told), to: body)
     }
 
@@ -2201,8 +2240,6 @@ final class BodyViewController {
         lifecycle.move(body, .close)
         body.deadline?.cancel()
         body.deadline = nil
-        body.evictDue?.cancel()
-        body.evictDue = nil
         body.dormantDue?.cancel()
         body.dormantDue = nil
         guard save else {
@@ -2271,8 +2308,6 @@ final class BodyViewController {
         lifecycle.move(body, .close)
         body.deadline?.cancel()
         body.deadline = nil
-        body.evictDue?.cancel()
-        body.evictDue = nil
         body.dormantDue?.cancel()
         body.dormantDue = nil
         // The card's next body starts undeclared, so tugcast must too.
@@ -2325,16 +2360,51 @@ final class BodyViewController {
         lifecycle.memoryPressure(level)
     }
 
+    // MARK: - Kept
+
+    /// The cards the shell keeps awake (`bodyKept`): every Session card whose
+    /// session is not Idle. An id with no body yet is held, and applies when
+    /// its body is made.
+    private(set) var keptCards: Set<String> = []
+
+    /// Whether `body`'s card is one the shell keeps awake. A spare, bound to
+    /// no card, never is.
+    func isKept(_ body: Body) -> Bool {
+        guard let cardId = body.cardId else { return false }
+        return keptCards.contains(cardId)
+    }
+
+    /// The shell's kept set, whole: replace it, log the difference, and for
+    /// each body whose membership changed, wake it or let it rest
+    /// (`BodyLifecycle.keepAwake`, `restAfterKept`) and tell its page. The
+    /// set is replaced before anything acts, so a withdrawn declaration
+    /// reaches the page already saying `kept`.
+    func setKept(_ cardIds: Set<String>) {
+        let added = cardIds.subtracting(keptCards)
+        let removed = keptCards.subtracting(cardIds)
+        guard !added.isEmpty || !removed.isEmpty else { return }
+        keptCards = cardIds
+        TugLog.info("bodies", "kept", [
+            TugLog.field("count", cardIds.count),
+            TugLog.field("added", added.sorted().joined(separator: ",")),
+            TugLog.field("removed", removed.sorted().joined(separator: ",")),
+        ])
+        for body in bodies {
+            guard let cardId = body.cardId, added.contains(cardId) || removed.contains(cardId) else { continue }
+            if added.contains(cardId) { lifecycle.keepAwake(body) } else { lifecycle.restAfterKept(body) }
+            tellVisibility(body)
+        }
+    }
+
     /// The harness's seam on the body clocks (`bodyDelays`), which the
-    /// product never sends: how long a hidden body keeps its process, and how
-    /// long a body made from now has to say it is ready; nil puts the
-    /// constant back. Refused outside the harness.
+    /// product never sends: how long a hidden body waits before it is
+    /// declared dormant, and how long a body made from now has to say it is
+    /// ready; nil puts the constant back. Refused outside the harness.
     func setDelays(_ delays: BodyDelays) {
         guard ProcessInfo.processInfo.environment["TUGAPP_TEST_SOCKET"] != nil else {
             TugLog.warn("bodies", "bodyDelays outside the harness; ignored")
             return
         }
-        lifecycle.setEvictAfter(ms: delays.evictAfterMs ?? BodyLifecycle.evictAfter)
         lifecycle.setDormantAfter(ms: delays.dormantAfterMs ?? BodyLifecycle.dormantAfter)
         readyDeadline = BodyGeometry.readyDeadlineMs(harness: delays.readyDeadlineMs, fallback: BodyViewController.readyDeadlineMs)
         contentPaintDelays = delays.contentPaintDelayMs ?? [:]
@@ -2544,9 +2614,6 @@ final class BodyViewController {
             entry["painted"] = .bool(body.painted)
             entry["covered"] = .bool(body.covered)
             entry["wasCovered"] = .bool(body.wasCovered)
-            // Whether the clock's eviction is armed for it: what tells a body
-            // the clock will take from one it passes over, without waiting.
-            entry["evictDue"] = .bool(body.evictDue != nil)
             // The page's identity: a body torn down and made again, the spare
             // remade after a warning took it, reads as another page.
             entry["page"] = .number(Double(body.serial))

@@ -29,6 +29,7 @@ import {
   nameRevivedArrivals,
   restoreSessions,
   restoreSpaceSessions,
+  resumeAhead,
   sessionRestoreRegistry,
 } from "@/lib/session-restore";
 import { publishListCardBindingsOk } from "@/lib/session-ledger-events";
@@ -156,6 +157,24 @@ describe("the restore pass names the shown cards it resumes, whether or not thei
     } as unknown as DeckState;
     restoreSpaceSessions(deck as never, spaceDeck, connection);
     expect([...named].sort()).toEqual([A, D].sort());
+  });
+});
+
+describe("a card make-ahead resumed is not resumed again by the visit's pass", () => {
+  test("restoreSpaceSessions passes over it, and still names a page that was already there", () => {
+    spaceBindingsLedgerStore.installOnce();
+    publishListCardBindingsOk({ bindings: BINDINGS });
+    resumeAhead(A, BINDINGS[0], connection);
+    expect(bodyCardsStore.has(A), "the resume ahead made A a body card").toBe(true);
+    named = [];
+    const spaceDeck: DeckState = {
+      cards: CARDS.map((id) => ({ id, componentId: "session", title: "", closable: true })),
+      panes: [],
+      imposition: { sidebars: {} },
+      hasFocus: true,
+    } as unknown as DeckState;
+    restoreSpaceSessions(deck as never, spaceDeck, connection);
+    expect(named, "A was resumed ahead; D, a page with no binding, is still handed its resume").toEqual([D]);
   });
 });
 

@@ -4,10 +4,10 @@
  * A row's tier variant runs the row's own set-up and its own gesture with its
  * own bars, and between the two puts every body the host holds hidden into a
  * tier: `dormant` (hidden past the body's `dormantAfterMs`, its subscription
- * dropped, its content as it was) or `evicted` (dormant first, then hidden
- * past the host's eviction delay, its page gone). The delays are shortened
+ * dropped, its content as it was) or `evicted` (dormant first, then taken by
+ * a memory warning, its page gone). The dormant delay is shortened
  * through the harness's `bodyDelays` seam once the set-up is done, so the
- * set-up runs as the row's does, and put back to their constants once the
+ * set-up runs as the row's does, and put back to its constant once the
  * tier is reached, so the gesture does too: what differs is only the state
  * the hidden cards are in when it starts. A hidden card's page may
  * still be loading when the set-up ends — the host stages a page nobody sees
@@ -27,13 +27,12 @@
 import { expect } from "bun:test";
 
 import { note, type App } from "../_harness";
-import { settleFor } from "./_bodies";
+import { evictByWarning, settleFor } from "./_bodies";
 
 export type Tier = "dormant" | "evicted";
 
 /** The shortened delays: past the hidden bodies' time hidden, so the tier arrives at once or soon. */
 const DORMANT_AFTER_MS = 600;
-const EVICT_AFTER_MS = 1_500;
 /** Put every hidden body into `tier`, then give the delays back their defaults. Answers the cards it tiered. */
 export async function intoTier(app: App, tier: Tier, label: string): Promise<string[]> {
   const shownDeck = new Set(await app.evalJS<string[]>("window.tugdeck.diag.getDeckState().cards.map(function (c) { return c.id; })"));
@@ -64,14 +63,8 @@ export async function intoTier(app: App, tier: Tier, label: string): Promise<str
   }
   expect(dormant.every((d) => d), `${label}: every hidden body is dormant`).toBe(true);
   if (tier === "evicted") {
-    await app.bodyDelays({ evictAfterMs: EVICT_AFTER_MS });
-    const left = await settleFor(
-      async () => (await app.bodies()).filter((b) => b.cardId !== null && hidden.includes(b.cardId)).map((b) => b.cardId),
-      (ids) => ids.length === 0,
-      EVICT_AFTER_MS + 6_000,
-    );
+    const left = await evictByWarning(app, hidden);
     expect(left, `${label}: every hidden body is evicted`).toEqual([]);
-    await app.bodyDelays({ evictAfterMs: null });
   }
   await app.bodyDelays({ dormantAfterMs: null });
   note(`${label}: ${hidden.join(", ")} ${tier} ${Date.now() - startedAt} ms after the delays were shortened`);

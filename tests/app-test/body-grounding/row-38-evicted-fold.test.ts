@@ -5,8 +5,8 @@
  *
  * The app launches on two workspaces: two Session cards side by side, shown,
  * and a Text card's, parked. The Text card's workspace is shown, which parks
- * the Session cards; past the host's eviction delay, shortened here, both
- * bodies are evicted by the clock, which keeps each one's last frame. The
+ * the Session cards; a memory warning then evicts both bodies, keeping each
+ * one's last frame. The
  * Session workspace is shown again: one card takes the spare and the other
  * is made cold behind it, and each stands under its kept frame from the
  * hand-off. The row folds the first card the host reports standing covered,
@@ -43,7 +43,7 @@ import { describe, expect, test } from "bun:test";
 import { launchTugApp, note } from "../_harness";
 import type { BodyViewSnapshot } from "../_harness/client";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch, tugbankWrite } from "../_harness/tugbank-helpers";
-import { bodyOf, foldedOf, pollFor, sessionPane, settleFor } from "./_bodies";
+import { bodyOf, evictByWarning, foldedOf, pollFor, sessionPane, settleFor } from "./_bodies";
 import { activate, SHOULD_RUN, TEST_TIMEOUT_MS, textDeck } from "./_row-44";
 
 const A = "r38f-a";
@@ -51,8 +51,6 @@ const B = "r38f-b";
 const T = "r38f-text";
 const SESSION_SPACE = "r38f-session";
 const TEXT_SPACE = "r38f-text-space";
-/** The eviction delay, shortened; the kept frame ages out after as long again, which the switch back beats. */
-const EVICT_AFTER_MS = 1_500;
 
 const LAYOUT = {
   version: 5,
@@ -105,16 +103,14 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 38: a revived card folded befor
         restoreInTestMode: true,
       });
       try {
-        await app.bodyDelays({ evictAfterMs: EVICT_AFTER_MS });
         for (const id of [A, B]) {
           const up = await settleFor(() => bodyOf(app, id), (b) => b?.state === "ready" && b.painted && b.visible, 30_000);
           expect(up?.visible, `${id}: its body is ready and shown`).toBe(true);
         }
 
-        // ---- Parked, and evicted by the clock, which keeps each last frame ----
+        // ---- Parked, and evicted by a memory warning, which keeps each last frame ----
         await activate(app, TEXT_SPACE);
-        const gone = await pollFor(() => app.bodies(), (all) => !all.some((b) => b.cardId === A || b.cardId === B), EVICT_AFTER_MS + 6_000);
-        expect(gone.some((b) => b.cardId === A || b.cardId === B), "both parked bodies are evicted").toBe(false);
+        expect(await evictByWarning(app, [A, B]), "both parked bodies are evicted").toEqual([]);
 
         // ---- Shown again; the first card standing covered and unpainted is folded ----
         await app.evalJS<null>(`(window.tugdeck.lab.dispatch("activate-space", { spaceId: ${JSON.stringify(SESSION_SPACE)} }), null)`);

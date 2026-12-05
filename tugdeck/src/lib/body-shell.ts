@@ -113,7 +113,8 @@ import { heldModifiers, subscribeModifierLatch } from "./modifier-latch";
 import { projectDeckState } from "./host-menu-state";
 import { focusTravelDirections } from "./directional-focus";
 import { bodyCardsStore, pageless } from "./body-cards-store";
-import { installMakeAhead } from "./body-make-ahead";
+import { aheadHandable, installMakeAhead } from "./body-make-ahead";
+import { keptCardsNow, subscribeKeptCards } from "./body-kept";
 import { spaceCutToHost } from "../host/declarations/geometry";
 import { bodyCommandRoute, keyboardBodyFor, shellResponderAboveCard, shellSurfaceAhead } from "./body-command-route";
 import { shellKeyboardHeld, subscribeShellKeyboardHold } from "./shell-keyboard-hold";
@@ -255,7 +256,14 @@ import {
   bodyFocusToHost,
   bodyStateToPage,
 } from "../host/declarations/lifecycle";
-import { nameRevivedArrivals, restorePassCards, restorePassGate, sessionRestoreRegistry } from "./session-restore";
+import {
+  nameRevivedArrivals,
+  resumeAhead,
+  restorePassCards,
+  restorePassGate,
+  rowResumes,
+  sessionRestoreRegistry,
+} from "./session-restore";
 import { spaceBindingsLedgerStore } from "./space-bindings-ledger-store";
 import { openingBidForCard } from "./opening-bid";
 import { deckRootElement, layoutPxOf, pageZoomStore } from "./page-zoom-store";
@@ -729,8 +737,6 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
    * in the store only, which the page brought back is sent all the same.
    */
   const wordsWriting = new Set<string>();
-  /** Cards whose page the host's clock evicted while hidden: made again ahead (`body-make-ahead.ts`). */
-  const timeEvicted = new Set<string>();
   /** The modal hold the shell holds for each body card whose run said so, with its release. */
   const modalHolds = new Map<string, () => void>();
   const dropModalHold = (cardId: string): void => {
@@ -1807,10 +1813,6 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
         // is revived once the word is durable, or once a stalled write has
         // been waited on long enough.
         wordsWriting.add(cardId);
-        // A page the host's clock took while hidden is made again while the
-        // lane is idle (`body-make-ahead.ts`); one pressure took is not.
-        if (report.cause === "hidden") timeEvicted.add(cardId);
-        else timeEvicted.delete(cardId);
         void keptWords.evicted(cardId, cardHolds.getFor(cardId)).then(() => {
           wordsWriting.delete(cardId);
           reviveWanted();
@@ -1919,20 +1921,37 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     // mount kind, and a Session card with no binding to restore. A parked
     // workspace's bindings are not in the binding store until its restore
     // pass runs at its first visit, so a Session card is unbound only when
-    // the ledger has answered and binds it to nothing; one the ledger binds
-    // is that pass's to make, and a page made ahead of it would spawn a
-    // second session.
-    handable: (cardId, componentId) =>
-      isMountBodyKind(componentId) ||
-      (sessionCardToHandOff(cardId, componentId) &&
-        !keptBody(cardId) &&
-        spaceBindingsLedgerStore.loaded() &&
-        spaceBindingsLedgerStore.get(cardId) === undefined),
-    handOff: (cardId, componentId) =>
-      void handOffToBody(cardId, () => (isMountBodyKind(componentId) ? { kind: "mount" } : { kind: "restore" })),
+    // the ledger has answered and binds it to nothing. One the ledger binds
+    // is made ahead only when its session is kept or its process runs, and
+    // is handed the restore pass's own resume, which that pass then passes
+    // over; an idle one is left to its first visit, since a resume starts
+    // the session's processes.
+    handable: (cardId, componentId) => {
+      const row = spaceBindingsLedgerStore.loaded() ? spaceBindingsLedgerStore.get(cardId) : undefined;
+      return aheadHandable({
+        mountKind: isMountBodyKind(componentId),
+        sessionCard: sessionCardToHandOff(cardId, componentId) && !keptBody(cardId),
+        ledgerLoaded: spaceBindingsLedgerStore.loaded(),
+        row: row === undefined ? undefined : { resumes: rowResumes(row), alive: row.is_alive === true },
+        kept: keptCardsNow().has(cardId),
+      });
+    },
+    handOff: (cardId, componentId) => {
+      const row = isMountBodyKind(componentId) ? undefined : spaceBindingsLedgerStore.get(cardId);
+      if (row !== undefined) {
+        resumeAhead(cardId, row, connection);
+        return;
+      }
+      void handOffToBody(cardId, () => (isMountBodyKind(componentId) ? { kind: "mount" } : { kind: "restore" }));
+    },
     release: (cardId) => void releaseDeferredBody(cardId),
-    askAgain,
-    timeEvicted,
+    kept: keptCardsNow,
+    subscribe: (listener) => {
+      const releases = [subscribeKeptCards(listener), spaceBindingsLedgerStore.subscribe(listener)];
+      return () => {
+        for (const release of releases) release();
+      };
+    },
   });
   releases.push(makeAhead.release);
 

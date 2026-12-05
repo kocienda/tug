@@ -7,8 +7,10 @@
  * Session card is shown and painted, the keyboard is left with its Text
  * neighbour, and the deck goes home; the host takes the parked card's last
  * frame. A prompt is then sent into the hidden card, so its page draws past
- * that frame and says `bodyStale`. The dormant clock is shortened
- * (`bodyDelays`), and the host declares the card dormant.
+ * that frame and says `bodyStale`. A card whose session is working is kept
+ * awake however long it is hidden, so the turn is let finish first; then the
+ * dormant clock is shortened (`bodyDelays`), and the host declares the card
+ * dormant.
  *
  * Asserts that the frame kept for the card after the declaration was taken
  * after its page said stale — a second frame, newer than the one the cut
@@ -73,7 +75,9 @@ describe.skipIf(!SHOULD_RUN)("at0864 — a card declared dormant, at the cut bac
         await shown(TEXT);
         await go(AWAY.id);
         await shown(SESSION);
-        await bindStreamingStubs(app, [SESSION], stubDir);
+        // A short turn: it draws the page past its frame and ends, so the
+        // card is let go before its dormant clock is shortened.
+        await bindStreamingStubs(app, [SESSION], stubDir, 2);
         await app.dispatchControlAction("focus-session-card", { cardId: NEIGHBOUR });
         await settleFor(() => app.getFocusedCardId(), (id) => id === NEIGHBOUR, 3_000);
         await Bun.sleep(300);
@@ -97,6 +101,15 @@ describe.skipIf(!SHOULD_RUN)("at0864 — a card declared dormant, at the cut bac
           10_000,
         );
         note(`hidden: the page said stale ${stale === null ? "never" : `for ${stale.parts.join(", ")}`}`);
+
+        // A working session keeps its card awake: the clock runs once the
+        // turn has ended, read the way the shell reads it.
+        const resting = await settleFor(
+          () => app.evalJS<string>(`window.__tug.cardPhase(${JSON.stringify(SESSION)})`),
+          (phase) => phase === "idle" || phase === "done" || phase === "ready",
+          10_000,
+        );
+        note(`the turn ended: the shell reads ${resting}`);
 
         // The dormant clock falls due.
         await app.bodyDelays({ dormantAfterMs: DORMANT_MS, pageDormantAfterMs: null });

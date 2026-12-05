@@ -273,6 +273,9 @@ import { installSessionAttention } from "./lib/session-attention";
 import { deckSessionNotifySources, installSessionNotify } from "./lib/session-notify";
 import { postToHost } from "./host/channel";
 import { sessionNotifyToHost } from "./host/declarations/services";
+import { bodyKeptToHost } from "./host/declarations/lifecycle";
+import { installBodyKept, sessionCardIdsOf } from "./lib/body-kept";
+import { cardPhaseNow, subscribeCardPhases } from "./lib/card-phase-watch";
 import type { ComponentStatePreservationRegistry } from "./components/tugways/component-state-preservation-registry";
 import {
   CardStateOrchestrator,
@@ -1131,6 +1134,7 @@ export class DeckManager implements IDeckManagerStore {
 
   /** Release for the session-notify watcher (`lib/session-notify.ts`). */
   private readonly releaseSessionNotify: () => void;
+  private readonly releaseBodyKept: () => void;
 
   public addCardToPane: (
     paneId: string,
@@ -2571,6 +2575,25 @@ export class DeckManager implements IDeckManagerStore {
     this.releaseSessionNotify = installSessionNotify(
       deckSessionNotifySources((note) => postToHost(sessionNotifyToHost, note)),
     );
+
+    // The cards the host keeps awake while hidden: every Session card, in
+    // every workspace, whose session is not Idle by the same reading the
+    // dock bounce takes. Posted whole, at install and on change.
+    this.releaseBodyKept = installBodyKept({
+      sessionCardIds: () => sessionCardIdsOf(this, SESSION_COMPONENT_ID),
+      phaseOf: cardPhaseNow,
+      subscribe: (listener) => {
+        const releases = [
+          subscribeCardPhases(listener),
+          this.subscribeSpaces(listener),
+          this.subscribe(() => listener()),
+        ];
+        return () => {
+          for (const release of releases) release();
+        };
+      },
+      post: (cardIds) => postToHost(bodyKeptToHost, { cardIds }),
+    });
 
     // Fire CONSTRUCTION for every card loaded from the saved layout so the
     // lifecycle's `constructedCards` set matches reality and later-subscribing
@@ -8041,5 +8064,6 @@ export class DeckManager implements IDeckManagerStore {
     this.releaseAppActivity();
     this.releaseSessionAttention();
     this.releaseSessionNotify();
+    this.releaseBodyKept();
   }
 }

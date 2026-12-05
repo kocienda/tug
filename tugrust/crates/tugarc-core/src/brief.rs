@@ -223,9 +223,9 @@ pub(crate) fn relative_path(repo: &Path, brief: &str) -> Result<String, ArcError
 }
 
 /// `rel`, relative to the main checkout's root, read relative to the arc
-/// worktree it is under: `.tug/worktrees/<arc>/briefs/x.md`, or the legacy
-/// `.tugtree/<dir>/briefs/x.md`, is `briefs/x.md`. Any other path, and a
-/// worktree's own directory, is returned as it is.
+/// worktree it is under: `.tug/worktrees/<arc>/briefs/<name>.md`, or the
+/// legacy `.tugtree/<dir>/briefs/<name>.md`, is `briefs/<name>.md`. Any other
+/// path, and a worktree's own directory, is returned as it is.
 fn in_its_tree(rel: &str) -> &str {
     let Some(rest) = rel
         .strip_prefix(".tug/worktrees/")

@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 /// The bodies' lifecycle: every move of a body's state, and what the host
-/// does with a body's process — eviction by time and by memory pressure, the
+/// does with a body's process — eviction by memory pressure, the
 /// covers an evicted card comes back under, and the declines a pressure
 /// episode keeps.
 ///
@@ -37,7 +37,7 @@ final class BodyLifecycle {
     /// Every cover a body stands under — brought back from an eviction, or
     /// carried through a crossing — and the last frame of each card evicted
     /// and not yet asked for again, taken as its process went. Bounded: a
-    /// kept cover older than `evictAfterMs` goes, and past `coverBudgetBytes`
+    /// kept cover older than `coverAgeMs` goes, and past `coverBudgetBytes`
     /// the oldest kept covers go first. The budget counts the covers standing
     /// over bodies as well, though none of those is ever dropped for it: a
     /// standing cover is on screen, so the kept ones give way to it. Critical
@@ -82,22 +82,12 @@ final class BodyLifecycle {
     /// How long after a stage cut before a parked cover is taken, ms: the
     /// snapshots wait out the switch's own work, the shell's catching up.
     static let parkCoverQuietMs: Double = 1000
-    /// How long a body may stay hidden before it gives up its process, ms:
-    /// two hours. This is the quiet machine's backstop, not its guard: memory
-    /// pressure is the guard, and on a machine that is short a warning takes
-    /// hidden bodies oldest-first and critical takes every non-visible body,
-    /// whatever this clock says. A dormant body has stopped working but still
-    /// holds its page, and a 500-turn Session body sits at about 550 MB
-    /// resident, dormant or not; after this long hidden it goes, and its card
-    /// comes back as an arrival, at a cold rebuild of most of a second. On a
-    /// machine where pressure never speaks the clock is the only trigger that
-    /// fires, so it is set to "left for the afternoon" rather than "glanced
-    /// away during a build": a workspace bounced between all morning keeps
-    /// its pages, and one abandoned for hours stops holding its memory.
-    static let evictAfter: Double = 7_200_000
-    /// The clock the time trigger runs to: `evictAfter`, unless the harness
-    /// has shortened it (`BodyViewController.setDelays`).
-    private(set) var evictAfterMs: Double = BodyLifecycle.evictAfter
+    /// How long an evicted card's kept cover stands for it before it is too
+    /// old to show, ms: two hours. A hidden body is never evicted by time
+    /// ([D237]): memory pressure alone takes a process — a warning hidden
+    /// bodies oldest-first, kept cards last, and critical every non-visible
+    /// body — so this ages only the frame an eviction kept.
+    static let coverAgeMs: Double = 7_200_000
     /// How long a body may stay hidden before the host declares it dormant,
     /// ms: five minutes, the page's own `DORMANT_AFTER_MS`, and the two move
     /// together. Dormancy costs nothing but the memory the page already
@@ -115,10 +105,6 @@ final class BodyLifecycle {
     /// time for the process the last one gave up to be gone, and for the
     /// level to say whether that was enough.
     static let warningStepDelay: DispatchTimeInterval = .seconds(1)
-    /// How soon the clock asks again a hidden body whose page did not answer
-    /// its eviction's save, ms, when that is sooner than `evictAfterMs`: a
-    /// page busy for a moment is asked in a moment, not a whole delay later.
-    static let unsavedRetryMs: Double = 30_000
     /// How long a body's save may hold its close, its reload for an edit, or
     /// its eviction.
     static let saveDeadline: DispatchTimeInterval = .seconds(2)
@@ -216,11 +202,14 @@ final class BodyLifecycle {
     /// when no frame may be taken at all.
     func frameThenDormant(_ body: Body) {
         guard let cardId = body.cardId else { return }
+        // A card the shell keeps awake — its session working, or waiting on
+        // the user — never sleeps while it is kept.
+        if controller.isKept(body) { return }
         // A page says stale once in a hidden period, so one said at all
         // means later moves went unsaid: only a period with none keeps its
         // frame.
         let current = covers.parkedCover(for: cardId) != nil
-            && (body.staleAt ?? 0) < (body.shown?.since ?? 0)
+            && (body.staleAt ?? 0) < restingSince(body)
         if current || pressure == .critical {
             controller.declareDormant(body, true)
             return
@@ -236,7 +225,8 @@ final class BodyLifecycle {
         if next.retry {
             TugLog.info("bodies", "park cover retry", [TugLog.field("card", cardId)])
         }
-        guard next.sleep, let body = controller.body(forCard: cardId), body.shown?.value == false else { return }
+        guard next.sleep, let body = controller.body(forCard: cardId), body.shown?.value == false,
+              !controller.isKept(body) else { return }
         controller.declareDormant(body, true)
     }
 
@@ -360,10 +350,10 @@ final class BodyLifecycle {
     /// already going. A warning takes only a hidden page — one WebKit
     /// throttles — never a sibling, which paints behind its pane's active
     /// card. A pressure step passes over a body it was refused while it has
-    /// another to ask; the clock, outside any episode, asks it regardless.
+    /// another to ask, and asks it once none is left.
     /// A closed card's body is never asked, and nor is one whose kind may
     /// veto its close except under critical pressure: only its page can
-    /// answer that guard, so the clock and a warning leave it be, and
+    /// answer that guard, so a warning leaves it be, and
     /// critical, which must be able to take every hidden page, takes it
     /// while the shell keeps the page's last word on the guard.
     private func evictable(_ body: Body, siblings: Bool, episode inEpisode: Bool = true) -> Bool {
@@ -372,15 +362,6 @@ final class BodyLifecycle {
         if body.guardsClose, !siblings { return false }
         if controller.isInHand(body) { return false }
         return siblings || body.shown?.value == false
-    }
-
-    /// The eviction clock, from the harness: every hidden body's clock is set
-    /// again against when it was hidden.
-    func setEvictAfter(ms: Double) {
-        guard ms > 0, ms != evictAfterMs else { return }
-        evictAfterMs = ms
-        TugLog.info("bodies", "evict after", [TugLog.field("ms", String(format: "%.0f", ms))])
-        for body in controller.bodies { armEviction(body) }
     }
 
     /// The dormant clock, from the harness: every hidden body's clock is set
@@ -394,13 +375,18 @@ final class BodyLifecycle {
 
     /// Set `body`'s dormant declaration: due `dormantAfterMs` after it was
     /// hidden, while it stays hidden, and nothing while it is shown. A
-    /// sibling is shown, so it has none. One already declared needs no clock.
+    /// sibling is shown, so it has none. One already declared needs no clock,
+    /// and one the shell keeps awake has none while it is kept.
     func armDormancy(_ body: Body) {
         body.dormantDue?.cancel()
         body.dormantDue = nil
         if let cardId = body.cardId { parkQueue.wakes(cardId) }
-        guard body.cardId != nil, !body.declaredDormant, let shown = body.shown, !shown.value else { return }
-        let delay = max(0, dormantAfterMs - (Date().timeIntervalSince1970 * 1000 - shown.since))
+        guard body.cardId != nil, !body.declaredDormant, !controller.isKept(body),
+              let shown = body.shown, !shown.value else { return }
+        let delay = dormancyDelay(
+            after: dormantAfterMs, hiddenSince: shown.since, keptEndedAt: body.keptEndedAt,
+            now: Date().timeIntervalSince1970 * 1000
+        )
         let work = DispatchWorkItem { [weak self, weak body] in
             guard let self, let body else { return }
             body.dormantDue = nil
@@ -411,51 +397,58 @@ final class BodyLifecycle {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(delay.rounded())), execute: work)
     }
 
-    /// Set the time trigger's eviction for `body`: due `evictAfterMs` after
-    /// it was hidden, while it stays hidden, and nothing while it is shown.
-    /// Only a hidden page — a sibling paints, and keeps its process until
-    /// pressure says otherwise. When it falls due the body is asked as
-    /// pressure asks, so one the placement named visible is never taken
-    /// ([B06]); one that cannot be asked yet — in the host's hand, or
-    /// mid-eviction — is asked again a whole delay on. A kind that may veto
-    /// its close has no clock, now or after a critical eviction it declined.
-    func armEviction(_ body: Body) {
-        body.evictDue?.cancel()
-        body.evictDue = nil
-        let ms = evictAfterMs
-        guard body.cardId != nil, let shown = body.shown, !shown.value else { return }
-        scheduleEviction(body, inMs: max(0, ms - (Date().timeIntervalSince1970 * 1000 - shown.since)))
+    /// When `body` began to rest while hidden: hidden, or let go by the
+    /// shell after it was hidden, whichever is later. Its dormant clock and
+    /// the currency of the frame it sleeps on both count from here.
+    private func restingSince(_ body: Body) -> Double {
+        max(body.shown?.since ?? 0, body.keptEndedAt ?? 0)
     }
 
-    /// The time trigger's eviction for a hidden `body`, `delay` ms from now.
-    private func scheduleEviction(_ body: Body, inMs delay: Double) {
-        body.evictDue?.cancel()
-        body.evictDue = nil
-        let ms = evictAfterMs
-        guard body.life.clockArms(guardsClose: body.guardsClose), body.cardId != nil,
-              body.shown?.value == false else { return }
-        let work = DispatchWorkItem { [weak self, weak body] in
-            guard let self, let body else { return }
-            body.evictDue = nil
-            let takeable = self.evictable(body, siblings: false, episode: false)
-            switch body.life.clockFalls(takeable: takeable, guardsClose: body.guardsClose) {
-            case .evict: self.evict(body, cause: "hidden")
-            case .again: self.scheduleEviction(body, inMs: ms)
-            case .stop: break
-            }
+    /// The shell keeps `body` awake ([P06]): its session started, or is
+    /// waiting on the user. Its dormant clock goes, and a hidden body
+    /// declared dormant is woken — tugcast hears first, then the page, told
+    /// `kept` in the same message, catches up while hidden — and paints
+    /// parked under the frame it slept on until that catch-up paints.
+    func keepAwake(_ body: Body) {
+        body.dormantDue?.cancel()
+        body.dormantDue = nil
+        if let cardId = body.cardId { parkQueue.wakes(cardId) }
+        if body.declaredDormant, body.shown?.value == false {
+            body.wokenHidden = true
+            controller.declareDormant(body, false)
         }
-        body.evictDue = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(delay.rounded())), execute: work)
+        controller.applyVisibility(body)
+    }
+
+    /// The shell no longer keeps `body` ([P06]): its session went Idle. A
+    /// hidden one rests from now — a page made ahead and never shown has its
+    /// frame taken and sleeps; any other is owed a fresh last frame, the one
+    /// that matches what it draws at Idle, and sleeps on its clock counted
+    /// from now.
+    func restAfterKept(_ body: Body) {
+        body.keptEndedAt = Date().timeIntervalSince1970 * 1000
+        guard body.shown?.value == false else {
+            armDormancy(body)
+            return
+        }
+        if controller.madeAhead(body) {
+            frameThenDormant(body)
+            return
+        }
+        if body.state == .ready, body.contentPainted { queueParkCover(body) }
+        armDormancy(body)
     }
 
     /// One step of a warning: the body hidden longest gives up its process,
     /// and a beat after that eviction has finished, the next, while the
     /// warning stands. A body that declined is asked once more at a later
-    /// step, once every other hidden body has been asked, and not again.
+    /// step, once every other hidden body has been asked, and not again. A
+    /// card the shell keeps awake is asked only once no other is left.
     private func evictOldestHidden() {
         guard pressure == .warning else { return }
         let candidates = controller.bodies.filter { evictable($0, siblings: false, episode: false) }
-        let next = episode.next(among: candidates.map { ($0.serial, $0.shown?.since ?? 0) })
+        let kept = Set(candidates.filter { controller.isKept($0) }.map(\.serial))
+        let next = episode.next(among: candidates.map { ($0.serial, $0.shown?.since ?? 0) }, kept: kept)
         guard let oldest = candidates.first(where: { $0.serial == next }) else { return }
         let step = warningSteps.begin()
         evict(oldest, cause: "pressure-warning") { [weak self] in
@@ -481,9 +474,9 @@ final class BodyLifecycle {
     /// `evicted` and keeps the card, which comes back as an arrival when a
     /// placement next wants it shown. A body the placement named visible
     /// while it was saving is kept, and so is one whose page did not answer
-    /// the save within `saveDeadline`: an eviction loses nothing unwritten,
-    /// and a kept body's clock is set again. A card closed, reloaded or
-    /// terminated while it goes is left to whatever took it: the eviction
+    /// the save within `saveDeadline`: an eviction loses nothing unwritten.
+    /// A card closed, reloaded or terminated while it goes is left to
+    /// whatever took it: the eviction
     /// finishes only while the body is still evicting under the count it
     /// began with. `done` runs once, when the eviction has finished
     /// whichever way it went — the body removed, kept or let go — so a
@@ -527,7 +520,7 @@ final class BodyLifecycle {
                 }
                 // The eviction's cover replaces the parked one.
                 self.covers.dropParked(cardId)
-                if let cover { self.covers.keep(cover, for: cardId, takenIn: generation, agesAfterMs: self.evictAfterMs) }
+                if let cover { self.covers.keep(cover, for: cardId, takenIn: generation, agesAfterMs: BodyLifecycle.coverAgeMs) }
                 self.controller.remove(body)
                 TugLog.info("bodies", "evicted", [
                     TugLog.field("card", cardId),
@@ -585,9 +578,7 @@ final class BodyLifecycle {
     }
 
     /// The eviction is over and the body stays: a warning's next step asks
-    /// it again only once no other hidden body is left, and only once, and
-    /// its clock is set again from now — sooner for a save that did not
-    /// answer.
+    /// it again only once no other hidden body is left, and only once.
     private func decline(_ body: Body, cardId: String, why: String) {
         move(body, .decline)
         episode.decline(body.serial)
@@ -595,8 +586,6 @@ final class BodyLifecycle {
             TugLog.field("card", cardId),
             TugLog.field("why", why),
         ])
-        let ms = evictAfterMs
-        scheduleEviction(body, inMs: why == "unsaved" ? min(ms, BodyLifecycle.unsavedRetryMs) : ms)
     }
 
     /// The body left its eviction while it was in flight — closed, reloaded

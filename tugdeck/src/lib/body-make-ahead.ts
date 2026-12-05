@@ -5,8 +5,10 @@
  *
  * Once every page the shell has asked for has painted and a moment has
  * passed with nothing moving, the shell takes the next parked workspace —
- * the most recently shown first, then those never shown this run in the
- * list's order — and makes it ahead: its cards are handed off as the shell
+ * those holding a kept card first (a Session card whose session is not
+ * Idle, `body-kept.ts`), then the most recently shown, then those never
+ * shown this run in the list's order — and makes it ahead, its kept cards
+ * first. Its cards are handed off as the shell
  * hands off the shown deck's, and their pages are asked for at once. Every
  * workspace is already mounted from launch (`spaces-store.ts`), its panes
  * rendered in their hidden layer, so this pass mounts nothing; it only
@@ -15,9 +17,9 @@
  * One workspace at a time, so a pass never queues more than one
  * workspace's pages in front of the user's next gesture.
  *
- * A parked card whose page the host's clock evicted (`hidden`) is made again
- * the same way. One that memory pressure took is not: pressure is the
- * governor, and a machine short of memory gets the skeletons.
+ * A parked card whose page was evicted is not made again: the host evicts
+ * only under memory pressure, which is the governor, and a machine short of
+ * memory gets the skeletons.
  *
  * A pending workspace — one New Workspace has built while the naming modal
  * asks for its name — is not in the list's order and waits for no quiet
@@ -26,11 +28,15 @@
  * loading, so they have painted, or nearly, by the time the name is
  * committed and the deck cuts to it.
  *
- * A Session card the ledger binds is not handed off by this pass. Its page
- * is made by the session restore pass when its workspace is first shown,
- * which decides whether it resumes or spawns, and a page made ahead of that
- * pass would be handed the pass's decision afterwards and spawn a second
- * session. It shows its skeleton on its workspace's first visit, as before.
+ * A Session card the ledger binds is made ahead only when its session is
+ * kept or its process already runs (`is_alive`), and only when its row
+ * resumes: it is handed off by the restore pass's own resume, so the answer
+ * to "resume or spawn?" is the one that pass gives, and that pass passes
+ * over a card already handed off. An idle bound card whose process is not
+ * running is left to the restore pass at its workspace's first visit,
+ * because a resume starts the session's processes, and a launch must not
+ * start one set for every parked card. It shows its skeleton on that visit,
+ * as before.
  *
  * The one bound Session card this pass does make is one already handed off:
  * a card some other page spawned for, which the shell made a body card at
@@ -85,30 +91,76 @@ export interface AheadFacts {
   readonly recency: readonly string[];
   /** The spaces React holds mounted. */
   readonly mounted: ReadonlySet<string>;
-  /** Every body card: its space, its state, and whether the host's clock evicted it. */
-  readonly cards: readonly { cardId: string; spaceId: string | null; state: BodyCardState | null; timeEvicted: boolean }[];
+  /** Every body card: its space and its state. */
+  readonly cards: readonly { cardId: string; spaceId: string | null; state: BodyCardState | null }[];
   /** Parked cards not yet body cards that the shell may hand off itself: a mount kind, or an unbound Session card. */
   readonly unhanded: readonly { cardId: string; spaceId: string }[];
   /** A switch has begun and has not yet settled: nothing is asked for. */
   readonly switching: boolean;
+  /** The cards kept awake: their workspaces, and they within one, go first. */
+  readonly kept: ReadonlySet<string>;
 }
 
 /** What a pass does: ask for a parked space's cards' pages, or nothing. */
 export type AheadAct = { kind: "make"; spaceId: string; cardIds: string[] } | null;
 
-/** The parked spaces in the order they are made ahead. */
-export function aheadOrder(f: Pick<AheadFacts, "activeSpaceId" | "spaceOrder" | "recency">): string[] {
+/**
+ * The parked spaces in the order they are made ahead: those holding a kept
+ * card first, then the rest, each part the most recently shown first and
+ * then the never-shown in the list's order. `holdsKept` says whether a space
+ * holds a kept card; absent, none does.
+ */
+export function aheadOrder(
+  f: Pick<AheadFacts, "activeSpaceId" | "spaceOrder" | "recency">,
+  holdsKept: (spaceId: string) => boolean = () => false,
+): string[] {
   const known = new Set(f.spaceOrder);
   const recent = f.recency.filter((id) => known.has(id));
   const rest = f.spaceOrder.filter((id) => !recent.includes(id));
-  return [...recent, ...rest].filter((id) => id !== f.activeSpaceId);
+  const order = [...recent, ...rest].filter((id) => id !== f.activeSpaceId);
+  return [...order.filter(holdsKept), ...order.filter((id) => !holdsKept(id))];
+}
+
+/** Whether `spaceId` holds a kept card, handed off or not. */
+function holdsKeptIn(f: AheadFacts): (spaceId: string) => boolean {
+  return (spaceId) =>
+    f.unhanded.some((c) => c.spaceId === spaceId && f.kept.has(c.cardId)) ||
+    f.cards.some((c) => c.spaceId === spaceId && f.kept.has(c.cardId));
+}
+
+/** What {@link aheadHandable} reads for one parked card not yet a body card. */
+export interface HandableFacts {
+  /** A kind whose page mounts its card (`isMountBodyKind`). */
+  readonly mountKind: boolean;
+  /** A Session card the shell would hand off now (`sessionCardToHandOff`), not a body kept across a reload. */
+  readonly sessionCard: boolean;
+  /** Whether the bindings ledger has answered. */
+  readonly ledgerLoaded: boolean;
+  /** Its ledger row, if it has one: whether it resumes (`rowResumes`), and whether its process runs. */
+  readonly row: { readonly resumes: boolean; readonly alive: boolean } | undefined;
+  /** Whether the shell keeps it awake. */
+  readonly kept: boolean;
+}
+
+/**
+ * Whether make-ahead hands a parked card off itself. A mount kind, always.
+ * A Session card only once the ledger has answered: unbound (no row), as
+ * the shown deck's are; bound, only when its row resumes and it is kept or
+ * its process already runs, since a resume starts the session's processes
+ * and an idle one is left to its first visit. Pure.
+ */
+export function aheadHandable(f: HandableFacts): boolean {
+  if (f.mountKind) return true;
+  if (!f.sessionCard || !f.ledgerLoaded) return false;
+  if (f.row === undefined) return true;
+  return f.row.resumes && (f.kept || f.row.alive);
 }
 
 /** The next thing to make ahead, or null while a page is loading or nothing is left. */
 export function nextAhead(f: AheadFacts): AheadAct {
   if (f.switching) return null;
   if (f.cards.some((c) => c.state === "creating" || c.state === "ready")) return null;
-  for (const spaceId of aheadOrder(f)) {
+  for (const spaceId of aheadOrder(f, holdsKeptIn(f))) {
     if (!f.mounted.has(spaceId)) continue;
     const cardIds = cardsToMake(f, spaceId);
     if (cardIds.length > 0) return { kind: "make", spaceId, cardIds };
@@ -136,14 +188,15 @@ export function pendingAhead(f: AheadFacts, pendingSpaceId: string | undefined):
   return cardIds.length > 0 ? { kind: "make", spaceId: pendingSpaceId, cardIds } : null;
 }
 
-/** A mounted space's cards whose pages are still to be asked for. */
-function cardsToMake(f: AheadFacts, spaceId: string): string[] {
-  return [
+/** A mounted space's cards whose pages are still to be asked for, kept cards first. */
+export function cardsToMake(f: Pick<AheadFacts, "unhanded" | "cards" | "kept">, spaceId: string): string[] {
+  const all = [
     ...f.unhanded.filter((c) => c.spaceId === spaceId).map((c) => c.cardId),
     ...f.cards
-      .filter((c) => c.spaceId === spaceId && (c.state === "unmade" || (c.state === "evicted" && c.timeEvicted)))
+      .filter((c) => c.spaceId === spaceId && c.state === "unmade")
       .map((c) => c.cardId),
   ];
+  return [...all.filter((id) => f.kept.has(id)), ...all.filter((id) => !f.kept.has(id))];
 }
 
 /** What the shell hands the pass. */
@@ -155,10 +208,10 @@ export interface MakeAheadDeps {
   readonly handOff: (cardId: string, componentId: string) => void;
   /** Ask for an unmade card's page with the intent it was handed. */
   readonly release: (cardId: string) => void;
-  /** Ask for an evicted card's page again. */
-  readonly askAgain: (cardId: string) => void;
-  /** Cards the host's clock evicted while hidden; the pass removes those it asks for. */
-  readonly timeEvicted: Set<string>;
+  /** The cards the shell keeps awake. */
+  readonly kept: () => ReadonlySet<string>;
+  /** Be told when anything else the pass reads moves (the kept set, the bindings ledger); returns the release. */
+  readonly subscribe: (listener: () => void) => () => void;
 }
 
 /** What {@link installMakeAhead} returns. */
@@ -211,10 +264,10 @@ export function installMakeAhead(deps: MakeAheadDeps): MakeAhead {
         cardId,
         spaceId: deck.spaceOf(cardId),
         state: bodyCardsStore.stateOf(cardId),
-        timeEvicted: deps.timeEvicted.has(cardId),
       })),
       unhanded,
       switching: pause !== null,
+      kept: deps.kept(),
     };
   };
 
@@ -228,21 +281,12 @@ export function installMakeAhead(deps: MakeAheadDeps): MakeAhead {
         if (componentId === undefined) continue;
         deps.handOff(cardId, componentId);
       }
-      if (bodyCardsStore.stateOf(cardId) === "unmade") {
-        deps.release(cardId);
-      } else if (bodyCardsStore.stateOf(cardId) === "evicted") {
-        deps.timeEvicted.delete(cardId);
-        deps.askAgain(cardId);
-      }
+      if (bodyCardsStore.stateOf(cardId) === "unmade") deps.release(cardId);
     }
   };
 
   const pass = (): void => {
     timer = null;
-    // A card that is no longer evicted has no eviction to answer.
-    for (const cardId of deps.timeEvicted) {
-      if (bodyCardsStore.stateOf(cardId) !== "evicted") deps.timeEvicted.delete(cardId);
-    }
     const act = nextAhead(facts());
     if (act === null) return;
     make(act);
@@ -298,7 +342,7 @@ export function installMakeAhead(deps: MakeAheadDeps): MakeAhead {
     timer = setTimeout(pass, MAKE_AHEAD_QUIET_MS);
   }
 
-  const unsubscribes = [bodyCardsStore.subscribe(moved), deck.subscribeSpaces(moved)];
+  const unsubscribes = [bodyCardsStore.subscribe(moved), deck.subscribeSpaces(moved), deps.subscribe(moved)];
   heldMoved.add(moved);
   moved();
   return {

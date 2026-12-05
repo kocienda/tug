@@ -45,6 +45,10 @@ describe("nextDormancy", () => {
   test("a shown body the store calls dormant — shown before it caught up — does not sleep", () => {
     expect(nextDormancy(AWAKE, { shown: true, dormant: true })).toEqual({ state: AWAKE, act: null });
   });
+
+  test("a sleeping body the shell keeps awake catches up while hidden", () => {
+    expect(nextDormancy(ASLEEP, { shown: false, dormant: true, kept: true })).toEqual({ state: CATCHING_UP, act: "catch-up" });
+  });
 });
 
 describe("caughtUp", () => {
@@ -96,6 +100,7 @@ function recordingEffects(): { effects: BodyDormancyEffects; log: string[]; clos
         done = d;
         return () => {};
       },
+      paintedHidden: () => log.push("paintedHidden"),
     },
     closeCatchUp: () => done?.(),
   };
@@ -169,6 +174,37 @@ describe("installBodyDormancy", () => {
     store.apply({ shown: true, since: clock.now() });
     expect(installed.asleep).toBe(false);
     expect(log.slice(5)).toEqual(["stillLoops false", "catchUp", "withholdSurface false", "rescope"]);
+    installed.release();
+  });
+
+  test("kept while asleep, it catches up hidden and says it painted once, when the catch-up closes", () => {
+    const clock = handClock();
+    const store = new BodyVisibilityStore(clock, 500);
+    const { effects, log, closeCatchUp } = recordingEffects();
+    const installed = installBodyDormancy(effects, store);
+    const since = clock.now();
+    store.apply({ shown: false, since });
+    clock.advance(500);
+    store.apply({ shown: false, since, dormant: false, kept: true });
+    expect(log.slice(5)).toEqual(["stillLoops false", "catchUp", "rescope"]);
+    expect(log).not.toContain("paintedHidden");
+    closeCatchUp();
+    expect(installed.asleep).toBe(false);
+    expect(store.getSnapshot().dormant).toBe(false);
+    expect(log.slice(8)).toEqual(["withholdSurface false", "paintedHidden"]);
+    installed.release();
+  });
+
+  test("a catch-up that closes while shown says nothing of a hidden paint", () => {
+    const clock = handClock();
+    const store = new BodyVisibilityStore(clock, 500);
+    const { effects, log, closeCatchUp } = recordingEffects();
+    const installed = installBodyDormancy(effects, store);
+    store.apply({ shown: false, since: clock.now() });
+    clock.advance(500);
+    store.apply({ shown: true, since: clock.now() });
+    closeCatchUp();
+    expect(log).not.toContain("paintedHidden");
     installed.release();
   });
 });

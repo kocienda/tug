@@ -48,7 +48,7 @@ function setup(delay = 60_000) {
 describe("BodyVisibilityStore", () => {
   test("a page the host has said nothing to reads as shown and awake", () => {
     const { store, clock } = setup();
-    expect(store.getSnapshot()).toEqual({ shown: true, since: 0, dormant: false });
+    expect(store.getSnapshot()).toEqual({ shown: true, since: 0, dormant: false, kept: false, restFrom: 0 });
     expect(clock.pending).toBe(0);
   });
 
@@ -60,7 +60,7 @@ describe("BodyVisibilityStore", () => {
     store.apply({ shown: false, since, dormant: false });
     expect(store.getSnapshot().dormant).toBe(false);
     store.apply({ shown: false, since, dormant: true });
-    expect(store.getSnapshot()).toEqual({ shown: false, since, dormant: true });
+    expect(store.getSnapshot()).toEqual({ shown: false, since, dormant: true, kept: false, restFrom: 0 });
     expect(notifications()).toBe(2);
     expect(clock.pending, "no clock left to run").toBe(0);
 
@@ -69,7 +69,7 @@ describe("BodyVisibilityStore", () => {
     store.apply({ shown: false, since, dormant: true });
     expect(notifications()).toBe(2);
     store.apply({ shown: true, since: since + 90_000, dormant: false });
-    expect(store.getSnapshot()).toEqual({ shown: true, since: since + 90_000, dormant: true });
+    expect(store.getSnapshot()).toEqual({ shown: true, since: since + 90_000, dormant: true, kept: false, restFrom: 0 });
     store.wake();
     expect(store.getSnapshot().dormant).toBe(false);
   });
@@ -171,6 +171,70 @@ describe("BodyVisibilityStore", () => {
     store.dispose();
     clock.advance(5000);
     expect(store.getSnapshot().dormant).toBe(false);
+  });
+});
+
+describe("a card the shell keeps awake", () => {
+  test("runs no clock while kept, however long it is hidden", () => {
+    const { store, clock } = setup(400);
+    store.apply({ shown: false, since: clock.now(), dormant: false, kept: true });
+    expect(clock.pending).toBe(0);
+    clock.advance(1_000);
+    expect(store.getSnapshot().dormant).toBe(false);
+  });
+
+  test("an unkept hidden page sleeps at the delay", () => {
+    const { store, clock } = setup(400);
+    store.apply({ shown: false, since: clock.now(), dormant: false, kept: false });
+    clock.advance(1_000);
+    expect(store.getSnapshot().dormant).toBe(true);
+  });
+
+  test("kept alone moving is heard: told kept, a hidden page notifies and disarms", () => {
+    const { store, clock, notifications } = setup(400);
+    const since = clock.now();
+    store.apply({ shown: false, since, dormant: false, kept: false });
+    expect(clock.pending).toBe(1);
+    const before = notifications();
+    store.apply({ shown: false, since, dormant: false, kept: true });
+    expect(notifications()).toBe(before + 1);
+    expect(store.getSnapshot().kept).toBe(true);
+    expect(clock.pending).toBe(0);
+    clock.advance(1_000);
+    expect(store.getSnapshot().dormant).toBe(false);
+  });
+
+  test("let go while hidden, its clock runs again", () => {
+    const { store, clock } = setup(400);
+    const since = clock.now();
+    store.apply({ shown: false, since, dormant: false, kept: true });
+    clock.advance(1_000);
+    store.apply({ shown: false, since, dormant: false, kept: false });
+    expect(clock.pending).toBe(1);
+    clock.advance(1_000);
+    expect(store.getSnapshot().dormant).toBe(true);
+  });
+
+  test("let go while hidden, the delay counts from the letting go, not from the hiding", () => {
+    const { store, clock } = setup(400);
+    const since = clock.now();
+    store.apply({ shown: false, since, dormant: false, kept: true });
+    clock.advance(10_000);
+    const letGo = clock.now();
+    store.apply({ shown: false, since, dormant: false, kept: false });
+    expect(store.getSnapshot().restFrom).toBe(letGo);
+    clock.advance(399);
+    expect(store.getSnapshot().dormant, "not yet: 399 ms into its rest").toBe(false);
+    clock.advance(1);
+    expect(store.getSnapshot().dormant, "at the delay from the letting go").toBe(true);
+  });
+
+  test("let go while shown, no rest is recorded", () => {
+    const { store, clock } = setup(400);
+    store.apply({ shown: true, since: clock.now(), dormant: false, kept: true });
+    clock.advance(1_000);
+    store.apply({ shown: true, since: clock.now(), dormant: false, kept: false });
+    expect(store.getSnapshot().restFrom).toBe(0);
   });
 });
 

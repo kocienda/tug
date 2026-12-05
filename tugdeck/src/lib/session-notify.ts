@@ -32,10 +32,11 @@
  * first reading only sets the baseline, so a launch, a reload or a restored
  * workspace never asks for anyone.
  *
- * The phase is read the way `sessionPhaseNow` reads it: from the card's own
- * session store when this page holds one (the shell's own document, bodies
- * off), else from what the card's body reported — or what the shell followed
- * for it while that body sleeps (`bodiless-facts-store.ts`).
+ * The phase is the shell's one reading of every card (`card-phase-watch.ts`):
+ * from the card's own session store when this page holds one (the shell's own
+ * document, bodies off), else from what the card's body reported — or what the
+ * shell followed for it while that body sleeps (`bodiless-facts-store.ts`). The
+ * kept set that keeps a working card's body awake reads the same one.
  *
  * Installed once, by the deck manager, in the shell: the one page that sees
  * every card, so no event is posted twice. Laws: [L22] its sources are
@@ -45,21 +46,10 @@
  * @module lib/session-notify
  */
 
-import { cardServicesStore } from "@/lib/card-services-store";
 import { cardSessionBindingStore, ledgerSegmentForCard } from "@/lib/card-session-binding-store";
-import { bodyFactsStore } from "@/lib/body-facts-store";
-import { bodilessFactsStore } from "@/lib/bodiless-facts-store";
 import { getSessionLedgerStore } from "@/lib/session-ledger-store";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
-import {
-  cardWheelDriving,
-  reportedPhaseOf,
-  sessionPhaseFromSnapshot,
-  subscribeWheel,
-  withWheelDriving,
-} from "@/lib/code-session-store/use-session-phase";
-import { getChangesetAllStore } from "@/lib/changeset-all-store";
-import type { CodeSessionStore } from "@/lib/code-session-store";
+import { cardPhaseNow, subscribeCardPhases } from "@/lib/card-phase-watch";
 import {
   SESSION_NOTIFY_BANNER_KEYS,
   SESSION_NOTIFY_BOUNCE_KEYS,
@@ -159,65 +149,14 @@ function leafOf(dir: string): string {
 }
 
 /**
- * The shell's sources, posting through `post`. Each card's session store is
- * subscribed to while the card holds one, and let go when it does not.
+ * The shell's sources, posting through `post`. The phase and its
+ * subscription are the shell's one reader (`card-phase-watch.ts`).
  */
 export function deckSessionNotifySources(post: (note: SessionNotifyPost) => void): SessionNotifySources {
   return {
     cardIds: () => cardSessionBindingStore.getSnapshot().keys(),
-    phaseOf: (cardId) => {
-      const store = cardServicesStore.getServices(cardId)?.codeSessionStore ?? null;
-      const key = store !== null ? sessionPhaseFromSnapshot(store.getSnapshot()) : reportedPhaseOf(cardId);
-      // The quiet between two of the Wheel's steps reads `wheel`, a live
-      // key, so a step ending is never an edge.
-      return withWheelDriving(key, cardWheelDriving(cardId));
-    },
-    subscribe: (listener) => {
-      const stores = new Map<CodeSessionStore, () => void>();
-      // The aggregate the Wheel's walk is read from attaches after the deck
-      // manager installs this, so it is followed once it is there: every
-      // source below re-checks when it speaks, and the first that finds it
-      // there subscribes.
-      let releaseWheel: (() => void) | null = null;
-      const followWheel = (): void => {
-        if (releaseWheel === null && getChangesetAllStore() !== null) releaseWheel = subscribeWheel(listener);
-      };
-      const followStores = (): void => {
-        followWheel();
-        const live = new Set<CodeSessionStore>();
-        cardServicesStore.forEachCodeSessionStore((store) => {
-          live.add(store);
-          if (!stores.has(store)) stores.set(store, store.subscribe(listener));
-        });
-        for (const [store, release] of stores) {
-          if (!live.has(store)) {
-            release();
-            stores.delete(store);
-          }
-        }
-      };
-      followStores();
-      const heard = (): void => {
-        followWheel();
-        listener();
-      };
-      const releases = [
-        cardServicesStore.subscribe(() => {
-          followStores();
-          listener();
-        }),
-        cardSessionBindingStore.subscribe(heard),
-        bodyFactsStore.subscribe(heard),
-        bodilessFactsStore.subscribe(heard),
-      ];
-      return () => {
-        for (const release of releases) release();
-        releaseWheel?.();
-        releaseWheel = null;
-        for (const release of stores.values()) release();
-        stores.clear();
-      };
-    },
+    phaseOf: cardPhaseNow,
+    subscribe: subscribeCardPhases,
     settingsFor: (event) => {
       const client = getTugbankClient();
       return {

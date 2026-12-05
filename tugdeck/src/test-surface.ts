@@ -149,6 +149,8 @@ import { harnessBodyDelays } from "./bus/declarations/deck";
 import { postToHost } from "./host/channel";
 import { bodyDelaysToHost, type BodyDelays } from "./host/declarations/lifecycle";
 import { holdMakeAhead } from "./lib/body-make-ahead";
+import { cardPhaseNow } from "./lib/card-phase-watch";
+import { setKeptOverride, setUnkeptOverride } from "./lib/body-kept";
 import { getCardCloseGuard } from "./lib/card-close-guard";
 import { autoResumeStore } from "./lib/auto-resume-store";
 import { cycleCitationStore } from "./lib/cycle-citation-store";
@@ -715,8 +717,26 @@ import {
  * submission id of each message the card holds queued, oldest first, so a
  * test with no claude behind it can answer a waiting message's withdrawal as
  * claude would. Additive; major stays `2`.
+ *
+ * `2.73.0`: adds {@link TugTestSurface.cardPhase}, on the shell: the phase key
+ * the shell reads for a card — its session store's where the shell holds one,
+ * else the shell's own following of the session — exactly what the dock
+ * bounce reads, so a test can say what the shell hears of a session whose
+ * body sleeps. Read-only. Additive; major stays `2`.
+ *
+ * `2.74.0`: adds {@link TugTestSurface.keptCards}, on the shell: unions cards
+ * into the set the shell posts to the host as kept awake (`bodyKept`), or with
+ * `null` stops, so a test can keep a card with no real turn behind it.
+ * Additive; major stays `2`.
+ *
+ * `2.75.0`: removes the eviction delay from {@link TugTestSurface.bodyDelays}:
+ * the host evicts only under memory pressure, which a test drives with
+ * `memoryPressure`, so there is no eviction clock to shorten; and adds
+ * {@link TugTestSurface.unkeptCards}, on the shell: holds cards out of the
+ * kept set, so a test can read a body that sleeps through a turn. Major
+ * stays `2`: no harness reader of the removed key remains.
  */
-export const SURFACE_VERSION = "2.72.0" as const;
+export const SURFACE_VERSION = "2.75.0" as const;
 
 /** What {@link TugTestSurface.readClipboardFacts} reports of the pasteboard. */
 export interface ClipboardFacts {
@@ -748,7 +768,6 @@ let nextTestMotionHold = 1;
 /** The host's body clocks as the harness last set them (`bodyDelays`); null is the host's constant. */
 const hostBodyDelays: { -readonly [K in keyof BodyDelays]: BodyDelays[K] } = {
   dormantAfterMs: null,
-  evictAfterMs: null,
   readyDeadlineMs: null,
   contentPaintDelayMs: null,
 };
@@ -2051,8 +2070,8 @@ export interface TugTestSurface {
    * Shorten, or put back, the body clocks, which are constants in the
    * product: how long a hidden body's page waits before it goes dormant
    * (every body, a page made later included, through `harnessBodyDelays`),
-   * and how long a hidden body keeps its process and a new page has to say
-   * it is ready (the host, through `bodyDelays`). A key left out keeps its
+   * and how long a new page has to say it is ready (the host, through
+   * `bodyDelays`). A key left out keeps its
    * last value; `null` puts the constant back (SURFACE_VERSION 2.53.0).
    *
    * `pageDormantAfterMs` sets the pages' clock alone, after `dormantAfterMs`
@@ -2074,7 +2093,6 @@ export interface TugTestSurface {
   bodyDelays(delays: {
     dormantAfterMs?: number | null;
     pageDormantAfterMs?: number | null;
-    evictAfterMs?: number | null;
     readyDeadlineMs?: number | null;
     contentPaintDelayMs?: Record<string, number> | null;
     shownPaintDelayMs?: Record<string, number> | null;
@@ -2088,6 +2106,30 @@ export interface TugTestSurface {
    * (SURFACE_VERSION 2.64.0).
    */
   holdMakeAhead(on: boolean): void;
+
+  /**
+   * The phase key the shell reads for `cardId`: the card's session store's
+   * phase where the shell holds one, else the shell's own following of the
+   * session (the ledger's turn latch and the ACTIVITY samples), with the
+   * Wheel's quiet between steps reading `wheel`. Exactly what the dock bounce
+   * reads. Read-only. Shell only (SURFACE_VERSION 2.73.0).
+   */
+  cardPhase(cardId: string): string;
+
+  /**
+   * Union `cardIds` into the set the shell posts to the host as kept awake
+   * (`bodyKept`), or with `null` stop; the shell posts the new set at once.
+   * Never set by the product. Shell only (SURFACE_VERSION 2.74.0).
+   */
+  keptCards(cardIds: string[] | null): void;
+
+  /**
+   * Hold `cardIds` out of the set the shell posts to the host as kept awake,
+   * every card with `"all"`, or with `null` stop, so a test can read a body
+   * that sleeps through a turn as one the shell does not keep would. Never
+   * set by the product. Shell only (SURFACE_VERSION 2.75.0).
+   */
+  unkeptCards(cardIds: string[] | "all" | null): void;
 
   /**
    * Choose `spaceId`'s theme as its row's swatch in the Workspaces card does
@@ -3997,12 +4039,10 @@ export function createTugTestSurface(deck: DeckManager): TugTestSurface {
       if (delays.catchUpDelayMs !== undefined) {
         harnessBodyDelays.set({ ...harnessBodyDelays.getSnapshot(), catchUpDelayMs: delays.catchUpDelayMs ?? {} });
       }
-      if (delays.evictAfterMs !== undefined) hostBodyDelays.evictAfterMs = delays.evictAfterMs;
       if (delays.readyDeadlineMs !== undefined) hostBodyDelays.readyDeadlineMs = delays.readyDeadlineMs;
       if (delays.contentPaintDelayMs !== undefined) hostBodyDelays.contentPaintDelayMs = delays.contentPaintDelayMs;
       if (
         delays.dormantAfterMs !== undefined ||
-        delays.evictAfterMs !== undefined ||
         delays.readyDeadlineMs !== undefined ||
         delays.contentPaintDelayMs !== undefined
       ) {
@@ -4016,6 +4056,18 @@ export function createTugTestSurface(deck: DeckManager): TugTestSurface {
 
     holdMakeAhead(on: boolean): void {
       holdMakeAhead(on);
+    },
+
+    cardPhase(cardId: string): string {
+      return cardPhaseNow(cardId);
+    },
+
+    keptCards(cardIds: string[] | null): void {
+      setKeptOverride(cardIds);
+    },
+
+    unkeptCards(cardIds: string[] | "all" | null): void {
+      setUnkeptOverride(cardIds);
     },
 
     chooseSpaceTheme(spaceId: string, theme: string): void {

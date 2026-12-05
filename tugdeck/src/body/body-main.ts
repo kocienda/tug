@@ -489,6 +489,14 @@ function sayDrawnNow(): void {
 }
 
 /**
+ * A page woken while hidden has caught up: its content is what it draws now,
+ * said on the next frame so the host takes down the frame it slept on.
+ */
+function sayDrawnHidden(): void {
+  requestAnimationFrame(() => postToHost(paintedToHost, { content: true }));
+}
+
+/**
  * The motion switch's two writers in a body: the shell's hand switch,
  * followed from its deck facts, and the body's own dormancy, which stills its
  * loops while it is hidden past its delay. Either stills them.
@@ -937,6 +945,7 @@ async function bindBody(bind: BodyBind): Promise<void> {
     saveBag: () => void deck.saveNow(),
     sleepSession: () => cardServicesStore.getServices(cardId)?.codeSessionStore?.noteDormant(),
     catchUp: (done) => catchUpCard(cardId, done),
+    paintedHidden: sayDrawnHidden,
   });
 
   // The host's bind facts stand until the shell's arrive: they are what the

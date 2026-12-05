@@ -39,8 +39,8 @@ A card is always a body, but its page is not always there. What the user can see
 - **Shown**: a pane's active card, its view on screen.
 - **Sibling**: an inactive tab of a shown pane whose page exists, placed at the pane and painting at opacity 0, so choosing the tab is instant.
 - **Hidden**: a page the host has hidden (a parked workspace's card, a folded card), within its dormant delay.
-- **Dormant**: hidden for five minutes. The page empties its session subscription, so its worker hears nothing and idles; its loops still, it keeps its DOM and stores, and on reveal it asks the session for every turn after the last one it holds.
-- **Evicted**: hidden for two hours, or taken by memory pressure (a warning takes hidden pages oldest-hidden first, one at a time; critical takes every page not shown, the spare with them). The page writes its card's state and the host destroys it; the card's record, seating and session stand, and the reveal is an arrival.
+- **Dormant**: hidden for five minutes. The page empties its session subscription, so its worker hears nothing and idles; its loops still, it keeps its DOM and stores, and on reveal it asks the session for every turn after the last one it holds. A **kept** card, one whose session is working or waiting on the user, never sleeps while it is kept; one kept while it sleeps wakes and catches up hidden, and one let go sleeps five minutes after the letting go ([D237]).
+- **Evicted**: taken by memory pressure, the only thing that evicts ([D237]): a warning takes hidden pages oldest-hidden first, one at a time, kept cards last; critical takes every page not shown, the spare with them. The page writes its card's state and the host destroys it; the card's record, seating and session stand, and the reveal is an arrival.
 
 **No page is made for a card nobody can see.** A parked workspace's card is not handed off until its workspace is shown, and an inactive tab restored at launch is handed off `unmade`: no page is asked for until the deck first wants it shown. A kind that can veto its own close is the exception, since only its page can answer. A shell reload keeps every page, and the reloaded shell re-adopts them.
 
@@ -75,7 +75,7 @@ The before figure, 77–83 ms to the first frame after a commit, was read by a d
 
 ## What it costs {#costs}
 
-- **Memory and processes.** A card page runs about 200 MB resident, the warm spare about 150 MB, the shell about 260 MB; six WebContent processes came to about 1.1 GB. There is no cap. A hidden card's page goes dormant and then is evicted, by time and by memory pressure, never by a count ([a card's life](#lifecycle)); an evicted card's reveal is a cold arrival of about half a second, under its cover or stand-in.
+- **Memory and processes.** A card page runs about 200 MB resident, the warm spare about 150 MB, the shell about 260 MB; six WebContent processes came to about 1.1 GB. There is no cap. A hidden card's page goes dormant, and is evicted only by memory pressure, never by time or by a count ([a card's life](#lifecycle)); an evicted card's reveal is a cold arrival of about half a second, under its cover or stand-in.
 - **Latency between pages.** Anything crossing shell and card is a message over tugcast or the host, not a function call. The host→shell pipeline at a landing was read at one frame.
 - **Losses the user ruled acceptable.** No text selection across cards, which was never wanted ([L12]). No single DOM to query across cards: a test reaches a card through `App.body(cardId)`, and the shell's document holds none of a card's DOM ([shell-and-bodies.md](shell-and-bodies.md#tests)).
 - **Complexity moved rather than vanished.** It now lives in declared contracts — bus stores and verbs, typed host messages, attach and snapshot ordering — that are testable without the app (`createTestBus()`) and fail where someone can see them. The one-document deck's shared mutable state failed silently.

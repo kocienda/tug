@@ -125,6 +125,9 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 43: a bodiless card whose sessi
       });
       try {
         await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS });
+        // Held out of the kept set, so the body sleeps through a turn as a
+        // card the shell does not keep would: what this test reads.
+        await app.unkeptCards("all");
         const sid = randomUUID();
         const projectDir = realpathSync(mkdtempSync(join(tmpdir(), "tug-r43c-project-")));
         onTestRunEnd(() => rmSync(projectDir, { recursive: true, force: true }));

@@ -139,6 +139,9 @@ describe.skipIf(!SHOULD_RUN)("AT0763: a compaction a dormant card slept through 
         await waitForBody(app, A);
         const body = app.body(A);
         await app.bodyDelays({ dormantAfterMs: DORMANT_AFTER_MS });
+        // Held out of the kept set, so the body sleeps through a turn as a
+        // card the shell does not keep would: what this test reads.
+        await app.unkeptCards("all");
         await body.waitForCondition<boolean>(`${promptPhase} === "idle"`, { timeoutMs: 10_000 });
 
         // ---- History: one turn, heard whole ----

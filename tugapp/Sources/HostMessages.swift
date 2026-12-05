@@ -361,15 +361,22 @@ struct BodyThemed: Decodable, Equatable {
 
 /// `bodyDelays`: the harness's seam on the host's body clocks, never sent by
 /// the product — how long a hidden body waits before it is declared dormant,
-/// how long it keeps its process, and how long a new page has to say it is
-/// ready, ms; nil for the host's own constant. `contentPaintDelayMs` names
-/// cards whose pages are made slow: the host tells each page it binds to
-/// one, in its bind, how long to wait once its content is quiet.
+/// and how long a new page has to say it is ready, ms; nil for the host's
+/// own constant. `contentPaintDelayMs` names cards whose pages are made
+/// slow: the host tells each page it binds to one, in its bind, how long to
+/// wait once its content is quiet.
 struct BodyDelays: Decodable, Equatable {
     var dormantAfterMs: Double?
-    var evictAfterMs: Double?
     var readyDeadlineMs: Double?
     var contentPaintDelayMs: [String: Double]?
+}
+
+/// `bodyKept`: the cards the shell keeps awake — every Session card whose
+/// session is not Idle, by the shell's own reading of its phase. The whole
+/// set, sorted, posted on change and once at install; the host replaces its
+/// set whole and acts on the difference.
+struct BodyKept: Decodable, Equatable {
+    var cardIds: [String]
 }
 
 /// `bodyFocus`: the card whose body takes the keyboard, or nil for the shell.
@@ -611,11 +618,14 @@ struct BodyStateReport: Codable, Equatable {
 /// `onBodyVisibility`: whether the body is shown — its container paints, a
 /// sibling's included — and since when, wall-clock ms; and whether the host
 /// has declared it dormant, hidden past the dormant delay by the host's own
-/// clock. Never dormant while shown.
+/// clock. Never dormant while shown. `kept`: the shell keeps the card awake,
+/// its session working or waiting on the user, so the page's own dormant
+/// clock does not run.
 struct BodyVisibility: Codable, Equatable {
     var shown: Bool
     var since: Double
     var dormant: Bool
+    var kept: Bool
 }
 
 /// `onBodyTheme`: the theme a rail page wears from now on, told ahead of a
@@ -1227,7 +1237,7 @@ enum ToHostName: String, CaseIterable {
     case overlayCreate, overlayClaim
     // Page lifecycle.
     case bodyHello, painted, bodyThemed, bodyStale, frontendReady, frontendLaunchStalled, launchLap, pageFault, quitConfirmed, quitRequested
-    case crossingReady, crossingSolved, bodySurface, bodyCreate, bodyDestroy, bodyDelays, bodyFocus, hmrUpdate
+    case crossingReady, crossingSolved, bodySurface, bodyCreate, bodyDestroy, bodyDelays, bodyKept, bodyFocus, hmrUpdate
     // The host's services.
     case sourceTree, choosePath, getSettings, setTheme, tooltipDelay, sessionNotify, notifyCheck
     case clipboardRead, clipboardWrite, clipboardWriteImage, menuState
@@ -1243,7 +1253,7 @@ enum ToHostName: String, CaseIterable {
     var shellOnly: Bool {
         switch self {
         case .sourceTree, .setTheme, .tooltipDelay, .sessionNotify, .updateAction, .frontendLaunchStalled, .launchLap, .quitConfirmed,
-             .bodyCreate, .bodyDestroy, .bodyDelays, .bodyFocus, .hostFrames,
+             .bodyCreate, .bodyDestroy, .bodyDelays, .bodyKept, .bodyFocus, .hostFrames,
              .cardPlan, .placeCards, .overlayCreate:
             return true
         default:
@@ -1308,6 +1318,7 @@ enum ToHost {
     case bodyCreate(BodyCreate)
     case bodyDestroy(BodyDestroy)
     case bodyDelays(BodyDelays)
+    case bodyKept(BodyKept)
     case bodyFocus(BodyFocus)
     case hmrUpdate(HmrUpdate)
     case sourceTree
@@ -1375,6 +1386,7 @@ enum ToHost {
         case .bodyCreate: return .bodyCreate(try read(BodyCreate.self))
         case .bodyDestroy: return .bodyDestroy(try read(BodyDestroy.self))
         case .bodyDelays: return .bodyDelays(try read(BodyDelays.self))
+        case .bodyKept: return .bodyKept(try read(BodyKept.self))
         case .bodyFocus: return .bodyFocus(try read(BodyFocus.self))
         case .frontendLaunchStalled: return .frontendLaunchStalled(try read(FrontendLaunchStalled.self))
         case .quitConfirmed: _ = try read(EmptyPayload.self); return .quitConfirmed

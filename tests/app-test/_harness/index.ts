@@ -1163,8 +1163,8 @@ export class App {
   /**
    * Shorten, or put back, the body clocks — constants in the product —
    * through the shell's `__tug.bodyDelays`: the dormant delay every body
-   * runs to, a page made later included; and the host's eviction delay and
-   * ready deadline. A key left out keeps its last value; `null` puts the
+   * runs to, a page made later included; and the host's ready deadline. A
+   * key left out keeps its last value; `null` puts the
    * constant back. A ready deadline shorter than any real page's load fails
    * every body made while it stands, at that deadline.
    * `pageDormantAfterMs` sets the pages' clock alone, after `dormantAfterMs`
@@ -1180,13 +1180,33 @@ export class App {
   bodyDelays(delays: {
     dormantAfterMs?: number | null;
     pageDormantAfterMs?: number | null;
-    evictAfterMs?: number | null;
     readyDeadlineMs?: number | null;
     contentPaintDelayMs?: Record<string, number> | null;
     shownPaintDelayMs?: Record<string, number> | null;
     catchUpDelayMs?: Record<string, number> | null;
   }): Promise<null> {
     return this.evalJS<null>(`(window.__tug.bodyDelays(${JSON.stringify(delays)}), null)`);
+  }
+
+  /**
+   * Keep `cardIds` awake as though their sessions were working: the shell
+   * unions them into the kept set it posts to the host (`bodyKept`), so a
+   * hidden one is never put to sleep. `null` stops, and the set is the
+   * sessions' own again. Through the shell's `__tug.keptCards`.
+   */
+  keptCards(cardIds: string[] | null): Promise<null> {
+    return this.evalJS<null>(`(window.__tug.keptCards(${JSON.stringify(cardIds)}), null)`);
+  }
+
+  /**
+   * Hold `cardIds` out of the kept set, every card with `"all"`, so a hidden
+   * one sleeps on the dormant clock even mid-turn, as a card the shell did
+   * not keep would: the way a test reads a body that sleeps through a turn
+   * and catches up after it. `null` stops. Through the shell's
+   * `__tug.unkeptCards`.
+   */
+  unkeptCards(cardIds: string[] | "all" | null): Promise<null> {
+    return this.evalJS<null>(`(window.__tug.unkeptCards(${JSON.stringify(cardIds)}), null)`);
   }
 
   /** The window's accessibility reading order: `shell`, body card ids, then `overlay`. */

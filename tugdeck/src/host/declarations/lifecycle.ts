@@ -381,9 +381,9 @@ export const bodyDestroyToHost = defineToHost<BodyDestroy>({
 
 /**
  * The harness's seam on the host's body clocks, never sent by the product:
- * how long a hidden body waits before the host declares it dormant, how long
- * it keeps its process before the host evicts it, and how long a new page has
- * to say it is ready, ms — null for the host's own constant. The app-tests
+ * how long a hidden body waits before the host declares it dormant, and how
+ * long a new page has to say it is ready, ms — null for the host's own
+ * constant. The app-tests
  * shorten them through `__tug.bodyDelays`
  * (`test-surface.ts`), which sends this, and the host honours it only under
  * the harness.
@@ -394,7 +394,6 @@ export const bodyDestroyToHost = defineToHost<BodyDestroy>({
  */
 export interface BodyDelays {
   readonly dormantAfterMs: number | null;
-  readonly evictAfterMs: number | null;
   readonly readyDeadlineMs: number | null;
   readonly contentPaintDelayMs: Readonly<Record<string, number>> | null;
 }
@@ -404,15 +403,33 @@ export const bodyDelaysToHost = defineToHost<BodyDelays>({
   from: "shell",
   codec: obj({
     dormantAfterMs: nullable(num),
-    evictAfterMs: nullable(num),
     readyDeadlineMs: nullable(num),
     contentPaintDelayMs: nullable(rec(num)),
   }),
   samples: [
-    { dormantAfterMs: null, evictAfterMs: 1_500, readyDeadlineMs: null, contentPaintDelayMs: null },
-    { dormantAfterMs: 400, evictAfterMs: null, readyDeadlineMs: 50, contentPaintDelayMs: { c1: 1_200 } },
+    { dormantAfterMs: null, readyDeadlineMs: 1_500, contentPaintDelayMs: null },
+    { dormantAfterMs: 400, readyDeadlineMs: 50, contentPaintDelayMs: { c1: 1_200 } },
   ],
-  refused: [1_500, { dormantAfterMs: null, evictAfterMs: "1500", readyDeadlineMs: null, contentPaintDelayMs: null }],
+  refused: [1_500, { dormantAfterMs: "400", readyDeadlineMs: null, contentPaintDelayMs: null }],
+});
+
+/**
+ * The cards the shell keeps awake: every Session card whose session is not
+ * Idle — working, or waiting on the user — by the shell's own reading of its
+ * phase (`card-phase-watch.ts`), never the body's report. Sorted, posted when
+ * the set changes and once at install; the whole set each time, so a lost or
+ * repeated post corrects itself at the next, and the host diffs.
+ */
+export interface BodyKept {
+  readonly cardIds: readonly string[];
+}
+
+export const bodyKeptToHost = defineToHost<BodyKept>({
+  name: "bodyKept",
+  from: "shell",
+  codec: obj({ cardIds: arr(str) }),
+  samples: [{ cardIds: [] }, { cardIds: ["c1", "c2"] }],
+  refused: [["c1"], { cardIds: "c1" }, {}],
 });
 
 /** The card whose body takes the keyboard, or null for the shell. */
@@ -560,19 +577,28 @@ export interface BodyVisibility {
   readonly shown: boolean;
   readonly since: number;
   readonly dormant: boolean;
+  /** The shell keeps the card awake, its session working or waiting on the user: the page's own dormant clock does not run. */
+  readonly kept: boolean;
 }
 
 /** A body is told whether it is shown, on bind and on every change. */
 export const bodyVisibilityToPage = defineToPage<BodyVisibility>({
   member: "onBodyVisibility",
   to: "body",
-  codec: obj({ shown: bool, since: num, dormant: bool }),
+  codec: obj({ shown: bool, since: num, dormant: bool, kept: bool }),
   samples: [
-    { shown: true, since: 1_760_000_000_000, dormant: false },
-    { shown: false, since: 1_760_000_060_000.5, dormant: false },
-    { shown: false, since: 1_760_000_060_000.5, dormant: true },
+    { shown: true, since: 1_760_000_000_000, dormant: false, kept: false },
+    { shown: false, since: 1_760_000_060_000.5, dormant: false, kept: true },
+    { shown: false, since: 1_760_000_060_000.5, dormant: true, kept: false },
   ],
-  refused: [true, { shown: "yes", since: 0, dormant: false }, { shown: false }, { shown: false, since: 0 }],
+  refused: [
+    true,
+    { shown: "yes", since: 0, dormant: false, kept: false },
+    { shown: false },
+    { shown: false, since: 0 },
+    { shown: false, since: 0, dormant: false },
+    { shown: false, since: 0, dormant: false, kept: "yes" },
+  ],
 });
 
 // The host's calls into `window.tugdeck`.
