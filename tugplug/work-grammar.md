@@ -45,3 +45,20 @@ Each kind is read and written by `tugtool`, with the same four verbs where a kin
 **When the user says a cycle is for later, run `tugtool cycle shelve <id>`.** Nothing is dropped: the cycle leaves every surface but the list of shelved cycles, the keeper leaves it alone, and it comes back whole. It is refused while an arc of the cycle is still open, and its answer names that arc. When the user wants it back, run `tugtool cycle unshelve <id>`, which is never refused. Work added to a shelved cycle brings it back by itself, so never unshelve a cycle only to queue an arc or record a brief on it. Shelve is for "not now" and `cycle drop <id> --all` is for "never": when the user's words do not say which, shelve, because nothing undrops.
 
 **The keeper tends a cycle on its own, and logs what it did on the cycle.** It fills in a sketch from the conversation the work came from, moves work that landed on a cycle of its own onto the run it belongs to, and keeps a cycle's queue true to the lists its sessions stated. When the user says something the keeper did is wrong, or asks for a cycle to be looked at again, run `tugtool cycle keep <id> --note "<what the user said>"` and read what it did from its answer. Never edit a cycle's record by hand to undo the keeper: the note reaches it, and it records what it must not do again.
+
+### What remains
+
+When the user asks what work is still open, what is left, or what has not been finished, the answer comes from several records, and no one of them answers it whole.
+
+**Each record proves what it holds and no more.** A closed cycle proves that every arc queued on it landed or was dropped. It does not prove that a brief's Exit was delivered, since a brief can promise pieces that were never queued; it does not prove that every brief in the project was recorded; and it does not prove that a `ready` entry can start, since an entry whose brief exits as a spike reads `ready` and can never be opened with `/arc`. Read an entry's note beside its state, because a gate it waits on may be written only there.
+
+**The reading that answers it today** is these four, together:
+
+- every cycle, open, shelved and closed: `tugtool cycle list --all`, then `tugtool cycle show` on each one that is not closed and on each whose brief names more than one piece;
+- the briefs directory (`tugtool brief dir`) against `tugtool brief list`, for brief files that have no record;
+- each open brief's Exit against the arcs that joined on it;
+- `tugtool arc list`, for what is running now.
+
+A brief whose Exit is a spike or a wontfix is read from its own text and the project's history, because no record holds its outcome.
+
+**An answer says what it did not check.** A session that read only part of this, such as cycle state alone, says so in the answer, in a sentence, and never presents a partial reading as the whole. A confident list with gaps costs the user a hunt for each straggler; one sentence naming what was not read costs them nothing.
