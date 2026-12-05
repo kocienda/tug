@@ -8,6 +8,12 @@
  * from the cycles of the card's project, and, for an arc no entry names, from
  * what the project's arc log says became of it.
  *
+ * It also says when the statement will be refused. Every arc has a brief of
+ * its own: a refusal the parse found rides the frame, and one the cycles show
+ * (a brief another arc already carries) is computed here on each sync from
+ * the cycles the card already reads, releasing what the reader releases, the
+ * card's own session's queued entries the fence no longer names.
+ *
  * Laws:
  *  - [L22] the stores drive DOM writes, so they are observed directly and
  *    nothing round-trips through a render.
@@ -16,7 +22,8 @@
  *  - [L03] the store subscriptions are made in a layout effect, before the
  *    first pass could read them; a store attached after mount is adopted
  *    when it arrives, by its attach signal rather than a timer.
- *  - [L07] the sync reads the project and the container through refs.
+ *  - [L07] the sync reads the project, the session and the container
+ *    through refs.
  *  - [L27] both subscriptions hand back a release, called when the block
  *    unmounts or the project changes.
  *
@@ -26,11 +33,15 @@
 import React from "react";
 
 import { arcCitationStore } from "@/lib/arc-citation-store";
-import { arcRowReading, entryForArc, type ArcRowReading } from "@/lib/arc-statement";
+import { arcRowReading, entryForArc, statementRefusal, type ArcRowReading } from "@/lib/arc-statement";
 import { getChangesetAllStore, whenChangesetAllStoreAttached } from "@/lib/changeset-all-store";
 import type { CycleWire } from "@/lib/changeset-types";
 import { cycleIndex } from "@/lib/cycle-store";
-import { arcStatementFrames, syncArcStatementFrame } from "@/lib/markdown/enhance-arc-statement";
+import {
+  ARC_STATEMENT_ROW_CLASS,
+  arcStatementFrames,
+  syncArcStatementFrame,
+} from "@/lib/markdown/enhance-arc-statement";
 
 const NO_CYCLES: readonly CycleWire[] = Object.freeze([]);
 
@@ -90,11 +101,19 @@ function projectCycles(root: string): readonly CycleWire[] {
  * references against; with none, no row can be read and the frames stay as
  * the enhance pass built them.
  *
+ * `sessionId` is the card's session, the one the reader records as having
+ * stated a fence; null when the card has none.
+ *
  * Returns the callback to hand `TugMarkdownBlock` as `onAnnotated`.
  */
-export function useArcStatements(projectDir: string | null): (container: HTMLElement) => void {
+export function useArcStatements(
+  projectDir: string | null,
+  sessionId: string | null,
+): (container: HTMLElement) => void {
   const root = React.useRef(projectDir);
   root.current = projectDir;
+  const session = React.useRef(sessionId);
+  session.current = sessionId;
 
   /** The container last annotated. */
   const container = React.useRef<HTMLElement | null>(null);
@@ -113,7 +132,15 @@ export function useArcStatements(projectDir: string | null): (container: HTMLEle
       arcCitationStore.request(at, name);
       return arcRowReading({ name }, cycles, arcCitationStore.getAnswer(at, name));
     };
-    for (const frame of frames) syncArcStatementFrame(frame, read);
+    for (const frame of frames) {
+      const arcs = Array.from(frame.querySelectorAll<HTMLElement>(`.${ARC_STATEMENT_ROW_CLASS}`)).flatMap((row) =>
+        row.dataset.arc !== undefined && row.dataset.brief !== undefined
+          ? [{ name: row.dataset.arc, brief: row.dataset.brief }]
+          : [],
+      );
+      const refusal = frame.dataset.vetRefusal ?? statementRefusal(arcs, cycles, session.current);
+      syncArcStatementFrame(frame, read, refusal);
+    }
   }, []);
 
   const onAnnotated = React.useCallback(

@@ -484,10 +484,13 @@ describe("a statement of arcs — the frame", () => {
     const container = render(STATEMENT);
     const frame = container.querySelector<HTMLElement>(".tugx-md-arcs");
     if (frame === null) throw new Error("no frame");
-    syncArcStatementFrame(frame, (name): ArcRowReading =>
-      name === "search-index"
-        ? { state: "joined", word: "Landed", command: false }
-        : { state: "ready", word: "Ready", command: true },
+    syncArcStatementFrame(
+      frame,
+      (name): ArcRowReading =>
+        name === "search-index"
+          ? { state: "joined", word: "Landed", command: false }
+          : { state: "ready", word: "Ready", command: true },
+      null,
     );
     const [landed, ready] = [...frame.querySelectorAll<HTMLElement>(".tugx-md-arcs-row")];
     expect(landed?.dataset.state).toBe("joined");

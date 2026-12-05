@@ -4,6 +4,7 @@
   --tug7-element-tone-text-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-text-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-text-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational
+  --tug7-element-tone-text-normal-danger-rest    | --tug7-surface-global-primary-normal-raised-rest | informational
 } */
 
 /**
@@ -15,6 +16,8 @@
  * | --tug7-element-tone-text-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="ready"] .tugx-md-arcs-state (color)         |
  * | --tug7-element-tone-text-normal-active-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="running"] .tugx-md-arcs-state (color)       |
  * | --tug7-element-tone-text-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] .tugx-md-arcs-state (color)        |
+ * | --tug7-element-tone-text-normal-danger-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="refused"] .tugx-md-arcs-state (color)       |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .tugx-md-arcs-refusal (color)                            |
  *
  * The state word is a word as well as a colour, so no row is told apart by
  * its tone alone.
@@ -27,7 +30,8 @@
    the state, and under them the command that opens an arc still waiting to
    be opened. The tones are the ones the cycle map's tiles wear for the same
    states: accent for ready, active for running, success for landed, muted for
-   the rest.
+   the rest. A refused statement's rows read Refused in danger, and the line
+   under the rows says why in muted text.
 
    Laws: [L06] a row's state is `data-state` and its word, written by the
    sync; [L16] pairings declared. */
@@ -87,6 +91,23 @@
 /* @tug-renders-on: --tugx-block-chrome-bg */
 .tugx-md-block .tugx-md-arcs-row[data-state="joined"] .tugx-md-arcs-state {
   color: var(--tug7-element-tone-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.tugx-md-block .tugx-md-arcs-row[data-state="refused"] .tugx-md-arcs-state {
+  color: var(--tug7-element-tone-text-normal-danger-rest);
+}
+
+/* The reason a statement was refused, under its rows, padded as they are. */
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.tugx-md-block .tugx-md-arcs-refusal {
+  padding: 0 var(--tug-space-md) var(--tug-space-sm);
+  color: var(--tugx-block-text-color-muted);
+  overflow-wrap: anywhere;
+}
+
+.tugx-md-block .tugx-md-arcs-refusal[hidden] {
+  display: none;
 }
 
 /* The command takes its own line under the row it opens. */

@@ -1036,6 +1036,78 @@ fn statement_refuses_a_non_spec_with_its_path_and_exits_two() {
 }
 
 #[test]
+fn statement_refuses_one_brief_named_for_two_arcs() {
+    let s = Scratch::new();
+    write_brief(&s, "alpha");
+    let out = statement_on_stdin(
+        &s,
+        &["-"],
+        r#"{"tugarcs": 1, "arcs": [{"name": "alpha", "brief": "briefs/alpha.md"}, {"name": "beta", "brief": "briefs/alpha.md"}]}"#,
+    );
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    assert_eq!(
+        stdout(&out),
+        "not a valid arc statement: arcs[1].brief: briefs/alpha.md is also the brief of alpha; every arc needs a brief of its own\n"
+    );
+}
+
+/// A scratch checkout whose cycle has arc alpha queued on its own brief,
+/// `briefs/alpha.md`, by another session than the one the scratch runs as,
+/// and the cycle's id and that brief's path.
+fn alpha_queued(s: &Scratch) -> (String, String) {
+    let brief = write_brief(s, "alpha");
+    let id = s.ok(&["cycle", "create", "--name", "Held"]);
+    let sketch = record_on_stdin(s, &[], "# Sketch\n\nWant one arc.\n");
+    let sketch_id = sketch["id"].as_str().unwrap().to_string();
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketch_id]), "A");
+    let queued = s
+        .tug_in(&s.root)
+        .env("TUG_SESSION_ID", "sess-other")
+        .args([
+            "cycle", "queue", "alpha", "--brief", &brief, "--cycle", &id, "--from", "A",
+        ])
+        .output()
+        .unwrap();
+    assert!(queued.status.success(), "{queued:?}");
+    (id, brief)
+}
+
+#[test]
+fn statement_refuses_a_brief_another_arc_carries_and_writes_nothing() {
+    let s = Scratch::new();
+    let (_, brief) = alpha_queued(&s);
+    let state = tugtool_core::paths::project_state_dir_at(&Paths::under(&s.state), &s.root);
+    let before = snapshot(&state);
+    let out = statement_on_stdin(
+        &s,
+        &["-"],
+        &format!(r#"{{"tugarcs": 1, "arcs": [{{"name": "beta", "brief": "{brief}"}}]}}"#),
+    );
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    assert_eq!(
+        stdout(&out),
+        "not a valid arc statement: arcs[0].brief: briefs/alpha.md already carries arc alpha; write a brief of its own for beta\n"
+    );
+    assert_eq!(snapshot(&state), before, "a check writes nothing");
+}
+
+#[test]
+fn queue_refuses_a_brief_another_arc_carries() {
+    let s = Scratch::new();
+    let (id, brief) = alpha_queued(&s);
+    let shown = s.ok(&["cycle", "show", &id]);
+    let out = s.out(&["cycle", "queue", "beta", "--brief", &brief, "--cycle", &id]);
+    assert!(!out.status.success(), "{out:?}");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(said.contains("already carries arc alpha"), "{said}");
+    assert_eq!(s.ok(&["cycle", "show", &id]), shown, "no entry is added");
+}
+
+#[test]
 fn statement_takes_a_whole_fence_on_stdin() {
     let s = Scratch::new();
     write_brief(&s, "alpha");

@@ -10,7 +10,7 @@ A **sketch** is the converged shape of the conversation an idea starts: what the
 
 **When the work a sketch proposes has a shape, draw it.** A shape is states a thing moves between, a path through parts, an exchange between processes, layers, or a tree of parts: draw one `tugdiagram` of the work as it will be, beside the prose. It is encouraged and never required, and trivial work gets none: a one-file fix, a wording change or a rename is a sentence, not a figure. How to draw a proposal is in *Diagrams the Session card draws*, under *When to diagram*.
 
-A **brief** is the first document: a formal statement of what was found and what was decided, before any implementable document exists. It carries findings and decisions, and it carries no execution steps. It has a format — a skeleton the plugin ships — and the `/tugplug:brief` skill is what reads that skeleton and writes the brief against it. The user asks for one by saying so ("write a brief", "brief this"); reach for the skill rather than writing a brief freehand, because the skeleton is the format and the skill is what can find it.
+A **brief** is the first document: a formal statement of what was found and what was decided, before any implementable document exists. It carries findings and decisions, and it carries no execution steps. **A brief carries one arc**: every arc has a brief of its own, and work larger than one arc is written as several briefs, never as one brief listing arcs. It has a format — a skeleton the plugin ships — and the `/tugplug:brief` skill is what reads that skeleton and writes the brief against it. The user asks for one by saying so ("write a brief", "brief this"); reach for the skill rather than writing a brief freehand, because the skeleton is the format and the skill is what can find it.
 
 A **plan** is the implementable document, written from a brief. It carries the steps, the checkpoints, and the ledger that tracks them.
 
@@ -24,7 +24,7 @@ So: **the model never authors a plan on its own**, and never enters Plan mode. T
 
 ## Work records
 
-Five kinds of work are kept as records in the app's own store, outside the project: a **sketch**, a **brief**, a **queued arc** (an entry on a cycle that names the arc to run on a brief before it opens), an **arc**, and a **cycle**, the run of related work that holds the others. Every record has a fixed id that never changes: a brief keeps its id when its file is renamed, and a sketch keeps its id across every version.
+Five kinds of work are kept as records in the app's own store, outside the project: a **sketch**, a **brief**, a **queued arc** (an entry on a cycle that names the arc to run on a brief before it opens, and the one arc that brief will carry), an **arc**, and a **cycle**, the run of related work that holds the others. Every record has a fixed id that never changes: a brief keeps its id when its file is renamed, and a sketch keeps its id across every version.
 
 Each kind is read and written by `tugtool`, with the same four verbs where a kind has them: `record`, `show`, `find` and `list`. `tugtool <noun> --help` gives the flags.
 

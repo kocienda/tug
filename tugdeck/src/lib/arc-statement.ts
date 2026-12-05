@@ -16,6 +16,12 @@
  * it is not queued. It is pure over the values it is handed, so the hook that
  * makes the frames live reads the stores and this decides.
  *
+ * Every arc has a brief of its own. A statement that breaks that rule is
+ * still drawn, as refused: {@link parseArcStatement} keeps the arcs beside
+ * the refusal `vetArcs` gave, and {@link statementRefusal} is the twin of the
+ * core's held-brief check over the cycles the card already has, so a fence
+ * the reader will refuse at turn end reads refused while it streams.
+ *
  * @module lib/arc-statement
  */
 
@@ -34,7 +40,11 @@ export interface StatedArc {
 
 /** What a fence's text parses to. */
 export type ArcStatementParse =
-  | { arcs: StatedArc[]; warnings: string[] }
+  /**
+   * A drawable statement. `refused` is set when the reader would refuse it
+   * whole (`<path>: <reason>`), and `arcs` are then the arcs it named.
+   */
+  | { arcs: StatedArc[]; warnings: string[]; refused?: string }
   /** `<path>: <reason>`, the path naming the field at fault. */
   | { error: string };
 
@@ -139,7 +149,12 @@ export function parseArcStatement(text: string): ArcStatementParse {
   });
 
   const vetted = vetArcs(out);
-  if ("error" in vetted) return vetted;
+  if ("error" in vetted) {
+    // Refused whole, but drawable: the rows are the arcs it named, so the
+    // card can say which run was refused and why.
+    const kept = keptArcs(out);
+    return { arcs: kept.arcs, warnings: [...warnings, ...kept.warnings], refused: vetted.error };
+  }
   return { arcs: vetted.arcs, warnings: [...warnings, ...vetted.warnings] };
 }
 
@@ -169,12 +184,40 @@ function outsideCheckout(brief: string): boolean {
  * What a statement keeps of its arcs: the twin of the core's `statement::vet`,
  * the one rule its check and its reader also run. Each brief is normalized and
  * one empty or outside the checkout is left out; an `after` naming no arc of
- * the statement is kept and warned of; waits that loop among the statement's
- * own arcs refuse it whole.
+ * the statement is kept and warned of; two arcs naming one brief, and waits
+ * that loop among the statement's own arcs, refuse it whole.
  */
 export function vetArcs(arcs: StatedArc[]): { arcs: StatedArc[]; warnings: string[] } | { error: string } {
+  const { indexed: kept, warnings } = keepBriefs(arcs);
+  const names = new Set(kept.map(([, a]) => a.name));
+  for (const [i, arc] of kept) {
+    for (const n of arc.after ?? []) {
+      if (!names.has(n)) {
+        warnings.push(`arcs[${i}].after: ${n} is not in this statement, so it must already be on the cycle`);
+      }
+    }
+  }
+  for (let k = 0; k < kept.length; k++) {
+    const [j, arc] = kept[k];
+    const first = kept.slice(0, k).find(([, a]) => a.brief === arc.brief);
+    if (first !== undefined) {
+      return {
+        error: `arcs[${j}].brief: ${arc.brief} is also the brief of ${first[1].name}; every arc needs a brief of its own`,
+      };
+    }
+  }
+  const at = statementLoop(kept.map(([, a]) => a));
+  if (at !== null) {
+    const [i, arc] = kept[at];
+    return { error: `arcs[${i}].after: the waits close a loop through ${arc.name}` };
+  }
+  return { arcs: kept.map(([, a]) => a), warnings };
+}
+
+/** The arcs whose briefs are kept, each brief normalized, with their indices. */
+function keepBriefs(arcs: StatedArc[]): { indexed: Array<[number, StatedArc]>; warnings: string[] } {
   const warnings: string[] = [];
-  const kept: Array<[number, StatedArc]> = [];
+  const indexed: Array<[number, StatedArc]> = [];
   arcs.forEach((arc, i) => {
     const brief = normalBrief(arc.brief);
     if (brief === "") {
@@ -185,22 +228,15 @@ export function vetArcs(arcs: StatedArc[]): { arcs: StatedArc[]; warnings: strin
       warnings.push(`arcs[${i}].brief: ${brief} is outside the checkout, left out`);
       return;
     }
-    kept.push([i, { ...arc, brief }]);
+    indexed.push([i, { ...arc, brief }]);
   });
-  const names = new Set(kept.map(([, a]) => a.name));
-  for (const [i, arc] of kept) {
-    for (const n of arc.after ?? []) {
-      if (!names.has(n)) {
-        warnings.push(`arcs[${i}].after: ${n} is not in this statement, so it must already be on the cycle`);
-      }
-    }
-  }
-  const at = statementLoop(kept.map(([, a]) => a));
-  if (at !== null) {
-    const [i, arc] = kept[at];
-    return { error: `arcs[${i}].after: the waits close a loop through ${arc.name}` };
-  }
-  return { arcs: kept.map(([, a]) => a), warnings };
+  return { indexed, warnings };
+}
+
+/** The arcs a refused statement is drawn with: every arc whose brief is kept. */
+function keptArcs(arcs: StatedArc[]): { arcs: StatedArc[]; warnings: string[] } {
+  const { indexed, warnings } = keepBriefs(arcs);
+  return { arcs: indexed.map(([, a]) => a), warnings };
 }
 
 /** The index of an arc on a loop through the waits: its `after`, else the arc before it. */
@@ -266,7 +302,7 @@ export function entryStatedArc(entry: { name?: string; brief: string }): Pick<St
 }
 
 /** Where a stated arc stands. */
-export type ArcRowState = "ready" | "waiting" | "running" | "joined" | "dropped" | "none";
+export type ArcRowState = "ready" | "waiting" | "running" | "joined" | "dropped" | "none" | "refused";
 
 /** What one row of a drawn statement reads. */
 export interface ArcRowReading {
@@ -286,6 +322,9 @@ const ENTRY_READINGS: Readonly<Record<CycleEntryWire["state"], ArcRowReading>> =
 };
 
 const NOT_QUEUED: ArcRowReading = { state: "none", word: "Not queued", command: true };
+
+/** What a row reads when its statement was refused: there is nothing to open. */
+export const REFUSED: ArcRowReading = { state: "refused", word: "Refused", command: false };
 
 function settled(entry: CycleEntryWire): boolean {
   return entry.state === "joined" || entry.state === "dropped";
@@ -330,4 +369,74 @@ export function arcRowReading(
     return { state: "dropped", word: "Discarded", command: false };
   }
   return NOT_QUEUED;
+}
+
+/** The name an entry holds its brief under: its arc's while that runs or has joined, else the queued name. */
+function holderName(entry: CycleEntryWire): string | null {
+  const opened = entry.state === "running" || entry.state === "joined";
+  const name = opened ? entry.arc?.name : entry.name;
+  return name !== undefined && name !== "" ? name : null;
+}
+
+/**
+ * The entry holding `arc`'s brief against it: the twin of the core's
+ * `brief_holder`, over wire entries. The first entry, across `cycles` in
+ * order, on the same brief, not dropped, with a holder name, and not the
+ * arc's own queued entry (`ready` or `waiting`, queued under its name or
+ * listed as it). The core compares brief ids; the wire is compared by path.
+ */
+export function briefHolder(arc: Pick<StatedArc, "name" | "brief">, cycles: readonly CycleWire[]): CycleEntryWire | null {
+  const brief = normalBrief(arc.brief);
+  for (const cycle of cycles) {
+    for (const entry of cycle.entries) {
+      if (normalBrief(entry.brief) !== brief || entry.state === "dropped") continue;
+      if (holderName(entry) === null) continue;
+      const queued = entry.state === "ready" || entry.state === "waiting";
+      if (queued && (entry.name === arc.name || entry.listed_as === arc.name)) continue;
+      return entry;
+    }
+  }
+  return null;
+}
+
+/**
+ * The held-brief refusal of a statement, worded as the core words it; null
+ * when no brief is held. Only arcs no entry names are checked, since an arc
+ * already on a cycle reads its entry. An entry `ownSession` stated, still
+ * queued, and named by none of the frame's arcs holds nothing: the fence that
+ * replaces it releases it, as the reader does.
+ */
+export function statementRefusal(
+  arcs: ReadonlyArray<Pick<StatedArc, "name" | "brief">>,
+  cycles: readonly CycleWire[],
+  ownSession: string | null,
+): string | null {
+  const names = new Set(arcs.map((a) => a.name));
+  const held =
+    ownSession === null
+      ? cycles
+      : cycles.map((cycle) => ({
+          ...cycle,
+          entries: cycle.entries.filter(
+            (e) =>
+              !(
+                e.stated_by?.session === ownSession &&
+                (e.state === "ready" || e.state === "waiting") &&
+                !names.has(e.name ?? "")
+              ),
+          ),
+        }));
+  for (let i = 0; i < arcs.length; i++) {
+    const arc = arcs[i];
+    if (entryForArc(arc.name, cycles) !== null) continue;
+    const holder = briefHolder(arc, held);
+    if (holder === null) continue;
+    return `arcs[${i}].brief: ${normalBrief(arc.brief)} already carries arc ${holderName(holder)}; write a brief of its own for ${arc.name}`;
+  }
+  return null;
+}
+
+/** A refusal in words: the leading `arcs[i].field: ` path removed. */
+export function refusalWords(refusal: string): string {
+  return refusal.replace(/^arcs\[\d+\](?:\.[a-z_]+(?:\[\d+\])?)?: /, "");
 }

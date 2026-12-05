@@ -151,6 +151,9 @@ pub enum StatedStatus {
     Unchanged,
     /// The statement was recorded, with its work-log line.
     Stated,
+    /// The statement was refused whole and nothing was written: it named a
+    /// brief twice, held a brief another arc carries, or its waits loop.
+    Refused,
 }
 
 /// What [`state_arcs`] did: per arc its class and outcome, and per cycle the
@@ -161,6 +164,9 @@ pub struct Stated {
     pub arcs: Vec<ArcResult>,
     pub removed: BTreeMap<String, Vec<String>>,
     pub warnings: Vec<String>,
+    /// Why the statement was refused, when it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
 }
 
 /// `<project_state_dir>/statements`.

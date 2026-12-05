@@ -514,6 +514,129 @@ pub(crate) fn normal_brief(brief: &str) -> &str {
     path
 }
 
+/// An entry that holds a brief against another arc.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BriefHolder {
+    /// The cycle the holding entry is on.
+    pub cycle: String,
+    /// The holding entry's number.
+    pub n: u32,
+    /// The arc that holds it: the linked arc when one is open or joined,
+    /// else the name it was queued under.
+    pub arc: String,
+    /// Whether that arc is open or joined (false: queued, not yet opened).
+    pub opened: bool,
+}
+
+/// A predicate over an entry that answers true for one that holds nothing,
+/// because the caller is about to replace it.
+pub type Released<'a> = &'a dyn Fn(&CycleRecord, &CycleEntry, EntryState) -> bool;
+
+/// Whether `entry`, in state `state`, holds its brief against arc `arc`,
+/// regardless of which brief that is.
+///
+/// Every arc has a brief of its own, so an entry spends its brief while an
+/// arc is open on it, once its arc has joined, and while it is queued under
+/// a name and not yet opened. A dropped entry, or one whose arc was
+/// discarded, will never run and holds nothing; neither does a free entry,
+/// with no arc and no name, which is a brief waiting for its arc. An entry
+/// queued for `arc` itself (by its name or the name a list used for it)
+/// never refuses that arc. A carried entry is never exempted by name: a
+/// joined arc holds its brief against a new generation of its own name.
+fn holds_against(
+    log_text: &str,
+    record: &CycleRecord,
+    entry: &CycleEntry,
+    state: EntryState,
+    arc: &str,
+    released: Released,
+) -> Option<BriefHolder> {
+    if state == EntryState::Dropped || released(record, entry, state) {
+        return None;
+    }
+    let opened = is_carried(log_text, entry);
+    let name = if opened {
+        entry.arc.as_ref().map(|link| link.name.clone())
+    } else {
+        entry.arc_name.clone()
+    }?;
+    if !opened
+        && matches!(state, EntryState::Ready | EntryState::Waiting)
+        && (entry.arc_name.as_deref() == Some(arc) || entry.listed_as.as_deref() == Some(arc))
+    {
+        return None;
+    }
+    Some(BriefHolder {
+        cycle: record.id.clone(),
+        n: entry.n,
+        arc: name,
+        opened,
+    })
+}
+
+/// The entry holding brief `brief_id` (or, for an entry written before ids,
+/// path `brief_path`) against arc `arc`. An entry `released` answers true
+/// for holds nothing.
+///
+/// Records are visited in the order given and entries in order; the first
+/// holder answers. Pure over its inputs, so it is the whole of the one-brief
+/// rule every refuser asks ([`holds_against`]).
+pub fn brief_holder(
+    log_text: &str,
+    records: &[CycleRecord],
+    brief_id: Option<&str>,
+    brief_path: &str,
+    arc: &str,
+    released: Released,
+) -> Option<BriefHolder> {
+    let path = normal_brief(brief_path);
+    let has_brief = |e: &CycleEntry| match brief_id {
+        Some(id) if !e.brief_id.is_empty() => e.brief_id == id,
+        _ => e.brief_id.is_empty() && !path.is_empty() && normal_brief(&e.brief) == path,
+    };
+    holder_where(log_text, records, arc, released, &has_brief)
+}
+
+/// The first entry `has_brief` accepts that holds its brief against arc
+/// `arc` ([`holds_against`]), for a caller that knows the brief by something
+/// other than its id or path: the door knows it by the bytes of its copy.
+pub fn holder_where(
+    log_text: &str,
+    records: &[CycleRecord],
+    arc: &str,
+    released: Released,
+    has_brief: &dyn Fn(&CycleEntry) -> bool,
+) -> Option<BriefHolder> {
+    records.iter().find_map(|record| {
+        let states = entry_states(log_text, record);
+        record
+            .entries
+            .iter()
+            .zip(states)
+            .filter(|(e, _)| has_brief(e))
+            .find_map(|(e, (_, state))| holds_against(log_text, record, e, state, arc, released))
+    })
+}
+
+/// [`brief_holder`] over this checkout's cycles and arc log, releasing
+/// nothing. Read-only.
+pub fn held_brief(
+    paths: &Paths,
+    repo: &Path,
+    brief_id: Option<&str>,
+    brief_path: &str,
+    arc: &str,
+) -> Option<BriefHolder> {
+    brief_holder(
+        &arc_log_text(paths, repo),
+        &cycles(paths, repo),
+        brief_id,
+        brief_path,
+        arc,
+        &|_, _, _| false,
+    )
+}
+
 /// Add an entry to cycle `id` and return its number.
 ///
 /// Refused when the brief path is empty or absolute, when the entry names no
@@ -1867,7 +1990,9 @@ fn log_proposed(
 /// holding the brief. `after` names the arc whose entry this one waits on.
 /// A free entry nobody queued that holds the brief is named in place;
 /// otherwise a new entry is added, from `from` or from the letters the brief
-/// already came from.
+/// already came from. Refused, before any cycle is written, when another arc
+/// holds the brief ([`brief_holder`]): every arc has a brief of its own, so a
+/// brief whose arc is queued, open or joined is never queued again.
 pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
     // The already-queued check reads every cycle, so it is made under the
@@ -1887,6 +2012,19 @@ pub fn queue_arc(paths: &Paths, repo: &Path, req: QueueArc) -> Result<Placed, Ar
         }
     }
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
+    if let Some(h) = brief_holder(
+        &log,
+        &all,
+        Some(&brief.id),
+        &brief.path,
+        req.arc,
+        &|_, _, _| false,
+    ) {
+        return Err(ArcError::Refused(format!(
+            "brief {} already carries arc {} (entry {} of cycle {}); write a brief of its own for {}",
+            brief.path, h.arc, h.n, h.cycle, req.arc
+        )));
+    }
     let cycle_id = match req.cycle {
         Some(id) => load(paths, repo, id)?.id,
         None => all
@@ -4683,6 +4821,144 @@ mod tests {
         );
     }
 
+    /// One entry on brief `0000b00f`, queued under `name` and, when `arc`
+    /// is given, linked to that arc's generation started at `T0`.
+    fn on_brief(n: u32, name: Option<&str>, arc: Option<&str>) -> CycleEntry {
+        CycleEntry {
+            n,
+            brief: "briefs/held.md".into(),
+            brief_id: "0000b00f".into(),
+            arc_name: name.map(Into::into),
+            arc: arc.map(|a| CycleArc {
+                name: a.into(),
+                created: Some(T0.into()),
+            }),
+            ..CycleEntry::default()
+        }
+    }
+
+    fn holder_of(log: &str, entries: Vec<CycleEntry>, arc: &str) -> Option<BriefHolder> {
+        brief_holder(
+            log,
+            &[of(entries)],
+            Some("0000b00f"),
+            "briefs/held.md",
+            arc,
+            &|_, _, _| false,
+        )
+    }
+
+    #[test]
+    fn a_brief_is_held_by_the_arc_queued_or_carried_on_it() {
+        let open = "2026-11-01T00:00:00Z  alpha  arc-start  brief.md\n";
+        let joined = format!("{open}2026-11-01T01:00:00Z  alpha  302d43b5d1  joined via card\n");
+        let discarded = format!("{open}2026-11-01T01:00:00Z  alpha  discarded\n");
+
+        let queued = holder_of("", vec![on_brief(1, Some("alpha"), None)], "beta").unwrap();
+        assert_eq!(
+            queued,
+            BriefHolder {
+                cycle: "00000001".into(),
+                n: 1,
+                arc: "alpha".into(),
+                opened: false,
+            },
+            "an entry queued under another name holds the brief"
+        );
+        assert_eq!(
+            holder_of("", vec![on_brief(1, Some("alpha"), None)], "alpha"),
+            None,
+            "an entry queued for the arc never refuses it"
+        );
+
+        let carried = vec![on_brief(1, Some("alpha"), Some("alpha"))];
+        let running = holder_of(open, carried.clone(), "beta").unwrap();
+        assert_eq!((running.arc.as_str(), running.opened), ("alpha", true));
+        assert!(holder_of(&joined, carried.clone(), "beta").unwrap().opened);
+        assert_eq!(
+            holder_of(&joined, carried.clone(), "alpha").map(|h| h.arc),
+            Some("alpha".into()),
+            "a joined arc holds its brief against a new generation of its own name"
+        );
+        assert_eq!(
+            holder_of(open, carried.clone(), "alpha").map(|h| h.arc),
+            Some("alpha".into()),
+            "a carried entry is never exempted by name"
+        );
+        assert_eq!(holder_of(&discarded, carried.clone(), "beta"), None);
+        assert_eq!(
+            holder_of(&discarded, carried, "alpha"),
+            None,
+            "a discarded arc frees its brief, its own name included"
+        );
+
+        let mut dropped = on_brief(1, Some("alpha"), None);
+        dropped.dropped = Some(T2.into());
+        assert_eq!(holder_of("", vec![dropped], "beta"), None, "dropped by hand");
+        assert_eq!(
+            holder_of("", vec![on_brief(1, None, None)], "beta"),
+            None,
+            "a free entry holds nothing"
+        );
+
+        let mut listed = on_brief(1, Some("alpha-v1"), None);
+        listed.listed_as = Some("alpha".into());
+        assert_eq!(holder_of("", vec![listed], "alpha"), None, "listed as the arc");
+
+        assert_eq!(
+            holder_of(
+                "",
+                vec![on_brief(1, Some("alpha"), None), on_brief(2, Some("gamma"), None)],
+                "alpha"
+            )
+            .map(|h| h.arc),
+            Some("gamma".into()),
+            "the arc's own entry does not hide another arc's"
+        );
+    }
+
+    #[test]
+    fn a_released_entry_holds_nothing_and_an_unstamped_entry_matches_by_path() {
+        let entries = vec![on_brief(1, Some("alpha"), None)];
+        let released = |_: &CycleRecord, e: &CycleEntry, _: EntryState| e.n == 1;
+        assert_eq!(
+            brief_holder(
+                "",
+                &[of(entries)],
+                Some("0000b00f"),
+                "briefs/held.md",
+                "beta",
+                &released
+            ),
+            None
+        );
+
+        let mut old = on_brief(1, Some("alpha"), None);
+        old.brief_id = String::new();
+        let found = |id: Option<&str>, path: &str| {
+            brief_holder("", &[of(vec![old.clone()])], id, path, "beta", &|_, _, _| {
+                false
+            })
+        };
+        assert_eq!(found(Some("0000b00f"), "./briefs/held.md").map(|h| h.n), Some(1));
+        assert_eq!(found(None, "briefs/held.md").map(|h| h.n), Some(1));
+        assert_eq!(found(Some("0000b00f"), "briefs/other.md"), None);
+
+        let stamped = on_brief(1, Some("alpha"), None);
+        assert_eq!(
+            brief_holder(
+                "",
+                &[of(vec![stamped])],
+                Some("0000cafe"),
+                "briefs/held.md",
+                "beta",
+                &|_, _, _| false
+            ),
+            None,
+            "an entry with an id is compared by id, never by path"
+        );
+    }
+
     #[test]
     fn a_reused_name_answers_only_for_its_own_generation() {
         let log = "\
@@ -5491,12 +5767,12 @@ mod tests {
             &repo,
             QueueArc {
                 arc: "second-arc",
-                brief: "briefs/a.md",
+                brief: "briefs/b.md",
                 cycle: Some(&id),
                 label: None,
                 waits: Vec::new(),
                 after: Some("first-arc"),
-                from: Vec::new(),
+                from: vec!["A".into()],
                 by: &by,
             },
         )
@@ -5524,7 +5800,7 @@ mod tests {
             &repo,
             QueueArc {
                 arc: "second-arc",
-                brief: "briefs/a.md",
+                brief: "briefs/b.md",
                 cycle: None,
                 label: None,
                 waits: Vec::new(),
@@ -5534,6 +5810,29 @@ mod tests {
             },
         );
         assert!(matches!(again, Err(ArcError::Refused(m)) if m.contains("already queued")));
+
+        // Every arc has a brief of its own: a third name on the first arc's
+        // brief is refused, and nothing is written.
+        let before = cycles(&paths, &repo).remove(0);
+        let third = queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "third-arc",
+                brief: "briefs/a.md",
+                cycle: Some(&id),
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: vec!["A".into()],
+                by: &by,
+            },
+        );
+        assert!(
+            matches!(&third, Err(ArcError::Refused(m)) if m.contains("already carries arc first-arc (entry 1 of cycle")),
+            "{third:?}"
+        );
+        assert_eq!(cycles(&paths, &repo).remove(0), before);
         let queued = work_kinds(&paths, &repo)
             .into_iter()
             .filter(|k| *k == WorkKind::ArcQueued)
@@ -5589,6 +5888,192 @@ mod tests {
             record.entry(1).unwrap().arc.is_none(),
             "the free entry is untouched"
         );
+    }
+
+    #[test]
+    fn queue_refuses_a_brief_its_joined_arc_carries_even_under_the_same_name() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  alpha  arc-start  briefs/a.md",
+        );
+        place_arc(&paths, &repo, place("alpha", "briefs/a.md", &by)).unwrap();
+        log_append(&paths, &repo, "2026-11-01T01:00:00Z  alpha  abc123  joined");
+        let before = cycles(&paths, &repo).remove(0);
+
+        let again = queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "alpha",
+                brief: "briefs/a.md",
+                cycle: None,
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: Vec::new(),
+                by: &by,
+            },
+        );
+        assert!(
+            matches!(&again, Err(ArcError::Refused(m)) if m.contains("already carries arc alpha")),
+            "a landed brief run again is a second arc: {again:?}"
+        );
+        assert_eq!(cycles(&paths, &repo).remove(0), before, "nothing is written");
+    }
+
+    /// Write `text` as the brief at `rel` in `repo`, and its copy as arc
+    /// `arc`'s `brief.md`, as the `/arc` door copies a handed-in brief.
+    fn door_copy(repo: &Path, rel: &str, text: &str, arc: &str, copy: &str) {
+        let file = repo.join(rel);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, text).unwrap();
+        let dir = documents_dir(repo, arc);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("brief.md"), copy).unwrap();
+    }
+
+    fn door_refusal(paths: &Paths, repo: &Path, arc: &str) -> String {
+        match crate::ops::open_arc(paths, repo, arc) {
+            Err(ArcError::Refused(m)) => {
+                assert!(
+                    crate::arc::read_arc(paths, repo, arc).is_none(),
+                    "a refused opening writes no arc-start"
+                );
+                m
+            }
+            other => panic!("expected the door to refuse {arc}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_door_refuses_a_brief_queued_for_another_arc_and_opens_its_own() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let by = By::none();
+        door_copy(&repo, "briefs/x.md", "# X\n", "beta", "# X\n");
+        queue_arc(
+            &paths,
+            &repo,
+            QueueArc {
+                arc: "alpha",
+                brief: "briefs/x.md",
+                cycle: Some(&id),
+                label: None,
+                waits: Vec::new(),
+                after: None,
+                from: vec!["A".into()],
+                by: &by,
+            },
+        )
+        .unwrap();
+
+        let refused = door_refusal(&paths, &repo, "beta");
+        assert!(
+            refused.contains("its brief already carries arc 'alpha' (entry 1 of cycle"),
+            "{refused}"
+        );
+        assert!(
+            refused.ends_with(", or open the queued arc as /arc alpha"),
+            "{refused}"
+        );
+
+        let dir = documents_dir(&repo, "alpha");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("brief.md"), "# X\n").unwrap();
+        assert!(crate::ops::open_arc(&paths, &repo, "alpha").unwrap().started);
+    }
+
+    #[test]
+    fn the_door_knows_a_brief_by_its_id_line_and_refuses_the_arc_it_carries() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/y.md", &[])).unwrap();
+        let brief_id = cycles(&paths, &repo)[0].entries[0].brief_id.clone();
+        assert!(!brief_id.is_empty(), "the entry is stamped with its brief");
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  alpha  arc-start  briefs/y.md",
+        );
+        place_arc(&paths, &repo, place("alpha", "briefs/y.md", &by)).unwrap();
+        // The copy's bytes differ from the file; its id line is what names it.
+        let copy = format!("<!-- tug-brief: {brief_id} -->\n# Y, edited since\n");
+        door_copy(&repo, "briefs/y.md", "# Y\n", "beta", &copy);
+
+        let refused = door_refusal(&paths, &repo, "beta");
+        assert_eq!(
+            refused,
+            format!(
+                "arc 'beta' cannot open: its brief already carries arc 'alpha' (entry 1 of cycle {id}); write a brief of its own for this piece with /tugplug:brief"
+            )
+        );
+    }
+
+    #[test]
+    fn the_door_opens_on_a_brief_whose_arc_was_discarded() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/z.md", &[])).unwrap();
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  alpha  arc-start  briefs/z.md",
+        );
+        place_arc(&paths, &repo, place("alpha", "briefs/z.md", &by)).unwrap();
+        door_copy(&repo, "briefs/z.md", "# Z\n", "beta", "# Z\n");
+        assert!(door_refusal(&paths, &repo, "beta").contains("carries arc 'alpha'"));
+
+        log_append(&paths, &repo, "2026-11-01T01:00:00Z  alpha  discarded");
+        let dir = documents_dir(&repo, "alpha");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("brief.md"), "# Z\n").unwrap();
+        assert!(crate::ops::open_arc(&paths, &repo, "alpha").unwrap().started);
+        assert!(crate::ops::open_arc(&paths, &repo, "beta").unwrap().started);
+    }
+
+    #[test]
+    fn the_door_refuses_a_landed_brief_run_again_under_its_own_name() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/w.md", &[])).unwrap();
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  alpha  arc-start  briefs/w.md",
+        );
+        place_arc(&paths, &repo, place("alpha", "briefs/w.md", &by)).unwrap();
+        log_append(&paths, &repo, "2026-11-01T01:00:00Z  alpha  abc123  joined");
+        door_copy(&repo, "briefs/w.md", "# W\n", "alpha", "# W\n");
+        let log = tugtool_core::paths::arc_log_path_at(&paths, &repo);
+        let before = fs::read_to_string(&log).unwrap();
+
+        let refused = door_refusal(&paths, &repo, "alpha");
+        assert!(refused.contains("already carries arc 'alpha'"), "{refused}");
+        assert_eq!(fs::read_to_string(&log).unwrap(), before, "no arc-start");
+    }
+
+    #[test]
+    fn the_door_opens_on_a_brief_no_entry_carries() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/v.md", &[])).unwrap();
+        let by = By::none();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  alpha  arc-start  briefs/v.md",
+        );
+        place_arc(&paths, &repo, place("alpha", "briefs/v.md", &by)).unwrap();
+        door_copy(&repo, "briefs/v.md", "# V\n", "beta", "# Written by hand\n");
+        assert!(crate::ops::open_arc(&paths, &repo, "beta").unwrap().started);
     }
 
     #[test]

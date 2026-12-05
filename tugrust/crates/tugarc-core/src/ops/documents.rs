@@ -99,6 +99,12 @@ pub struct OpenOutcome {
 /// with no session and no instance — and it lives here, in the engine, rather
 /// than in the `tugtool` binary crate, because the server opens arcs too
 /// ([P05]) and cannot depend on a binary.
+///
+/// **Every arc has a brief of its own.** A new arc whose `brief.md` is a
+/// brief another arc already carries — open, joined, or queued under another
+/// name — is refused before anything is written, and the refusal says to
+/// write a brief for the piece. A resume is never refused: an arc with a
+/// record is its brief's holder, not a second arc on it.
 pub fn open_arc(paths: &Paths, root: &Path, arc: &str) -> Result<OpenOutcome, ArcError> {
     open_arc_by(paths, root, arc, &crate::work_log::By::none())
 }
@@ -145,6 +151,7 @@ pub fn open_arc_by(
     // Repo-relative in the record, which is what the stage divider shows and
     // what the runner resolves against the main root.
     let relative = format!(".tug/arcs/{arc}/{file}");
+    refuse_a_held_brief(paths, root, arc)?;
 
     crate::arc::append_arc_start_by(paths, root, arc, &relative, by)
         .map_err(|e| ArcError::arc_log(paths, root, e))?;
@@ -165,6 +172,51 @@ pub fn open_arc_by(
         reaudit: false,
         record,
     })
+}
+
+/// Refuse opening `arc` when its `brief.md` is a brief another arc carries.
+///
+/// The copy is identified by its id line when it names a recorded brief: the
+/// door copies a handed-in brief verbatim, so a brief the brief skill wrote
+/// carries its id into the copy. Otherwise by bytes, against the file of each
+/// entry that would hold against `arc`: a brief queued by a list or by
+/// `cycle queue` was recorded without an id line. A brief the door wrote
+/// itself matches neither and is never held.
+fn refuse_a_held_brief(paths: &Paths, root: &Path, arc: &str) -> Result<(), ArcError> {
+    let Ok(copy) = std::fs::read(brief_file(root, arc)) else {
+        return Ok(());
+    };
+    let text = String::from_utf8_lossy(&copy);
+    let log = crate::cycle::arc_log_text(paths, root);
+    let records = crate::cycle::cycles(paths, root);
+    let none: crate::cycle::Released = &|_, _, _| false;
+    let known = crate::brief::id_line(&text)
+        .and_then(|id| crate::brief::find_brief(paths, id).into_iter().next())
+        .map(|(_, brief)| brief);
+    let holder = match known {
+        Some(brief) => {
+            crate::cycle::brief_holder(&log, &records, Some(&brief.id), &brief.path, arc, none)
+        }
+        None => {
+            let main = main_repo_root(root);
+            crate::cycle::holder_where(&log, &records, arc, none, &|entry| {
+                !entry.brief.is_empty()
+                    && std::fs::read(main.join(&entry.brief)).is_ok_and(|bytes| bytes == copy)
+            })
+        }
+    };
+    let Some(h) = holder else {
+        return Ok(());
+    };
+    let queued = if h.opened {
+        String::new()
+    } else {
+        format!(", or open the queued arc as /arc {}", h.arc)
+    };
+    Err(ArcError::Refused(format!(
+        "arc '{arc}' cannot open: its brief already carries arc '{}' (entry {} of cycle {}); write a brief of its own for this piece with /tugplug:brief{queued}",
+        h.arc, h.n, h.cycle
+    )))
 }
 
 /// Pick a stopped arc back up: write `arc-resume` naming the stage it stopped

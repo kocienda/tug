@@ -40,9 +40,20 @@ No sharpening of its own. No plan, no task list, no arc, no worktree, and no fil
 
 `tugtool plan lint` exits 2 on a brief — "not a plan document" — and that is correct rather than a failure: a brief is detected as a non-plan by having no execution-steps section.
 
+## Work that is more than one arc
+
+**Every arc has a brief of its own.** When the settled work is more than one arc, write one brief per arc, never one brief listing several: a brief carries one arc, and `/arc`, `tugtool cycle queue` and a stated run all refuse a second arc on a brief that already carries one. A numbered list of arcs in an Exit is a list of briefs not yet written, so write them.
+
+- **When the pieces share findings and decisions**, write a **direction brief** first: the findings and decisions they share, with no arc of its own. Do not record it on its own. Record each piece with `--sketch <sketch> --from-brief <direction brief>`, which records the direction brief on the sketch as the pieces' link rather than as an entry, so no entry reads as ready forever. Each piece's brief carries what is its own and points at the direction brief for the rest; its Exit is its one arc.
+- **When the pieces share nothing**, there is no direction brief: each is a brief of its own, recorded with the one sketch.
+
+Give a piece `--wait <n>` only for an order the conversation states, with `n` the entry the earlier piece became, read from its `data.placed.n`. Record the pieces in the order they are meant to run, so each wait names an entry already on record.
+
+Every brief written is committed, in one commit carrying the briefs and nothing else ([Land it](#land-it)), and the hand-off names them all and ends with one checked `tugarcs` fence in place of the single `/arc` line ([Hand off](#hand-off)).
+
 ## Put it on a cycle
 
-A **cycle** is the record of a run of related work: lettered **sketches**, which say where it came from, and numbered **entries**, one brief each, which an arc carries once it opens. Every brief this skill writes is an entry on a cycle. The records live in the app's own store, outside the project, so the one mark this leaves in the working tree is the id line at the top of the brief, and the brief's commit below still carries the brief alone.
+A **cycle** is the record of a run of related work: lettered **sketches**, which say where it came from, and numbered **entries**, one brief each, which an arc carries once it opens. Every brief this skill writes is an entry on a cycle, save a direction brief, which is the sketch's link. The records live in the app's own store, outside the project, so the one mark this leaves in the working tree is the id line at the top of the brief, and the commit below still carries the briefs alone.
 
 Do it after the brief is written and before it is committed, in two moves: record the sketch, then record the brief, which puts it on its cycle in the same call.
 
@@ -111,7 +122,7 @@ The verb refuses a proposal it cannot take, and refuses the whole call with it: 
 
 **Commit the brief before you present it.** This is the last act before the hand-off, and it is not optional: a brief left uncommitted straggles in the working tree, and an arc opened on it forks from the base's last commit — so the worktree the arc walks on does not have the document the arc was opened on. The user forgets this step far more often than they mean to, which is why the skill does it rather than reminding them.
 
-The commit is one command, scoped to exactly the file you wrote and nothing else:
+The commit is one command, scoped to exactly the files you wrote and nothing else. Work that is more than one arc lands every brief it wrote, the direction brief included, in this one commit, with every path after `--paths` and a subject naming the run rather than one piece:
 
 ```bash
 tugtool commit --paths <path> --message "briefs(<slug>): Add brief for <what it decides, imperative, under 50 chars>"
@@ -138,3 +149,5 @@ where `<path>` is the file you just wrote and `<slug>` is that filename's stem w
 **The backticks are load-bearing.** A command line inside them is one object — a thing to do, which a surface reading your reply can offer to run, copy, or hand somewhere else. The same characters in a fenced block are a sample of text being quoted, and the same characters bare are prose. Write one inline-code span holding the whole line and nothing else: no fence, no leading prompt character, no trailing punctuation inside the span.
 
 Printing a line is not running one. The command is text in your reply until somebody sends it, which is the same promise the rest of this skill makes: the brief is written and landed, and what becomes of it is still the user's call.
+
+**More than one brief ends with a fence in place of the line.** When the work was written as several briefs, name each brief and the entry it became, and end with one `tugarcs` fence listing every piece's arc in the order it is meant to run: the arc's name (its brief's slug, as above), its brief's path, and an `after` only where the conversation stated an order that differs from the list's. The fence is how the run reaches its cycle when your answer ends. Check it before you write it, with `tugtool cycle statement -` fed the fence's JSON on stdin, and write it only on `ok`: a fence naming one brief for two arcs, or a brief that already carries another arc, answers `not a valid arc statement`, and the fix is a brief of its own for the piece, never a second arc on one brief. A direction brief is never in the fence, since it has no arc of its own.

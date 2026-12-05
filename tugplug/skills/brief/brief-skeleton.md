@@ -123,9 +123,12 @@
 >
 > One of:
 >
-> - **An arc** — the usual exit. Sketch what the first steps look like and any order
->   they must land in, so whoever walks the work starts from a shape rather than a
->   blank page. **Do not say whether the arc wants a plan.** Whether the work earns a
+> - **An arc** — the usual exit, and it is **one** arc. Every arc has a brief of its
+>   own, so a brief carries one: a numbered list of arcs here is a list of briefs not
+>   yet written, and work larger than one arc is written as several briefs. Sketch what
+>   the first steps look like and any order they must land in, so whoever walks the
+>   work starts from a shape rather than a blank page. **Do not say whether the arc
+>   wants a plan.** Whether the work earns a
 >   written, cold-reviewed plan before a step is walked is the `/arc` door's decision,
 >   made from this brief's content and the code when the brief is handed to it. A line
 >   here naming "a plan" as the successor is not read as an instruction by anything,
@@ -135,5 +138,8 @@
 >   like, and prose cannot settle it.
 > - **A wontfix** — when the finding is real and the answer is to do nothing. Say why,
 >   so the same investigation is not run again.
+> - **The briefs written from it** — for a direction brief, the one that holds the
+>   findings and decisions several pieces share and has no arc of its own. Name each
+>   brief written from it, in the order its arc is meant to run.
 
-<Which of the three, and what it looks like.>
+<Which of the four, and what it looks like.>

@@ -12,8 +12,11 @@ import {
   arcCommandText,
   arcNameFromBrief,
   arcRowReading,
+  briefHolder,
   entryStatedArc,
   parseArcStatement,
+  refusalWords,
+  statementRefusal,
   type ArcRowReading,
   type StatedArc,
 } from "@/lib/arc-statement";
@@ -44,11 +47,15 @@ describe("parseArcStatement", () => {
     test(c.name, () => {
       const parsed = parseArcStatement(c.spec);
       if (c.error !== undefined) {
-        expect("error" in parsed).toBe(true);
-        if ("error" in parsed) expect(parsed.error.split(": ")[0]).toBe(c.error);
+        // Undrawable is an error; refused whole but drawable is `refused`.
+        // Either is the core's refusal at the same path.
+        const reason = "error" in parsed ? parsed.error : parsed.refused;
+        expect(reason).toBeDefined();
+        expect(reason?.split(": ")[0]).toBe(c.error);
         return;
       }
       if ("error" in parsed) throw new Error(`${c.name}: ${parsed.error}`);
+      expect(parsed.refused).toBeUndefined();
       expect(parsed.arcs).toEqual(c.arcs ?? []);
       expect(parsed.warnings.length).toBe(c.warnings ?? 0);
     });
@@ -184,5 +191,110 @@ describe("isCycleOfProject", () => {
   test("another checkout does not", () => {
     expect(isCycleOfProject("/u/src/tug", "/u/src/tugboat")).toBe(false);
     expect(isCycleOfProject("/u/src/tug", "/u/src")).toBe(false);
+  });
+});
+
+describe("a refused statement", () => {
+  test("naming one brief twice is drawn with both arcs and refused at the later", () => {
+    const parsed = parseArcStatement(
+      '{"tugarcs": 1, "arcs": [{"name": "a", "brief": "briefs/x.md"}, {"name": "b", "brief": "./briefs/x.md"}]}',
+    );
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(parsed.refused?.startsWith("arcs[1].brief")).toBe(true);
+    expect(parsed.arcs.map((a) => [a.name, a.brief])).toEqual([
+      ["a", "briefs/x.md"],
+      ["b", "briefs/x.md"],
+    ]);
+  });
+
+  test("whose waits loop is drawn and refused", () => {
+    const parsed = parseArcStatement(
+      '{"tugarcs": 1, "arcs": [{"name": "a", "brief": "briefs/a.md", "after": ["b"]}, {"name": "b", "brief": "briefs/b.md"}]}',
+    );
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(parsed.refused?.startsWith("arcs[")).toBe(true);
+    expect(parsed.arcs.length).toBe(2);
+  });
+
+  test("that is not JSON is undrawable", () => {
+    expect("error" in parseArcStatement("not json")).toBe(true);
+  });
+});
+
+function on(brief: string, e: Partial<CycleEntryWire> & Pick<CycleEntryWire, "n" | "state">): CycleEntryWire {
+  return { brief, waits: [], added: "2026-11-27T00:00:00Z", ...e };
+}
+
+describe("briefHolder", () => {
+  const arc = { name: "beta", brief: "briefs/x.md" };
+
+  test("an entry queued under another name holds the brief", () => {
+    for (const state of ["ready", "waiting"] as const) {
+      const held = on("briefs/x.md", { n: 1, state, name: "alpha" });
+      expect(briefHolder(arc, [cycle([held])])).toBe(held);
+    }
+  });
+
+  test("the arc's own queued entry does not, by its name or the name it was listed as", () => {
+    expect(briefHolder(arc, [cycle([on("briefs/x.md", { n: 1, state: "ready", name: "beta" })])])).toBeNull();
+    expect(
+      briefHolder(arc, [cycle([on("briefs/x.md", { n: 1, state: "waiting", name: "q", listed_as: "beta" })])]),
+    ).toBeNull();
+  });
+
+  test("a running or joined entry holds, named by its arc, even for its own name", () => {
+    for (const state of ["running", "joined"] as const) {
+      const held = on("./briefs/x.md", { n: 2, state, name: "beta", arc: { name: "beta" } });
+      expect(briefHolder(arc, [cycle([held])])).toBe(held);
+    }
+    const refusal = statementRefusal(
+      [{ name: "gamma", brief: "briefs/x.md" }],
+      [cycle([on("briefs/x.md", { n: 1, state: "joined", name: "q", arc: { name: "real" } })])],
+      null,
+    );
+    expect(refusal).toBe("arcs[0].brief: briefs/x.md already carries arc real; write a brief of its own for gamma");
+  });
+
+  test("a dropped entry, or one with no holder name, holds nothing", () => {
+    expect(briefHolder(arc, [cycle([on("briefs/x.md", { n: 1, state: "dropped", name: "alpha" })])])).toBeNull();
+    expect(briefHolder(arc, [cycle([on("briefs/x.md", { n: 1, state: "ready" })])])).toBeNull();
+  });
+
+  test("an entry on another brief holds nothing", () => {
+    expect(briefHolder(arc, [cycle([on("briefs/y.md", { n: 1, state: "ready", name: "alpha" })])])).toBeNull();
+  });
+});
+
+describe("statementRefusal", () => {
+  const queued = on("briefs/x.md", { n: 1, state: "ready", name: "alpha", stated_by: { session: "own" } });
+
+  test("checks only arcs no entry names, and words the first held brief as the core does", () => {
+    const cycles = [cycle([queued, on("briefs/z.md", { n: 2, state: "ready", name: "zeta" })])];
+    expect(
+      statementRefusal(
+        [
+          { name: "zeta", brief: "briefs/x.md" },
+          { name: "beta", brief: "briefs/x.md" },
+        ],
+        cycles,
+        null,
+      ),
+    ).toBe("arcs[1].brief: briefs/x.md already carries arc alpha; write a brief of its own for beta");
+    expect(statementRefusal([{ name: "gamma", brief: "briefs/y.md" }], cycles, null)).toBeNull();
+  });
+
+  test("passes over its own session's queued entries the frame no longer names, and no other session's", () => {
+    const arcs = [{ name: "beta", brief: "briefs/x.md" }];
+    expect(statementRefusal(arcs, [cycle([queued])], "own")).toBeNull();
+    expect(statementRefusal(arcs, [cycle([queued])], "other")).not.toBeNull();
+    const theirs = { ...queued, stated_by: { session: "other" } };
+    expect(statementRefusal(arcs, [cycle([theirs])], "own")).not.toBeNull();
+  });
+
+  test("refusalWords drops the leading path", () => {
+    expect(refusalWords("arcs[1].brief: briefs/x.md already carries arc alpha")).toBe(
+      "briefs/x.md already carries arc alpha",
+    );
+    expect(refusalWords("arcs[0].after: the waits close a loop through a")).toBe("the waits close a loop through a");
   });
 });

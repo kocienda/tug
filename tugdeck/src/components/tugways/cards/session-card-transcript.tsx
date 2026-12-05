@@ -1371,7 +1371,9 @@ const StreamedTextGate: React.FC<StreamedTextGateProps> = ({
  * pass hands the block to {@link useRunOffers}, keyed under `runScope` (the
  * message), with `commandsFinal` saying whether the turn has finished.
  * A statement of arcs in the prose is made live the same way, its rows read
- * against the cycles of the project the annotation resolves against.
+ * against the cycles of the project the annotation resolves against, and
+ * `sessionId` is the card's session, whose own queued arcs a restated fence
+ * releases when it is judged for a brief another arc already carries.
  */
 const AssistantTextBody: React.FC<{
   streamingStore: PropertyStore;
@@ -1379,10 +1381,11 @@ const AssistantTextBody: React.FC<{
   annotation: AnnotationContext | undefined;
   runScope: string;
   commandsFinal: boolean;
-}> = ({ streamingStore, streamingPath, annotation, runScope, commandsFinal }) => {
+  sessionId: string;
+}> = ({ streamingStore, streamingPath, annotation, runScope, commandsFinal, sessionId }) => {
   const { onAnnotated: portalsAnnotated, portals } = useAnnotationPortals(annotation);
   const offersAnnotated = useRunOffers(runScope, commandsFinal);
-  const arcsAnnotated = useArcStatements(annotation?.commitRoot ?? null);
+  const arcsAnnotated = useArcStatements(annotation?.commitRoot ?? null, sessionId);
   const onAnnotated = React.useCallback(
     (container: HTMLElement): void => {
       portalsAnnotated(container);
@@ -1741,6 +1744,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
             annotation={annotation}
             runScope={message.messageKey}
             commandsFinal={committed}
+            sessionId={session.tugSessionId}
           />
         </StreamedTextGate>,
       );

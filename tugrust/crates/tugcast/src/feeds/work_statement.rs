@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 use tugarc_core::statement::{Stated, read_answer, state_arcs};
 use tugarc_core::work_log::{By, Privacy};
 use tugcore::instance::Paths;
@@ -88,7 +88,11 @@ pub async fn run_statement_follower(
         .await
         {
             Ok(Read::Stated(stated)) => {
-                debug!(session = %session, status = ?stated.status, arcs = stated.arcs.len(), "arc statement applied")
+                if let Some(reason) = &stated.refused {
+                    info!(session = %session, reason = %reason, "arc statement refused")
+                } else {
+                    debug!(session = %session, status = ?stated.status, arcs = stated.arcs.len(), "arc statement applied")
+                }
             }
             Ok(Read::Failed(err)) => {
                 warn!(session = %session, error = %err, "arc statement could not be applied")

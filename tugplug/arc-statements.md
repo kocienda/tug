@@ -10,8 +10,8 @@ When you lay out a run of arcs for the user to open, one after another, Tug can 
 
 ```tugarcs
 {"tugarcs": 1, "arcs": [
-  {"name": "search-index", "brief": "briefs/search-brief.md", "label": "Build the index"},
-  {"name": "search-query", "brief": "briefs/search-brief.md", "label": "Answer queries"},
+  {"name": "search-index", "brief": "briefs/search-index-brief.md", "label": "Build the index"},
+  {"name": "search-query", "brief": "briefs/search-query-brief.md", "label": "Answer queries"},
   {"name": "export-csv", "brief": "briefs/export-brief.md", "label": "CSV export", "after": []}
 ]}
 ```
@@ -19,7 +19,7 @@ When you lay out a run of arcs for the user to open, one after another, Tug can 
 - `tugarcs`: the number 1.
 - `arcs`: the arcs, 1 to 40, in the order they are meant to run.
 - `name`: the arc's name, as `/arc` would take it.
-- `brief`: the brief's path, relative to the project root.
+- `brief`: the brief's path, relative to the project root. **Every arc names a brief of its own**: a list naming one brief for two arcs, or a brief that already carries another arc (one open, landed, or queued under another name), is refused whole. Work larger than one arc is several briefs, written before the fence.
 - `label`: optional, a few words for the arc, at most 60 characters. Absent, the arc is headed by its brief's title.
 - `after`: optional, the names of the arcs this one waits on. Absent, an arc waits on the one before it in the list, and the first waits on nothing. `[]` waits on nothing, which is how two arcs run side by side.
 
@@ -37,7 +37,7 @@ When your answer ends, each arc is queued on the cycle that holds its brief, wai
 
 ```bash
 tugtool cycle statement - <<'SPEC'
-{"tugarcs": 1, "arcs": [{"name": "search-index", "brief": "briefs/search-brief.md"}]}
+{"tugarcs": 1, "arcs": [{"name": "search-index", "brief": "briefs/search-index-brief.md"}]}
 SPEC
 ```
 
@@ -45,10 +45,10 @@ It writes nothing, and answers one of three ways:
 
 - **`ok: <n> arcs` and nothing more.** Write the fence.
 - **`ok: <n> arcs` followed by `warning:` lines.** The run would be read, repaired as each warning says; a brief that is not on disk skips its arc. Fix what each names and check again.
-- **`not a valid arc statement: <path>: <reason>`**, exit 2. Nothing would be read. Fix the field the path names.
+- **`not a valid arc statement: <path>: <reason>`**, exit 2. Nothing would be read. Fix the field the path names. A brief named for two arcs, or one that `already carries arc <other>`, is answered by writing a brief of its own for the piece, never by naming the same brief again.
 
 **Never write a `tugarcs` fence you have not checked.** Once it is in your answer, what was wrong with it is shown to nobody.
 
 ## The card draws it
 
-The Session card draws the fence as the run it declares, one row per arc with the arc's state on its cycle: queued, running, landed. So do not repeat the list in prose beneath it; say what the run is for, and let the rows say where each arc stands.
+The Session card draws the fence as the run it declares, one row per arc with the arc's state on its cycle: queued, running, landed. So do not repeat the list in prose beneath it; say what the run is for, and let the rows say where each arc stands. A refused run draws its rows as Refused, with the reason under them, so a list the reader will not queue is never silent.

@@ -1599,11 +1599,24 @@ mod tests {
     /// The project with S1's list naming q-x and S2's naming r-x and r-y.
     fn two_list_project() -> (TempDir, PathBuf, Paths, String) {
         let (t, repo, paths, id) = project();
+        // The second session's run starts on a brief of its own the cycle
+        // holds, since every arc has a brief of its own.
+        add_entry(
+            &paths,
+            &repo,
+            &id,
+            NewEntry {
+                brief: "briefs/y-brief.md".into(),
+                from: vec!["A".into()],
+                ..NewEntry::default()
+            },
+        )
+        .unwrap();
         state_arcs(&paths, &repo, &fence(&[("q-x", "x", None)]), &by(S1, 2)).unwrap();
         state_arcs(
             &paths,
             &repo,
-            &fence(&[("r-x", "x", None), ("r-y", "y", None)]),
+            &fence(&[("r-x", "y", None), ("r-y", "z", None)]),
             &by(S2, 3),
         )
         .unwrap();

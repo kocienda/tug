@@ -664,22 +664,30 @@ fn run_statement(paths: &Paths, source: &str, json: bool) -> Result<(), AppError
             .map_err(|e| AppError::Exit1("failed", format!("cannot read {source}: {e}")))?
     };
     // The refusal is the check's answer, so it is printed as the answer is,
-    // with no `error:` before it.
-    let (parsed, mut warnings) = match statement::parse_fence(&statement::spec_text(&text)) {
-        Ok(parsed) => parsed,
-        Err(e) => {
-            let refused = AppError::Exit2(
-                "invalid_statement",
-                format!("not a valid arc statement: {e}"),
-            );
-            if json {
-                return Err(refused);
-            }
-            println!("{}", refused.message());
-            return Err(AppError::Reported(2));
+    // with no `error:` before it. A brief another arc already holds refuses
+    // the statement the same way a malformed one is refused, since the reader
+    // would write nothing for it either.
+    let refuse = |e: String| -> AppError {
+        let refused = AppError::Exit2(
+            "invalid_statement",
+            format!("not a valid arc statement: {e}"),
+        );
+        if json {
+            return refused;
         }
+        println!("{}", refused.message());
+        AppError::Reported(2)
     };
+    let (parsed, mut warnings) =
+        statement::parse_fence(&statement::spec_text(&text)).map_err(refuse)?;
     let repo = repo()?;
+    statement::held(
+        paths,
+        &repo,
+        &parsed,
+        &crate::session_identity::work_by(None),
+    )
+    .map_err(refuse)?;
     warnings.extend(statement::check(paths, &repo, &parsed));
     if json {
         print_ok(

@@ -8,7 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use tugcore::instance::Paths;
 
-use crate::cycle::normal_brief;
+use crate::cycle::{
+    CycleEntry, EntryState, arc_log_text, brief_holder, cycles, entry_states, is_carried,
+    normal_brief,
+};
+use crate::work_log::By;
 use crate::log::validate_arc_name;
 use crate::ops::main_repo_root;
 
@@ -198,9 +202,10 @@ fn outside_checkout(brief: &str) -> bool {
 /// Each brief path is put in the one spelling entries compare in, and an arc
 /// whose brief is empty or outside the checkout is left out with a warning.
 /// An `after` naming no arc of the statement may name one already on the
-/// cycle, which only the apply can say, so it is kept and warned of. Waits
-/// that close a loop among the statement's own arcs refuse the statement
-/// whole, since no order can satisfy them.
+/// cycle, which only the apply can say, so it is kept and warned of. Two
+/// arcs naming one brief refuse the statement whole, since every arc has a
+/// brief of its own. Waits that close a loop among the statement's own arcs
+/// refuse it whole too, since no order can satisfy them.
 pub fn vet(arcs: Vec<StatedArc>) -> Result<(Vec<StatedArc>, Vec<String>), String> {
     let mut warnings = Vec::new();
     let mut kept: Vec<(usize, StatedArc)> = Vec::new();
@@ -229,6 +234,14 @@ pub fn vet(arcs: Vec<StatedArc>) -> Result<(Vec<StatedArc>, Vec<String>), String
             }
         }
     }
+    for (k, (j, arc)) in kept.iter().enumerate() {
+        if let Some((_, first)) = kept[..k].iter().find(|(_, a)| a.brief == arc.brief) {
+            return Err(format!(
+                "arcs[{j}].brief: {} is also the brief of {}; every arc needs a brief of its own",
+                arc.brief, first.name
+            ));
+        }
+    }
     if let Some(at) = statement_loop(&kept) {
         let (i, arc) = &kept[at];
         return Err(format!(
@@ -237,6 +250,76 @@ pub fn vet(arcs: Vec<StatedArc>) -> Result<(Vec<StatedArc>, Vec<String>), String
         ));
     }
     Ok((kept.into_iter().map(|(_, a)| a).collect(), warnings))
+}
+
+/// Whether `statement` puts a second arc on a brief another arc holds: the
+/// half of the one-brief rule that needs this checkout's cycles and arc log.
+/// Read-only, and it mints no brief record.
+///
+/// Each arc's brief is asked who holds it ([`brief_holder`]), and the first
+/// held one refuses the statement whole. Two arcs whose briefs are spelled
+/// differently but are one brief refuse it too. A brief with no record is
+/// new, so nothing holds it. It passes over what the apply would add no arc
+/// for: an arc already carried by an open or joined arc, and one already
+/// queued under its name on the same brief, are no new arc, and a
+/// fence releases the entries it replaces, those its own session queued
+/// that are not yet opened and that it no longer names, since a fence is the
+/// whole of what remains. A prose statement only adds, and releases nothing.
+pub fn held(paths: &Paths, repo: &Path, statement: &Statement, by: &By) -> Result<(), String> {
+    let records = cycles(paths, repo);
+    let log = arc_log_text(paths, repo);
+    let names: BTreeSet<&str> = statement.arcs.iter().map(|a| a.name.as_str()).collect();
+    let fence = statement.source == Source::Fence;
+    let released = |_: &crate::cycle::CycleRecord, e: &CycleEntry, state: EntryState| {
+        fence
+            && matches!(state, EntryState::Ready | EntryState::Waiting)
+            && e.stated_by.as_ref().is_some_and(|s| by.is_own(&s.session))
+            && e.arc_name.as_deref().is_some_and(|n| !names.contains(n))
+    };
+    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    for (i, arc) in statement.arcs.iter().enumerate() {
+        let carried = records.iter().flat_map(|r| &r.entries).any(|e| {
+            let named = e.arc_name.as_deref() == Some(arc.name.as_str())
+                || e.arc.as_ref().is_some_and(|l| l.name == arc.name)
+                || e.listed_as.as_deref() == Some(arc.name.as_str());
+            named && is_carried(&log, e)
+        });
+        if carried {
+            continue;
+        }
+        let Some(brief) = crate::brief::resolve(paths, repo, &arc.brief) else {
+            continue;
+        };
+        if let Some(first) = seen.get(&brief.id) {
+            return Err(format!(
+                "arcs[{i}].brief: {} is also the brief of {first}; every arc needs a brief of its own",
+                arc.brief
+            ));
+        }
+        seen.insert(brief.id.clone(), arc.name.as_str());
+        // An arc already queued under its name on this brief is restated,
+        // not added: the apply names its entry again and adds no arc.
+        let restated = records.iter().any(|r| {
+            let states: BTreeMap<u32, EntryState> = entry_states(&log, r).into_iter().collect();
+            r.entries.iter().any(|e| {
+                e.arc_name.as_deref() == Some(arc.name.as_str())
+                    && e.brief_id == brief.id
+                    && states.get(&e.n).is_some_and(|s| !s.is_settled())
+            })
+        });
+        if restated {
+            continue;
+        }
+        if let Some(holder) =
+            brief_holder(&log, &records, Some(&brief.id), &arc.brief, &arc.name, &released)
+        {
+            return Err(format!(
+                "arcs[{i}].brief: {} already carries arc {}; write a brief of its own for {}",
+                arc.brief, holder.arc, arc.name
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The index of an arc on a loop through the statement's own waits: each arc
@@ -713,6 +796,32 @@ mod tests {
                 .starts_with("arcs[0].after")
         );
         assert_eq!(read_answer(&format!("```tugarcs\n{looped}\n```\n")), None);
+    }
+
+    #[test]
+    fn one_brief_named_for_two_arcs_refuses_the_statement() {
+        let shared = "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"briefs/a.md\"}, \
+                      {\"name\": \"two\", \"brief\": \"briefs/a.md\"}]}";
+        let err = parse_fence(shared).unwrap_err();
+        assert_eq!(
+            err,
+            "arcs[1].brief: briefs/a.md is also the brief of one; every arc needs a brief of its own"
+        );
+        assert_eq!(read_answer(&format!("```tugarcs\n{shared}\n```\n")), None);
+        assert_eq!(
+            read_answer("/arc one @briefs/a.md\n/arc two @briefs/a.md\n"),
+            None,
+            "a prose list is refused the same way"
+        );
+        let spelled = "{\"tugarcs\": 1, \"arcs\": [{\"name\": \"one\", \"brief\": \"./briefs/a.md\"}, \
+                       {\"name\": \"two\", \"brief\": \"briefs/b.md\"}, \
+                       {\"name\": \"three\", \"brief\": \"briefs/a.md\"}]}";
+        assert!(
+            parse_fence(spelled)
+                .unwrap_err()
+                .starts_with("arcs[2].brief: briefs/a.md is also the brief of one;"),
+            "two spellings of one path are one brief"
+        );
     }
 
     #[test]

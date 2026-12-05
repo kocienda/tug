@@ -36,7 +36,9 @@ use super::store::*;
 /// never touched. A statement none of whose arcs is on a cycle is held, in
 /// the session's statement record. Nothing is written for a private session,
 /// and a statement equal to the stored one that moves nothing appends no
-/// line.
+/// line. A statement that names one brief for two arcs, or a brief another
+/// arc already holds, is refused whole and writes nothing: every arc has a
+/// brief of its own.
 pub fn state_arcs(
     paths: &Paths,
     repo: &Path,
@@ -177,6 +179,7 @@ fn apply(
         arcs: Vec::new(),
         removed: BTreeMap::new(),
         warnings: Vec::new(),
+        refused: None,
     };
     let session = match by.public_session() {
         None => return Ok(out),
@@ -193,11 +196,21 @@ fn apply(
             }
         }
         Err(e) => {
-            out.warnings.push(e);
+            out.warnings.push(e.clone());
+            out.status = StatedStatus::Refused;
+            out.refused = Some(e);
             return Ok(out);
         }
     };
     let statement = &vetted;
+    // A brief another arc holds refuses the statement whole, before any
+    // brief is minted or any cycle is touched.
+    if let Err(e) = held(paths, repo, statement, by) {
+        out.warnings.push(e.clone());
+        out.status = StatedStatus::Refused;
+        out.refused = Some(e);
+        return Ok(out);
+    }
     if !valid_session_id(&session) {
         return Err(ArcError::Refused(format!(
             "{session} is not a session id a statement can be kept under"
@@ -895,9 +908,19 @@ mod apply_tests {
         let temp = TempDir::new().unwrap();
         let repo = temp.path().join("repo");
         fs::create_dir_all(repo.join("briefs")).unwrap();
+        for stem in OWN {
+            brief(&repo, stem);
+        }
         let paths = Paths::under(&temp.path().join("state"));
         (temp, repo, paths)
     }
+
+    /// The briefs these tests' arcs have of their own: every arc has a
+    /// brief of its own, so each one a list names is on disk to read.
+    const OWN: [&str; 16] = [
+        "aa", "bb", "cc", "dd", "ee", "ff", "xx", "yy", "by-hand", "x-one", "x-two", "x-three",
+        "x-six", "x-nine", "p-two", "p-six",
+    ];
 
     /// `briefs/<stem>-brief.md`, written to disk.
     fn brief(repo: &Path, stem: &str) -> String {
@@ -929,11 +952,18 @@ mod apply_tests {
     /// leaves one.
     fn cycle_with(paths: &Paths, repo: &Path, stem: &str) -> String {
         let (id, _) = sketched(paths, repo);
+        free_entry(paths, repo, &id, stem);
+        id
+    }
+
+    /// Brief `stem` added to cycle `id` in a free entry, as the brief skill
+    /// records each brief of a run.
+    fn free_entry(paths: &Paths, repo: &Path, id: &str, stem: &str) {
         let path = brief(repo, stem);
         add_entry(
             paths,
             repo,
-            &id,
+            id,
             NewEntry {
                 brief: path,
                 from: vec!["A".into()],
@@ -941,7 +971,6 @@ mod apply_tests {
             },
         )
         .unwrap();
-        id
     }
 
     fn by(session: &str, turn: u32) -> By {
@@ -1079,31 +1108,37 @@ mod apply_tests {
         "liven-cast-people",
     ];
 
-    /// The seven liven statements, in order, each as `(turn, arcs)`.
+    const TURN_2: [&str; 8] = [
+        "liven-tooled-ground",
+        "liven-neomod-spike",
+        "liven-prop-rig-spike",
+        "liven-tooled-one-look",
+        "liven-default-style",
+        "liven-neomod-style",
+        "liven-prop-rig",
+        "liven-rigged-cast",
+    ];
+
+    const TURN_4: [&str; 4] = [
+        "liven-neomod-cast",
+        "liven-figures-study",
+        "liven-figures-default",
+        "liven-figures-neomod",
+    ];
+
+    /// The seven liven statements, in order, each as `(turn, arcs)`. Every
+    /// arc has a brief of its own, named for it.
     fn liven() -> Vec<(u32, Vec<(&'static str, &'static str)>)> {
-        let cast = |names: &[&'static str]| -> Vec<(&'static str, &'static str)> {
-            names.iter().map(|n| (*n, "liven-rigged-cast")).collect()
+        let own = |names: &[&'static str]| -> Vec<(&'static str, &'static str)> {
+            names.iter().map(|n| (*n, *n)).collect()
         };
-        let birds = ("liven-cast-birds", "liven-cast-animals");
-        let beasts = ("liven-cast-beasts", "liven-cast-animals");
-        let trees = ("liven-cast-trees", "liven-cast-flora");
-        let flowers = ("liven-cast-flowers", "liven-cast-flora");
-        let t2 = vec![
-            ("liven-tooled-ground", "liven-tooled-one-look"),
-            ("liven-neomod-spike", "liven-neomod-manner"),
-            ("liven-prop-rig-spike", "liven-prop-rig"),
-            ("liven-tooled-one-look", "liven-tooled-one-look"),
-            ("liven-default-style", "liven-default-manner"),
-            ("liven-neomod-style", "liven-neomod-manner"),
-            ("liven-prop-rig", "liven-prop-rig"),
-            ("liven-rigged-cast", "liven-rigged-cast"),
-        ];
-        let t4 = vec![
-            ("liven-neomod-cast", "liven-neomod-cast"),
-            ("liven-figures-study", "liven-figures"),
-            ("liven-figures-default", "liven-figures"),
-            ("liven-figures-neomod", "liven-figures"),
-        ];
+        let cast = own;
+        let birds = ("liven-cast-birds", "liven-cast-birds");
+        let beasts = ("liven-cast-beasts", "liven-cast-beasts");
+        let trees = ("liven-cast-trees", "liven-cast-trees");
+        let flowers = ("liven-cast-flowers", "liven-cast-flowers");
+        let t2 = own(&TURN_2);
+        let t4 = own(&TURN_4);
         let t10 = cast(&TURN_10);
         let t11 = vec![birds, beasts];
         let mut t12 = vec![birds, beasts];
@@ -1124,23 +1159,21 @@ mod apply_tests {
         ]
     }
 
-    /// A scratch project with the nine liven briefs on disk and a cycle
-    /// holding the first of them.
+    /// A scratch project with every liven arc's brief on disk and a cycle
+    /// holding the first of them and the cast's, as the brief skill records
+    /// a run's briefs. The fourth and eleventh lists' briefs are on no
+    /// cycle, so those lists are held.
     fn liven_project() -> (TempDir, PathBuf, Paths, String) {
         let (t, repo, paths) = scratch();
-        for stem in [
-            "liven-neomod-manner",
-            "liven-prop-rig",
-            "liven-default-manner",
-            "liven-rigged-cast",
-            "liven-neomod-cast",
-            "liven-figures",
-            "liven-cast-animals",
-            "liven-cast-flora",
-        ] {
-            brief(&repo, stem);
+        for (_, arcs) in liven() {
+            for (_, stem) in arcs {
+                brief(&repo, stem);
+            }
         }
         let id = cycle_with(&paths, &repo, "liven-tooled-one-look");
+        for stem in TURN_10 {
+            free_entry(&paths, &repo, &id, stem);
+        }
         (t, repo, paths, id)
     }
 
@@ -1269,14 +1302,14 @@ mod apply_tests {
                     &paths,
                     &repo,
                     "liven-neomod-spike",
-                    "briefs/liven-neomod-manner-brief.md",
+                    "briefs/liven-neomod-spike-brief.md",
                     "2026-11-02T00:00:00Z",
                 );
                 open(
                     &paths,
                     &repo,
                     "liven-prop-rig-spike",
-                    "briefs/liven-prop-rig-brief.md",
+                    "briefs/liven-prop-rig-spike-brief.md",
                     "2026-11-02T00:01:00Z",
                 );
                 log_append(
@@ -1317,7 +1350,7 @@ mod apply_tests {
     fn a_statement_restated_word_for_word_writes_nothing() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
-        let mut st = statement(Source::Fence, &[("aa", "p"), ("bb", "p"), ("cc", "p")]);
+        let mut st = statement(Source::Fence, &[("aa", "p"), ("bb", "bb"), ("cc", "cc")]);
         st.arcs[1].label = Some("The second".into());
         state_arcs(&paths, &repo, &st, &by(S1, 1)).unwrap();
         let file = record(&paths, &repo, &id)
@@ -1341,17 +1374,18 @@ mod apply_tests {
     fn a_fence_replaces_a_disjoint_list_and_a_prose_list_only_adds() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
+        free_entry(&paths, &repo, &id, "ee");
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("aa", "p"), ("bb", "p")]),
+            &statement(Source::Fence, &[("aa", "p"), ("bb", "bb")]),
             &by(S1, 1),
         )
         .unwrap();
         let stated = state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("cc", "p"), ("dd", "p")]),
+            &statement(Source::Fence, &[("cc", "p"), ("dd", "dd")]),
             &by(S1, 2),
         )
         .unwrap();
@@ -1363,7 +1397,7 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Prose, &[("ee", "p"), ("ff", "p")]),
+            &statement(Source::Prose, &[("ee", "ee"), ("ff", "ff")]),
             &by(S1, 3),
         )
         .unwrap();
@@ -1376,17 +1410,17 @@ mod apply_tests {
         let id = cycle_with(&paths, &repo, "p");
         let five = [
             ("aa", "p"),
-            ("bb", "p"),
-            ("cc", "p"),
-            ("dd", "p"),
-            ("ee", "p"),
+            ("bb", "bb"),
+            ("cc", "cc"),
+            ("dd", "dd"),
+            ("ee", "ee"),
         ];
         state_arcs(&paths, &repo, &statement(Source::Fence, &five), &by(S1, 1)).unwrap();
         let before = queued(&paths, &repo, &id);
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Prose, &[("cc", "p")]),
+            &statement(Source::Prose, &[("cc", "cc")]),
             &by(S1, 2),
         )
         .unwrap();
@@ -1410,7 +1444,7 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("aa", "p"), ("bb", "p")]),
+            &statement(Source::Fence, &[("aa", "p"), ("bb", "bb")]),
             &by(S1, 1),
         )
         .unwrap();
@@ -1433,7 +1467,7 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("aa", "p"), ("cc", "p")]),
+            &statement(Source::Fence, &[("aa", "p"), ("cc", "cc")]),
             &by(S1, 3),
         )
         .unwrap();
@@ -1475,7 +1509,7 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("aa", "p"), ("bb", "p")]),
+            &statement(Source::Fence, &[("aa", "p"), ("bb", "bb")]),
             &by(S1, 1),
         )
         .unwrap();
@@ -1485,12 +1519,12 @@ mod apply_tests {
             &repo,
             QueueArc {
                 arc: "by-hand",
-                brief: "briefs/p-brief.md",
+                brief: "briefs/by-hand-brief.md",
                 cycle: Some(&id),
                 label: None,
                 waits: Vec::new(),
                 after: Some("bb"),
-                from: Vec::new(),
+                from: vec!["A".into()],
                 by: &none,
             },
         )
@@ -1519,12 +1553,12 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("xx", "p"), ("yy", "p")]),
+            &statement(Source::Fence, &[("xx", "p"), ("yy", "yy")]),
             &by(S2, 1),
         )
         .unwrap();
         let theirs: Vec<CycleEntry> = queued(&paths, &repo, &id);
-        let mut st = statement(Source::Fence, &[("xx", "p"), ("aa", "p")]);
+        let mut st = statement(Source::Fence, &[("xx", "p"), ("aa", "aa")]);
         st.arcs[0].label = Some("Mine now".into());
         let stated = state_arcs(&paths, &repo, &st, &by(S1, 1)).unwrap();
         assert_eq!(stated.arcs[0].class, Some(Class::Foreign));
@@ -1535,7 +1569,7 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("aa", "p")]),
+            &statement(Source::Fence, &[("aa", "aa")]),
             &by(S1, 2),
         )
         .unwrap();
@@ -1628,7 +1662,7 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Prose, &[("aa", "q"), ("bb", "q")]),
+            &statement(Source::Prose, &[("aa", "q"), ("bb", "bb")]),
             &by(S1, 1),
         )
         .unwrap();
@@ -1677,7 +1711,7 @@ mod apply_tests {
     fn after_sets_the_waits_and_an_empty_after_waits_on_nothing() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
-        let mut st = statement(Source::Fence, &[("aa", "p"), ("bb", "p"), ("cc", "p")]);
+        let mut st = statement(Source::Fence, &[("aa", "p"), ("bb", "bb"), ("cc", "cc")]);
         st.arcs[1].after = Some(Vec::new());
         st.arcs[2].after = Some(vec!["aa".into()]);
         state_arcs(&paths, &repo, &st, &by(S1, 1)).unwrap();
@@ -1701,10 +1735,12 @@ mod apply_tests {
             .dir
             .join(crate::cycle::CYCLE_JSON);
         let bytes = fs::read(&file).unwrap();
-        let mut st = statement(Source::Fence, &[("aa", "p"), ("bb", "p")]);
+        let mut st = statement(Source::Fence, &[("aa", "p"), ("bb", "bb")]);
         st.arcs[0].after = Some(vec!["bb".into()]);
         let stated = state_arcs(&paths, &repo, &st, &by(S1, 1)).unwrap();
         assert_eq!(fs::read(&file).unwrap(), bytes);
+        assert_eq!(stated.status, StatedStatus::Refused);
+        assert!(stated.refused.as_deref().is_some_and(|r| r.contains("loop")));
         assert!(
             stated
                 .arcs
@@ -1744,6 +1780,14 @@ mod apply_tests {
     fn two_sessions_stating_at_once_lose_nothing() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
+        // Each session's run starts on a brief of its own the cycle holds.
+        for t in 0..8 {
+            let stems = [format!("t{t}-aa"), format!("t{t}-bb"), format!("t{t}-cc")];
+            for stem in &stems {
+                brief(&repo, stem);
+            }
+            free_entry(&paths, &repo, &id, &stems[0]);
+        }
         std::thread::scope(|scope| {
             for t in 0..8 {
                 let (paths, repo) = (&paths, &repo);
@@ -1752,7 +1796,10 @@ mod apply_tests {
                     let a = format!("t{t}-aa");
                     let b = format!("t{t}-bb");
                     let c = format!("t{t}-cc");
-                    let st = statement(Source::Fence, &[(&a, "p"), (&b, "p"), (&c, "p")]);
+                    let st = statement(
+                        Source::Fence,
+                        &[(a.as_str(), a.as_str()), (b.as_str(), b.as_str()), (c.as_str(), c.as_str())],
+                    );
                     state_arcs(paths, repo, &st, &by(&session, 1)).unwrap();
                 });
             }
@@ -1775,14 +1822,13 @@ mod apply_tests {
     #[test]
     fn a_rotated_segment_states_into_its_lines_record() {
         let (_t, repo, paths) = scratch();
-        brief(&repo, "x");
-        let list = statement(Source::Fence, &[("x-one", "x"), ("x-two", "x")]);
+        let list = statement(Source::Fence, &[("x-one", "x-one"), ("x-two", "x-two")]);
         state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
         assert_eq!(held(&paths, &repo, S1).len(), 2);
 
         // The rotation states a different list: it replaces the line's held
         // list, sharing no name with it, and leaves no second record.
-        let other = statement(Source::Fence, &[("x-three", "x")]);
+        let other = statement(Source::Fence, &[("x-three", "x-three")]);
         state_arcs(&paths, &repo, &other, &rotated(S2, 1, &[S1])).unwrap();
         let all = statements(&paths, &repo);
         assert_eq!(all.len(), 1, "one record for the line");
@@ -1803,18 +1849,17 @@ mod apply_tests {
     #[test]
     fn a_fence_replaces_a_held_list_it_shares_no_name_with() {
         let (_t, repo, paths) = scratch();
-        brief(&repo, "x");
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("x-one", "x")]),
+            &statement(Source::Fence, &[("x-one", "x-one")]),
             &by(S1, 2),
         )
         .unwrap();
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Fence, &[("x-two", "x")]),
+            &statement(Source::Fence, &[("x-two", "x-two")]),
             &by(S1, 3),
         )
         .unwrap();
@@ -1824,14 +1869,14 @@ mod apply_tests {
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Prose, &[("x-two", "x"), ("x-six", "x")]),
+            &statement(Source::Prose, &[("x-two", "x-two"), ("x-six", "x-six")]),
             &by(S1, 4),
         )
         .unwrap();
         state_arcs(
             &paths,
             &repo,
-            &statement(Source::Prose, &[("x-nine", "x")]),
+            &statement(Source::Prose, &[("x-nine", "x-nine")]),
             &by(S1, 5),
         )
         .unwrap();
@@ -1847,8 +1892,7 @@ mod apply_tests {
     #[test]
     fn the_same_list_is_the_same_whatever_its_spelling() {
         let (_t, repo, paths) = scratch();
-        brief(&repo, "x");
-        let list = statement(Source::Fence, &[("x-one", "x"), ("x-two", "x")]);
+        let list = statement(Source::Fence, &[("x-one", "x-one"), ("x-two", "x-two")]);
         state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
         let lines = work_lines(&paths, &repo).len();
 
@@ -1896,7 +1940,7 @@ mod apply_tests {
     fn a_keeper_take_off_sticks_when_the_list_is_restated_in_another_spelling() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
-        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p")]);
+        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p-two")]);
         state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
         let two = queued(&paths, &repo, &id)
             .into_iter()
@@ -1927,7 +1971,7 @@ mod apply_tests {
     fn an_entry_dropped_by_hand_is_not_added_back_by_the_same_list() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
-        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p")]);
+        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p-two")]);
         state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
         let two = queued(&paths, &repo, &id)
             .into_iter()
@@ -1951,7 +1995,7 @@ mod apply_tests {
         // A different list is a fresh decision, and queues it again.
         let other = statement(
             Source::Fence,
-            &[("p-one", "p"), ("p-two", "p"), ("p-six", "p")],
+            &[("p-one", "p"), ("p-two", "p-two"), ("p-six", "p-six")],
         );
         state_arcs(&paths, &repo, &other, &by(S1, 4)).unwrap();
         assert!(live(&paths, &repo).contains("p-two"));
@@ -1961,7 +2005,7 @@ mod apply_tests {
     fn a_cycle_closed_by_hand_is_not_reopened_by_the_same_list() {
         let (_t, repo, paths) = scratch();
         let id = cycle_with(&paths, &repo, "p");
-        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p")]);
+        let list = statement(Source::Fence, &[("p-one", "p"), ("p-two", "p-two")]);
         state_arcs(&paths, &repo, &list, &by(S1, 2)).unwrap();
 
         let done = crate::cycle::close_cycle(&paths, &repo, &id).unwrap();
@@ -1977,5 +2021,142 @@ mod apply_tests {
             .filter(|e| e.dropped.is_none())
             .collect();
         assert!(live.is_empty(), "{:?}", names(&live));
+    }
+
+    /// The cycle file's bytes, the statement records and the work log's
+    /// length: everything a refused statement must leave as it was.
+    fn written(paths: &Paths, repo: &Path, id: &str) -> (Vec<u8>, usize, usize) {
+        let file = record(paths, repo, id).dir.join(crate::cycle::CYCLE_JSON);
+        (
+            fs::read(file).unwrap(),
+            statements(paths, repo).len(),
+            work_lines(paths, repo).len(),
+        )
+    }
+
+    #[test]
+    fn a_brief_another_arc_holds_refuses_the_statement_whole() {
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &[("alpha", "p")]),
+            &by(S1, 1),
+        )
+        .unwrap();
+        let before = written(&paths, &repo, &id);
+
+        let stated = state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &[("gamma", "cc"), ("beta", "p")]),
+            &by(S2, 1),
+        )
+        .unwrap();
+        assert_eq!(stated.status, StatedStatus::Refused);
+        assert_eq!(
+            stated.refused.as_deref(),
+            Some(
+                "arcs[1].brief: briefs/p-brief.md already carries arc alpha; write a brief of its own for beta"
+            )
+        );
+        assert_eq!(written(&paths, &repo, &id), before, "nothing is written");
+        assert!(
+            crate::brief::resolve(&paths, &repo, "briefs/cc-brief.md").is_none(),
+            "a refused statement mints no brief"
+        );
+
+        // Restating alpha on its own brief is its own entry again.
+        let again = state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &[("alpha", "p"), ("gamma", "cc")]),
+            &by(S1, 2),
+        )
+        .unwrap();
+        assert_eq!(again.status, StatedStatus::Stated, "{again:?}");
+        assert!(
+            crate::brief::resolve(&paths, &repo, "briefs/cc-brief.md").is_some(),
+            "a brief with no record is new, and is minted"
+        );
+        assert_chain(&paths, &repo, &id, &["alpha", "gamma"]);
+    }
+
+    #[test]
+    fn a_discarded_arc_frees_its_brief_and_a_joined_one_is_left_alone() {
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        open(&paths, &repo, "alpha", "briefs/p-brief.md", "2026-11-02T00:00:00Z");
+        log_append(&paths, &repo, "2026-11-02T01:00:00Z  alpha  discarded");
+        let stated = state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &[("beta", "p")]),
+            &by(S1, 1),
+        )
+        .unwrap();
+        assert_eq!(stated.status, StatedStatus::Stated, "{stated:?}");
+        assert!(names(&queued(&paths, &repo, &id)).contains("beta"));
+
+        // A run whose first arc has joined is restated without refusal, and
+        // the landed entry is untouched.
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        let run = statement(Source::Fence, &[("alpha", "p"), ("bb", "bb")]);
+        state_arcs(&paths, &repo, &run, &by(S1, 1)).unwrap();
+        open(&paths, &repo, "alpha", "briefs/p-brief.md", "2026-11-02T00:00:00Z");
+        log_append(&paths, &repo, "2026-11-02T01:00:00Z  alpha  302d43b5d1  joined");
+        let landed = record(&paths, &repo, &id).entry(1).cloned().unwrap();
+        let again = state_arcs(&paths, &repo, &run, &by(S1, 2)).unwrap();
+        assert_ne!(again.status, StatedStatus::Refused, "{again:?}");
+        assert_eq!(record(&paths, &repo, &id).entry(1), Some(&landed));
+    }
+
+    #[test]
+    fn a_fence_releases_the_entries_it_replaces_and_only_its_own() {
+        let (_t, repo, paths) = scratch();
+        let id = cycle_with(&paths, &repo, "p");
+        state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &[("alpha", "p"), ("beta", "bb")]),
+            &by(S1, 1),
+        )
+        .unwrap();
+        let renamed = [("alpha", "p"), ("gamma", "bb")];
+
+        // Another session's list, and a prose list, replace nothing, so
+        // beta still holds its brief.
+        let before = written(&paths, &repo, &id);
+        for (source, who) in [(Source::Fence, by(S2, 1)), (Source::Prose, by(S1, 2))] {
+            let stated = state_arcs(&paths, &repo, &statement(source, &renamed), &who).unwrap();
+            assert_eq!(stated.status, StatedStatus::Refused, "{source:?}");
+            assert!(
+                stated
+                    .refused
+                    .as_deref()
+                    .is_some_and(|r| r.contains("already carries arc beta")),
+                "{stated:?}"
+            );
+        }
+        assert_eq!(written(&paths, &repo, &id), before);
+
+        // The same session's fence is the whole of what remains: beta's
+        // entry goes, and gamma is queued on its brief.
+        let stated = state_arcs(
+            &paths,
+            &repo,
+            &statement(Source::Fence, &renamed),
+            &by(S1, 3),
+        )
+        .unwrap();
+        assert_eq!(stated.status, StatedStatus::Stated, "{stated:?}");
+        assert_chain(&paths, &repo, &id, &["alpha", "gamma"]);
+        let gamma = queued(&paths, &repo, &id)
+            .into_iter()
+            .find(|e| e.arc_name.as_deref() == Some("gamma"))
+            .unwrap();
+        assert_eq!(gamma.brief, "briefs/bb-brief.md");
     }
 }
