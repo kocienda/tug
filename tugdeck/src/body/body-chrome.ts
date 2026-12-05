@@ -25,7 +25,6 @@ import { deckCardIcon, deckCardTabTitle } from "../lib/deck-cards";
 import {
   paneArrangePlace,
   paneChrome,
-  paneClosePane,
   paneFillHeight,
   paneMoveToSpace,
   paneRevealStackEntry,
@@ -40,6 +39,10 @@ import { GESTURE_EPISODE_WINDOW_MS, beginResizeEpisode } from "../lib/resize-epi
 import { deckRootElement } from "../lib/page-zoom-store";
 import { LIMIT_SPRING_MS } from "../lib/rail-width";
 import { getTugTiming, isTugMotionEnabled } from "../lib/scale-timing";
+import { pageBus } from "../bus/page-bus";
+import { closeRefusalStore } from "../lib/close-refusal-store";
+import { tugDevLogStore } from "../lib/tug-dev-log-store/tug-dev-log-store";
+import { askClosePaneOn } from "./close-pane-ask";
 
 /** A card's tab label and icon, from its `deck.cards` record; a card the record has not reached yet has neither. */
 function namedCard(cards: Record<string, DeckCardFacts>, cardId: string): { componentId: string; title: string; icon: string | null } {
@@ -259,6 +262,26 @@ export function soleCardCloseAdvice<A>(tabCount: number, read: () => A | null): 
 }
 
 /**
+ * Ask the shell to close this page's pane — the × and Close All, the confirm
+ * already answered here — retrying once, and saying on the card that the
+ * close did not go through when neither ask is taken (`close-pane-ask.ts`).
+ * A fresh press takes down the notice a failed one stood.
+ */
+export function askClosePane(): void {
+  const bus = pageBus();
+  const cardId = bus.page.cardId;
+  if (cardId !== null) closeRefusalStore.clear(cardId);
+  void askClosePaneOn({
+    bus,
+    cardId,
+    logError: (message, data) => tugDevLogStore.error("body", message, data),
+    notice: (id) => {
+      if (id !== null) closeRefusalStore.refuse(id, "unsent");
+    },
+  });
+}
+
+/**
  * The chrome's verbs in a card's page: each arrangement gesture a declared
  * action to the shell, each drag or grip press a host gesture. The close
  * resolvers are the caller's, since the guard, the hold and the advice are
@@ -268,7 +291,7 @@ export function bodyChromeVerbs(
   resolvers: Pick<PaneChromeVerbs, "resolveCloseGuard" | "resolveModalHold" | "resolveCloseAdvice">,
 ): PaneChromeVerbs {
   return {
-    onClosePane: () => paneClosePane.dispatch({}),
+    onClosePane: askClosePane,
     onSetWidth: (preset) => paneSetWidth.dispatch({ preset }),
     onFillHeight: () => paneFillHeight.dispatch({}),
     onArrangePlace: (verb) => paneArrangePlace.dispatch({ verb: `place:${verb}` }),

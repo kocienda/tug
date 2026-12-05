@@ -42,7 +42,8 @@ import { RAIL_TREATMENT, RAIL_TREATMENT_ATTRIBUTE } from "../lib/layout-imposer"
 import { bodyPaneId, type BodyCardDeck } from "./body-card-deck";
 import { refuseCardModalHold } from "../lib/card-modal-hold-store";
 import { getCardCloseGuard } from "../lib/card-close-guard";
-import { paneChrome, paneCloseCard, paneClosePane, paneSelectTab } from "../bus/declarations/pane";
+import { paneChrome, paneCloseCard, paneSelectTab } from "../bus/declarations/pane";
+import { askClosePane } from "./body-chrome";
 import type { CardTitleBarHandle } from "../components/chrome/card-title-bar";
 import { BodyChromeFrame } from "./body-chrome-frame";
 import { UsageContext } from "../lib/usage-context";
@@ -147,7 +148,7 @@ function BodyPane({
           needsConfirm: ask.confirm,
           message: ask.message,
           confirmLabel: ask.label,
-          onConfirm: () => paneClosePane.dispatch({}),
+          onConfirm: askClosePane,
           guardScope: "pane",
         });
       },

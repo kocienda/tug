@@ -148,6 +148,7 @@ import { requestLogout } from "./logout-store";
 import { overlaySurfaceBook } from "./overlay-surfaces";
 import { createSurfaceRelay, overlayRectOf } from "./surface-relay";
 import { indicate } from "./drag-indication";
+import { answerClosePane } from "./close-pane-press";
 import { askCloseDecision, withdrawCloseDecision } from "./close-decision";
 import { closeRefusalStore } from "./close-refusal-store";
 import { createKeptGuardWords } from "./kept-guard-word";
@@ -219,7 +220,8 @@ import {
   closeTab,
   fillPaneHeight,
   moveActiveCardToSpace,
-  paneVerbAddress,
+  pressedPaneOf,
+  type PressedPane,
   placeSlotOf,
   revealStackEntry,
   selectTab,
@@ -1596,54 +1598,71 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
   );
 
   /**
-   * The pane a chrome verb from a body acts on, or null: the sender must be a
-   * body card on the shown layer — a parked card's chrome cannot be pressed,
-   * as a hidden layer's frames take no interaction — and a card the verb
-   * names must be of the sender's own pane.
+   * The pane a chrome verb from a body acts on, or the reason it is refused:
+   * the sender must be a body card on the shown layer — a parked card's
+   * chrome cannot be pressed, as a hidden layer's frames take no interaction
+   * — and a card the verb names must be of the sender's own pane. Every
+   * refusal is logged with the verb, the sender and the reason, so a press
+   * the shell drops says why.
    */
-  const pressedPane = (from: { cardId: string | null }, target?: string): string | null => {
-    const cardId = fromBody(from);
-    if (cardId === null || !cardContextFor(deck, cardId).layerShown) return null;
-    return paneVerbAddress(deck.getSnapshot(), cardId, target);
+  const judgePress = (verb: string, from: { cardId: string | null }, target?: string): PressedPane => {
+    const press = pressedPaneOf(
+      deck.getSnapshot(),
+      fromBody(from),
+      (cardId) => cardContextFor(deck, cardId).layerShown,
+      target,
+    );
+    if ("refused" in press) {
+      tugDevLogStore.warn("body", `${verb} refused: ${press.refused}`, {
+        verb,
+        sender: from.cardId,
+        reason: press.refused,
+        ...(target === undefined ? {} : { target }),
+      });
+    }
+    return press;
+  };
+  /** The pane a chrome verb acts on, or null when {@link judgePress} refused it. */
+  const pressedPane = (verb: string, from: { cardId: string | null }, target?: string): string | null => {
+    const press = judgePress(verb, from, target);
+    return "paneId" in press ? press.paneId : null;
   };
   releases.push(
     paneSelectTab.handle(({ cardId }, from) => {
-      const paneId = pressedPane(from, cardId);
+      const paneId = pressedPane("pane.selectTab", from, cardId);
       if (paneId !== null) selectTab(deck, paneId, cardId);
     }),
     paneCloseCard.handle(({ cardId }, from) => {
-      const paneId = pressedPane(from, cardId);
+      const paneId = pressedPane("pane.closeCard", from, cardId);
       if (paneId !== null) closeTab(deck, paneId, cardId);
     }),
     paneClosePane.handle((_payload, from) => {
-      const paneId = pressedPane(from);
-      if (paneId === null) return;
-      // The page that pressed the × has asked its own card: its confirm, its
-      // hold and its guard are in that page. The pane's other cards are this
-      // shell's to ask, through the holds and guards it keeps for their
-      // bodies, visiting each dirty one before the pane goes.
-      const sender = fromBody(from);
-      const others = (deck.getSnapshot().panes.find((p) => p.id === paneId)?.cardIds ?? []).filter((id) => id !== sender);
-      const held = others.find((id) => isCardHeld(cardModalHoldStore.getSnapshot(), id));
-      if (held !== undefined) {
-        refuseCardModalHold(held);
-        return;
-      }
-      const walk = closeGuardWalk(
-        others,
-        (id) => selectTab(deck, paneId, id),
-        (id) => deck.getSnapshot().panes.find((p) => p.id === paneId)?.activeCardId === id,
+      // Answered at acceptance, and closed on a workspace the shell counts as
+      // parked rather than refused there (`close-pane-press.ts`).
+      return answerClosePane(
+        {
+          state: () => deck.getSnapshot(),
+          layerShown: (cardId) => cardContextFor(deck, cardId).layerShown,
+          spaceOf: (cardId) => deck.spaceOf(cardId),
+          activateSpace: (spaceId) => deck.activateSpace(spaceId),
+          isHeld: (cardId) => isCardHeld(cardModalHoldStore.getSnapshot(), cardId),
+          refuseHold: (cardId) => {
+            refuseCardModalHold(cardId);
+          },
+          guardWalk: (cardIds, paneId) =>
+            closeGuardWalk(
+              cardIds,
+              (id) => selectTab(deck, paneId, id),
+              (id) => deck.getSnapshot().panes.find((p) => p.id === paneId)?.activeCardId === id,
+            ),
+          closePane: (paneId) => closePane(deck, paneId),
+          log: (message, data) => tugDevLogStore.warn("body", message, data),
+        },
+        fromBody(from),
       );
-      if (walk === null) {
-        closePane(deck, paneId);
-        return;
-      }
-      void walk().then((answer) => {
-        if (answer === "close") closePane(deck, paneId);
-      });
     }),
     paneReorderTabs.handle(({ fromIndex, toIndex }, from) => {
-      const paneId = pressedPane(from);
+      const paneId = pressedPane("pane.reorderTabs", from);
       if (paneId !== null) deck.reorderCardInPane(paneId, fromIndex, toIndex);
     }),
     // A tab dragged past its own bar in a card's page: the point is the
@@ -1653,7 +1672,7 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     // band and the tab's ghost are drawn in the overlay, above every card
     // ([B08]).
     paneTabDrag.handle(({ phase, cardId, x, y, ghost }, from) => {
-      const paneId = pressedPane(from, cardId);
+      const paneId = pressedPane("pane.tabDrag", from, cardId);
       const sender = fromBody(from);
       if (phase !== "move") indicate({ band: null, ghost: null });
       if (paneId === null || sender === null || phase === "cancel") return;
@@ -1676,42 +1695,42 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
       deck.detachCard(paneId, cardId, { x: layoutPxOf(point.x - root.left), y: layoutPxOf(point.y - root.top) });
     }),
     paneSetWidth.handle(({ preset }, from) => {
-      const paneId = pressedPane(from);
+      const paneId = pressedPane("pane.setWidth", from);
       if (paneId !== null) setPaneWidth(paneId, preset);
     }),
     paneFillHeight.handle((_payload, from) => {
-      const paneId = pressedPane(from);
+      const paneId = pressedPane("pane.fillHeight", from);
       if (paneId !== null) fillPaneHeight(paneId);
     }),
     paneArrangePlace.handle(({ verb }, from) => {
-      const paneId = pressedPane(from);
+      const paneId = pressedPane("pane.arrangePlace", from);
       if (paneId === null) return;
       const slot = placeSlotOf(deck.getSnapshot(), paneId);
       if (slot === null) return;
       arrangePlace(slot, verb === "place:split" ? "split" : verb === "place:stack" ? "stack" : "equalize");
     }),
     paneToggleBullseye.handle((_payload, from) => {
-      const paneId = pressedPane(from);
+      const paneId = pressedPane("pane.toggleBullseye", from);
       if (paneId !== null) togglePaneBullseye(paneId);
     }),
     paneMoveToSpace.handle(({ spaceId }, from) => {
-      const paneId = pressedPane(from);
+      const paneId = pressedPane("pane.moveToSpace", from);
       if (paneId !== null) moveActiveCardToSpace(deck, paneId, spaceId);
     }),
     paneRevealStackEntry.handle(({ paneId: entryPaneId }, from) => {
-      const paneId = pressedPane(from);
+      const paneId = pressedPane("pane.revealStackEntry", from);
       if (paneId === null) return;
       const cardId = stackEntryCardOf(deck.getSnapshot(), paneId, entryPaneId);
       if (cardId !== null) revealStackEntry(deck, cardId);
     }),
     paneRevealCard.handle(({ cardId }, from) => {
-      if (pressedPane(from, cardId) !== null) deck.revealCard(cardId);
+      if (pressedPane("pane.revealCard", from, cardId) !== null) deck.revealCard(cardId);
     }),
     // The settle a reveal arms stands on the canvas the moment the store
     // notifies, so the travel is read straight after it: the settle's length
     // while one runs, none when the reveal moved nothing.
     paneRevealForQuestion.handle(({ cardId }, from) => {
-      if (pressedPane(from, cardId) === null) return { travelMs: 0 };
+      if (pressedPane("pane.revealForQuestion", from, cardId) === null) return { travelMs: 0 };
       deck.revealCard(cardId);
       const canvas = document.querySelector<HTMLElement>(`[${CANVAS_BACKGROUND_ATTRIBUTE}]`);
       if (canvas === null || !canvas.hasAttribute("data-imposer-settling")) return { travelMs: 0 };

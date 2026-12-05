@@ -46,6 +46,12 @@ import { bodyChromeVerbs, chromeCardsKey, chromeFrameWhole, chromeModelOf, soleC
 import type { BodyCardDeck } from "./body-card-deck";
 import "../components/chrome/rail-shadow.css";
 import { ContentLidWave } from "../components/chrome/content-lid-wave";
+import { CircleAlert } from "lucide-react";
+import { TugPanePortalContext } from "../components/chrome/tug-pane";
+import { TugPaneBanner } from "../components/tugways/tug-pane-banner";
+import { TugPushButton } from "../components/tugways/tug-push-button";
+import { CardIdContext } from "../lib/card-id-context";
+import { CLOSE_REFUSAL_LABEL, CLOSE_REFUSAL_MESSAGES, closeRefusalStore } from "../lib/close-refusal-store";
 
 /** On the frame once the card's own content has painted: the content lid lifts. */
 export const CONTENT_PAINTED_ATTRIBUTE = "data-content-painted";
@@ -312,6 +318,38 @@ export function BodyChromeFrame({
       <ResponderScope>
         <CardHost cardId={cardId} hostStackId={paneId} componentId={componentId} isActive />
       </ResponderScope>
+      <CloseRefusedBanner cardId={cardId} rootEl={rootEl} />
     </>
+  );
+}
+
+/**
+ * The banner a refused close stands on this card's pane, drawn in the card's
+ * own page: the shell's placeholder draws the same banner for a card that
+ * did not answer its close (`card-host.tsx`), and this page draws it when
+ * the shell never took the × (`close-pane-ask.ts`), which is when the shell
+ * could not have drawn it. One label and one register for every refused
+ * close ([L31]); read through `useSyncExternalStore` ([L02]).
+ */
+function CloseRefusedBanner({ cardId, rootEl }: { cardId: string; rootEl: HTMLDivElement | null }): React.ReactElement {
+  const refused = useSyncExternalStore(closeRefusalStore.subscribe, () => closeRefusalStore.reasonOf(cardId));
+  return (
+    <TugPanePortalContext value={rootEl}>
+      <CardIdContext value={cardId}>
+        <TugPaneBanner
+          open={refused !== null}
+          kind="status"
+          tone="caution"
+          icon={<CircleAlert />}
+          label={CLOSE_REFUSAL_LABEL}
+          message={CLOSE_REFUSAL_MESSAGES[refused ?? "unsent"]}
+          footer={
+            <TugPushButton emphasis="outlined" onClick={() => closeRefusalStore.clear(cardId)}>
+              Dismiss
+            </TugPushButton>
+          }
+        />
+      </CardIdContext>
+    </TugPanePortalContext>
   );
 }

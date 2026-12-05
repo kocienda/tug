@@ -442,6 +442,16 @@ export function createPageBus(transport: BusTransport, page: PageIdentity, optio
       const data = { to, believedAttached: believed };
       if (believed) log.warn("bus", `bus_undeliverable to ${name}`, data);
       else log.debug("bus", `bus_undeliverable to ${name}`, data);
+      // A frame refused for the shell while this page believed it attached:
+      // the belief is wrong. Hold later posts for the shell's hello instead
+      // of sending each to be refused, and say hello so the shell, when it is
+      // back, answers and drains them. The refused frame itself is not sent
+      // again: a request's horizon covers it, and an action sent late is a
+      // hazard of its own.
+      if (to === "shell" && believed && page.role === "body") {
+        shellAttached = false;
+        bus.announce();
+      }
     }),
     transport.onDisconnect(() => {
       // Every peer is away while this page's wire is down; their hellos bring them back.

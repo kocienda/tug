@@ -231,7 +231,6 @@ export const ROUTED_ACTIONS: readonly RoutedAction<any>[] = [
   cardAddSibling,
   paneSelectTab,
   paneCloseCard,
-  paneClosePane,
   paneReorderTabs,
   paneTabDrag,
   paneSetWidth,
@@ -267,6 +266,7 @@ export const REQUESTS: readonly Request<any, any>[] = [
   cardElementRect,
   busPing,
   deckInterruptLiveSessions,
+  paneClosePane,
   paneRevealForQuestion,
   overlayAlert,
 ];

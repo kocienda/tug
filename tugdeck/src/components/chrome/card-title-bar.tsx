@@ -89,6 +89,8 @@ import { useStoreDerived } from "@/lib/use-store-derived";
 import { plainEqual } from "@/lib/plain-equal";
 import { placeFactsFor, placeSource } from "./pane-place-facts";
 import { CardFoldGlyph } from "@/components/chrome/card-fold-glyph";
+import { runLatched } from "@/lib/single-flight-latch";
+import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
 import type { SpacesSnapshot } from "@/spaces";
 
 const NOOP_SUBSCRIBE = (_listener: () => void): (() => void) => () => {};
@@ -1337,12 +1339,24 @@ function CardTitleBarBody({
         }, ms);
       };
       if (deck !== null && activeCardId !== undefined && deck.revealForQuestion !== undefined) {
-        revealPendingRef.current = true;
-        void deck.revealForQuestion(activeCardId).then((travelMs) => {
-          revealPendingRef.current = false;
-          // A pane closed by another route during the wait raises no question.
-          if (mountedRef.current) openAfter(travelMs);
-        });
+        const revealForQuestion = deck.revealForQuestion;
+        runLatched(
+          revealPendingRef,
+          () => revealForQuestion(activeCardId),
+          (travelMs) => {
+            // A pane closed by another route during the wait raises no question.
+            if (mountedRef.current) openAfter(travelMs);
+          },
+          (reason) => {
+            // A reveal that failed still owes the reader the question they
+            // pressed for ([L31]); it is asked where the card stands.
+            tugDevLogStore.error("chrome", "close: the reveal before the question failed", {
+              cardId: activeCardId,
+              reason: String(reason),
+            });
+            if (mountedRef.current) openAfter(0);
+          },
+        );
         return;
       }
       if (deck !== null && activeCardId !== undefined) {
@@ -1400,15 +1414,25 @@ function CardTitleBarBody({
       }
       const decision = resolveCloseGuard?.(scope) ?? null;
       if (!decision) return false;
-      if (guardRunningRef.current) return true;
-      guardRunningRef.current = true;
-      void decision().then((outcome) => {
-        guardRunningRef.current = false;
-        if (outcome === "close") proceed();
-      });
+      runLatched(
+        guardRunningRef,
+        decision,
+        (outcome) => {
+          if (outcome === "close") proceed();
+        },
+        (reason) => {
+          // An answer that never came is not a close: the card stays, and
+          // the next press asks its guard again.
+          tugDevLogStore.error("chrome", "close: the close guard's decision failed", {
+            cardId: activeCardId ?? null,
+            scope,
+            reason: String(reason),
+          });
+        },
+      );
       return true;
     },
-    [resolveCloseGuard, resolveModalHold],
+    [resolveCloseGuard, resolveModalHold, activeCardId],
   );
 
   // The confirm policy, resolved at the moment of the gesture rather than

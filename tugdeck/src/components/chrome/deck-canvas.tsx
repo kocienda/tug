@@ -210,6 +210,7 @@ import {
 } from "./space-layer-loops";
 import { motionBreaker } from "@/lib/motion-guard/breaker";
 import { mark as perfMark } from "@/lib/perf-marks";
+import { followOrHold } from "@/lib/space-follow-hold";
 import "./space-layer.css";
 import "./rail-vacancy.css";
 import "./margin-cap.css";
@@ -2887,7 +2888,11 @@ export function DeckCanvas(_props: DeckCanvasProps) {
           if (cut !== undefined) store.activateSpace(spaceId, cut);
           return;
         }
-        store.activateSpace(spaceId, cut);
+        // A host cut the shell follows; a test may hold the follow to act
+        // in the window where the shell still counts the shown workspace
+        // as parked ([D230]).
+        if (cut !== undefined) followOrHold(() => store.activateSpace(spaceId, cut));
+        else store.activateSpace(spaceId, cut);
       },
       // The four workspace verbs, answered HERE for the reason `activate-space`
       // above is ([P02]): the Window menu can fire any of them while a Session

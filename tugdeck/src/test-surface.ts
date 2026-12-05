@@ -149,6 +149,7 @@ import { harnessBodyDelays } from "./bus/declarations/deck";
 import { postToHost } from "./host/channel";
 import { bodyDelaysToHost, type BodyDelays } from "./host/declarations/lifecycle";
 import { holdMakeAhead } from "./lib/body-make-ahead";
+import { holdSpaceFollow } from "./lib/space-follow-hold";
 import { cardPhaseNow } from "./lib/card-phase-watch";
 import { setKeptOverride, setUnkeptOverride } from "./lib/body-kept";
 import { getCardCloseGuard } from "./lib/card-close-guard";
@@ -735,8 +736,12 @@ import {
  * {@link TugTestSurface.unkeptCards}, on the shell: holds cards out of the
  * kept set, so a test can read a body that sleeps through a turn. Major
  * stays `2`: no harness reader of the removed key remains.
+ *
+ * `2.76.0`: adds {@link TugTestSurface.holdSpaceFollow}, on the shell: holds
+ * the shell's follow of a host cut, so a test can act while the shell still
+ * counts the shown workspace as parked. Additive; major stays `2`.
  */
-export const SURFACE_VERSION = "2.75.0" as const;
+export const SURFACE_VERSION = "2.76.0" as const;
 
 /** What {@link TugTestSurface.readClipboardFacts} reports of the pasteboard. */
 export interface ClipboardFacts {
@@ -2106,6 +2111,14 @@ export interface TugTestSurface {
    * (SURFACE_VERSION 2.64.0).
    */
   holdMakeAhead(on: boolean): void;
+
+  /**
+   * Hold the shell's follow of a host cut, or let it go: while held, the
+   * `activate-space` a host cut sends waits, so the shell counts the
+   * workspace the host shows as parked ([D230]'s lag, held open), and on
+   * release it follows. Shell only (SURFACE_VERSION 2.76.0).
+   */
+  holdSpaceFollow(on: boolean): void;
 
   /**
    * The phase key the shell reads for `cardId`: the card's session store's
@@ -4056,6 +4069,10 @@ export function createTugTestSurface(deck: DeckManager): TugTestSurface {
 
     holdMakeAhead(on: boolean): void {
       holdMakeAhead(on);
+    },
+
+    holdSpaceFollow(on: boolean): void {
+      holdSpaceFollow(on);
     },
 
     cardPhase(cardId: string): string {

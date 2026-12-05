@@ -23,7 +23,7 @@
 
 import type { CloseAsks } from "../../lib/close-asks";
 import type { SlotMode, ContentWidth } from "../../lib/layout-imposer";
-import { arr, bool, empty, literal, nullable, num, obj, optional, str } from "../codec";
+import { arr, bool, empty, literal, nullable, num, obj, oneOf, optional, str } from "../codec";
 import { defineAction } from "../routed-action";
 import { defineRequest } from "../request";
 import { defineSharedStore } from "../shared-store";
@@ -152,11 +152,23 @@ export const paneCloseCard = defineAction({
   codec: obj({ cardId: str }),
 });
 
-/** Close the sender's whole pane: the title bar's ×, its confirm already answered in the card. */
-export const paneClosePane = defineAction({
+/**
+ * Close the sender's whole pane: the title bar's ×, its confirm already
+ * answered in the card. The shell answers as soon as it has taken the press,
+ * never at completion, since a guard walk waits on a person ([L33]):
+ * `closing` when the pane goes at once, `asking` when another tab's hold or
+ * close guard must answer first, `refused` with the reason the shell will
+ * not act. The asker owns the horizon and what it does with silence.
+ */
+export const paneClosePane = defineRequest({
   id: "pane.closePane",
   owner: "shell",
   codec: empty,
+  replyCodec: oneOf(
+    obj({ outcome: literal("closing", "asking") }),
+    obj({ outcome: literal("refused"), reason: literal("unknown-sender", "not-shown", "no-pane") }),
+  ),
+  onDetach: "fail",
 });
 
 /** Move the tab at `fromIndex` of the sender's pane to `toIndex`. */

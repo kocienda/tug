@@ -38,6 +38,36 @@ export function paneVerbAddress(state: DeckState, sender: string, target?: strin
   return pane.id;
 }
 
+/**
+ * Why the shell will not act on a chrome verb from a card's page:
+ * `unknown-sender` when the sender is not a body card the shell holds,
+ * `not-shown` when the shell counts the sender's workspace as parked, and
+ * `no-pane` when no pane holds the sender or the card the verb names is not
+ * of that pane.
+ */
+export type PressRefusal = "unknown-sender" | "not-shown" | "no-pane";
+
+/** The pane a pressed chrome verb acts on, or the reason the shell refuses it. */
+export type PressedPane = { readonly paneId: string } | { readonly refused: PressRefusal };
+
+/**
+ * Judge a chrome verb from a card's page. `sender` is the body card it came
+ * from, or null when the shell holds no such body; `layerShown` says whether
+ * the shell counts that card's workspace as the shown one. The checks run in
+ * that order, so the reason is the first one that fails.
+ */
+export function pressedPaneOf(
+  state: DeckState,
+  sender: string | null,
+  layerShown: (cardId: string) => boolean,
+  target?: string,
+): PressedPane {
+  if (sender === null) return { refused: "unknown-sender" };
+  if (!layerShown(sender)) return { refused: "not-shown" };
+  const paneId = paneVerbAddress(state, sender, target);
+  return paneId === null ? { refused: "no-pane" } : { paneId };
+}
+
 /** The card to raise for the picker row naming `entryPaneId` in `paneId`'s place, or null when the place holds no such row. */
 export function stackEntryCardOf(state: DeckState, paneId: string, entryPaneId: string): string | null {
   return panePlaceFactsOf(state, paneId).slotStack.find((e) => e.paneId === entryPaneId)?.cardId ?? null;

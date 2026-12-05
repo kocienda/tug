@@ -20,8 +20,12 @@
 
 import { Subscribable } from "./subscribable";
 
-/** Why a close was refused: the card's page was silent past the deadline, or went away while asked. */
-export type CloseRefusalReason = "silent" | "gone";
+/**
+ * Why a close was refused: the card's page was silent past the deadline, or
+ * went away while asked; or, in the card's own page, the shell never took the
+ * × after a retry (`body/close-pane-ask.ts`).
+ */
+export type CloseRefusalReason = "silent" | "gone" | "unsent";
 
 export class CloseRefusalStore extends Subscribable {
   private readonly refused = new Map<string, CloseRefusalReason>();
@@ -59,4 +63,5 @@ export const CLOSE_REFUSAL_LABEL = "Not closed";
 export const CLOSE_REFUSAL_MESSAGES: Record<CloseRefusalReason, string> = {
   silent: "This card didn’t answer. Option-click the close box to close it without asking.",
   gone: "This card’s page went away. Option-click the close box to close it without asking.",
+  unsent: "The close didn’t go through: the app didn’t answer. Try the close box again.",
 };

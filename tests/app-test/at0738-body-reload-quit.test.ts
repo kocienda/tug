@@ -29,7 +29,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { launchTugApp, note } from "./_harness";
-import { restoreGateGone } from "./overlay-fixture";
+import { restoreSettled } from "./overlay-fixture";
 import type { BodyViewSnapshot } from "./_harness/client";
 import { onTestRunEnd } from "./_harness/test-cleanup";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch, tugbankRead } from "./_harness/tugbank-helpers";
@@ -125,14 +125,32 @@ describe.skipIf(!SHOULD_RUN)("at0738: a Session card's body", () => {
         // The reloaded shell's restore pass holds the restore gate over the
         // card until its session settles, and the gate stays up its floor
         // after it opened: a native click or key made under it lands on the
-        // gate, not the card.
-        await stage("the restore gate is down", () => restoreGateGone(app));
+        // gate, not the card, one beep a key. The gate rises for the replay's
+        // reveal, after the card already reads ready, so a read of the gate
+        // alone can pass before it rises: the card's own page says first
+        // that its restore is over.
+        await stage("the restore gate is down", () => restoreSettled(app, SAFE));
+        // The host gives the keyboard to the body the shell names, and the
+        // reloaded shell names its key card on its own beat: a click alone
+        // puts the caret in the composer while the window's first responder
+        // can still move to the shell, and every key typed then reaches a
+        // view with no caret, one beep each. So the card is named the shell's
+        // way first, and the host is waited on to hand its body the keyboard.
+        const holdsKeyboard = async (): Promise<boolean> => (await safeBody())?.firstResponder === true;
+        const responders = async (): Promise<string> =>
+          JSON.stringify((await app.bodies()).map((b) => ({ card: b.cardId, fr: b.firstResponder, visible: b.visible })));
+        await stage("the shell names the card and its body takes the keyboard", async () => {
+          await app.dispatchControlAction("focus-session-card", { cardId: SAFE });
+          expect(await pollFor(holdsKeyboard, (fr) => fr, PLACED_MS), `the body holds the keyboard: ${await responders()}`).toBe(true);
+        });
         await stage("the composer takes the click", async () => {
           await body.nativeClickAtElement(PROMPT_INPUT);
           await body.waitForCondition<boolean>(composerFocused, { timeoutMs: PLACED_MS });
+          expect(await holdsKeyboard(), `the body still holds the keyboard after the click: ${await responders()}`).toBe(true);
         });
         await stage("the draft is typed", async () => {
           await app.nativeType(DRAFT);
+          note(`after typing: ${await responders()}`);
           await body.waitForCondition<boolean>(
             `(function () {
               var input = document.querySelector(${JSON.stringify(PROMPT_INPUT)});

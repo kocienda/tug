@@ -323,6 +323,33 @@ describe("undeliverable", () => {
     expect(line?.data).toEqual({ to: { page: "nobody" }, believedAttached: false });
     expect(shell.bus.census().undeliverable).toEqual({ body: 1, "page:nobody": 1 });
   });
+
+  test("a frame refused for a shell the body believed attached holds the next post for the shell's hello", async () => {
+    bus = createTestBus();
+    const first = bus.shell();
+    const body = bus.body("c1");
+    await bus.flush();
+    expect(body.bus.census().shellAttached).toBe(true);
+
+    // The shell goes without the body's own wire dropping, so the body still
+    // believes it attached until tugcast refuses a frame for it.
+    bus.leave(first);
+    body.bus.post({ to: "shell", kind: "action", key: "t.verb", payload: "refused" });
+    await bus.flush();
+    expect(bus.undeliverable(body)).toContainEqual("shell");
+    expect(body.bus.census().shellAttached).toBe(false);
+
+    body.bus.post({ to: "shell", kind: "action", key: "t.verb", payload: "held" });
+    expect(body.bus.census().queued).toEqual({ shell: 1 });
+
+    const second = bus.shell();
+    const got = receiveOn(second, "action", "t.verb");
+    await bus.flush();
+
+    // The refused frame is not sent again; the held one is drained at the hello.
+    expect(got).toEqual(["held"]);
+    expect(body.bus.census().shellAttached).toBe(true);
+  });
 });
 
 describe("census", () => {
