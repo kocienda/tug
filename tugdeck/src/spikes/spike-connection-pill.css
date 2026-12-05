@@ -1,0 +1,199 @@
+/* @tug-pairings: none — a design spike. Every rule here paints a mock of the
+   overlay's connection pill and the deck under it; nothing in this file ships.
+   Treatment A borrows the update pill's filled control pair, one tone per
+   state; treatment B is a raised global surface with the tone on the glyph. */
+
+.sp-cp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tug-space-sm);
+}
+
+.sp-cp-note {
+  margin: 0;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cp-phase {
+  font-family: var(--tug-font-family-mono, monospace);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* ---- The mock deck ---- */
+
+.sp-cp-stage {
+  position: relative;
+  height: 150px;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: var(--tug-radius-xs);
+  background-color: var(--tug7-surface-global-primary-normal-canvas-rest);
+  overflow: hidden;
+}
+
+.sp-cp-card {
+  position: absolute;
+  top: 5px;
+  height: 120px;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: var(--tug-radius-xs);
+  background-color: var(--tug7-surface-global-primary-normal-content-rest);
+  box-shadow: var(--tug7-element-global-shadow-normal-md-rest);
+  overflow: hidden;
+}
+
+.sp-cp-card-bar {
+  height: 28px;
+  padding-inline: var(--tug-space-sm);
+  display: flex;
+  align-items: center;
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-medium);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  background-color: var(--tug7-surface-global-primary-normal-raised-rest);
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.sp-cp-card-body {
+  padding: var(--tug-space-sm);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The overlay: above every card, the update pill's anchor — top centre,
+   pinned to the edge, the pointer taken only by the pill itself. */
+.sp-cp-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.sp-cp-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr 1fr;
+  gap: var(--tug-space-sm) var(--tug-space-md);
+  align-items: center;
+}
+
+.sp-cp-strip {
+  display: flex;
+  justify-content: center;
+  padding-bottom: var(--tug-space-xs);
+  border-top: 1px solid var(--tug7-element-global-border-normal-strong-rest);
+  background-color: var(--tug7-surface-global-primary-normal-canvas-rest);
+}
+
+/* ---- The pill ----
+ *
+ * The update pill's metrics: 28px tall, 12px medium text, square where it
+ * meets the window's top edge. */
+.sp-cp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  height: 1.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid transparent;
+  border-top-width: 0;
+  border-radius: var(--tug-radius-xs);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  font-size: 0.75rem;
+  font-weight: var(--tug-font-weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: auto;
+  opacity: 1;
+  transition: opacity var(--tug-motion-duration-moderate, 400ms) ease-out;
+}
+
+.sp-cp-pill[data-fading] {
+  opacity: 0;
+}
+
+.sp-cp-pill:has(.sp-cp-try) {
+  padding-inline-end: var(--tug-space-2xs);
+}
+
+.sp-cp-glyph {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sp-cp-text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Try Now: the update pill's bare-button idiom, its own ink as the wash. */
+.sp-cp-try {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: var(--tug-space-xs);
+  margin-inline-start: var(--tug-space-2xs);
+  border-radius: var(--tug-radius-xs);
+  color: inherit;
+  cursor: default;
+  font-weight: var(--tug-font-weight-semibold, 600);
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.sp-cp-try:hover {
+  background-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.sp-cp-try:active {
+  background-color: color-mix(in srgb, currentColor 34%, transparent);
+}
+
+/* ---- A: toned fill ---- */
+
+.sp-cp-pill[data-treatment="toned"][data-phase="reconnecting"] {
+  background-color: var(--tug7-surface-control-primary-filled-caution-rest);
+  border-color: var(--tug7-element-control-border-filled-caution-rest);
+  color: var(--tug7-element-control-text-filled-caution-rest);
+}
+
+.sp-cp-pill[data-treatment="toned"][data-phase="restoring"] {
+  background-color: var(--tug7-surface-control-primary-filled-accent-rest);
+  border-color: var(--tug7-element-control-border-filled-accent-rest);
+  color: var(--tug7-element-control-text-filled-accent-rest);
+}
+
+.sp-cp-pill[data-treatment="toned"][data-phase="back"] {
+  background-color: var(--tug7-surface-control-primary-filled-success-rest);
+  border-color: var(--tug7-element-control-border-filled-success-rest);
+  color: var(--tug7-element-control-text-filled-success-rest);
+}
+
+.sp-cp-pill[data-treatment="toned"][data-phase="stuck"] {
+  background-color: var(--tug7-surface-control-primary-filled-danger-rest);
+  border-color: var(--tug7-element-control-border-filled-danger-rest);
+  color: var(--tug7-element-control-text-filled-danger-rest);
+}
+
+/* ---- B: quiet, toned glyph ---- */
+
+.sp-cp-pill[data-treatment="quiet"] {
+  background-color: var(--tug7-surface-global-primary-normal-raised-rest);
+  border-color: var(--tug7-element-global-border-normal-strong-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  box-shadow: var(--tug7-element-global-shadow-normal-md-rest);
+}
+
+.sp-cp-pill[data-treatment="quiet"][data-phase="back"] .sp-cp-glyph {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.sp-cp-pill[data-treatment="quiet"][data-phase="stuck"] .sp-cp-glyph {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+.sp-cp-pill[data-treatment="quiet"][data-phase="stuck"] {
+  border-color: var(--tug7-element-global-border-normal-danger-rest);
+}
