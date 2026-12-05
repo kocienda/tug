@@ -1,3 +1,4 @@
+<!-- tug-brief: be67bde4 -->
 # Open work, answered by the records
 
 **Purpose:** Tug's records of briefs, arcs and cycles cannot answer "what is open in this project, in what order, and what is blocked on what"; the answer today takes six commands, the git log and the briefs' own text, and is still wrong.
@@ -8,7 +9,7 @@
 
 In the Liven project the user asked a session for "everything open that has not been completed, in order". It answered from `tugtool cycle list` and missed work three times. A full audit then took reading the Exit section of all 132 briefs and matching them against the git log. The user's words: "Tug's records should have answered the question by themselves."
 
-This is a direction brief. It holds the findings and decisions that five pieces of work share, and has no arc of its own. Three smaller repairs found in the same audit have briefs of their own and are not repeated here: `briefs/join-outranks-discard-brief.md`, `briefs/what-remains-guidance-brief.md` and `briefs/brief-record-merge-brief.md`.
+This brief carries the whole of that work as one arc. Three smaller repairs found in the same audit have briefs of their own and are not repeated here: `briefs/join-outranks-discard-brief.md`, `briefs/what-remains-guidance-brief.md` and `briefs/brief-record-merge-brief.md`.
 
 ---
 
@@ -42,27 +43,27 @@ All paths under `briefs/` and all cycle ids in this section are Liven's (`/u/src
 
 **[B02] Unrecorded briefs are listed, and adopted one at a time.** `brief list --unrecorded` names every file in the briefs directory that has no record. Adoption stays `brief record`, followed by `brief settle` where the brief is finished. There is no bulk adopt: each file's outcome is a judgment, and a pass that marked 56 briefs done would be the confident wrong answer this work exists to remove.
 
-**[B03] A piece a brief promises and no entry carries is an owed entry.** An owed entry names the brief that promised it and the piece in a few words, has no brief of its own, and holds its cycle open exactly as a pending sketch does. It becomes an ordinary entry when a brief is written for the piece, and is dropped like any other. This keeps "a brief carries one arc" true while giving the briefs of [F01] a place to put pieces 5 and 6.
+**[B03] A piece a brief promises and no entry carries is an owed entry.** It is an ordinary entry whose brief is not written yet, and `chain_breaks` stops reporting it as broken. An owed entry names the brief that promised it and the piece in a few words, has no brief of its own, and holds its cycle open exactly as a pending sketch does. It becomes an ordinary entry when a brief is written for the piece, and is dropped like any other. This keeps "a brief carries one arc" true while giving the briefs of [F01] a place to put pieces 5 and 6.
 
-**[B04] `brief record` reads the Exit's kind and refuses a list of arcs.** The four kinds are the skeleton's: an arc, a spike, a wontfix, the briefs written from it. A numbered list of arcs under an Exit is refused with the skeleton's own sentence, since it is "a list of briefs not yet written". For a brief already recorded with such a list, `tugtool brief owe <id> "<piece>"…` records the unbuilt pieces as owed entries.
+**[B04] `brief record` reads the Exit's kind from its opening bold phrase, and refuses nothing.** The four kinds are the skeleton's: an arc, a spike, a wontfix, the briefs written from it. Every brief written from the skeleton opens its Exit that way, so no brief needs a new mark; an Exit that cannot be read has kind unknown, which [B08] reports. `tugtool brief owe <id> "<piece>"…` records the unbuilt pieces of a brief that promised several as owed entries. It is the user's or a session's statement: nothing counts list items to guess at pieces.
 
 **[B05] An entry may be carried by a spike, and the project says how a spike is read.** An entry's kind is arc or spike, taken from its brief's Exit. `.tugtool/config.toml` declares where spikes live and which key holds their state, so the plugin and the binaries name no project's layout ([F07] is Liven's declaration, not Tug's). A spike entry reads open or closed, never ready, a closed spike counts as landed, and `/arc` and a stated run refuse it. A project that declares nothing settles a spike entry by hand with `brief settle`.
 
 **[B06] A wait can name a record outside the cycle.** Beside an entry number, a wait may name a brief, an entry of another cycle, or a sketch, and it is met when that record's work has landed. The `tugarcs` fence's `after` takes the same names. `note` stays, for a gate that is truly not a record ("after you approve the sheet"), and an entry with a note is never shown as plainly ready: it reads ready with its note beside it.
 
-**[B07] One command answers the question: `tugtool work open`.** It lists, for the checkout, every open item in the order the waits give, each with what it is blocked on: entries on open cycles, entries on shelved cycles marked as shelved, owed entries, recorded briefs whose outcome is open and that no entry holds, unrecorded briefs, running arcs, and open spikes. `--json` carries the same. The name is a working title; the user's word wins.
+**[B07] One command answers the question: `tugtool work open`.** It lists, for the checkout, every open item in the order the waits give, each with what it is blocked on: entries on open cycles, entries on shelved cycles marked as shelved, owed entries, recorded briefs whose outcome is open and that no entry holds, unrecorded briefs, running arcs, and open spikes. Entries of a shelved cycle sort after everything unshelved. `--json` carries the same. The name is a working title; the user's word wins.
 
-**[B08] The command reports its own doubts, in the same output.** A note that names a brief or an entry its waits do not carry, a brief whose Exit kind disagrees with its entry, and a brief recorded twice are each one line under the list. A category the records cannot yet answer is listed as not checked, never left out, so the command is honest from its first version and grows sharper as [B03], [B05] and [B06] land.
+**[B08] The command reports its own doubts, in the same output.** A note that names a brief or an entry its waits do not carry, a brief whose Exit kind is unknown or disagrees with its entry, and a brief recorded twice are each one line under the list. A project that declares no spike reader has its spike entries listed as not checked, never left out.
 
 **[B09] State stays derived wherever a log already says it.** An entry's joined, running and dropped-by-discard states come from the arc log on every read, as now. The stored facts this work adds are the ones only the user knows: a brief's outcome, an owed piece, and a wait on another record.
+
+**[B10] The prompt names the command.** The *What remains* section of `tugplug/work-grammar.md` replaces its hand reading with `tugtool work open`, in the same arc, and keeps its rules on what a closed cycle proves and on saying what was not checked.
 
 ---
 
 ## Open Questions {#open-questions}
 
-- How the Exit's kind is read ([B04]): from the Exit section's opening bold phrase, as every brief written from the skeleton has it, or from a mark the brief skill writes beside the id line. The first needs no change to existing briefs and is softer; the second is exact and leaves older briefs unread. The first piece's arc decides it against Liven's 132 briefs.
-- Whether an owed entry is a new entry kind or an entry with an empty brief ([B03]). `chain_breaks` reports "an entry with no brief" today, so the check moves either way.
-- Where a shelved cycle's entries sort in `work open` ([B07]): after everything unshelved, or in place with a mark.
+- The spelling of the spike declaration in `.tugtool/config.toml` ([B05]): a glob and a key, or a command that lists. Liven's `spikes/*/spike.toml` and its `state` key are the case to fit; the arc settles it there.
 
 ---
 
@@ -77,10 +78,11 @@ All paths under `briefs/` and all cycle ids in this section are Liven's (`/u/src
 
 ## Exit {#exit}
 
-**The briefs written from it,** none of them written yet, in the order their arcs are meant to run:
+**An arc.** Its parts, in the order they stand on each other:
 
-1. **A brief's outcome and the unrecorded listing** ([B01], [B02]).
-2. **Owed entries and the Exit's kind** ([B03], [B04]).
-3. **The one command** ([B07], [B08]), which can follow the first and lists what the later pieces add as not checked until they land.
-4. **Spike entries** ([B05]).
-5. **Waits on other records** ([B06]).
+- The stored facts in `tugarc-core`: a brief's outcome and `brief settle`, the Exit's kind read at `brief record`, `brief list --unrecorded` ([B01], [B02], [B04]).
+- The entry's new shapes: owed entries with `brief owe`, spike entries with the project's declared reader, waits that name another record, and `entry_states` and `cycle_closed` reading all three ([B03], [B05], [B06]).
+- `tugtool work open` over those records, with its doubts ([B07], [B08]), and the `tugarcs` fence's `after` taking the new names.
+- The prompt's line ([B10]).
+
+It is checked last against Liven's own records: `work open` there lists pieces 5 and 6 of the Instant frames brief once owed, the two spike entries as spikes, and the 56 unrecorded briefs.
