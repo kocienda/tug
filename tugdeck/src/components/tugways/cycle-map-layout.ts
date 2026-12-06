@@ -579,10 +579,33 @@ export function cycleMapCols(width: number, size: CycleMapSize): number {
 }
 
 /**
- * A cycle's entries cut into rows, in the order given. Each row takes the
- * next entries for as long as `holds` says the row still fits, and always at
- * least one. `holds` is given the row as it would be drawn, how many of the
- * cycle's entries it takes, and whether it is the first row.
+ * A cycle's entries in the order a run can take them: each after every entry
+ * it waits on, and otherwise in the order given. An entry's number is the
+ * order it was added, which is not the order of the run: an entry added later
+ * and waited on by an earlier one (7 inserted in front of 1) must come first.
+ * An input already in run order comes back unchanged. A wait on a number not
+ * in the cycle is ignored, and a loop is broken at the earliest entry it holds.
+ */
+export function runOrder<T extends CycleMapSource>(sources: readonly T[]): T[] {
+  const known = new Set(sources.map((s) => s.n));
+  const placed = new Set<number>();
+  const left = [...sources];
+  const out: T[] = [];
+  while (left.length > 0) {
+    const free = left.findIndex((s) => s.waits.every((w) => !known.has(w) || w === s.n || placed.has(w)));
+    const [next] = left.splice(free === -1 ? 0 : free, 1);
+    out.push(next!);
+    placed.add(next!.n);
+  }
+  return out;
+}
+
+/**
+ * A cycle's entries cut into rows, in run order (`runOrder`), so a row only
+ * ever waits on entries of its own row or of an earlier one. Each row takes
+ * the next entries for as long as `holds` says the row still fits, and always
+ * at least one. `holds` is given the row as it would be drawn, how many of
+ * the cycle's entries it takes, and whether it is the first row.
  *
  * A row after the first opens with each entry its own wait on from an
  * earlier row, drawn again with no waits and no sketches, so the wire into
@@ -592,9 +615,10 @@ export function cycleMapCols(width: number, size: CycleMapSize): number {
  * on a later row is sealed there.
  */
 export function wrapCycleMap<T extends CycleMapSource>(
-  sources: readonly T[],
+  given: readonly T[],
   holds: (row: readonly T[], count: number, first: boolean) => boolean,
 ): T[][] {
+  const sources = runOrder(given);
   const byN = new Map(sources.map((s) => [s.n, s]));
   const sealed = new Set<string>();
   const rowOf = (start: number, end: number): T[] => {

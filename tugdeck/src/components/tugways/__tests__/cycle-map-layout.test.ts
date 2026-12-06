@@ -39,6 +39,7 @@ import {
   rowSketches,
   sealCycleMap,
   sketchKey,
+  runOrder,
   wrapCycleMap,
   type CycleMapEntry,
   type CycleMapGeometry,
@@ -729,6 +730,42 @@ describe("cycle-map-layout — rows", () => {
     expect(wrapCycleMap(fan, upTo(2))[1]!.map((s) => s.n)).toEqual([1, 2, 3, 4]);
     // A wait on a number the cycle does not hold carries nothing.
     expect(wrapCycleMap([{ n: 1, waits: [9], from: [] }], upTo(2))).toEqual([[{ n: 1, waits: [9], from: [] }]]);
+  });
+
+  it("cuts in run order, so an entry added later and waited on earlier never stands ahead of its row", () => {
+    // Liven's "Engine in depth": 7 was added in front of 1, and 8 between 3 and 4,
+    // so the numbers are not the order of the run, 7 1 2 3 8 4 5, with 6 alone.
+    const inserted: CycleMapSource[] = [
+      { n: 1, waits: [7], from: ["A"] },
+      { n: 2, waits: [1], from: ["A"] },
+      { n: 3, waits: [2], from: ["A"] },
+      { n: 4, waits: [8], from: ["A"] },
+      { n: 5, waits: [4], from: ["A"] },
+      { n: 6, waits: [], from: ["A"] },
+      { n: 7, waits: [], from: ["A"] },
+      { n: 8, waits: [3], from: ["A"] },
+    ];
+    expect(runOrder(inserted).map((s) => s.n)).toEqual([6, 7, 1, 2, 3, 8, 4, 5]);
+    const rows = wrapCycleMap(inserted, upTo(6));
+    expect(rows.map((row) => row.map((s) => s.n))).toEqual([
+      [6, 7, 1, 2, 3, 8],
+      [8, 4, 5],
+    ]);
+    // The first row draws 8 once, as itself, waiting on 3: no stand-in for a later row.
+    expect(rows[0]!.find((s) => s.n === 8)!.waits).toEqual([3]);
+    // 4 waits on 8 on the row above, so it heads no sketch: A's only heads are 6 and 7.
+    expect(headsOf("A", rows[0]!)).toEqual([6, 7]);
+    expect(rows[1]!.slice(1).every((s) => s.from.length === 0)).toBe(true);
+  });
+
+  it("leaves a run already in order as it was, and breaks a loop at its earliest entry", () => {
+    expect(runOrder(CHAIN)).toEqual([...CHAIN]);
+    const ring: CycleMapSource[] = [
+      { n: 1, waits: [3], from: [] },
+      { n: 2, waits: [1], from: [] },
+      { n: 3, waits: [2], from: [] },
+    ];
+    expect(runOrder(ring).map((s) => s.n)).toEqual([1, 2, 3]);
   });
 
   it("each row seals the sketches its entries came from, and the first those no entry came from", () => {
