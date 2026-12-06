@@ -1,21 +1,25 @@
 /**
  * at0938-cycle-shade-remembered-page.test.ts — the Session card's cycle shade
- * rises on the page the card kept, and the Map page opens an arc under its
- * map with one press and closes it with a second.
+ * rises on the page the card kept, and a tile press on the Cycle page takes
+ * that arc to the Arc page, which the card then keeps.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open; the card's session works entry 1's
- * arc. The card kept the Map page, written into the tugbank it launches with.
- * What is read:
+ * arc. The card kept the Cycle page, written into the tugbank it launches
+ * with. What is read:
  *
- *   1. The shade rises on the Map page: the map at full scale, the session's
- *      own arc open under it as the shade's rest, and no links, which the Map
- *      page leaves out. The arc's verbs stand in the shade's foot.
- *   2. A press on the open arc's tile closes it: its line leaves the page,
- *      and the foot keeps the arc's verbs.
- *   3. A press on entry 2's tile opens that arc right there, under the map,
- *      to its steps, with no page change; still no links.
- *   4. The page the card kept is still Map: nothing at rise rewrote it.
+ *   1. The shade rises on the Cycle page: the map alone, at full scale, with
+ *      no line, and the arc in hand's verbs in the shade's foot. Nothing at
+ *      rise rewrote the page the card kept.
+ *   2. A press on entry 2's tile turns to the Arc page, with that arc on the
+ *      line, open to its steps and its links, in the one press. The foot
+ *      keeps an arc's verbs.
+ *   3. The card keeps the Arc page now.
+ *
+ * This file asserted the Map page of four: an arc opened under the full-scale
+ * map by a tile press, with no page change, and closed by a second. The shade
+ * has two pages now and the map stands alone on its own, so that decision is
+ * reversed: the press is asserted as the turn to the Arc page.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-shade-pages.ts
@@ -136,11 +140,11 @@ const settledCondition = `(() => {
 
 describe.skipIf(!SHOULD_RUN)("AT0938: the shade rises on the page the card kept", () => {
   test(
-    "the Map page: the full-scale map, an arc opened under it by one press and closed by a second",
+    "the Cycle page it kept: the map alone, and a tile press that takes its arc to the Arc page",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
-      seedShadePage(tugbankPath, "map");
+      seedShadePage(tugbankPath, "cycle");
       const app = await launchTugApp({
         testName: "at0938-cycle-shade-remembered-page",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -163,30 +167,21 @@ describe.skipIf(!SHOULD_RUN)("AT0938: the shade rises on the page the card kept"
         await app.dispatchControlAction("toggle-arc-shade");
         await card.waitForCondition<boolean>(settledCondition, { timeoutMs: 10000 });
 
-        // 1. Risen on the Map page, with the session's own arc open under the map.
+        const keptPage = (): Promise<string | null> =>
+          card.evalJS<string | null>(
+            `(() => { const v = window.__tug.getTugbankValue(${JSON.stringify(SHADE_PAGE_DOMAIN)}, ${JSON.stringify(shadePageKey("A"))}); return v === null ? null : v.value; })()`,
+          );
+
+        // 1. Risen on the Cycle page: the map alone, at full scale.
         const risen = await card.evalJS<PageReading>(readPage);
         note("at0938 risen", JSON.stringify(risen));
-        expect(risen.page, "the shade rises on the page the card kept").toBe("map");
-        expect(risen.mapSize, "the Map page draws the map at full scale").toBe("full");
-        expect(risen.opened, "the session's own arc is open under the map").toEqual(["e1"]);
-        expect(risen.steps, "with its steps").toBe(1);
-        expect(risen.links, "and no links, which the Map page leaves out").toBe(0);
-        expect(risen.footVerbs, "its verbs stand in the shade's foot").toBe(1);
+        expect(risen.page, "the shade rises on the page the card kept").toBe("cycle");
+        expect(risen.mapSize, "the Cycle page draws the map at full scale").toBe("full");
+        expect(risen.assets, "and no line: the map stands alone").toEqual([]);
+        expect(risen.footVerbs, "the arc in hand's verbs stand in the shade's foot").toBe(1);
+        expect(await keptPage(), "nothing at rise rewrote the page the card kept").toBe("cycle");
 
-        // 2. A press on its tile closes it: the line leaves the page.
-        await card.click(tile(1));
-        await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"]`)}).length === 0`,
-          { timeoutMs: 8000 },
-        );
-        await card.waitForCondition<boolean>(settledCondition, { timeoutMs: 10000 });
-        const closed = await card.evalJS<PageReading>(readPage);
-        note("at0938 closed", JSON.stringify(closed));
-        expect(closed.assets, "a closed arc has no line on the Map page").toEqual([]);
-        expect(closed.page, "and the page stays Map").toBe("map");
-        expect(closed.footVerbs, "the foot keeps the arc in hand's verbs").toBe(1);
-
-        // 3. A press on entry 2's tile opens that arc right there.
+        // 2. A press on entry 2's tile takes that arc to the Arc page.
         await card.click(tile(2));
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"][data-asset="e2"][data-open]`)}) !== null`,
@@ -195,15 +190,15 @@ describe.skipIf(!SHOULD_RUN)("AT0938: the shade rises on the page the card kept"
         await card.waitForCondition<boolean>(settledCondition, { timeoutMs: 10000 });
         const second = await card.evalJS<PageReading>(readPage);
         note("at0938 second opened", JSON.stringify(second));
-        expect(second.page, "the press does not change the page").toBe("map");
-        expect(second.opened, "entry 2 opens under the map").toEqual(["e2"]);
-        expect(second.links, "still with no links").toBe(0);
+        expect(second.page, "the press turns to the Arc page").toBe("arc");
+        expect(second.mapSize, "which draws no map").toBeNull();
+        expect(second.opened, "with entry 2 on the line, open").toEqual(["e2"]);
+        expect(second.steps, "to its steps").toBe(1);
+        expect(second.links, "and its links").toBe(1);
+        expect(second.footVerbs, "the foot keeps an arc's verbs").toBe(1);
 
-        // 4. Nothing at rise rewrote the page the card kept.
-        const kept = await card.evalJS<string | null>(
-          `(() => { const v = window.__tug.getTugbankValue(${JSON.stringify(SHADE_PAGE_DOMAIN)}, ${JSON.stringify(shadePageKey("A"))}); return v === null ? null : v.value; })()`,
-        );
-        expect(kept, "the card still keeps the Map page").toBe("map");
+        // 3. The card keeps the page it turned to.
+        expect(await keptPage(), "the card keeps the Arc page").toBe("arc");
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

@@ -2,13 +2,14 @@
  * at0914-cycle-shade-click-then-adjust.test.ts — click, then adjust, in the
  * Session card's cycle shade.
  *
- * A press inside the shade never moves the map for a beat, so the press is
+ * A press inside the shade moves nothing for a beat, so the press is
  * answered under the pointer; then the shade makes one movement to the
  * height that shows what the press opened, and back to its rest when that
- * closes. A press that moves the line to another arc selects its tile at
- * once and changes the line only at the beat's end. The frame readings are
- * taken from a recorder armed in the card's page before the press
- * (`cycle-adjust-probe.ts`).
+ * closes. A press on a tile of the Cycle page selects the tile at once and
+ * turns to the Arc page, with that arc on the line, only at the beat's end.
+ * The frame readings are taken from a recorder armed in the card's page
+ * before the press (`cycle-adjust-probe.ts`); the edge it holds still is the
+ * shade's pinned head.
  *
  * The cycle is made through `tugtool cycle` in a scratch project by the
  * card's own session: one sketch and two entries, the second waiting on the
@@ -18,23 +19,27 @@
  * nothing open always keeps for its rows, so closing returns it to the rest
  * rather than to that floor.
  *
- *   1. Open: a press on entry 1's tile. For every frame inside the beat the
- *      shade's height and the map's top are what they were; then the height
- *      moves in one direction only, and after it the opened row stands at
- *      the list's top, wholly inside it, with nothing hidden below it: the
- *      sketch above it is scrolled out of sight.
- *   2. Close: a second press on the same tile. The height holds for the beat,
+ *   1. Open: a press on the line, entry 1. For every frame inside the beat
+ *      the shade's height and the head's top are what they were; then the
+ *      height moves in one direction only, and after it the opened row
+ *      stands at the list's top, wholly inside it, with nothing hidden below
+ *      it.
+ *   2. Close: a second press on the line. The height holds for the beat,
  *      then returns to what it was before the open.
- *   3. Another arc: a press on entry 2's tile selects that tile in the frame
- *      of the press, while the line still shows entry 1; the line is entry 2,
- *      open, once the beat is over.
- *   4. The ground: a press on the map's ground, off every mark, returns the
- *      line to entry 1, closed, and the shade to its rest.
+ *   3. Another arc: on the Cycle page, a press on entry 2's tile selects
+ *      that tile in the frame of the press, while the page is still Cycle;
+ *      once the beat is over the page is Arc and the line is entry 2, open.
+ *   4. The ground: back on the Cycle page, a press on the map's ground, off
+ *      every mark, returns the arc in hand to entry 1, closed; the Arc page
+ *      shows it so, with the shade at its rest.
  *
  * This file asserted the three views: that a press left the view as it was,
  * that a change of view waited out the beat, and the Pending strip's press
  * and ground. The views and their strip are removed from the shade, and
  * those assertions with them; the ground's press is asserted on the map.
+ * It then asserted a tile press opening its arc in place under the map; the
+ * map and the line now stand on pages of their own, so the open and close
+ * are asserted on the line, and the tile press as the turn to the Arc page.
  *
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.css
@@ -73,6 +78,7 @@ import {
   pageBeatMs,
   type AdjustSample,
 } from "./cycle-adjust-probe";
+import { shadePageDrawn, shadePageSegment } from "./cycle-shade-page-fixture";
 import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -87,7 +93,8 @@ const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
-const TILE_1 = `${BODY} .tug-cycle-map-tile[aria-label^="1,"]`;
+const HEAD = `${BODY} [data-slot="cycle-surface-pin"]`;
+const LINE = `${LIST} [data-slot="cycle-arc-line"]`;
 const TILE_2 = `${BODY} .tug-cycle-map-tile[aria-label^="2,"]`;
 
 /** This checkout — the build under test. */
@@ -194,7 +201,7 @@ const raisedAtRest = (app: App): Promise<boolean> =>
 /** Press `selector` with the recorder running, and hand back the frames once the movement is over. */
 async function pressAndRecord(app: App, selector: string, beatMs: number, label: string): Promise<AdjustSample[]> {
   const page = app.body("A");
-  await armAdjustRecorder(page, { host: SHADE, map: MAP, scroller: LIST });
+  await armAdjustRecorder(page, { host: SHADE, map: HEAD, scroller: LIST });
   await page.click(selector);
   await awaitAdjusted(page, SHADE, beatMs);
   const samples = await collectAdjustSamples(page);
@@ -209,8 +216,6 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
     async () => {
       const tugbankPath = mkSeededTugbank([
         { domain: "dev.tugapp.dev.shade-height", key: "cycle-shade:A", type: "json", value: "0.6" },
-        // The shade as it was before pages: every panel, with the compact map.
-        { domain: "dev.tugapp.dev.shade-height", key: "cycle-shade-page:A", type: "string", value: "everything" },
       ]);
       const app = await launchTugApp({
         testName: "at0914-cycle-shade-click-then-adjust",
@@ -239,7 +244,7 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         expect(rest.opened, "closed").toEqual([]);
 
         // 1. Open.
-        const opening = await pressAndRecord(app, TILE_1, beatMs, "open frames");
+        const opening = await pressAndRecord(app, LINE, beatMs, "open frames");
         expectHeldForBeat(opening, beatMs, "open");
         expectOneMovement(opening, "open");
         await leadSettled(app);
@@ -251,7 +256,7 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         expect(opened.entryInView, "the opened row stands wholly in the list").toBe(true);
 
         // 2. Close.
-        const closing = await pressAndRecord(app, TILE_1, beatMs, "close frames");
+        const closing = await pressAndRecord(app, LINE, beatMs, "close frames");
         expectHeldForBeat(closing, beatMs, "close");
         expectOneMovement(closing, "close");
         const closed = await read(app);
@@ -259,38 +264,55 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
         expect(closed.opened, "the entry closes").toEqual([]);
         expect(Math.abs(closed.height - rest.height), "the shade is back at its rest").toBeLessThanOrEqual(1);
 
-        // 3. Another arc: its tile is selected in the frame of the press, and
-        // the line follows at the beat's end.
+        // 3. Another arc: on the Cycle page its tile is selected in the frame
+        // of the press, and the Arc page follows at the beat's end, with that
+        // arc on the line.
+        await app.body("A").click(shadePageSegment(BODY, "cycle"));
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(shadePageDrawn(BODY, "cycle"))}) !== null && document.querySelector(${JSON.stringify(TILE_2)}) !== null`,
+          { timeoutMs: 5_000 },
+        );
         // Read in the call after the press: the round trip is a few
         // milliseconds, well inside the beat.
         await app.body("A").evalJS<boolean>(
           `(() => { document.querySelector(${JSON.stringify(TILE_2)}).click(); return true; })()`,
         );
-        const atPress = await app.body("A").evalJS<{ chosen: boolean; line: string | null }>(
+        const atPress = await app.body("A").evalJS<{ chosen: boolean; page: string | null }>(
           `(() => {
              return {
                chosen: document.querySelector(${JSON.stringify(TILE_2)}).hasAttribute("data-chosen"),
-               line: document.querySelector(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"]`)})?.getAttribute("data-asset") ?? null,
+               page: document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface"]`)})?.getAttribute("data-page") ?? null,
              };
            })()`,
         );
         note("at0914 at the press on tile 2", JSON.stringify(atPress));
         expect(atPress.chosen, "the pressed tile is selected at once").toBe(true);
-        expect(atPress.line, "and the line still shows the arc it showed").toBe("e1");
+        expect(atPress.page, "and the page is still the one pressed on").toBe("cycle");
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"][data-asset="e2"][data-open]`)}) !== null`,
           { timeoutMs: 5_000 },
         );
         const moved = await read(app);
         note("at0914 the line moved", JSON.stringify(moved));
-        expect(moved.line, "after the beat the line is the pressed arc").toBe("e2");
+        expect(moved.line, "after the beat the Arc page's line is the pressed arc").toBe("e2");
         expect(moved.opened, "open").toEqual(["e2"]);
 
-        // 4. A press on the map's ground, off every mark, returns the line to
-        // the arc in hand, closed, and the shade to its rest.
+        // 4. Back on the Cycle page, a press on the map's ground, off every
+        // mark, returns the arc in hand to entry 1, closed; the Arc page
+        // shows it so, with the shade at its rest.
+        await app.body("A").click(shadePageSegment(BODY, "cycle"));
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(shadePageDrawn(BODY, "cycle"))}) !== null && document.querySelector(${JSON.stringify(MAP)}) !== null`,
+          { timeoutMs: 5_000 },
+        );
         await app.body("A").evalJS<boolean>(
           `(() => { document.querySelector(${JSON.stringify(MAP)}).click(); return true; })()`,
         );
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(`${MAP} [data-chosen]`)}) === null`,
+          { timeoutMs: 5_000 },
+        );
+        await app.body("A").click(shadePageSegment(BODY, "arc"));
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${LIST} [data-slot="cycle-surface-asset"][data-asset="e1"]:not([data-open])`)}) !== null`,
           { timeoutMs: 5_000 },

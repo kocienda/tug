@@ -1,17 +1,19 @@
 /**
  * at0900-cycle-tile-steps-stay-inside.test.ts — a running tile's steps stay
- * inside the tile on the Session card's cycle shade, whose map is drawn at
- * its compact size. The guarantee is the map's, and is asserted where the
- * map stands now.
+ * inside the tile on the Session card's cycle shade, whose Cycle page draws
+ * the map at full scale. The guarantee is the map's, and is asserted where
+ * the map stands now: this file read it at the compact measure, 44 px, while
+ * the shade drew the map compact, and reads it at the full measure since
+ * the map became a page of its own.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open: entry 1's arc has thirteen steps,
  * entry 2's has seven. A running tile draws its arc's own track (`TugArcTrack`),
  * the strip every surface whose subject is the arc draws, shrunk to the room
- * the tile's number leaves (`fit`); the tile keeps its compact 44 px, so
+ * the tile's number leaves (`fit`); the tile keeps its own 64 px, so
  * the map never grows for a long plan. What is asserted is:
  *
- *   - each tile is drawn at the compact measure, never widened for its track;
+ *   - each tile is drawn at the map's own measure, never widened for its track;
  *   - each tile draws one track, with a tick a step: thirteen and seven;
  *   - no cell of either track passes the tile's inner right edge;
  *   - the mark the work is in breathes: the track's own animation runs on it.
@@ -52,6 +54,9 @@ import { seedShadePage } from "./cycle-shade-page-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
+
+/** A tile's width on the full-scale map (`CYCLE_MAP_MEASURES.full.tileW`). */
+const TILE_WIDTH_PX = 64;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000900";
 const CYCLE_NAME = "at0900-cycle";
@@ -156,8 +161,8 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () =
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
-      // The shade as it was before pages: every panel, with the compact map.
-      seedShadePage(tugbankPath, "everything");
+      // The Cycle page is the one that draws the map.
+      seedShadePage(tugbankPath, "cycle");
       const app = await launchTugApp({
         testName: "at0900-cycle-tile-steps-stay-inside",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -206,7 +211,7 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () =
           [long!, 13],
           [short!, 7],
         ] as const) {
-          expect(reading.width, `${steps} steps: the tile keeps its compact width`).toBeLessThanOrEqual(44.5);
+          expect(reading.width, `${steps} steps: the tile keeps its own width`).toBeLessThanOrEqual(TILE_WIDTH_PX + 0.5);
           expect(reading.tracks, `${steps} steps: the tile draws the arc's track`).toBe(1);
           expect(reading.ticks, `${steps} steps: a tick a step`).toBe(steps);
           expect(reading.markRight, `${steps} steps: no cell passes the tile's edge`).toBeLessThanOrEqual(

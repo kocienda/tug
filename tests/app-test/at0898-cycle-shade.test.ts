@@ -10,31 +10,33 @@
  *   1. The status row's fourth cell is labelled CYCLE:ARC and shows two
  *      readings: how many entries have landed of how many there are, and
  *      beside it the bound arc's own reading. Both stay inside the cell.
- *   2. A press on the cell raises the shade in its several-entry form: the
- *      cycle's name, its count, the map, and under the map one arc line, the
+ *   2. A press on the cell raises the shade in its several-entry form, on
+ *      its Arc page: the cycle's name, its count, and one arc line, the
  *      session's own arc. The arc is running, so the shade rises with it
- *      open to its live ledger and, in the shade's pinned foot, its own verbs, its tile
- *      selected. The key view is on the header's lowering control. There is
- *      no view to choose, no row per entry, no sketch row and no footer: the
- *      map is the only drawing of the cycle. The name, the map's first mark
- *      and the line's number start on one edge.
+ *      open to its live ledger and, in the shade's pinned foot, its own
+ *      verbs and the switch between the pages. The key view is on the
+ *      header's lowering control. There is no view to choose, no row per
+ *      entry, no sketch row and no footer. The name and the line's number
+ *      start on one edge.
  *   3. The arc's title and its track are drawn once, on the line: the
- *      opening repeats neither. A press on the line closes it.
- *   4. A press on a tile puts that arc on the line and opens it, and the
- *      tile shows as selected. Selection is one arc: a press on a second
+ *      opening repeats neither. A press on the line closes it, and a second
+ *      opens it.
+ *   4. The switch turns to the Cycle page: the map alone, at full scale, the
+ *      only drawing of the cycle, with the tile of the arc in hand selected
+ *      and its first mark on the name's edge.
+ *   5. A press on a tile takes that arc in hand and turns to the Arc page,
+ *      where it is the line, open. Selection is one arc: a press on a second
  *      tile, Shift held or not, takes the first one's place. A press on the
- *      tile already on the line closes it and leaves it there, and a press
- *      on the map's ground returns the line to the shade's rest: the
+ *      map's ground returns the arc in hand to the shade's rest: the
  *      session's arc, open.
- *   5. A press on the seal raises the sketch's reading, which holds its
- *      text, and leaves the line as it was. No sketch text is drawn in the
- *      shade itself.
- *   6. Every tile and the seal is a stop in the shade's Tab walk: Tab reaches
- *      the seal, where Return raises its reading, and Tab reaches a tile,
- *      where Return opens its arc on the line.
- *   7. No entry of this cycle is ready, so the shade holds no Start control:
- *      Start stands only on an opened ready arc (`at0913`).
- *   8. The line's scroller is the shade's one vertical scroller: a running
+ *   6. A press on the seal raises the sketch's reading, which holds its
+ *      text, and turns no page. No sketch text is drawn in the shade itself.
+ *   7. Every tile and the seal is a stop in the Cycle page's Tab walk: Tab
+ *      reaches the seal, where Return raises its reading, and Tab reaches a
+ *      tile, where Return takes its arc to the Arc page.
+ *   8. No entry of this cycle is ready, so the shade holds no Start control
+ *      (`at0913`).
+ *   9. The page's scroller is the shade's one vertical scroller: a running
  *      arc's steps, once it is open, are laid out in full inside it, so a
  *      popup list set into it scrolls nothing of its own.
  *
@@ -43,6 +45,16 @@
  * narrowed by a shift-press, and the live body's own verb footer standing in
  * equal air. Those parts are removed from the shade, and their assertions
  * with them; a shift-press is asserted to select one arc, as any press does.
+ *
+ * It then asserted the map and the line standing together: the map drawn
+ * compact, at the scale of the shade's text, over the line; a tile press
+ * putting its arc on the line in place, and a second press on that tile
+ * closing it there. The shade is two pages now, the map on one at full scale
+ * and the arc on the other, and those three decisions are reversed with it:
+ * the map is asserted at full scale, a tile press as the turn to the Arc
+ * page, and the close as the line's own press. The page switch is a choice
+ * group, so "no view to choose" counts every choice group but that one.
+ *
  *
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
@@ -88,7 +100,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "./arc-fixture";
-import { seedShadePage } from "./cycle-shade-page-fixture";
+import { shadePageDrawn, shadePageSegment } from "./cycle-shade-page-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -197,7 +209,7 @@ const read = (app: App): Promise<ShadeReading> =>
        const left = (el) => (el ? round(el.getBoundingClientRect().left) : -1);
        const assets = Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"]'));
        const keyView = document.querySelector("[data-key-view]");
-       const marks = Array.from(map.querySelectorAll(".tug-cycle-map-tile, .tug-cycle-map-seal"));
+       const marks = Array.from(map?.querySelectorAll(".tug-cycle-map-tile, .tug-cycle-map-seal") ?? []);
        const count = (sel) => body.querySelectorAll(sel).length;
        return {
          form: shade.getAttribute("data-form"),
@@ -205,16 +217,16 @@ const read = (app: App): Promise<ShadeReading> =>
          frameFoot: shade.querySelector('[data-slot="session-arc-shade-foot"]') !== null,
          name: text(body.querySelector('[data-slot="cycle-surface-name"]')),
          landed: text(body.querySelector('[data-slot="cycle-surface-landed"]')),
-         mapHeight: round(map.getBoundingClientRect().height),
+         mapHeight: map ? round(map.getBoundingClientRect().height) : 0,
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
          title: text(list.querySelector('[data-slot="cycle-arc-title"]')),
-         chosenTiles: Array.from(map.querySelectorAll(".tug-cycle-map-tile[data-chosen]")).map(
+         chosenTiles: Array.from(map?.querySelectorAll(".tug-cycle-map-tile[data-chosen]") ?? []).map(
            (el) => (el.getAttribute("aria-label") ?? "").split(",")[0],
          ),
-         tileNames: Array.from(map.querySelectorAll(".tug-cycle-map-tile")).map((el) => el.getAttribute("aria-label") ?? ""),
+         tileNames: Array.from(map?.querySelectorAll(".tug-cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
          gone: {
-           views: count('[data-slot="tug-choice-group"]'),
+           views: Array.from(body.querySelectorAll('[data-slot="tug-choice-group"]')).filter((el) => el.closest('[data-slot="cycle-shade-pager"]') === null).length,
            footer: count('[data-slot="cycle-surface-footer"]'),
            back: count('[data-slot="tug-cycle-only-bar"]'),
            sketchRows: count('[data-slot="cycle-surface-asset"][data-kind="sketch"]'),
@@ -261,12 +273,10 @@ const lineIs = (app: App, asset: string, open: boolean): Promise<boolean> =>
 
 describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () => {
   test(
-    "a cycle of several entries reads on the cell and stands in the shade as its map and one line",
+    "a cycle of several entries reads on the cell and stands in the shade as a page for its map and a page for its arc",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
-      // The shade as it was before pages: every panel, with the compact map.
-      seedShadePage(tugbankPath, "everything");
       const app = await launchTugApp({
         testName: "at0898-cycle-shade",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -343,13 +353,36 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
            })()`,
           { timeoutMs: 10_000 },
         );
+        /** Turn to `page` with the switch, and wait for it to be drawn and still. */
+        const turnTo = async (page: "cycle" | "arc"): Promise<void> => {
+          await app.body("A").click(shadePageSegment(BODY, page));
+          await app.body("A").waitForCondition<boolean>(
+            `document.querySelector(${JSON.stringify(shadePageDrawn(BODY, page))}) !== null
+               && (${page === "cycle"} ? document.querySelector(${JSON.stringify(MAP)}) !== null : document.querySelector(${JSON.stringify(LINE)}) !== null)`,
+            { timeoutMs: 8_000 },
+          );
+          await settled(app);
+          // The page slides in sideways, so an edge read before the slide
+          // ends is an edge in flight.
+          await app.body("A").waitForCondition<boolean>(
+            `(document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface"] > [data-slot="cycle-surface-list"]`)})?.getAnimations().length ?? 0) === 0`,
+            { timeoutMs: 4_000 },
+          );
+        };
+        /** The page the shade draws. */
+        const pageDrawn = (): Promise<string | null> =>
+          app.body("A").evalJS<string | null>(
+            `document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface"]`)})?.getAttribute("data-page") ?? null`,
+          );
+
         const rest = await read(app);
         note("at0898 shade at rest", JSON.stringify(rest));
         expect(rest.form, "the shade is in its several-entry form").toBe("several");
+        expect(await pageDrawn(), "a card that kept no page rises on Arc").toBe("arc");
         expect(rest.name, "it names the cycle").toBe(CYCLE_NAME);
         expect(rest.landed, "and counts how much has landed").toBe("0/3");
-        expect(rest.mapHeight, "the map is drawn").toBeGreaterThan(0);
-        expect(rest.assets, "one line stands under the map: the session's own arc").toEqual(["e1"]);
+        expect(rest.mapHeight, "the Arc page draws no map").toBe(0);
+        expect(rest.assets, "one line stands on the page: the session's own arc").toEqual(["e1"]);
         expect(rest.opened, "and, running, it rises open to its steps").toEqual(["e1"]);
         expect(rest.title, "the line is headed by its brief's title").toBe("First brief");
         expect(rest.gone, "no view, no footer, no Back bar, no sketch row and no sketch text").toEqual({
@@ -360,11 +393,6 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           sketchText: 0,
           head: 0,
         });
-        expect(rest.tileNames[0], "a tile's name is its number, its brief's title, then where it stands").toMatch(
-          /^1, First brief · Running/,
-        );
-        expect(rest.tileNames[1]).toBe("2, Second brief · Waits on 1");
-        expect(rest.chosenTiles, "its tile shows as selected").toEqual(["1"]);
         expect(rest.hereShown, "the session's own ledger and verbs are drawn as it rises").toBe(true);
         expect(rest.frameHead, "the frame draws no header of its own").toBe(false);
         expect(rest.frameFoot, "and no Done footer").toBe(false);
@@ -373,47 +401,27 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           rest.shadeButtons.filter((b) => /start/i.test(b)),
           "with no entry ready, the shade holds no Start control",
         ).toEqual([]);
-        expect(Math.abs(rest.edges.mark - rest.edges.name), "the map's first mark starts on the name's edge").toBeLessThanOrEqual(1);
-        expect(Math.abs(rest.edges.number - rest.edges.name), "and so does the line's number").toBeLessThanOrEqual(1);
+        expect(Math.abs(rest.edges.number - rest.edges.name), "the line's number starts on the name's edge").toBeLessThanOrEqual(1);
 
-        // ── The map is small, and its chosen mark quiet ───────────────────
-        const quiet = await app.body("A").evalJS<{
-          size: string | null;
-          number: string;
-          text: string;
-          ringWidth: string;
-          ringOffset: string;
-          ringColor: string;
-          muted: string;
-        }>(
+        // ── The switch: both pages named, in the head, a real target ──────
+        const pager = await app.body("A").evalJS<{ labels: string[]; current: string | null; heights: number[]; inHead: boolean }>(
           `(() => {
-             const map = document.querySelector(${JSON.stringify(MAP)});
-             const one = document.querySelector(${JSON.stringify(tile(1))});
-             const two = document.querySelector(${JSON.stringify(tile(2))});
-             // The shade's own line text is \`sm\`: a probe in the map reads it.
-             const probe = document.createElement("span");
-             probe.style.fontSize = "var(--tug-font-size-sm)";
-             map.appendChild(probe);
-             const text = getComputedStyle(probe).fontSize;
-             probe.remove();
-             const ring = getComputedStyle(one);
+             const pager = document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-shade-pager"]`)});
+             const segments = Array.from(pager?.querySelectorAll("[data-choice-value]") ?? []);
+             const on = segments.find((el) => el.getAttribute("aria-checked") === "true");
              return {
-               size: map.getAttribute("data-size"),
-               number: getComputedStyle(one.querySelector(".tug-cycle-map-tile-number")).fontSize,
-               text,
-               ringWidth: ring.outlineWidth,
-               ringOffset: ring.outlineOffset,
-               ringColor: ring.outlineColor,
-               muted: getComputedStyle(two).color,
+               labels: segments.map((el) => (el.textContent ?? "").trim()),
+               current: on?.getAttribute("data-choice-value") ?? null,
+               heights: segments.map((el) => Math.round(el.getBoundingClientRect().height)),
+               inHead: pager?.closest('[data-slot="cycle-surface-header"]') != null,
              };
            })()`,
         );
-        note("at0898 the map's measures and marks", JSON.stringify(quiet));
-        expect(quiet.size, "the shade draws the map at its compact size").toBe("compact");
-        expect(quiet.number, "a tile's number is at the scale of the shade's own text").toBe(quiet.text);
-        expect(quiet.ringWidth, "the chosen tile's ring is thin").toBe("1px");
-        expect(quiet.ringOffset, "and close to the tile").toBe("1px");
-        expect(quiet.ringColor, "and in the muted ink, never the accent").toBe(quiet.muted);
+        note("at0898 the page switch", JSON.stringify(pager));
+        expect(pager.labels, "the switch names both pages").toEqual(["Cycle", "Arc"]);
+        expect(pager.current, "and stands on the page drawn").toBe("arc");
+        expect(pager.inHead, "in the shade's head").toBe(true);
+        expect(Math.min(...pager.heights), "each page is a target of a control's height, not a dot").toBeGreaterThanOrEqual(18);
 
         // ── The session's arc, open as the shade rose ─────────────────────
         const own = await app.body("A").evalJS<{
@@ -457,26 +465,84 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           "no popup list under the line scrolls on its own",
         ).toEqual([]);
 
-        // ── A press on the line closes it ─────────────────────────────────
+        // ── A press on the line closes it, and a second opens it ──────────
         await app.body("A").click(LINE);
         await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(HERE)}) === null`, {
           timeoutMs: 8_000,
         });
         expect((await read(app)).opened, "a press on the line closes it").toEqual([]);
-
-        // ── A press on a tile puts that arc on the line, open ─────────────
         await settled(app);
+        await app.body("A").click(LINE);
+        await lineIs(app, "e1", true);
+        await settled(app);
+
+        // ── The Cycle page: the map alone, at full scale ──────────────────
+        await turnTo("cycle");
+        const onCycle = await read(app);
+        note("at0898 the Cycle page", JSON.stringify(onCycle));
+        expect(onCycle.mapHeight, "the map is drawn").toBeGreaterThan(0);
+        expect(onCycle.assets, "and nothing else: no line stands on the Cycle page").toEqual([]);
+        expect(onCycle.tileNames[0], "a tile's name is its number, its brief's title, then where it stands").toMatch(
+          /^1, First brief · Running/,
+        );
+        expect(onCycle.tileNames[1]).toBe("2, Second brief · Waits on 1");
+        expect(onCycle.chosenTiles, "the tile of the arc in hand shows as selected").toEqual(["1"]);
+        expect(Math.abs(onCycle.edges.mark - onCycle.edges.name), "the map's first mark starts on the name's edge").toBeLessThanOrEqual(1);
+
+        // ── The map is at full scale, whole, and its chosen mark quiet ────
+        const quiet = await app.body("A").evalJS<{
+          size: string | null;
+          ringWidth: string;
+          ringOffset: string;
+          ringColor: string;
+          muted: string;
+          cut: string[];
+        }>(
+          `(() => {
+             const map = document.querySelector(${JSON.stringify(MAP)});
+             const list = document.querySelector(${JSON.stringify(LIST)}).getBoundingClientRect();
+             const one = document.querySelector(${JSON.stringify(tile(1))});
+             const two = document.querySelector(${JSON.stringify(tile(2))});
+             const ring = getComputedStyle(one);
+             const marks = Array.from(map.querySelectorAll(".tug-cycle-map-tile, .tug-cycle-map-seal"));
+             return {
+               size: map.getAttribute("data-size"),
+               ringWidth: ring.outlineWidth,
+               ringOffset: ring.outlineOffset,
+               ringColor: ring.outlineColor,
+               muted: getComputedStyle(two).color,
+               // Every mark stands wholly inside the page's box: none is cut at an edge.
+               cut: marks
+                 .filter((el) => {
+                   const r = el.getBoundingClientRect();
+                   return r.left < list.left - 0.5 || r.right > list.right + 0.5 || r.top < list.top - 0.5;
+                 })
+                 .map((el) => el.getAttribute("aria-label") ?? ""),
+             };
+           })()`,
+        );
+        note("at0898 the map's measures and marks", JSON.stringify(quiet));
+        expect(quiet.size, "the Cycle page draws the map at full scale").toBe("full");
+        expect(quiet.cut, "no mark of the map is cut off at the page's edge").toEqual([]);
+        expect(quiet.ringWidth, "the chosen tile's ring is thin").toBe("1px");
+        expect(quiet.ringOffset, "and close to the tile").toBe("1px");
+        expect(quiet.ringColor, "and in the muted ink, never the accent").toBe(quiet.muted);
+
+        // ── A press on a tile takes that arc to the Arc page, open ────────
         await app.body("A").click(tile(3));
         await lineIs(app, "e3", true);
+        await settled(app);
         const picked = await read(app);
         note("at0898 one tile pressed", JSON.stringify(picked));
-        expect(picked.chosenTiles, "the pressed tile is selected").toEqual(["3"]);
+        expect(await pageDrawn(), "the press turned to the Arc page").toBe("arc");
         expect(picked.assets, "its arc is the one line").toEqual(["e3"]);
         expect(picked.title).toBe("Third brief");
-        expect(picked.mapHeight, "the map keeps its size").toBe(rest.mapHeight);
-        // The wire into the chosen tile, from arc 1, is lit in the text's own
-        // ink, and its arrowhead stops clear of the chosen ring. The diagram
-        // pen draws the wires once the lazy engine has loaded.
+        // Back on the map, the pressed tile is the one selected, and the wire
+        // into it, from arc 1, is lit in the text's own ink, its arrowhead
+        // stopping clear of the chosen ring. The diagram pen draws the wires
+        // once the lazy engine has loaded.
+        await turnTo("cycle");
+        expect((await read(app)).chosenTiles, "the pressed tile is selected").toEqual(["3"]);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${MAP} .tug-cycle-map-wire[data-to="3"] .tug-cycle-map-wire-head`)}) !== null`,
           { timeoutMs: 10_000 },
@@ -503,7 +569,6 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(wire.left - wire.tip, "its arrowhead stops clear of the ring's 2 px reach").toBeGreaterThan(2);
 
         // ── Selection is one arc, Shift held or not ───────────────────────
-        await settled(app);
         await app.body("A").evalJS<boolean>(
           `(() => {
              const el = document.querySelector(${JSON.stringify(tile(2))});
@@ -512,20 +577,15 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
            })()`,
         );
         await lineIs(app, "e2", true);
+        await settled(app);
         const second = await read(app);
         note("at0898 a second tile, shift held", JSON.stringify(second));
-        expect(second.chosenTiles, "the second tile takes the first one's place").toEqual(["2"]);
-        expect(second.assets, "and the line is its arc alone").toEqual(["e2"]);
+        expect(second.assets, "the line is the second arc alone").toEqual(["e2"]);
         expect(second.gone.back, "nothing is narrowed, so there is no Back bar").toBe(0);
+        await turnTo("cycle");
+        expect((await read(app)).chosenTiles, "the second tile takes the first one's place").toEqual(["2"]);
 
-        // ── A press on the tile already on the line closes it, in place ───
-        await settled(app);
-        await app.body("A").click(tile(2));
-        await lineIs(app, "e2", false);
-        expect((await read(app)).chosenTiles, "a picked arc stays selected while it holds the line").toEqual(["2"]);
-
-        // ── A press on the seal raises the reading and leaves the line ────
-        await settled(app);
+        // ── A press on the seal raises the reading and turns no page ──────
         await app.body("A").click(SEAL);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${READING} [data-slot="cycle-sketch-text"]`)}) !== null`,
@@ -551,25 +611,27 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(reading.inShade, "and stands over the shade, not in it").toBe(false);
         expect(reading.textHeight, "the text has a height").toBeGreaterThan(10);
         expect(reading.shown, "and the reading's box shows it: it is not held to a hairline").toBeGreaterThan(10);
-        const beside = await read(app);
-        expect(beside.assets, "the line is as it was").toEqual(["e2"]);
-        expect(beside.opened).toEqual([]);
+        expect(await pageDrawn(), "the page is as it was").toBe("cycle");
+        expect((await read(app)).chosenTiles, "and so is the arc in hand").toEqual(["2"]);
         // A second press on the seal takes the reading down.
         await app.body("A").click(SEAL);
         await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(READING)}) === null`, {
           timeoutMs: 8_000,
         });
 
-        // ── A press on the map's ground returns the line to the rest ──────
+        // ── A press on the map's ground returns the arc in hand to the rest
         await app.body("A").evalJS<boolean>(
           `(() => {
              document.querySelector(${JSON.stringify(MAP)}).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
              return true;
            })()`,
         );
-        await lineIs(app, "e1", true);
-        const back = await read(app);
-        expect(back.chosenTiles, "the session's arc, open, and its tile selected").toEqual(["1"]);
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(`${tile(1)}[data-chosen]`)}) !== null`,
+          { timeoutMs: 8_000 },
+        );
+        expect((await read(app)).chosenTiles, "the session's arc, and its tile selected").toEqual(["1"]);
+        expect(await pageDrawn(), "the ground's press turns no page").toBe("cycle");
 
         // ── Every tile and the seal is a keyboard stop ────────────────────
         const stops = await app.body("A").evalJS<{ marks: number; seated: number }>(
@@ -584,7 +646,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(stops.seated, "each is seated in the shade's walk").toBe(4);
         await settled(app);
         // Tab until the key view is the mark named: the walk is the lowering
-        // control, the seal, the three tiles, the line and the open arc's
+        // control, the seal, the three tiles, the switch and the arc's
         // verbs, so sixteen presses go round it at least once.
         const tabTo = async (label: string): Promise<string[]> => {
           const seen: string[] = [];
@@ -615,14 +677,15 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(toTile[toTile.length - 1], "Tab reaches a tile").toMatch(/^3, Third brief/);
         await app.nativeKey("Return");
         await lineIs(app, "e3", true);
+        expect(await pageDrawn(), "Return on a tile takes its arc to the Arc page").toBe("arc");
         expect(
           await app.body("A").evalJS<string | null>(`document.querySelector(${JSON.stringify(SHADE)})?.getAttribute("data-raised") ?? null`),
           "Escape took the reading down and left the shade up",
         ).toBe("true");
 
-        // ── Each rise starts at the rest ──────────────────────────────────
+        // ── Each rise starts at the rest, on the page the card kept ───────
         // The line holds arc 3 now. Lowered and raised again, the shade
-        // rises with the session's arc open, as it first did.
+        // rises on the Arc page with the session's arc open, as it first did.
         await app.body("A").click(CELL);
         await app.body("A").waitForCondition<boolean>(
           `(() => {
@@ -643,9 +706,11 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         );
         const again = await read(app);
         note("at0898 raised again", JSON.stringify(again));
-        expect(again.assets, "raised again, the line is the session's arc").toEqual(["e1"]);
+        expect(await pageDrawn(), "raised again, the shade is on the page it last showed").toBe("arc");
+        expect(again.assets, "and the line is the session's arc").toEqual(["e1"]);
         expect(again.opened, "open, as at the first rise").toEqual(["e1"]);
-        expect(again.chosenTiles, "with its tile selected").toEqual(["1"]);
+        await turnTo("cycle");
+        expect((await read(app)).chosenTiles, "with its tile selected").toEqual(["1"]);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

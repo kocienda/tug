@@ -68,7 +68,6 @@ import "./cycle-arc-line.css";
 import React from "react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
-import { ArcVerbRowInsertContext } from "@/components/tugways/arc-verb-row";
 import { ArcStepItems } from "@/components/tugways/arc-step-list";
 import {
   clearCycleArcSplit,
@@ -436,41 +435,24 @@ export interface CycleArcOpenProps {
  * edge, Drop last on an arc that has not started. Nothing at all when the arc
  * has no verb. The sidebar card draws it at the foot of an opened arc; the
  * shade pins it in its own foot, for the arc in hand.
- *
- * The shade's foot stands its pager (`pager`) after the next step: after
- * Start, or inside the host's own verb row after its Stop or Resume, which
- * the row draws through `ArcVerbRowInsertContext`. With no verb before it,
- * the pager leads; with no verb at all, the row is the pager alone.
  */
 export function CycleArcVerbs({
   entry,
   read,
-  pager = null,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
-  /** What stands after the next step: the shade's pager. Absent, nothing. */
-  pager?: React.ReactNode;
 }): React.ReactElement | null {
   const { verbs, onStart, onDrop } = React.useContext(CycleHostPartsContext);
   const verbRow = verbs?.(entry);
   const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
   const start = entry.state === "ready" && onStart !== undefined;
   const drop = cycleMayDrop(entry) && onDrop !== undefined;
-  const stood = pager !== null && pager !== undefined && pager !== false;
-  if (!start && !hosted && !drop && !stood) return null;
-  // The pager follows Start; else the host's row stands it after its own
-  // next step; else it leads.
-  const inRow = stood && !start && hosted;
+  if (!start && !hosted && !drop) return null;
   return (
     <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
       {start ? <CycleStartButton entry={entry} read={read} onStart={onStart} /> : null}
-      {stood && !inRow ? pager : null}
-      {hosted ? (
-        <div className="tug-cycle-arc-verbs-host">
-          {inRow ? <ArcVerbRowInsertContext.Provider value={pager}>{verbRow}</ArcVerbRowInsertContext.Provider> : verbRow}
-        </div>
-      ) : null}
+      {hosted ? <div className="tug-cycle-arc-verbs-host">{verbRow}</div> : null}
       {drop ? (
         <span className="tug-cycle-arc-drop" data-slot="cycle-surface-drop">
           <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(cycleDropName(entry))}>

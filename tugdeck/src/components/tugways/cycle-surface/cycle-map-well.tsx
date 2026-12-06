@@ -3,7 +3,7 @@
  * `CycleMap` every cycle surface shares.
  *
  * The well draws the map at its compact size unless the host asks for the
- * full one (the shade's Map page does), wrapped to the host's width,
+ * full one (the shade's Cycle page does), wrapped to the host's width,
  * with its marks built from the read by `cycleMapMarks`: every arc a tile and
  * every sketch a seal, each with its want's colour and its corner dot. The
  * map pads itself, and a leading seal stands further in still, so the well
@@ -72,15 +72,29 @@ export function CycleMapWell({
   const { tiles, sketches } = useMemo(() => cycleMapMarks(read, seen), [read, seen]);
 
   // Read from the marks' own placement, which is inline, so nothing is laid
-  // out to learn it.
+  // out to learn it. The map wraps to its width on its own, a frame after
+  // the well draws and again whenever the width changes, and a row it cuts
+  // then may open further out than any row before it; so the lead is read
+  // again each time the map places its marks, not only when the well draws.
   useLayoutEffect(() => {
     const well = ref.current;
     if (well === null) return;
-    const lefts = [...well.querySelectorAll<HTMLElement>(".tug-cycle-map-tile, .tug-cycle-map-seal")]
-      .map((el) => Number.parseFloat(el.style.left))
-      .filter((left) => Number.isFinite(left));
-    well.style.setProperty("--tugx-cycle-map-well-lead", `${cycleMapLead(lefts)}px`);
-  });
+    const place = (): void => {
+      const lefts = [...well.querySelectorAll<HTMLElement>(".tug-cycle-map-tile, .tug-cycle-map-seal")]
+        .map((el) => Number.parseFloat(el.style.left))
+        .filter((left) => Number.isFinite(left));
+      const lead = `${cycleMapLead(lefts)}px`;
+      if (well.style.getPropertyValue("--tugx-cycle-map-well-lead") !== lead) {
+        well.style.setProperty("--tugx-cycle-map-well-lead", lead);
+      }
+    };
+    place();
+    const map = well.firstElementChild;
+    if (map === null) return;
+    const placed = new MutationObserver(place);
+    placed.observe(map, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+    return () => placed.disconnect();
+  }, [ref]);
 
   return (
     <div className="tug-cycle-map-well" data-slot="cycle-map-well" ref={ref}>

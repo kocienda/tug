@@ -1,26 +1,30 @@
 /**
- * at0939-cycle-shade-pager.test.ts — the cycle shade's pager turns its page
- * by press and by arrow key, and the shade moves to the new page's height in
- * one movement, with no cut.
+ * at0939-cycle-shade-pager.test.ts — the cycle shade's page switch turns its
+ * page by press and by arrow key, and the shade moves to the new page's
+ * height in one movement, with no cut.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open; the card's session works entry
- * 1's arc. The card has kept no page, so the shade rises on Work. Frames are
+ * 1's arc. The card has kept no page, so the shade rises on Arc. Frames are
  * read by the recorder `cycle-adjust-probe.ts` arms in the card's page before
  * each press. What is read:
  *
- *   1. The pager stands in the foot, after the arc's next step: one dot per
- *      page, Work's the current one.
- *   2. A press on Overview's dot fills that dot in the frame of the press,
- *      while the page is still Work; for the beat the shade's height holds,
- *      then it moves in one direction, through heights between where it was
- *      and where it lands, down to the compact map Overview holds. The new
- *      page slid in from the left, the side its dot stands on, and the card
- *      keeps it.
- *   3. With the keyboard on the pager, Right Arrow turns back to Work, the
- *      page after: the same beat, the same one movement with no cut, up to
- *      the open arc Work holds, the slide from the right, and the card keeps
- *      Work.
+ *   1. The switch stands in the head, centred on the shade: one named
+ *      segment per page, Cycle then Arc, Arc's the current one, its words
+ *      in an ink that is not the ground's.
+ *   2. A press on Cycle's segment moves the switch in the frame of the
+ *      press, while the page is still Arc; for the beat the shade's height
+ *      holds, then it moves in one direction, through heights between where
+ *      it was and where it lands, to the map the Cycle page holds. The new
+ *      page slid in from the left, the side its segment stands on, and the
+ *      card keeps it.
+ *   3. With the keyboard on the switch, Right Arrow turns back to Arc, the
+ *      page after: the same beat, the same one movement with no cut, to the
+ *      open arc the Arc page holds, the slide from the right, and the card
+ *      keeps Arc.
+ *
+ * This file asserted the pager as four dots. The dots are replaced by the
+ * named switch, and the two-page shade has one turn each way to assert.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-shade-pager.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
@@ -73,9 +77,10 @@ const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const SURFACE = `${BODY} [data-slot="cycle-surface"]`;
 const PIN = `${SURFACE} [data-slot="cycle-surface-pin"]`;
 const LIST = `${SURFACE} [data-slot="cycle-surface-list"]`;
-const FOOT = `${SURFACE} [data-slot="cycle-shade-foot"]`;
-const PAGER = `${FOOT} [data-slot="cycle-shade-pager"]`;
-const dot = (page: string): string => `${PAGER} .tug-cycle-shade-pager-dot[data-page="${page}"]`;
+const HEAD = `${SURFACE} [data-slot="cycle-surface-header"]`;
+const PAGER = `${HEAD} [data-slot="cycle-shade-pager"]`;
+const GROUP = `${PAGER} [data-slot="tug-choice-group"]`;
+const segment = (page: string): string => `${PAGER} [data-choice-value="${page}"]`;
 
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 let scratch: ArcScratchRepo | null = null;
@@ -121,22 +126,30 @@ afterAll(() => {
 interface PagerReading {
   page: string | null;
   dots: string[];
+  labels: string[];
+  /** The segments' ink, and the shade's ground. */
+  ink: string;
+  ground: string;
   active: string[];
-  /** Whether the pager stands inside the foot's verb row, after its first verb. */
-  afterLead: boolean;
+  /** How far the switch's centre is from the head's, in px; -1 with no switch in the head. */
+  offCentre: number;
   hasMap: boolean;
 }
 
 const readPager = `(() => {
   const surface = document.querySelector(${JSON.stringify(SURFACE)});
   const pager = document.querySelector(${JSON.stringify(PAGER)});
-  const dots = Array.from(pager?.querySelectorAll(".tug-cycle-shade-pager-dot") ?? []);
-  const row = pager?.closest('[data-slot="arc-verb-row"]') ?? null;
+  const dots = Array.from(pager?.querySelectorAll("[data-choice-value]") ?? []);
+  const head = document.querySelector(${JSON.stringify(HEAD)});
+  const mid = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
   return {
     page: surface?.getAttribute("data-page") ?? null,
-    dots: dots.map((d) => d.getAttribute("data-page")),
-    active: dots.filter((d) => d.hasAttribute("data-active")).map((d) => d.getAttribute("data-page")),
-    afterLead: row !== null && row.firstElementChild !== pager && pager.previousElementSibling !== null,
+    dots: dots.map((d) => d.getAttribute("data-choice-value")),
+    labels: dots.map((d) => (d.textContent ?? "").trim()),
+    ink: dots[0] ? getComputedStyle(dots[0]).color : "",
+    ground: getComputedStyle(document.querySelector(${JSON.stringify(SHADE)})).backgroundColor,
+    active: dots.filter((d) => d.getAttribute("aria-checked") === "true").map((d) => d.getAttribute("data-choice-value")),
+    offCentre: pager && head ? Math.round(Math.abs(mid(pager) - mid(head)) * 10) / 10 : -1,
     hasMap: surface?.querySelector('[data-slot="tug-cycle-map"]') != null,
   };
 })()`;
@@ -207,9 +220,9 @@ function expectNoCut(samples: readonly AdjustSample[], label: string): void {
   expect(between.length, `${label}: frames between ${from} and ${to}`).toBeGreaterThanOrEqual(2);
 }
 
-describe.skipIf(!SHOULD_RUN)("AT0939: the shade's pager turns its page in one movement", () => {
+describe.skipIf(!SHOULD_RUN)("AT0939: the shade's page switch turns its page in one movement", () => {
   test(
-    "a dot press and an arrow key each turn the page, slide it in from the dot's side, and move the shade with no cut",
+    "a segment press and an arrow key each turn the page, slide it in from the segment's side, and move the shade with no cut",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -239,22 +252,26 @@ describe.skipIf(!SHOULD_RUN)("AT0939: the shade's pager turns its page in one mo
             `(() => { const v = window.__tug.getTugbankValue(${JSON.stringify(SHADE_PAGE_DOMAIN)}, ${JSON.stringify(shadePageKey("A"))}); return v === null ? null : v.value; })()`,
           );
 
-        // 1. The pager in the foot, after the next step, on Work.
+        // 1. The switch in the head, centred, on Arc.
         const risen = await card.evalJS<PagerReading>(readPager);
         note("at0939 risen", JSON.stringify(risen));
-        expect(risen.page, "a card that kept no page rises on Work").toBe("work");
-        expect(risen.dots, "one dot per page, in the order offered").toEqual(["overview", "work", "map", "everything"]);
-        expect(risen.active, "Work's dot is the current one").toEqual(["work"]);
-        expect(risen.afterLead, "the pager stands in the verb row, after its next step").toBe(true);
+        expect(risen.page, "a card that kept no page rises on Arc").toBe("arc");
+        expect(risen.dots, "one segment per page, in the order offered").toEqual(["cycle", "arc"]);
+        expect(risen.labels, "each named").toEqual(["Cycle", "Arc"]);
+        expect(risen.active, "Arc's segment is the current one").toEqual(["arc"]);
+        expect(risen.offCentre, "the switch stands in the head").toBeGreaterThanOrEqual(0);
+        expect(risen.offCentre, "centred on the shade").toBeLessThanOrEqual(1);
+        expect(risen.ink, "its words are drawn in an ink that is not the ground's").not.toBe(risen.ground);
+        expect(risen.ink, "and never the browser's own black").not.toBe("rgb(0, 0, 0)");
 
-        // 2. A press on Overview's dot.
+        // 2. A press on Cycle's segment.
         await armAdjustRecorder(card, { host: SHADE, map: PIN, scroller: LIST });
-        await card.click(dot("overview"));
+        await card.click(segment("cycle"));
         const atPress = await card.evalJS<PagerReading>(readPager);
         note("at0939 at press", JSON.stringify(atPress));
-        expect(atPress.active, "the dot fills at once").toEqual(["overview"]);
-        expect(atPress.page, "while the page waits out the beat").toBe("work");
-        expect(await slideFrom(card), "Overview slides in from the left, where its dot stands").toBe(-1);
+        expect(atPress.active, "the switch moves at once").toEqual(["cycle"]);
+        expect(atPress.page, "while the page waits out the beat").toBe("arc");
+        expect(await slideFrom(card), "Cycle slides in from the left, where its segment stands").toBe(-1);
         await awaitTurned(card, beatMs);
         const pressed = await collectAdjustSamples(card);
         note("at0939 press frames", JSON.stringify(pressed.filter((s) => s.t < beatMs + 600)));
@@ -263,23 +280,35 @@ describe.skipIf(!SHOULD_RUN)("AT0939: the shade's pager turns its page in one mo
         expectOneMovement(pressed, "press");
         expectNoCut(pressed, "press");
         const overview = await card.evalJS<PagerReading>(readPager);
-        expect(overview.page, "the page is Overview").toBe("overview");
+        expect(overview.page, "the page is Cycle").toBe("cycle");
         expect(overview.hasMap, "which draws the map").toBe(true);
-        expect(await kept(), "and the card keeps it").toBe("overview");
+        expect(await kept(), "and the card keeps it").toBe("cycle");
 
         // 3. The keyboard on the pager, and Right Arrow.
-        await app.nativeKey("Tab");
-        await app.nativeKey("Tab", ["shift"]);
-        await card.waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(PAGER)})?.hasAttribute("data-key-view-kbd") === true`,
-          { timeoutMs: 4000 },
-        );
+        // Tab walks the shade's stops until the ring stands on the switch.
+        const ringed = (): Promise<string | null> =>
+          card.evalJS<string | null>(
+            `(() => {
+               const el = document.querySelector("[data-key-view-kbd]");
+               if (el === null) return null;
+               if (el.matches(${JSON.stringify(GROUP)})) return "switch";
+               return (el.getAttribute("aria-label") ?? el.getAttribute("data-slot") ?? el.tagName).slice(0, 40);
+             })()`,
+          );
+        const walked: (string | null)[] = [];
+        for (let i = 0; i < 12 && walked.at(-1) !== "switch"; i += 1) {
+          await app.nativeKey("Tab");
+          await card.waitForCondition<boolean>(`document.querySelector("[data-key-view-kbd]") !== null`, { timeoutMs: 4000 });
+          walked.push(await ringed());
+        }
+        note("at0939 Tab walk", JSON.stringify(walked));
+        expect(walked.at(-1), "Tab reaches the page switch").toBe("switch");
         await armAdjustRecorder(card, { host: SHADE, map: PIN, scroller: LIST });
         // An arrow reaches the page through the focus engine, not as a DOM
         // key event the recorder could time, so the key is timed from here.
         await card.evalJS<boolean>("(window.__cycleAdjustRec.t0 = performance.now(), true)");
         await app.nativeKey("ArrowRight");
-        expect(await slideFrom(card), "Work slides in from the right, where its dot stands").toBe(1);
+        expect(await slideFrom(card), "Arc slides in from the right, where its segment stands").toBe(1);
         await awaitTurned(card, beatMs);
         const keyed = await collectAdjustSamples(card);
         note("at0939 key frames", JSON.stringify(keyed.filter((s) => s.t < beatMs + 600)));
@@ -288,11 +317,11 @@ describe.skipIf(!SHOULD_RUN)("AT0939: the shade's pager turns its page in one mo
         expectOneMovement(keyed, "key");
         expectNoCut(keyed, "key");
         const work = await card.evalJS<PagerReading>(readPager);
-        note("at0939 work", JSON.stringify(work));
-        expect(work.page, "Right Arrow turns to the page after").toBe("work");
-        expect(work.active, "and its dot is the current one").toEqual(["work"]);
+        note("at0939 arc", JSON.stringify(work));
+        expect(work.page, "Right Arrow turns to the page after").toBe("arc");
+        expect(work.active, "and its segment is the current one").toEqual(["arc"]);
         expect(work.hasMap, "which has no map").toBe(false);
-        expect(await kept(), "and the card keeps it").toBe("work");
+        expect(await kept(), "and the card keeps it").toBe("arc");
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

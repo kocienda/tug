@@ -305,6 +305,9 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
   const pinned = inside ? m.pin : 0;
   // A row leads only where the pin stands above the scroller.
   const lead = host.leads === true && m.open && !inside;
+  // A leading row keeps the air the scroller has at its top, so a mark that
+  // reaches past the row's own box is drawn whole there.
+  const air = lead ? Number.parseFloat(getComputedStyle(scroller).paddingBlockStart) || 0 : 0;
   surface.style.setProperty(CYCLE_ADJUST_MOVE_PROPERTY, `${moveMs}ms`);
   const give = squeezeMap(surface, m.open ? pinned + m.span - room : 0);
   const want = inside
@@ -325,14 +328,14 @@ function settleSubject(surface: HTMLElement, host: CycleAdjustHost, moveMs: numb
           open: m.open,
           rest: rest + give,
           room: room + give,
-          ...(lead ? { below: m.below } : {}),
+          ...(lead ? { below: m.below + air } : {}),
         });
       })();
   // Nothing open at the rest hands the host back its rest.
   if (!m.open && want.height + chrome <= spans.rest + 0.5) host.grant(null, moveMs);
   else host.grant(want.height + chrome, moveMs);
   if (lead) {
-    leadTo(scroller, m.firstOpenTop, want.height);
+    leadTo(scroller, Math.max(0, m.firstOpenTop - air), want.height);
     return;
   }
   const subjectTop = host.subjectTop(surface, scroller);

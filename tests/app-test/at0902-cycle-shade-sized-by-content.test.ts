@@ -1,27 +1,31 @@
 /**
  * at0902-cycle-shade-sized-by-content.test.ts — the cycle shade is as tall as
- * what it holds when it rises and holds no blank space; a press on the map
- * does not move the map for a beat, and then the shade shows what it opened.
+ * what it holds when it rises and holds no blank space, on either page; a
+ * press on the line moves nothing for a beat, and then the shade shows what
+ * it opened.
  *
  * The cycle is a cycle of one, made through `tugtool cycle` in a scratch
  * project by the card's own session: one sketch, A, and one ready entry from
  * it. Nothing is running and the session is bound to no arc, so the shade
  * shows the cycle the session wrote. What is read:
  *
- *   1. The shade's body is the cycle body: the map, and under it one line,
- *      the ready entry, closed. The sketch is its seal on the map and has no
- *      row (the sketch row this file counted is removed from the shade).
+ *   1. The shade's body is the cycle body, on its Arc page: one line, the
+ *      ready entry, closed. The sketch has no row (the sketch row this file
+ *      counted is removed from the shade).
  *   2. The shade is shorter than the four fifths it may take: it is sized by
  *      what it holds.
  *   3. Nothing stands under the line: the scroller's bottom edge is the
  *      line's, past the scroller's own padding, and it has nothing to scroll
  *      to.
- *   4. A press on the entry's tile opens it in place. For the frames inside
- *      150 ms of the press, the shade's height and the map's place on the
- *      screen are what they were before it. Once the shade has moved, the
- *      entry stands at the list's top, wholly inside it, with nothing hidden
- *      below it. This reverses "a press in the shade never moves the map": the map
- *      holds still for a beat, and then the shade makes one movement.
+ *   4. A press on the line opens it in place. For the frames inside 150 ms
+ *      of the press, the shade's height and the head's place on the screen
+ *      are what they were before it. Once the shade has moved, the entry
+ *      stands at the list's top, wholly inside it, with nothing hidden below
+ *      it. (This file pressed the entry's tile for this, when the map stood
+ *      over the line; the map is a page of its own now, and the line's own
+ *      press is the one that opens in place.)
+ *   5. The Cycle page is sized the same way: the map alone, with the shade
+ *      shorter than its cap and nothing to scroll.
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.css
@@ -59,7 +63,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "./arc-fixture";
-import { seedShadePage } from "./cycle-shade-page-fixture";
+import { shadePageDrawn, shadePageSegment } from "./cycle-shade-page-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -73,7 +77,8 @@ const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
-const TILE_1 = `${MAP} .tug-cycle-map-tile[aria-label^="1,"]`;
+const HEAD = `${BODY} [data-slot="cycle-surface-pin"]`;
+const LINE = `${LIST} [data-slot="cycle-arc-line"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -129,7 +134,7 @@ interface SizeReading {
   /** The shade's height, and the height of the box its four-fifths cap is taken of. */
   shadeHeight: number;
   hostHeight: number;
-  /** The map's top edge, in the viewport. */
+  /** The pinned head's top edge, in the viewport. */
   mapTop: number;
   /** The list's scrollable overflow: scroll height less client height. */
   overflow: number;
@@ -159,7 +164,7 @@ const read = (app: App): Promise<SizeReading> =>
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
          shadeHeight: round(shade.getBoundingClientRect().height),
          hostHeight: round(shade.offsetParent.getBoundingClientRect().height),
-         mapTop: round(document.querySelector(${JSON.stringify(MAP)}).getBoundingClientRect().top),
+         mapTop: round(document.querySelector(${JSON.stringify(HEAD)}).getBoundingClientRect().top),
          overflow: list.scrollHeight - list.clientHeight,
          tail: round(box.bottom - last.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom)),
          entryInView: entry !== undefined && entry.top >= box.top - 1 && entry.bottom <= box.bottom + 1,
@@ -187,8 +192,6 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
-      // The shade as it was before pages: every panel, with the compact map.
-      seedShadePage(tugbankPath, "everything");
       const app = await launchTugApp({
         testName: "at0902-cycle-shade-sized-by-content",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -216,7 +219,7 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
         const rest = await read(app);
         note("at0902 at rest", JSON.stringify(rest));
         expect(rest.form, "the shade draws the cycle body").toBe("several");
-        expect(rest.assets, "one line stands under the map: the ready entry").toEqual(["e1"]);
+        expect(rest.assets, "one line stands on the Arc page: the ready entry").toEqual(["e1"]);
         expect(rest.opened, "closed").toEqual([]);
         expect(rest.shadeHeight, "the shade is shorter than its four-fifths cap").toBeLessThan(rest.hostHeight * 0.8 - 1);
         expect(rest.overflow, "the list has nothing to scroll to").toBeLessThanOrEqual(1);
@@ -224,8 +227,8 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
 
         // The press is read frame by frame: the shade holds still for the
         // beat, then moves once to show what the press opened.
-        await armAdjustRecorder(app.body("A"), { host: SHADE, map: MAP, scroller: LIST });
-        await app.body("A").click(TILE_1);
+        await armAdjustRecorder(app.body("A"), { host: SHADE, map: HEAD, scroller: LIST });
+        await app.body("A").click(LINE);
         await awaitAdjusted(app.body("A"), SHADE, await pageBeatMs(app.body("A")));
         const samples = await collectAdjustSamples(app.body("A"));
         note("at0902 press frames", JSON.stringify(samples.filter((s) => s.t < 400)));
@@ -241,7 +244,7 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
           { timeoutMs: 5_000 },
         );
         const pressed = await read(app);
-        note("at0902 tile pressed", JSON.stringify(pressed));
+        note("at0902 line pressed", JSON.stringify(pressed));
         expectFrames(samples);
         expectHeldForBeat(samples, 150, "the shade under the press");
         expect(pressed.opened, "the pressed entry opens in place").toEqual(["e1"]);
@@ -249,6 +252,37 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
         expect(Math.abs(pressed.lead), "at the list's top").toBeLessThanOrEqual(1.5);
         expect(pressed.hiddenBelow, "with nothing hidden below it").toBeLessThanOrEqual(1);
         expect(pressed.tail, "still with nothing under the last row").toBeLessThanOrEqual(1);
+
+        // 5. The Cycle page: the map alone, sized by what it holds.
+        await app.body("A").click(shadePageSegment(BODY, "cycle"));
+        await app.body("A").waitForCondition<boolean>(
+          `(() => {
+             const shade = document.querySelector(${JSON.stringify(SHADE)});
+             if (document.querySelector(${JSON.stringify(shadePageDrawn(BODY, "cycle"))}) === null) return false;
+             if (document.querySelector(${JSON.stringify(MAP)}) === null) return false;
+             return shade.querySelector("[data-cycle-adjust-pending]") === null && shade.getAnimations({ subtree: true }).length === 0;
+           })()`,
+          { timeoutMs: 8_000 },
+        );
+        const onCycle = await app.body("A").evalJS<{ shade: number; host: number; overflow: number; lines: number; mapBottomGap: number }>(
+          `(() => {
+             const shade = document.querySelector(${JSON.stringify(SHADE)});
+             const list = document.querySelector(${JSON.stringify(LIST)});
+             const map = document.querySelector(${JSON.stringify(MAP)});
+             return {
+               shade: shade.getBoundingClientRect().height,
+               host: shade.offsetParent.getBoundingClientRect().height,
+               overflow: list.scrollHeight - list.clientHeight,
+               lines: list.querySelectorAll('[data-slot="cycle-surface-asset"]').length,
+               mapBottomGap: list.getBoundingClientRect().bottom - map.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom),
+             };
+           })()`,
+        );
+        note("at0902 the Cycle page", JSON.stringify(onCycle));
+        expect(onCycle.lines, "the Cycle page holds the map alone").toBe(0);
+        expect(onCycle.shade, "shorter than the four-fifths cap").toBeLessThan(onCycle.host * 0.8 - 1);
+        expect(onCycle.overflow, "with nothing to scroll to").toBeLessThanOrEqual(1);
+        expect(onCycle.mapBottomGap, "and nothing under the map").toBeLessThanOrEqual(1);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

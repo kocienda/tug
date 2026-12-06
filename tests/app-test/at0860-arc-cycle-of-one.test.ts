@@ -7,10 +7,11 @@
  * holds it: the moment the `/arc` door spends between binding the arc and
  * attaching it to its cycle. What is read:
  *
- *   1. The raised shade's body is the cycle body, named by the brief's title:
- *      the map reads seal `A` to tile `1`, and under it one line, the entry,
- *      headed by the brief's title. The entry runs in this session, so the
- *      shade rises with it open. The sketch is its seal and has no row.
+ *   1. The raised shade's body is the cycle body, named by the brief's title.
+ *      Its Cycle page is the map, which reads seal `A` to tile `1`; its Arc
+ *      page is one line, the entry, headed by the brief's title. The entry
+ *      runs in this session, so it is open. The sketch is its seal and has
+ *      no row.
  *   2. A press on the seal raises the sketch's reading, which shows the
  *      arc's record as written, without its heading or its `Source:` line:
  *      what is wanted leads, in the text's full ink, and the approach and
@@ -55,7 +56,7 @@ import {
   seedScratchSession,
   type ArcScratchRepo,
 } from "./arc-fixture";
-import { seedShadePage } from "./cycle-shade-page-fixture";
+import { seedShadePage, shadePageDrawn, shadePageSegment } from "./cycle-shade-page-fixture";
 import { ARC_ENTRY, ARC_ENTRY_BODY, ARC_ENTRY_FOOT, ARC_ENTRY_VERBS, openArcEntry } from "./arc-entry-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -175,8 +176,8 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
-      // The shade as it was before pages: every panel, with the compact map.
-      seedShadePage(tugbankPath, "everything");
+      // The shade rises on its Cycle page, the one that draws the map.
+      seedShadePage(tugbankPath, "cycle");
       const app = await launchTugApp({
         testName: "at0860-arc-cycle-of-one",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -214,10 +215,7 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         expect(rest.name, "named by the brief's title").toBe(BRIEF_TITLE);
         expect(rest.seals, "the map reads its sketch").toEqual(["A"]);
         expect(rest.tiles, "and its one entry, running here").toEqual([`1, ${BRIEF_TITLE} · Running in this session`]);
-        expect(rest.assets, "one line stands under the map: the entry").toEqual(["e1"]);
-        expect(rest.sketchRows, "the sketch is its seal, and has no row").toBe(0);
-        expect(rest.opened, "running here, it rises open").toEqual(["e1"]);
-        expect(rest.headline, "the entry is headed by the brief's title").toBe(BRIEF_TITLE);
+        expect(rest.assets, "the Cycle page holds the map alone").toEqual([]);
 
         // ── The sketch's reading shows the record as written ──────────────
         await app.body("A").click(SEAL);
@@ -248,6 +246,19 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(RECORD)}) === null`, {
           timeoutMs: 6_000,
         });
+
+        // ── The Arc page: one line, the entry, open ───────────────────────
+        await app.body("A").click(shadePageSegment(BODY, "arc"));
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(shadePageDrawn(BODY, "arc"))}) !== null && document.querySelector(${JSON.stringify(`${LIST} [data-asset="e1"]`)}) !== null`,
+          { timeoutMs: 6_000 },
+        );
+        const arcPage = await readRest(app);
+        note("at0860 the Arc page", JSON.stringify(arcPage));
+        expect(arcPage.assets, "one line stands on the Arc page: the entry").toEqual(["e1"]);
+        expect(arcPage.sketchRows, "the sketch is its seal, and has no row").toBe(0);
+        expect(arcPage.opened, "running here, it is open").toEqual(["e1"]);
+        expect(arcPage.headline, "the entry is headed by the brief's title").toBe(BRIEF_TITLE);
 
         // ── The entry opens on the arc, its brief and its verbs ───────────
         await openArcEntry(app);

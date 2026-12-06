@@ -36,11 +36,6 @@
  * surface's to perform, through `onVerb`: the surfaces already own those
  * round trips and their confirms, and the row has no business knowing them.
  *
- * **A host may stand one thing after the next step** ({@link ArcVerbRowInsertContext}).
- * The cycle shade's foot stands its pager there, between the worded next step
- * and the icon verbs. A row with no verb at all still draws what is stood in
- * it, so the host never has to know whether the row had verbs to draw.
- *
  * Laws: [L06] refused and pending appearance ride `aria-disabled` and `data-*`
  *       with CSS, never React state; [L19] `.tsx`/`.css` pair with
  *       `data-slot`; [L20] it composes {@link TugPushButton}.
@@ -146,12 +141,6 @@ const ICON_FOR: Record<ArcVerbKind, React.ReactElement> = {
   replay: <RotateCcw />,
   discard: <Trash2 />,
 };
-
-/**
- * What a host stands after the row's next step: the cycle shade's pager.
- * Absent everywhere else, so every other row draws as it always has.
- */
-export const ArcVerbRowInsertContext = React.createContext<React.ReactNode>(null);
 
 export interface ArcVerbRowProps {
   /** The arc's display name — what a transport press names. */
@@ -272,9 +261,7 @@ export function ArcVerbRow({
   size = "2xs",
 }: ArcVerbRowProps): React.ReactElement | null {
   const { next, view, housekeeping } = verbs;
-  const insert = React.useContext(ArcVerbRowInsertContext);
-  const stood = insert !== null && insert !== undefined && insert !== false;
-  if (next === null && view === null && housekeeping.length === 0 && !stood) return null;
+  if (next === null && view === null && housekeeping.length === 0) return null;
 
   const surfacePress =
     (verb: ArcVerb<ArcSurfaceVerbKind>) =>
@@ -302,7 +289,6 @@ export function ArcVerbRow({
       ) : (
         <TransportVerb verb={next} arc={arc} voice={voice} />
       )}
-      {stood ? insert : null}
       {view === null ? null : (
         <VerbButton
           verb={view}

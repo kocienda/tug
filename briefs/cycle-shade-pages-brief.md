@@ -29,6 +29,24 @@ The shade's parts are the title, the map, the step list, the links to the arc's 
 
 ---
 
+## Revised 2026-12-06: two pages {#revised}
+
+The arc landed as `985b7c836`, and on the running shade the user found it wanting: the four pages were "a mishmash of all the parts", the pager dots were too small to press and drawn in the wrong colour on dark themes, and the map was cut. The shade was reworked on `main` (sketch `a5e6f934`) and these decisions replace the ones marked reversed below:
+
+**[R01] Two pages ship, and each is one thing at full size.** **Cycle** is the map alone, at full scale, with the shade's whole height: it stands in the page's scroller at its own height, so no mark is cut. **Arc** is the arc in hand: its line, its steps with the notes it owes, and its links, with no map. No panel is on both pages. Reverses [B03] and [B04].
+
+**[R02] A tile press on Cycle takes that arc in hand and turns to Arc, in one press.** With the map alone on its page there is nowhere on Cycle to open an arc, and one press still does the whole job. On Arc, a press on the line opens and closes it. Reverses [B05] and the last non-goal.
+
+**[R03] The switch is two named segments, not dots.** It is a `TugChoiceGroup` in the middle of the head, centred on the shade, each page a worded segment of full control height in the theme's own paint. It is one Tab stop, and its arrows turn the page.
+
+**[R04] There is no setting.** With two pages there is nothing to hide or reorder, so the Layout card's Shade Pages row is removed. Reverses [B09].
+
+**[R05] A card that kept one of the four old page names shows Arc.** The old names are not mapped onto the new ones.
+
+[B01], [B02], [B06], [B07] and [B08] stand, with Arc as the first page a card shows.
+
+---
+
 ## Decisions {#decisions}
 
 **[B01] The head and the foot are pinned, and the middle is a page.** The head (the cycle's name, Shelve, Drop All, the landed count and the chevron) stays at the top. The foot (the next verb at the leading edge, the icon verbs at the trailing edge) stays at the bottom. Only the region between them changes. This is what the user asked for, and it keeps every control in one place no matter which page is showing.
@@ -43,7 +61,7 @@ The shade's parts are the title, the map, the step list, the links to the arc's 
 
 A page is data: its name and an ordered list of panels. That keeps a later page editor possible without reworking anything ([non-goal](#non-goals) for now).
 
-**[B03] Four pages ship.**
+**[B03] Four pages ship.** *(Reversed by [R01].)*
 
 | Page | Panels | What it's for |
 |---|---|---|
@@ -54,9 +72,9 @@ A page is data: its name and an ordered list of panels. That keeps a later page 
 
 The user confirmed these four.
 
-**[B04] Overview has no arc line.** The status bar's `CYCLE:ARC` cell [F06] already shows the arc's progress, so Overview is the compact map alone, as small as the shade can be. The user chose this.
+**[B04] Overview has no arc line.** *(Reversed by [R01]: there is no Overview.)* The status bar's `CYCLE:ARC` cell [F06] already shows the arc's progress, so Overview is the compact map alone, as small as the shade can be. The user chose this.
 
-**[B05] A tile press on the Map page opens that arc right there.** The arc's line and steps appear under the full-scale map on the same page; the press does not switch to Work. The user's rule is that fewer presses are better than more. A second press on the same tile closes it again, as it does today.
+**[B05] A tile press on the Map page opens that arc right there.** *(Reversed by [R02].)* The arc's line and steps appear under the full-scale map on the same page; the press does not switch to Work. The user's rule is that fewer presses are better than more. A second press on the same tile closes it again, as it does today.
 
 **[B06] The arc in hand is the same on every page.** Which arc is selected, and whether it is open, belongs to the shade rather than to any page. Pressing tile 4 on Map and then paging to Work shows arc 4. Without this, paging would lose the user's place.
 
@@ -64,11 +82,11 @@ The user confirmed these four.
 
 **[B08] Each card remembers its page.** The shade rises to the last page used on that card, saved in tugbank. The first rise on a card shows Work. A user who prefers Overview should get it every time without paging there again.
 
-**[B09] Which pages appear, and in what order, is one setting.** It is a captioned row on the Layout card listing the four pages, each with a show checkbox and a way to reorder them. When only one page is shown, the dots disappear and the shade is simply that page. A page hidden while it is the one remembered [B08] falls back to the first shown page. This setting is how the user turns parts on and off, without a separate toggle for each panel.
+**[B09] Which pages appear, and in what order, is one setting.** *(Reversed by [R04].)* It is a captioned row on the Layout card listing the four pages, each with a show checkbox and a way to reorder them. When only one page is shown, the dots disappear and the shade is simply that page. A page hidden while it is the one remembered [B08] falls back to the first shown page. This setting is how the user turns parts on and off, without a separate toggle for each panel.
 
 *Resolved while building the row:* the setting is deck-wide, one tugbank value beside the shade's heights, and the row reorders with a press before each page but the first that moves it one place earlier, which reaches every order without a drag. The row is one stop in the Layout card's Tab walk, as the picture's toggle row is, with its checkboxes and presses as items the arrows walk. The last page shown cannot be hidden, and its checkbox is disabled. A hidden remembered page falls back to the first shown page in what the shade draws only: the card keeps its page, so showing that page again brings it back.
 
-**[B10] The pager dots sit in the foot, between the next verb and the icon verbs.** They follow the attachment preview's pattern [F04]: one Tab stop, with the arrow keys paging inside it. They take the space the foot already has spare, so the dots cost no height.
+**[B10] The pager dots sit in the foot, between the next verb and the icon verbs.** *(Reversed by [R03]: the switch stands in the head.)* They follow the attachment preview's pattern [F04]: one Tab stop, with the arrow keys paging inside it. They take the space the foot already has spare, so the dots cost no height.
 
 ---
 

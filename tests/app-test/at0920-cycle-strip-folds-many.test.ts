@@ -23,7 +23,7 @@
  *      the card's width, with no sideways overflow in the map or the cycle.
  *   3. The reading of the sketch writes its arcs as the one range `1–48`,
  *      and the run ends inside the reading as the overlay draws it.
- *   4. On the Session card's shade, whose map is the cycle's one drawing,
+ *   4. On the Session card's shade, whose Cycle page is the cycle's one drawing,
  *      the forty-eight are one block: tiles side by side on a frame with one
  *      wire in from the sketch, drawn far shorter than the one column they
  *      would otherwise stand in, with no sideways overflow. The cycle is
@@ -129,8 +129,8 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
-      // The shade as it was before pages: every panel, with the compact map.
-      seedShadePage(tugbankPath, "everything");
+      // The Cycle page is the one that draws the shade's map.
+      seedShadePage(tugbankPath, "cycle");
       const app = await launchTugApp({
         testName: "at0920-cycle-strip-folds-many",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },

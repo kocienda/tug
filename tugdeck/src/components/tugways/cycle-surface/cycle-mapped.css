@@ -8,7 +8,7 @@
  * @tug-pairings
  * | Element                                          | Surface                                           | Role    | Context |
  * |--------------------------------------------------|---------------------------------------------------|---------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content | -name (color), .tug-cycle-shade-pager (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content | -name (color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content | -count (color) |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content | -words (color) |
  *
@@ -30,8 +30,9 @@
    [L19] component authoring guide; [L20] reads the surface's measures. The
    map's placement on the gutter is `cycle-map-well.css`'s. */
 
-/* The shade holds a height, so the cycle fills it and the line under the map
-   is the one scroller: the head, the map and the foot keep their size. */
+/* The shade holds a height, so the cycle fills it and the page between the
+   head and the foot is the one scroller: the head and the foot keep their
+   size. */
 .tug-cycle-mapped {
   position: relative;
   display: flex;
@@ -47,9 +48,8 @@
   flex: none;
 }
 
-/* What stays put: the header, a refusal or the keeper's caution, and the
-   map. The shade's grip lies over the top strip, so the header stands clear
-   of it. */
+/* What stays put: the header, and a refusal or the keeper's caution. The
+   shade's grip lies over the top strip, so the header stands clear of it. */
 .tug-cycle-mapped-pin {
   display: flex;
   flex-direction: column;
@@ -58,13 +58,28 @@
   padding-block: calc(var(--tug-space-lg) + var(--tug-space-xs)) var(--tugx-cycle-surface-gap);
 }
 
-/* The header: the name leads, and Shelve, Drop All, the count and the
-   lowering chevron stand at the trailing edge, in that order. */
+/* The header, in three columns: the name leads, the page switch stands in
+   the middle of the shade, and Shelve, Drop All, the count and the lowering
+   chevron stand at the trailing edge, in that order. The outer columns are
+   equal, so the switch is centred whatever stands beside it. */
 .tug-cycle-mapped-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+.tug-cycle-mapped-head-lead,
+.tug-cycle-mapped-head-trail {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
+}
+
+.tug-cycle-mapped-head-trail {
+  justify-content: flex-end;
 }
 
 /* The name gives way first, and is cut. */
@@ -116,15 +131,19 @@
   white-space: nowrap;
 }
 
-/* The one line, and what it opens: the shade's scroller. It reaches a little
-   past the gutter on both sides, so the line's hover wash is not cut. */
+/* The page: the map, or the one line and what it opens. It is the shade's
+   scroller. It reaches a little past the gutter on both sides, so the line's
+   hover wash is not cut, and it keeps a little air at its top, so a mark
+   that reaches past its own box (a tile's corner dot, a running step's
+   pulse) is drawn whole where the page starts. */
 .tug-cycle-mapped-line {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
   margin-inline: calc(-1 * var(--tug-space-xs));
   padding-inline: var(--tug-space-xs);
-  padding-block-end: var(--tugx-cycle-surface-gap);
+  padding-block: var(--tug-space-xs) var(--tugx-cycle-surface-gap);
+  scroll-padding-block-start: var(--tug-space-xs);
   overflow-y: auto;
   /* A press on the map changes the line; the scroller must not answer that
      by moving of its own accord. */
@@ -164,46 +183,16 @@ body[data-tug-motion="off"] .tug-cycle-mapped-line {
   display: none;
 }
 
-/* The pager: one dot per page shown, after the next step and before the
-   icon verbs, which keep the trailing edge. The dots are too small to ring
-   one by one, so the set rings as a whole: the container carries the key
-   view's ring, which follows its radius, and the cursor's own ring on a dot
-   is put out. The current page is the full dot; the rest are faint, and
-   brighten under the pointer. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+/* The Cycle page's map stands in the shade's scroller at its own height: the
+   limit and the scroll the map keeps elsewhere are the page's here. */
+.tug-cycle-mapped-line .tug-cycle-surface-map {
+  max-block-size: none;
+}
+
+/* The page switch, in the head's middle column. Its paint is the choice
+   group's own. */
 .tug-cycle-shade-pager {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--tug-space-sm);
-  margin-inline: auto;
-  padding: var(--tug-space-xs) var(--tug-space-sm);
-  border-radius: 999px;
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.tug-cycle-shade-pager-dot {
-  appearance: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.35;
-  transition: opacity 120ms ease;
-}
-
-.tug-cycle-shade-pager-dot[data-key-cursor] {
-  outline: none;
-}
-
-.tug-cycle-shade-pager-dot:hover {
-  opacity: 0.7;
-}
-
-.tug-cycle-shade-pager-dot[data-active] {
-  opacity: 1;
 }
