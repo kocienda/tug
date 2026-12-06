@@ -995,7 +995,6 @@ export function ConfigureTug(): ReactElement {
           key: "signin",
           status: "busy",
           label: "Log in to Claude",
-          detail: "Finish in your browser.",
           cta: { label: "Logging In…", onClick: handleSignIn },
         }
       : (probeFailed || loggedOutOffline) && !effectiveLoggedIn
