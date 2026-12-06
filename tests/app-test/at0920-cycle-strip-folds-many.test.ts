@@ -65,6 +65,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "./arc-fixture";
+import { seedShadePage } from "./cycle-shade-page-fixture";
 import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -128,6 +129,8 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      // The shade as it was before pages: every panel, with the compact map.
+      seedShadePage(tugbankPath, "everything");
       const app = await launchTugApp({
         testName: "at0920-cycle-strip-folds-many",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },

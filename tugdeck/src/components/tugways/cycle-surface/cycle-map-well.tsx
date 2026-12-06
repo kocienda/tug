@@ -2,7 +2,8 @@
  * CycleMapWell — a cycle's map, placed on its host's gutter: the one mount of
  * `CycleMap` every cycle surface shares.
  *
- * The well draws the map at its compact size, wrapped to the host's width,
+ * The well draws the map at its compact size unless the host asks for the
+ * full one (the shade's Map page does), wrapped to the host's width,
  * with its marks built from the read by `cycleMapMarks`: every arc a tile and
  * every sketch a seal, each with its want's colour and its corner dot. The
  * map pads itself, and a leading seal stands further in still, so the well
@@ -44,6 +45,12 @@ export interface CycleMapWellProps {
   focus?: CycleMapFocus;
   /** The well itself, for a host that looks a seal up to hang a reading from. */
   wellRef?: React.MutableRefObject<HTMLDivElement | null>;
+  /**
+   * The map's scale.
+   * @selector .tug-cycle-map[data-size="full" | "compact"]
+   * @default "compact"
+   */
+  size?: "compact" | "full";
 }
 
 export function CycleMapWell({
@@ -54,6 +61,7 @@ export function CycleMapWell({
   onClear,
   focus,
   wellRef,
+  size = "compact",
 }: CycleMapWellProps): React.ReactElement {
   const ownRef = useRef<HTMLDivElement | null>(null);
   const ref = wellRef ?? ownRef;
@@ -81,7 +89,7 @@ export function CycleMapWell({
         tiles={tiles}
         sketches={sketches}
         wrap
-        size="compact"
+        size={size}
         chosen={chosen}
         onPress={onPress}
         onClear={onClear}

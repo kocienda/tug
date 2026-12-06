@@ -209,6 +209,8 @@ describe.skipIf(!SHOULD_RUN)("AT0914: the cycle shade adjusts a beat after a pre
     async () => {
       const tugbankPath = mkSeededTugbank([
         { domain: "dev.tugapp.dev.shade-height", key: "cycle-shade:A", type: "json", value: "0.6" },
+        // The shade as it was before pages: every panel, with the compact map.
+        { domain: "dev.tugapp.dev.shade-height", key: "cycle-shade-page:A", type: "string", value: "everything" },
       ]);
       const app = await launchTugApp({
         testName: "at0914-cycle-shade-click-then-adjust",

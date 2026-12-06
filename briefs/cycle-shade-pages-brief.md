@@ -33,6 +33,8 @@ The shade's parts are the title, the map, the step list, the links to the arc's 
 
 **[B01] The head and the foot are pinned, and the middle is a page.** The head (the cycle's name, Shelve, Drop All, the landed count and the chevron) stays at the top. The foot (the next verb at the leading edge, the icon verbs at the trailing edge) stays at the bottom. Only the region between them changes. This is what the user asked for, and it keeps every control in one place no matter which page is showing.
 
+*Resolved while splitting the shade:* the foot draws the verbs of the arc in hand whether or not that arc is open, because a foot that appeared only for an opened arc could not stand on every page (Overview has no arc line to open). So a closed line now has its verbs, Start included, in the foot under it, where before only an opened arc offered them; the earlier rule that a closed line holds no Start is reversed by this decision. The head's refusal and keeper notes stay under the pinned head, on every page, which settles the second open question.
+
 **[B02] A page is a named arrangement of four panels.** The panels are the shade's existing parts, separated so each can be included or left out:
 - **Map**: the tiles and seals, drawn at compact scale or at full scale.
 - **Arc line**: the arc's number, title and track.
@@ -64,6 +66,8 @@ The user confirmed these four.
 
 **[B09] Which pages appear, and in what order, is one setting.** It is a captioned row on the Layout card listing the four pages, each with a show checkbox and a way to reorder them. When only one page is shown, the dots disappear and the shade is simply that page. A page hidden while it is the one remembered [B08] falls back to the first shown page. This setting is how the user turns parts on and off, without a separate toggle for each panel.
 
+*Resolved while building the row:* the setting is deck-wide, one tugbank value beside the shade's heights, and the row reorders with a press before each page but the first that moves it one place earlier, which reaches every order without a drag. The row is one stop in the Layout card's Tab walk, as the picture's toggle row is, with its checkboxes and presses as items the arrows walk. The last page shown cannot be hidden, and its checkbox is disabled. A hidden remembered page falls back to the first shown page in what the shade draws only: the card keeps its page, so showing that page again brings it back.
+
 **[B10] The pager dots sit in the foot, between the next verb and the icon verbs.** They follow the attachment preview's pattern [F04]: one Tab stop, with the arrow keys paging inside it. They take the space the foot already has spare, so the dots cost no height.
 
 ---
@@ -71,6 +75,7 @@ The user confirmed these four.
 ## Open Questions {#open-questions}
 
 - **What is the shade's resting height on each page?** Today the shade holds one height, and the arc line is its one scroller. With pages, does each page remember its own height, or does each page size to its content up to a maximum the card sets? The answer changes how [B07] measures the target height, and it is best settled by trying both on the real shade.
+  *Settled on the real shade:* each page sizes to its content up to the shade's cap, and keeps no height of its own. The shade already rests at what it holds, under four fifths of the pane, unless a height was set with the grip, which still wins on every page. The map stays in the part of the shade that does not scroll on every page that shows it; the map is already held under its own 320 px limit and scrolls inside it, and an arc opened under it squeezes it as before. So a page change in [B07] measures the new page the way a press measures an opened arc.
 - **Where do the head's refusal and keeper caution notes go on Overview?** Today they sit under the header, above the map. They are cycle-level notes, so they probably belong on every page under the pinned head. Confirm this when the head is drawn on its own.
 
 ---

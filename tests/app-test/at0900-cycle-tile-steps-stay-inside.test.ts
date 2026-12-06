@@ -48,6 +48,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "./arc-fixture";
+import { seedShadePage } from "./cycle-shade-page-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -155,6 +156,8 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a tile's steps stay inside the tile", () =
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      // The shade as it was before pages: every panel, with the compact map.
+      seedShadePage(tugbankPath, "everything");
       const app = await launchTugApp({
         testName: "at0900-cycle-tile-steps-stay-inside",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },

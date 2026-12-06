@@ -55,7 +55,8 @@ import {
   seedScratchSession,
   type ArcScratchRepo,
 } from "./arc-fixture";
-import { ARC_ENTRY, ARC_ENTRY_FOOT, ARC_ENTRY_POPOVER, openArcEntry } from "./arc-entry-fixture";
+import { seedShadePage } from "./cycle-shade-page-fixture";
+import { ARC_ENTRY, ARC_ENTRY_BODY, ARC_ENTRY_FOOT, ARC_ENTRY_VERBS, openArcEntry } from "./arc-entry-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -76,7 +77,7 @@ const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const SEAL = `${MAP} .tug-cycle-map-seal[aria-label="Sketch A"]`;
 const RECORD = '[data-slot="cycle-sketch-reading"] [data-slot="session-arc-record-text"]';
 const BRIEF_ATOM = `${ARC_ENTRY_FOOT} [data-slot="tug-atom-ref"]`;
-const arcVerb = (kind: string): string => `${ARC_ENTRY_POPOVER} [data-slot="arc-verb"][data-verb="${kind}"]`;
+const arcVerb = (kind: string): string => `${ARC_ENTRY_VERBS} [data-slot="arc-verb"][data-verb="${kind}"]`;
 const CONFIRM = '[data-slot="tug-confirm-popover"]';
 const CHANGES_SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
 
@@ -174,6 +175,8 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      // The shade as it was before pages: every panel, with the compact map.
+      seedShadePage(tugbankPath, "everything");
       const app = await launchTugApp({
         testName: "at0860-arc-cycle-of-one",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -252,17 +255,17 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
           `(() => ({
              brief: (document.querySelector(${JSON.stringify(BRIEF_ATOM)})?.textContent ?? "").trim(),
              arcChip: (document.querySelector(${JSON.stringify(`${ARC_ENTRY_FOOT} .tug-arc-atom`)})?.textContent ?? "").trim(),
-             verbs: Array.from(document.querySelectorAll(${JSON.stringify(`${ARC_ENTRY_POPOVER} [data-slot="arc-verb"]`)}))
+             verbs: Array.from(document.querySelectorAll(${JSON.stringify(`${ARC_ENTRY_VERBS} [data-slot="arc-verb"]`)}))
                .map((el) => el.getAttribute("data-verb")),
            }))()`,
         );
         note("at0860 entry opened", JSON.stringify(opened));
         expect(opened.brief, "the brief is a file atom").toBe("brief.md");
         expect(opened.arcChip, "the foot names the arc, behind its sigil").toBe(`^${ARC_NAME}`);
-        expect(opened.verbs, "the arc's verbs are in its entry").toContain("changes");
+        expect(opened.verbs, "the arc's verbs stand in the shade's foot").toContain("changes");
         expect(opened.verbs).toContain("discard");
 
-        // ── Discard's confirm stands on the entry ─────────────────────────
+        // ── Discard's confirm stands on the shade ─────────────────────────
         await app.body("A").click(arcVerb("discard"));
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(CONFIRM)}) !== null`,
@@ -276,20 +279,20 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
              };
              return {
                popover: box(document.querySelector(${JSON.stringify(CONFIRM)})),
-               entry: box(document.querySelector(${JSON.stringify(ARC_ENTRY)})),
+               entry: box(document.querySelector(${JSON.stringify(SHADE)})),
              };
            })()`,
         );
         note("at0860 confirm", JSON.stringify(confirm));
         expect(confirm.popover.r - confirm.popover.l, "the confirm is drawn").toBeGreaterThan(0);
-        expect(overlaps(confirm.popover, confirm.entry), "the confirm stands on the entry").toBe(true);
+        expect(overlaps(confirm.popover, confirm.entry), "the confirm stands on the shade").toBe(true);
         await app.body("A").click(`${CONFIRM} [data-slot="tug-confirm-cancel"]`);
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(CONFIRM)}) === null`,
           { timeoutMs: 6_000 },
         );
         expect(
-          await app.body("A").evalJS<boolean>(`document.querySelector(${JSON.stringify(ARC_ENTRY_POPOVER)}) !== null`),
+          await app.body("A").evalJS<boolean>(`document.querySelector(${JSON.stringify(ARC_ENTRY_BODY)}) !== null`),
           "Cancel leaves the arc bound",
         ).toBe(true);
 

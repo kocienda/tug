@@ -53,7 +53,7 @@ import {
   tugtoolPath,
   type ArcScratchRepo,
 } from "./arc-fixture";
-import { ARC_ENTRY_POPOVER, openArcEntry } from "./arc-entry-fixture";
+import { ARC_ENTRY_VERBS, openArcEntry } from "./arc-entry-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -65,10 +65,8 @@ const CARD = '[data-card-id="A"]';
 
 /** The Z2 ARC cell. */
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
-/** The arc's frame in its open entry in the raised shade, which is where its
- *  footer lives — the body slot is the scroller above it and does not contain
- *  the cluster. */
-const PLACARD = ARC_ENTRY_POPOVER;
+/** The shade's pinned foot, where the arc's verbs stand under every page. */
+const PLACARD = ARC_ENTRY_VERBS;
 /** The footer's transport — its verb row's first slot. */
 const TRANSPORT = `${PLACARD} [data-slot="arc-verb"]:is([data-verb="start"], [data-verb="stop"], [data-verb="resume"])`;
 const transportWith = (verb: string): string => `${TRANSPORT}[data-verb="${verb}"]`;
@@ -208,7 +206,7 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
         const offered = await app.body("A").evalJS<string>(
           `(() => {
              const footer = document.querySelector(${JSON.stringify(
-               `${PLACARD} [data-slot="cycle-arc-foot"]`,
+               PLACARD,
              )});
              const verbs = Array.from(
                footer.querySelectorAll('[data-slot="arc-verb"]'),
@@ -267,24 +265,8 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
            })()`,
           { timeoutMs: 10_000 },
         );
-        await app.body("A").evalJS<boolean>(
-          `(() => {
-             // Only the shade's list is scrolled: scrollIntoView would also
-             // move the clipping panes the shade stands in.
-             const button = document.querySelector(${JSON.stringify(transportWith("resume"))});
-             const body = button.closest('[data-slot="cycle-surface-list"]');
-             const b = button.getBoundingClientRect();
-             const v = body.getBoundingClientRect();
-             // At once: the list scrolls smoothly by its own CSS, and the
-             // reading below is taken straight after.
-             body.scrollTo({
-               left: body.scrollLeft + b.left + b.width / 2 - (v.left + v.width / 2),
-               top: body.scrollTop + b.top + b.height / 2 - (v.top + v.height / 2),
-               behavior: "instant",
-             });
-             return true;
-           })()`,
-        );
+        // The verbs stand in the shade's pinned foot, outside its scroller,
+        // so nothing is scrolled to reach Resume.
         const hit = await app.body("A").evalJS<{ onButton: boolean; under: string; button: string; shade: string }>(
           `(() => {
              const button = document.querySelector(${JSON.stringify(transportWith("resume"))});

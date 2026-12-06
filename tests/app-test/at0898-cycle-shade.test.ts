@@ -13,7 +13,7 @@
  *   2. A press on the cell raises the shade in its several-entry form: the
  *      cycle's name, its count, the map, and under the map one arc line, the
  *      session's own arc. The arc is running, so the shade rises with it
- *      open to its live ledger and, in its foot, its own verbs, its tile
+ *      open to its live ledger and, in the shade's pinned foot, its own verbs, its tile
  *      selected. The key view is on the header's lowering control. There is
  *      no view to choose, no row per entry, no sketch row and no footer: the
  *      map is the only drawing of the cycle. The name, the map's first mark
@@ -88,6 +88,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "./arc-fixture";
+import { seedShadePage } from "./cycle-shade-page-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -221,7 +222,7 @@ const read = (app: App): Promise<ShadeReading> =>
            head: count('[data-slot="session-arc-popover-head"]'),
          },
          shadeButtons: Array.from(shade.querySelectorAll("button"))
-           .filter((el) => el.closest('[data-slot="cycle-arc-foot"]') === null)
+           .filter((el) => el.closest('[data-slot="cycle-arc-foot"], [data-slot="cycle-shade-foot"]') === null)
            .map((el) => (text(el) + " " + (el.getAttribute("aria-label") ?? "")).trim()),
          keyViewLabel: keyView !== null && shade.contains(keyView) ? keyView.getAttribute("aria-label") : null,
          hereShown: body.querySelector('[data-slot="session-cycle-shade-here"]') !== null,
@@ -264,6 +265,8 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      // The shade as it was before pages: every panel, with the compact map.
+      seedShadePage(tugbankPath, "everything");
       const app = await launchTugApp({
         testName: "at0898-cycle-shade",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
@@ -434,7 +437,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                lineTracks: list.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="tug-arc-track"]').length,
                openTracks: open.querySelectorAll('[data-slot="tug-arc-track"]').length,
                head: body.querySelectorAll('[data-slot="session-arc-popover-head"]').length,
-               footVerbs: open.querySelectorAll('[data-slot="cycle-arc-foot"] [data-slot="arc-verb-row"]').length,
+               footVerbs: body.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb-row"]').length,
                popupFooters: open.querySelectorAll(".tug-popup-list-footer").length,
                lists: body.querySelectorAll('[data-slot="tug-popup-list"]').length,
                overflows: Array.from(body.querySelectorAll(".tug-popup-list-scroller")).map((el) => getComputedStyle(el).overflowY),
@@ -446,7 +449,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(own.lineTracks, "its track is drawn on the line").toBe(1);
         expect(own.openTracks, "and not again in what the line opens").toBe(0);
         expect(own.head, "the live body draws no head of its own").toBe(0);
-        expect(own.footVerbs, "the arc's own verb row stands in the foot").toBe(1);
+        expect(own.footVerbs, "the arc's own verb row stands in the shade's foot").toBe(1);
         expect(own.popupFooters, "and the live body keeps no footer of its own").toBe(0);
         expect(own.lists, "the running arc's ledger is drawn under the line").toBeGreaterThan(0);
         expect(

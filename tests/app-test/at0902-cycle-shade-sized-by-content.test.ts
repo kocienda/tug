@@ -59,6 +59,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "./arc-fixture";
+import { seedShadePage } from "./cycle-shade-page-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -186,6 +187,8 @@ describe.skipIf(!SHOULD_RUN)("AT0902: the cycle shade is sized by its content", 
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      // The shade as it was before pages: every panel, with the compact map.
+      seedShadePage(tugbankPath, "everything");
       const app = await launchTugApp({
         testName: "at0902-cycle-shade-sized-by-content",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },

@@ -1,0 +1,303 @@
+/**
+ * at0939-cycle-shade-pager.test.ts — the cycle shade's pager turns its page
+ * by press and by arrow key, and the shade moves to the new page's height in
+ * one movement, with no cut.
+ *
+ * The fixture is a real cycle of two entries, each carried by a real arc with
+ * a stamped plan whose first step is open; the card's session works entry
+ * 1's arc. The card has kept no page, so the shade rises on Work. Frames are
+ * read by the recorder `cycle-adjust-probe.ts` arms in the card's page before
+ * each press. What is read:
+ *
+ *   1. The pager stands in the foot, after the arc's next step: one dot per
+ *      page, Work's the current one.
+ *   2. A press on Overview's dot fills that dot in the frame of the press,
+ *      while the page is still Work; for the beat the shade's height holds,
+ *      then it moves in one direction, through heights between where it was
+ *      and where it lands, down to the compact map Overview holds. The new
+ *      page slid in from the left, the side its dot stands on, and the card
+ *      keeps it.
+ *   3. With the keyboard on the pager, Right Arrow turns back to Work, the
+ *      page after: the same beat, the same one movement with no cut, up to
+ *      the open arc Work holds, the slide from the right, and the card keeps
+ *      Work.
+ *
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-shade-pager.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-shade-pages.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
+ * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { launchTugApp, note, type BodyApp } from "./_harness";
+import { sessionCardShape } from "./_harness/shapes";
+import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
+import {
+  bindArc,
+  createArc,
+  makeArcScratchRepo,
+  recordStampedPlan,
+  rmArcScratchRepo,
+  rmScratchSession,
+  seedScratchSession,
+  tugtool,
+  type ArcScratchRepo,
+} from "./arc-fixture";
+import {
+  armAdjustRecorder,
+  collectAdjustSamples,
+  expectFrames,
+  expectHeldForBeat,
+  expectOneMovement,
+  lastSample,
+  pageBeatMs,
+  type AdjustSample,
+} from "./cycle-adjust-probe";
+import { SHADE_PAGE_DOMAIN, shadePageKey } from "./cycle-shade-page-fixture";
+
+const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
+const TEST_TIMEOUT_MS = 180_000;
+
+const SID = "a7c0d1ea-0000-4000-8000-000000000939";
+const CYCLE_NAME = "at0939-cycle";
+const FIRST = "at0939-first";
+const SECOND = "at0939-second";
+
+const SHADE = '[data-card-id="A"] [data-slot="session-arc-shade"]';
+const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
+const SURFACE = `${BODY} [data-slot="cycle-surface"]`;
+const PIN = `${SURFACE} [data-slot="cycle-surface-pin"]`;
+const LIST = `${SURFACE} [data-slot="cycle-surface-list"]`;
+const FOOT = `${SURFACE} [data-slot="cycle-shade-foot"]`;
+const PAGER = `${FOOT} [data-slot="cycle-shade-pager"]`;
+const dot = (page: string): string => `${PAGER} .tug-cycle-shade-pager-dot[data-page="${page}"]`;
+
+const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
+let scratch: ArcScratchRepo | null = null;
+let fixtureDir = "";
+const projectDir = (): string => scratch?.repo ?? "";
+
+beforeAll(() => {
+  if (!SHOULD_RUN) return;
+  scratch = makeArcScratchRepo({
+    prefix: "at0939",
+    checkout: CHECKOUT,
+    files: {
+      "briefs/first.md": "# First brief\n\nThe session's own arc.\n",
+      "briefs/second.md": "# Second brief\n\nAnother running arc.\n",
+    },
+  });
+  const cli = scratch.cli;
+  const run = (args: string[], stdin?: string): string =>
+    tugtool(args, { cwd: projectDir(), binaryRoot: cli.binaryRoot, env: cli.env, stdin }).trim();
+
+  const first = createArc(projectDir(), FIRST, "at0939 first", cli);
+  recordStampedPlan(projectDir(), FIRST, first.worktree, { ...cli, rows: 4 });
+  const second = createArc(projectDir(), SECOND, "at0939 second", cli);
+  recordStampedPlan(projectDir(), SECOND, second.worktree, { ...cli, rows: 3 });
+
+  // `sketch record` prints "sketch <id> v1 (minted)"; the id is its second word.
+  const recorded = run(["sketch", "record"], "# Sketch\n\nTurn the shade's page.\n");
+  const cycleId = run(["cycle", "create", "--name", CYCLE_NAME]);
+  run(["cycle", "add-sketch", cycleId, recorded.split(/\s+/)[1] ?? ""]);
+  run(["cycle", "add-entry", cycleId, "--brief", "briefs/first.md", "--from", "A"]);
+  run(["cycle", "add-entry", cycleId, "--brief", "briefs/second.md", "--from", "A"]);
+  run(["cycle", "attach", cycleId, "1", FIRST]);
+  run(["cycle", "attach", cycleId, "2", SECOND]);
+  fixtureDir = seedScratchSession(projectDir(), SID);
+});
+
+afterAll(() => {
+  if (!SHOULD_RUN) return;
+  rmArcScratchRepo(scratch);
+  rmScratchSession(fixtureDir);
+});
+
+interface PagerReading {
+  page: string | null;
+  dots: string[];
+  active: string[];
+  /** Whether the pager stands inside the foot's verb row, after its first verb. */
+  afterLead: boolean;
+  hasMap: boolean;
+}
+
+const readPager = `(() => {
+  const surface = document.querySelector(${JSON.stringify(SURFACE)});
+  const pager = document.querySelector(${JSON.stringify(PAGER)});
+  const dots = Array.from(pager?.querySelectorAll(".tug-cycle-shade-pager-dot") ?? []);
+  const row = pager?.closest('[data-slot="arc-verb-row"]') ?? null;
+  return {
+    page: surface?.getAttribute("data-page") ?? null,
+    dots: dots.map((d) => d.getAttribute("data-page")),
+    active: dots.filter((d) => d.hasAttribute("data-active")).map((d) => d.getAttribute("data-page")),
+    afterLead: row !== null && row.firstElementChild !== pager && pager.previousElementSibling !== null,
+    hasMap: surface?.querySelector('[data-slot="tug-cycle-map"]') != null,
+  };
+})()`;
+
+/** The shade raised, its own movement over, and no adjustment pending. */
+const settledCondition = `(() => {
+  const shade = document.querySelector(${JSON.stringify(SHADE)});
+  if (shade?.getAttribute("data-raised") !== "true") return false;
+  const surface = document.querySelector(${JSON.stringify(SURFACE)});
+  if (surface === null || surface.dataset.cycleAdjustPending !== undefined) return false;
+  return shade.getAnimations().length === 0 && getComputedStyle(shade).transform === "none";
+})()`;
+
+/**
+ * Catch the page's slide while it runs, and say the side it came in from:
+ * 1 from the right, -1 from the left. The running arc's track breathes for as
+ * long as it is drawn, so only the slide's own animation is read.
+ */
+async function slideFrom(card: BodyApp): Promise<number> {
+  await card.waitForCondition<boolean>(
+    `(() => {
+       const list = document.querySelector(${JSON.stringify(LIST)});
+       const slide = list?.getAnimations().find((a) => a.playState === "running" && a.effect.getKeyframes().some((k) => k.transform !== undefined));
+       if (slide === undefined) return false;
+       const from = String(slide.effect.getKeyframes()[0].transform ?? "");
+       window.__at0939Slide = from.includes("-") ? -1 : 1;
+       return true;
+     })()`,
+    { timeoutMs: 4000 },
+  );
+  return card.evalJS<number>("window.__at0939Slide");
+}
+
+/** The movement is over: nothing pending, the shade still, and no slide running. */
+async function awaitTurned(card: BodyApp, beatMs: number): Promise<void> {
+  await card.waitForCondition<boolean>(
+    `(() => {
+       const rec = window.__cycleAdjustRec;
+       if (!rec || rec.t0 === null || performance.now() - rec.t0 < ${beatMs} + 120) return false;
+       const surface = document.querySelector(${JSON.stringify(SURFACE)});
+       const shade = document.querySelector(${JSON.stringify(SHADE)});
+       if (!surface || !shade) return false;
+       const busy =
+         surface.dataset.cycleAdjustPending !== undefined ||
+         shade.getAnimations().some((a) => a.playState === "running") ||
+         document.querySelector(${JSON.stringify(LIST)})?.getAnimations().some((a) => a.playState === "running") === true ||
+         shade.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition && a.transitionProperty === "height" && a.playState === "running");
+       rec.quiet = busy ? 0 : (rec.quiet ?? 0) + 1;
+       return rec.quiet >= 3;
+     })()`,
+    { timeoutMs: 8000 },
+  );
+}
+
+/**
+ * No cut: a movement of more than a few pixels passes through heights between
+ * where it started and where it landed, rather than jumping from one to the
+ * other in a frame.
+ */
+function expectNoCut(samples: readonly AdjustSample[], label: string): void {
+  const before = samples.filter((s) => s.t < 0);
+  const from = (before[before.length - 1] ?? samples[0])!.height;
+  const to = lastSample(samples).height;
+  expect(Math.abs(to - from), `${label}: the page changes the shade's height`).toBeGreaterThan(4);
+  const lo = Math.min(from, to) + 1;
+  const hi = Math.max(from, to) - 1;
+  const between = samples.filter((s) => s.t >= 0 && s.height > lo && s.height < hi);
+  expect(between.length, `${label}: frames between ${from} and ${to}`).toBeGreaterThanOrEqual(2);
+}
+
+describe.skipIf(!SHOULD_RUN)("AT0939: the shade's pager turns its page in one movement", () => {
+  test(
+    "a dot press and an arrow key each turn the page, slide it in from the dot's side, and move the shade with no cut",
+    async () => {
+      const tugbankPath = mkTempTugbank();
+      seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
+      const app = await launchTugApp({
+        testName: "at0939-cycle-shade-pager",
+        env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
+      });
+      try {
+        await app.seedDeckState({ state: sessionCardShape(), focusCardId: "A" });
+        await app.waitForCondition<boolean>(
+          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+        );
+        await app.spawnSessionResume("A", { tugSessionId: SID, projectDir: projectDir() });
+        await app.awaitEngineReady("A", { timeoutMs: 15000 });
+
+        bindArc(projectDir(), FIRST, SID, { binaryRoot: CHECKOUT, env: scratch?.cli.env });
+        const card = app.body("A");
+        await card.waitForCondition<boolean>(
+          `(document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface-name"]`)})?.textContent ?? "").includes(${JSON.stringify(CYCLE_NAME)})`,
+          { timeoutMs: 30000 },
+        );
+        await app.dispatchControlAction("toggle-arc-shade");
+        await card.waitForCondition<boolean>(settledCondition, { timeoutMs: 10000 });
+        const beatMs = await pageBeatMs(card);
+        const kept = (): Promise<string | null> =>
+          card.evalJS<string | null>(
+            `(() => { const v = window.__tug.getTugbankValue(${JSON.stringify(SHADE_PAGE_DOMAIN)}, ${JSON.stringify(shadePageKey("A"))}); return v === null ? null : v.value; })()`,
+          );
+
+        // 1. The pager in the foot, after the next step, on Work.
+        const risen = await card.evalJS<PagerReading>(readPager);
+        note("at0939 risen", JSON.stringify(risen));
+        expect(risen.page, "a card that kept no page rises on Work").toBe("work");
+        expect(risen.dots, "one dot per page, in the order offered").toEqual(["overview", "work", "map", "everything"]);
+        expect(risen.active, "Work's dot is the current one").toEqual(["work"]);
+        expect(risen.afterLead, "the pager stands in the verb row, after its next step").toBe(true);
+
+        // 2. A press on Overview's dot.
+        await armAdjustRecorder(card, { host: SHADE, map: PIN, scroller: LIST });
+        await card.click(dot("overview"));
+        const atPress = await card.evalJS<PagerReading>(readPager);
+        note("at0939 at press", JSON.stringify(atPress));
+        expect(atPress.active, "the dot fills at once").toEqual(["overview"]);
+        expect(atPress.page, "while the page waits out the beat").toBe("work");
+        expect(await slideFrom(card), "Overview slides in from the left, where its dot stands").toBe(-1);
+        await awaitTurned(card, beatMs);
+        const pressed = await collectAdjustSamples(card);
+        note("at0939 press frames", JSON.stringify(pressed.filter((s) => s.t < beatMs + 600)));
+        expectFrames(pressed);
+        expectHeldForBeat(pressed, beatMs, "press");
+        expectOneMovement(pressed, "press");
+        expectNoCut(pressed, "press");
+        const overview = await card.evalJS<PagerReading>(readPager);
+        expect(overview.page, "the page is Overview").toBe("overview");
+        expect(overview.hasMap, "which draws the map").toBe(true);
+        expect(await kept(), "and the card keeps it").toBe("overview");
+
+        // 3. The keyboard on the pager, and Right Arrow.
+        await app.nativeKey("Tab");
+        await app.nativeKey("Tab", ["shift"]);
+        await card.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(PAGER)})?.hasAttribute("data-key-view-kbd") === true`,
+          { timeoutMs: 4000 },
+        );
+        await armAdjustRecorder(card, { host: SHADE, map: PIN, scroller: LIST });
+        // An arrow reaches the page through the focus engine, not as a DOM
+        // key event the recorder could time, so the key is timed from here.
+        await card.evalJS<boolean>("(window.__cycleAdjustRec.t0 = performance.now(), true)");
+        await app.nativeKey("ArrowRight");
+        expect(await slideFrom(card), "Work slides in from the right, where its dot stands").toBe(1);
+        await awaitTurned(card, beatMs);
+        const keyed = await collectAdjustSamples(card);
+        note("at0939 key frames", JSON.stringify(keyed.filter((s) => s.t < beatMs + 600)));
+        expectFrames(keyed);
+        expectHeldForBeat(keyed, beatMs, "key");
+        expectOneMovement(keyed, "key");
+        expectNoCut(keyed, "key");
+        const work = await card.evalJS<PagerReading>(readPager);
+        note("at0939 work", JSON.stringify(work));
+        expect(work.page, "Right Arrow turns to the page after").toBe("work");
+        expect(work.active, "and its dot is the current one").toEqual(["work"]);
+        expect(work.hasMap, "which has no map").toBe(false);
+        expect(await kept(), "and the card keeps it").toBe("work");
+      } finally {
+        await app.close();
+        rmTempTugbank(tugbankPath);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+});

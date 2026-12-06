@@ -109,8 +109,12 @@
  * control emits `selectValue` through the responder chain, which this card
  * turns into `set-imposition` / `set-imposition-layout` / `set-content-width` /
  * `set-sidebar-side` / `set-slot-mode` dispatches (the last from the place
- * toggles under the strip); [L19] every control is a `TugChoiceGroup` and
- * every caption a `TugLabel`, composed rather than hand-rolled; [L30] every
+ * toggles under the strip), and the shade pages' checkboxes emit `toggle`,
+ * which with their move-earlier presses writes the deck's one tugbank
+ * setting for the cycle shade's pages, as the fold writes its own; [L19]
+ * every deck control is a `TugChoiceGroup`, the shade pages' are
+ * `LayoutShadePages`, and every caption a `TugLabel`,
+ * composed rather than hand-rolled; [L30] every
  * user-invocable act goes through the command funnel. The card touches the
  * deck store directly in three narrow places that are not commands: the
  * strip's scrub (`previewFlowOffset`/`setFlowOffset`, per-frame appearance),
@@ -218,6 +222,16 @@ import { LAYOUT_CARD_ID } from "@/lib/layout-card-id";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
 import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
+import {
+  cycleShadePageName,
+  cycleShadeSettingShow,
+  parseCycleShadePageSetting,
+  readCycleShadePagesRaw,
+  subscribeCycleShadePage,
+  writeCycleShadePageSetting,
+} from "@/components/tugways/cycle-surface/cycle-shade-pages";
+import { LayoutShadePages, SHADE_PAGE_SENDER_PREFIX } from "@/components/layout/layout-shade-pages";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { useResponder } from "@/components/tugways/use-responder";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
@@ -263,6 +277,7 @@ const KIND_CAPTION_ID = "layout-card-kind-caption";
 const LAYOUT_CAPTION_ID = "layout-card-layout-caption";
 const WIDTH_CAPTION_ID = "layout-card-width-caption";
 const GAP_CAPTION_ID = "layout-card-gap-caption";
+const SHADE_PAGES_CAPTION_ID = "layout-card-shade-pages-caption";
 /** The second line under the Layout card's own sidebar caption. */
 const THIS_CARD_NOTE_ID = "layout-card-this-card-note";
 const ZOOM_CAPTION_ID = "layout-card-zoom-caption";
@@ -279,7 +294,9 @@ const ZOOM_CAPTION_ID = "layout-card-zoom-caption";
  *  and a `Slot N` row under Gap restated that toggle in words.
  *
  *  Every row states a DECK fact; a row choosing how another card draws a fact
- *  has no seat here. */
+ *  has no seat here, save the one the cycle shade's pages are: which pages
+ *  every Session card's shade offers, and in what order, is one deck-wide
+ *  setting, and this card is where every setting has its row. */
 const LAYOUTS_KIND_FOCUS_ORDER = 0;
 const LAYOUTS_ZOOM_FOCUS_ORDER = 1;
 const LAYOUTS_LAYOUT_FOCUS_ORDER = 2;
@@ -291,6 +308,11 @@ const LAYOUTS_GAP_FOCUS_ORDER = 4;
  *  sidebar card the deck HAS, open or not, because a hidden card's row is the
  *  one door that shows it. The deck-wide rows above never move. */
 const LAYOUTS_FIRST_SIDEBAR_ROW_FOCUS_ORDER = 5;
+
+/** The shade pages row's stop, past every sidebar row the registry can hold
+ *  and short of the picture's. One stop for the row, as the picture's toggles
+ *  are: its checkboxes and presses are items its cursor walks. */
+const LAYOUTS_SHADE_PAGES_FOCUS_ORDER = 16;
 
 /** The fold cue's stop, PAST every row rather than ahead of them. The card
  *  engages KBF at rest ([P10]), so whatever holds order 0 wears the cursor's
@@ -1252,12 +1274,27 @@ export function LayoutContent(
     }
   }
 
+  // The shade's pages: one deck-wide setting, kept in tugbank ([L02]).
+  const shadePagesRaw = useSyncExternalStore(subscribeCycleShadePage, readCycleShadePagesRaw);
+  const shadePages = useMemo(() => parseCycleShadePageSetting(shadePagesRaw), [shadePagesRaw]);
+  const shadePagesRef = useRef(shadePages);
+  shadePagesRef.current = shadePages;
   // Every control reports selection by dispatching `selectValue` up the
   // responder chain ([L11]) — there are no change callbacks — so the card
-  // hosts one responder and routes by sender.
+  // hosts one responder and routes by sender; a shade page's checkbox
+  // dispatches `toggle`.
   const { ResponderScope, responderRef } = useResponder({
     id: "layout-card-section",
     actions: {
+      // A shade page's checkbox: show or hide that page. Hiding the last page
+      // shown is refused by the setting, and its checkbox is disabled.
+      [TUG_ACTIONS.TOGGLE]: (event: ActionEvent) => {
+        const sender = event.sender;
+        if (typeof sender !== "string" || !sender.startsWith(SHADE_PAGE_SENDER_PREFIX)) return;
+        const name = cycleShadePageName(sender.slice(SHADE_PAGE_SENDER_PREFIX.length));
+        if (name === null || typeof event.value !== "boolean") return;
+        writeCycleShadePageSetting(cycleShadeSettingShow(shadePagesRef.current, name, event.value));
+      },
       [TUG_ACTIONS.SELECT_VALUE]: (event: ActionEvent) => {
         const value = event.value;
         if (typeof value !== "string") return;
@@ -1945,6 +1982,26 @@ export function LayoutContent(
               </div>
             );
           })}
+
+          {/* The cycle shade's pages: each with its show checkbox, in the
+              order the shade's dots offer them, and a press that moves a page
+              one place earlier. The one page left shown cannot be hidden. */}
+          <div className="layouts-section-row">
+            <TugLabel
+              id={SHADE_PAGES_CAPTION_ID}
+              size="md"
+              emphasis="proposal"
+              className="layouts-section-caption"
+            >
+              Shade Pages
+            </TugLabel>
+            <LayoutShadePages
+              setting={shadePages}
+              labelledBy={SHADE_PAGES_CAPTION_ID}
+              focusGroup={LAYOUT_FOCUS_GROUP}
+              focusOrder={LAYOUTS_SHADE_PAGES_FOCUS_ORDER}
+            />
+          </div>
         </div>
         ) : null}
         </div>

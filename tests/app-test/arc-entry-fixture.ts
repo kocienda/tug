@@ -7,8 +7,9 @@
  * one line under the map there, open as the shade rises while the arc runs
  * in the card's session, and closed otherwise until it is pressed. The line draws
  * the arc's title, its track and its reading; opening it shows the arc's
- * live ledger and, in its foot, the arc, its session, its brief and its
- * verbs. A test whose arc is on no cycle finds it as entry 1.
+ * live ledger and, in its foot, the arc, its session and its brief. Its verbs
+ * stand in the shade's own foot, pinned under every page, whether or not the
+ * entry is open. A test whose arc is on no cycle finds it as entry 1.
  */
 
 import type { App } from "./_harness";
@@ -25,13 +26,13 @@ export const ARC_ENTRY_HEADLINE = `${ARC_ENTRY} [data-slot="cycle-arc-line"]`;
 /** The arc's entry while it is open: its line, with its track and reading, and what the line opens. */
 export const ARC_ENTRY_BODY = `${ARC_ENTRY}[data-open]`;
 
-/** The same open entry, for a test that reads its foot's verbs. */
-export const ARC_ENTRY_POPOVER = ARC_ENTRY_BODY;
+/** The shade's pinned foot, where the arc in hand's verbs stand. */
+export const ARC_ENTRY_VERBS = `${RAISED_SHADE} [data-slot="cycle-shade-foot"]`;
 
 /** What the open entry's line opens: its ledger, its notes and its foot. */
 export const ARC_ENTRY_OPEN = `${ARC_ENTRY_BODY} [data-slot="cycle-arc-open"]`;
 
-/** The open entry's foot: the arc, its session and its brief, then its verbs. */
+/** The open entry's foot: the arc, its session and its brief. */
 export const ARC_ENTRY_FOOT = `${ARC_ENTRY_OPEN} [data-slot="cycle-arc-foot"]`;
 
 /**

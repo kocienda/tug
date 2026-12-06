@@ -8,11 +8,11 @@
  * it, queued under no name. Nothing is running and the session is bound to no
  * arc, so the shade shows the cycle the session wrote. What is read:
  *
- *   1. The line under the map names the ready entry and, closed, holds no
- *      Start; opened, its foot holds one Start button. Start stood on the
- *      footer's Next line, which is removed from the shade: the guarantee,
- *      that Start fills the prompt and never sends, is asserted where Start
- *      stands now.
+ *   1. The line under the map names the ready entry and holds no Start of
+ *      its own: the shade's pinned foot holds the one Start button, for the
+ *      arc in hand, closed or opened. Start stood on the footer's Next line,
+ *      and then in the opened arc's foot: the guarantee, that Start fills
+ *      the prompt and never sends, is asserted where Start stands now.
  *   2. A press on Start leaves the arc command in the card's composer: the
  *      command chip for `arc`, then the name `/arc` derives from the brief's
  *      path, then the brief.
@@ -76,7 +76,7 @@ const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const LINE = `${LIST} [data-slot="cycle-arc-line"]`;
-const FOOT = `${LIST} [data-slot="cycle-arc-foot"]`;
+const FOOT = `${BODY} [data-slot="cycle-shade-foot"]`;
 const START = `${FOOT} [data-slot="cycle-arc-verbs"] button`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
@@ -170,22 +170,24 @@ describe.skipIf(!SHOULD_RUN)("AT0913: Start leaves the arc command in the prompt
           { timeoutMs: 10_000 },
         );
 
-        // ── The line names the ready entry; opened, its foot offers Start ─
+        // ── The line names the ready entry; the shade's foot offers Start ─
         const text = `(el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim()`;
-        const closed = await app.body("A").evalJS<{ text: string; starts: number }>(
+        const closed = await app.body("A").evalJS<{ text: string; starts: number; footStarts: number }>(
           `(() => {
              const text = ${text};
-             const body = document.querySelector(${JSON.stringify(BODY)});
+             const starts = (el) => (el === null ? 0 : Array.from(el.querySelectorAll("button")).filter((b) => text(b) === "Start").length);
              return {
                text: text(document.querySelector(${JSON.stringify(LINE)})),
-               starts: Array.from(body.querySelectorAll("button")).filter((b) => text(b) === "Start").length,
+               starts: starts(document.querySelector(${JSON.stringify(LIST)})),
+               footStarts: starts(document.querySelector(${JSON.stringify(FOOT)})),
              };
            })()`,
         );
         note("at0913 the line, closed", JSON.stringify(closed));
         expect(closed.text, "the line names the ready entry by its brief's title").toContain("The only door");
         expect(closed.text, "and says it is ready").toContain("Ready");
-        expect(closed.starts, "a closed line holds no Start").toBe(0);
+        expect(closed.starts, "the line holds no Start of its own").toBe(0);
+        expect(closed.footStarts, "the shade's foot offers the arc in hand's Start while it is closed").toBe(1);
         await app.body("A").click(LINE);
         await app.body("A").waitForCondition<boolean>(`document.querySelector(${JSON.stringify(START)}) !== null`, {
           timeoutMs: 8_000,

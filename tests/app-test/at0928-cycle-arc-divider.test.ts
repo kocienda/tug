@@ -5,13 +5,14 @@
  *
  * The cycle is the one `at0898` makes: one sketch, three entries, the first
  * carried by the arc the session is bound to, which is running and so rises
- * open. The card is wide enough for the shade to stand the arc's links and
- * verbs in a panel beside its steps. What is read:
+ * open. The card is wide enough for the shade to stand the arc's links in a
+ * panel beside its steps. What is read:
  *
  *   1. The open arc stands beside: a divider between the steps and the
  *      panel, a focusable vertical separator, and the panel as wide as its
- *      contents, and the verbs in a row under both, the opening's whole
- *      width. Nothing is kept for the card at mount.
+ *      contents, and the verbs in the shade's pinned foot under both, at
+ *      least the opening's whole width. Nothing is kept for the card at
+ *      mount.
  *   2. Dragged toward the steps, the divider widens the panel, and on
  *      release the panel's share is kept for this card, beside the shade's
  *      height and under a key of its own; the shade's height is untouched.
@@ -26,6 +27,7 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-split.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -65,6 +67,7 @@ const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const OPEN = `${LIST} [data-slot="cycle-arc-open"]`;
 const DIVIDER = `${OPEN} [data-slot="cycle-arc-divider"]`;
+const VERBS = `${BODY} [data-slot="cycle-shade-foot"] [data-slot="cycle-arc-verbs"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 
 /** How far the drag moves the divider toward the steps, in CSS px. */
@@ -149,7 +152,7 @@ const room = (app: App): Promise<Room> =>
          return v === null ? null : v.value;
        };
        const width = room.getBoundingClientRect().width;
-       const verbs = room.querySelector('[data-slot="cycle-arc-verbs"]').getBoundingClientRect();
+       const verbs = document.querySelector(${JSON.stringify(VERBS)}).getBoundingClientRect();
        const main = room.querySelector(':scope > .tug-cycle-arc-main').getBoundingClientRect();
        return {
          display: getComputedStyle(divider).display,
@@ -218,8 +221,8 @@ describe.skipIf(!SHOULD_RUN)("AT0928: the divider in the shade's open arc", () =
         expect(rest.split, "until it is moved, the panel is as wide as its contents").toBeNull();
         expect(rest.share, "which is no more than 45% of the opening").toBeLessThanOrEqual(0.45 + 0.005);
         expect(rest.kept, "nothing is kept for the card at mount").toBeNull();
-        expect(rest.verbsBelow, "the verbs stand in a row under both columns").toBeGreaterThanOrEqual(0);
-        expect(rest.verbsShare, "the opening's whole width").toBeGreaterThan(0.99);
+        expect(rest.verbsBelow, "the verbs stand in the foot, under both columns").toBeGreaterThanOrEqual(0);
+        expect(rest.verbsShare, "at least the opening's whole width").toBeGreaterThan(0.99);
 
         // 2. Dragged toward the steps: the panel widens, and its share is kept.
         const box = await app.body("A").getElementBounds(DIVIDER);

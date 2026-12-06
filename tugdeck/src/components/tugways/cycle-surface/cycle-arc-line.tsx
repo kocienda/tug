@@ -20,11 +20,12 @@
  * arc no list named, and the keeper's account. An arc with no steps yet
  * says where it stands in one sentence instead.
  *
- * On the shade, where both fit, the work stands at the leading edge and a
- * panel holds the trailing edge behind a divider: what the arc is made of at
- * its top, unnamed. Under both, the verbs keep their row the opening's whole
- * width, as in one column. The panel is as wide as its contents, up to 45% of the
- * width, until the divider is moved: dragged, or stepped with the arrow
+ * On the shade the verbs are not in the opening: the shade pins them in its
+ * own foot (`CycleArcVerbs`), under whichever of its pages is showing, and
+ * the shade says which other parts the opening draws (`shows`). Where both
+ * fit, the work stands at the leading edge and a panel holds the trailing
+ * edge behind a divider: what the arc is made of, unnamed. The panel is as
+ * wide as its contents, up to 45% of the width, until the divider is moved: dragged, or stepped with the arrow
  * keys, it sets the panel's share, which the card keeps
  * (`cycle-arc-split.ts`), and a double press gives the contents back their
  * width. Narrower than that the shade lays the opening as the sidebar card
@@ -67,6 +68,7 @@ import "./cycle-arc-line.css";
 import React from "react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
+import { ArcVerbRowInsertContext } from "@/components/tugways/arc-verb-row";
 import { ArcStepItems } from "@/components/tugways/arc-step-list";
 import {
   clearCycleArcSplit,
@@ -145,7 +147,24 @@ export interface CycleArcLineProps {
    * a native focus stop only.
    */
   focus?: { group: string; order: number };
+  /** Which parts the opening draws. Absent, every part. */
+  shows?: CycleArcOpenShows;
 }
+
+/**
+ * Which parts of an arc's opening are drawn: the work (its steps, or the
+ * host's live body, with the notes the arc owes), what it is made of (the
+ * arc, its session and its brief), and its verbs. A host that places the
+ * verbs elsewhere, as the shade does in its foot, leaves them out here.
+ */
+export interface CycleArcOpenShows {
+  steps: boolean;
+  links: boolean;
+  verbs: boolean;
+}
+
+/** Every part of the opening, as the sidebar card draws it. */
+export const CYCLE_ARC_OPEN_ALL: CycleArcOpenShows = { steps: true, links: true, verbs: true };
 
 /** How an arc stands, at the trailing edge of its line. */
 function Mark({ entry }: { entry: CycleReadEntry }): React.ReactElement {
@@ -182,6 +201,7 @@ export function CycleArcLine({
   seen,
   onPress,
   focus,
+  shows = CYCLE_ARC_OPEN_ALL,
 }: CycleArcLineProps): React.ReactElement {
   const stopId = React.useId();
   useFocusable({ id: stopId, group: focus?.group ?? "", order: focus?.order ?? 0, register: focus !== undefined });
@@ -241,6 +261,7 @@ export function CycleArcLine({
           headed={!titled}
           steps={steps}
           record={record}
+          shows={shows}
           {...(focus !== undefined ? { focus } : {})}
         />
       ) : null}
@@ -405,11 +426,74 @@ export interface CycleArcOpenProps {
   record: ArcRecord | undefined;
   /** The line's seat in the host's Tab walk, which the shade's divider follows. */
   focus?: { group: string; order: number };
+  /** Which parts the opening draws. Absent, every part. */
+  shows?: CycleArcOpenShows;
+}
+
+/**
+ * An arc's verbs, one row: the next step (Start on a ready arc, or the host's
+ * Stop or Resume) at the leading edge, and every other verb at the trailing
+ * edge, Drop last on an arc that has not started. Nothing at all when the arc
+ * has no verb. The sidebar card draws it at the foot of an opened arc; the
+ * shade pins it in its own foot, for the arc in hand.
+ *
+ * The shade's foot stands its pager (`pager`) after the next step: after
+ * Start, or inside the host's own verb row after its Stop or Resume, which
+ * the row draws through `ArcVerbRowInsertContext`. With no verb before it,
+ * the pager leads; with no verb at all, the row is the pager alone.
+ */
+export function CycleArcVerbs({
+  entry,
+  read,
+  pager = null,
+}: {
+  entry: CycleReadEntry;
+  read: CycleRead;
+  /** What stands after the next step: the shade's pager. Absent, nothing. */
+  pager?: React.ReactNode;
+}): React.ReactElement | null {
+  const { verbs, onStart, onDrop } = React.useContext(CycleHostPartsContext);
+  const verbRow = verbs?.(entry);
+  const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
+  const start = entry.state === "ready" && onStart !== undefined;
+  const drop = cycleMayDrop(entry) && onDrop !== undefined;
+  const stood = pager !== null && pager !== undefined && pager !== false;
+  if (!start && !hosted && !drop && !stood) return null;
+  // The pager follows Start; else the host's row stands it after its own
+  // next step; else it leads.
+  const inRow = stood && !start && hosted;
+  return (
+    <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
+      {start ? <CycleStartButton entry={entry} read={read} onStart={onStart} /> : null}
+      {stood && !inRow ? pager : null}
+      {hosted ? (
+        <div className="tug-cycle-arc-verbs-host">
+          {inRow ? <ArcVerbRowInsertContext.Provider value={pager}>{verbRow}</ArcVerbRowInsertContext.Provider> : verbRow}
+        </div>
+      ) : null}
+      {drop ? (
+        <span className="tug-cycle-arc-drop" data-slot="cycle-surface-drop">
+          <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(cycleDropName(entry))}>
+            Drop
+          </TugPushButton>
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 /** What a press on an arc opens: its steps, a note where there is one, and its foot. */
-export function CycleArcOpen({ entry, read, host, headed, steps, record, focus }: CycleArcOpenProps): React.ReactElement {
-  const { verbs, body, onStart, onDrop } = React.useContext(CycleHostPartsContext);
+export function CycleArcOpen({
+  entry,
+  read,
+  host,
+  headed,
+  steps,
+  record,
+  focus,
+  shows = CYCLE_ARC_OPEN_ALL,
+}: CycleArcOpenProps): React.ReactElement {
+  const { body } = React.useContext(CycleHostPartsContext);
   // A host's own live body for the entry stands where its steps would.
   const live = body?.(entry);
   const hasLive = live !== null && live !== undefined && live !== false;
@@ -418,7 +502,6 @@ export function CycleArcOpen({ entry, read, host, headed, steps, record, focus }
   const stands = cycleArcStandsWords(entry, steps.length, record);
   const notes = cycleArcNotes(read.keeper, entry);
   const atoms = cycleArcFootAtoms(entry);
-  const verbRow = verbs?.(entry);
   // The shade's divider: where the card keeps it, and where it stands. A
   // card's stored share enters through the store ([L02]) and is written to
   // the room before paint ([L06]).
@@ -434,11 +517,12 @@ export function CycleArcOpen({ entry, read, host, headed, steps, record, focus }
   return (
     <div className="tug-cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
       {/* The room: on the shade, where both fit, the work and its notes lead
-          and the foot's links are a panel beside them, its verbs a row under
-          both. Elsewhere both wrappers are
-          transparent, and the opening is one column. */}
+          and the foot's links are a panel beside them. Elsewhere both
+          wrappers are transparent, and the opening is one column. Each part
+          is drawn only where the host shows it. */}
       <div className="tug-cycle-arc-room" ref={roomRef}>
-        <div className="tug-cycle-arc-main">
+        {shows.steps ? (
+        <div className="tug-cycle-arc-main" data-slot="cycle-arc-main">
           {/* The work: the arc's title where its line drew none, and its steps. */}
           <div className="tug-cycle-arc-work">
             {headed ? <span className="tug-cycle-arc-open-title">{cycleLineTitle(entry)}</span> : null}
@@ -467,10 +551,15 @@ export function CycleArcOpen({ entry, read, host, headed, steps, record, focus }
           {notes.unlisted !== undefined ? <span className="tug-cycle-surface-quiet">{notes.unlisted}</span> : null}
           <CycleKeeperBlocks read={read} on={entry.key} />
         </div>
-        {host === "shade" ? <CycleArcDivider roomRef={roomRef} splitKey={splitKey} split={split} {...(focus !== undefined ? { focus } : {})} /> : null}
+        ) : null}
+        {host === "shade" && shows.steps && shows.links ? (
+          <CycleArcDivider roomRef={roomRef} splitKey={splitKey} split={split} {...(focus !== undefined ? { focus } : {})} />
+        ) : null}
+        {shows.links || shows.verbs ? (
         <div className="tug-cycle-arc-foot" data-slot="cycle-arc-foot">
           {/* What the arc is made of, one row each: named in one column, or
               bare in the shade's panel, where each atom says what it is. */}
+          {shows.links ? (
           <dl className="tug-cycle-arc-about" data-slot="cycle-arc-about">
             {atoms.arc !== undefined ? (
               <div className="tug-cycle-arc-about-row">
@@ -513,26 +602,15 @@ export function CycleArcOpen({ entry, read, host, headed, steps, record, focus }
               </dd>
             </div>
           </dl>
-          {/* The verbs, a row of their own: the next step leads at the leading
-              edge with its word, and every other verb rides the trailing edge. */}
-          <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
-            {entry.state === "ready" && onStart !== undefined ? (
-              <CycleStartButton entry={entry} read={read} onStart={onStart} />
-            ) : null}
-            {verbRow !== null && verbRow !== undefined && verbRow !== false ? (
-              <div className="tug-cycle-arc-verbs-host">{verbRow}</div>
-            ) : null}
-            {cycleMayDrop(entry) && onDrop !== undefined ? (
-              <span className="tug-cycle-arc-drop" data-slot="cycle-surface-drop">
-                <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(item)}>
-                  Drop
-                </TugPushButton>
-              </span>
-            ) : null}
-          </div>
+          ) : null}
+          {/* The verbs, a row of their own, where the host does not pin them. */}
+          {shows.verbs ? <CycleArcVerbs entry={entry} read={read} /> : null}
         </div>
+        ) : null}
       </div>
-      {refusal !== null ? (
+      {/* A refused Drop is said under the verbs that pressed it: here where
+          the opening draws them, and in the host's foot where it pins them. */}
+      {shows.verbs && refusal !== null ? (
         <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
           {refusal}
         </span>

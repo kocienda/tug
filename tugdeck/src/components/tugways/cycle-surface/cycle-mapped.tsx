@@ -1,6 +1,29 @@
 /**
- * CycleMapped — one cycle on the Session card's shade: the map, and one arc
- * line under it.
+ * CycleMapped — one cycle on the Session card's shade: a pinned head, the
+ * panels between, and a pinned foot.
+ *
+ * The head is the cycle's own, and the foot is the verbs of the arc in hand;
+ * both stand on every page. Between them stand the panels the card's page
+ * shows (`cycle-shade-pages.ts`): the map, the arc's line, its steps with the
+ * notes it owes, and its links. Overview is the compact map alone; Work is
+ * the arc in hand with no map; Map is the full-scale map, where a tile press
+ * opens that arc under it and a second press closes it; Everything is the
+ * shade as it was before pages. The card keeps the page it last showed, and
+ * one that has kept none shows Work. Which arc is in hand, and whether it is
+ * open, is the shade's own, so a page change keeps the user's place.
+ *
+ * The pager stands in the foot, between the next step and the icon verbs:
+ * one dot per page, one stop in the Tab walk, Left and Right Arrow turning
+ * the page. A press picks the page at once (its dot fills), and the page
+ * turns at the beat's end through the host's `adjust` port, like any other
+ * press: the new page slides in from the side its dot stands on, and the
+ * shade moves to the new page's height in the one movement that starts in
+ * that frame. The card keeps the page when it turns.
+ *
+ * The map stands in the part that stays put, whatever its scale: an arc
+ * opened under it squeezes it as it always has, and the full-scale map is
+ * held under a height of its own so a page never stands taller than the
+ * shade can. Each page is as tall as what it holds, up to the shade's cap.
  *
  * The header is the cycle's name, then Shelve and Drop All, then how much has
  * landed as a count, then the chevron that lowers the shade, on the focus
@@ -28,6 +51,12 @@
  * is a stop in the shade's Tab walk, after the header's controls and before
  * the line.
  *
+ * The foot pins the arc in hand's verbs at the bottom of the shade, whether
+ * or not the arc is open, so the next step and every other verb stand in one
+ * place on every page: the next step (Start, or the host's Stop or Resume) at
+ * the leading edge and the rest at the trailing edge. A refused Drop is said
+ * under it. A cycle with no arc in hand, or an arc with no verb, has no foot.
+ *
  * Drop All takes two presses: the first replaces the header's spare room with
  * the words for what will be dropped, beside Drop All and Cancel, and Cancel,
  * Escape or a press anywhere else on the header puts it back. A refusal of
@@ -43,10 +72,12 @@
  *
  * What the line shows and what a press does to it is in `cycle-lines.ts`.
  *
- * Laws: [L02] reads the drop refusal and an arc's record through their
- *       hooks; [L06] which arc is on the line and whether it is open are
- *       structure and are React state, while the selected tile and the
- *       confirm's state are `data-*` and CSS; [L16] pairings declared;
+ * Laws: [L02] reads the drop refusal, an arc's record and the card's page
+ *       through their hooks; [L06] which arc is on the line, whether it is
+ *       open and which page is drawn are structure and are React state,
+ *       while the selected tile, the current dot and the confirm's state are
+ *       `data-*` and CSS, and the page's slide is an animation on the DOM;
+ *       [L16] pairings declared;
  *       [L19] component authoring guide; [L20] reads the surface's
  *       `--tugx-cycle-surface-*` measures and sets no token of the map
  *       (placed by `CycleMapWell`), the line or the reading; [L31] a
@@ -58,12 +89,13 @@
 import "./cycle-surface.css";
 import "./cycle-mapped.css";
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
-import { CycleArcLine } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CYCLE_ADJUST_MOVE_MS } from "@/components/tugways/cycle-surface/cycle-adjust-model";
+import { CycleArcLine, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
   cycleCountWords,
@@ -86,17 +118,36 @@ import {
 import {
   cycleDropAllItems,
   cycleDropAllWords,
+  cycleDropName,
   cycleMayShelve,
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
+import {
+  CYCLE_SHADE_DEFAULT_PAGE,
+  cycleShadeOfferedPage,
+  cycleShadePage,
+  cycleShadePageKey,
+  cycleShadeShownPages,
+  cycleShadeShows,
+  parseCycleShadePageSetting,
+  readCycleShadePage,
+  readCycleShadePagesRaw,
+  subscribeCycleShadePage,
+  writeCycleShadePage,
+  type CycleShadePageName,
+} from "@/components/tugways/cycle-surface/cycle-shade-pages";
+import { CycleShadePager } from "@/components/tugways/cycle-surface/cycle-shade-pager";
 import { CycleSketchPopover } from "@/components/tugways/cycle-surface/cycle-sketch";
+import { animate } from "@/components/tugways/tug-animator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useArcRead } from "@/lib/arc-read-store";
+import { CardIdContext } from "@/lib/card-id-context";
 import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 export interface CycleMappedProps {
   read: CycleRead;
@@ -147,6 +198,43 @@ const CANCEL_ORDER = 3;
 const MAP_ORDER = 10;
 /** Past every mark of the map, however many rows it wraps to. */
 const LINE_ORDER = 1_000_000_000;
+/** Past the line and everything its opening seats after it. */
+const PAGER_ORDER = LINE_ORDER + 100;
+/** How far a page that turns slides in from, in px. */
+const PAGE_SLIDE_PX = 24;
+
+/**
+ * The shade's foot: the arc in hand's verbs with the pager after its next
+ * step, and a refused Drop under them. With no arc in hand it is the pager
+ * alone; empty, and drawn as nothing, when there is nothing.
+ */
+function CycleShadeFoot({
+  entry,
+  read,
+  pager,
+}: {
+  entry: CycleReadEntry | null;
+  read: CycleRead;
+  pager: React.ReactNode;
+}): React.ReactElement {
+  const refusal = useCycleDropRefusal(read.id, entry !== null ? cycleDropName(entry) : "");
+  return (
+    <div className="tug-cycle-mapped-foot" data-slot="cycle-shade-foot">
+      {entry !== null ? (
+        <CycleArcVerbs entry={entry} read={read} pager={pager} />
+      ) : pager !== null ? (
+        <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
+          {pager}
+        </div>
+      ) : null}
+      {entry !== null && refusal !== null ? (
+        <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
+          {refusal}
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 export function CycleMapped({
   read,
@@ -296,10 +384,124 @@ export function CycleMapped({
   const seat = lowerFocus?.focusOrder ?? 0;
   const mapFocus = useMemo(() => (group !== undefined ? { group, order: seat + MAP_ORDER } : undefined), [group, seat]);
   const lineFocus = useMemo(() => (group !== undefined ? { group, order: seat + LINE_ORDER } : undefined), [group, seat]);
+  // The card's page, which enters through its store ([L02]); a card that
+  // kept none shows Work.
+  const cardId = useContext(CardIdContext);
+  const pageKey = cardId !== null ? cycleShadePageKey(cardId) : null;
+  const readPage = useCallback(() => (pageKey !== null ? readCycleShadePage(pageKey) : null), [pageKey]);
+  const keptPage = useSyncExternalStore(subscribeCycleShadePage, readPage);
+  // Two readings of one choice, as with the line: the dot picked shows at
+  // once, and the page drawn follows at the beat's end. Both start at the
+  // page the card kept.
+  const [pagePicked, setPagePicked] = useState<CycleShadePageName>(() => keptPage ?? CYCLE_SHADE_DEFAULT_PAGE);
+  const [pageDrawn, setPageDrawn] = useState<CycleShadePageName>(pagePicked);
+  const pagePickedRef = useRef(pagePicked);
+  const pageDrawnRef = useRef(pageDrawn);
+  const pageSlot = useRef({}).current;
+  // Which side the page drawn next slides in from: 1 from the right, -1 from
+  // the left, 0 not at all.
+  const slideRef = useRef(0);
+  // Whether the shade's own turn drew the page it shows; a change from
+  // elsewhere (the deck's setting, the kept page) is not one.
+  const turnedRef = useRef(false);
+  // The kept page changed from elsewhere: the shade turns to it, with no
+  // slide. Its own turn writes the page it already draws, so this is still.
+  useEffect(() => {
+    if (keptPage === null || keptPage === pagePickedRef.current) return;
+    pagePickedRef.current = keptPage;
+    pageDrawnRef.current = keptPage;
+    setPagePicked(keptPage);
+    setPageDrawn(keptPage);
+  }, [keptPage]);
+  // The pages the deck offers, in its order. A kept page that is hidden shows
+  // as the first page offered, and is still the card's for when it returns.
+  const pagesRaw = useSyncExternalStore(subscribeCycleShadePage, readCycleShadePagesRaw);
+  const pages = useMemo(() => cycleShadeShownPages(parseCycleShadePageSetting(pagesRaw)), [pagesRaw]);
+  const offered = (name: CycleShadePageName): CycleShadePageName => cycleShadeOfferedPage(name, pages);
+  const turnTo = (index: number): void => {
+    const to = pages[index]?.name;
+    if (to === undefined || to === offered(pagePickedRef.current)) return;
+    pagePickedRef.current = to;
+    setPagePicked(to);
+    const draw = (): void => {
+      const next = pagePickedRef.current;
+      const was = offered(pageDrawnRef.current);
+      if (next === was) return;
+      const from = pages.findIndex((p) => p.name === was);
+      const at = pages.findIndex((p) => p.name === next);
+      slideRef.current = Math.sign(at - from);
+      turnedRef.current = true;
+      pageDrawnRef.current = next;
+      setPageDrawn(next);
+      if (pageKey !== null) writeCycleShadePage(pageKey, next);
+    };
+    if (adjust === undefined) draw();
+    else adjust.hold(rootRef.current, draw, pageSlot);
+  };
+  // The page drawn slides in from the side its dot stands on, over the
+  // shade's own movement. Only what the page holds moves: the head and the
+  // foot stand still.
+  useLayoutEffect(() => {
+    const dir = slideRef.current;
+    slideRef.current = 0;
+    const root = rootRef.current;
+    if (dir === 0 || root === null) return;
+    const panels = root.querySelectorAll<HTMLElement>(
+      ':scope > [data-slot="cycle-surface-pin"] > [data-slot="cycle-map-well"], :scope > [data-slot="cycle-surface-list"]',
+    );
+    for (const panel of panels) {
+      animate(
+        panel,
+        [
+          { transform: `translateX(${dir * PAGE_SLIDE_PX}px)`, opacity: 0 },
+          { transform: "translateX(0)", opacity: 1 },
+        ],
+        { duration: CYCLE_ADJUST_MOVE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)", key: "cycle-shade-page", fill: "none" },
+      );
+    }
+  }, [pageDrawn]);
+  const page = cycleShadePage(offered(pageDrawn));
+  // What the shade shows changed from elsewhere: the setting hid the page it
+  // drew, or took away the pager. The host measures it again, as it does
+  // after a press; the shade's own turn already went through the port.
+  const drawnKey = `${page.name}:${pages.length > 1}`;
+  const drawnKeyRef = useRef(drawnKey);
+  useLayoutEffect(() => {
+    if (drawnKeyRef.current === drawnKey) return;
+    drawnKeyRef.current = drawnKey;
+    if (!turnedRef.current) adjust?.press(rootRef.current);
+    turnedRef.current = false;
+  }, [drawnKey, adjust]);
+  const shows = cycleShadeShows(page, open);
+  // What the arc's opening draws: the panels this page shows, and never its
+  // verbs, which the foot pins.
+  const opens = useMemo<CycleArcOpenShows>(
+    () => ({ steps: shows.steps, links: shows.links, verbs: false }),
+    [shows.steps, shows.links],
+  );
+  // The pager, where there is more than one page to turn to. It seats after
+  // the line in the Tab walk.
+  const pagerFocus = useMemo(() => (group !== undefined ? { group, order: seat + PAGER_ORDER } : undefined), [group, seat]);
+  const pager =
+    pages.length > 1 ? (
+      <CycleShadePager
+        pages={pages}
+        current={offered(pagePicked)}
+        onPick={turnTo}
+        {...(pagerFocus !== undefined ? { focus: pagerFocus } : {})}
+      />
+    ) : null;
   return (
     <CycleHostPartsContext.Provider value={hostParts}>
-      <div className="tug-cycle-mapped" data-slot="cycle-surface" data-cycle={read.id} data-host="shade" ref={rootRef}>
-        {/* What stays put while the line's steps scroll: the header and the map. */}
+      <div
+        className="tug-cycle-mapped"
+        data-slot="cycle-surface"
+        data-cycle={read.id}
+        data-host="shade"
+        data-page={page.name}
+        ref={rootRef}
+      >
+        {/* What stays put while the line's steps scroll: the head, and the map where it is shown. */}
         <div className="tug-cycle-mapped-pin" data-slot="cycle-surface-pin">
           <div
             className="tug-cycle-mapped-head"
@@ -396,18 +598,21 @@ export function CycleMapped({
               {trouble}
             </span>
           ) : null}
-          <CycleMapWell
-            read={read}
-            seen={seen}
-            chosen={chosen}
-            onPress={pressOnMap}
-            onClear={pressGround}
-            wellRef={wellRef}
-            {...(mapFocus !== undefined ? { focus: mapFocus } : {})}
-          />
+          {shows.map ? (
+            <CycleMapWell
+              read={read}
+              seen={seen}
+              chosen={chosen}
+              onPress={pressOnMap}
+              onClear={pressGround}
+              wellRef={wellRef}
+              size={page.mapSize}
+              {...(mapFocus !== undefined ? { focus: mapFocus } : {})}
+            />
+          ) : null}
         </div>
         <div className="tug-cycle-mapped-line" data-slot="cycle-surface-list">
-          {line !== null ? (
+          {!shows.line ? null : line !== null ? (
             <CycleArcLine
               key={line.key}
               entry={line}
@@ -417,6 +622,7 @@ export function CycleMapped({
               picked={open || (picked.open && ahead?.key === line.key)}
               seen={seen}
               onPress={pressLine}
+              shows={opens}
               {...(lineFocus !== undefined ? { focus: lineFocus } : {})}
             />
           ) : (
@@ -425,6 +631,10 @@ export function CycleMapped({
             </span>
           )}
         </div>
+        {/* The foot: the arc in hand's verbs, pinned on every page. */}
+        {line !== null || pager !== null ? (
+          <CycleShadeFoot key={line?.key ?? ""} entry={line} read={read} pager={pager} />
+        ) : null}
         <CycleSketchPopover
           read={read}
           sketch={readingSketch}

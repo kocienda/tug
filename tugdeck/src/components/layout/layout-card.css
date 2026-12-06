@@ -300,7 +300,8 @@
    each caption sits against the control it names rather than across the section
    from it.
 
-   The deck-wide rows plus one per registered sidebar card, and the count no
+   The deck-wide rows plus one per registered sidebar card and the shade's
+   pages, and the count no
    longer moves at runtime: the per-place rows that used to grow and shrink
    with the deck are marks on the drawing now, and the registry is fixed at
    boot — so the section's height is a constant and nothing below it jumps as
@@ -334,4 +335,22 @@
 
 .layouts-section-row [data-slot="tug-choice-group"] {
   justify-self: start;
+}
+
+/* The shade's pages: each page's checkbox, in the order its shade offers
+   them, with the press that moves it one place earlier standing before it.
+   The first page has nothing earlier to go to, and no press. */
+.layouts-shade-pages {
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.layouts-shade-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }

@@ -310,10 +310,9 @@
 }
 
 @container tug-cycle-arc-open (min-width: 560px) {
-  /* A grid of two rows: the steps, the divider and the links side by side,
-     and under all three the verbs, the opening's whole width, as in one
-     column. The foot is transparent here, so its links and its verbs each
-     take their own cell. */
+  /* A grid of one row: the steps, the divider and the links side by side.
+     The shade pins the verbs in its own foot, so the opening has none. The
+     foot is transparent here, so its links take their own cell. */
   .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room {
     display: grid;
     grid-template-columns: minmax(240px, 1fr) auto fit-content(45%);
@@ -365,12 +364,6 @@
 
   .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-foot {
     display: contents;
-  }
-
-  /* The verbs: the second row, under the steps and the panel both. */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-verbs {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 
   /* Moved, the divider sets the panel's share of the opening; the steps
