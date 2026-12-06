@@ -375,3 +375,10 @@ body {
 .tug-inline-dialog[data-variant="notice"] .tug-inline-dialog-actions .tug-button {
   min-width: 0;
 }
+
+/* A notice sits in a shade, so its footer is a sheet's actions row: the
+ * buttons stand the sheet's A gap apart (`.tug-sheet-actions`), not the bar's
+ * tight header-cluster gap. */
+.tug-inline-dialog[data-variant="notice"] .tug-inline-dialog-footer {
+  gap: var(--tugx-sheet-space-a);
+}
