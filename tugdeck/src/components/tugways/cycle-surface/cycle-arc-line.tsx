@@ -1,37 +1,31 @@
 /**
  * CycleArcLine — one arc of a cycle as one line, and what a press on it opens.
  *
- * The line is the arc's number, its title, and how it stands: a running arc's
- * complete track with its phase and fraction, or a word for any other state.
- * On the sidebar card a line that ends in the track has no room for a title,
- * so the title is the line's tooltip and accessible name and heads what the
- * line opens. A thing that needs the user is a dot by the number, and its
- * words are inside.
+ * The line is the arc's number, its short name, and how it stands: a running
+ * arc's complete track with its phase and fraction, or a word for any other
+ * state. The short name is what stands before the title's colon, with the
+ * whole title on hover; it keeps a few letters however narrow the card, and
+ * past that the track's reading word gives way. A thing that needs the user
+ * is a dot by the number, and its words are inside.
  *
- * A press opens three parts, laid out the same on both hosts and stepped in
- * to stand under the arc's title. First the work: the arc's steps. Then what
- * the arc is made of: a named row each for the arc, the session running it
- * and the brief. Last the verbs, a row of their own: the next step (the
- * host's Stop or Resume, or Start on a ready arc) at the leading edge with
- * its icon and word, and every other verb at the trailing edge, the host's
- * as icons that open into their words under the pointer, and Drop on an arc
- * that has not started. Between the work and the rest, and only when there
- * is one: the gate the user owes, a stale-brief note, the sentence for an
- * arc no list named, and the keeper's account. An arc with no steps yet
- * says where it stands in one sentence instead.
+ * A press opens one column, laid out the same on both hosts and stepped in to
+ * stand under the line's name. First the session running the arc and the
+ * arc, as one lockup the way a Session card's masthead names its session
+ * (`CycleSessionArcLockup`); then the work, the arc's steps; the keeper's
+ * account; the brief alone, bare, a size smaller and cut in the middle so its
+ * `-brief.md` end stays in view; and last the verbs, one cluster at the
+ * trailing edge with the next step (the host's Stop or Resume, or Start on a
+ * ready arc) last, every other verb before it as an icon that opens into its
+ * word under the pointer, and Drop on an arc that has not started. An arc
+ * with no steps yet says where it stands in one sentence instead.
  *
  * On both hosts the line's number is the arc's tile, drawn as the map draws
- * it (`CycleMapTileFace`). On the shade the arc's title and how it stands are
- * in the shade's head (`CycleArcMark`), so the line is the tile and then the
- * session running it and the arc, as one lockup the way a Session card's
- * masthead names its session (`CycleSessionArcLockup`).
- * The opening is one column: the work, the keeper's account, and under them
- * the brief alone, bare, a size smaller and cut in the middle so its
- * `-brief.md` end stays in view. The gate, stale-brief and unlisted notes
- * are the sidebar card's; the shade draws none. The verbs are not in the
- * opening either: the shade pins them in its own foot (`CycleArcVerbs`),
- * under whichever of its pages is showing, and the shade says which other
- * parts the opening draws (`shows`).
+ * it (`CycleMapTileFace`). The shade holds one arc and names it in its own
+ * head, with how it stands (`CycleArcMark`), so its line is the tile and the
+ * lockup, and its opening starts at the work. Nor are the verbs in the
+ * shade's opening: it pins them in its own foot (`CycleArcVerbs`), under
+ * whichever of its pages is showing, and says which other parts the opening
+ * draws (`shows`).
  *
  * A host may hold a live body for an entry (the shade does, for the arc its
  * own session runs): it stands where the steps would, and the line above it
@@ -72,12 +66,11 @@ import { CycleMapTileFace } from "@/components/tugways/cycle-map";
 import { CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
-  cycleArcNotes,
   cycleArcStandsWords,
   cycleLineDot,
   cycleLineMark,
   cycleLineMuted,
-  cycleLineShowsTitle,
+  cycleLineShortTitle,
   cycleLineTitle,
   type CycleLinesHost,
 } from "@/components/tugways/cycle-surface/cycle-lines";
@@ -85,7 +78,6 @@ import {
   CycleHostPartsContext,
   CycleKeeperBlocks,
   CycleSessionArcLockup,
-  CycleSessionChip,
 } from "@/components/tugways/cycle-surface/cycle-parts";
 import {
   cycleDropName,
@@ -93,13 +85,13 @@ import {
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { ArcSigil } from "@/components/tugways/arc-sigil";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusable } from "@/components/tugways/use-focusable";
 import { useArcRead, type ArcRecord } from "@/lib/arc-read-store";
 import type { ArcStep } from "@/lib/changeset-types";
@@ -197,7 +189,6 @@ export function CycleArcLine({
   const stopId = React.useId();
   useFocusable({ id: stopId, group: focus?.group ?? "", order: focus?.order ?? 0, register: focus !== undefined });
   const title = cycleLineTitle(entry);
-  const titled = cycleLineShowsTitle(entry, host);
   const dot = cycleLineDot(read, seen, entry);
   // Every arc opens to its steps. A running one has them on the frame; any
   // other asks for its record, which for an ended arc is its archive. It is
@@ -206,16 +197,15 @@ export function CycleArcLine({
   const record = useArcRead(read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   // The number is the arc's tile, as the map draws it. On the shade the
-  // arc's title and how it stands are in the shade's head, so the line is
+  // arc's name and how it stands are in the shade's head, so the line is
   // the tile and then the session running the arc and the arc.
   const shade = host === "shade";
-  // A line with no title is named by its title and how the arc stands; the
-  // shade's line by its number and its title.
-  const named = shade
-    ? `${entry.n}. ${title}`
-    : titled || entry.track === null
-      ? undefined
-      : `${entry.n}. ${title}, ${arcReading(entry.track).word}`;
+  // The line is named by its number and its whole title, and a running line
+  // by how its track reads too.
+  const named =
+    !shade && entry.state === "running" && entry.track !== null
+      ? `${entry.n}. ${title}, ${arcReading(entry.track).word}`
+      : `${entry.n}. ${title}`;
   const tile = read.tiles.find((t) => t.n === entry.n);
   const atoms = cycleArcFootAtoms(entry);
   return (
@@ -240,7 +230,6 @@ export function CycleArcLine({
         aria-expanded={open}
         data-tug-focusable={focus !== undefined ? stopId : undefined}
         aria-label={named}
-        title={titled ? undefined : title}
         onClick={(event) => onPress(entry.key, event.shiftKey)}
       >
         <span className="tug-cycle-arc-number">
@@ -257,11 +246,13 @@ export function CycleArcLine({
             </>
           )}
         </span>
-        {titled && !shade ? (
-          <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
-            {title}
-          </span>
-        ) : null}
+        {shade ? null : (
+          <TugTooltip content={title}>
+            <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
+              {cycleLineShortTitle(entry)}
+            </span>
+          </TugTooltip>
+        )}
         {shade && atoms.session !== undefined ? (
           <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
         ) : shade && atoms.arc !== undefined ? (
@@ -274,7 +265,6 @@ export function CycleArcLine({
           entry={entry}
           read={read}
           host={host}
-          headed={!titled && !shade}
           steps={steps}
           record={record}
           shows={shows}
@@ -288,14 +278,11 @@ export interface CycleArcOpenProps {
   entry: CycleReadEntry;
   read: CycleRead;
   /**
-   * The surface drawing the opening. The shade draws the brief alone under
-   * the work, and no notes; the card names the arc, its session and its
-   * brief, and says the notes.
+   * The surface drawing the opening. The card leads it with the session and
+   * the arc; the shade names them on its line.
    * @selector .tug-cycle-arc-open[data-host="rail"] | .tug-cycle-arc-open[data-host="shade"]
    */
   host: CycleLinesHost;
-  /** Head the opening with the arc's title, for a line that draws none. */
-  headed: boolean;
   /** The arc's steps: a running arc's from the frame, any other's from its record. */
   steps: readonly ArcStep[];
   /** The arc's record, once the server has answered for it. */
@@ -342,15 +329,14 @@ export function CycleArcVerbs({
 }
 
 /**
- * What a press on an arc opens: its work and the keeper's account, then on
- * the shade the brief alone, and on the sidebar card the notes, what the
- * arc is made of and its verbs.
+ * What a press on an arc opens: on the sidebar card the session and the arc
+ * first, then its work, the keeper's account, the brief alone and, where the
+ * host does not pin them, its verbs.
  */
 export function CycleArcOpen({
   entry,
   read,
   host,
-  headed,
   steps,
   record,
   shows = CYCLE_ARC_OPEN_ALL,
@@ -363,16 +349,20 @@ export function CycleArcOpen({
   const refusal = useCycleDropRefusal(read.id, item);
   const stands = cycleArcStandsWords(entry, steps.length, record);
   const shade = host === "shade";
-  const notes = cycleArcNotes(read.keeper, entry);
   const atoms = cycleArcFootAtoms(entry);
   const briefName = "path" in atoms.brief ? (atoms.brief.path.split("/").pop() ?? atoms.brief.path) : null;
   return (
     <div className="tug-cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
       {shows.steps ? (
         <>
-          {/* The work: the arc's title where its line drew none, and its steps. */}
+          {/* The work: on the card the session and the arc first, as the
+              shade's line names them, then the arc's steps. */}
           <div className="tug-cycle-arc-work">
-            {headed ? <span className="tug-cycle-arc-open-title">{cycleLineTitle(entry)}</span> : null}
+            {shade ? null : atoms.session !== undefined ? (
+              <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
+            ) : atoms.arc !== undefined ? (
+              <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+            ) : null}
             {hasLive ? (
               <div className="tug-cycle-arc-steps" data-slot="cycle-surface-body">
                 {live}
@@ -393,19 +383,15 @@ export function CycleArcOpen({
               </span>
             ) : null}
           </div>
-          {/* The notes are the sidebar card's: the shade draws none. */}
-          {!shade && notes.gate !== undefined ? <span className="tug-cycle-surface-note">{notes.gate}</span> : null}
-          {!shade && notes.stale !== undefined ? <span className="tug-cycle-surface-note">{notes.stale}</span> : null}
-          {!shade && notes.unlisted !== undefined ? <span className="tug-cycle-surface-quiet">{notes.unlisted}</span> : null}
           <CycleKeeperBlocks read={read} on={entry.key} />
         </>
       ) : null}
       {shows.links || shows.verbs ? (
         <div className="tug-cycle-arc-foot" data-slot="cycle-arc-foot">
-          {!shows.links ? null : shade ? (
-            // The shade's line already names the arc and its session, so the
-            // brief stands alone, bare: a size smaller, and cut in the middle
-            // so its `-brief.md` end stays in view.
+          {!shows.links ? null : (
+            // The arc and its session are named above, so the brief stands
+            // alone, bare: a size smaller, and cut in the middle so its
+            // `-brief.md` end stays in view.
             <div className="tug-cycle-arc-brief" data-slot="cycle-arc-brief">
               {"path" in atoms.brief && briefName !== null ? (
                 <TugAtomRef
@@ -421,37 +407,6 @@ export function CycleArcOpen({
                 <span className="tug-cycle-surface-quiet">{"name" in atoms.brief ? atoms.brief.name : ""}</span>
               )}
             </div>
-          ) : (
-            // What the arc is made of, one named row each.
-            <dl className="tug-cycle-arc-about" data-slot="cycle-arc-about">
-              {atoms.arc !== undefined ? (
-                <div className="tug-cycle-arc-about-row">
-                  <dt className="tug-cycle-surface-eyebrow">Arc</dt>
-                  <dd>
-                    <TugArcAtom name={atoms.arc} />
-                  </dd>
-                </div>
-              ) : null}
-              {atoms.session !== undefined ? (
-                <div className="tug-cycle-arc-about-row">
-                  <dt className="tug-cycle-surface-eyebrow">Session</dt>
-                  <dd>
-                    <CycleSessionChip session={atoms.session} />
-                  </dd>
-                </div>
-              ) : null}
-              <div className="tug-cycle-arc-about-row">
-                <dt className="tug-cycle-surface-eyebrow">Brief</dt>
-                <dd className="tug-cycle-arc-brief" data-slot="cycle-arc-brief">
-                  {"path" in atoms.brief ? (
-                    <TugAtomRef entity={{ kind: "file", path: atoms.brief.path }} />
-                  ) : (
-                    // A brief no longer on disk is named, and is not a link.
-                    <span className="tug-cycle-surface-quiet">{atoms.brief.name}</span>
-                  )}
-                </dd>
-              </div>
-            </dl>
           )}
           {/* The verbs, a row of their own, where the host does not pin them. */}
           {shows.verbs ? <CycleArcVerbs entry={entry} read={read} /> : null}

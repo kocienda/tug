@@ -49,6 +49,8 @@ The arc landed as `985b7c836`, and on the running shade the user found it wantin
 
 **[R08] The head names the arc in hand and says how it stands.** After the cycle's name, a colon and the arc's short name, what stands before its title's colon, set as the cycle's name is, `Cycle : Arc`, with the whole title on hover. The arc's track takes the place of the landed count, which is gone, and an X lowers the shade in place of the chevron. The line under the head is the tile and the lockup, so the title and the track are drawn once.
 
+**[R09] The sidebar card draws an arc as the shade does.** An arc's line on the Cycles & Arcs card is its tile, its short name (the whole title on hover), and how it stands at the trailing edge; the name keeps five ems, and past that the track's reading is cut. What a line opens is one column: the session and arc lockup, the steps and the keeper's blocks, the brief alone, bare, a size smaller and cut in the middle, then the verbs [R07]. The labelled Arc, Session and Brief rows and the notes under the steps (the gate, the stale brief, the unlisted arc) are gone. The cycle's name line, its `…` menu and its map are as they were.
+
 [B01], [B02], [B06], [B07] and [B08] stand, with Arc as the first page a card shows.
 
 ---

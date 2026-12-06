@@ -408,7 +408,7 @@
     "margin-top": "0px",
     "max-width": "none",
     "min-height": "auto",
-    "min-width": "0px",
+    "min-width": "65px",
     "opacity": "1",
     "outline-style": "none",
     "overflow-x": "hidden",

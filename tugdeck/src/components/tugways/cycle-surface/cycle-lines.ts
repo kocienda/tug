@@ -126,19 +126,6 @@ export function cycleLineMark(entry: Pick<CycleReadEntry, "state" | "track" | "o
   return { kind: "state", state: entry.state };
 }
 
-/**
- * Whether a line draws its title. On the card a line that ends in the
- * complete track has no room for one, so the title is the line's tooltip and
- * its accessible name instead. Every other line, and every line on the
- * shade, draws it.
- */
-export function cycleLineShowsTitle(
-  entry: Pick<CycleReadEntry, "state" | "track" | "openWaits">,
-  host: CycleLinesHost,
-): boolean {
-  return host === "shade" || cycleLineMark(entry).kind !== "track";
-}
-
 /** Whether a line is drawn muted: a dropped entry's is. */
 export const cycleLineMuted = (entry: Pick<CycleReadEntry, "state">): boolean => entry.state === "dropped";
 
@@ -446,33 +433,6 @@ export function cycleArcStandsWords(
         ? "No documents were kept for this arc, so its steps cannot be shown."
         : "This arc kept no step list.";
   }
-}
-
-/**
- * The notes an opened arc shows between its steps and its foot, each present
- * only when there is one: the gate the user owes, the brief that may be
- * stale, and the arc no list named.
- */
-export interface CycleArcNotes {
-  gate?: string;
-  stale?: string;
-  unlisted?: string;
-}
-
-export function cycleArcNotes(
-  keeper: Pick<CycleReadKeeper, "stale">,
-  entry: Pick<CycleReadEntry, "n" | "note" | "unlisted">,
-): CycleArcNotes {
-  const stale = keeper.stale?.ahead.includes(entry.n) ? keeper.stale : undefined;
-  return {
-    ...(entry.note !== undefined ? { gate: entry.note } : {}),
-    ...(stale !== undefined
-      ? {
-          stale: `${stale.landed.length === 1 ? "Arc" : "Arcs"} ${stale.landed.join(", ")} landed on no list after this brief was last changed. The brief may need another look.`,
-        }
-      : {}),
-    ...(entry.unlisted === true ? { unlisted: "Not part of this cycle's planned work: it was added when the arc opened." } : {}),
-  };
 }
 
 /**

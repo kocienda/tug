@@ -9,7 +9,6 @@ import { entryKey } from "@/components/tugways/cycle-map-layout";
 import {
   CYCLE_RUNNING_LINES,
   cycleArcFootAtoms,
-  cycleArcNotes,
   cycleArcStandsWords,
   cycleArcsInHand,
   cycleCardKeeps,
@@ -21,7 +20,6 @@ import {
   cycleLineDot,
   cycleLineMark,
   cycleLineMuted,
-  cycleLineShowsTitle,
   cycleLineShortTitle,
   cycleLineTitle,
   cycleMapLead,
@@ -220,22 +218,6 @@ describe("cycleLineMark", () => {
   });
 });
 
-describe("cycleLineShowsTitle", () => {
-  test("on the card a line that ends in its track has no title", () => {
-    expect(cycleLineShowsTitle(entry(1, "running", { track: TRACK }), "rail")).toBe(false);
-  });
-
-  test("on the shade the same line shows its title beside its track", () => {
-    expect(cycleLineShowsTitle(entry(1, "running", { track: TRACK }), "shade")).toBe(true);
-  });
-
-  test("on the card every line with no track keeps its title", () => {
-    for (const state of ["running", "ready", "waiting", "joined", "dropped"] as const) {
-      expect(cycleLineShowsTitle(entry(1, state), "rail")).toBe(true);
-    }
-  });
-});
-
 describe("cycleLineMuted", () => {
   test("only a dropped entry's line is muted", () => {
     expect(cycleLineMuted(entry(1, "dropped"))).toBe(true);
@@ -293,39 +275,6 @@ describe("cycleArcStandsWords", () => {
 
   test("a joined entry with no arc to ask by does not wait for a record", () => {
     expect(cycleArcStandsWords(entry(1, "joined"), 0, undefined)).toBe("This arc kept no step list.");
-  });
-});
-
-describe("cycleArcNotes", () => {
-  test("an ordinary arc has no note", () => {
-    expect(cycleArcNotes({}, entry(1, "running"))).toEqual({});
-  });
-
-  test("an entry's own note is the gate the user owes", () => {
-    expect(cycleArcNotes({}, entry(2, "waiting", { note: "Needs your mood board" }))).toEqual({
-      gate: "Needs your mood board",
-    });
-  });
-
-  test("a brief older than unlisted work that landed says so, on the entries still ahead", () => {
-    const keeper = { stale: { landed: [4], ahead: [5] } };
-    expect(cycleArcNotes(keeper, entry(5, "ready"))).toEqual({
-      stale: "Arc 4 landed on no list after this brief was last changed. The brief may need another look.",
-    });
-    expect(cycleArcNotes(keeper, entry(6, "ready"))).toEqual({});
-  });
-
-  test("several unlisted arcs are named together", () => {
-    const keeper = { stale: { landed: [4, 6], ahead: [7] } };
-    expect(cycleArcNotes(keeper, entry(7, "waiting")).stale).toBe(
-      "Arcs 4, 6 landed on no list after this brief was last changed. The brief may need another look.",
-    );
-  });
-
-  test("an unlisted arc says it is not part of the planned work", () => {
-    expect(cycleArcNotes({}, entry(4, "joined", { unlisted: true }))).toEqual({
-      unlisted: "Not part of this cycle's planned work: it was added when the arc opened.",
-    });
   });
 });
 

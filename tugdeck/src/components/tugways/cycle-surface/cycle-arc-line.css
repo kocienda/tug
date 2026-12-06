@@ -10,7 +10,7 @@
  * @tug-pairings
  * | Element                                        | Surface                                           | Role          | Context |
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | -line, -title, -open-title (color) |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | -line, -title (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -number, -words, a joined, waiting or dropped -title (color) |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
@@ -107,10 +107,11 @@
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
-/* The title takes what the mark leaves, and is cut first. */
+/* The short name takes what the mark leaves, and keeps five ems of it: past
+   that the track's reading is cut instead. */
 .tug-cycle-arc-title {
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 5em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -129,9 +130,8 @@
 
 /* How the arc stands, at the line's trailing edge. A word keeps its width; a
    track's reading gives way inside the lifecycle line, which cuts it and
-   holds the whole sentence as its tooltip. Beside a title the mark may take
-   no more than three fifths of the line, so a long reading never takes the
-   title with it. */
+   holds the whole sentence as its tooltip. Beside the short name the track
+   takes its own width until the name is down to its five ems. */
 .tug-cycle-arc-mark {
   flex: 0 0 auto;
   display: inline-flex;
@@ -142,7 +142,6 @@
 
 .tug-cycle-arc-mark[data-kind="track"] {
   flex: 0 1 auto;
-  max-inline-size: 60%;
 }
 
 /* On a line with no title the mark starts after the number and has the rest
@@ -160,9 +159,10 @@
 }
 
 /* What the line opens: stepped in by the host's indent, past the number and
-   the space after it, so everything in it stands under the arc's title. It
-   is three parts, a section's space apart: the work (the title where the
-   line drew none, and the steps), what the arc is made of, and its verbs. */
+   the space after it, so everything in it stands under the arc's name. It
+   is one column, a section's space apart: the work (the session and arc
+   lockup on the sidebar card, the steps and the keeper's blocks), the brief
+   alone, and the verbs. */
 .tug-cycle-arc-open {
   display: flex;
   flex-direction: column;
@@ -185,47 +185,18 @@
   display: none;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-open-title {
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-weight: var(--tug-font-weight-semibold);
-}
-
 .tug-cycle-arc-steps {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-/* The foot: what the arc is made of, and under it the verbs. */
+/* The foot: the brief, and under it the verbs. */
 .tug-cycle-arc-foot {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
   min-width: 0;
-}
-
-/* What the arc is made of: one row each for its arc, the session running it
-   and its brief, a small-cap name in one column and the atom in the next, so
-   the three atoms share a leading edge. */
-.tug-cycle-arc-about {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: var(--tug-space-xs) var(--tug-space-md);
-  min-width: 0;
-  margin: 0;
-}
-
-.tug-cycle-arc-about-row {
-  display: contents;
-}
-
-.tug-cycle-arc-about dd {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  margin: 0;
 }
 
 /* The verbs: one row the width of the opening, one cluster at its trailing
@@ -292,29 +263,29 @@
   margin-inline-start: var(--tug-space-sm);
 }
 
-/* The brief on the shade: alone under the work, bare, a size smaller, and cut
-   in the middle. The measured cut needs the name free to wrap, so an
-   overflow shows as a second line for it to cut back to one; the atom is
-   nowrap everywhere else. */
-.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief {
+/* The brief: alone under the work, bare, a size smaller, and cut in the
+   middle. The measured cut needs the name free to wrap, so an overflow shows
+   as a second line for it to cut back to one; the atom is nowrap everywhere
+   else. */
+.tug-cycle-arc-brief {
   display: flex;
   align-items: center;
   min-width: 0;
 }
 
-.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-atom-ref {
+.tug-cycle-arc-brief .tug-atom-ref {
   display: inline-flex;
   align-items: center;
   min-width: 0;
   max-inline-size: 100%;
 }
 
-.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-atom-ref-label {
+.tug-cycle-arc-brief .tug-atom-ref-label {
   display: flex;
   min-width: 0;
 }
 
-.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-label {
+.tug-cycle-arc-brief .tug-label {
   min-width: 0;
   white-space: normal;
 }
