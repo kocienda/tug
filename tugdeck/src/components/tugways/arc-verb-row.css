@@ -107,6 +107,20 @@
   margin-inline-start: 0;
 }
 
+/* The next step last: it holds the trailing edge, and the view and the
+   housekeeping stand immediately before it, so the row is one cluster at
+   the trailing edge. A verb opening into its word grows toward the leading
+   edge, so the next step never moves under the pointer. */
+.tug-arc-verb-row[data-lead-at="end"] {
+  justify-content: flex-end;
+}
+
+.tug-arc-verb-row[data-lead-at="end"] > .tug-arc-verb:not([data-lead="true"]),
+.tug-arc-verb-row[data-lead-at="end"] .tug-arc-verb-row-housekeeping,
+.tug-arc-verb-row[data-lead-at="end"] > .tug-arc-verb[data-lead="true"] {
+  margin-inline-start: 0;
+}
+
 /* Muted, never hidden: a refused verb that vanished would leave no way to
    find out why the act is unavailable. */
 .tug-arc-verb[data-refused="true"] {

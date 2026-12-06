@@ -77,7 +77,10 @@ const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const LINE = `${LIST} [data-slot="cycle-arc-line"]`;
 const FOOT = `${BODY} [data-slot="cycle-shade-foot"]`;
-const START = `${FOOT} [data-slot="cycle-arc-verbs"] button`;
+/** The shade's head, which names the arc in hand and says how it stands. */
+const HEAD = `${BODY} [data-slot="cycle-surface-header"]`;
+/** Start, which stands last in the foot, after the arc's other verbs. */
+const START = `${FOOT} [data-slot="cycle-arc-verbs"] .tug-cycle-arc-start button`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 /** The Cycles & Arcs card's line for the ready entry, and the verbs in its foot. */
@@ -170,21 +173,21 @@ describe.skipIf(!SHOULD_RUN)("AT0913: Start leaves the arc command in the prompt
           { timeoutMs: 10_000 },
         );
 
-        // ── The line names the ready entry; the shade's foot offers Start ─
+        // ── The head names the ready entry; the shade's foot offers Start ─
         const text = `(el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim()`;
         const closed = await app.body("A").evalJS<{ text: string; starts: number; footStarts: number }>(
           `(() => {
              const text = ${text};
              const starts = (el) => (el === null ? 0 : Array.from(el.querySelectorAll("button")).filter((b) => text(b) === "Start").length);
              return {
-               text: text(document.querySelector(${JSON.stringify(LINE)})),
+               text: text(document.querySelector(${JSON.stringify(HEAD)})),
                starts: starts(document.querySelector(${JSON.stringify(LIST)})),
                footStarts: starts(document.querySelector(${JSON.stringify(FOOT)})),
              };
            })()`,
         );
         note("at0913 the line, closed", JSON.stringify(closed));
-        expect(closed.text, "the line names the ready entry by its brief's title").toContain("The only door");
+        expect(closed.text, "the head names the ready entry by its brief's title").toContain("The only door");
         expect(closed.text, "and says it is ready").toContain("Ready");
         expect(closed.starts, "the line holds no Start of its own").toBe(0);
         expect(closed.footStarts, "the shade's foot offers the arc in hand's Start while it is closed").toBe(1);

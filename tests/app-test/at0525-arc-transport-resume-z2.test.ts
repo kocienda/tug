@@ -198,7 +198,7 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
           { timeoutMs: 30_000 },
         );
 
-        // ── And its footer is the verb row, led by Resume ─────────────────
+        // ── And its footer is the verb row, closed by Resume ──────────────
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(transportWith("resume"))}) !== null`,
           { timeoutMs: 30_000 },
@@ -211,9 +211,10 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
              const verbs = Array.from(
                footer.querySelectorAll('[data-slot="arc-verb"]'),
              );
-             const button = verbs[0];
-             // The exit, which the transport leads: the act on the arc, then
-             // the room where every other decision about it lives.
+             const button = footer.querySelector('[data-slot="arc-verb"][data-lead="true"]');
+             // The exit. On the cycle shade the next step stands last, at the
+             // trailing edge, and every other verb before it
+             // (briefs/cycle-shade-pages-brief.md [R07]).
              const exit = footer.querySelector('[data-slot="arc-verb"][data-verb="changes"]');
              return JSON.stringify({
                kinds: verbs.map((b) => b.getAttribute("data-verb")),
@@ -221,10 +222,7 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
                refused: button.getAttribute("data-refused"),
                text: (button.textContent || "").trim(),
                exitText: (exit.textContent || "").trim(),
-               leads:
-                 (button.compareDocumentPosition(exit) &
-                   Node.DOCUMENT_POSITION_FOLLOWING) !==
-                 0,
+               last: verbs[verbs.length - 1] === button,
              });
            })()`,
         );
@@ -235,17 +233,19 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
           refused: string | null;
           text: string;
           exitText: string;
-          leads: boolean;
+          last: boolean;
         };
         expect(face.verb).toBe("resume");
         expect(face.text).toBe("Resume");
         expect(face.exitText).toBe("Changes");
-        expect(face.leads).toBe(true);
-        // The order every arc surface keeps ([B02]): the next step, the view,
-        // then the housekeeping verbs — and this card holds the arc, so its
-        // binding verb reads Unbind. Discard closes the row.
-        expect(face.kinds.slice(0, 3)).toEqual(["resume", "changes", "unbind"]);
-        expect(face.kinds[face.kinds.length - 1]).toBe("discard");
+        expect(face.last, "the next step stands last on the shade").toBe(true);
+        // The order every arc surface keeps ([B02]) for the verbs before the
+        // next step: the view, then the housekeeping verbs — and this card
+        // holds the arc, so its binding verb reads Unbind. Discard closes
+        // them, and the next step, which the cycle shade sets at the trailing
+        // edge ([R07] reverses [B02] there alone), closes the row.
+        expect(face.kinds.slice(0, 2)).toEqual(["changes", "unbind"]);
+        expect(face.kinds.slice(-2)).toEqual(["discard", "resume"]);
         // The arc kept its binding through the stop, so the bound card is this
         // card and there is nothing to refuse.
         expect(face.refused).toBeNull();

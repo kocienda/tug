@@ -2794,17 +2794,28 @@ export function ArcPopoverVerbs({
   onVerb,
   labels = "shown",
   size = "2xs",
+  leadAt = "start",
 }: {
   fact: ArcSessionFact;
   verbs: ArcVerbSet;
   onVerb: (kind: ArcSurfaceVerbKind, anchor: HTMLElement | null) => void;
   labels?: "shown" | "on-hover" | "lead-only";
   size?: "2xs" | "xs" | "sm";
+  /** Where the next step stands: first, as the popup's footer has it, or last, as the cycle shade's foot has it. */
+  leadAt?: "start" | "end";
 }): React.ReactElement {
   return (
     <span className="session-arc-popover-verbs" data-slot="session-arc-popover-verbs">
       {/* A refusal speaks on this card's own bulletin. */}
-      <ArcVerbRow arc={fact.name} verbs={verbs} voice={fact.boundSession} onVerb={onVerb} labels={labels} size={size} />
+      <ArcVerbRow
+        arc={fact.name}
+        verbs={verbs}
+        voice={fact.boundSession}
+        onVerb={onVerb}
+        labels={labels}
+        size={size}
+        leadAt={leadAt}
+      />
     </span>
   );
 }

@@ -37,11 +37,17 @@ The arc landed as `985b7c836`, and on the running shade the user found it wantin
 
 **[R02] A tile press on Cycle takes that arc in hand and turns to Arc, in one press.** With the map alone on its page there is nowhere on Cycle to open an arc, and one press still does the whole job. On Arc, a press on the line opens and closes it. Reverses [B05] and the last non-goal.
 
-**[R03] The switch is two named segments, not dots.** It is a `TugChoiceGroup` in the middle of the head, centred on the shade, each page a worded segment of full control height in the theme's own paint. It is one Tab stop, and its arrows turn the page.
+**[R03] The switch is two named segments, not dots.** It is a `TugChoiceGroup` at the leading edge of the foot, before the arc's verbs, each page a worded segment of full control height in the theme's own paint. It is one Tab stop, and its arrows turn the page.
 
 **[R04] There is no setting.** With two pages there is nothing to hide or reorder, so the Layout card's Shade Pages row is removed. Reverses [B09].
 
 **[R05] A card that kept one of the four old page names shows Arc.** The old names are not mapped onto the new ones.
+
+**[R06] The Arc page is one column, headed by the arc's tile.** The line's number is the arc's tile, drawn as the map draws it. After the title stand the session and then the arc, as one lockup, the way a Session card's masthead names its session. The track keeps the right of the line. What the line opens is the steps, then the brief alone, above the foot's buttons. The panel beside the steps and its divider are gone, which reverses `briefs/cycle-shade-beside-brief.md`. The gate, stale-brief and unlisted notes are not drawn on the shade.
+
+**[R07] The next step stands last.** In the shade's foot and in an opened arc on the Cycles & Arcs card, Stop, Resume or Start holds the trailing edge, and every other verb stands immediately before it, the row one cluster at the trailing edge; on the shade the page switch alone holds the leading edge. The tile that heads an arc's line on the shade [R06] heads it on the sidebar card too, with space between it and the session's lockup.
+
+**[R08] The head names the arc in hand and says how it stands.** After the cycle's name, a colon and the arc's short name, what stands before its title's colon, set as the cycle's name is, `Cycle : Arc`, with the whole title on hover. The arc's track takes the place of the landed count, which is gone, and an X lowers the shade in place of the chevron. The line under the head is the tile and the lockup, so the title and the track are drawn once.
 
 [B01], [B02], [B06], [B07] and [B08] stand, with Arc as the first page a card shows.
 
@@ -86,7 +92,7 @@ The user confirmed these four.
 
 *Resolved while building the row:* the setting is deck-wide, one tugbank value beside the shade's heights, and the row reorders with a press before each page but the first that moves it one place earlier, which reaches every order without a drag. The row is one stop in the Layout card's Tab walk, as the picture's toggle row is, with its checkboxes and presses as items the arrows walk. The last page shown cannot be hidden, and its checkbox is disabled. A hidden remembered page falls back to the first shown page in what the shade draws only: the card keeps its page, so showing that page again brings it back.
 
-**[B10] The pager dots sit in the foot, between the next verb and the icon verbs.** *(Reversed by [R03]: the switch stands in the head.)* They follow the attachment preview's pattern [F04]: one Tab stop, with the arrow keys paging inside it. They take the space the foot already has spare, so the dots cost no height.
+**[B10] The pager dots sit in the foot, between the next verb and the icon verbs.** *(Reversed by [R03]: the switch is a choice group at the foot's leading edge.)* They follow the attachment preview's pattern [F04]: one Tab stop, with the arrow keys paging inside it. They take the space the foot already has spare, so the dots cost no height.
 
 ---
 

@@ -116,7 +116,7 @@
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "192px",
+    "height": "203px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -257,7 +257,7 @@
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "25px",
+    "height": "36px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -304,7 +304,7 @@
     "font-weight": "400",
     "gap": "6px",
     "grid-template-columns": "none",
-    "height": "25px",
+    "height": "36px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -342,7 +342,7 @@
     "color": "oklch(0.8 0.01 263.333344)",
     "column-gap": "2px",
     "display": "flex",
-    "flex-basis": "18px",
+    "flex-basis": "44px",
     "flex-direction": "row",
     "flex-grow": "0",
     "flex-shrink": "0",
@@ -351,7 +351,7 @@
     "font-weight": "600",
     "gap": "2px",
     "grid-template-columns": "none",
-    "height": "17px",
+    "height": "28px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -373,7 +373,7 @@
     "position": "static",
     "row-gap": "2px",
     "text-transform": "none",
-    "width": "18px"
+    "width": "44px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-asset\"][data-kind=\"entry\"][data-asset=\"e1\"] [data-slot=\"cycle-arc-line\"] [data-slot=\"cycle-arc-title\"]": {
     "align-items": "normal",
@@ -420,7 +420,7 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "330.921875px"
+    "width": "304.921875px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-drop-all\"]": {
     "align-items": "center",
@@ -492,7 +492,7 @@
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "25px",
+    "height": "36px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",

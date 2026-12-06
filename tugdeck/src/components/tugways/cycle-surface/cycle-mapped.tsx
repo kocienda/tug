@@ -2,8 +2,8 @@
  * CycleMapped — one cycle on the Session card's shade: a pinned head, one of
  * two pages between, and a pinned foot.
  *
- * The head is the cycle's own, with the page switch in its middle, and the
- * foot is the verbs of the arc in hand; both stand on both pages. Between them is
+ * The head is the cycle's own, and the foot is the page switch and the verbs
+ * of the arc in hand; both stand on both pages. Between them is
  * the card's page (`cycle-shade-pages.ts`), each one thing at full size:
  *
  * - **Cycle**: the map alone, `CycleMap` at full scale and wrapped to the
@@ -24,7 +24,7 @@
  * keeps the user's place. The card keeps the page it last showed, and one
  * that has kept none shows Arc.
  *
- * The switch stands in the middle of the head, centred on the shade:
+ * The switch stands at the foot's leading edge, before the arc's verbs:
  * one named segment per page, one stop in the Tab walk, its arrows turning
  * the page. A press picks the page at once (the switch moves), and the page
  * turns at the beat's end through the host's `adjust` port, like any other
@@ -32,24 +32,28 @@
  * shade moves to the new page's height in the one movement that starts in
  * that frame. Each page is as tall as what it holds, up to the shade's cap.
  *
- * The header is the cycle's name, then Shelve and Drop All, then how much has
- * landed as a count, then the chevron that lowers the shade, on the focus
- * seat the shade's frame keeps for it.
+ * The header is the cycle's name and, after a colon, the arc in hand by the
+ * short name before its title's colon (the whole title on hover), then
+ * Shelve and Drop All, then how the arc in hand stands (its track while it
+ * runs), then the X that lowers the shade, on the focus seat the shade's
+ * frame keeps for it. The arc's line below is its tile and its session and
+ * arc, so the title and the track are drawn once, here.
  *
  * The rest is where the surface starts, drawn at once with no beat: the
  * session's own running arc open to its steps, or with none running the arc
  * in hand, closed. Its host mounts it afresh at each rise, so each rise
  * starts there.
  *
- * The switch is a stop in the shade's Tab walk after the header's controls.
- * After it, on the Cycle page every tile and seal is a stop; on the Arc
- * page the line is.
+ * On the Cycle page every tile and seal is a stop in the shade's Tab walk,
+ * after the header's controls; on the Arc page the line is, and the switch
+ * follows on both.
  *
  * The foot pins the arc in hand's verbs at the bottom of the shade, whether
  * or not the arc is open, so the next step and every other verb stand in one
  * place on every page: the next step (Start, or the host's Stop or Resume) at
- * the leading edge and the rest at the trailing edge. A refused Drop is said
- * under it. A cycle with no arc in hand has no foot.
+ * the trailing edge and the rest from the leading edge, after the switch. A
+ * refused Drop is said under it. A cycle with no arc in hand has the switch
+ * alone there.
  *
  * Drop All takes two presses: the first replaces the header's spare room with
  * the words for what will be dropped, beside Drop All and Cancel, and Cancel,
@@ -84,16 +88,17 @@ import "./cycle-surface.css";
 import "./cycle-mapped.css";
 
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { X } from "lucide-react";
 
 import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CYCLE_ADJUST_MOVE_MS } from "@/components/tugways/cycle-surface/cycle-adjust-model";
-import { CycleArcLine, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CycleArcLine, CycleArcMark, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
-  cycleCountWords,
   cycleKeeperTrouble,
+  cycleLineShortTitle,
+  cycleLineTitle,
   cycleNoArcWords,
   cycleShadeChosen,
   cycleShadeKeeps,
@@ -149,10 +154,10 @@ export interface CycleMappedProps {
   verbs?: (entry: CycleReadEntry) => React.ReactNode;
   /** The host's own live body for an entry, standing where the opened arc's steps would. */
   body?: (entry: CycleReadEntry) => React.ReactNode;
-  /** Lower the shade: the header's chevron. */
+  /** Lower the shade: the header's X. */
   onLower?: () => void;
   /**
-   * The focus seat of the header's chevron, where the shade's frame gives it
+   * The focus seat of the header's X, where the shade's frame gives it
    * one. The header's other controls, the map's marks and the line join the
    * same group after it.
    */
@@ -182,33 +187,39 @@ interface Reading {
   anchor: HTMLElement;
 }
 
-/** How far the header's other controls, the map and the line stand after the chevron's seat in the walk. */
+/** How far the header's other controls, the map and the line stand after the X's seat in the walk. */
 const SHELVE_ORDER = 1;
 const DROP_ALL_ORDER = 2;
 const CANCEL_ORDER = 3;
 const MAP_ORDER = 10;
 /** Past every mark of the map, however many rows it wraps to. */
 const LINE_ORDER = 1_000_000_000;
-/** After the head's buttons and before the map: the switch stands in the head. */
-const PAGER_ORDER = 4;
+/** Past the line and everything its opening seats after it: the switch stands in the foot. */
+const PAGER_ORDER = LINE_ORDER + 100;
 /** How far a page that turns slides in from, in px. */
 const PAGE_SLIDE_PX = 24;
 
 /**
- * The shade's foot: the arc in hand's verbs, and a refused Drop under them.
- * With no arc in hand it draws nothing.
+ * The shade's foot: the page switch at the leading edge, the arc in hand's
+ * verbs after it with its next step at the trailing edge, and a refused Drop
+ * under them. With no arc in hand it is the switch alone.
  */
 function CycleShadeFoot({
   entry,
   read,
+  pager,
 }: {
   entry: CycleReadEntry | null;
   read: CycleRead;
+  pager: React.ReactNode;
 }): React.ReactElement {
   const refusal = useCycleDropRefusal(read.id, entry !== null ? cycleDropName(entry) : "");
   return (
     <div className="tug-cycle-mapped-foot" data-slot="cycle-shade-foot">
-      {entry !== null ? <CycleArcVerbs entry={entry} read={read} /> : null}
+      <div className="tug-cycle-mapped-foot-row">
+        {pager}
+        {entry !== null ? <CycleArcVerbs entry={entry} read={read} /> : null}
+      </div>
       {entry !== null && refusal !== null ? (
         <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
           {refusal}
@@ -455,8 +466,8 @@ export function CycleMapped({
     () => ({ steps: shows.steps, links: shows.links, verbs: false }),
     [shows.steps, shows.links],
   );
-  // The switch between the pages, in the middle of the head. It seats after
-  // the head's buttons in the Tab walk, before the page it turns.
+  // The switch between the pages, at the foot's leading edge. It seats after
+  // the page in the Tab walk.
   const pagerFocus = useMemo(() => (group !== undefined ? { group, order: seat + PAGER_ORDER } : undefined), [group, seat]);
   const pager = (
     <CycleShadePager
@@ -493,8 +504,25 @@ export function CycleMapped({
                 name={read.name}
                 projectDir={read.projectDir}
               />
+              {/* The arc in hand by its short name, after a colon, as the
+                  CYCLE:ARC cell writes the pair; its whole title on hover. */}
+              {line !== null ? (
+                <>
+                  <span className="tug-cycle-mapped-colon" aria-hidden="true">
+                    :
+                  </span>
+                  <TugTooltip content={cycleLineTitle(line)}>
+                    <span
+                      className="tug-cycle-mapped-arc-title"
+                      data-slot="cycle-mapped-arc-title"
+                      aria-label={cycleLineTitle(line)}
+                    >
+                      {cycleLineShortTitle(line)}
+                    </span>
+                  </TugTooltip>
+                </>
+              ) : null}
             </div>
-            {pager}
             <div className="tug-cycle-mapped-head-trail">
             {confirming ? (
               <span className="tug-cycle-mapped-words" data-slot="cycle-surface-drop-all-words" role="status">
@@ -546,20 +574,18 @@ export function CycleMapped({
                 ) : null}
               </span>
             ) : null}
-            <span
-              className="tug-cycle-mapped-count"
-              data-slot="cycle-surface-landed"
-              title={read.landedText}
-              aria-label={read.landedText}
-            >
-              {cycleCountWords(read)}
-            </span>
+            {/* How the arc in hand stands: its track while it runs. */}
+            {line !== null ? (
+              <span className="tug-cycle-mapped-mark" data-slot="cycle-mapped-mark">
+                <CycleArcMark entry={line} />
+              </span>
+            ) : null}
             <TugTooltip content="Lower the cycle">
               <TugPushButton
                 size="xs"
                 subtype="icon"
                 emphasis="ghost"
-                icon={<ChevronDown size={16} />}
+                icon={<X size={16} />}
                 aria-label="Lower the cycle"
                 focusGroup={group}
                 focusOrder={lowerFocus?.focusOrder}
@@ -613,8 +639,8 @@ export function CycleMapped({
             </span>
           )}
         </div>
-        {/* The foot: the arc in hand's verbs, pinned on both pages. */}
-        <CycleShadeFoot key={line?.key ?? ""} entry={line} read={read} />
+        {/* The foot: the page switch and the arc in hand's verbs, pinned on both pages. */}
+        <CycleShadeFoot key={line?.key ?? ""} entry={line} read={read} pager={pager} />
         <CycleSketchPopover
           read={read}
           sketch={readingSketch}

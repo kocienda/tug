@@ -104,7 +104,7 @@ import {
   type ArcScratchRepo,
 } from "./arc-fixture";
 import { kindBody } from "./_harness/card-reach";
-import { ARC_ENTRY_BODY, openArcEntry } from "./arc-entry-fixture";
+import { ARC_ENTRY_BODY, ARC_SHADE_MARK, openArcEntry } from "./arc-entry-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 240_000;
@@ -634,6 +634,7 @@ describe.skipIf(!SHOULD_RUN)(
             tracks: number;
             arcAtoms: number;
             trackWidth: number;
+            trackText: string;
           }>(
             `(() => {
              const body = document.querySelector(${JSON.stringify(ARC_PLACARD)});
@@ -646,9 +647,13 @@ describe.skipIf(!SHOULD_RUN)(
                  status: row.getAttribute("data-status"),
                })),
                blocks: body?.querySelectorAll('[data-slot="tug-arc-lifecycle-block"]').length ?? 0,
-               tracks: body?.querySelectorAll('[data-slot="tug-arc-track"]').length ?? 0,
-               arcAtoms: body?.querySelectorAll('[data-slot="cycle-arc-foot"] .tug-arc-atom').length ?? 0,
-               trackWidth: body?.querySelector('[data-slot="cycle-arc-line"] [data-slot="tug-arc-track"]')?.getBoundingClientRect().width ?? 0,
+               // The arc's own track, in the shade's head, and any in what the
+               // line opens; the tile on the line draws the map's small one.
+               tracks: (document.querySelector(${JSON.stringify(ARC_SHADE_MARK)})?.querySelectorAll('[data-slot="tug-arc-track"]').length ?? 0)
+                 + (body?.querySelectorAll('[data-slot="cycle-arc-open"] [data-slot="tug-arc-track"]').length ?? 0),
+               arcAtoms: body?.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="session-identity-arc"]').length ?? 0,
+               trackWidth: document.querySelector(${JSON.stringify(`${ARC_SHADE_MARK} [data-slot="tug-arc-track"]`)})?.getBoundingClientRect().width ?? 0,
+               trackText: (document.querySelector(${JSON.stringify(ARC_SHADE_MARK)})?.textContent ?? "").trim(),
              };
            })()`,
           );
@@ -657,14 +662,15 @@ describe.skipIf(!SHOULD_RUN)(
           // and its reading. What the line opens draws neither again, so the
           // row block that headed the arc here (arc atom, hairline and worker
           // over the track) is not drawn on the shade: the arc's track and
-          // title are drawn once. The arc is named by its atom in the foot.
+          // title are drawn once. The arc is named in the line, after the
+          // session running it.
           // The block still heads the ARC cell's popup.
           expect(placard.blocks, "no head block under the line").toBe(0);
-          expect(placard.tracks, "one track, the line's").toBe(1);
+          expect(placard.tracks, "one track, in the shade's head").toBe(1);
           expect(placard.trackWidth, "drawn with a box, not as bare text").toBeGreaterThan(0);
-          expect(placard.arcAtoms, "the arc's atom stands in the foot").toBe(1);
+          expect(placard.arcAtoms, "the line names the arc after its session").toBe(1);
           expect(placard.text).toContain(ARC_NAME);
-          expect(placard.text).toContain("1/3");
+          expect(placard.trackText).toContain("1/3");
           // **The list is the plan's ledger**, not the [D100] task list it used
           // to be. This session is a real `--resume` and has written no tasks at
           // all, so under the old reading the placard said "None" over an arc

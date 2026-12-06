@@ -22,6 +22,7 @@ import {
   cycleLineMark,
   cycleLineMuted,
   cycleLineShowsTitle,
+  cycleLineShortTitle,
   cycleLineTitle,
   cycleMapLead,
   cycleNoArcWords,
@@ -155,6 +156,26 @@ describe("cycleLineTitle", () => {
 
   test("else its brief's title", () => {
     expect(cycleLineTitle({ title: "Search" })).toBe("Search");
+  });
+});
+
+describe("cycleLineShortTitle", () => {
+  test("what stands before the title's first colon", () => {
+    expect(cycleLineShortTitle({ title: "The painter in depth: fixups before a camera and sets" })).toBe(
+      "The painter in depth",
+    );
+  });
+
+  test("the whole title when it has no colon", () => {
+    expect(cycleLineShortTitle({ title: "First brief" })).toBe("First brief");
+  });
+
+  test("the whole title when nothing stands before its colon", () => {
+    expect(cycleLineShortTitle({ title: ": only a subtitle" })).toBe(": only a subtitle");
+  });
+
+  test("the entry's own name over its brief's title", () => {
+    expect(cycleLineShortTitle({ label: "Index: the build", title: "Search" })).toBe("Index");
   });
 });
 

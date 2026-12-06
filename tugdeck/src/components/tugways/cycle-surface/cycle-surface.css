@@ -51,10 +51,13 @@
    Both hosts lay out what an arc opens the same way: it steps in past the
    number and the small space after it, to stand under the arc's title, and
    its parts stand a section apart. The shade has the width, so its gutter
-   is wider; nothing else differs. */
+   is wider; nothing else differs. On both, an arc's number column holds
+   the arc's tile. */
 .tug-cycle-rail {
   --tugx-cycle-surface-gutter: var(--tug-space-lg);
-  --tugx-cycle-surface-number: 18px;
+  /* An arc's line leads with the arc's tile, at the map's compact width
+     (`CYCLE_MAP_MEASURES.compact.tileW`). */
+  --tugx-cycle-surface-number: 44px;
   --tugx-cycle-surface-indent: calc(var(--tugx-cycle-surface-number) + var(--tug-space-sm));
   --tugx-cycle-surface-gap: var(--tug-space-sm);
   --tugx-cycle-surface-section: var(--tug-space-md);
@@ -62,7 +65,9 @@
 
 .tug-cycle-mapped {
   --tugx-cycle-surface-gutter: var(--tug-space-xl);
-  --tugx-cycle-surface-number: 18px;
+  /* The shade's arc line leads with the arc's tile, at the map's compact
+     width (`CYCLE_MAP_MEASURES.compact.tileW`). */
+  --tugx-cycle-surface-number: 44px;
   --tugx-cycle-surface-indent: calc(var(--tugx-cycle-surface-number) + var(--tug-space-sm));
   --tugx-cycle-surface-gap: var(--tug-space-sm);
   --tugx-cycle-surface-section: var(--tug-space-md);

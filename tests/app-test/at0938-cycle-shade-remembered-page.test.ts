@@ -124,7 +124,7 @@ const readPage = `(() => {
     assets: assets.map((el) => el.getAttribute("data-asset")),
     opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
     steps: list?.querySelectorAll('[data-slot="cycle-surface-steps"], [data-slot="cycle-surface-body"]').length ?? 0,
-    links: surface?.querySelectorAll('[data-slot="cycle-arc-about"]').length ?? 0,
+    links: surface?.querySelectorAll('[data-slot="cycle-arc-brief"]').length ?? 0,
     footVerbs: document.querySelectorAll(${JSON.stringify(`${FOOT} [data-slot="cycle-arc-verbs"]`)}).length,
   };
 })()`;
@@ -194,7 +194,7 @@ describe.skipIf(!SHOULD_RUN)("AT0938: the shade rises on the page the card kept"
         expect(second.mapSize, "which draws no map").toBeNull();
         expect(second.opened, "with entry 2 on the line, open").toEqual(["e2"]);
         expect(second.steps, "to its steps").toBe(1);
-        expect(second.links, "and its links").toBe(1);
+        expect(second.links, "and its brief").toBe(1);
         expect(second.footVerbs, "the foot keeps an arc's verbs").toBe(1);
 
         // 3. The card keeps the page it turned to.

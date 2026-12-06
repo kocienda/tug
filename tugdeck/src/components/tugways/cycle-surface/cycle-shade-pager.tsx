@@ -1,6 +1,6 @@
 /**
  * CycleShadePager — the cycle shade's page switch: one named segment per
- * page, in the middle of the shade's head.
+ * page, at the leading edge of the shade's foot.
  *
  * It is a `TugChoiceGroup`, so each page is a worded segment of full control
  * height, in the theme's own paint, and the segment for the page picked is

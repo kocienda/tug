@@ -89,6 +89,18 @@ export const cycleLineTitle = (entry: Pick<CycleReadEntry, "label" | "title">): 
   entry.label ?? entry.title;
 
 /**
+ * The line's title cut to its short name: what stands before its first
+ * colon, which is where a brief's title sets its subtitle. A title with no
+ * colon, or nothing before one, is its own short name.
+ */
+export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title">): string => {
+  const title = cycleLineTitle(entry);
+  const colon = title.indexOf(":");
+  const short = colon > 0 ? title.slice(0, colon).trim() : "";
+  return short.length > 0 ? short : title;
+};
+
+/**
  * How an arc stands, at the trailing edge of its line.
  *
  *   - `track`: a running arc with a track. The line draws the complete track,

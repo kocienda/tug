@@ -74,6 +74,7 @@ import { getTuggraphicsSync, loadTuggraphics } from "@/lib/lazy/load-tuggraphics
 import { cn } from "@/lib/utils";
 
 import {
+  CYCLE_MAP_MEASURES,
   cycleMapCols,
   cycleMapFollows,
   cycleMapGeometry,
@@ -576,4 +577,61 @@ function TileMark({ tile }: { tile: CycleMapTile }): React.ReactElement | null {
   if (tile.state === "dropped") return <X size={12} aria-hidden />;
   if (tile.state === "running" && tile.track !== undefined) return <TugArcTrack model={tile.track} fit />;
   return null;
+}
+
+/* ---------------------------------------------------------------------------
+ * CycleMapTileFace
+ * ---------------------------------------------------------------------------*/
+
+/**
+ * One tile drawn on its own, outside a map, with the face it wears on the
+ * map: its edge in its state's colour, its mark (a running arc's track), a
+ * bar for each want it came from, its corner dot, and the chosen ring. It
+ * does not press and joins no walk: it stands inside a host's own control
+ * (the shade's arc line), which does both. It is drawn at a map size's
+ * measures, inside a map root of that size, so every rule of the map's that
+ * reaches a tile reaches this one.
+ */
+export function CycleMapTileFace({
+  tile,
+  hues,
+  chosen = false,
+  size = "compact",
+}: {
+  tile: CycleMapTile;
+  /** The want colours of the sketches the entry came from; any that is no series is left out. */
+  hues: readonly (number | undefined)[];
+  /** Wear the chosen ring. */
+  chosen?: boolean;
+  /** The map size whose measures it is drawn at. */
+  size?: CycleMapSize;
+}): React.ReactElement {
+  const m = CYCLE_MAP_MEASURES[size];
+  const bars = [...new Set(hues.map(seriesOf))].filter((h): h is number => h !== undefined);
+  return (
+    <span className="tug-cycle-map" data-size={size} data-standalone="">
+      <span
+        className="tug-cycle-map-tile"
+        data-slot="cycle-map-tile-face"
+        data-standalone=""
+        data-state={tile.state}
+        data-chosen={chosen || undefined}
+        data-elsewhere={tile.elsewhere === true || undefined}
+        style={{ width: m.tileW, height: m.tileH }}
+      >
+        <span className="tug-cycle-map-tile-number">{tile.n}</span>
+        <span className="tug-cycle-map-tile-mark" aria-hidden="true">
+          <TileMark tile={tile} />
+        </span>
+        {bars.length > 0 ? (
+          <span className="tug-cycle-map-tile-wants" aria-hidden="true">
+            {bars.map((hue) => (
+              <span key={hue} data-hue={hue} />
+            ))}
+          </span>
+        ) : null}
+        {tile.dot !== undefined ? <span className="tug-cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
+      </span>
+    </span>
+  );
 }

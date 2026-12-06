@@ -9,7 +9,8 @@
  * read by the recorder `cycle-adjust-probe.ts` arms in the card's page before
  * each press. What is read:
  *
- *   1. The switch stands in the head, centred on the shade: one named
+ *   1. The switch stands at the foot's leading edge, on the name's edge,
+ *      and the arc's next step at its trailing edge: one named
  *      segment per page, Cycle then Arc, Arc's the current one, its words
  *      in an ink that is not the ground's.
  *   2. A press on Cycle's segment moves the switch in the frame of the
@@ -77,8 +78,9 @@ const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const SURFACE = `${BODY} [data-slot="cycle-surface"]`;
 const PIN = `${SURFACE} [data-slot="cycle-surface-pin"]`;
 const LIST = `${SURFACE} [data-slot="cycle-surface-list"]`;
-const HEAD = `${SURFACE} [data-slot="cycle-surface-header"]`;
-const PAGER = `${HEAD} [data-slot="cycle-shade-pager"]`;
+const FOOT = `${SURFACE} [data-slot="cycle-shade-foot"]`;
+const NAME = `${SURFACE} [data-slot="cycle-surface-name"]`;
+const PAGER = `${FOOT} [data-slot="cycle-shade-pager"]`;
 const GROUP = `${PAGER} [data-slot="tug-choice-group"]`;
 const segment = (page: string): string => `${PAGER} [data-choice-value="${page}"]`;
 
@@ -131,8 +133,12 @@ interface PagerReading {
   ink: string;
   ground: string;
   active: string[];
-  /** How far the switch's centre is from the head's, in px; -1 with no switch in the head. */
-  offCentre: number;
+  /** How far the switch's leading edge is from the cycle name's, in px; -1 with no switch in the foot. */
+  offEdge: number;
+  /** Whether the arc's next step is the foot's last button, at its trailing edge. */
+  leadLast: boolean;
+  /** The widest space between two of the foot's verbs, in px: they stand as one cluster before the next step. */
+  verbGap: number;
   hasMap: boolean;
 }
 
@@ -140,8 +146,12 @@ const readPager = `(() => {
   const surface = document.querySelector(${JSON.stringify(SURFACE)});
   const pager = document.querySelector(${JSON.stringify(PAGER)});
   const dots = Array.from(pager?.querySelectorAll("[data-choice-value]") ?? []);
-  const head = document.querySelector(${JSON.stringify(HEAD)});
-  const mid = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+  const name = document.querySelector(${JSON.stringify(NAME)});
+  const foot = document.querySelector(${JSON.stringify(FOOT)});
+  const buttons = Array.from(foot?.querySelectorAll("button") ?? []);
+  const verbs = buttons.filter((b) => b.closest('[data-slot="cycle-shade-pager"]') === null).map((b) => b.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+  const gaps = verbs.slice(1).map((r, i) => r.left - verbs[i].right);
+  const last = buttons[buttons.length - 1] ?? null;
   return {
     page: surface?.getAttribute("data-page") ?? null,
     dots: dots.map((d) => d.getAttribute("data-choice-value")),
@@ -149,7 +159,9 @@ const readPager = `(() => {
     ink: dots[0] ? getComputedStyle(dots[0]).color : "",
     ground: getComputedStyle(document.querySelector(${JSON.stringify(SHADE)})).backgroundColor,
     active: dots.filter((d) => d.getAttribute("aria-checked") === "true").map((d) => d.getAttribute("data-choice-value")),
-    offCentre: pager && head ? Math.round(Math.abs(mid(pager) - mid(head)) * 10) / 10 : -1,
+    offEdge: pager && name ? Math.round(Math.abs(pager.getBoundingClientRect().left - name.getBoundingClientRect().left) * 10) / 10 : -1,
+    verbGap: gaps.length > 0 ? Math.round(Math.max(...gaps)) : 0,
+    leadLast: last !== null && last.getAttribute("data-lead") === "true" && Math.abs(last.getBoundingClientRect().right - foot.getBoundingClientRect().right) <= 1,
     hasMap: surface?.querySelector('[data-slot="tug-cycle-map"]') != null,
   };
 })()`;
@@ -252,15 +264,17 @@ describe.skipIf(!SHOULD_RUN)("AT0939: the shade's page switch turns its page in 
             `(() => { const v = window.__tug.getTugbankValue(${JSON.stringify(SHADE_PAGE_DOMAIN)}, ${JSON.stringify(shadePageKey("A"))}); return v === null ? null : v.value; })()`,
           );
 
-        // 1. The switch in the head, centred, on Arc.
+        // 1. The switch at the foot's leading edge, the next step at its trailing edge, on Arc.
         const risen = await card.evalJS<PagerReading>(readPager);
         note("at0939 risen", JSON.stringify(risen));
         expect(risen.page, "a card that kept no page rises on Arc").toBe("arc");
         expect(risen.dots, "one segment per page, in the order offered").toEqual(["cycle", "arc"]);
         expect(risen.labels, "each named").toEqual(["Cycle", "Arc"]);
         expect(risen.active, "Arc's segment is the current one").toEqual(["arc"]);
-        expect(risen.offCentre, "the switch stands in the head").toBeGreaterThanOrEqual(0);
-        expect(risen.offCentre, "centred on the shade").toBeLessThanOrEqual(1);
+        expect(risen.offEdge, "the switch stands in the foot").toBeGreaterThanOrEqual(0);
+        expect(risen.offEdge, "at its leading edge, on the name's edge").toBeLessThanOrEqual(1);
+        expect(risen.leadLast, "and the arc's next step is last, at the trailing edge").toBe(true);
+        expect(risen.verbGap, "the other verbs stand immediately before it, as one cluster").toBeLessThanOrEqual(12);
         expect(risen.ink, "its words are drawn in an ink that is not the ground's").not.toBe(risen.ground);
         expect(risen.ink, "and never the browser's own black").not.toBe("rgb(0, 0, 0)");
 

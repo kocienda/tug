@@ -10,8 +10,8 @@
  *   body) with the notes it owes, and its links, with no map.
  *
  * A page is data: a name, the word the switch wears for it, and the panels
- * it shows. The head (the cycle's name, the switch between the pages, and
- * the cycle's verbs) and the foot (the arc in hand's verbs) are not panels: they
+ * it shows. The head (the cycle's name and its verbs) and the foot (the
+ * switch between the pages, and the arc in hand's verbs) are not panels: they
  * stand on both pages. Which arc is in hand, and whether it is open, belongs
  * to the shade and not to a page, so turning the page keeps the user's place.
  *

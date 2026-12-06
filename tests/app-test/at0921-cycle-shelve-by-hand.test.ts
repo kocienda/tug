@@ -155,7 +155,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
           confirming: pin?.querySelector('[data-slot="cycle-surface-drop-all"]')?.getAttribute("data-confirming") === "true",
           refused: text(document.querySelector(${JSON.stringify(`${RAIL} [data-slot="cycle-surface-refused"]`)})),
           folded: document.querySelector(${JSON.stringify(`${surface} [data-slot="cycle-rail-foot"]`)}) === null,
-          states: Array.from(document.querySelectorAll(${JSON.stringify(`${surface} .tug-cycle-map-tile`)})).map((el) => el.getAttribute("data-state") ?? ""),
+          states: Array.from(document.querySelectorAll(${JSON.stringify(`${surface} .tug-cycle-map-tile:not([data-standalone])`)})).map((el) => el.getAttribute("data-state") ?? ""),
           shelf: (() => {
             const shelf = document.querySelector(${JSON.stringify(`${RAIL} [data-slot="arcs-shelved"]`)});
             if (!shelf) return null;

@@ -6,7 +6,7 @@
  * shade's height, and a card that kept none shows Arc, which has no map. A
  * test that reads the shade's map states its page, Cycle, by writing the
  * card's key into the tugbank it launches with. The switch in the shade's
- * head turns the page once the shade is up.
+ * foot turns the page once the shade is up.
  */
 
 import { tugbankWrite } from "./_harness/tugbank-helpers";

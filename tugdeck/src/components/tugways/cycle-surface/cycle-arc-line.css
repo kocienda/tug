@@ -4,7 +4,6 @@
   --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
-  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative
 } */
 
 /**
@@ -16,8 +15,6 @@
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -line:focus-visible (outline) |
- * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | -divider::before, the shade's divider (background) |
- * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -divider:hover::before, -divider:focus-visible::before (background) |
  *
  * Every class in the Context column is `.tug-cycle-arc` plus the suffix
  * shown. An arc's line stands on its host's ground, which both hosts paint as
@@ -231,13 +228,15 @@
   margin: 0;
 }
 
-/* The verbs: one row the width of the opening. The next step (Stop, Resume,
-   Start) holds the leading edge with its icon and word; every other verb
-   rides the trailing edge as its icon, and opens into its word under the
-   pointer or keyboard focus. The host's verb row lays its own verbs that
-   way once it has the row's whole width, which it is given here. */
+/* The verbs: one row the width of the opening, one cluster at its trailing
+   edge. The next step (Stop, Resume, Start) is last, with its icon and word;
+   every other verb stands immediately before it as its icon, and opens into
+   its word under the pointer or keyboard focus. The host's verb row lays its
+   own verbs that way once it has the row's whole width, which it is given
+   here. */
 .tug-cycle-arc-verbs {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--tug-space-xs);
   min-width: 0;
@@ -247,11 +246,14 @@
   display: none;
 }
 
-/* Start's wrapper hosts its menu; the button is what is laid out. */
+/* Start's wrapper hosts its menu; the button is what is laid out. It is the
+   next step, so it is last, as the host's Stop or Resume is in its own row. */
 .tug-cycle-arc-start {
   display: inline-flex;
 }
 
+/* The host's row fills what is left, so its own next step reaches the
+   trailing edge; beside Start it holds only the verbs that stand before it. */
 .tug-cycle-arc-verbs-host {
   flex: 1 1 auto;
   display: flex;
@@ -266,32 +268,40 @@
 
 .tug-cycle-arc-drop {
   flex: none;
-  margin-inline-start: auto;
 }
 
-/* ---- The shade: the work leads, and a panel holds the trailing edge ----
-
-   The room and the main column are transparent wherever the panel does not
-   stand, so the sidebar card's opening, and the shade's below the
-   threshold, are the one column above. The opening is the container its
-   own width is measured from. */
-.tug-cycle-arc-room,
-.tug-cycle-arc-main {
-  display: contents;
+.tug-cycle-arc-verbs:has(> .tug-cycle-arc-start) > .tug-cycle-arc-verbs-host {
+  flex: 0 1 auto;
 }
 
-/* The divider stands only where the panel does. */
-.tug-cycle-arc-divider {
-  display: none;
+/* ---- The shade: the line is the arc's tile and its lockup -----------------
+
+   Its number is the arc's tile (the number column is the tile's width, set
+   in `cycle-surface.css`), and after it the session and the arc stand as one
+   lockup, which takes its own width and gives way when the line is short.
+   The arc's title and track are in the shade's head. */
+.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-lockup,
+.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-line > [data-slot="cycle-arc-name"] {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
-.tug-cycle-arc-open[data-host="shade"] {
-  container: tug-cycle-arc-open / inline-size;
+/* The lockup stands clear of the tile, so its session dot does not crowd
+   the tile's ring. */
+.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-number + * {
+  margin-inline-start: var(--tug-space-sm);
 }
 
-/* The brief's name on the shade: a size smaller, and cut in the middle. The
-   measured cut needs the name free to wrap, so an overflow shows as a second
-   line for it to cut back to one; the atom is nowrap everywhere else. */
+/* The brief on the shade: alone under the work, bare, a size smaller, and cut
+   in the middle. The measured cut needs the name free to wrap, so an
+   overflow shows as a second line for it to cut back to one; the atom is
+   nowrap everywhere else. */
+.tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-atom-ref {
   display: inline-flex;
   align-items: center;
@@ -307,91 +317,4 @@
 .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-brief .tug-label {
   min-width: 0;
   white-space: normal;
-}
-
-@container tug-cycle-arc-open (min-width: 560px) {
-  /* A grid of one row: the steps, the divider and the links side by side.
-     The shade pins the verbs in its own foot, so the opening has none. The
-     foot is transparent here, so its links take their own cell. */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room {
-    display: grid;
-    grid-template-columns: minmax(240px, 1fr) auto fit-content(45%);
-    row-gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
-    align-items: start;
-    min-width: 0;
-  }
-
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-main {
-    grid-column: 1;
-    grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
-    min-width: 0;
-  }
-
-  /* The divider: a line down the middle of a gap as wide as the space the
-     two columns stood apart by, all of which takes the pointer. */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider {
-    position: relative;
-    display: block;
-    grid-column: 2;
-    grid-row: 1;
-    align-self: stretch;
-    inline-size: calc(2 * var(--tug-space-xl));
-    cursor: col-resize;
-    touch-action: none;
-    outline: none;
-  }
-
-  /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider::before {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: calc(50% - 0.5px);
-    inline-size: 1px;
-    background: var(--tug7-element-global-border-normal-muted-rest);
-  }
-
-  /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider:hover::before,
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-divider:focus-visible::before {
-    inset-inline-start: calc(50% - 1px);
-    inline-size: 2px;
-    background: var(--tug7-element-tone-border-normal-accent-rest);
-  }
-
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-foot {
-    display: contents;
-  }
-
-  /* Moved, the divider sets the panel's share of the opening; the steps
-     and the panel each keep the width `cycle-arc-split.ts` holds them to.
-     Until then the panel is as wide as its widest atom, up to 45%. */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-room[data-split] {
-    grid-template-columns: minmax(240px, 1fr) auto minmax(160px, calc(var(--tugx-cycle-arc-split) * 100%));
-  }
-
-  /* The links stand bare, one atom a line: each says what it is. Each line
-     may shrink to the panel, and the brief's name is the one that gives. */
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about {
-    grid-column: 3;
-    grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--tug-space-xs);
-  }
-
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about-row {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    max-inline-size: 100%;
-  }
-
-  .tug-cycle-arc-open[data-host="shade"] .tug-cycle-arc-about dt {
-    display: none;
-  }
 }

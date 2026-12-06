@@ -63,6 +63,24 @@ export function CycleSessionChip({ session }: { session: string }): React.ReactE
   );
 }
 
+/**
+ * A running arc's session and its arc as one lockup, the way a Session
+ * card's masthead names its own session: the session's live dot and name,
+ * then `^` and the arc. It is bare type, not an atom, and does not press: it
+ * stands in the arc's line, which does.
+ */
+export function CycleSessionArcLockup({ session, arc }: { session: string; arc?: string }): React.ReactElement {
+  const identity = useSessionIdentity(session);
+  return (
+    <SessionIdentityView
+      className="tug-cycle-arc-lockup"
+      identity={identity}
+      tier="line"
+      arc={arc !== undefined ? { name: arc } : false}
+    />
+  );
+}
+
 /** One source of a sketch: who, which turn, and the words said there. */
 export function CycleSourceLine({ source }: { source: CycleReadSource }): React.ReactElement {
   return (

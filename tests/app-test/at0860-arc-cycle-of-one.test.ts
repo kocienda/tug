@@ -57,7 +57,7 @@ import {
   type ArcScratchRepo,
 } from "./arc-fixture";
 import { seedShadePage, shadePageDrawn, shadePageSegment } from "./cycle-shade-page-fixture";
-import { ARC_ENTRY, ARC_ENTRY_BODY, ARC_ENTRY_FOOT, ARC_ENTRY_VERBS, openArcEntry } from "./arc-entry-fixture";
+import { ARC_ENTRY, ARC_ENTRY_BODY, ARC_ENTRY_FOOT, ARC_ENTRY_HEADLINE, ARC_ENTRY_VERBS, ARC_SHADE_TITLE, openArcEntry } from "./arc-entry-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -164,7 +164,7 @@ const readRest = (app: App): Promise<RestReading> =>
          tiles: Array.from(map?.querySelectorAll(".tug-cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
-         headline: text(entry?.querySelector('[data-slot="cycle-arc-title"]')),
+         headline: entry ? text(document.querySelector(${JSON.stringify(ARC_SHADE_TITLE)})) : "",
          sketchRows: list?.querySelectorAll('[data-kind="sketch"]').length ?? 0,
        };
      })()`,
@@ -258,21 +258,21 @@ describe.skipIf(!SHOULD_RUN)("AT0860: a bound arc on no cycle is its cycle of on
         expect(arcPage.assets, "one line stands on the Arc page: the entry").toEqual(["e1"]);
         expect(arcPage.sketchRows, "the sketch is its seal, and has no row").toBe(0);
         expect(arcPage.opened, "running here, it is open").toEqual(["e1"]);
-        expect(arcPage.headline, "the entry is headed by the brief's title").toBe(BRIEF_TITLE);
+        expect(arcPage.headline, "the shade's head names the arc by its brief's title").toBe(BRIEF_TITLE);
 
         // ── The entry opens on the arc, its brief and its verbs ───────────
         await openArcEntry(app);
         const opened = await app.body("A").evalJS<{ brief: string; arcChip: string; verbs: string[] }>(
           `(() => ({
              brief: (document.querySelector(${JSON.stringify(BRIEF_ATOM)})?.textContent ?? "").trim(),
-             arcChip: (document.querySelector(${JSON.stringify(`${ARC_ENTRY_FOOT} .tug-arc-atom`)})?.textContent ?? "").trim(),
+             arcChip: (document.querySelector(${JSON.stringify(`${ARC_ENTRY_HEADLINE} [data-slot="session-identity-arc"]`)})?.textContent ?? "").trim(),
              verbs: Array.from(document.querySelectorAll(${JSON.stringify(`${ARC_ENTRY_VERBS} [data-slot="arc-verb"]`)}))
                .map((el) => el.getAttribute("data-verb")),
            }))()`,
         );
         note("at0860 entry opened", JSON.stringify(opened));
         expect(opened.brief, "the brief is a file atom").toBe("brief.md");
-        expect(opened.arcChip, "the foot names the arc, behind its sigil").toBe(`^${ARC_NAME}`);
+        expect(opened.arcChip, "the line names the arc after its session, behind its sigil").toBe(`^${ARC_NAME}`);
         expect(opened.verbs, "the arc's verbs stand in the shade's foot").toContain("changes");
         expect(opened.verbs).toContain("discard");
 

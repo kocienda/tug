@@ -183,7 +183,7 @@ interface ShadeReading {
   assets: string[];
   /** Those drawn open. */
   opened: string[];
-  /** The line's title, as drawn. */
+  /** The arc in hand's title, in the head beside the cycle's name. */
   title: string;
   chosenTiles: string[];
   tileNames: string[];
@@ -220,7 +220,7 @@ const read = (app: App): Promise<ShadeReading> =>
          mapHeight: map ? round(map.getBoundingClientRect().height) : 0,
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
-         title: text(list.querySelector('[data-slot="cycle-arc-title"]')),
+         title: text(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-mapped-arc-title"]')),
          chosenTiles: Array.from(map?.querySelectorAll(".tug-cycle-map-tile[data-chosen]") ?? []).map(
            (el) => (el.getAttribute("aria-label") ?? "").split(",")[0],
          ),
@@ -380,11 +380,11 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(rest.form, "the shade is in its several-entry form").toBe("several");
         expect(await pageDrawn(), "a card that kept no page rises on Arc").toBe("arc");
         expect(rest.name, "it names the cycle").toBe(CYCLE_NAME);
-        expect(rest.landed, "and counts how much has landed").toBe("0/3");
+        expect(rest.landed, "and draws no count of how much has landed").toBe("");
         expect(rest.mapHeight, "the Arc page draws no map").toBe(0);
         expect(rest.assets, "one line stands on the page: the session's own arc").toEqual(["e1"]);
         expect(rest.opened, "and, running, it rises open to its steps").toEqual(["e1"]);
-        expect(rest.title, "the line is headed by its brief's title").toBe("First brief");
+        expect(rest.title, "the head names the arc in hand by its brief's title").toBe("First brief");
         expect(rest.gone, "no view, no footer, no Back bar, no sketch row and no sketch text").toEqual({
           views: 0,
           footer: 0,
@@ -403,8 +403,8 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         ).toEqual([]);
         expect(Math.abs(rest.edges.number - rest.edges.name), "the line's number starts on the name's edge").toBeLessThanOrEqual(1);
 
-        // ── The switch: both pages named, in the head, a real target ──────
-        const pager = await app.body("A").evalJS<{ labels: string[]; current: string | null; heights: number[]; inHead: boolean }>(
+        // ── The switch: both pages named, in the foot, a real target ──────
+        const pager = await app.body("A").evalJS<{ labels: string[]; current: string | null; heights: number[]; inFoot: boolean }>(
           `(() => {
              const pager = document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-shade-pager"]`)});
              const segments = Array.from(pager?.querySelectorAll("[data-choice-value]") ?? []);
@@ -413,48 +413,98 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                labels: segments.map((el) => (el.textContent ?? "").trim()),
                current: on?.getAttribute("data-choice-value") ?? null,
                heights: segments.map((el) => Math.round(el.getBoundingClientRect().height)),
-               inHead: pager?.closest('[data-slot="cycle-surface-header"]') != null,
+               inFoot: pager?.closest('[data-slot="cycle-shade-foot"]') != null,
              };
            })()`,
         );
         note("at0898 the page switch", JSON.stringify(pager));
         expect(pager.labels, "the switch names both pages").toEqual(["Cycle", "Arc"]);
         expect(pager.current, "and stands on the page drawn").toBe("arc");
-        expect(pager.inHead, "in the shade's head").toBe(true);
+        expect(pager.inFoot, "in the shade's foot").toBe(true);
         expect(Math.min(...pager.heights), "each page is a target of a control's height, not a dot").toBeGreaterThanOrEqual(18);
 
         // ── The session's arc, open as the shade rose ─────────────────────
         const own = await app.body("A").evalJS<{
           titles: number;
           lineTracks: number;
+          headTracks: number;
+          headWord: number;
           openTracks: number;
           head: number;
           footVerbs: number;
           popupFooters: number;
           lists: number;
           overflows: string[];
+          tile: { state: string | null; chosen: boolean; number: string; tracks: number } | null;
+          lockup: { session: string; arc: string; clear: number } | null;
+          brief: { below: number; left: number; stepsLeft: number } | null;
+          notes: number;
         }>(
           `(() => {
              const body = document.querySelector(${JSON.stringify(BODY)});
              const list = document.querySelector(${JSON.stringify(LIST)});
              const open = list.querySelector('[data-slot="cycle-arc-open"]');
              return {
-               titles: Array.from(list.querySelectorAll("*")).filter(
+               titles: Array.from(body.querySelectorAll("*")).filter(
                  (el) => el.children.length === 0 && (el.textContent ?? "").trim() === "First brief",
                ).length,
-               lineTracks: list.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="tug-arc-track"]').length,
+               lineTracks: list.querySelectorAll('[data-slot="cycle-arc-line"] .tug-cycle-arc-mark [data-slot="tug-arc-track"]').length,
+               headTracks: body.querySelectorAll('[data-slot="cycle-surface-header"] [data-slot="cycle-mapped-mark"] [data-slot="tug-arc-track"]').length,
+               headWord: Math.round(body.querySelector('[data-slot="cycle-mapped-mark"] [data-slot="tug-arc-lifecycle-note"]')?.getBoundingClientRect().width ?? 0),
                openTracks: open.querySelectorAll('[data-slot="tug-arc-track"]').length,
                head: body.querySelectorAll('[data-slot="session-arc-popover-head"]').length,
                footVerbs: body.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb-row"]').length,
                popupFooters: open.querySelectorAll(".tug-popup-list-footer").length,
                lists: body.querySelectorAll('[data-slot="tug-popup-list"]').length,
                overflows: Array.from(body.querySelectorAll(".tug-popup-list-scroller")).map((el) => getComputedStyle(el).overflowY),
+               tile: (() => {
+                 const face = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-map-tile-face"]');
+                 return face === null ? null : {
+                   state: face.getAttribute("data-state"),
+                   chosen: face.hasAttribute("data-chosen"),
+                   number: (face.querySelector(".tug-cycle-map-tile-number")?.textContent ?? "").trim(),
+                   tracks: face.querySelectorAll('[data-slot="tug-arc-track"]').length,
+                 };
+               })(),
+               lockup: (() => {
+                 const lock = list.querySelector('[data-slot="cycle-arc-line"] .tug-cycle-arc-lockup');
+                 const tileBox = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-map-tile-face"]');
+                 return lock === null ? null : {
+                   session: (lock.querySelector(".tug-session-identity-title")?.textContent ?? "").trim(),
+                   arc: (lock.querySelector('[data-slot="session-identity-arc"]')?.textContent ?? "").trim(),
+                   clear: tileBox === null ? -1 : Math.round(lock.getBoundingClientRect().left - tileBox.getBoundingClientRect().right),
+                 };
+               })(),
+               brief: (() => {
+                 const brief = open.querySelector('[data-slot="cycle-arc-brief"]');
+                 const steps = open.querySelector('[data-slot="cycle-surface-body"], [data-slot="cycle-surface-steps"]');
+                 if (brief === null || steps === null) return null;
+                 const b = brief.getBoundingClientRect();
+                 const s = steps.getBoundingClientRect();
+                 return { below: Math.round(b.top - s.bottom), left: Math.round(b.left), stepsLeft: Math.round(s.left) };
+               })(),
+               notes: open.querySelectorAll(".tug-cycle-surface-note").length,
              };
            })()`,
         );
         note("at0898 the session's arc, opened", JSON.stringify(own));
         expect(own.titles, "the arc's title is drawn once").toBe(1);
-        expect(own.lineTracks, "its track is drawn on the line").toBe(1);
+        expect(own.lineTracks, "its track is not drawn on the line").toBe(0);
+        expect(own.headTracks, "it is drawn in the shade's head").toBe(1);
+        expect(own.headWord, "with its reading's word shown whole beside it").toBeGreaterThan(20);
+        expect(own.tile, "the line's number is the arc's tile, as the map draws it").toEqual({
+          state: "running",
+          chosen: true,
+          number: "1",
+          tracks: 1,
+        });
+        expect(own.lockup?.arc, "after the title, the session and then its arc, as one lockup").toBe(`^${ARC_NAME}`);
+        expect(own.lockup?.session, "the session named first").not.toBe("");
+        expect(own.lockup?.clear ?? -1, "the lockup stands clear of the tile").toBeGreaterThanOrEqual(8);
+        expect(own.brief, "the brief stands under the work").not.toBeNull();
+        expect(own.brief!.below, "below the steps, not beside them").toBeGreaterThanOrEqual(0);
+        expect(Math.abs(own.brief!.left - own.brief!.stepsLeft), "in the one column the steps stand in").toBeLessThanOrEqual(1);
+        expect(own.notes, "and no note stands in the opening").toBe(0);
         expect(own.openTracks, "and not again in what the line opens").toBe(0);
         expect(own.head, "the live body draws no head of its own").toBe(0);
         expect(own.footVerbs, "the arc's own verb row stands in the shade's foot").toBe(1);

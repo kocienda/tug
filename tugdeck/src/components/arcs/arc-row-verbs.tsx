@@ -500,6 +500,7 @@ export function PlanVerbRow({
         voice={followed?.tugSessionId ?? bound}
         onVerb={onVerb}
         labels={inCycle ? "lead-only" : "on-hover"}
+        leadAt={inCycle ? "end" : "start"}
         size={inCycle ? "xs" : "2xs"}
       />
     </span>
@@ -567,6 +568,7 @@ function LiveEntryVerbs({ arc }: { arc: ArcRow }): React.ReactElement {
           voice={verbs.voice}
           onVerb={verbs.onVerb}
           labels="lead-only"
+          leadAt="end"
           size="xs"
         />
       </span>

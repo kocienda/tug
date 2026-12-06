@@ -143,7 +143,7 @@ const readHeader = `(() => {
   const slot = document.querySelector(${JSON.stringify(CLOSE_SLOT)});
   return {
     pins: document.querySelectorAll(${JSON.stringify(PIN)}).length,
-    states: Array.from(document.querySelectorAll(${JSON.stringify(`${SURFACE} .tug-cycle-map-tile`)})).map((el) => el.getAttribute("data-state") ?? ""),
+    states: Array.from(document.querySelectorAll(${JSON.stringify(`${SURFACE} .tug-cycle-map-tile:not([data-standalone])`)})).map((el) => el.getAttribute("data-state") ?? ""),
     close: slot ? Array.from(slot.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) : [],
     confirming: slot?.getAttribute("data-confirming") === "true",
     words: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-drop-all-words"]`)})),

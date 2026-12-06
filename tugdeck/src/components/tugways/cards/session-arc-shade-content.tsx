@@ -143,7 +143,7 @@ export function SessionArcShadeContent({
     ) : undefined;
   const hereVerbs =
     fact !== null && arcVerbs.verbs !== null ? (
-      <ArcPopoverVerbs fact={fact} verbs={arcVerbs.verbs} onVerb={arcVerbs.onVerb} labels="lead-only" size="xs" />
+      <ArcPopoverVerbs fact={fact} verbs={arcVerbs.verbs} onVerb={arcVerbs.onVerb} labels="lead-only" size="xs" leadAt="end" />
     ) : undefined;
   return (
     <div ref={rootRef} data-slot="session-arc-shade-content" data-form={form}>

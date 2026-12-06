@@ -230,7 +230,8 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
              titles: all(${JSON.stringify(`${ENTRIES} [data-slot="cycle-arc-title"]`)}).map((el) => (el.textContent ?? "").trim()),
              open: all(${JSON.stringify(`${ENTRIES}[data-open="true"]`)}).map((el) => el.getAttribute("data-asset") ?? ""),
              sketchRows: all(${JSON.stringify(`${ASSETS}[data-kind="sketch"]`)}).length,
-             maps: all(${JSON.stringify(`${CARD} .tug-cycle-map`)}).length,
+             // A line's tile is a map of one, standing alone; the cycle's map is not.
+             maps: all(${JSON.stringify(`${CARD} .tug-cycle-map:not([data-standalone])`)}).length,
              views: all(${JSON.stringify(`${SURFACE} [data-slot="tug-choice-group"]`)}).length,
              strips: all(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-strip"]`)}).length,
              foot: all(${JSON.stringify(FOOT)}).length,

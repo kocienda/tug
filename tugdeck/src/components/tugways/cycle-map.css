@@ -422,6 +422,21 @@
   --tugx-arc-track-cell-h: 6px;
 }
 
+/* A tile drawn on its own (`CycleMapTileFace`), in a map root of its own
+   size: the root stands inline and cuts nothing, so the ring and the corner
+   dot reach past the tile as they do on a map; the tile stands in the flow
+   and takes the cursor of the control it stands in. */
+.tug-cycle-map[data-standalone] {
+  display: inline-flex;
+  overflow: visible;
+}
+
+.tug-cycle-map-tile[data-standalone] {
+  position: relative;
+  flex: none;
+  cursor: inherit;
+}
+
 /* ---- Seals -------------------------------------------------------------- */
 
 /* A sketch's seal: a wire runs from it to each entry it heads. */

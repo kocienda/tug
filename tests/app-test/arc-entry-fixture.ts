@@ -6,7 +6,8 @@
  * it, or, while none does, the cycle of one it is about to be. The arc is the
  * one line under the map there, open as the shade rises while the arc runs
  * in the card's session, and closed otherwise until it is pressed. The line draws
- * the arc's title, its track and its reading; opening it shows the arc's
+ * the arc's tile and its session and arc; the arc's title and its track stand
+ * in the shade's head (`ARC_SHADE_TITLE`, `ARC_SHADE_MARK`). Opening it shows the arc's
  * live ledger and, in its foot, the arc, its session and its brief. Its verbs
  * stand in the shade's own foot, pinned under every page, whether or not the
  * entry is open. A test whose arc is on no cycle finds it as entry 1.
@@ -23,7 +24,13 @@ export const ARC_ENTRY = `${RAISED_SHADE} [data-slot="cycle-surface-asset"][data
 /** The entry's line, which a press opens and closes it by. */
 export const ARC_ENTRY_HEADLINE = `${ARC_ENTRY} [data-slot="cycle-arc-line"]`;
 
-/** The arc's entry while it is open: its line, with its track and reading, and what the line opens. */
+/** The arc in hand's title, in the shade's head beside the cycle's name. */
+export const ARC_SHADE_TITLE = `${RAISED_SHADE} [data-slot="cycle-surface-header"] [data-slot="cycle-mapped-arc-title"]`;
+
+/** How the arc in hand stands, its track while it runs, in the shade's head before its X. */
+export const ARC_SHADE_MARK = `${RAISED_SHADE} [data-slot="cycle-surface-header"] [data-slot="cycle-mapped-mark"]`;
+
+/** The arc's entry while it is open: its line, and what the line opens. */
 export const ARC_ENTRY_BODY = `${ARC_ENTRY}[data-open]`;
 
 /** The shade's pinned foot, where the arc in hand's verbs stand. */

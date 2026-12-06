@@ -174,6 +174,14 @@ export interface ArcVerbRowProps {
    * @default "2xs"
    */
   size?: ArcVerbSize;
+  /**
+   * Where the next step stands. `start` leads the row with it; `end` puts it
+   * last, at the trailing edge, and lets the other verbs stand from the
+   * leading edge, as the cycle surfaces draw an arc's verbs.
+   * @selector [data-lead-at="start"] | [data-lead-at="end"]
+   * @default "start"
+   */
+  leadAt?: "start" | "end";
 }
 
 /** The sizes a verb row is drawn at. */
@@ -259,6 +267,7 @@ export function ArcVerbRow({
   onVerb,
   labels = "shown",
   size = "2xs",
+  leadAt = "start",
 }: ArcVerbRowProps): React.ReactElement | null {
   const { next, view, housekeeping } = verbs;
   if (next === null && view === null && housekeeping.length === 0) return null;
@@ -276,19 +285,18 @@ export function ArcVerbRow({
       onVerb(verb.kind, anchor);
     };
 
+  // The next step: a join is the surface's to perform, a transport verb the
+  // wire's.
+  const lead =
+    next === null ? null : next.kind === "join" ? (
+      <VerbButton verb={next} lead pending={false} onPress={surfacePress(next)} />
+    ) : (
+      <TransportVerb verb={next} arc={arc} voice={voice} />
+    );
   return (
     <VerbSize value={size}>
-    <div className="tug-arc-verb-row" data-slot="arc-verb-row" data-labels={labels} data-size={size}>
-      {next === null ? null : next.kind === "join" ? (
-        <VerbButton
-          verb={next}
-          lead
-          pending={false}
-          onPress={surfacePress(next)}
-        />
-      ) : (
-        <TransportVerb verb={next} arc={arc} voice={voice} />
-      )}
+    <div className="tug-arc-verb-row" data-slot="arc-verb-row" data-labels={labels} data-size={size} data-lead-at={leadAt}>
+      {leadAt === "start" ? lead : null}
       {view === null ? null : (
         <VerbButton
           verb={view}
@@ -310,6 +318,7 @@ export function ArcVerbRow({
           ))}
         </span>
       )}
+      {leadAt === "end" ? lead : null}
     </div>
     </VerbSize>
   );

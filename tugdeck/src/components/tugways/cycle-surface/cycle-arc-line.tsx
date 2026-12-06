@@ -20,22 +20,23 @@
  * arc no list named, and the keeper's account. An arc with no steps yet
  * says where it stands in one sentence instead.
  *
- * On the shade the verbs are not in the opening: the shade pins them in its
- * own foot (`CycleArcVerbs`), under whichever of its pages is showing, and
- * the shade says which other parts the opening draws (`shows`). Where both
- * fit, the work stands at the leading edge and a panel holds the trailing
- * edge behind a divider: what the arc is made of, unnamed. The panel is as
- * wide as its contents, up to 45% of the width, until the divider is moved: dragged, or stepped with the arrow
- * keys, it sets the panel's share, which the card keeps
- * (`cycle-arc-split.ts`), and a double press gives the contents back their
- * width. Narrower than that the shade lays the opening as the sidebar card
- * does, one column with each link named. The brief's name is a size smaller
- * on the shade and cut in the middle, so its `-brief.md` end stays in view.
+ * On both hosts the line's number is the arc's tile, drawn as the map draws
+ * it (`CycleMapTileFace`). On the shade the arc's title and how it stands are
+ * in the shade's head (`CycleArcMark`), so the line is the tile and then the
+ * session running it and the arc, as one lockup the way a Session card's
+ * masthead names its session (`CycleSessionArcLockup`).
+ * The opening is one column: the work, the keeper's account, and under them
+ * the brief alone, bare, a size smaller and cut in the middle so its
+ * `-brief.md` end stays in view. The gate, stale-brief and unlisted notes
+ * are the sidebar card's; the shade draws none. The verbs are not in the
+ * opening either: the shade pins them in its own foot (`CycleArcVerbs`),
+ * under whichever of its pages is showing, and the shade says which other
+ * parts the opening draws (`shows`).
  *
  * A host may hold a live body for an entry (the shade does, for the arc its
  * own session runs): it stands where the steps would, and the line above it
  * and the foot under it are drawn as for any other arc, so the arc's title
- * and track are drawn once.
+ * and track are drawn once, on the shade in its head.
  *
  * A host that authors a Tab walk seats the line in it with `focus`.
  *
@@ -54,10 +55,7 @@
  *       and CSS; [L16] pairings declared; [L19] component authoring guide;
  *       [L20] reads the surface's `--tugx-cycle-surface-*` measures and sets
  *       no token of the track, the marks, the atoms or the step list;
- *       [L31] a Drop that is refused says why under the foot. The shade's
- *       divider: [L02] the card's share enters through
- *       `useSyncExternalStore`; [L06] a drag writes the share to the DOM
- *       and never to React state, and the store once, on release.
+ *       [L31] a Drop that is refused says why under the foot.
  *
  * @module components/tugways/cycle-surface/cycle-arc-line
  */
@@ -69,16 +67,8 @@ import React from "react";
 
 import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
 import { ArcStepItems } from "@/components/tugways/arc-step-list";
-import {
-  clearCycleArcSplit,
-  cycleArcSplitAt,
-  cycleArcSplitKey,
-  cycleArcSplitKeyStep,
-  readCycleArcSplit,
-  subscribeCycleArcSplit,
-  writeCycleArcSplit,
-} from "@/components/tugways/cycle-surface/cycle-arc-split";
 import { CycleEntryMark } from "@/components/tugways/cycle-entry-mark";
+import { CycleMapTileFace } from "@/components/tugways/cycle-map";
 import { CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
@@ -94,6 +84,7 @@ import {
 import {
   CycleHostPartsContext,
   CycleKeeperBlocks,
+  CycleSessionArcLockup,
   CycleSessionChip,
 } from "@/components/tugways/cycle-surface/cycle-parts";
 import {
@@ -103,18 +94,16 @@ import {
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
+import { ArcSigil } from "@/components/tugways/arc-sigil";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { captureSet } from "@/components/tugways/focus-act";
 import { useFocusable } from "@/components/tugways/use-focusable";
 import { useArcRead, type ArcRecord } from "@/lib/arc-read-store";
-import { CardIdContext } from "@/lib/card-id-context";
 import type { ArcStep } from "@/lib/changeset-types";
 import { useCycleDropRefusal } from "@/lib/cycle-drop";
-import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 export interface CycleArcLineProps {
   entry: CycleReadEntry;
@@ -165,8 +154,11 @@ export interface CycleArcOpenShows {
 /** Every part of the opening, as the sidebar card draws it. */
 export const CYCLE_ARC_OPEN_ALL: CycleArcOpenShows = { steps: true, links: true, verbs: true };
 
-/** How an arc stands, at the trailing edge of its line. */
-function Mark({ entry }: { entry: CycleReadEntry }): React.ReactElement {
+/**
+ * How an arc stands: at the trailing edge of its line on the sidebar card,
+ * and in the shade's head for the arc in hand.
+ */
+export function CycleArcMark({ entry }: { entry: CycleReadEntry }): React.ReactElement {
   const mark = cycleLineMark(entry);
   if (mark.kind === "track") {
     const current = mark.track.steps?.current ?? null;
@@ -213,9 +205,19 @@ export function CycleArcLine({
   const arcName = entry.arc ?? entry.name;
   const record = useArcRead(read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
-  // A line with no title is named by its title and how the arc stands.
-  const named =
-    titled || entry.track === null ? undefined : `${entry.n}. ${title}, ${arcReading(entry.track).word}`;
+  // The number is the arc's tile, as the map draws it. On the shade the
+  // arc's title and how it stands are in the shade's head, so the line is
+  // the tile and then the session running the arc and the arc.
+  const shade = host === "shade";
+  // A line with no title is named by its title and how the arc stands; the
+  // shade's line by its number and its title.
+  const named = shade
+    ? `${entry.n}. ${title}`
+    : titled || entry.track === null
+      ? undefined
+      : `${entry.n}. ${title}, ${arcReading(entry.track).word}`;
+  const tile = read.tiles.find((t) => t.n === entry.n);
+  const atoms = cycleArcFootAtoms(entry);
   return (
     <div
       className="tug-cycle-arc"
@@ -242,169 +244,43 @@ export function CycleArcLine({
         onClick={(event) => onPress(entry.key, event.shiftKey)}
       >
         <span className="tug-cycle-arc-number">
-          {entry.n}
-          {dot !== undefined ? <span className="tug-cycle-arc-dot" data-kind={dot} aria-hidden="true" /> : null}
+          {tile !== undefined ? (
+            <CycleMapTileFace
+              tile={dot !== undefined ? { ...tile, dot } : tile}
+              hues={tile.from.map((letter) => read.hues.get(letter))}
+              chosen={picked}
+            />
+          ) : (
+            <>
+              {entry.n}
+              {dot !== undefined ? <span className="tug-cycle-arc-dot" data-kind={dot} aria-hidden="true" /> : null}
+            </>
+          )}
         </span>
-        {titled ? (
+        {titled && !shade ? (
           <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
             {title}
           </span>
         ) : null}
-        <Mark entry={entry} />
+        {shade && atoms.session !== undefined ? (
+          <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
+        ) : shade && atoms.arc !== undefined ? (
+          <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+        ) : null}
+        {shade ? null : <CycleArcMark entry={entry} />}
       </button>
       {open ? (
         <CycleArcOpen
           entry={entry}
           read={read}
           host={host}
-          headed={!titled}
+          headed={!titled && !shade}
           steps={steps}
           record={record}
           shows={shows}
-          {...(focus !== undefined ? { focus } : {})}
         />
       ) : null}
     </div>
-  );
-}
-
-/** The custom property the panel's share is written to, on the room. */
-const SPLIT_PROPERTY = "--tugx-cycle-arc-split";
-
-/** The panel's share of the room, as laid out now, or null when it is not beside. The panel is the links' cell. */
-function measuredSplit(room: HTMLElement): number | null {
-  const panel = room.querySelector<HTMLElement>(":scope > .tug-cycle-arc-foot > .tug-cycle-arc-about");
-  const width = room.getBoundingClientRect().width;
-  if (panel === null || width <= 0 || getComputedStyle(room).display !== "grid") return null;
-  return panel.getBoundingClientRect().width / width;
-}
-
-/**
- * Write a share to the room, or take it away so the panel is as wide as its
- * contents, and say on the divider where it stands. DOM only ([L06]).
- */
-function applySplit(room: HTMLElement, share: number | null): void {
-  if (share === null) {
-    room.style.removeProperty(SPLIT_PROPERTY);
-    delete room.dataset.split;
-  } else {
-    room.style.setProperty(SPLIT_PROPERTY, String(share));
-    room.dataset.split = "set";
-  }
-  const divider = room.querySelector<HTMLElement>(":scope > .tug-cycle-arc-divider");
-  if (divider === null) return;
-  const now = share ?? measuredSplit(room);
-  if (now === null) divider.removeAttribute("aria-valuenow");
-  else divider.setAttribute("aria-valuenow", String(Math.round(now * 100)));
-}
-
-interface CycleArcDividerProps {
-  roomRef: React.RefObject<HTMLDivElement | null>;
-  /** The card's key for the share, or null where there is no card to keep it. */
-  splitKey: string | null;
-  /** The card's stored share, or null for the panel's own width. */
-  split: number | null;
-  /** The line's seat in the host's Tab walk: the divider takes the next one. */
-  focus?: { group: string; order: number };
-}
-
-/**
- * The line between the steps and the shade's panel. Dragged with the
- * pointer, or stepped with Left and Right Arrow, it sets the panel's share;
- * a double press gives the panel back its own width. The share is written to
- * the DOM as it moves and kept for the card once, when it is let go.
- */
-function CycleArcDivider({ roomRef, splitKey, split, focus }: CycleArcDividerProps): React.ReactElement {
-  // A step for Left or Right, kept for the card; false for any other key.
-  const step = React.useCallback(
-    (key: string): boolean => {
-      const room = roomRef.current;
-      if (room === null) return false;
-      const from = split ?? measuredSplit(room);
-      if (from === null) return false;
-      const next = cycleArcSplitKeyStep(key, from, room.getBoundingClientRect().width);
-      if (next === null) return false;
-      applySplit(room, next);
-      if (splitKey !== null) writeCycleArcSplit(splitKey, next);
-      return true;
-    },
-    [roomRef, splitKey, split],
-  );
-  // In a host's Tab walk the engine routes keys to the key view, so the
-  // divider is a stop there that captures its axis (Left and Right) from the
-  // spatial plane and takes them as delegated keys. Outside one, it is a
-  // native focus stop and hears its own keydown.
-  const stopId = React.useId();
-  const { focusableRef } = useFocusable({
-    id: stopId,
-    group: focus?.group ?? "",
-    order: (focus?.order ?? 0) + 1,
-    register: focus !== undefined,
-    behavior: () => ({
-      container: "none",
-      captures: captureSet(["ArrowLeft", "ArrowRight"]),
-      onKey: (event) => step(event.key),
-    }),
-  });
-  const onPointerDown = React.useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return;
-      const room = roomRef.current;
-      if (room === null) return;
-      const rect = room.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      event.preventDefault();
-      const divider = event.currentTarget;
-      // Where in the divider the pointer took it: the panel's leading edge
-      // follows the pointer at that distance, so the line stays under the
-      // pointer rather than jumping by half the divider's width.
-      const grab = divider.getBoundingClientRect().right - event.clientX;
-      divider.setPointerCapture(event.pointerId);
-      divider.focus({ preventScroll: true });
-      let share: number | null = null;
-      const onMove = (move: PointerEvent): void => {
-        share = cycleArcSplitAt(move.clientX + grab, rect.left, rect.right);
-        applySplit(room, share);
-      };
-      const onUp = (): void => {
-        divider.removeEventListener("pointermove", onMove);
-        divider.removeEventListener("pointerup", onUp);
-        divider.removeEventListener("pointercancel", onUp);
-        if (share !== null && splitKey !== null) writeCycleArcSplit(splitKey, share);
-      };
-      divider.addEventListener("pointermove", onMove);
-      divider.addEventListener("pointerup", onUp);
-      divider.addEventListener("pointercancel", onUp);
-    },
-    [roomRef, splitKey],
-  );
-  const onKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (focus === undefined && step(event.key)) event.preventDefault();
-    },
-    [focus, step],
-  );
-  const onDoubleClick = React.useCallback(() => {
-    const room = roomRef.current;
-    if (room === null) return;
-    applySplit(room, null);
-    if (splitKey !== null) clearCycleArcSplit(splitKey);
-  }, [roomRef, splitKey]);
-  return (
-    <div
-      ref={focusableRef}
-      className="tug-cycle-arc-divider"
-      data-slot="cycle-arc-divider"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Divider between the steps and the arc's panel"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      tabIndex={0}
-      onPointerDown={onPointerDown}
-      onKeyDown={onKeyDown}
-      onDoubleClick={onDoubleClick}
-    />
   );
 }
 
@@ -412,8 +288,9 @@ export interface CycleArcOpenProps {
   entry: CycleReadEntry;
   read: CycleRead;
   /**
-   * The surface drawing the opening. The shade stands the links and verbs in
-   * a panel beside the steps where both fit; the card keeps one column.
+   * The surface drawing the opening. The shade draws the brief alone under
+   * the work, and no notes; the card names the arc, its session and its
+   * brief, and says the notes.
    * @selector .tug-cycle-arc-open[data-host="rail"] | .tug-cycle-arc-open[data-host="shade"]
    */
   host: CycleLinesHost;
@@ -423,18 +300,18 @@ export interface CycleArcOpenProps {
   steps: readonly ArcStep[];
   /** The arc's record, once the server has answered for it. */
   record: ArcRecord | undefined;
-  /** The line's seat in the host's Tab walk, which the shade's divider follows. */
-  focus?: { group: string; order: number };
   /** Which parts the opening draws. Absent, every part. */
   shows?: CycleArcOpenShows;
 }
 
 /**
- * An arc's verbs, one row: the next step (Start on a ready arc, or the host's
- * Stop or Resume) at the leading edge, and every other verb at the trailing
- * edge, Drop last on an arc that has not started. Nothing at all when the arc
- * has no verb. The sidebar card draws it at the foot of an opened arc; the
- * shade pins it in its own foot, for the arc in hand.
+ * An arc's verbs, one row: every verb but the next step from the leading
+ * edge, the host's as icons that open into their words under the pointer and
+ * Drop after them on an arc that has not started, and the next step (Start
+ * on a ready arc, or the host's Stop or Resume) alone at the trailing edge.
+ * Nothing at all when the arc has no verb. The sidebar card draws it at the
+ * foot of an opened arc; the shade pins it in its own foot, for the arc in
+ * hand.
  */
 export function CycleArcVerbs({
   entry,
@@ -451,7 +328,6 @@ export function CycleArcVerbs({
   if (!start && !hosted && !drop) return null;
   return (
     <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
-      {start ? <CycleStartButton entry={entry} read={read} onStart={onStart} /> : null}
       {hosted ? <div className="tug-cycle-arc-verbs-host">{verbRow}</div> : null}
       {drop ? (
         <span className="tug-cycle-arc-drop" data-slot="cycle-surface-drop">
@@ -460,11 +336,16 @@ export function CycleArcVerbs({
           </TugPushButton>
         </span>
       ) : null}
+      {start ? <CycleStartButton entry={entry} read={read} onStart={onStart} /> : null}
     </div>
   );
 }
 
-/** What a press on an arc opens: its steps, a note where there is one, and its foot. */
+/**
+ * What a press on an arc opens: its work and the keeper's account, then on
+ * the shade the brief alone, and on the sidebar card the notes, what the
+ * arc is made of and its verbs.
+ */
 export function CycleArcOpen({
   entry,
   read,
@@ -472,7 +353,6 @@ export function CycleArcOpen({
   headed,
   steps,
   record,
-  focus,
   shows = CYCLE_ARC_OPEN_ALL,
 }: CycleArcOpenProps): React.ReactElement {
   const { body } = React.useContext(CycleHostPartsContext);
@@ -482,29 +362,14 @@ export function CycleArcOpen({
   const item = cycleDropName(entry);
   const refusal = useCycleDropRefusal(read.id, item);
   const stands = cycleArcStandsWords(entry, steps.length, record);
+  const shade = host === "shade";
   const notes = cycleArcNotes(read.keeper, entry);
   const atoms = cycleArcFootAtoms(entry);
-  // The shade's divider: where the card keeps it, and where it stands. A
-  // card's stored share enters through the store ([L02]) and is written to
-  // the room before paint ([L06]).
-  const cardId = React.useContext(CardIdContext);
-  const splitKey = host === "shade" && cardId !== null ? cycleArcSplitKey(cardId) : null;
-  const readSplit = React.useCallback(() => (splitKey !== null ? readCycleArcSplit(splitKey) : null), [splitKey]);
-  const split = useSyncExternalStore(subscribeCycleArcSplit, readSplit);
-  const roomRef = React.useRef<HTMLDivElement | null>(null);
-  React.useLayoutEffect(() => {
-    if (roomRef.current !== null) applySplit(roomRef.current, split);
-  }, [split]);
   const briefName = "path" in atoms.brief ? (atoms.brief.path.split("/").pop() ?? atoms.brief.path) : null;
   return (
     <div className="tug-cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
-      {/* The room: on the shade, where both fit, the work and its notes lead
-          and the foot's links are a panel beside them. Elsewhere both
-          wrappers are transparent, and the opening is one column. Each part
-          is drawn only where the host shows it. */}
-      <div className="tug-cycle-arc-room" ref={roomRef}>
-        {shows.steps ? (
-        <div className="tug-cycle-arc-main" data-slot="cycle-arc-main">
+      {shows.steps ? (
+        <>
           {/* The work: the arc's title where its line drew none, and its steps. */}
           <div className="tug-cycle-arc-work">
             {headed ? <span className="tug-cycle-arc-open-title">{cycleLineTitle(entry)}</span> : null}
@@ -528,68 +393,70 @@ export function CycleArcOpen({
               </span>
             ) : null}
           </div>
-          {notes.gate !== undefined ? <span className="tug-cycle-surface-note">{notes.gate}</span> : null}
-          {notes.stale !== undefined ? <span className="tug-cycle-surface-note">{notes.stale}</span> : null}
-          {notes.unlisted !== undefined ? <span className="tug-cycle-surface-quiet">{notes.unlisted}</span> : null}
+          {/* The notes are the sidebar card's: the shade draws none. */}
+          {!shade && notes.gate !== undefined ? <span className="tug-cycle-surface-note">{notes.gate}</span> : null}
+          {!shade && notes.stale !== undefined ? <span className="tug-cycle-surface-note">{notes.stale}</span> : null}
+          {!shade && notes.unlisted !== undefined ? <span className="tug-cycle-surface-quiet">{notes.unlisted}</span> : null}
           <CycleKeeperBlocks read={read} on={entry.key} />
-        </div>
-        ) : null}
-        {host === "shade" && shows.steps && shows.links ? (
-          <CycleArcDivider roomRef={roomRef} splitKey={splitKey} split={split} {...(focus !== undefined ? { focus } : {})} />
-        ) : null}
-        {shows.links || shows.verbs ? (
+        </>
+      ) : null}
+      {shows.links || shows.verbs ? (
         <div className="tug-cycle-arc-foot" data-slot="cycle-arc-foot">
-          {/* What the arc is made of, one row each: named in one column, or
-              bare in the shade's panel, where each atom says what it is. */}
-          {shows.links ? (
-          <dl className="tug-cycle-arc-about" data-slot="cycle-arc-about">
-            {atoms.arc !== undefined ? (
-              <div className="tug-cycle-arc-about-row">
-                <dt className="tug-cycle-surface-eyebrow">Arc</dt>
-                <dd>
-                  <TugArcAtom name={atoms.arc} />
-                </dd>
-              </div>
-            ) : null}
-            {atoms.session !== undefined ? (
-              <div className="tug-cycle-arc-about-row">
-                <dt className="tug-cycle-surface-eyebrow">Session</dt>
-                <dd>
-                  <CycleSessionChip session={atoms.session} />
-                </dd>
-              </div>
-            ) : null}
-            <div className="tug-cycle-arc-about-row">
-              <dt className="tug-cycle-surface-eyebrow">Brief</dt>
-              <dd className="tug-cycle-arc-brief" data-slot="cycle-arc-brief">
-                {"path" in atoms.brief ? (
-                  host === "shade" && briefName !== null ? (
-                    // The shade's brief: a size smaller, and cut in the middle
-                    // so its `-brief.md` end stays in view.
-                    <TugAtomRef
-                      entity={{ kind: "file", path: atoms.brief.path }}
-                      label={
-                        <TugLabel size="xs" maxLines={1} ellipsis="middle">
-                          {briefName}
-                        </TugLabel>
-                      }
-                    />
-                  ) : (
-                    <TugAtomRef entity={{ kind: "file", path: atoms.brief.path }} />
-                  )
-                ) : (
-                  // A brief no longer on disk is named, and is not a link.
-                  <span className="tug-cycle-surface-quiet">{atoms.brief.name}</span>
-                )}
-              </dd>
+          {!shows.links ? null : shade ? (
+            // The shade's line already names the arc and its session, so the
+            // brief stands alone, bare: a size smaller, and cut in the middle
+            // so its `-brief.md` end stays in view.
+            <div className="tug-cycle-arc-brief" data-slot="cycle-arc-brief">
+              {"path" in atoms.brief && briefName !== null ? (
+                <TugAtomRef
+                  entity={{ kind: "file", path: atoms.brief.path }}
+                  label={
+                    <TugLabel size="xs" maxLines={1} ellipsis="middle">
+                      {briefName}
+                    </TugLabel>
+                  }
+                />
+              ) : (
+                // A brief no longer on disk is named, and is not a link.
+                <span className="tug-cycle-surface-quiet">{"name" in atoms.brief ? atoms.brief.name : ""}</span>
+              )}
             </div>
-          </dl>
-          ) : null}
+          ) : (
+            // What the arc is made of, one named row each.
+            <dl className="tug-cycle-arc-about" data-slot="cycle-arc-about">
+              {atoms.arc !== undefined ? (
+                <div className="tug-cycle-arc-about-row">
+                  <dt className="tug-cycle-surface-eyebrow">Arc</dt>
+                  <dd>
+                    <TugArcAtom name={atoms.arc} />
+                  </dd>
+                </div>
+              ) : null}
+              {atoms.session !== undefined ? (
+                <div className="tug-cycle-arc-about-row">
+                  <dt className="tug-cycle-surface-eyebrow">Session</dt>
+                  <dd>
+                    <CycleSessionChip session={atoms.session} />
+                  </dd>
+                </div>
+              ) : null}
+              <div className="tug-cycle-arc-about-row">
+                <dt className="tug-cycle-surface-eyebrow">Brief</dt>
+                <dd className="tug-cycle-arc-brief" data-slot="cycle-arc-brief">
+                  {"path" in atoms.brief ? (
+                    <TugAtomRef entity={{ kind: "file", path: atoms.brief.path }} />
+                  ) : (
+                    // A brief no longer on disk is named, and is not a link.
+                    <span className="tug-cycle-surface-quiet">{atoms.brief.name}</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          )}
           {/* The verbs, a row of their own, where the host does not pin them. */}
           {shows.verbs ? <CycleArcVerbs entry={entry} read={read} /> : null}
         </div>
-        ) : null}
-      </div>
+      ) : null}
       {/* A refused Drop is said under the verbs that pressed it: here where
           the opening draws them, and in the host's foot where it pins them. */}
       {shows.verbs && refusal !== null ? (
