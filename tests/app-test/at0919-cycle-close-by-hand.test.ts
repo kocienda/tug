@@ -217,22 +217,32 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
           nameRight: number;
           trackRight: number;
           headRight: number;
+          headMid: number;
+          tileMid: number;
+          headTall: number;
+          tileTall: number;
         } | null>(
           `(() => {
              const line = document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-asset"][data-state="running"] [data-slot="cycle-arc-line"]`)});
              const head = line?.querySelector('[data-slot="cycle-arc-head"]');
              const name = head?.querySelector('[data-slot="cycle-arc-title"]');
              const track = head?.querySelector('.tug-cycle-arc-mark[data-kind="track"]');
-             if (!head || !name || !track) return null;
+             const tile = line?.querySelector('[data-slot="cycle-map-tile-face"]');
+             if (!head || !name || !track || !tile) return null;
              const n = name.getBoundingClientRect();
              const t = track.getBoundingClientRect();
              const h = head.getBoundingClientRect();
+             const f = tile.getBoundingClientRect();
              return {
                stacked: head.hasAttribute("data-stacked"),
                below: Math.round(t.top - n.bottom),
                nameRight: Math.round(n.right),
                trackRight: Math.round(t.right),
                headRight: Math.round(h.right),
+               headMid: Math.round(((h.top + h.bottom) / 2) * 10) / 10,
+               tileMid: Math.round(((f.top + f.bottom) / 2) * 10) / 10,
+               headTall: Math.round(h.height * 10) / 10,
+               tileTall: Math.round(f.height * 10) / 10,
              };
            })()`,
         );
@@ -241,6 +251,8 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
         expect(head!.stacked, "which stack").toBe(true);
         expect(head!.below, "the track stands under the name").toBeGreaterThanOrEqual(0);
         expect(head!.headRight - head!.nameRight, "the name has the line's whole width").toBeLessThanOrEqual(1);
+        expect(Math.abs(head!.headMid - head!.tileMid), "the two rows centre on the tile").toBeLessThanOrEqual(1);
+        expect(head!.headTall - head!.tileTall, "and stand about the tile's height, set close").toBeLessThanOrEqual(4);
 
         // ── The arc lands: Drop All and Shelve are offered ─────────────────
         const joined = run(["arc", "join", ARC_NAME, "--json"]);

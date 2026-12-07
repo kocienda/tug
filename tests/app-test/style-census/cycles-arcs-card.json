@@ -420,7 +420,7 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "304.921875px"
+    "width": "302.421875px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-drop-all\"]": {
     "align-items": "center",
