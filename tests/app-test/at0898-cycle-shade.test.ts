@@ -488,6 +488,26 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
            })()`,
         );
         note("at0898 the session's arc, opened", JSON.stringify(own));
+        // The session's dot stands in the steps' column of dots: its centre
+        // and every step dot's centre share one vertical line.
+        const dots = await app.body("A").evalJS<{ session: number | null; steps: number[] }>(
+          `(() => {
+             const list = document.querySelector(${JSON.stringify(LIST)});
+             const centre = (el) => { const b = el.getBoundingClientRect(); return Math.round((b.left + b.width / 2) * 2) / 2; };
+             const dot = list.querySelector('[data-slot="cycle-arc-line"] .tug-cycle-arc-lockup .tug-session-identity-dot');
+             const open = list.querySelector('[data-slot="cycle-arc-open"]');
+             return {
+               session: dot === null ? null : centre(dot),
+               steps: Array.from(open.querySelectorAll(".arc-step-list-item .tug-popup-list-item-lead > *")).map(centre),
+             };
+           })()`,
+        );
+        note("at0898 the dots' column", JSON.stringify(dots));
+        expect(dots.session, "the session's dot is drawn").not.toBeNull();
+        expect(dots.steps.length, "and the steps' dots").toBeGreaterThan(0);
+        for (const step of dots.steps) {
+          expect(Math.abs(step - dots.session!), "each step's dot is centred under the session's").toBeLessThanOrEqual(1);
+        }
         expect(own.titles, "the arc's title is drawn once").toBe(1);
         expect(own.lineTracks, "its track is not drawn on the line").toBe(0);
         expect(own.headTracks, "it is drawn in the shade's head").toBe(1);

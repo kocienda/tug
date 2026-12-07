@@ -257,10 +257,15 @@
   min-width: 0;
 }
 
-/* The lockup stands clear of the tile, so its session dot does not crowd
-   the tile's ring. */
-.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-number + * {
-  margin-inline-start: var(--tug-space-sm);
+/* The session's dot stands in the steps' column of dots, on both hosts. The
+   lockup starts on the indent the steps start on, but a step centres its
+   17px dot in a 22px lead box (`--tugx-arc-step-lead-width` in
+   `arc-step-list.css`) while the lockup's 16px dot
+   (`TUG_SESSION_IDENTITY_LINE_DOT_SIZE`) leads it flush, so the lockup steps
+   in by the difference of the two halves. On the shade that also stands it
+   clear of the tile. */
+.tug-cycle-arc-lockup {
+  margin-inline-start: calc((22px - 16px) / 2);
 }
 
 /* The brief: alone under the work, bare, a size smaller, and cut in the
