@@ -107,6 +107,33 @@
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
+/* The card's name and how the arc stands, after the tile: one row, the name
+   first and the mark at the trailing edge. */
+.tug-cycle-arc-head {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* A running arc's track is a row of its own under its name, so the name has
+   the line's whole width and the track the same width under it. */
+.tug-cycle-arc-head[data-stacked] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tug-space-2xs);
+}
+
+.tug-cycle-arc-head[data-stacked] .tug-cycle-arc-title {
+  flex: none;
+  min-width: 0;
+}
+
+.tug-cycle-arc-head[data-stacked] .tug-cycle-arc-mark[data-kind="track"] {
+  flex: none;
+}
+
 /* The short name takes what the mark leaves, and keeps five ems of it: past
    that the track's reading is cut instead. */
 .tug-cycle-arc-title {

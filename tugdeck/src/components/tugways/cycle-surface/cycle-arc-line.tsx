@@ -2,10 +2,10 @@
  * CycleArcLine — one arc of a cycle as one line, and what a press on it opens.
  *
  * The line is the arc's number, its short name, and how it stands: a running
- * arc's complete track with its phase and fraction, or a word for any other
- * state. The short name is what stands before the title's colon, with the
- * whole title on hover; it keeps a few letters however narrow the card, and
- * past that the track's reading word gives way. A thing that needs the user
+ * arc's complete track with its phase and fraction, on a row of its own
+ * under the name so the name has the line's whole width, or a word for any
+ * other state, beside the name. The short name is what stands before the
+ * title's colon, with the whole title on hover. A thing that needs the user
  * is a dot by the number, and its words are inside.
  *
  * A press opens one column, laid out the same on both hosts and stepped in to
@@ -246,19 +246,28 @@ export function CycleArcLine({
             </>
           )}
         </span>
+        {/* On the card the name and how the arc stands share the line, except
+            a track, which takes a row of its own under the name so the name
+            has the whole width. */}
         {shade ? null : (
-          <TugTooltip content={title}>
-            <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
-              {cycleLineShortTitle(entry)}
-            </span>
-          </TugTooltip>
+          <span
+            className="tug-cycle-arc-head"
+            data-slot="cycle-arc-head"
+            data-stacked={cycleLineMark(entry).kind === "track" || undefined}
+          >
+            <TugTooltip content={title}>
+              <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
+                {cycleLineShortTitle(entry)}
+              </span>
+            </TugTooltip>
+            <CycleArcMark entry={entry} />
+          </span>
         )}
         {shade && atoms.session !== undefined ? (
           <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
         ) : shade && atoms.arc !== undefined ? (
           <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
         ) : null}
-        {shade ? null : <CycleArcMark entry={entry} />}
       </button>
       {open ? (
         <CycleArcOpen

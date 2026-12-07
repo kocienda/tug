@@ -21,6 +21,8 @@
  *
  *   1. While the arc is open the cycle's menu offers only the map: no Drop
  *      All and no Shelve, so a cycle is not closed over running work.
+ *      Its line stacks the running arc's name over its track, so the name
+ *      has the line's whole width.
  *   2. Once it lands the menu offers Shelve and Drop All…. Choosing Drop All…
  *      names what will be dropped, "Drop entry 2", beside Drop All and
  *      Cancel; nothing is dropped yet, and the count stays on the cycle's
@@ -34,6 +36,8 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.css
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/lib/cycle-drop.ts
  * @covers tugrust/crates/tugcast/src/feeds/agent_supervisor/control/records.rs
@@ -207,6 +211,36 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
         expect(await offered(), "a cycle with an arc running offers only the map").toEqual(["map"]);
         expect(atGlance.close, "so no Drop All").toEqual([]);
         expect(atGlance.foot, "and no row at its foot").toBe(false);
+        const head = await rail.evalJS<{
+          stacked: boolean;
+          below: number;
+          nameRight: number;
+          trackRight: number;
+          headRight: number;
+        } | null>(
+          `(() => {
+             const line = document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-asset"][data-state="running"] [data-slot="cycle-arc-line"]`)});
+             const head = line?.querySelector('[data-slot="cycle-arc-head"]');
+             const name = head?.querySelector('[data-slot="cycle-arc-title"]');
+             const track = head?.querySelector('.tug-cycle-arc-mark[data-kind="track"]');
+             if (!head || !name || !track) return null;
+             const n = name.getBoundingClientRect();
+             const t = track.getBoundingClientRect();
+             const h = head.getBoundingClientRect();
+             return {
+               stacked: head.hasAttribute("data-stacked"),
+               below: Math.round(t.top - n.bottom),
+               nameRight: Math.round(n.right),
+               trackRight: Math.round(t.right),
+               headRight: Math.round(h.right),
+             };
+           })()`,
+        );
+        note("at0919 the running line's head", JSON.stringify(head));
+        expect(head, "the running line has a name and a track").not.toBeNull();
+        expect(head!.stacked, "which stack").toBe(true);
+        expect(head!.below, "the track stands under the name").toBeGreaterThanOrEqual(0);
+        expect(head!.headRight - head!.nameRight, "the name has the line's whole width").toBeLessThanOrEqual(1);
 
         // ── The arc lands: Drop All and Shelve are offered ─────────────────
         const joined = run(["arc", "join", ARC_NAME, "--json"]);
