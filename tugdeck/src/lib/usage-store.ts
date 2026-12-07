@@ -9,9 +9,14 @@
  * every card, reached through {@link UsageContext}.
  *
  * The raw panel text is parsed into {@link UsageData} by {@link parseUsageText}
- * so the reactive snapshot the sheet reads is already graphical-ready. A short
- * freshness window lets a re-open reuse the last result instead of re-shelling
- * `claude` each time.
+ * so the reactive snapshot the sheet reads is already graphical-ready.
+ *
+ * Every open asks tugcast, which decides whether a kept result still answers:
+ * it probes who is signed in first and reuses a result only for the account it
+ * was fetched as, so a switch made outside Tug is never answered with the old
+ * account's panel. A request is never left waiting: one made while the socket
+ * is down is sent again when it comes back, and one with no answer by
+ * {@link ANSWER_DEADLINE_MS} becomes an error the sheet's Refresh can retry.
  *
  * **Laws:** [L02] external state enters React through `useSyncExternalStore`.
  *
@@ -94,26 +99,49 @@ function parseAccount(raw: unknown): UsageAccount | null {
   return { email, subscriptionType };
 }
 
-/** Re-fetch only when the last successful result is older than this. */
-const FRESHNESS_MS = 30_000;
+/**
+ * How long a request may go unanswered before it is an error. tugcast bounds
+ * its own work at 35 s (a 5 s auth probe and a 30 s `/usage` run), so an
+ * answer later than this is one that was lost, not one that is slow.
+ */
+export const ANSWER_DEADLINE_MS = 45_000;
+
+/** What a request that ran past {@link ANSWER_DEADLINE_MS} reads as. */
+export const NO_ANSWER_ERROR = "Usage didn't answer. Try Refresh.";
+
+/** Arm a one-shot timer; returns its cancel. A seam for tests. */
+export type ScheduleFn = (fn: () => void, ms: number) => () => void;
+
+const defaultSchedule: ScheduleFn = (fn, ms) => {
+  const id = setTimeout(fn, ms);
+  return () => clearTimeout(id);
+};
 
 export class UsageStore extends Subscribable {
   private _snapshot: UsageStoreSnapshot = IDLE_SNAPSHOT;
   private readonly _connection: TugConnection;
   private readonly _feedStore: FeedStore;
   private readonly _unsubscribeFeed: () => void;
+  private readonly _unsubscribeDisconnect: () => void;
   private _lastPayloadRef: unknown = undefined;
   private _seq = 0;
-  private _lastReadyAt = 0;
-  private _nowMs: () => number;
+  private _force = false;
+  private readonly _schedule: ScheduleFn;
+  private _cancelDeadline: (() => void) | null = null;
 
-  constructor(connection: TugConnection, nowMs: () => number = () => Date.now()) {
+  constructor(connection: TugConnection, schedule: ScheduleFn = defaultSchedule) {
     super();
     this._connection = connection;
-    this._nowMs = nowMs;
+    this._schedule = schedule;
     // USAGE carries no workspace_key — account-global, intentionally unfiltered.
     this._feedStore = new FeedStore(connection, [FeedId.USAGE]);
     this._unsubscribeFeed = this._feedStore.subscribe(() => this._onFeedUpdate());
+    // An answer addressed to the page before a reconnect is gone with the old
+    // socket, and a request made while it was down was never sent; either way
+    // the request still waiting goes out again on the new one.
+    this._unsubscribeDisconnect = connection.onDisconnectState((state) => {
+      if (!state.disconnected && this._snapshot.phase === "loading") this._send();
+    });
   }
 
   private _onFeedUpdate(): void {
@@ -125,6 +153,7 @@ export class UsageStore extends Subscribable {
     if (wire === null) return;
     // Only accept the response correlated to the in-flight request.
     if (wire.request_id !== this._snapshot.requestId) return;
+    this._clearDeadline();
 
     if (!wire.ok) {
       this._set({
@@ -137,7 +166,6 @@ export class UsageStore extends Subscribable {
       });
       return;
     }
-    this._lastReadyAt = this._nowMs();
     this._set({
       phase: "ready",
       requestId: wire.request_id,
@@ -149,20 +177,15 @@ export class UsageStore extends Subscribable {
   }
 
   /**
-   * Request the usage panel. Reuses a recent successful result within
-   * {@link FRESHNESS_MS} (a re-open shouldn't re-shell `claude`); `force`
-   * overrides that for an explicit refresh.
+   * Request the usage panel. tugcast answers a plain request from a result it
+   * kept for the same account, if it is recent; `force` is an explicit
+   * Refresh, which asks for a fresh run. A new request supersedes one still
+   * waiting, so Refresh is never blocked by an answer that is not coming.
    */
   requestUsage(force = false): void {
-    if (
-      !force &&
-      this._snapshot.phase === "ready" &&
-      this._nowMs() - this._lastReadyAt < FRESHNESS_MS
-    ) {
-      return;
-    }
     this._seq += 1;
     const requestId = `usage-${this._seq}`;
+    this._force = force;
     this._set({
       phase: "loading",
       requestId,
@@ -171,8 +194,28 @@ export class UsageStore extends Subscribable {
       error: null,
       account: this._snapshot.account,
     });
-    const bytes = new TextEncoder().encode(JSON.stringify({ requestId }));
-    this._connection.send(FeedId.USAGE_QUERY, bytes);
+    this._send();
+    this._clearDeadline();
+    this._cancelDeadline = this._schedule(() => this._onDeadline(requestId), ANSWER_DEADLINE_MS);
+  }
+
+  /** Send the waiting request. A refusal (socket down) is retried on reconnect. */
+  private _send(): void {
+    const requestId = this._snapshot.requestId;
+    if (requestId === null) return;
+    const bytes = new TextEncoder().encode(JSON.stringify({ requestId, force: this._force }));
+    this._connection.trySend(FeedId.USAGE_QUERY, bytes);
+  }
+
+  private _onDeadline(requestId: string): void {
+    this._cancelDeadline = null;
+    if (this._snapshot.phase !== "loading" || this._snapshot.requestId !== requestId) return;
+    this._set({ ...this._snapshot, phase: "error", error: NO_ANSWER_ERROR });
+  }
+
+  private _clearDeadline(): void {
+    this._cancelDeadline?.();
+    this._cancelDeadline = null;
   }
 
   private _set(next: UsageStoreSnapshot): void {
@@ -202,7 +245,6 @@ export class UsageStore extends Subscribable {
       });
       return;
     }
-    this._lastReadyAt = this._nowMs();
     this._set({
       phase: "ready",
       requestId: wire.request_id,
@@ -214,6 +256,8 @@ export class UsageStore extends Subscribable {
   }
 
   dispose(): void {
+    this._clearDeadline();
+    this._unsubscribeDisconnect();
     this._unsubscribeFeed();
     this._feedStore.dispose();
     this.clearListeners();

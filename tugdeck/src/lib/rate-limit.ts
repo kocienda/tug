@@ -172,17 +172,30 @@ export interface UsageBulletinFire {
 
 /**
  * The policy's memory: which barriers already fired in the current
- * reset window. The window is keyed by `(rateLimitType, resetsAt)` —
- * when either changes, a new window opened and every barrier re-arms.
+ * reset window. A window is keyed by `(rateLimitType, resetsAt)` — a key
+ * never seen before is a new window, and every barrier in it is armed.
+ *
+ * Every window still open is remembered, not only the latest. Sessions
+ * started under two accounts each report their own account's window, so
+ * after an account switch the latest frame alternates between two keys;
+ * remembering only the last one re-armed the other on every alternation
+ * and fired its bulletin again and again. A window is forgotten once its
+ * reset has passed.
  */
 export interface UsageBulletinState {
-  windowKey: string;
-  fired: number[];
+  windows: readonly UsageBulletinWindow[];
+}
+
+/** One reset window's memory: its key, when it resets, and what fired in it. */
+export interface UsageBulletinWindow {
+  key: string;
+  /** Unix epoch seconds; 0 when the frame carried none. */
+  resetsAt: number;
+  fired: readonly number[];
 }
 
 export const USAGE_BULLETIN_IDLE: UsageBulletinState = Object.freeze({
-  windowKey: "",
-  fired: [],
+  windows: [],
 });
 
 /**
@@ -194,14 +207,24 @@ export const USAGE_BULLETIN_IDLE: UsageBulletinState = Object.freeze({
  * `utilization` is the CLI's 0–1 fraction; when absent (older CLIs)
  * the status enum falls back: `allowed_warning` arms the 90 barrier,
  * `rejected` the 100 barrier.
+ *
+ * A frame whose window has already reset fires nothing: it is a report
+ * about a window that no longer binds anyone, as a replayed frame or a
+ * session still on the account the user switched away from can carry.
  */
 export function nextUsageBulletin(
   state: UsageBulletinState,
   info: RateLimitInfo,
   nowMs: number,
 ): { state: UsageBulletinState; fire: UsageBulletinFire | null } {
-  const windowKey = `${info.rateLimitType}:${info.resetsAt}`;
-  const fired = state.windowKey === windowKey ? state.fired : [];
+  const key = `${info.rateLimitType}:${info.resetsAt}`;
+  const nowSec = Math.floor(nowMs / 1000);
+  const open = (w: UsageBulletinWindow): boolean => w.resetsAt <= 0 || w.resetsAt > nowSec;
+  const others = state.windows.filter((w) => w.key !== key && open(w));
+  if (info.resetsAt > 0 && info.resetsAt <= nowSec) {
+    return { state: { windows: others }, fire: null };
+  }
+  const fired = state.windows.find((w) => w.key === key)?.fired ?? [];
 
   const pct =
     typeof info.utilization === "number"
@@ -219,13 +242,16 @@ export function nextUsageBulletin(
     nextFired.push(threshold);
     highestNew = threshold;
   }
+  const next: UsageBulletinState = {
+    windows: [...others, { key, resetsAt: info.resetsAt, fired: nextFired }],
+  };
   if (highestNew === null) {
-    return { state: { windowKey, fired: nextFired }, fire: null };
+    return { state: next, fire: null };
   }
   const resets = formatResetCountdown(info.resetsAt, nowMs);
   const limited = highestNew >= 100 || info.status === STATUS_REJECTED;
   return {
-    state: { windowKey, fired: nextFired },
+    state: next,
     fire: {
       tone: limited ? "danger" : "caution",
       message: limited

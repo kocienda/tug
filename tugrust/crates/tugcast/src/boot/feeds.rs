@@ -644,21 +644,21 @@ pub(crate) fn feeds(
         struct RawUsageQuery {
             #[serde(rename = "requestId")]
             request_id: Option<String>,
+            /// The sheet's Refresh: answered only by a fetch that just finished.
+            #[serde(default)]
+            force: bool,
         }
         while let Some(ClientFrame { client_id, frame }) = usage_input_rx.recv().await {
-            let request_id = serde_json::from_slice::<RawUsageQuery>(&frame.payload)
-                .ok()
-                .and_then(|r| r.request_id)
-                .unwrap_or_default();
+            let query = serde_json::from_slice::<RawUsageQuery>(&frame.payload).ok();
+            let force = query.as_ref().is_some_and(|q| q.force);
+            let request_id = query.and_then(|q| q.request_id).unwrap_or_default();
             let response_tx = usage_response_tx_loop.clone();
             tokio::spawn(async move {
-                // Probe the login alongside the panel so the sheet can say
-                // whose usage it is showing; the probe is local and fast, so
-                // running it concurrently costs the fetch nothing.
-                let ((ok, text, error), auth) = tokio::join!(
-                    crate::feeds::claude_usage::fetch_usage_text(),
-                    crate::feeds::claude_auth::probe(),
-                );
+                // The fetch probes the login first, so the sheet can say whose
+                // usage it is showing and a kept result is never reused across
+                // an account switch.
+                let ((ok, text, error), auth) =
+                    crate::feeds::claude_usage::fetch_usage(force).await;
                 let account = match auth {
                     crate::feeds::claude_auth::AuthState::LoggedIn(info) => {
                         Some(tugcast_core::types::UsageAccount {

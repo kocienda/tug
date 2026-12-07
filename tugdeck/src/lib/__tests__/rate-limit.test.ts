@@ -101,7 +101,7 @@ describe("nextUsageBulletin", () => {
   test("stays quiet below the first barrier", () => {
     const { state, fire } = nextUsageBulletin(USAGE_BULLETIN_IDLE, info({ utilization: 0.76 }), NOW);
     expect(fire).toBeNull();
-    expect(state.fired).toEqual([]);
+    expect(state.windows.map((w) => w.fired)).toEqual([[]]);
   });
 
   test("fires once per barrier, highest-new only, never repeating", () => {
@@ -135,6 +135,38 @@ describe("nextUsageBulletin", () => {
     state = nextUsageBulletin(state, info({ utilization: 0.86 }), NOW).state;
     const rolled = nextUsageBulletin(state, info({ utilization: 0.86, resetsAt: 3_000_000 }), NOW);
     expect(rolled.fire).not.toBeNull();
+  });
+
+  test("two accounts' windows alternating fire each window's barrier once", () => {
+    // After an account switch, sessions on the old account and on the new one
+    // each report their own window, so the latest frame flips between them.
+    const oldAccount = info({ status: "rejected", utilization: 1.0, resetsAt: 2_000_000 });
+    const newAccount = info({ utilization: 0.12, resetsAt: 2_500_000 });
+    let state = USAGE_BULLETIN_IDLE;
+    let r = nextUsageBulletin(state, oldAccount, NOW);
+    state = r.state;
+    expect(r.fire!.tone).toBe("danger");
+    for (let i = 0; i < 3; i++) {
+      r = nextUsageBulletin(state, newAccount, NOW);
+      state = r.state;
+      expect(r.fire).toBeNull();
+      r = nextUsageBulletin(state, oldAccount, NOW);
+      state = r.state;
+      expect(r.fire).toBeNull();
+    }
+  });
+
+  test("a window that has already reset fires nothing and is forgotten", () => {
+    const passed = info({ status: "rejected", utilization: 1.0, resetsAt: 999_000 });
+    const r = nextUsageBulletin(USAGE_BULLETIN_IDLE, passed, NOW);
+    expect(r.fire).toBeNull();
+    expect(r.state.windows).toEqual([]);
+    const later = nextUsageBulletin(
+      nextUsageBulletin(USAGE_BULLETIN_IDLE, info({ utilization: 0.9, resetsAt: 1_000_100 }), NOW).state,
+      info({ utilization: 0.1, resetsAt: 2_000_000 }),
+      NOW + 200_000,
+    );
+    expect(later.state.windows.map((w) => w.key)).toEqual(["five_hour:2000000"]);
   });
 
   test("status fallback arms 90 on allowed_warning when utilization is absent", () => {

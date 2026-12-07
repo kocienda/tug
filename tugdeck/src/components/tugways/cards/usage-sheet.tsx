@@ -250,7 +250,6 @@ function UsageSheetBody({
               size="sm"
               emphasis="outlined"
               onClick={() => usageStore.requestUsage(true)}
-              disabled={usage.phase === "loading"}
               data-testid="usage-refresh"
             >
               Refresh
@@ -283,6 +282,11 @@ function UsageSheetBody({
           </SheetNotice>
         ) : (
           <>
+            {usage.phase === "error" ? (
+              <SheetNotice layout="line" className="usage-sheet-notice" role="alert">
+                {usage.error ?? "Couldn't load usage."}
+              </SheetNotice>
+            ) : null}
             <UsageLimits data={data} totals={totals} />
             <UsageContributing data={data} />
           </>
