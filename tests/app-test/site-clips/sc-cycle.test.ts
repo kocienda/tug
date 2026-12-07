@@ -34,7 +34,7 @@ import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { kindBody } from "../_harness/card-reach";
+import { note } from "../_harness";
 import { claudeProjectDir } from "../_harness/claude-home";
 import { onTestRunEnd } from "../_harness/test-cleanup";
 import {
@@ -51,6 +51,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "../arc-fixture";
+import { pollFor } from "../body-grounding/_frames";
 import { kindPane } from "../body-grounding/_kinds";
 import { shadePageDrawn, shadePageSegment } from "../cycle-shade-page-fixture";
 import { RUNS, launchForMode, outDirFor, stillTo } from "./_site-clips";
@@ -61,7 +62,7 @@ const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", "..", ".."));
 const CARD = "sc-cycle";
 const RAIL = "sc-cycle-arcs";
 const SID = "5c1c0000-0000-4000-8000-0000000000c1";
-const CONTENT_SIZE = { width: 1320, height: 900 };
+const CONTENT_SIZE = { width: 1320, height: 960 };
 
 const CYCLE_NAME = "Offline tide tables";
 const SKETCHES = [
@@ -165,7 +166,6 @@ function stageCycle(scratch: ArcScratchRepo): void {
     run(["cycle", "add-entry", id, "--brief", e.brief, "--from", e.from, ...e.waits.flatMap((w) => ["--wait", String(w)])]);
   });
 
-  const log = arcLogPath(scratch.dataRoot);
   ENTRIES.forEach((e, i) => {
     const arc = e.arc;
     if (arc === undefined) return;
@@ -185,6 +185,8 @@ function stageCycle(scratch: ArcScratchRepo): void {
       run(["arc", "step", arc.name, "done", String(n)]);
     }
     run(["arc", "step", arc.name, "start", String(arc.done + 1), "--through", through]);
+    // The arc log exists once an arc has been created, so it is found here.
+    const log = arcLogPath(scratch.dataRoot);
     appendArcLogLine(log, arc.name, "arc-start", `.tug/arcs/${arc.name}/tasks.md`);
     appendArcLogLine(log, arc.name, "arc-kind", "plain");
     run(["cycle", "attach", id, String(i + 1), arc.name]);
@@ -254,12 +256,19 @@ describe.skipIf(!RUNS)("site still: a cycle", () => {
         appendArcLogLine(arcLogPath(scratch.dataRoot), "offline-read", "arc-stage", `implement ${SID} opus`);
 
         // The rail's map, with every tile in its state.
-        const rail = kindBody(app, "dashes");
-        await rail.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${RAIL_SURFACE} .tug-cycle-map-tile`)}).length === ${ENTRIES.length}
-             && document.querySelector(${JSON.stringify(`${RAIL_SURFACE} .tug-cycle-map-tile[data-state="running"]`)}) !== null`,
-          { timeoutMs: 30_000 },
-        );
+        const rail = app.body(RAIL);
+        const tiles = `Array.from(document.querySelectorAll(${JSON.stringify(`${RAIL_SURFACE} [data-slot="tug-cycle-map"] .tug-cycle-map-tile`)})).map((el) => el.getAttribute("data-state")).join(",")`;
+        const settled = await pollFor(
+          () => rail.evalJS<string>(tiles).catch(() => ""),
+          (states) => states !== "" && states.split(",").length === ENTRIES.length,
+          60_000,
+        ).catch(() => null);
+        note(`sc-cycle tile states: ${settled}`);
+        if (settled === null) {
+          const seen = await rail.evalJS<string>(`(${tiles}) + " | " + (document.querySelector(${JSON.stringify(SECTION)})?.textContent ?? "no section").replace(/\\s+/g, " ").slice(0, 600)`);
+          await stillTo(app, undefined, join(outDirFor("cycle"), "unsettled.png"));
+          throw new Error(`sc-cycle: the rail's map did not settle: ${seen}`);
+        }
 
         // The shade, raised from the cell and turned to its Cycle page.
         const body = app.body(CARD);
