@@ -296,12 +296,18 @@ export function SessionArcShade({
   const fitRef = useRef(false);
   // What a several-cycle shade holds, uncapped: its chrome, its list's rows
   // and the list's padding. The fitting rest is this under the cap, and the
-  // room the shade asks of its card's slot is this whole.
+  // room the shade asks of its card's slot is this whole. Every term is read
+  // from the same fractional boxes, so the answer is the same at any height
+  // the shade stands at: read in whole pixels, the chrome moved by a pixel
+  // with the height, and the fit written at a movement's end could differ
+  // from the one read a frame later, which stepped the shade again.
   const holdsOf = useCallback((root: HTMLElement): number | null => {
     const list = root.querySelector<HTMLElement>('[data-slot="cycle-surface-list"]');
     if (list === null) return null;
     const surface = list.closest<HTMLElement>('[data-slot="cycle-surface"]');
-    const chrome = root.offsetHeight - list.clientHeight + (surface !== null ? mapSqueezeOf(surface) : 0);
+    const chrome =
+      layoutPxOf(root.getBoundingClientRect().height - list.getBoundingClientRect().height) +
+      (surface !== null ? mapSqueezeOf(surface) : 0);
     const first = list.firstElementChild;
     const last = list.lastElementChild;
     const style = getComputedStyle(list);

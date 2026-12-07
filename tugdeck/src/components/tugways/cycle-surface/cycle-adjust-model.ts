@@ -21,6 +21,12 @@
 export const CYCLE_ADJUST_BEAT_MS = 300;
 /** How long the one movement takes, in ms, before `--tug-timing`. */
 export const CYCLE_ADJUST_MOVE_MS = 350;
+/**
+ * How long a page turn takes, in ms, before `--tug-timing`: the slide and the
+ * one movement both. A turn has no beat. One press picks a page, so there is
+ * no run of presses to wait out, and the page turns in the frame after it.
+ */
+export const CYCLE_SHADE_TURN_MS = 180;
 /** The longest the movement waits, after the beat, for an open row's record. */
 export const CYCLE_ADJUST_RECORD_WAIT_MS = 1000;
 /** The least of its rows a host shows when none is open, if it has that much. */
@@ -184,17 +190,17 @@ export class CycleAdjustBeat {
     this.o = o;
   }
 
-  /** (Re)start the beat, dropping a wait in progress. */
-  press(): void {
+  /** (Re)start the beat, dropping a wait in progress. `beatMs`: this run's beat, in place of the option's. */
+  press(beatMs?: number): void {
     this.stop();
     const run = this.run;
-    this.beatTimer = this.o.clock.setTimeout(() => this.end(run), this.o.beatMs());
+    this.beatTimer = this.o.clock.setTimeout(() => this.end(run), beatMs ?? this.o.beatMs());
   }
 
   /** Keep `change` to run at the beat's end, in place of any held before, and press. */
-  hold(change: () => void): void {
+  hold(change: () => void, beatMs?: number): void {
     this.held = change;
-    this.press();
+    this.press(beatMs);
   }
 
   /** Drop the pending beat, any wait and any held change, running nothing. */

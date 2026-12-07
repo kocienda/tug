@@ -81,8 +81,12 @@ export interface CycleAdjustPort {
    * run, in the order they were last held: one card draws several cycles
    * through one port, and a pick in one must not drop a pick in another, nor
    * a fold's. Absent, the slot is the surface.
+   *
+   * `timing` gives this run its own beat and move, unscaled, in place of the
+   * host's: a page turn holds with no beat and a short move. A later press
+   * with none puts the host's back.
    */
-  hold(surface: HTMLElement | null, change: () => void, slot?: unknown): void;
+  hold(surface: HTMLElement | null, change: () => void, slot?: unknown, timing?: CycleAdjustTiming): void;
   /** Drop a pending beat and any wait, applying what was held and moving nothing. */
   cancel(): void;
   /** Cancel, lift the map's squeeze, and put the host back at rest at once. */
@@ -95,6 +99,9 @@ export interface CycleAdjustOptions {
   /** The move, unscaled. Absent: `CYCLE_ADJUST_MOVE_MS`. */
   moveMs?: number;
 }
+
+/** One run's beat and move, unscaled, in place of the host's. */
+export type CycleAdjustTiming = CycleAdjustOptions;
 
 const OPEN_ROWS = '[data-slot="cycle-surface-asset"][data-open]';
 const AWAITING_ROW = '[data-slot="cycle-surface-asset"][data-open][data-awaiting]';
@@ -360,11 +367,13 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
   const subjectRef = useRef<HTMLElement | null>(null);
   const beatRef = useRef<CycleAdjustBeat | null>(null);
   const heldRef = useRef(new Map<unknown, () => void>());
+  // The move of the run in progress, when its hold gave one.
+  const runMoveRef = useRef<number | null>(null);
   useLayoutEffect(() => {
     hostRef.current = host;
     optsRef.current = opts;
   });
-  const moveMs = (): number => (optsRef.current?.moveMs ?? CYCLE_ADJUST_MOVE_MS) * getTugTiming();
+  const moveMs = (): number => (runMoveRef.current ?? optsRef.current?.moveMs ?? CYCLE_ADJUST_MOVE_MS) * getTugTiming();
   const port = useMemo<CycleAdjustPort>(() => {
     const name = (surface: HTMLElement | null): void => {
       if (surface === null) return;
@@ -387,24 +396,29 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
       press: (surface) => {
         name(surface);
         pending();
+        runMoveRef.current = null;
         beatRef.current?.press();
       },
-      hold: (surface, change, slot) => {
+      hold: (surface, change, slot, timing) => {
         name(surface);
         if (beatRef.current === null) {
           change();
           return;
         }
         pending();
+        runMoveRef.current = timing?.moveMs ?? null;
         const held = heldRef.current;
         const key = slot ?? surface;
         held.delete(key);
         held.set(key, change);
-        beatRef.current.hold(() => {
-          const changes = [...held.values()];
-          held.clear();
-          for (const each of changes) each();
-        });
+        beatRef.current.hold(
+          () => {
+            const changes = [...held.values()];
+            held.clear();
+            for (const each of changes) each();
+          },
+          timing?.beatMs !== undefined ? timing.beatMs * getTugTiming() : undefined,
+        );
       },
       cancel,
       reset: () => {
@@ -436,6 +450,7 @@ export function useCycleAdjust(host: CycleAdjustHost, opts?: CycleAdjustOptions)
         if (subject === null) return;
         delete subject.dataset[PENDING];
         settleSubject(subject, hostRef.current, moveMs());
+        runMoveRef.current = null;
       },
     });
     beatRef.current = beat;

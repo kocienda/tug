@@ -288,6 +288,22 @@ describe("CycleAdjustBeat", () => {
     expect(r.log).toEqual(["apply", "second", "settle"]);
   });
 
+  test("a hold with its own beat ends on that beat, and the next press is back on the option's", () => {
+    const r = rig();
+    r.beat.hold(() => r.log.push("page"), 0);
+    r.clock.advance(0);
+    expect(r.log).toEqual(["apply", "page"]);
+    r.clock.tick();
+    expect(r.log).toEqual(["apply", "page", "settle"]);
+    r.beat.press();
+    r.clock.advance(299);
+    r.clock.tick();
+    expect(r.settles()).toBe(1);
+    r.clock.advance(1);
+    r.clock.tick();
+    expect(r.settles()).toBe(2);
+  });
+
   test("a press after a hold keeps the held change", () => {
     const r = rig();
     r.beat.hold(() => r.log.push("view"));

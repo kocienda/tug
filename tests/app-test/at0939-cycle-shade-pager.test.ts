@@ -13,16 +13,18 @@
  *      and the arc's next step at its trailing edge: one named
  *      segment per page, Cycle then Arc, Arc's the current one, its words
  *      in an ink that is not the ground's.
- *   2. A press on Cycle's segment moves the switch in the frame of the
- *      press, while the page is still Arc; for the beat the shade's height
- *      holds, then it moves in one direction, through heights between where
- *      it was and where it lands, to the map the Cycle page holds. The new
- *      page slid in from the left, the side its segment stands on, and the
- *      card keeps it.
+ *   2. A press on Cycle's segment moves the switch at once, and the page
+ *      turns with no beat: the shade starts moving within a few frames of
+ *      the press, moves in one direction, through heights between where it
+ *      was and where it lands, to the map the Cycle page holds, and has
+ *      landed within the turn's time. Then it stands still: no step after
+ *      the movement, which is how a fit read in whole pixels showed itself.
+ *      The new page slid in from the left, the side its segment stands on,
+ *      and the card keeps it.
  *   3. With the keyboard on the switch, Right Arrow turns back to Arc, the
- *      page after: the same beat, the same one movement with no cut, to the
- *      open arc the Arc page holds, the slide from the right, and the card
- *      keeps Arc.
+ *      page after: the same prompt start, the same one movement with no cut
+ *      and no step after it, to the open arc the Arc page holds, the slide
+ *      from the right, and the card keeps Arc.
  *
  * This file asserted the pager as four dots. The dots are replaced by the
  * named switch, and the two-page shade has one turn each way to assert.
@@ -57,15 +59,19 @@ import {
   armAdjustRecorder,
   collectAdjustSamples,
   expectFrames,
-  expectHeldForBeat,
   expectOneMovement,
   lastSample,
-  pageBeatMs,
   type AdjustSample,
 } from "./cycle-adjust-probe";
 import { SHADE_PAGE_DOMAIN, shadePageKey } from "./cycle-shade-page-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
+/** The product's page turn, unscaled (`CYCLE_SHADE_TURN_MS`). */
+const TURN_MS = 180;
+/** The longest from the press to the shade's first move: the next task, a commit, a frame. */
+const TURN_START_MS = 100;
+/** The time past the turn by which the easing's sub-pixel tail is over. */
+const TURN_SLACK_MS = 150;
 const TEST_TIMEOUT_MS = 180_000;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000939";
@@ -180,27 +186,40 @@ const settledCondition = `(() => {
  * 1 from the right, -1 from the left. The running arc's track breathes for as
  * long as it is drawn, so only the slide's own animation is read.
  */
-async function slideFrom(card: BodyApp): Promise<number> {
-  await card.waitForCondition<boolean>(
+async function armSlide(card: BodyApp): Promise<void> {
+  // The slide is shorter than a poll, so a frame watcher armed before the
+  // press reads it as it starts.
+  await card.evalJS<boolean>(
     `(() => {
-       const list = document.querySelector(${JSON.stringify(LIST)});
-       const slide = list?.getAnimations().find((a) => a.playState === "running" && a.effect.getKeyframes().some((k) => k.transform !== undefined));
-       if (slide === undefined) return false;
-       const from = String(slide.effect.getKeyframes()[0].transform ?? "");
-       window.__at0939Slide = from.includes("-") ? -1 : 1;
+       window.__at0939Slide = null;
+       const start = performance.now();
+       const look = () => {
+         const list = document.querySelector(${JSON.stringify(LIST)});
+         const slide = list?.getAnimations().find((a) => a.playState === "running" && a.effect.getKeyframes().some((k) => k.transform !== undefined));
+         if (slide !== undefined) {
+           const from = String(slide.effect.getKeyframes()[0].transform ?? "");
+           window.__at0939Slide = from.includes("-") ? -1 : 1;
+           return;
+         }
+         if (performance.now() - start < 3000) requestAnimationFrame(look);
+       };
+       requestAnimationFrame(look);
        return true;
      })()`,
-    { timeoutMs: 4000 },
   );
+}
+
+async function slideFrom(card: BodyApp): Promise<number> {
+  await card.waitForCondition<boolean>(`window.__at0939Slide !== null`, { timeoutMs: 4000 });
   return card.evalJS<number>("window.__at0939Slide");
 }
 
 /** The movement is over: nothing pending, the shade still, and no slide running. */
-async function awaitTurned(card: BodyApp, beatMs: number): Promise<void> {
+async function awaitTurned(card: BodyApp, turnMs: number): Promise<void> {
   await card.waitForCondition<boolean>(
     `(() => {
        const rec = window.__cycleAdjustRec;
-       if (!rec || rec.t0 === null || performance.now() - rec.t0 < ${beatMs} + 120) return false;
+       if (!rec || rec.t0 === null || performance.now() - rec.t0 < ${turnMs} + 120) return false;
        const surface = document.querySelector(${JSON.stringify(SURFACE)});
        const shade = document.querySelector(${JSON.stringify(SHADE)});
        if (!surface || !shade) return false;
@@ -232,6 +251,26 @@ function expectNoCut(samples: readonly AdjustSample[], label: string): void {
   expect(between.length, `${label}: frames between ${from} and ${to}`).toBeGreaterThanOrEqual(2);
 }
 
+/**
+ * Prompt and done: the shade starts moving within `TURN_START_MS` of the
+ * press, has landed within a pixel of where it ends by the turn's time and
+ * `TURN_SLACK_MS`, and from then on stands still to the tenth of a pixel.
+ */
+function expectPromptTurn(samples: readonly AdjustSample[], turnMs: number, label: string): void {
+  const before = samples.filter((s) => s.t < 0);
+  const from = (before[before.length - 1] ?? samples[0])!.height;
+  const to = lastSample(samples).height;
+  const moving = samples.find((s) => s.t >= 0 && Math.abs(s.height - from) > 0.5);
+  expect(moving, `${label}: the shade moves`).toBeDefined();
+  expect(moving!.t, `${label}: it starts moving promptly`).toBeLessThanOrEqual(TURN_START_MS);
+  const landed = samples.find((s) => s.t >= 0 && samples.filter((r) => r.t >= s.t).every((r) => Math.abs(r.height - to) <= 1));
+  expect(landed, `${label}: the shade lands`).toBeDefined();
+  expect(landed!.t, `${label}: it has landed within the turn's time`).toBeLessThanOrEqual(turnMs + TURN_SLACK_MS);
+  for (const s of samples.filter((r) => r.t >= turnMs + TURN_SLACK_MS)) {
+    expect(Math.abs(s.height - to), `${label}: still at ${s.t} ms`).toBeLessThanOrEqual(0.1);
+  }
+}
+
 describe.skipIf(!SHOULD_RUN)("AT0939: the shade's page switch turns its page in one movement", () => {
   test(
     "a segment press and an arrow key each turn the page, slide it in from the segment's side, and move the shade with no cut",
@@ -258,7 +297,9 @@ describe.skipIf(!SHOULD_RUN)("AT0939: the shade's page switch turns its page in 
         );
         await app.dispatchControlAction("toggle-arc-shade");
         await card.waitForCondition<boolean>(settledCondition, { timeoutMs: 10000 });
-        const beatMs = await pageBeatMs(card);
+        const turnMs = await card.evalJS<number>(
+          `${TURN_MS} * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tug-timing")) || 1)`,
+        );
         const kept = (): Promise<string | null> =>
           card.evalJS<string | null>(
             `(() => { const v = window.__tug.getTugbankValue(${JSON.stringify(SHADE_PAGE_DOMAIN)}, ${JSON.stringify(shadePageKey("A"))}); return v === null ? null : v.value; })()`,
@@ -280,17 +321,17 @@ describe.skipIf(!SHOULD_RUN)("AT0939: the shade's page switch turns its page in 
 
         // 2. A press on Cycle's segment.
         await armAdjustRecorder(card, { host: SHADE, map: PIN, scroller: LIST });
+        await armSlide(card);
         await card.click(segment("cycle"));
         const atPress = await card.evalJS<PagerReading>(readPager);
         note("at0939 at press", JSON.stringify(atPress));
         expect(atPress.active, "the switch moves at once").toEqual(["cycle"]);
-        expect(atPress.page, "while the page waits out the beat").toBe("arc");
         expect(await slideFrom(card), "Cycle slides in from the left, where its segment stands").toBe(-1);
-        await awaitTurned(card, beatMs);
+        await awaitTurned(card, turnMs);
         const pressed = await collectAdjustSamples(card);
-        note("at0939 press frames", JSON.stringify(pressed.filter((s) => s.t < beatMs + 600)));
+        note("at0939 press frames", JSON.stringify(pressed.filter((s) => s.t < turnMs + 600)));
         expectFrames(pressed);
-        expectHeldForBeat(pressed, beatMs, "press");
+        expectPromptTurn(pressed, turnMs, "press");
         expectOneMovement(pressed, "press");
         expectNoCut(pressed, "press");
         const overview = await card.evalJS<PagerReading>(readPager);
@@ -318,16 +359,17 @@ describe.skipIf(!SHOULD_RUN)("AT0939: the shade's page switch turns its page in 
         note("at0939 Tab walk", JSON.stringify(walked));
         expect(walked.at(-1), "Tab reaches the page switch").toBe("switch");
         await armAdjustRecorder(card, { host: SHADE, map: PIN, scroller: LIST });
+        await armSlide(card);
         // An arrow reaches the page through the focus engine, not as a DOM
         // key event the recorder could time, so the key is timed from here.
         await card.evalJS<boolean>("(window.__cycleAdjustRec.t0 = performance.now(), true)");
         await app.nativeKey("ArrowRight");
         expect(await slideFrom(card), "Arc slides in from the right, where its segment stands").toBe(1);
-        await awaitTurned(card, beatMs);
+        await awaitTurned(card, turnMs);
         const keyed = await collectAdjustSamples(card);
-        note("at0939 key frames", JSON.stringify(keyed.filter((s) => s.t < beatMs + 600)));
+        note("at0939 key frames", JSON.stringify(keyed.filter((s) => s.t < turnMs + 600)));
         expectFrames(keyed);
-        expectHeldForBeat(keyed, beatMs, "key");
+        expectPromptTurn(keyed, turnMs, "key");
         expectOneMovement(keyed, "key");
         expectNoCut(keyed, "key");
         const work = await card.evalJS<PagerReading>(readPager);

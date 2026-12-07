@@ -27,10 +27,12 @@
  * The switch stands at the foot's leading edge, before the arc's verbs:
  * one named segment per page, one stop in the Tab walk, its arrows turning
  * the page. A press picks the page at once (the switch moves), and the page
- * turns at the beat's end through the host's `adjust` port, like any other
- * press: the new page slides in from the side its segment stands on, and the
- * shade moves to the new page's height in the one movement that starts in
- * that frame. Each page is as tall as what it holds, up to the shade's cap.
+ * turns in the next task through the host's `adjust` port, like any other
+ * press but with no beat to wait out (`CYCLE_SHADE_TURN_MS`): the new page
+ * slides in from the side its segment stands on, and the shade moves to the
+ * new page's height in the one movement that starts in that frame, both
+ * over the turn's short time. Each page is as tall as what it holds, up to
+ * the shade's cap.
  *
  * The header is the cycle's name and, after a colon, the arc in hand by the
  * short name before its title's colon (the whole title on hover), then
@@ -92,7 +94,7 @@ import { X } from "lucide-react";
 
 import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
-import { CYCLE_ADJUST_MOVE_MS } from "@/components/tugways/cycle-surface/cycle-adjust-model";
+import { CYCLE_SHADE_TURN_MS } from "@/components/tugways/cycle-surface/cycle-adjust-model";
 import { CycleArcLine, CycleArcMark, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
@@ -392,7 +394,7 @@ export function CycleMapped({
   const readPage = useCallback(() => (pageKey !== null ? readCycleShadePage(pageKey) : null), [pageKey]);
   const keptPage = useSyncExternalStore(subscribeCycleShadePage, readPage);
   // Two readings of one choice, as with the line: the segment picked shows
-  // at once, and the page drawn follows at the beat's end. Both start at the
+  // at once, and the page drawn follows in the next task. Both start at the
   // page the card kept.
   const [pagePicked, setPagePicked] = useState<CycleShadePageName>(() => keptPage ?? CYCLE_SHADE_DEFAULT_PAGE);
   const [pageDrawn, setPageDrawn] = useState<CycleShadePageName>(pagePicked);
@@ -430,7 +432,7 @@ export function CycleMapped({
       if (pageKey !== null) writeCycleShadePage(pageKey, next);
     };
     if (adjust === undefined) draw();
-    else adjust.hold(rootRef.current, draw, pageSlot);
+    else adjust.hold(rootRef.current, draw, pageSlot, { beatMs: 0, moveMs: CYCLE_SHADE_TURN_MS });
   };
   // The page drawn slides in from the side its segment stands on, over the
   // shade's own movement. Only what the page holds moves: the head and the
@@ -446,7 +448,7 @@ export function CycleMapped({
         { transform: `translateX(${dir * PAGE_SLIDE_PX}px)`, opacity: 0 },
         { transform: "translateX(0)", opacity: 1 },
       ],
-      { duration: CYCLE_ADJUST_MOVE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)", key: "cycle-shade-page", fill: "none" },
+      { duration: CYCLE_SHADE_TURN_MS, easing: "cubic-bezier(0.2, 0, 0, 1)", key: "cycle-shade-page", fill: "none" },
     );
   }, [pageDrawn]);
   const page = cycleShadePage(pageDrawn);
