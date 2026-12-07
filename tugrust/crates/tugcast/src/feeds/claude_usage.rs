@@ -225,7 +225,12 @@ mod tests {
     #[test]
     fn an_unreadable_login_is_never_answered_from_the_cache() {
         let t0 = Instant::now();
-        assert!(!reuse(&kept(Some(key("a@example.com")), true, t0), None, false, t0));
+        assert!(!reuse(
+            &kept(Some(key("a@example.com")), true, t0),
+            None,
+            false,
+            t0
+        ));
         assert!(!reuse(&kept(None, true, t0), None, false, t0));
     }
 
