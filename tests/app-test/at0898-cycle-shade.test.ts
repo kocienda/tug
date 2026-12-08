@@ -448,9 +448,9 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                titles: Array.from(body.querySelectorAll("*")).filter(
                  (el) => el.children.length === 0 && (el.textContent ?? "").trim() === "First brief",
                ).length,
-               lineTracks: list.querySelectorAll('[data-slot="cycle-arc-line"] .tug-cycle-arc-mark [data-slot="tug-arc-track"]').length,
-               headTracks: body.querySelectorAll('[data-slot="cycle-surface-header"] [data-slot="cycle-mapped-mark"] [data-slot="tug-arc-track"]').length,
-               headWord: Math.round(body.querySelector('[data-slot="cycle-mapped-mark"] [data-slot="tug-arc-lifecycle-note"]')?.getBoundingClientRect().width ?? 0),
+               lineTracks: list.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"][data-stacked] > .tug-cycle-arc-mark [data-slot="tug-arc-track"]').length,
+               headTracks: body.querySelectorAll('[data-slot="cycle-surface-header"] [data-slot="tug-arc-track"]').length,
+               headWord: Math.round(list.querySelector('[data-slot="cycle-arc-head"] [data-slot="tug-arc-lifecycle-note"]')?.getBoundingClientRect().width ?? 0),
                openTracks: open.querySelectorAll('[data-slot="tug-arc-track"]').length,
                head: body.querySelectorAll('[data-slot="session-arc-popover-head"]').length,
                footVerbs: body.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb-row"]').length,
@@ -509,8 +509,8 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           expect(Math.abs(step - dots.session!), "each step's dot is centred under the session's").toBeLessThanOrEqual(1);
         }
         expect(own.titles, "the arc's title is drawn once").toBe(1);
-        expect(own.lineTracks, "its track is not drawn on the line").toBe(0);
-        expect(own.headTracks, "it is drawn in the shade's head").toBe(1);
+        expect(own.lineTracks, "its track is drawn on the line, a row of its own under the lockup").toBe(1);
+        expect(own.headTracks, "and not in the shade's head").toBe(0);
         expect(own.headWord, "with its reading's word shown whole beside it").toBeGreaterThan(20);
         expect(own.tile, "the line's number is the arc's tile, as the map draws it").toEqual({
           state: "running",

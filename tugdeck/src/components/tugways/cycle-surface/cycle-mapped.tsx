@@ -36,10 +36,11 @@
  *
  * The header is the cycle's name and, after a colon, the arc in hand by the
  * short name before its title's colon (the whole title on hover), then
- * Shelve and Drop All, then how the arc in hand stands (its track while it
- * runs), then the X that lowers the shade, on the focus seat the shade's
- * frame keeps for it. The arc's line below is its tile and its session and
- * arc, so the title and the track are drawn once, here.
+ * Shelve and Drop All, then the X that lowers the shade, on the focus seat
+ * the shade's frame keeps for it. The arc's line below is laid out as the
+ * sidebar card's is: its tile, and beside it two lines, its session and arc
+ * over how it stands (its track while it runs). So the title is drawn once,
+ * here, and the track once, on the line.
  *
  * The rest is where the surface starts, drawn at once with no beat: the
  * session's own running arc open to its steps, or with none running the arc
@@ -95,7 +96,7 @@ import { X } from "lucide-react";
 import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CYCLE_SHADE_TURN_MS } from "@/components/tugways/cycle-surface/cycle-adjust-model";
-import { CycleArcLine, CycleArcMark, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
+import { CycleArcLine, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
   cycleKeeperTrouble,
@@ -591,14 +592,6 @@ export function CycleMapped({
             </TugTooltip>
             </div>
             </div>
-            {/* How the arc in hand stands, on a row of its own under the
-                names, so neither the names nor the track's reading is cut
-                to make room for the other. */}
-            {line !== null ? (
-              <span className="tug-cycle-mapped-mark" data-slot="cycle-mapped-mark">
-                <CycleArcMark entry={line} />
-              </span>
-            ) : null}
           </div>
           {refusal !== null ? (
             <span className="tug-cycle-surface-note" data-slot="cycle-surface-refused" role="status">

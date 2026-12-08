@@ -381,9 +381,9 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         expect(byCell.cycle, "the cell raises the cycle body").toBe(true);
         expect(
           await app.body("A").evalJS<boolean>(
-            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-surface-header"] [data-slot="cycle-mapped-mark"] [data-slot="tug-arc-lifecycle-line"]`)}) !== null`,
+            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"] [data-slot="tug-arc-lifecycle-line"]`)}) !== null`,
           ),
-          "the raised shade carries the arc's own reading, in its head",
+          "the raised shade carries the arc's own reading, on its line",
         ).toBe(true);
         const cellUp = await readCell(app);
         note("at0859 cell, shade up", JSON.stringify(cellUp));

@@ -286,16 +286,25 @@
   flex: 0 1 auto;
 }
 
-/* ---- The shade: the line is the arc's tile and its lockup -----------------
+/* ---- The shade: the line is the arc's tile, its lockup and its track -------
 
    Its number is the arc's tile (the number column is the tile's width, set
-   in `cycle-surface.css`), and after it the session and the arc stand as one
-   lockup, which takes its own width and gives way when the line is short.
-   The arc's title and track are in the shade's head. */
-.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-lockup,
-.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-line > [data-slot="cycle-arc-name"] {
+   in `cycle-surface.css`), and after it the head the sidebar card draws: the
+   session and the arc as one lockup in the title's place, which takes its
+   own width and gives way when the line is short, over the arc's track. The
+   arc's title is in the shade's head. */
+.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head > .tug-cycle-arc-lockup,
+.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head > [data-slot="cycle-arc-name"] {
   flex: 0 1 auto;
   min-width: 0;
+}
+
+/* Stacked over a track, the lockup keeps its own width rather than
+   stretching to the head's. */
+.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head[data-stacked] > .tug-cycle-arc-lockup,
+.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head[data-stacked] > [data-slot="cycle-arc-name"] {
+  align-self: flex-start;
+  max-inline-size: 100%;
 }
 
 /* The session's dot stands in the steps' column of dots, on both hosts. The
@@ -304,9 +313,14 @@
    `arc-step-list.css`) while the lockup's 16px dot
    (`TUG_SESSION_IDENTITY_LINE_DOT_SIZE`) leads it flush, so the lockup steps
    in by the difference of the two halves. On the shade that also stands it
-   clear of the tile. */
+   clear of the tile. In the line's head, which already stands in by half of
+   the lead box's spare width, the lockup steps in by what is left. */
 .tug-cycle-arc-lockup {
   margin-inline-start: calc((22px - 16px) / 2);
+}
+
+.tug-cycle-arc-head > .tug-cycle-arc-lockup {
+  margin-inline-start: calc((17px - 16px) / 2);
 }
 
 /* The brief: alone under the work, bare, a size smaller, and cut in the

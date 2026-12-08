@@ -647,8 +647,9 @@ describe.skipIf(!SHOULD_RUN)(
                  status: row.getAttribute("data-status"),
                })),
                blocks: body?.querySelectorAll('[data-slot="tug-arc-lifecycle-block"]').length ?? 0,
-               // The arc's own track, in the shade's head, and any in what the
-               // line opens; the tile on the line draws the map's small one.
+               // The arc's own track, on the line under its session and arc,
+               // and any in what the line opens; the tile on the line draws
+               // the map's small one, which is not counted.
                tracks: (document.querySelector(${JSON.stringify(ARC_SHADE_MARK)})?.querySelectorAll('[data-slot="tug-arc-track"]').length ?? 0)
                  + (body?.querySelectorAll('[data-slot="cycle-arc-open"] [data-slot="tug-arc-track"]').length ?? 0),
                arcAtoms: body?.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="session-identity-arc"]').length ?? 0,
@@ -658,15 +659,16 @@ describe.skipIf(!SHOULD_RUN)(
            })()`,
           );
           note("at0473 arc placard", JSON.stringify(placard));
-          // On the shade the arc is one line: its title, its complete track
-          // and its reading. What the line opens draws neither again, so the
+          // On the shade the arc is one line: its tile, and beside it its
+          // session and arc over its complete track and its reading, as the
+          // sidebar card lays an arc out. What the line opens draws neither again, so the
           // row block that headed the arc here (arc atom, hairline and worker
           // over the track) is not drawn on the shade: the arc's track and
           // title are drawn once. The arc is named in the line, after the
           // session running it.
           // The block still heads the ARC cell's popup.
           expect(placard.blocks, "no head block under the line").toBe(0);
-          expect(placard.tracks, "one track, in the shade's head").toBe(1);
+          expect(placard.tracks, "one track, on the arc's line").toBe(1);
           expect(placard.trackWidth, "drawn with a box, not as bare text").toBeGreaterThan(0);
           expect(placard.arcAtoms, "the line names the arc after its session").toBe(1);
           expect(placard.text).toContain(ARC_NAME);

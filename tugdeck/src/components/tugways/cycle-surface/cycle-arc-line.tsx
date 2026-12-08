@@ -20,17 +20,18 @@
  * with no steps yet says where it stands in one sentence instead.
  *
  * On both hosts the line's number is the arc's tile, drawn as the map draws
- * it (`CycleMapTileFace`). The shade holds one arc and names it in its own
- * head, with how it stands (`CycleArcMark`), so its line is the tile and the
- * lockup, and its opening starts at the work. Nor are the verbs in the
- * shade's opening: it pins them in its own foot (`CycleArcVerbs`), under
- * whichever of its pages is showing, and says which other parts the opening
- * draws (`shows`).
+ * it (`CycleMapTileFace`), and beside it the same two lines: on the card the
+ * arc's short name over its track, and on the shade, which names the arc in
+ * its own head, the session running it and the arc as one lockup over its
+ * track (`CycleArcMark`). So the shade's opening starts at the work. Nor are
+ * the verbs in the shade's opening: it pins them in its own foot
+ * (`CycleArcVerbs`), under whichever of its pages is showing, and says which
+ * other parts the opening draws (`shows`).
  *
  * A host may hold a live body for an entry (the shade does, for the arc its
  * own session runs): it stands where the steps would, and the line above it
  * and the foot under it are drawn as for any other arc, so the arc's title
- * and track are drawn once, on the shade in its head.
+ * and track are drawn once, on its line.
  *
  * A host that authors a Tab walk seats the line in it with `focus`.
  *
@@ -147,8 +148,9 @@ export interface CycleArcOpenShows {
 export const CYCLE_ARC_OPEN_ALL: CycleArcOpenShows = { steps: true, links: true, verbs: true };
 
 /**
- * How an arc stands: at the trailing edge of its line on the sidebar card,
- * and in the shade's head for the arc in hand.
+ * How an arc stands, beside the name on the arc's line, or a row of its own
+ * under it when it is a track: the short title on the sidebar card, the
+ * session and arc lockup on the shade.
  */
 export function CycleArcMark({ entry }: { entry: CycleReadEntry }): React.ReactElement {
   const mark = cycleLineMark(entry);
@@ -197,13 +199,13 @@ export function CycleArcLine({
   const record = useArcRead(read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   // The number is the arc's tile, as the map draws it. On the shade the
-  // arc's name and how it stands are in the shade's head, so the line is
-  // the tile and then the session running the arc and the arc.
+  // arc's name is in the shade's head, so the line is the tile and then the
+  // session running the arc and the arc, over how it stands.
   const shade = host === "shade";
   // The line is named by its number and its whole title, and a running line
   // by how its track reads too.
   const named =
-    !shade && entry.state === "running" && entry.track !== null
+    entry.state === "running" && entry.track !== null
       ? `${entry.n}. ${title}, ${arcReading(entry.track).word}`
       : `${entry.n}. ${title}`;
   const tile = read.tiles.find((t) => t.n === entry.n);
@@ -246,28 +248,28 @@ export function CycleArcLine({
             </>
           )}
         </span>
-        {/* On the card the name and how the arc stands share the line, except
-            a track, which takes a row of its own under the name so the name
-            has the whole width. */}
-        {shade ? null : (
-          <span
-            className="tug-cycle-arc-head"
-            data-slot="cycle-arc-head"
-            data-stacked={cycleLineMark(entry).kind === "track" || undefined}
-          >
+        {/* The name and how the arc stands share the line, except a track,
+            which takes a row of its own under the name so the name has the
+            whole width. On the card the name is the arc's short title; on the
+            shade it is the session running the arc and the arc. */}
+        <span
+          className="tug-cycle-arc-head"
+          data-slot="cycle-arc-head"
+          data-stacked={cycleLineMark(entry).kind === "track" || undefined}
+        >
+          {!shade ? (
             <TugTooltip content={title}>
               <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
                 {cycleLineShortTitle(entry)}
               </span>
             </TugTooltip>
-            <CycleArcMark entry={entry} />
-          </span>
-        )}
-        {shade && atoms.session !== undefined ? (
-          <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
-        ) : shade && atoms.arc !== undefined ? (
-          <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
-        ) : null}
+          ) : atoms.session !== undefined ? (
+            <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
+          ) : atoms.arc !== undefined ? (
+            <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+          ) : null}
+          <CycleArcMark entry={entry} />
+        </span>
       </button>
       {open ? (
         <CycleArcOpen

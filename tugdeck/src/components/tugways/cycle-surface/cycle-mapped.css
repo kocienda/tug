@@ -158,21 +158,6 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* How the arc in hand stands, on its own row under the names: its track
-   while it runs, starting on the names' edge. */
-.tug-cycle-mapped-mark {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-/* The head's track is never held to the line's share of it: its reading,
-   the phase, the word and the step's fraction, stands whole after the strip. */
-.tug-cycle-mapped-mark > .tug-cycle-arc-mark,
-.tug-cycle-mapped-mark > .tug-cycle-arc-mark[data-kind="track"] {
-  max-inline-size: none;
-}
-
 /* The page: the map, or the one line and what it opens. It is the shade's
    scroller. It reaches a little past the gutter on both sides, so the line's
    hover wash is not cut, and it keeps a little air at its top, so a mark
