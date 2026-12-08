@@ -15,9 +15,9 @@
  * chapter's `loop-start` and `loop-end` marks are its trim: the site reads
  * them from the run's `reading.json`, so no trim is written by hand.
  *
- * A chapter is built the way `video/vd-transcript.test.ts` builds its turn:
- * a card bound synthetically, the prompt sent through the card, then the
- * turn's frames ingested on the code feed on a timeline.
+ * A chapter builds its turn in three moves: a card bound synthetically, the
+ * prompt sent through the card, then the turn's frames ingested on the code
+ * feed on a timeline.
  */
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";

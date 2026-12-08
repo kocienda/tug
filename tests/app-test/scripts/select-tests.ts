@@ -475,7 +475,12 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // rest, dispatched on the same connection. Raised in place, as `SpikeBodyHandlers`
     // was: the refinance rule reads the key out of `HEAD`, so it trips until this
     // commits. The argument is written here.
-    "tugapp/Sources/TestHarness/": 12,
+    // 12 → 14 for `SubjectDoor.swift` and `SubjectDoorConnection.swift`, the
+    // subject door: a second vocabulary on the same harness socket, chosen by a
+    // connection's first request and built over the same handlers as the test
+    // verbs. It is the same transport, so the subtree is still one unit. Raised
+    // in place; the argument is written here.
+    "tugapp/Sources/TestHarness/": 14,
 
     // The bridge. A single binary with no interior a test could name instead.
     //
