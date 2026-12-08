@@ -1,15 +1,19 @@
 /**
  * new-session-models — the per-model rows Run in New Session offers come from
- * the catalog it is handed and from nowhere else.
+ * the catalog and the arc-ready families, and from nowhere else.
  */
 
 import { describe, expect, test } from "bun:test";
 
 import {
+  arcFamilyChoices,
+  frontRankModels,
   newSessionModelLabel,
   newSessionModelOf,
   newSessionModels,
+  parseArcFamilies,
 } from "@/lib/new-session-models";
+import { DEFAULT_ARC_FAMILIES } from "@/lib/model-domains";
 import type { CapabilityModel } from "@/lib/session-metadata-store";
 
 const row = (value: string, displayName: string, description?: string): CapabilityModel => ({
@@ -18,57 +22,111 @@ const row = (value: string, displayName: string, description?: string): Capabili
   ...(description !== undefined ? { description } : {}),
 });
 
-describe("newSessionModels", () => {
-  test("with no catalog there is nothing to offer", () => {
-    expect(newSessionModels(null)).toEqual([]);
-    expect(newSessionModels([])).toEqual([]);
+/** The catalog as claude reports it today: Default resolves to Opus 5.5. */
+const TODAY = [
+  row("default", "Default (recommended)", "Opus 5.5 · Best for everyday, complex tasks"),
+  row("opus", "Opus 5.5", "For complex work and everyday tasks"),
+  row("fable", "Fable 5.2", "For your toughest challenges"),
+  row("sonnet", "Sonnet 5.5", "Most efficient for simpler tasks"),
+  row("haiku", "Haiku 5.5", "Fastest for quick answers"),
+  row("claude-opus-5", "Opus 5", "Previous"),
+  row("claude-fable-5-1", "Fable 5.1", "Previous"),
+];
+
+const titles = (models: Array<{ title: string }>): string[] => models.map((m) => m.title);
+
+describe("frontRankModels", () => {
+  test("with no catalog there is nothing", () => {
+    expect(frontRankModels(null)).toEqual([]);
+    expect(frontRankModels([])).toEqual([]);
   });
 
-  test("offers each catalog row under claude's own title, in catalog order", () => {
-    const catalog = [
-      row("default", "Default (recommended)", "Fable 5.2 · Most capable"),
-      row("opus", "Opus 5.5", "For complex work"),
-      row("sonnet", "Sonnet 5.5", "For everyday tasks"),
-      row("haiku", "Haiku 5.5", "Fastest"),
-    ];
-    expect(newSessionModels(catalog)).toEqual([
-      { selector: "default", title: "Fable 5.2" },
-      { selector: "opus", title: "Opus 5.5" },
-      { selector: "sonnet", title: "Sonnet 5.5" },
-      { selector: "haiku", title: "Haiku 5.5" },
+  test("each current model once, older versions folded, Default standing aside", () => {
+    expect(titles(frontRankModels(TODAY))).toEqual([
+      "Opus 5.5",
+      "Fable 5.2",
+      "Sonnet 5.5",
+      "Haiku 5.5",
+    ]);
+  });
+});
+
+describe("newSessionModels", () => {
+  test("offers only the arc-ready families, less the one the plain row runs", () => {
+    // The deck default resolves to Opus 5.5, so the plain row is Opus.
+    expect(titles(newSessionModels(TODAY, DEFAULT_ARC_FAMILIES, "default"))).toEqual([
+      "Fable 5.2",
+    ]);
+    // A deck default outside the arc-ready set leaves both rows.
+    expect(titles(newSessionModels(TODAY, DEFAULT_ARC_FAMILIES, "sonnet"))).toEqual([
+      "Opus 5.5",
+      "Fable 5.2",
     ]);
   });
 
-  test("the default row stands aside for an explicit row naming the same model", () => {
-    const catalog = [
-      row("default", "Default (recommended)", "Opus 5.5 · Best for everyday tasks"),
-      row("opus", "Opus 5.5", "For complex work"),
-      row("sonnet", "Sonnet 5.5", "For everyday tasks"),
-    ];
-    expect(newSessionModels(catalog).map((m) => m.selector)).toEqual(["opus", "sonnet"]);
+  test("never Sonnet or Haiku unless their family is checked", () => {
+    const offered = newSessionModels(TODAY, ["opus", "fable"], "haiku").map((m) => m.family);
+    expect(offered).toEqual(["opus", "fable"]);
+    expect(
+      titles(newSessionModels(TODAY, ["opus", "fable", "sonnet"], "haiku")),
+    ).toEqual(["Opus 5.5", "Fable 5.2", "Sonnet 5.5"]);
   });
 
-  test("superseded versions are folded out, as the picker folds them", () => {
-    const catalog = [
-      row("default", "Default (recommended)", "Opus 5.5 · Best for everyday tasks"),
-      row("opus", "Opus 5.5", "For complex work"),
-      row("claude-opus-5", "Opus 5", "Previous"),
-      row("claude-opus-4-8", "Opus 4.8", "Older"),
-    ];
-    expect(newSessionModels(catalog).map((m) => m.title)).toEqual(["Opus 5.5"]);
+  test("an empty set offers nothing past the plain row", () => {
+    expect(newSessionModels(TODAY, [], "default")).toEqual([]);
   });
 
-  test("a model the catalog gains is offered, and one it loses is not", () => {
-    const before = [row("opus", "Opus 5.5", "x"), row("sonnet", "Sonnet 5.5", "x")];
-    const after = [row("opus", "Opus 5.5", "x"), row("nova", "Nova 1.0", "x")];
-    expect(newSessionModels(before).map((m) => m.selector)).toEqual(["opus", "sonnet"]);
-    expect(newSessionModels(after).map((m) => m.selector)).toEqual(["opus", "nova"]);
+  test("a new version of a checked family replaces the old one with nothing changed", () => {
+    const next = [
+      row("default", "Default (recommended)", "Opus 5.6 · Best for everyday"),
+      row("opus", "Opus 5.6", "x"),
+      row("claude-opus-5-5", "Opus 5.5", "x"),
+      row("fable", "Fable 6", "x"),
+      row("claude-fable-5-2", "Fable 5.2", "x"),
+    ];
+    expect(titles(newSessionModels(next, DEFAULT_ARC_FAMILIES, "haiku"))).toEqual([
+      "Opus 5.6",
+      "Fable 6",
+    ]);
+  });
+
+  test("a family claude adds stays out until it is checked", () => {
+    const withNova = [...TODAY, row("nova", "Nova 1.0", "x")];
+    expect(titles(newSessionModels(withNova, DEFAULT_ARC_FAMILIES, "haiku"))).toEqual([
+      "Opus 5.5",
+      "Fable 5.2",
+    ]);
+  });
+});
+
+describe("arcFamilyChoices", () => {
+  test("one choice per family, named by its newest model, in catalog order", () => {
+    expect(arcFamilyChoices(TODAY)).toEqual([
+      { family: "opus", title: "Opus 5.5" },
+      { family: "fable", title: "Fable 5.2" },
+      { family: "sonnet", title: "Sonnet 5.5" },
+      { family: "haiku", title: "Haiku 5.5" },
+    ]);
+    expect(arcFamilyChoices(null)).toEqual([]);
+  });
+});
+
+describe("parseArcFamilies", () => {
+  test("a JSON array of names, kept even when empty", () => {
+    expect(parseArcFamilies({ kind: "json", value: ["opus", "fable"] })).toEqual(["opus", "fable"]);
+    expect(parseArcFamilies({ kind: "json", value: [] })).toEqual([]);
+  });
+
+  test("anything else is unset", () => {
+    expect(parseArcFamilies(undefined)).toBeNull();
+    expect(parseArcFamilies({ kind: "string", value: "opus" })).toBeNull();
+    expect(parseArcFamilies({ kind: "json", value: ["opus", 3] })).toBeNull();
   });
 });
 
 describe("the row's label and value", () => {
   test("the label names the model", () => {
-    expect(newSessionModelLabel({ selector: "opus", title: "Opus 5.5" })).toBe(
+    expect(newSessionModelLabel({ selector: "opus", title: "Opus 5.5", family: "opus" })).toBe(
       "Run in New Session with Opus 5.5",
     );
   });

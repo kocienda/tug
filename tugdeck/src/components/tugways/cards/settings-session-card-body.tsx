@@ -20,6 +20,11 @@
  *      line differs. There is no OK because there is nothing to batch: a deck
  *      default respawns nothing, so each move writes at once, like every other
  *      control on this panel.
+ *   4. **Arc Models** — the model families Run in New Session offers a
+ *      per-model row for, one toggle per family the live catalog serves,
+ *      each named by that family's newest model. Stored as families, so the
+ *      menu rolls forward to a family's next version with nothing touched
+ *      here (`lib/new-session-models.ts`).
  *
  * Self-contained: the panel constructs its own `EditorSettingsStore` /
  * `TranscriptSettingsStore` instances at mount and disposes them on
@@ -42,6 +47,7 @@ import React, { useEffect, useId, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { TugSettingsGroup } from "../tug-settings-group";
 import { TugChoiceGroup } from "../tug-choice-group";
+import { TugOptionGroup } from "../tug-option-group";
 import { TugLabel } from "../tug-label";
 import { TugPopupButton } from "../tug-popup-button";
 import { TugSlider } from "../tug-slider";
@@ -60,6 +66,8 @@ import {
 } from "@/lib/ai-config";
 import { createNumberFormatter } from "@/lib/tug-format";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
+import { ARC_FAMILIES_KEY, DEFAULT_ARC_FAMILIES, MODEL_DEFAULT_DOMAIN } from "@/lib/model";
+import { arcFamilyChoices, parseArcFamilies, writeArcFamilies } from "@/lib/new-session-models";
 import {
   AUTO_RESUME_BATTERY_FLOOR_KEY,
   AUTO_RESUME_DOMAIN,
@@ -191,6 +199,29 @@ export function SettingsSessionCardBody() {
 
   const aiFocusGroup = useId();
 
+  // ---- Arc Models: which families Run in New Session offers ----
+  //
+  // The choices are the families the catalog serves today, each named by its
+  // newest model; the stored value is family names. A saved family the
+  // catalog does not serve right now has no toggle, and is kept through any
+  // change made here, so it returns with its family.
+  const arcFamiliesId = useId();
+  const arcFamilies =
+    useTugbankValue<string[] | null>(
+      MODEL_DEFAULT_DOMAIN,
+      ARC_FAMILIES_KEY,
+      parseArcFamilies,
+      null,
+    ) ?? DEFAULT_ARC_FAMILIES;
+  const arcChoices = arcFamilyChoices(defaults.models);
+  const setArcFamilies = (checked: string[]): void => {
+    const shown = new Set(arcChoices.map((c) => c.family));
+    writeArcFamilies([
+      ...arcFamilies.filter((family) => !shown.has(family)),
+      ...checked,
+    ]);
+  };
+
   // Stable senders for the controls; the chain dispatches land on the
   // responder scope registered below.
   const fontPopupId = useId();
@@ -258,6 +289,9 @@ export function SettingsSessionCardBody() {
         editorStore.set({ numpadEnterAction: v as "submit" | "newline" }),
       [batteryFloorId]: (v: string) =>
         putBatteryFloor(parseBatteryFloor({ kind: "string", value: v })),
+    },
+    setValueStringArray: {
+      [arcFamiliesId]: (v: string[]) => setArcFamilies(v),
     },
   });
 
@@ -474,6 +508,32 @@ export function SettingsSessionCardBody() {
               focusGroup={aiFocusGroup}
             />
           </div>
+        </TugSettingsGroup>
+
+        <TugSettingsGroup
+          label="Arc Models"
+          className="settings-session-card-group"
+          data-testid="settings-arc-models-group"
+        >
+          {/* Families, not versions: a checked family is offered at its
+              newest version, so a release changes the menu and not this. */}
+          {arcChoices.length > 0 ? (
+            <TugOptionGroup
+              size="sm"
+              senderId={arcFamiliesId}
+              value={arcChoices
+                .map((c) => c.family)
+                .filter((family) => arcFamilies.includes(family))}
+              aria-label="Arc models"
+              items={arcChoices.map((c) => ({ value: c.family, label: c.title }))}
+              data-testid="settings-arc-models"
+            />
+          ) : null}
+          <TugLabel size="sm" emphasis="calm">
+            {arcChoices.length > 0
+              ? "Run in New Session offers each checked model, always at its newest version."
+              : "The model list becomes available after the first request to Claude."}
+          </TugLabel>
         </TugSettingsGroup>
       </div>
     </ResponderScope>

@@ -76,6 +76,8 @@ export function parsePersistedModel(entry: TaggedValue | undefined): string | nu
 // `settings-api.ts` can name the domains without closing an import cycle
 // through `model-catalog.ts`; this module stays their public home.
 export {
+  ARC_FAMILIES_KEY,
+  DEFAULT_ARC_FAMILIES,
   DEFAULT_MODEL_SELECTOR,
   MODEL_DEFAULT_DOMAIN,
   MODEL_DEFAULT_KEY,

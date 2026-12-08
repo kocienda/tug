@@ -34,6 +34,19 @@ export const MODEL_DEFAULT_KEY = "default";
 export const DEFAULT_MODEL_SELECTOR = "default";
 
 /**
+ * tugbank key, under {@link MODEL_DEFAULT_DOMAIN}, for the **arc-ready model
+ * families**: the families Run in New Session offers a per-model row for.
+ * A JSON array of family names (`["opus", "fable"]`), never of versions, so
+ * the menu rolls forward to each family's newest version on its own. Unset
+ * reads as {@link DEFAULT_ARC_FAMILIES}; an empty array is a choice — no
+ * per-model rows — and is kept as one.
+ */
+export const ARC_FAMILIES_KEY = "arc-families";
+
+/** The arc-ready families when nothing has been chosen. */
+export const DEFAULT_ARC_FAMILIES: readonly string[] = ["opus", "fable"];
+
+/**
  * tugbank domain for the plan each card last reviewed, keyed by card id.
  *
  * Bare `/arc-review` resolves through this first: the gesture's moment is a

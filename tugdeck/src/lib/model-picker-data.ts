@@ -136,6 +136,16 @@ function titleVersion(
   };
 }
 
+/**
+ * The family a row's model belongs to — `opus` for `Opus 5.5 · 1M`, read off
+ * claude's own title ({@link modelRowTitle}) — or `null` when the title does
+ * not parse as family + version. For the `default` row it is the family of
+ * the model the account default resolves to.
+ */
+export function modelRowFamily(row: CapabilityModel): string | null {
+  return titleVersion(row)?.family ?? null;
+}
+
 /** Segment-wise version comparison: negative when `a` is older than `b`. */
 function compareVersions(a: number[], b: number[]): number {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
