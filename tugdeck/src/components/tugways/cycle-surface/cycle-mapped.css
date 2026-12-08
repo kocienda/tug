@@ -58,10 +58,19 @@
   padding-block: calc(var(--tug-space-lg) + var(--tug-space-xs)) var(--tugx-cycle-surface-gap);
 }
 
-/* The header: the cycle's name and the arc in hand's title lead, and Shelve,
-   Drop All, the arc's track and the lowering X stand at the trailing edge,
-   in that order. */
+/* The header: two rows. On the first the cycle's name and the arc in hand's
+   title lead, and Shelve, Drop All and the lowering X stand at the trailing
+   edge. Under it the arc's track has a row of its own, so the names and the
+   track's reading never compete for one line's width. */
 .tug-cycle-mapped-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.tug-cycle-mapped-head-row {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
@@ -149,10 +158,10 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* How the arc in hand stands, before the X: its track while it runs. */
+/* How the arc in hand stands, on its own row under the names: its track
+   while it runs, starting on the names' edge. */
 .tug-cycle-mapped-mark {
-  display: inline-flex;
-  flex: 0 1 auto;
+  display: flex;
   align-items: center;
   min-width: 0;
 }

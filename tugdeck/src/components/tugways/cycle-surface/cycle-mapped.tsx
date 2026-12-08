@@ -497,6 +497,7 @@ export function CycleMapped({
             data-confirming={confirming || undefined}
             onClick={pressHeader}
           >
+            <div className="tug-cycle-mapped-head-row">
             <div className="tug-cycle-mapped-head-lead">
               <CycleNameAtom
                 className="tug-cycle-mapped-name"
@@ -576,12 +577,6 @@ export function CycleMapped({
                 ) : null}
               </span>
             ) : null}
-            {/* How the arc in hand stands: its track while it runs. */}
-            {line !== null ? (
-              <span className="tug-cycle-mapped-mark" data-slot="cycle-mapped-mark">
-                <CycleArcMark entry={line} />
-              </span>
-            ) : null}
             <TugTooltip content="Lower the cycle">
               <TugPushButton
                 size="xs"
@@ -595,6 +590,15 @@ export function CycleMapped({
               />
             </TugTooltip>
             </div>
+            </div>
+            {/* How the arc in hand stands, on a row of its own under the
+                names, so neither the names nor the track's reading is cut
+                to make room for the other. */}
+            {line !== null ? (
+              <span className="tug-cycle-mapped-mark" data-slot="cycle-mapped-mark">
+                <CycleArcMark entry={line} />
+              </span>
+            ) : null}
           </div>
           {refusal !== null ? (
             <span className="tug-cycle-surface-note" data-slot="cycle-surface-refused" role="status">

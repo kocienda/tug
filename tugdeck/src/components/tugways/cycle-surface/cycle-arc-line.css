@@ -123,13 +123,13 @@
 
 /* A running arc's track is a row of its own under its name, so the name has
    the line's whole width and the track the same width under it. The two
-   rows are set close, so together they stand about the tile's height and
-   centre on it. */
+   rows keep a little air between them, and together they centre on the
+   tile, standing a little taller than it rather than crowding each other. */
 .tug-cycle-arc-head[data-stacked] {
   flex-direction: column;
   align-items: stretch;
-  gap: 0;
-  line-height: 1.2;
+  gap: var(--tug-space-xs);
+  line-height: 1.4;
 }
 
 .tug-cycle-arc-head[data-stacked] .tug-cycle-arc-title {
@@ -142,9 +142,10 @@
 }
 
 /* The track's own line sets its reading at 1.6, roomy for a line of its own;
-   under a name it takes the head's closer leading. */
+   under a name the head's gap gives it its air, so it takes the head's
+   leading. */
 .tug-cycle-arc-head[data-stacked] .tug-arc-lifecycle-line {
-  line-height: 1.2;
+  line-height: 1.4;
 }
 
 /* The short name takes what the mark leaves, and keeps five ems of it: past

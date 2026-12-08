@@ -249,10 +249,9 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
         note("at0919 the running line's head", JSON.stringify(head));
         expect(head, "the running line has a name and a track").not.toBeNull();
         expect(head!.stacked, "which stack").toBe(true);
-        expect(head!.below, "the track stands under the name").toBeGreaterThanOrEqual(0);
+        expect(head!.below, "the track stands under the name, with air between them").toBeGreaterThanOrEqual(2);
         expect(head!.headRight - head!.nameRight, "the name has the line's whole width").toBeLessThanOrEqual(1);
         expect(Math.abs(head!.headMid - head!.tileMid), "the two rows centre on the tile").toBeLessThanOrEqual(1);
-        expect(head!.headTall - head!.tileTall, "and stand about the tile's height, set close").toBeLessThanOrEqual(4);
 
         // ── The arc lands: Drop All and Shelve are offered ─────────────────
         const joined = run(["arc", "join", ARC_NAME, "--json"]);
