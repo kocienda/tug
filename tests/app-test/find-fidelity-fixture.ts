@@ -187,6 +187,16 @@ export const WHEEL_PROMPT = [
 ].join("\n\n");
 
 /**
+ * A composed audit prompt the user's own card posted — the row is labelled
+ * "You", and still drawn as a stage row because it carries `where:`.
+ */
+export const USER_STAGE_PROMPT = [
+  "/tugplug:arc-audit element-seat",
+  "where: worktree /tmp/fidelity/.tug/worktrees/element-seat · session 5e1e2e3e-0000-4000-8000-00000000e1e2 bound · stage audit",
+  "citations: notes/element-method.md, src/seat.ts",
+].join("\n\n");
+
+/**
  * The ordered steps that build the fixture transcript. `at0602` walks these
  * in order, feeding frames through `ingestFrame` and drives through their
  * own ops.
@@ -454,6 +464,25 @@ export function fidelityFixtureSteps(sessionId: string): FixtureStep[] {
     }),
   );
   steps.push(f({ type: "turn_complete", seq: 0, msg_id: mw, result: "success" }));
+
+  // --- 7c. The same kind of prompt sent by the user's card: a "You" row,
+  // drawn as a stage row all the same. ---
+  steps.push(d({ op: "send", text: USER_STAGE_PROMPT }));
+  const ma = nextMsg();
+  steps.push(f({ type: "content_block_start", msg_id: ma, block_index: 0, kind: "text" }));
+  steps.push(
+    f({
+      type: "assistant_text",
+      seq: 0,
+      rev: 0,
+      status: "complete",
+      msg_id: ma,
+      block_index: 0,
+      text: "The element seat passes its audit.",
+      is_partial: false,
+    }),
+  );
+  steps.push(f({ type: "turn_complete", seq: 0, msg_id: ma, result: "success" }));
 
   // --- 8. A chart, last so it renders in the resting window (see above). ---
   steps.push(d({ op: "send", text: "chart the element" }));

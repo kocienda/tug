@@ -78,6 +78,8 @@ export interface WheelTurn {
 }
 
 const COMMAND = /^\/tugplug:arc-(devise|review|implement|audit)\s+([\s\S]*)$/;
+/** `validate_arc_name` in `tugarc-core`: a path or a sentence is never one. */
+const ARC_NAME = /^[a-z][a-z0-9-]*[a-z0-9]$/;
 const WHERE =
   /^where: (worktree|checkout) (.+?) · session (\S+) bound · stage (\S+)(?: · Step (\d+) in hand, through (\d+))?(?: · its hand-off: ([\s\S]+))?$/;
 const COMMITS_LABEL = "what changed in those files since this document was written:\n";
@@ -105,7 +107,7 @@ function readAsk(
   if (stage === "devise") {
     // The target is the arc name after the arrow; the brief is what it opens.
     const devise = /^a plan for (.+?), honoring every \[B##\] decision it records 🢂 (\S+)$/.exec(rest);
-    if (devise === null) return null;
+    if (devise === null || !ARC_NAME.test(devise[2])) return null;
     return {
       command,
       stage,
@@ -115,13 +117,14 @@ function readAsk(
     };
   }
   if (stage === "review" || stage === "audit") {
-    if (rest === "" || /\s/.test(rest)) return null;
+    if (!ARC_NAME.test(rest)) return null;
     return { command, stage, arc: rest, act: { kind: stage }, remainder: null };
   }
 
   const space = rest.indexOf(" ");
   if (space < 0) return null;
   const arc = rest.slice(0, space);
+  if (!ARC_NAME.test(arc)) return null;
   const [sentence, tail] = rest.slice(space + 1).split("; ");
   const remainder = readRemainder(tail);
 
@@ -251,18 +254,22 @@ function wheelPromptText(
 }
 
 /**
- * The one test for "this message is drawn as a Wheel row": the Wheel wrote
- * it, and its prompt reads whole. The row and the search index both ask
- * here.
+ * The one test for "this message is drawn as a stage row": its prompt is an
+ * arc stage's, composed, and it reads whole. The Wheel only ever sends a
+ * composed prompt. A user row is drawn this way when it carries the composed
+ * `where:` clause — a stage some other door ran on the card, labelled "You" —
+ * and a command the user typed by hand (`/arc-review plan.md`) stays as it
+ * was typed. The row and the search index both ask here.
  */
 export function readWheelRow(message: {
   origin?: "user" | "wheel";
   text: string;
   attachments?: ReadonlyArray<{ type: string; value: string }>;
 }): WheelTurn | null {
-  if (message.origin !== "wheel") return null;
   const prompt = wheelPromptText(message.text, message.attachments ?? []);
-  return prompt === null ? null : parseWheelTurn(prompt);
+  const turn = prompt === null ? null : parseWheelTurn(prompt);
+  if (turn === null) return null;
+  return message.origin === "wheel" || turn.place !== null ? turn : null;
 }
 
 // ---------------------------------------------------------------------------

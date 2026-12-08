@@ -160,19 +160,20 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
         // The Wheel prompt has to be drawn as its clauses for the sweep to
         // compare that row kind at all: a prompt that failed to read would
         // fall back to prose on both sides and pass without testing it.
-        const wheelRow = await app.body("A").evalJS<{ sentence: string; labels: string[] }>(
+        const wheelRows = await app.body("A").evalJS<Array<{ sentence: string; labels: string[] }>>(
           `(function () {
-  var row = document.querySelector('${SEL.card} [data-slot="session-wheel-turn"]');
-  if (!row) return { sentence: "", labels: [] };
-  return {
+  return Array.from(document.querySelectorAll('${SEL.card} [data-slot="session-wheel-turn"]')).map(function (row) {
+   return {
     sentence: (row.querySelector(".session-wheel-turn-sentence") || {}).textContent || "",
     labels: Array.from(row.querySelectorAll(".session-wheel-turn-label")).map(function (el) {
       return el.textContent || "";
     }),
   };
+  });
 })()`,
         );
-        note(`wheel row: ${JSON.stringify(wheelRow)}`);
+        note(`wheel rows: ${JSON.stringify(wheelRows)}`);
+        const wheelRow = wheelRows[0] ?? { sentence: "", labels: [] };
         expect(wheelRow.sentence, "the Wheel prompt is drawn as a headline").toBe(
           "Resume Step 2 from its hand-off",
         );
@@ -187,6 +188,12 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
           "Cites 4",
           "Changed",
         ]);
+        // The same kind of prompt posted by the user's own card is a "You"
+        // row, drawn as a stage row too.
+        expect(wheelRows[1], "a user-sent composed prompt is drawn as a stage row").toEqual({
+          sentence: "Audit the arc",
+          labels: ["Worktree", "Session", "Cites 2"],
+        });
 
         // Open find and put a query up BEFORE the walk: the comparison runs
         // inside `paint()`, and `paint()` only runs under a live query.

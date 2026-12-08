@@ -3,7 +3,8 @@
  *
  * A stage prompt is composed, not written: `wheel::prompt::compose` builds it
  * from a fixed set of clauses in a fixed order. This is the body the
- * transcript's Wheel row shows for a prompt that reads back whole
+ * transcript's user row shows for a stage prompt that reads back whole,
+ * whether the Wheel sent it or the user did
  * (`readWheelRow` in `lib/wheel-turn.ts`): a headline that says the act in
  * three weights — the verb, the step or document, the arc as its atom — and
  * under it a grid of labelled facts. A prompt that does not read keeps the

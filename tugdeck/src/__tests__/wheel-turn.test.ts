@@ -119,9 +119,15 @@ describe("parseWheelTurn", () => {
     expect(parseWheelTurn("/tugplug:arc-review demo\n\na clause nobody knows")).toBeNull();
   });
 
-  test("reads a row only from the Wheel, with or without the minted command atom", () => {
+  test("reads the Wheel's prompts, and the user's when composed, with or without the command atom", () => {
     const text = "/tugplug:arc-review demo";
+    const where = "where: worktree /repo/.tug/worktrees/demo · session abc bound · stage review";
+    // Typed by hand: shown as typed.
     expect(readWheelRow({ origin: "user", text })).toBeNull();
+    expect(readWheelRow({ origin: "user", text: "/tugplug:arc-review /tmp/x/plan.md" })).toBeNull();
+    // Composed, whoever posted it: drawn as a stage row.
+    expect(readWheelRow({ origin: "user", text: `${text}\n\n${where}` })?.arc).toBe("demo");
+    expect(readWheelRow({ text: `${text}\n\n${where}` })?.arc).toBe("demo");
     expect(readWheelRow({ origin: "wheel", text })?.arc).toBe("demo");
     expect(
       readWheelRow({
@@ -140,6 +146,8 @@ describe("parseWheelTurn", () => {
         ],
       }),
     ).toBeNull();
+    expect(readWheelRow({ origin: "user", text: `please ${text}\n\n${where}` })).toBeNull();
+    expect(readWheelRow({ origin: "user", text: `${text}\n\n${where}\n\nand look hard` })).toBeNull();
   });
 
   test("lists the exceptions first and projects one Find unit per value", () => {

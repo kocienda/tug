@@ -606,9 +606,10 @@ const UserMessageCell = React.memo(function UserMessageCell({
   // mid-bracket and lands in the same turn, and reading the turn here gave
   // the user's own words the wheel's name.
   const wheel = userMessage?.origin === "wheel";
-  // A Wheel prompt that reads back whole is drawn as its clauses — a headline
-  // and labelled facts — rather than as the paragraphs it was sent as. The
-  // search index asks the same function, so Find projects the row it paints.
+  // A stage prompt that reads back whole, the Wheel's or the user's, is drawn
+  // as its clauses — a headline and labelled facts — rather than as the
+  // paragraphs it was sent as. The search index asks the same function, so
+  // Find projects the row it paints.
   const wheelTurn = React.useMemo(
     () => (userMessage !== undefined ? readWheelRow(userMessage) : null),
     [userMessage],
