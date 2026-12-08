@@ -22,8 +22,12 @@
  * session has run — there is nothing to offer, and the menu keeps its one
  * plain run.
  *
- * **The plain row is not offered twice.** It runs on the deck's default
- * model, so the arc-ready row naming that same model is left out.
+ * **Every row names its model.** There is no plain "deck default" row beside
+ * them: a session told nothing boots on whatever claude is configured to
+ * start with — the user's own `settings.json` can name a model the catalog's
+ * Default row does not describe — so a row that sends no model cannot say
+ * which model it runs. The plain row appears only when there are no model
+ * rows to offer ({@link newSessionRuns}).
  *
  * Pure but for the `read…` and `write…` functions, which touch the tugbank
  * cache.
@@ -40,11 +44,9 @@ import {
   DEFAULT_ARC_FAMILIES,
   DEFAULT_MODEL_SELECTOR,
   MODEL_DEFAULT_DOMAIN,
-  MODEL_DEFAULT_KEY,
 } from "./model-domains";
 import { modelRowTitle } from "./model-label";
 import { foldOlderModels, modelRowFamily } from "./model-picker-data";
-import { resolveCatalogSelector } from "./model-selector";
 
 /** One model a new session can be started on. */
 export interface NewSessionModel {
@@ -113,23 +115,15 @@ export function arcFamilyChoices(
 
 /**
  * The per-model rows Run in New Session offers: the front-rank models whose
- * family is arc-ready, less the one the plain row already runs — the model
- * `deckDefault` resolves to in `catalog`.
+ * family is arc-ready, in catalog order.
  */
 export function newSessionModels(
   catalog: readonly CapabilityModel[] | null,
   arcFamilies: readonly string[],
-  deckDefault: string = DEFAULT_MODEL_SELECTOR,
 ): NewSessionModel[] {
-  if (catalog === null || catalog.length === 0) return [];
   const ready = new Set(arcFamilies);
-  const defaultRow = resolveCatalogSelector(deckDefault, [...catalog]);
-  const plainTitle = defaultRow === null ? null : modelRowTitle(defaultRow);
   return frontRankModels(catalog).filter(
-    (model) =>
-      model.family !== null &&
-      ready.has(model.family) &&
-      model.title !== plainTitle,
+    (model) => model.family !== null && ready.has(model.family),
   );
 }
 
@@ -172,22 +166,34 @@ export function writeArcFamilies(families: readonly string[]): void {
   });
 }
 
-/** The deck's default model selector, from the tugbank cache. */
-function readDeckDefaultModel(): string {
-  const entry = getTugbankClient()?.get(MODEL_DEFAULT_DOMAIN, MODEL_DEFAULT_KEY);
-  return entry?.kind === "string" && typeof entry.value === "string" && entry.value !== ""
-    ? entry.value
-    : DEFAULT_MODEL_SELECTOR;
-}
-
 /** {@link newSessionModels} over the live catalog and settings. Call it as the menu opens. */
 export function readNewSessionModels(): NewSessionModel[] {
-  return newSessionModels(readModelCatalog(), readArcFamilies(), readDeckDefaultModel());
+  return newSessionModels(readModelCatalog(), readArcFamilies());
 }
 
 /** The menu label for a run on `model`. */
 export function newSessionModelLabel(model: NewSessionModel): string {
   return `Run in New Session with ${model.title}`;
+}
+
+/** One Run in New Session row: its label, and the dispatch value it carries. */
+export interface NewSessionRun {
+  label: string;
+  /** `{ model }` for a row that names one; absent for the plain row. */
+  value?: { model: string };
+}
+
+/**
+ * The Run in New Session rows for `models`: one per model, each naming it,
+ * or — when there is no model to name (no catalog yet, or no family
+ * checked) — the one plain row, which leaves the session to its own default.
+ */
+export function newSessionRuns(models: readonly NewSessionModel[]): NewSessionRun[] {
+  if (models.length === 0) return [{ label: "Run in New Session" }];
+  return models.map((model) => ({
+    label: newSessionModelLabel(model),
+    value: { model: model.selector },
+  }));
 }
 
 /**

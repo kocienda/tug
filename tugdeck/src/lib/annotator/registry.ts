@@ -36,7 +36,7 @@ import { dispatchCommand } from "@/command-dispatch";
 import { openUrlInOS, revealDirectoryInFinder } from "@/lib/os-open";
 import { openAttachmentPreview } from "@/lib/attachment-preview-open";
 import { atomSegmentFor } from "./atom-segment";
-import { newSessionModelLabel, readNewSessionModels } from "@/lib/new-session-models";
+import { newSessionRuns, readNewSessionModels } from "@/lib/new-session-models";
 
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 import type { AnnotationPayload } from "./payloads";
@@ -465,12 +465,11 @@ const commandMenuEntries = (
  * The rows are general to every slash command rather than special-cased to
  * any one of them. `/arc` on a brief is the first customer, not the only one.
  *
- * **Run in New Session is offered once per model.** The plain row opens the
- * card on the deck's default model; under it sits one row for each model
- * claude currently serves, read from the live catalog as the menu opens
- * (`new-session-models.ts`), each carrying its selector as the dispatch's
- * value. No list is written here, so the rows follow the catalog, and before
- * any catalog exists the plain row stands alone.
+ * **Run in New Session is offered once per arc-ready model**, each row naming
+ * it and carrying its selector as the dispatch's value, read from the live
+ * catalog and the Arc Models setting as the menu opens
+ * (`new-session-models.ts`). No list is written here. Only when there is no
+ * model to name does the one plain row stand in.
  */
 const slashCommandMenuEntries = (
   payload: AnnotationPayload,
@@ -482,14 +481,9 @@ const slashCommandMenuEntries = (
     act: canRun
       ? [
           { action: TUG_ACTIONS.RUN_COMMAND_HERE, label: "Run in This Session" },
-          {
+          ...newSessionRuns(readNewSessionModels()).map((run) => ({
             action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
-            label: "Run in New Session",
-          },
-          ...readNewSessionModels().map((model) => ({
-            action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
-            label: newSessionModelLabel(model),
-            value: { model: model.selector },
+            ...run,
           })),
         ]
       : [],

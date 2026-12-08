@@ -40,24 +40,22 @@ import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement
 import { clipboardOriginFor } from "@/lib/clipboard-origin";
 import { escapeHtml, writeCopyClipboard } from "@/lib/copy-clipboard";
 import {
-  newSessionModelLabel,
   newSessionModelOf,
+  newSessionRuns,
   readNewSessionModels,
 } from "@/lib/new-session-models";
 
 /**
- * The menu under Start: the run, the same run on each model claude currently
- * serves, a rule, then the two copies. Built as the menu opens, so the model
- * rows are the live catalog's (`new-session-models.ts`) and never a list
+ * The menu under Start: a run on each arc-ready model, a rule, then the two
+ * copies. Built as the menu opens, so the model rows are the live catalog's
+ * and the Arc Models setting's (`new-session-models.ts`), never a list
  * written here.
  */
 function startMenu(): TugEditorContextMenuEntry[] {
   return [
-    { action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, label: "Run in New Session" },
-    ...readNewSessionModels().map((model) => ({
+    ...newSessionRuns(readNewSessionModels()).map((run) => ({
       action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
-      label: newSessionModelLabel(model),
-      value: { model: model.selector },
+      ...run,
     })),
     { type: "separator" },
     { action: TUG_ACTIONS.COPY_COMMAND, label: "Copy Command" },

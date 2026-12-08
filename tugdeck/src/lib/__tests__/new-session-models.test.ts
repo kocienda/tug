@@ -11,6 +11,7 @@ import {
   newSessionModelLabel,
   newSessionModelOf,
   newSessionModels,
+  newSessionRuns,
   parseArcFamilies,
 } from "@/lib/new-session-models";
 import { DEFAULT_ARC_FAMILIES } from "@/lib/model-domains";
@@ -52,28 +53,26 @@ describe("frontRankModels", () => {
 });
 
 describe("newSessionModels", () => {
-  test("offers only the arc-ready families, less the one the plain row runs", () => {
-    // The deck default resolves to Opus 5.5, so the plain row is Opus.
-    expect(titles(newSessionModels(TODAY, DEFAULT_ARC_FAMILIES, "default"))).toEqual([
-      "Fable 5.2",
-    ]);
-    // A deck default outside the arc-ready set leaves both rows.
-    expect(titles(newSessionModels(TODAY, DEFAULT_ARC_FAMILIES, "sonnet"))).toEqual([
+  test("offers every arc-ready family, Opus included though Default describes it", () => {
+    // The catalog's Default row reads "Opus 5.5", but a session told nothing
+    // boots on whatever the user's claude settings name — Fable, on the
+    // machine that found this. So Opus is never assumed covered by a plain row.
+    expect(titles(newSessionModels(TODAY, DEFAULT_ARC_FAMILIES))).toEqual([
       "Opus 5.5",
       "Fable 5.2",
     ]);
   });
 
   test("never Sonnet or Haiku unless their family is checked", () => {
-    const offered = newSessionModels(TODAY, ["opus", "fable"], "haiku").map((m) => m.family);
+    const offered = newSessionModels(TODAY, ["opus", "fable"]).map((m) => m.family);
     expect(offered).toEqual(["opus", "fable"]);
     expect(
-      titles(newSessionModels(TODAY, ["opus", "fable", "sonnet"], "haiku")),
+      titles(newSessionModels(TODAY, ["opus", "fable", "sonnet"])),
     ).toEqual(["Opus 5.5", "Fable 5.2", "Sonnet 5.5"]);
   });
 
   test("an empty set offers nothing past the plain row", () => {
-    expect(newSessionModels(TODAY, [], "default")).toEqual([]);
+    expect(newSessionModels(TODAY, [])).toEqual([]);
   });
 
   test("a new version of a checked family replaces the old one with nothing changed", () => {
@@ -84,7 +83,7 @@ describe("newSessionModels", () => {
       row("fable", "Fable 6", "x"),
       row("claude-fable-5-2", "Fable 5.2", "x"),
     ];
-    expect(titles(newSessionModels(next, DEFAULT_ARC_FAMILIES, "haiku"))).toEqual([
+    expect(titles(newSessionModels(next, DEFAULT_ARC_FAMILIES))).toEqual([
       "Opus 5.6",
       "Fable 6",
     ]);
@@ -92,7 +91,7 @@ describe("newSessionModels", () => {
 
   test("a family claude adds stays out until it is checked", () => {
     const withNova = [...TODAY, row("nova", "Nova 1.0", "x")];
-    expect(titles(newSessionModels(withNova, DEFAULT_ARC_FAMILIES, "haiku"))).toEqual([
+    expect(titles(newSessionModels(withNova, DEFAULT_ARC_FAMILIES))).toEqual([
       "Opus 5.5",
       "Fable 5.2",
     ]);
@@ -125,6 +124,14 @@ describe("parseArcFamilies", () => {
 });
 
 describe("the row's label and value", () => {
+  test("every row names its model; the plain row only when there is none", () => {
+    expect(newSessionRuns(newSessionModels(TODAY, DEFAULT_ARC_FAMILIES))).toEqual([
+      { label: "Run in New Session with Opus 5.5", value: { model: "opus" } },
+      { label: "Run in New Session with Fable 5.2", value: { model: "fable" } },
+    ]);
+    expect(newSessionRuns([])).toEqual([{ label: "Run in New Session" }]);
+  });
+
   test("the label names the model", () => {
     expect(newSessionModelLabel({ selector: "opus", title: "Opus 5.5", family: "opus" })).toBe(
       "Run in New Session with Opus 5.5",
