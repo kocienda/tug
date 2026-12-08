@@ -1,13 +1,19 @@
 /**
- * The Wheel Turns spike reads a stage prompt back into its clauses. These pin
- * the reading against the wording `wheel::prompt::compose` produces
- * (`tugrust/crates/tugcast/src/wheel/prompt.rs`), so a spike showing prose
+ * The Wheel row reads a stage prompt back into its clauses. These pin the
+ * reading against the wording `wheel::prompt::compose` produces
+ * (`tugrust/crates/tugcast/src/wheel/prompt.rs`), so a row showing prose
  * where it should show a ledger is a failed read and not a styling question.
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { parseWheelTurn, selectionSteps } from "@/spikes/spike-wheel-turns-parse";
+import {
+  parseWheelTurn,
+  readWheelRow,
+  selectionSteps,
+  wheelTurnFacts,
+  wheelTurnFindUnits,
+} from "@/lib/wheel-turn";
 
 const WHERE =
   "where: worktree /repo/.tug/worktrees/demo · session s-1 bound · stage implement · Step 4 in hand, through 9";
@@ -111,5 +117,64 @@ describe("parseWheelTurn", () => {
     expect(parseWheelTurn("fix the build")).toBeNull();
     expect(parseWheelTurn("/tugplug:arc-implement demo do something new")).toBeNull();
     expect(parseWheelTurn("/tugplug:arc-review demo\n\na clause nobody knows")).toBeNull();
+  });
+
+  test("reads a row only from the Wheel, with or without the minted command atom", () => {
+    const text = "/tugplug:arc-review demo";
+    expect(readWheelRow({ origin: "user", text })).toBeNull();
+    expect(readWheelRow({ origin: "wheel", text })?.arc).toBe("demo");
+    expect(
+      readWheelRow({
+        origin: "wheel",
+        text: "￼ demo",
+        attachments: [{ type: "command", value: "/tugplug:arc-review" }],
+      })?.arc,
+    ).toBe("demo");
+    expect(
+      readWheelRow({
+        origin: "wheel",
+        text: "￼ demo ￼",
+        attachments: [
+          { type: "command", value: "/tugplug:arc-review" },
+          { type: "file", value: "a.md" },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  test("lists the exceptions first and projects one Find unit per value", () => {
+    const turn = parseWheelTurn(
+      [
+        "/tugplug:arc-implement demo Step 4 is still open: finish it, close it, and end the turn; Steps 4-9 remain on this arc",
+        WHERE,
+        "citations: src/a.rs, src/b.ts, README.md",
+        "what changed in those files since this document was written:\nabc1234 one",
+        "this arc was stopped in implement — stopped by you; it is resuming",
+        "the arc's worktree has uncommitted changes — they are this arc's own, from the step it was stopped in: src/a.rs",
+      ].join("\n\n"),
+    )!;
+    expect(wheelTurnFacts(turn).map((fact) => fact.label)).toEqual([
+      "Stopped",
+      "Uncommitted",
+      "Steps",
+      "Worktree",
+      "Session",
+      "Cites 3",
+      "Changed",
+    ]);
+    expect(wheelTurnFindUnits(turn)).toEqual([
+      "Finish Step 4 still open",
+      "demo",
+      "in implement — stopped by you",
+      "a.rs",
+      "/repo/.tug/worktrees/demo",
+      "s-1",
+      "src/",
+      "a.rs",
+      "b.ts",
+      "./",
+      "README.md",
+      "abc1234 one",
+    ]);
   });
 });

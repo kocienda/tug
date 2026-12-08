@@ -59,6 +59,8 @@
  * edit is a sweep nobody reads.
  *
  * @covers tugdeck/src/components/tugways/cards/transcript-search-index.ts
+ * @covers tugdeck/src/components/tugways/cards/session-wheel-turn.tsx
+ * @covers tugdeck/src/lib/wheel-turn.ts
  * @covers tugdeck/src/components/tugways/transcript-find-highlighter.ts
  * @covers tugdeck/src/lib/find-trace.ts
  * @covers tugdeck/src/lib/transcript-find-engine.ts
@@ -154,6 +156,37 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
   return sc ? Math.max(max + 1, 0) : 0;
 })()`);
         note(`fixture mounted rows at rest: ${rowCount}`);
+
+        // The Wheel prompt has to be drawn as its clauses for the sweep to
+        // compare that row kind at all: a prompt that failed to read would
+        // fall back to prose on both sides and pass without testing it.
+        const wheelRow = await app.body("A").evalJS<{ sentence: string; labels: string[] }>(
+          `(function () {
+  var row = document.querySelector('${SEL.card} [data-slot="session-wheel-turn"]');
+  if (!row) return { sentence: "", labels: [] };
+  return {
+    sentence: (row.querySelector(".session-wheel-turn-sentence") || {}).textContent || "",
+    labels: Array.from(row.querySelectorAll(".session-wheel-turn-label")).map(function (el) {
+      return el.textContent || "";
+    }),
+  };
+})()`,
+        );
+        note(`wheel row: ${JSON.stringify(wheelRow)}`);
+        expect(wheelRow.sentence, "the Wheel prompt is drawn as a headline").toBe(
+          "Resume Step 2 from its hand-off",
+        );
+        expect(wheelRow.labels, "and every clause it carries is a labelled fact").toEqual([
+          "Hand-off",
+          "Stopped",
+          "You said",
+          "Uncommitted",
+          "Steps",
+          "Worktree",
+          "Session",
+          "Cites 4",
+          "Changed",
+        ]);
 
         // Open find and put a query up BEFORE the walk: the comparison runs
         // inside `paint()`, and `paint()` only runs under a live query.

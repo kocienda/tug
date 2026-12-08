@@ -126,6 +126,8 @@ import {
 } from "@/components/tugways/cards/session-card-transcript-foot-reservation";
 import { copyAtomTextFrom, formatAtomTextForCopy } from "@/lib/atom-text";
 import { AtomMarkdownBody } from "@/components/tugways/cards/atom-markdown-body";
+import { SessionWheelTurn } from "@/components/tugways/cards/session-wheel-turn";
+import { readWheelRow } from "@/lib/wheel-turn";
 import { SessionContextAttachments } from "@/components/tugways/cards/session-context-attachments";
 import { splitLeadingContext } from "@/lib/pending-context-store";
 import { labFlags } from "@/lib/lab-flags";
@@ -604,6 +606,13 @@ const UserMessageCell = React.memo(function UserMessageCell({
   // mid-bracket and lands in the same turn, and reading the turn here gave
   // the user's own words the wheel's name.
   const wheel = userMessage?.origin === "wheel";
+  // A Wheel prompt that reads back whole is drawn as its clauses — a headline
+  // and labelled facts — rather than as the paragraphs it was sent as. The
+  // search index asks the same function, so Find projects the row it paints.
+  const wheelTurn = React.useMemo(
+    () => (userMessage !== undefined ? readWheelRow(userMessage) : null),
+    [userMessage],
+  );
   const rawText = userMessage?.text ?? "";
   // Split any leading `<tug-context>` sentinel blocks (staged shell / `/btw`
   // context that rode this submission) off the prose. The blocks render as
@@ -730,6 +739,13 @@ const UserMessageCell = React.memo(function UserMessageCell({
                   `AtomMarkdownBody`. The root div carries the
                   menu-anchor `bodyRef`. The prompt *editor* is unaffected;
                   this is the display surface only. */}
+              {wheelTurn !== null ? (
+                <SessionWheelTurn
+                  ref={(el) => { bodyRef.current = el; }}
+                  data-testid="session-card-transcript-user-body"
+                  turn={wheelTurn}
+                />
+              ) : (
               <AtomMarkdownBody
                 ref={(el) => { bodyRef.current = el; }}
                 className="session-card-transcript-user-markdown"
@@ -739,6 +755,7 @@ const UserMessageCell = React.memo(function UserMessageCell({
                 address={address}
                 annotation={annotation}
               />
+              )}
               <AttachmentPreview
                 address={address}
                 atoms={imageAtoms}

@@ -1,0 +1,189 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-subtle-rest | --tug7-surface-global-primary-normal-content-rest | informational
+  --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | content
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context                                   |
+ * |------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-object, values        |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-verb, -quiet          |
+ * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .session-wheel-turn-label, -cite-dir      |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-flag, caution values  |
+ */
+
+/* ============================================================================
+   The Wheel turn — a headline and a grid of labelled facts
+   ========================================================================= */
+
+/**
+ * Three sizes carry the row: the headline at the transcript's body size, the
+ * values one step down, the labels two steps down in small capitals. Tone,
+ * not size, tells a caution apart, so a caution word shares its line's
+ * baseline and a caution value its column's edge.
+ */
+
+.session-wheel-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+}
+
+/* ---- Headline ----------------------------------------------------------- */
+
+.session-wheel-turn-headline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--tug-space-sm);
+  row-gap: var(--tug-space-2xs);
+  min-width: 0;
+  line-height: var(--tugx-transcript-body-line-height, 1.5);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-verb {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-object {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* The caution word is part of the sentence: the headline's own size and
+   baseline, told apart by tone alone. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-flag {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* ---- Facts -------------------------------------------------------------- */
+
+/* The label column is one fixed measure, wide enough for the longest label
+   ("Uncommitted"), so every Wheel row starts its values on the same edge. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-facts {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: var(--tug-space-lg);
+  row-gap: var(--tug-space-xs);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* A label is a small capital in the subtle tone: read once, then only found.
+   Tabular figures keep "Cites 12" from shifting the column. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-label {
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+  user-select: none;
+}
+
+/* A plain block: a value's first line sits on its label's baseline, and a
+   value that wraps keeps the paragraph's own leading. */
+.session-wheel-turn-value {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.session-wheel-turn-value > .tug-path {
+  display: inline-flex;
+  vertical-align: baseline;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-value[data-tone="caution"] {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+.session-wheel-turn-mono {
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-quiet {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  white-space: pre;
+}
+
+/* ---- Steps: the selection as numerals, the one in hand set apart ---------- */
+
+.session-wheel-turn-steps {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--tug-space-md);
+}
+
+.session-wheel-turn-steps > .session-wheel-turn-quiet {
+  font-size: var(--tug-font-size-xs);
+}
+
+.session-wheel-turn-steps-run {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--tug-space-sm);
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-step {
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-step[data-in-hand] {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  box-shadow: 0 1px 0 0 currentColor;
+}
+
+/* ---- Citations: one row per directory, file names as a column ------------- */
+
+.session-wheel-turn-cites,
+.session-wheel-turn-commits {
+  display: grid;
+  column-gap: var(--tug-space-md);
+  row-gap: var(--tug-space-2xs);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.session-wheel-turn-cites {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-cite-dir {
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-2xs);
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+  white-space: nowrap;
+}
+
+.session-wheel-turn-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--tug-space-md);
+  row-gap: var(--tug-space-2xs);
+  min-width: 0;
+}

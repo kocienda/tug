@@ -96,6 +96,7 @@ import {
   renderedToolBlock,
 } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import { toolHeaderParts } from "@/components/tugways/cards/blocks/tool-header-projection";
+import { readWheelRow, wheelTurnFindUnits } from "@/lib/wheel-turn";
 import {
   computePreview,
   thinkingCollapseKey,
@@ -615,6 +616,10 @@ function rowSegments(
   if (descriptor.kind === "user") {
     const message = descriptor.userMessage;
     if (message === undefined) return [];
+    // A Wheel prompt that reads whole is drawn as `SessionWheelTurn`, whose
+    // marked containers are these units; the row asks the same `readWheelRow`.
+    const wheelTurn = readWheelRow(message);
+    if (wheelTurn !== null) return domSegments(wheelTurnFindUnits(wheelTurn));
     return domSegments(
       userBodyParts(
         message.text,

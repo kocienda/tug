@@ -1,10 +1,9 @@
-/* @tug-pairings: none — spike scaffolding; the entry, the atoms, the path and
- * the choice group draw from their own stylesheets [L20] */
+/* @tug-pairings: none — spike scaffolding; the Wheel row itself is
+ * `session-wheel-turn.css`, and the entry, the atoms and the choice group draw
+ * from their own stylesheets [L20] */
 
-/* spike-wheel-turns — the Wheel turn set as a headline and a grid of labelled
-   facts. Three sizes carry it: the headline at the transcript's body size, the
-   values one step down, the labels two steps down in small capitals. Nothing
-   here is production styling. */
+/* spike-wheel-turns — the frame the Wheel row is judged in, and the Folded
+   variant's disclosure. Nothing here is production styling. */
 
 .sp-wt-choice {
   align-self: flex-start;
@@ -38,7 +37,7 @@
   --tugx-md-block-padding-x: 0;
 }
 
-/* ---- The row ------------------------------------------------------------ */
+/* ---- Folded: the headline is the row ------------------------------------- */
 
 .sp-wt {
   display: flex;
@@ -47,167 +46,10 @@
   min-width: 0;
 }
 
-/* The act: a verb at reading weight, what it acts on in semibold, the arc as
-   its atom. One line; it wraps only at a width where nothing else would fit. */
-.sp-wt-headline {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--tug-space-sm);
-  row-gap: var(--tug-space-2xs);
-  min-width: 0;
-  line-height: 1.5;
-}
-
-.sp-wt-verb {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-wt-object {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* The caution word is part of the sentence: the headline's own size and
-   baseline, told apart by tone alone. */
-.sp-wt-flag {
-  color: var(--tugx-block-tone-caution-color);
-}
-
-/* ---- The facts ---------------------------------------------------------- */
-
-/* The label column is one fixed measure, wide enough for the longest label
-   ("Uncommitted"), so every grid in every Wheel row, folded or not, starts
-   its values on the same edge. */
-.sp-wt-facts {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  column-gap: var(--tug-space-lg);
-  row-gap: var(--tug-space-xs);
-  align-items: baseline;
-  margin: 0;
-  font-size: var(--tug-font-size-sm);
-  line-height: 1.5;
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* A label is a small capital in the subtle tone: it is read once and then
-   only found. Tabular figures keep "Cites 12" from shifting the column. */
-.sp-wt-label {
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-  user-select: none;
-}
-
-/* A plain block: a value's first line sits on its label's baseline, and a
-   value that wraps keeps the paragraph's own leading. */
-.sp-wt-value {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.sp-wt-value > .tug-path {
-  display: inline-flex;
-  vertical-align: baseline;
-}
-
-.sp-wt-value[data-tone="caution"] {
-  color: var(--tugx-block-tone-caution-color);
-}
-
-.sp-wt-mono {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
-}
-
-.sp-wt-quiet {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  white-space: pre;
-}
-
-/* ---- Steps: the selection as numerals, the one in hand set apart ---------- */
-
-.sp-wt-steps {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--tug-space-md);
-}
-
-.sp-wt-steps-run {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--tug-space-sm);
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.sp-wt-step {
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-}
-
-.sp-wt-step[data-in-hand] {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-  box-shadow: 0 1px 0 0 currentColor;
-}
-
-.sp-wt-steps-note {
-  font-size: var(--tug-font-size-xs);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* ---- Citations: one row per directory, file names as a column ------------- */
-
-.sp-wt-cites {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: var(--tug-space-md);
-  row-gap: var(--tug-space-2xs);
-  align-items: baseline;
-  min-width: 0;
-}
-
-.sp-wt-cite-dir {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-2xs);
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-  white-space: nowrap;
-}
-
-.sp-wt-cite-files {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--tug-space-md);
-  row-gap: var(--tug-space-2xs);
-  min-width: 0;
-}
-
-.sp-wt-commits {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: var(--tug-space-md);
-  row-gap: var(--tug-space-2xs);
-  align-items: baseline;
-}
-
-/* ---- Folded: the headline is the row ------------------------------------- */
-
 .sp-wt-fold {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.sp-wt-fold[open] {
-  gap: var(--tug-space-sm);
 }
 
 .sp-wt-summary {
@@ -244,6 +86,6 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.sp-wt-fold[open] > .sp-wt-facts {
-  margin-block: var(--tug-space-sm) 0;
+.sp-wt-fold[open] > .session-wheel-turn-facts {
+  margin-block-start: var(--tug-space-sm);
 }

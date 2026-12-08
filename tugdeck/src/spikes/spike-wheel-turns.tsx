@@ -11,10 +11,14 @@
  * arc is the densest, least scannable thing in the column: a 36-character
  * uuid, an absolute path that wraps, and a comma-run of twelve file paths.
  *
- * This spike reads the prompt's own bytes back into clauses
- * (`spike-wheel-turns-parse.ts`) and sets them three ways:
+ * The Ledger below has shipped: it is `SessionWheelTurn`
+ * (`components/tugways/cards/session-wheel-turn.tsx`), drawn by the
+ * transcript's Wheel row from `lib/wheel-turn.ts`. This spike stays as the
+ * place to judge it across the grammar's whole range, beside the prose it
+ * replaced and the folded variant that did not ship. It reads the prompt's
+ * own bytes back into clauses and sets them three ways:
  *
- *   - **As shipped**: the prompt as markdown, the baseline.
+ *   - **Prose**: the prompt as markdown, what the row showed before.
  *   - **Ledger**: a headline that says the act in three weights (verb, the
  *     step or document, the arc), then a hairline-quiet grid of labelled
  *     facts. Citations are grouped under the directory they share, so the
@@ -36,17 +40,16 @@ import { ChevronRight } from "lucide-react";
 
 import type { SpikeDef } from "./spike-registry";
 import {
-  parseWheelTurn,
-  selectionSteps,
-  type WheelTurn,
-} from "./spike-wheel-turns-parse";
-import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
-import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
+  SessionWheelTurn,
+  WheelTurnFacts,
+  WheelTurnHeadline,
+  WheelTurnSteps,
+} from "@/components/tugways/cards/session-wheel-turn";
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
-import { TugPath } from "@/components/tugways/tug-path";
 import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { parseWheelTurn, selectionSteps, wheelTurnFacts } from "@/lib/wheel-turn";
 
 // ---------------------------------------------------------------------------
 // Fixtures: verbatim prompts, one per shape the composer produces
@@ -176,222 +179,21 @@ const SCENARIOS: Scenario[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// The headline: the act, in three weights
-// ---------------------------------------------------------------------------
-
-/** The verb, what it acts on, and a caution word when the act is a repeat. */
-function headline(turn: WheelTurn): { verb: string; object: React.ReactNode; flag: string | null } {
-  switch (turn.act.kind) {
-    case "step":
-      return { verb: "Implement", object: `Step ${turn.act.step}`, flag: null };
-    case "one-step":
-      return { verb: "Implement", object: "one step", flag: null };
-    case "still-open":
-      return { verb: "Finish", object: `Step ${turn.act.step}`, flag: "still open" };
-    case "resume":
-      return { verb: "Resume", object: `Step ${turn.act.step}`, flag: "from its hand-off" };
-    case "devise":
-      return {
-        verb: "Devise",
-        object: (
-          <>
-            a plan from{" "}
-            <TugAtomRef entity={{ kind: "file", path: turn.act.brief, annotate: false }} />
-          </>
-        ),
-        flag: null,
-      };
-    case "review":
-      return { verb: "Review", object: "the plan", flag: null };
-    case "audit":
-      // No flag: the row under the headline says why, in the same tone.
-      return { verb: turn.reaudit !== null ? "Re-audit" : "Audit", object: "the arc", flag: null };
-  }
-}
-
-/** The steps the selection still holds, the one in hand set apart. */
-function StepRun({ turn }: { turn: WheelTurn }): React.ReactElement | null {
-  const steps = selectionSteps(turn);
-  if (steps === null) return null;
-  const after = steps.through - steps.inHand;
-  const numbers = Array.from({ length: after + 1 }, (_, i) => steps.inHand + i);
-  return (
-    <span className="sp-wt-steps" aria-label={`step ${steps.inHand}, through ${steps.through}`}>
-      <span className="sp-wt-steps-run">
-        {numbers.map((n) => (
-          <span key={n} className="sp-wt-step" data-in-hand={n === steps.inHand ? "" : undefined}>
-            {n}
-          </span>
-        ))}
-      </span>
-      <span className="sp-wt-steps-note">
-        {after === 0 ? "the last step" : `${after} more after this`}
-      </span>
-    </span>
-  );
-}
-
-function Headline({ turn }: { turn: WheelTurn }): React.ReactElement {
-  const { verb, object, flag } = headline(turn);
-  return (
-    <span className="sp-wt-headline" title={turn.command}>
-      <span className="sp-wt-verb">{verb}</span>
-      <span className="sp-wt-object">{object}</span>
-      {flag !== null ? <span className="sp-wt-flag">{flag}</span> : null}
-      <TugArcAtom name={turn.arc} />
-    </span>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// The facts: a labelled grid
-// ---------------------------------------------------------------------------
-
-function Fact({
-  label,
-  tone,
-  children,
-}: {
-  label: string;
-  tone?: "caution";
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <>
-      <dt className="sp-wt-label">{label}</dt>
-      <dd className="sp-wt-value" data-tone={tone}>
-        {children}
-      </dd>
-    </>
-  );
-}
-
-/** Citations grouped under the directory they share, in first-seen order. */
-function Citations({ paths }: { paths: string[] }): React.ReactElement {
-  const groups = new Map<string, string[]>();
-  for (const path of paths) {
-    const slash = path.lastIndexOf("/");
-    const dir = slash < 0 ? "" : path.slice(0, slash + 1);
-    groups.set(dir, [...(groups.get(dir) ?? []), path]);
-  }
-  return (
-    <span className="sp-wt-cites">
-      {[...groups].map(([dir, files]) => (
-        <React.Fragment key={dir}>
-          <span className="sp-wt-cite-dir">{dir === "" ? "./" : dir}</span>
-          <span className="sp-wt-cite-files">
-            {files.map((path) => (
-              <TugAtomRef key={path} entity={{ kind: "file", path, annotate: false }} />
-            ))}
-          </span>
-        </React.Fragment>
-      ))}
-    </span>
-  );
-}
-
-/** Whether the turn carries a fact that is not routine. */
-function hasExceptions(turn: WheelTurn): boolean {
-  return (
-    (turn.place?.handOff ?? null) !== null ||
-    turn.reaudit !== null ||
-    turn.stop !== null ||
-    turn.dirty !== null
-  );
-}
-
-/** The rows worth reading on every turn that has them. */
-function ExceptionRows({ turn }: { turn: WheelTurn }): React.ReactElement {
-  const { place, reaudit, stop, dirty } = turn;
-  const handOff = place?.handOff ?? null;
-  return (
-    <>
-      {handOff !== null ? <Fact label="Hand-off">{handOff}</Fact> : null}
-      {reaudit !== null ? (
-        <Fact label="Why" tone="caution">
-          {reaudit}
-        </Fact>
-      ) : null}
-      {stop !== null ? (
-        <Fact label="Stopped" tone="caution">
-          in {stop.stage} — {stop.reason}
-        </Fact>
-      ) : null}
-      {stop?.answer != null ? <Fact label="You said">{stop.answer}</Fact> : null}
-      {dirty !== null ? (
-        <Fact label="Uncommitted">
-          <span className="sp-wt-cite-files">
-            {dirty.split(", ").map((path) => (
-              <TugAtomRef key={path} entity={{ kind: "file", path, annotate: false }} />
-            ))}
-          </span>
-        </Fact>
-      ) : null}
-    </>
-  );
-}
-
-/** The rows that are the same shape on every turn. */
-function RoutineRows({ turn, steps }: { turn: WheelTurn; steps: boolean }): React.ReactElement {
-  const { place, citations, commits } = turn;
-  const hasSteps = steps && selectionSteps(turn) !== null;
-  return (
-    <>
-      {hasSteps ? (
-        <Fact label="Steps">
-          <StepRun turn={turn} />
-        </Fact>
-      ) : null}
-      {place !== null ? (
-        <>
-          <Fact label={place.kind === "worktree" ? "Worktree" : "Checkout"}>
-            <TugPath className="sp-wt-mono" path={place.path} title={place.path} />
-          </Fact>
-          <Fact label="Session">
-            <span className="sp-wt-mono" title={place.session}>
-              {place.session.slice(0, 8)}
-            </span>
-            <span className="sp-wt-quiet"> bound</span>
-          </Fact>
-        </>
-      ) : null}
-      {citations.length > 0 ? (
-        <Fact label={`Cites ${citations.length}`}>
-          <Citations paths={citations} />
-        </Fact>
-      ) : null}
-      {commits.length > 0 ? (
-        <Fact label="Changed">
-          <span className="sp-wt-commits">
-            {commits.map((commit) => (
-              <React.Fragment key={commit.sha + commit.subject}>
-                <span className="sp-wt-mono sp-wt-quiet">{commit.sha.slice(0, 9)}</span>
-                <span>{commit.subject}</span>
-              </React.Fragment>
-            ))}
-          </span>
-        </Fact>
-      ) : null}
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // The treatments
 // ---------------------------------------------------------------------------
 
 type Treatment = "shipped" | "ledger" | "folded";
 
 const TREATMENTS: TugChoiceItem[] = [
-  { value: "shipped", label: "As shipped" },
+  { value: "shipped", label: "Prose" },
   { value: "ledger", label: "Ledger" },
   { value: "folded", label: "Folded" },
 ];
 
 const TREATMENT_BLURB: Record<Treatment, string> = {
-  shipped: "Today: the prompt's paragraphs as body text, every clause at the same weight.",
+  shipped: "Before: the prompt's paragraphs as body text, every clause at the same weight.",
   ledger:
-    "The act as a headline, then every fact on a labelled row. Nothing is hidden; the eye lands on the verb and the step and can stop there.",
+    "Shipped, as the transcript draws it. The act as a headline, then every fact on a labelled row. Nothing is hidden; the eye lands on the verb and the step and can stop there.",
   folded:
     "The headline is the whole row. Place, session and citations are one press away; a hand-off, a stale audit, a stop or uncommitted work is never folded.",
 };
@@ -400,37 +202,28 @@ function Body({ treatment, text }: { treatment: Treatment; text: string }): Reac
   const turn = treatment === "shipped" ? null : parseWheelTurn(text);
   // A prompt that does not read is shown as it is shown today.
   if (turn === null) return <TugMarkdownBlock initialText={text} className="sp-wt-prose" />;
-  if (treatment === "ledger") {
-    return (
-      <div className="sp-wt">
-        <Headline turn={turn} />
-        {/* One grid, so every value, caution or not, hangs from one edge. */}
-        <dl className="sp-wt-facts">
-          <ExceptionRows turn={turn} />
-          <RoutineRows turn={turn} steps />
-        </dl>
-      </div>
-    );
-  }
+  // The shipped row, exactly as the transcript mounts it.
+  if (treatment === "ledger") return <SessionWheelTurn turn={turn} />;
+  // Folded is the shipped row's own pieces, rearranged: the step run rides
+  // the summary, the routine facts sit behind it, the exceptions stay out.
+  const facts = wheelTurnFacts(turn);
+  const steps = selectionSteps(turn);
   const count = turn.citations.length;
   return (
     <div className="sp-wt">
       <details className="sp-wt-fold">
         <summary className="sp-wt-summary">
           <ChevronRight className="sp-wt-chevron" size={14} aria-hidden />
-          <Headline turn={turn} />
-          <StepRun turn={turn} />
+          <WheelTurnHeadline turn={turn} />
+          {steps !== null ? <WheelTurnSteps {...steps} /> : null}
           {count > 0 ? <span className="sp-wt-count">{count} cited</span> : null}
         </summary>
-        <dl className="sp-wt-facts">
-          <RoutineRows turn={turn} steps={false} />
-        </dl>
+        <WheelTurnFacts
+          turn={turn}
+          facts={facts.filter((fact) => !fact.exception && fact.key !== "steps")}
+        />
       </details>
-      {hasExceptions(turn) ? (
-        <dl className="sp-wt-facts">
-          <ExceptionRows turn={turn} />
-        </dl>
-      ) : null}
+      <WheelTurnFacts turn={turn} facts={facts.filter((fact) => fact.exception)} />
     </div>
   );
 }

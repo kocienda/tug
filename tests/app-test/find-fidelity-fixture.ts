@@ -172,6 +172,21 @@ export const CHART_MARKDOWN = [
 ].join("\n");
 
 /**
+ * A stage prompt exactly as `wheel::prompt::compose` words it, with every
+ * clause present: the ask, the `where:` line with a hand-off, citations in
+ * two directories and at the root, what changed, the stop with its answer,
+ * and the uncommitted tree.
+ */
+export const WHEEL_PROMPT = [
+  "/tugplug:arc-implement element-seat resume Step 2 from its yield: hand-off in the arc record, close it, and end the turn; Steps 2-4 remain on this arc",
+  "where: worktree /tmp/fidelity/.tug/worktrees/element-seat · session 5e1e2e3e-0000-4000-8000-00000000e1e2 bound · stage implement · Step 2 in hand, through 4 · its hand-off: yield: the seat renders; the wedge is next",
+  "citations: src/element.ts, src/seat.ts, notes/element-method.md, README.md",
+  "what changed in those files since this document was written:\nabcdef123 element: seat the wedge\n123456def notes: describe the element",
+  "this arc was stopped in implement — stopped by you; the user answered: keep the element level; it is resuming",
+  "the arc's worktree has uncommitted changes — they are this arc's own, from the step it was stopped in: src/element.ts, src/wedge.ts",
+].join("\n\n");
+
+/**
  * The ordered steps that build the fixture transcript. `at0602` walks these
  * in order, feeding frames through `ingestFrame` and drives through their
  * own ops.
@@ -419,6 +434,26 @@ export function fidelityFixtureSteps(sessionId: string): FixtureStep[] {
       startedAtMs: 1_700_000_000_002,
     }),
   );
+
+  // --- 7b. A Wheel prompt that reads whole: drawn as `SessionWheelTurn`, a
+  // headline and labelled facts, and projected by `wheelTurnFindUnits`. It
+  // carries every clause the composer has, so every kind of value is swept. ---
+  steps.push(f({ type: "tug_notice", origin: "wheel", text: WHEEL_PROMPT }));
+  const mw = nextMsg();
+  steps.push(f({ type: "content_block_start", msg_id: mw, block_index: 0, kind: "text" }));
+  steps.push(
+    f({
+      type: "assistant_text",
+      seq: 0,
+      rev: 0,
+      status: "complete",
+      msg_id: mw,
+      block_index: 0,
+      text: "The step the wheel asked for is done; the element is seated.",
+      is_partial: false,
+    }),
+  );
+  steps.push(f({ type: "turn_complete", seq: 0, msg_id: mw, result: "success" }));
 
   // --- 8. A chart, last so it renders in the resting window (see above). ---
   steps.push(d({ op: "send", text: "chart the element" }));
