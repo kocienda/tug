@@ -308,9 +308,7 @@ pub(crate) fn feeds(
         gh_response_tx.clone(),
         fs_event_tx.clone(),
     ));
-    let bootstrap = registry
-        .get_or_create(&streams.watch_dir, cancel.clone())
-        .expect("bootstrap workspace must be a valid directory");
+    let bootstrap = bootstrap_workspace(&registry, &streams.watch_dir, &cancel);
 
     // Adapter: router sends each FILETREE_QUERY frame with its sender's id;
     // parse JSON into a FileTreeQuery that answers that sender, and forward
@@ -726,10 +724,13 @@ pub(crate) fn feeds(
     // Resolve tugcode path for the supervisor's default spawner factory.
     let tugcode_path = feeds::agent_bridge::resolve_tugcode_path(cli.tugcode_path.as_deref());
     if !tugcode_path.exists() {
-        panic!(
-            "tugcode not found at {} — tugcode is required for tugcast to run",
+        // Fatal, but said rather than panicked: a panic here reads as a
+        // crash to be debugged, when the cause is a bundle missing a file.
+        eprintln!(
+            "tugcast: error: tugcode not found at {}; tugcast cannot run without it",
             tugcode_path.display()
         );
+        std::process::exit(1);
     }
 
     // The multi-session supervisor's feeds. SESSION_STATE is a
@@ -796,5 +797,37 @@ pub(crate) fn feeds(
         session_state_feed,
         session_sideband_feed,
         activity_feed,
+    }
+}
+
+/// The bootstrap workspace: `watch_dir` when it can be watched, and otherwise
+/// the empty per-instance directory a launch with no `--source-tree` watches,
+/// so a bad `--source-tree` costs the bootstrap snapshots their contents and
+/// never the launch. Only that directory failing too is fatal.
+fn bootstrap_workspace(
+    registry: &WorkspaceRegistry,
+    watch_dir: &Path,
+    cancel: &CancellationToken,
+) -> Arc<WorkspaceEntry> {
+    let first = match registry.get_or_create(watch_dir, cancel.clone()) {
+        Ok(entry) => return entry,
+        Err(e) => e,
+    };
+    let fallback = tug_instance::data_dir().join("bootstrap-empty");
+    crate::ensure_data_dir(&fallback);
+    warn!(
+        error = %first,
+        fallback = %fallback.display(),
+        "bootstrap workspace could not be watched; watching the empty bootstrap directory"
+    );
+    match registry.get_or_create(&fallback, cancel.clone()) {
+        Ok(entry) => entry,
+        Err(e) => {
+            eprintln!(
+                "tugcast: error: no bootstrap workspace: {first}; and the fallback {}: {e}",
+                fallback.display()
+            );
+            std::process::exit(1);
+        }
     }
 }

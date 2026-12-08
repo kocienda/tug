@@ -80,7 +80,12 @@ pub(crate) async fn serve(runtime: Runtime) -> Shutdown {
     // Send ready message over control socket
     if let Some(ref mut writer) = control_writer {
         if let Err(e) = writer
-            .send_ready(&auth_url, actual_port, std::process::id())
+            .send_ready(
+                &auth_url,
+                actual_port,
+                std::process::id(),
+                &crate::boot::guard::skipped_steps(),
+            )
             .await
         {
             eprintln!("tugcast: warning: failed to send ready message: {}", e);

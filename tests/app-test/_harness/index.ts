@@ -334,6 +334,7 @@ interface ResolvedLaunch {
   logPath: string | null;
   expectedSurfaceVersion: string;
   skipAccessibilityPreflight: boolean;
+  skipInterfaceSettle: boolean;
   instanceId: string;
   /**
    * The instance's data dir, `<data root>/instances/<id>`, under the launch's
@@ -2777,11 +2778,13 @@ export async function launchTugApp(
   // So kill the captured `hostPid` first, mirroring the version-skew
   // teardown above.
   try {
-    await rpc.call<boolean>({
-      method: "waitForCondition",
-      script: "typeof window.__tug !== 'undefined'",
-      timeoutMs: resolved.connectTimeoutMs,
-    });
+    if (!resolved.skipInterfaceSettle) {
+      await rpc.call<boolean>({
+        method: "waitForCondition",
+        script: "typeof window.__tug !== 'undefined'",
+        timeoutMs: resolved.connectTimeoutMs,
+      });
+    }
   } catch (err) {
     if (hostPid > 0) {
       try { processKillNative(hostPid, "SIGKILL"); } catch { /* already dead */ }
@@ -2892,7 +2895,7 @@ export async function launchTugApp(
   // front. The launch is not settled until the first responder's page
   // reads focused — the shell's, or a body's when the restored deck gave a
   // body view the keyboard, since only the first responder's page can.
-  if (resolved.env.TUGAPP_NATIVE_EVENT_MODE === "pid") {
+  if (resolved.env.TUGAPP_NATIVE_EVENT_MODE === "pid" && !resolved.skipInterfaceSettle) {
     try {
       await waitForFocusedPage(rpc, PID_FOCUS_SETTLE_TIMEOUT_MS);
     } catch (err) {
@@ -3080,6 +3083,7 @@ function resolveLaunchOptions(opts: LaunchTugAppOptions): ResolvedLaunch {
     logPath,
     expectedSurfaceVersion: opts.expectedSurfaceVersion ?? EXPECTED_SURFACE_VERSION,
     skipAccessibilityPreflight: opts.skipAccessibilityPreflight ?? false,
+    skipInterfaceSettle: opts.skipInterfaceSettle ?? false,
     instanceId,
     instanceDataDir,
     testName: opts.testName ?? null,

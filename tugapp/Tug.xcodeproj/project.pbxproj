@@ -44,6 +44,7 @@
 		AA0000010000000000000028 /* PageFaultScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000025 /* PageFaultScript.swift */; };
 		B7C4E1A20000000000000CF1 /* WebCachePurge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C4E1A20000000000000CF2 /* WebCachePurge.swift */; };
 		AA0000010000000000000020 /* ShellPathResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000001D /* ShellPathResolver.swift */; };
+		AA0000010000000000000179 /* TugcastCauseLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000179 /* TugcastCauseLine.swift */; };
 		AA0000010000000000000021 /* NetworkPathMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000001E /* NetworkPathMonitor.swift */; };
 		AA0000010000000000000024 /* DictationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000021 /* DictationState.swift */; };
 		AA0000010000000000000025 /* DictationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000022 /* DictationEngine.swift */; };
@@ -58,11 +59,13 @@
 		AA0000010000000000000043 /* BridgePathGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000040 /* BridgePathGuard.swift */; };
 		AA0000010000000000000044 /* DictationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000021 /* DictationState.swift */; };
 		AA0000010000000000000045 /* ShellPathResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000001D /* ShellPathResolver.swift */; };
+		AA0000010000000000000180 /* TugcastCauseLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000179 /* TugcastCauseLine.swift */; };
 		AA0000010000000000000046 /* UpdateState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000001F /* UpdateState.swift */; };
 		AA0000010000000000000047 /* BranchSlugTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000042 /* BranchSlugTests.swift */; };
 		AA0000010000000000000048 /* BridgePathGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000043 /* BridgePathGuardTests.swift */; };
 		AA0000010000000000000049 /* DictationStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000044 /* DictationStateTests.swift */; };
 		AA000001000000000000004A /* ShellPathResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000045 /* ShellPathResolverTests.swift */; };
+		AA0000010000000000000178 /* TugcastCauseLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000178 /* TugcastCauseLineTests.swift */; };
 		AA000001000000000000004B /* UpdateStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000046 /* UpdateStateTests.swift */; };
 		AA00000100000000000000F0 /* QuitGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000200000000000000F0 /* QuitGate.swift */; };
 		AA00000100000000000000F1 /* QuitGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000200000000000000F0 /* QuitGate.swift */; };
@@ -182,6 +185,7 @@
 		AA0000020000000000000025 /* PageFaultScript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageFaultScript.swift; sourceTree = "<group>"; };
 		B7C4E1A20000000000000CF2 /* WebCachePurge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebCachePurge.swift; sourceTree = "<group>"; };
 		AA000002000000000000001D /* ShellPathResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellPathResolver.swift; sourceTree = "<group>"; };
+		AA0000020000000000000179 /* TugcastCauseLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TugcastCauseLine.swift; sourceTree = "<group>"; };
 		AA000002000000000000001E /* NetworkPathMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPathMonitor.swift; sourceTree = "<group>"; };
 		AA0000020000000000000021 /* DictationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationState.swift; sourceTree = "<group>"; };
 		AA0000020000000000000022 /* DictationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationEngine.swift; sourceTree = "<group>"; };
@@ -195,6 +199,7 @@
 		AA0000020000000000000043 /* BridgePathGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgePathGuardTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000044 /* DictationStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationStateTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000045 /* ShellPathResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellPathResolverTests.swift; sourceTree = "<group>"; };
+		AA0000020000000000000178 /* TugcastCauseLineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TugcastCauseLineTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000046 /* UpdateStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateStateTests.swift; sourceTree = "<group>"; };
 		AA00000200000000000000F0 /* QuitGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuitGate.swift; sourceTree = "<group>"; };
 		AA00000200000000000000F1 /* QuitGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuitGateTests.swift; sourceTree = "<group>"; };
@@ -346,6 +351,7 @@
 				AA0000020000000000000025 /* PageFaultScript.swift */,
 				B7C4E1A20000000000000CF2 /* WebCachePurge.swift */,
 				AA000002000000000000001D /* ShellPathResolver.swift */,
+				AA0000020000000000000179 /* TugcastCauseLine.swift */,
 				AA000002000000000000001E /* NetworkPathMonitor.swift */,
 				AA0000020000000000000021 /* DictationState.swift */,
 				AA0000020000000000000022 /* DictationEngine.swift */,
@@ -407,6 +413,7 @@
 				AA000002000000000000004B /* MenuBarBuilderTests.swift */,
 				AA0000020000000000000D42 /* DistBuildTests.swift */,
 				AA0000020000000000000045 /* ShellPathResolverTests.swift */,
+				AA0000020000000000000178 /* TugcastCauseLineTests.swift */,
 				AA0000020000000000000046 /* UpdateStateTests.swift */,
 			);
 			path = TugTests;
@@ -582,6 +589,7 @@
 				AA0000010000000000000028 /* PageFaultScript.swift in Sources */,
 				B7C4E1A20000000000000CF1 /* WebCachePurge.swift in Sources */,
 				AA0000010000000000000020 /* ShellPathResolver.swift in Sources */,
+				AA0000010000000000000179 /* TugcastCauseLine.swift in Sources */,
 				AA0000010000000000000021 /* NetworkPathMonitor.swift in Sources */,
 				AA0000010000000000000024 /* DictationState.swift in Sources */,
 				AA0000010000000000000025 /* DictationEngine.swift in Sources */,
@@ -626,6 +634,7 @@
 				AA0000010000000000000067 /* HostChannelTests.swift in Sources */,
 				AA0000010000000000000052 /* MenuBarBuilderTests.swift in Sources */,
 				AA000001000000000000004A /* ShellPathResolverTests.swift in Sources */,
+				AA0000010000000000000178 /* TugcastCauseLineTests.swift in Sources */,
 				AA000001000000000000004B /* UpdateStateTests.swift in Sources */,
 				AA0000010000000000000E12 /* VirtualKeyMapTests.swift in Sources */,
 				AA0000010000000000000F03 /* SubjectDoorTests.swift in Sources */,
@@ -646,6 +655,7 @@
 				AA0000010000000000000E03 /* BodyStages.swift in Sources */,
 				AA0000010000000000000051 /* MenuBarBuilder.swift in Sources */,
 				AA0000010000000000000045 /* ShellPathResolver.swift in Sources */,
+				AA0000010000000000000180 /* TugcastCauseLine.swift in Sources */,
 				AA0000010000000000000046 /* UpdateState.swift in Sources */,
 				AA0000010000000000000E11 /* VirtualKeyMap.swift in Sources */,
 				AA0000010000000000000F02 /* SubjectDoor.swift in Sources */,

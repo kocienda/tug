@@ -16,6 +16,7 @@ use tugbank_core::TugbankClient;
 use tugbank_core::notify as tugbank_notify;
 use tugcore::instance as tug_instance;
 
+use crate::boot::guard;
 use crate::ink_backfill;
 use crate::ledger_integrity;
 use crate::prompt_ledger::{self, PromptLedger};
@@ -121,29 +122,33 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
     // Demote any rows still marked `live` from a previous run that didn't
     // shut down cleanly. The subprocesses they pointed at are gone; their
     // ledger state is stale.
-    demote_stale_live_rows(
-        &ledger,
-        tug_instance::instance_id().as_deref(),
-        &tug_instance::session_index_db_path(),
-    );
+    guard::optional("closing sessions left open by the last run", || {
+        demote_stale_live_rows(
+            &ledger,
+            tug_instance::instance_id().as_deref(),
+            &tug_instance::session_index_db_path(),
+        )
+    });
 
     // A relaunch seats each card on its line's tip, and the tip a rotation
     // minted carries no binding: the bind was written against the segment
     // that was the tug session id at the time. Move it to the seat before any
     // client asks what the card is bound to.
-    match ledger.seat_line_bindings() {
-        Ok(0) => {}
-        Ok(n) => info!(
-            count = n,
-            "seated line arc bindings on the resumed segments"
-        ),
-        Err(e) => warn!(error = %e, "failed to seat line arc bindings"),
-    }
+    guard::optional("seating each card's arc binding", || {
+        match ledger.seat_line_bindings() {
+            Ok(0) => {}
+            Ok(n) => info!(
+                count = n,
+                "seated line arc bindings on the resumed segments"
+            ),
+            Err(e) => warn!(error = %e, "failed to seat line arc bindings"),
+        }
+    });
 
     // Prompt-history ledger — the composer's durable prompt corpus. Non-fatal:
     // a failure leaves the recall routes unregistered, which the deck reports
     // to the user rather than swallowing, and must not take tugcast down.
-    let prompt_ledger: Option<Arc<PromptLedger>> = {
+    let prompt_ledger: Option<Arc<PromptLedger>> = guard::optional("opening prompt history", || {
         let path = PromptLedger::default_path();
         if let Some(parent) = path.parent() {
             crate::ensure_data_dir(parent);
@@ -155,7 +160,8 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
                 None
             }
         }
-    };
+    })
+    .flatten();
 
     // Move whatever prompt history still lives in tugbank into the ledger. This
     // runs before the DEFAULTS feed builds the boot frame out of those domains,
@@ -164,7 +170,9 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
     // two would see an attachment nothing claims.
     if let (Some(bank), Some(pl)) = (bank_client_ref, prompt_ledger.as_ref()) {
         // The migration logs its own count; nothing to report here.
-        prompt_ledger::migrate_prompt_history(bank, pl);
+        guard::optional("moving prompt history out of settings", || {
+            prompt_ledger::migrate_prompt_history(bank, pl)
+        });
     }
 
     // Copy each prompt-owning session's lineage into the corpus while the
@@ -188,13 +196,15 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
     // a root the sweep can see, and before the DEFAULTS feed registers its
     // change callback so the deletions don't each rebuild the boot frame.
     if let Some(bank) = bank_client_ref {
-        crate::draft_gc::sweep_at_startup(bank, prompt_ledger.as_deref());
+        guard::optional("sweeping unused composer attachments", || {
+            crate::draft_gc::sweep_at_startup(bank, prompt_ledger.as_deref())
+        });
     }
 
     // The report-gaps record — telemetry about long Bash calls that reported
     // nothing. Non-fatal for the same reason: a record that will not open
     // loses its rows, and a call is never touched by its record failing.
-    let report_gaps = {
+    let report_gaps = guard::optional("opening the long-call record", || {
         let path = tugcore::report_gaps::ReportGaps::default_path();
         match tugcore::report_gaps::ReportGaps::open(&path) {
             Ok(g) => Some(Arc::new(g)),
@@ -203,12 +213,13 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
                 None
             }
         }
-    };
+    })
+    .flatten();
 
     // The semantic index, which can always be rebuilt from what it indexes, and
     // whose absence only costs the searches that would have read it. Its body is read
     // later, by its worker, so what this costs does not grow with the file.
-    let semantic_index = {
+    let semantic_index = guard::optional("opening the search index", || {
         let path = tugcore::instance::semantic_db_path();
         match crate::semantic::SemanticIndex::open_unsettled(&path) {
             Ok(index) => Some(Arc::new(index)),
@@ -217,7 +228,8 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
                 None
             }
         }
-    };
+    })
+    .flatten();
 
     Ledgers {
         bank_client,
@@ -244,50 +256,60 @@ pub(crate) fn ink_ledgers(ledger: &SessionLedger) -> InkLedgers {
     // Shell-exchange ledger — non-fatal: a failure means the `$` route just
     // won't persist exchanges (the deck degrades to no shell restore), which
     // must not take tugcast down.
-    let shell_ledger: Option<Arc<ShellLedger>> = ShellLedger::default_path().and_then(|path| {
-        if let Some(parent) = path.parent() {
-            crate::ensure_data_dir(parent);
-        }
-        match shell_ledger::ShellLedger::open(&path) {
-            Ok(l) => Some(Arc::new(l)),
-            Err(e) => {
-                warn!(error = %e, path = %path.display(), "failed to open shell ledger (shell persistence disabled)");
-                None
+    let shell_ledger: Option<Arc<ShellLedger>> = guard::optional("opening shell history", || {
+        ShellLedger::default_path().and_then(|path| {
+            if let Some(parent) = path.parent() {
+                crate::ensure_data_dir(parent);
             }
-        }
-    });
+            match shell_ledger::ShellLedger::open(&path) {
+                Ok(l) => Some(Arc::new(l)),
+                Err(e) => {
+                    warn!(error = %e, path = %path.display(), "failed to open shell ledger (shell persistence disabled)");
+                    None
+                }
+            }
+        })
+    })
+    .flatten();
 
     // Refs ledger — non-fatal on the same grounds: without it `/match` and
     // `/search` still run, they just don't survive a reload.
-    let refs_ledger: Option<Arc<RefsLedger>> = RefsLedger::default_path().and_then(|path| {
-        if let Some(parent) = path.parent() {
-            crate::ensure_data_dir(parent);
-        }
-        match refs_ledger::RefsLedger::open(&path) {
-            Ok(l) => Some(Arc::new(l)),
-            Err(e) => {
-                warn!(error = %e, path = %path.display(), "failed to open refs ledger (refs restore disabled)");
-                None
+    let refs_ledger: Option<Arc<RefsLedger>> = guard::optional("opening search history", || {
+        RefsLedger::default_path().and_then(|path| {
+            if let Some(parent) = path.parent() {
+                crate::ensure_data_dir(parent);
             }
-        }
-    });
+            match refs_ledger::RefsLedger::open(&path) {
+                Ok(l) => Some(Arc::new(l)),
+                Err(e) => {
+                    warn!(error = %e, path = %path.display(), "failed to open refs ledger (refs restore disabled)");
+                    None
+                }
+            }
+        })
+    })
+    .flatten();
 
     // Give every durable-ink row written before lines existed the line it
     // belongs to ([P09]). Ahead of the supervisor's first restore read,
     // because a row still carrying its migration's placeholder key reads as
     // nothing. Once resolved a row never moves again — which is why the three
     // adoption passes that used to run here are gone rather than rewritten.
-    ink_backfill::assign_lines(ledger, shell_ledger.as_deref(), refs_ledger.as_deref());
+    guard::optional("filing old shell and search history under its card", || {
+        ink_backfill::assign_lines(ledger, shell_ledger.as_deref(), refs_ledger.as_deref())
+    });
     // And give every row a rotated card wrote under its retired first
     // segment the anchor it would have carried had the gateway read the
     // seated segment's transcript — once, so the join receipts already on
     // disk restore where the join happened rather than under the door.
-    ink_backfill::reanchor_rotated_lines(
-        ledger,
-        shell_ledger.as_deref(),
-        refs_ledger.as_deref(),
-        session_ledger::now_millis(),
-    );
+    guard::optional("re-anchoring history from rotated sessions", || {
+        ink_backfill::reanchor_rotated_lines(
+            ledger,
+            shell_ledger.as_deref(),
+            refs_ledger.as_deref(),
+            session_ledger::now_millis(),
+        )
+    });
 
     InkLedgers {
         shell_ledger,

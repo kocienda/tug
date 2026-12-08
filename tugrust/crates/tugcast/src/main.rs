@@ -94,6 +94,7 @@ async fn async_main() {
         log_guard: _log_guard,
         cli,
     } = boot::early(tuglog::init("tugcast")).await;
+    boot::guard::force_fatal();
     info!(
         workers = tokio::runtime::Handle::current().metrics().num_workers(),
         "tugcast runtime"

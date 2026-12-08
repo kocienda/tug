@@ -188,14 +188,23 @@ pub struct ControlWriter {
 }
 
 impl ControlWriter {
-    /// Send ready message to parent
-    pub async fn send_ready(&mut self, auth_url: &str, port: u16, pid: u32) -> std::io::Result<()> {
+    /// Send ready message to parent. `skipped` names the startup steps a
+    /// panic made tugcast skip ([`crate::boot::guard`]); Tug.app tells the
+    /// user the launch is missing them.
+    pub async fn send_ready(
+        &mut self,
+        auth_url: &str,
+        port: u16,
+        pid: u32,
+        skipped: &[crate::boot::guard::SkippedStep],
+    ) -> std::io::Result<()> {
         #[derive(Serialize)]
         struct ReadyMessage<'a> {
             r#type: &'static str,
             auth_url: &'a str,
             port: u16,
             pid: u32,
+            skipped: &'a [crate::boot::guard::SkippedStep],
         }
 
         let msg = ReadyMessage {
@@ -203,6 +212,7 @@ impl ControlWriter {
             auth_url,
             port,
             pid,
+            skipped,
         };
 
         let json = serde_json::to_string(&msg)?;
@@ -857,7 +867,7 @@ mod tests {
             let cs = ControlSocket::connect(&socket_path_clone).await.unwrap();
             let (mut writer, _) = cs.split();
             writer
-                .send_ready("http://127.0.0.1:7890/auth?token=test", 7890, 999)
+                .send_ready("http://127.0.0.1:7890/auth?token=test", 7890, 999, &[])
                 .await
                 .unwrap();
         });

@@ -783,6 +783,17 @@ export interface LaunchTugAppOptions {
   skipAccessibilityPreflight?: boolean;
 
   /**
+   * Return as soon as the harness socket answers, without waiting for the
+   * interface: neither for tugdeck to attach `window.__tug` nor, in pid
+   * mode, for a page to read `document.hasFocus()`. Defaults to false. For
+   * a launch that is expected to come up under a native sheet, which holds
+   * the keyboard so no page ever reads focused, or never to load its
+   * interface at all. Such a test waits for what it needs itself and drives
+   * no keys.
+   */
+  skipInterfaceSettle?: boolean;
+
+  /**
    * Launch the app frontmost and route native events through the
    * session event tap, the way a user's input arrives.
    *

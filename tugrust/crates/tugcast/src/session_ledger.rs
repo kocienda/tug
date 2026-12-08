@@ -1185,24 +1185,36 @@ impl SessionLedger {
         // v0.9.5 ran as its own instance, and the app renames that data dir
         // to this one's at launch. The index rows it wrote follow here,
         // before the repair below reads them.
-        ledger.adopt_stranded_release_rows(tugcore::instance::instance_id().as_deref());
+        //
+        // This and the two repairs after it read the whole of a long-used
+        // ledger and are not needed to serve, so each runs guarded: a panic
+        // in one costs that repair, never the launch.
+        crate::boot::guard::optional("adopting sessions from an earlier version", || {
+            ledger.adopt_stranded_release_rows(tugcore::instance::instance_id().as_deref())
+        });
         // The index outlives any one ledger, so a ledger that disagrees with
         // it about which line a session is on — a ledger rebuilt from
         // transcripts, whose scan minted fresh callsigns over the user's —
         // takes the index's memory back before anything reads it.
-        match ledger.repair_lines_from_index() {
-            Ok(0) => {}
-            Ok(rebound) => tracing::info!(rebound, "session lines restored from the index"),
-            Err(err) => tracing::warn!(error = %err, "line repair from the index failed"),
-        }
+        crate::boot::guard::optional("restoring session names from the index", || {
+            match ledger.repair_lines_from_index() {
+                Ok(0) => {}
+                Ok(rebound) => tracing::info!(rebound, "session lines restored from the index"),
+                Err(err) => tracing::warn!(error = %err, "line repair from the index failed"),
+            }
+        });
         // And the dates the repair once stamped over: a line's span is its
         // segments', and a ledger whose lines disagree with them sorts the
         // chooser wrong until they are put back.
-        match ledger.restore_line_times_from_segments() {
-            Ok(0) => {}
-            Ok(moved) => tracing::info!(moved, "session line times restored from their segments"),
-            Err(err) => tracing::warn!(error = %err, "line time restore failed"),
-        }
+        crate::boot::guard::optional("restoring session dates", || {
+            match ledger.restore_line_times_from_segments() {
+                Ok(0) => {}
+                Ok(moved) => {
+                    tracing::info!(moved, "session line times restored from their segments")
+                }
+                Err(err) => tracing::warn!(error = %err, "line time restore failed"),
+            }
+        });
         Ok(ledger)
     }
 

@@ -690,12 +690,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // splash stops pretending and names it. `mountLaunchFailure` refuses
         // once the interface is up, so a respawn loop after the reveal is
         // still only a log line.
-        processManager.onRepeatedRespawn = { [weak self] attempts, exitCode in
+        processManager.onRepeatedRespawn = { [weak self] attempts, exitCode, cause in
             guard let self = self else { return }
+            var reason = "tugcast has exited \(attempts) times in a row (last exit code \(exitCode))."
+            if let cause {
+                // The reason, when tugcast gave one: the line a report needs.
+                let shown = cause.count > 300 ? String(cause.prefix(300)) + "…" : cause
+                reason += "\n\n\(shown)"
+            }
             self.window.mountLaunchFailure(
                 stage: LaunchStage.startingTugcast.rawValue,
-                reason: "tugcast has exited \(attempts) times in a row (last exit code \(exitCode))."
+                reason: reason
             )
+        }
+
+        // A tugcast that came up having skipped a startup step that panicked
+        // works, but not wholly: say so once, rather than leave the user to
+        // find a missing feature on their own.
+        processManager.onDegradedLaunch = { [weak self] skipped in
+            self?.showDegradedLaunch(skipped)
         }
 
         // Start tugcast
@@ -800,6 +813,44 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         launchLap("WebCachePurge begun")
         processManager.start(sourceTree: sourceTreePath)
         launchLap("processManager.start returned")
+    }
+
+    /// Whether this run has already said tugcast started without something.
+    private var degradedLaunchShown = false
+
+    /// Say that tugcast started without the steps in `skipped`, once a run.
+    private func showDegradedLaunch(_ skipped: [(step: String, panic: String)]) {
+        guard !degradedLaunchShown else { return }
+        degradedLaunchShown = true
+        let alert = NSAlert()
+        alert.messageText = "Tug started without some of its parts"
+        let steps = skipped.map { "• \($0.step)" }.joined(separator: "\n")
+        alert.informativeText = """
+            Something went wrong while Tug was starting, so it skipped these steps and carried on:
+
+            \(steps)
+
+            Tug is running, but what those steps set up may be missing or out of date. \
+            The details are in tugcast.log in Tug's log folder; please include them if \
+            you report this.
+            """
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Show Log")
+        let respond: (NSApplication.ModalResponse) -> Void = { response in
+            if response == .alertSecondButtonReturn {
+                NSWorkspace.shared.activateFileViewerSelecting([TugLog.currentFileURL])
+            }
+        }
+        if let window {
+            alert.beginSheetModal(for: window, completionHandler: respond)
+        } else {
+            respond(alert.runModal())
+        }
+        TugLog.warn("launch", "degraded launch notice shown", [
+            TugLog.field("steps", skipped.map(\.step).joined(separator: "; ")),
+            TugLog.field("sheet", window?.attachedSheet != nil ? "attached" : "none"),
+        ])
     }
 
     /// Report a failed interface build: its output tail, then `footer`,

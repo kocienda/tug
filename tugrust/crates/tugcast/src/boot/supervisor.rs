@@ -22,6 +22,7 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 use tugcast_core::{FeedId, Frame};
 
+use crate::boot::guard;
 use crate::boot::{Bound, Feeds, InkLedgers, Ledgers, Runtime, Streams};
 use crate::cli;
 use crate::feeds;
@@ -127,7 +128,10 @@ pub(crate) async fn supervisor(
     // never removed on its own, so the only JSONLs here are ones the user
     // trashed by hand.
     let trash_max_age_ms = crate::session_ledger::DEV_TRASH_SWEEP_AGE_DAYS * 86_400_000;
-    let trash_swept = ledger.sweep_trash(trash_max_age_ms, crate::session_ledger::now_millis());
+    let trash_swept = guard::optional("emptying old session trash", || {
+        ledger.sweep_trash(trash_max_age_ms, crate::session_ledger::now_millis())
+    })
+    .unwrap_or(0);
     if trash_swept > 0 {
         info!(
             count = trash_swept,
@@ -538,10 +542,10 @@ pub(crate) async fn supervisor(
     // in-memory ledger — `client_sessions` is left untouched and real
     // clients connecting after startup send their own `spawn_session`
     // CONTROL frames.
-    match supervisor.rebind_from_ledger().await {
-        Ok(count) if count > 0 => info!(count, "rebound ledger rows on startup"),
-        Ok(_) => {}
-        Err(e) => warn!(error = %e, "rebind_from_ledger failed (non-fatal)"),
+    match guard::optional_async("restoring your sessions", supervisor.rebind_from_ledger()).await {
+        Some(Ok(count)) if count > 0 => info!(count, "rebound ledger rows on startup"),
+        Some(Ok(_)) | None => {}
+        Some(Err(e)) => warn!(error = %e, "rebind_from_ledger failed (non-fatal)"),
     }
 
     // Spawn the supervisor's dispatcher task (consumes CODE_INPUT, routes
@@ -1120,7 +1124,9 @@ pub(crate) async fn supervisor(
     // immediate rebuild. The migration runs first so a user arriving from a
     // pre-rename build sees their phrasebook in the very first frame.
     let jots_file_path = tugcore::instance::jots_path();
-    jots::migrate_from_snippets(&jots_file_path);
+    guard::optional("moving snippets to jots", || {
+        jots::migrate_from_snippets(&jots_file_path)
+    });
     let (jots_rx, jots_nudge) = feeds::jots::jots_feed(jots_file_path.clone());
     let jots_state = Some(jots::JotsState::new(jots_file_path, jots_nudge));
 

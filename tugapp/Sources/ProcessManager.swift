@@ -90,9 +90,16 @@ class ProcessManager {
     var onKeepAwake: ((Bool, Int?) -> Void)?
 
     /// Called on every respawn from `respawnFailureThreshold` onward, with
-    /// the attempt count and the last exit code. The backoff is unchanged by
-    /// it — this only reports.
-    var onRepeatedRespawn: ((Int, Int32) -> Void)?
+    /// the attempt count, the last exit code, and the reason the tugcast
+    /// that just exited gave on stderr, if it gave one. The backoff is
+    /// unchanged by it — this only reports.
+    var onRepeatedRespawn: ((Int, Int32, String?) -> Void)?
+
+    /// Called when tugcast comes up having skipped startup steps that
+    /// panicked (`boot::guard` on the Rust side), with each step's name and
+    /// its panic. The launch goes on; this is for telling the user.
+    var onDegradedLaunch: (([(step: String, panic: String)]) -> Void)?
+
 
     /// Resolved shell PATH. Access via `resolvedShellPATH` — populated by `resolveShellPATH()`.
     private static var _shellPATH: String?
@@ -661,6 +668,20 @@ class ProcessManager {
                 TugLog.field("port", port),
             ])
             onReady?(authURL, port)
+            let skipped = (msg.data["skipped"] as? [[String: Any]] ?? []).compactMap {
+                entry -> (step: String, panic: String)? in
+                guard let step = entry["step"] as? String else { return nil }
+                return (step: step, panic: entry["panic"] as? String ?? "")
+            }
+            if !skipped.isEmpty {
+                for s in skipped {
+                    TugLog.error("tugcast", "started without a step", [
+                        TugLog.field("step", s.step),
+                        TugLog.field("panic", s.panic),
+                    ])
+                }
+                onDegradedLaunch?(skipped)
+            }
         case "dev_mode_result":
             let success = msg.data["success"] as? Bool ?? false
             if !success {
@@ -1105,7 +1126,8 @@ class ProcessManager {
         proc.arguments = args
 
         proc.standardOutput = FileHandle.standardOutput
-        proc.standardError = FileHandle.standardError
+        let stderrTap = TugcastStderrTap()
+        proc.standardError = stderrTap.pipe
 
         do {
             let launchedAt = Date()
@@ -1118,6 +1140,9 @@ class ProcessManager {
                 proc.waitUntilExit()
                 let exitCode = proc.terminationStatus
                 let lifetime = Date().timeIntervalSince(launchedAt)
+                // Everything tugcast wrote before it died is in the pipe by
+                // now; read it here so the reason is this run's and complete.
+                let cause = stderrTap.cause()
 
                 DispatchQueue.main.async {
                     guard let self = self else { return }
@@ -1165,9 +1190,10 @@ class ProcessManager {
                             TugLog.field("attempt", self.respawnAttempts),
                             TugLog.field("backoff_s", String(format: "%.0f", self.backoffSeconds)),
                             TugLog.field("exit_code", exitCode),
+                            TugLog.field("cause", cause ?? "none given"),
                         ])
                         if self.respawnAttempts >= ProcessManager.respawnFailureThreshold {
-                            self.onRepeatedRespawn?(self.respawnAttempts, exitCode)
+                            self.onRepeatedRespawn?(self.respawnAttempts, exitCode, cause)
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + self.backoffSeconds) { [weak self] in
                             self?.startProcess()
@@ -1279,5 +1305,105 @@ class ProcessManager {
             }
         }
         return nil
+    }
+}
+
+/// tugcast's stderr, read by the app.
+///
+/// It carries tugcast's fatal errors and the report of any panic, and a
+/// Finder launch sends an inherited stderr nowhere, so a tugcast dying at
+/// startup left no reason anywhere the user could find it (issue #178). Every
+/// byte still goes on to the app's own stderr, where a harness reads it; each
+/// line is also written to the log, up to `lineCap` per process; and the last
+/// line that gives a reason for dying is kept (`TugcastCauseLine`).
+///
+/// Both the pipe's readability handler and `cause()` read through `drain()`,
+/// under one lock and without blocking, so whichever runs first after tugcast
+/// exits has taken everything it wrote: the reason is never a line behind.
+final class TugcastStderrTap {
+    /// The most stderr lines one tugcast process writes into the log. Its
+    /// stderr carries only its own fatal errors and panics, so this is a
+    /// guard against a child that inherited it, not a budget.
+    static let lineCap = 400
+
+    /// What tugcast's `standardError` is set to.
+    let pipe = Pipe()
+
+    private let lock = NSLock()
+    private var carry = Data()
+    private var logged = 0
+    private var causes = TugcastCauseLine()
+    private var lastCause: String?
+    private var ended = false
+
+    init() {
+        let fd = pipe.fileHandleForReading.fileDescriptor
+        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
+        // Held strongly, on purpose: the tap lives until the pipe reaches end
+        // of file, so a child of tugcast that outlives it and still holds the
+        // write end never writes into a closed pipe.
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            if self.drain() { handle.readabilityHandler = nil }
+        }
+    }
+
+    /// The last reason for dying tugcast has written, after reading
+    /// everything it has written so far.
+    func cause() -> String? {
+        drain()
+        lock.lock()
+        defer { lock.unlock() }
+        return lastCause
+    }
+
+    /// Read whatever is in the pipe now. True once the pipe is at end of file.
+    @discardableResult
+    private func drain() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if ended { return true }
+        let fd = pipe.fileHandleForReading.fileDescriptor
+        var buffer = [UInt8](repeating: 0, count: 16 * 1024)
+        while true {
+            let n = Darwin.read(fd, &buffer, buffer.count)
+            if n > 0 {
+                // Passed on as raw bytes, the result ignored: an app stderr
+                // that cannot be written to must not cost the read.
+                _ = Darwin.write(STDERR_FILENO, buffer, n)
+                carry.append(contentsOf: buffer[0..<n])
+                takeLines()
+            } else if n == 0 {
+                if let rest = String(data: carry, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines), !rest.isEmpty {
+                    take(rest)
+                }
+                carry.removeAll()
+                ended = true
+                return true
+            } else if errno != EINTR {
+                // EAGAIN: nothing more for now.
+                return false
+            }
+        }
+    }
+
+    private func takeLines() {
+        while let nl = carry.firstIndex(of: 0x0A) {
+            let lineData = carry[carry.startIndex..<nl]
+            carry.removeSubrange(carry.startIndex...nl)
+            guard let line = String(data: lineData, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespaces), !line.isEmpty else { continue }
+            take(line)
+        }
+    }
+
+    private func take(_ line: String) {
+        if let cause = causes.take(line) { lastCause = cause }
+        guard logged < Self.lineCap else { return }
+        logged += 1
+        TugLog.warn("tugcast", "stderr: \(line)")
+        if logged == Self.lineCap {
+            TugLog.warn("tugcast", "stderr: further lines from this process are not logged")
+        }
     }
 }
