@@ -133,7 +133,7 @@ The wizard's own "Start a session" step is the one card-creating act allowed und
 
 The wizards also gate **each other's** doors, and that rule is not this one: Tug ▸ Configure Tug… is dark while `UpdateTug` holds the app, on its own `validate` reading a narrower fact than `appModalOpen`, because an update in flight is a thing the user should not walk away from into a setup wizard. The reverse direction is deliberately not a menu gate at all — Tug ▸ Check for Updates… stays **enabled** while `ConfigureTug` holds the app, and the request is *dropped* rather than queued. A queued request would raise a wizard the user asked for minutes earlier, over a screen they had moved on from; a dark item would take the door away for a span that has no natural end. Either way the two never stack.
 
-The Session menu is **disabled, not hidden** — stable menu bars preserve discoverability. The Maker menu is the deliberate exception: it hides when maker mode is off, because maker mode is a *mode*, not a focus state. Maker mode is not a setting — it is derived from the build profile (on in debug bundles, off in release ones and under the app-test harness), so the menu is present-but-hidden in exactly the builds that were never meant to show it. A hidden menu's chords fall through to the web view unless the item sets `allowsKeyEquivalentWhenHidden`, so the Maker menu's ⌘L / ⌥⌘L / ⇧⌘R / ⌘T reach JS while maker mode is off.
+The Session menu is **disabled, not hidden** — stable menu bars preserve discoverability. The Maker menu is the deliberate exception: it hides when maker mode is off, because maker mode is a *mode*, not a focus state. Maker mode is not a setting — it is derived from the build profile (on in debug bundles, off in release ones and under the app-test harness), so the menu is present-but-hidden in exactly the builds that were never meant to show it. A hidden menu's chords fall through to the web view unless the item sets `allowsKeyEquivalentWhenHidden`, so the Maker menu's ⌘L / ⌥⌘L / ⇧⌘R / ⌘T reach JS while maker mode is off. ⇧⌘R is Reload All Modules: with Hot Module Reload off it rebuilds the checkout's `tugdeck/dist` and then reloads the shell, every card's page, the overlay and the warm spare; a failed build changes nothing and says so in a sheet. Hot Module Reload is a Maker setting (tugbank `dev.tugapp.app` / `hot-module-reload`), off by default and read once at launch: on, a debug app serves its interface through the Vite dev server as before, and off, it serves the built `tugdeck/dist` from tugcast and builds it at launch when its sources are newer.
 
 ## Chords: four layers, and the menu bar is the outermost
 
@@ -391,7 +391,7 @@ Every command has several doors: a chord, a menu item, the palette, a control fr
 | `maker.galleryCard` | `show-component-gallery` | first responder | host tier |
 | `maker.leftRail` | `toggle-rail:left` | first responder | registry gate |
 | `maker.newCardInPane` | `add-card-to-active-pane` | first responder | registry gate |
-| `maker.reload` | `reload` | registered handler | host tier |
+| `maker.reload` | `reload-all-modules` | registered handler | host tier |
 | `maker.rightRail` | `toggle-rail:right` | first responder | registry gate |
 | `session.addProjectDir` | `run-slash-command:add-dir` | key card | registry gate |
 | `session.agents` | `run-slash-command:agents` | key card | registry gate |

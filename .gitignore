@@ -58,6 +58,8 @@ node_modules/
 
 # Frontend build output
 tugdeck/dist/
+tugdeck/dist.building/
+tugdeck/dist.previous/
 
 # Distribution artifacts produced by tugrust/scripts/build-app.sh land in
 # products/ (tracked via products/.gitkeep so the dir persists). The DMGs

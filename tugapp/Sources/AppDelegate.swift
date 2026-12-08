@@ -13,6 +13,7 @@ import WebKit
 enum LaunchStage: String {
     case starting = "starting"
     case resolvingPath = "resolving PATH"
+    case buildingInterface = "building the interface"
     case startingTugcast = "starting tugcast"
     case loadingInterface = "loading interface"
     case waitingForInterface = "waiting for the interface"
@@ -67,6 +68,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// a launch that never finishes needs to be able to name.
     var launchStage: LaunchStage = .starting
 
+    /// True while a `DistBuild` runs — at launch, or (with Hot Module
+    /// Reload off) under Reload All Modules. A Retry or a second reload
+    /// waits on it rather than starting another beside it.
+    var distBuildInFlight = false
+
     private var window: MainWindow!
     private var processManager = ProcessManager()
     /// Holds the Mac awake while an armed auto-resume waits, as tugcast asks
@@ -86,21 +92,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// structure assertions don't depend on the build profile.
     private let isAppTestHarness = ProcessInfo.processInfo.environment["TUGAPP_APP_TEST"] == "1"
 
-    /// Maker mode — the gate on the app-maker tooling: the Maker menu,
-    /// the dev-info overlay, and (outside the app-test harness) dev
-    /// serving via Vite. Derived from the build profile baked into
-    /// Info.plist by capture-build-info.sh: on in debug bundles, absent
-    /// from release ones. There is no setting — a maker is someone
-    /// running a debug build. The tugcast wire keeps its `dev_mode`
-    /// verbs — see the boundary note at the `sendDevMode` feed sites.
+    /// Maker mode — the gate on the app-maker tooling: the Maker menu
+    /// and the dev-info overlay. Derived from the build profile baked
+    /// into Info.plist by capture-build-info.sh: on in debug bundles,
+    /// absent from release ones. A maker is someone running a debug
+    /// build. Maker mode alone no longer means Vite: serving through
+    /// Vite is the opt-in Hot Module Reload setting below.
     lazy var makerModeEnabled: Bool =
         isAppTestHarness ? false : (BuildInfo.profile == "debug")
 
-    /// The dev-*serving* switch: maker mode, except the app-test
-    /// harness always serves production. Feeds Vite spawning and the
-    /// tugcast `dev_mode` wire verb (which keeps its name — it really
-    /// is about serving).
-    var devServingEnabled: Bool { makerModeEnabled && !isAppTestHarness }
+    /// The Hot Module Reload setting (tugbank `dev.tugapp.app` /
+    /// `hot-module-reload`, absent means off), read once at launch so a
+    /// toggle in a running app changes nothing until the next launch.
+    private(set) lazy var hotModuleReloadEnabled: Bool =
+        ProcessManager.readTugbankBool(domain: TugConfig.domain, key: TugConfig.keyHotModuleReload)
+
+    /// The dev-*serving* switch: maker mode with Hot Module Reload
+    /// turned on. Off, a maker launch serves the built dist through
+    /// tugcast like a release. The app-test harness always serves
+    /// production (`makerModeEnabled` is already false there; the term
+    /// is kept for clarity). Feeds Vite spawning and the tugcast
+    /// `dev_mode` wire verb (which keeps its name — it really is about
+    /// serving).
+    var devServingEnabled: Bool { makerModeEnabled && hotModuleReloadEnabled && !isAppTestHarness }
 
     var sourceTreePath: String?
     var lastAuthURL: String?
@@ -459,6 +473,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         loadPreferences()
         lap("loadPreferences")
 
+        // With Hot Module Reload off, a maker launch serves the checkout's
+        // built `tugdeck/dist` rather than the bundle's copy, so a rebuild
+        // reaches the running app. The harness takes the same path by its
+        // own switch in `ProcessManager`. Set here, ahead of every stall
+        // point below, so a Retry from any launch stage serves the same root.
+        processManager.servesCheckoutDist = makerModeEnabled && !hotModuleReloadEnabled
+
         refreshInitialProjectPathHint()
         lap("refreshInitialProjectPathHint")
 
@@ -693,13 +714,107 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if devServingEnabled, let path = sourceTreePath {
             processManager.spawnViteServer(sourceTree: path, tugcastPort: InstanceConfig.tugcastPort, vitePort: vitePort, devMode: true)
         }
-        // The cache purge runs under tugcast's start, which is the second
-        // the launch spends waiting anyway; `onReady` waits on it only if it
-        // is somehow slower than that.
+        startServingInterface()
+    }
+
+    /// A launch lap written from outside `applicationDidFinishLaunching`,
+    /// timed from the same origin as the local `lap` there.
+    private func launchLap(_ label: String, entering stage: LaunchStage? = nil) {
+        let ms = (CFAbsoluteTimeGetCurrent() - AppDelegate.launchStartedAt) * 1000
+        if let stage { launchStage = stage }
+        NSLog("LAUNCH [%6.1fms] %@", ms, label)
+        TugLog.info("launch", label, [
+            TugLog.field("ms", String(format: "%.1f", ms)),
+            TugLog.field("stage", launchStage.rawValue),
+        ])
+    }
+
+    /// Start what serves the interface. When the launch serves the
+    /// checkout's dist and that dist is older than its sources (or
+    /// missing), build it first: tugcast checks for `dist` once, when its
+    /// router is built, so the build has to finish before tugcast starts.
+    /// A failed build with a dist already present serves that dist and
+    /// says so; with none, the launch-failure screen names it.
+    ///
+    /// Also the Retry arm for a launch that stalled before or during the
+    /// build, so it is safe to call again after a failure.
+    func startServingInterface() {
+        guard processManager.servesCheckoutDist else {
+            startTugcast()
+            return
+        }
+        guard let tree = sourceTreePath else {
+            launchStage = .buildingInterface
+            window.mountLaunchFailure(
+                stage: LaunchStage.buildingInterface.rawValue,
+                reason: "Serving the built interface needs a source tree; set one with Maker ▸ Source Tree…"
+            )
+            return
+        }
+        let treeURL = URL(fileURLWithPath: tree)
+        let deckDir = treeURL.appendingPathComponent("tugdeck")
+        let extraRoots = [
+            treeURL.appendingPathComponent("tugproto/src"),
+            treeURL.appendingPathComponent("capabilities"),
+        ]
+        guard DistBuild.isStale(deckDir: deckDir, extraRoots: extraRoots) else {
+            startTugcast()
+            return
+        }
+        // The splash's first arm ran before the source tree was known; a
+        // build wants the longer deadline, and a second arm replaces it.
+        window.activeSplashDeadlineMs = MainWindow.viteSplashDeadlineMs
+        window.armSplashDeadline()
+        launchLap("dist build begun", entering: .buildingInterface)
+        distBuildInFlight = true
+        DistBuild.run(sourceTree: tree) { [weak self] outcome in
+            guard let self else { return }
+            self.distBuildInFlight = false
+            self.launchLap("dist build ended")
+            switch outcome {
+            case .success:
+                self.startTugcast()
+            case .failure(let tail, _):
+                let dist = deckDir.appendingPathComponent(DistBuild.distName)
+                if FileManager.default.fileExists(atPath: dist.path) {
+                    self.startTugcast()
+                    self.showDistBuildFailure(outputTail: tail, footer: "Serving the last build.")
+                } else {
+                    let firstLine = tail.split(separator: "\n").first.map(String.init) ?? "no output"
+                    self.window.mountLaunchFailure(
+                        stage: LaunchStage.buildingInterface.rawValue,
+                        reason: "The interface did not build: \(firstLine)"
+                    )
+                }
+            }
+        }
+    }
+
+    /// Begin the launch's cache purge and start tugcast. The purge runs
+    /// under tugcast's start, which is the second the launch spends
+    /// waiting anyway; `onReady` waits on it only if it is somehow slower
+    /// than that.
+    private func startTugcast() {
+        launchStage = .startingTugcast
         launchCachePurge = WebCachePurge(reason: "launch")
-        lap("WebCachePurge begun")
+        launchLap("WebCachePurge begun")
         processManager.start(sourceTree: sourceTreePath)
-        lap("processManager.start returned")
+        launchLap("processManager.start returned")
+    }
+
+    /// Report a failed interface build: its output tail, then `footer`,
+    /// which says what the app did instead.
+    func showDistBuildFailure(outputTail: String, footer: String) {
+        let alert = NSAlert()
+        alert.messageText = "The interface did not build"
+        let tail = outputTail.isEmpty ? "" : outputTail + "\n\n"
+        alert.informativeText = tail + footer
+        alert.alertStyle = .warning
+        if let window {
+            alert.beginSheetModal(for: window) { _ in }
+        } else {
+            alert.runModal()
+        }
     }
 
     /// Run `load` once the launch's cache purge has finished — at once when it
@@ -1280,8 +1395,76 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    @objc func reload(_ sender: Any) {
-        sendControl("reload")
+    /// The cache purge a Reload All Modules waits on, held while it runs.
+    private var reloadCachePurge: WebCachePurge?
+
+    /// Maker ▸ Reload All Modules (⇧⌘R), and the palette's command of the
+    /// same name through `bridgeReloadAllModules`. With Hot Module Reload
+    /// off, rebuild the checkout's dist first (staged, so a failed build
+    /// changes nothing and reloads nothing); then purge WebKit's cache,
+    /// reload every card body and replace the spare, and reload the shell,
+    /// whose reload replaces the overlay. With Hot Module Reload on, or
+    /// under the app-test harness (maker mode off), it only reloads.
+    @objc func reloadAllModules(_ sender: Any?) {
+        guard !distBuildInFlight else { return }
+        guard makerModeEnabled && !hotModuleReloadEnabled else {
+            reloadAllPages()
+            return
+        }
+        guard let tree = sourceTreePath else {
+            showDistBuildFailure(outputTail: "No source tree is set.", footer: "Nothing was reloaded.")
+            return
+        }
+        distBuildInFlight = true
+        updateDevInfoOverlay()
+        DistBuild.run(sourceTree: tree) { [weak self] outcome in
+            guard let self else { return }
+            self.distBuildInFlight = false
+            self.updateDevInfoOverlay()
+            switch outcome {
+            case .success:
+                self.reloadAllPages()
+            case .failure(let tail, _):
+                self.showDistBuildFailure(outputTail: tail, footer: "Nothing was reloaded.")
+            }
+        }
+    }
+
+    /// Purge WebKit's cache — theme CSS is served unhashed and would
+    /// otherwise come back from a heuristic cache entry ([D229]) — then
+    /// reload the bodies and the spare, then the shell.
+    private func reloadAllPages() {
+        let purge = WebCachePurge(reason: "reload-all-modules")
+        reloadCachePurge = purge
+        purge.whenDone { [weak self] in
+            guard let self else { return }
+            self.reloadCachePurge = nil
+            self.window.bodies?.reloadAllPages()
+            self.sendControl("reload")
+            self.lastLoadTime = Date()
+            self.updateDevInfoOverlay()
+        }
+    }
+
+    /// Maker ▸ Hot Module Reload: flip the saved setting. The running
+    /// app keeps the mode it launched in; the alert says so, and the
+    /// dev-info overlay names the running mode.
+    @objc func toggleHotModuleReload(_ sender: Any) {
+        let next = !ProcessManager.readTugbankBool(domain: TugConfig.domain, key: TugConfig.keyHotModuleReload)
+        if let client = TugbankClient.shared {
+            client.setBool(domain: TugConfig.domain, key: TugConfig.keyHotModuleReload, value: next)
+        } else {
+            ProcessManager.writeTugbank(domain: TugConfig.domain, key: TugConfig.keyHotModuleReload, value: next ? "true" : "false")
+        }
+        let alert = NSAlert()
+        alert.messageText = "Hot Module Reload is now \(next ? "on" : "off")."
+        alert.informativeText = "It takes effect the next time Tug launches."
+        alert.alertStyle = .informational
+        if let window {
+            alert.beginSheetModal(for: window) { _ in }
+        } else {
+            alert.runModal()
+        }
     }
 
     /// Show or hide the Jots rail. Routes through the standard `sendControl`
@@ -2132,8 +2315,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         let buildStamp = formatter.string(from: appLaunchTime)
-        let loadStamp = formatter.string(from: lastLoadTime)
-        window.setDevInfo(text: "\(branch) · \(rev) · build \(buildStamp) · load \(loadStamp)")
+        let loadStamp = distBuildInFlight ? "building…" : "load \(formatter.string(from: lastLoadTime))"
+        let mode = hotModuleReloadEnabled ? "hmr" : "dist"
+        window.setDevInfo(text: "\(branch) · \(rev) · \(mode) · build \(buildStamp) · \(loadStamp)")
     }
 
     /// Replace the shell's menu state (called by MainWindow on every
@@ -2231,6 +2415,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if menuState.appModalOpen, id.hasPrefix("file.openRecent.") {
             return false
         }
+
+        // Maker ▸ Hot Module Reload: the checkmark is the saved setting,
+        // read fresh, not the mode this launch is running in.
+        if id == "maker.hotModuleReload" {
+            let on = ProcessManager.readTugbankBool(domain: TugConfig.domain, key: TugConfig.keyHotModuleReload)
+            menuItem.state = on ? .on : .off
+            return true
+        }
+
+        // Maker ▸ Reload All Modules waits out a build already running.
+        if id == "maker.reload" { return !distBuildInFlight }
 
         // Registry tier, ahead of everything hand-rolled. A command that
         // publishes a gate has answered for itself — enablement, checkmark,

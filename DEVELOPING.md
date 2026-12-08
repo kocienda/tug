@@ -140,7 +140,7 @@ bun --version
 ```
 
 - `bun` is the package manager, the test runner, the bundler, and the runtime for the Claude Code bridge. There is no npm step anywhere. It comes from the Bun project's own Homebrew tap, `oven-sh/bun`. The formula is pinned to `bun@1.3.9` because Tug builds with Bun 1.3 and the tap's unversioned `bun` has moved on to 1.4.
-- `node` runs one thing: the Vite dev server that the debug bundle loads its frontend from. Bun 1.3 cannot run that server, because Vite's WebSocket proxy calls a Node API Bun does not have. Without `node` on your `PATH`, `just app-debug` builds and launches and the window stays empty. Any current Node works; Vite 7 needs 20.19 or later.
+- `node` runs Vite: the build the debug bundle makes of its own frontend, and the dev server it serves the frontend through when Maker ▸ Hot Module Reload is on. Bun 1.3 cannot run that server, because Vite's WebSocket proxy calls a Node API Bun does not have. Without `node` on your `PATH`, `just app-debug` builds and launches and the window shows that the interface did not build. Any current Node works; Vite 7 needs 20.19 or later.
 - `python` is for the disk-image builds, `just dmg` and `just notarize`. The tool that lays out the image needs Python 3.10 or later, and the `python3` that comes with Xcode is 3.9. Nothing else uses it.
 - `just` runs the recipes.
 - `tmux` hosts every shell the app runs. Distribution builds bundle their own copy of tmux, but the developer bundles built by `just app-debug` and `just app-release` find it on your `PATH`, and the app refuses to start without it.
@@ -187,10 +187,10 @@ The resulting app is ad-hoc signed. It runs on the Mac that built it, but Gateke
 
 ## 4. Build and run the developer bundle
 
-For day-to-day work on Tug you want the developer bundle rather than a disk image. It launches straight from the build and serves the frontend from a live Vite server, so frontend edits appear without a rebuild.
+For day-to-day work on Tug you want the developer bundle rather than a disk image. It launches straight from the build and serves the checkout's built frontend, `tugdeck/dist`, which it rebuilds at launch whenever a source under `tugdeck/` is newer than the last build.
 
 ```sh
-just app-debug      # Debug bundle: frontend served live by Vite, Rust debug binaries
+just app-debug      # Debug bundle: the checkout's built frontend, Rust debug binaries
 just app-release    # Release bundle: optimized binaries, built frontend assets
 ```
 
@@ -207,7 +207,9 @@ Each recipe quits the previous instance of that bundle, builds, signs the bundle
 
 The debug bundle is the normal inner loop:
 
-- Edit the frontend under `tugdeck/`, and Vite reloads it in the running app.
+- Edit the frontend under `tugdeck/`, and choose Maker ▸ Reload All Modules (⇧⌘R): the app rebuilds the frontend and reloads every page in the window. A build that fails changes nothing and shows its output in a sheet.
+- To have Vite reload frontend edits as you save them, turn on Maker ▸ Hot Module Reload and relaunch; the setting is read at launch. With it on, the app serves the frontend through the Vite dev server, and the theme editor's save endpoints, which live in that server, are there too.
+- With Hot Module Reload off, tugcast is not in dev mode, so a debug instance's `/api/eval` answers only after `tugtool deck motion enable --instance <id>`; disable it again when you are done.
 - Edit Rust, and run `just app-debug` again, or run `just dev-watch` in a terminal to have `tugcast` rebuilt on save.
 - Edit Swift, and run `just app-debug` again.
 - Pull, and run `just app-debug` again. Its first second checks the tools it needs and that each directory's packages were installed since its `bun.lock` last changed, so a pull that adds a tool or moves a lockfile stops there with the command that fixes it, and `just dev-setup` runs that command for you.
@@ -331,7 +333,7 @@ Notarization submits the bundle to Apple and waits for the ticket, which typical
 - **Anything about the tools on your Mac.** Run `just dev-doctor`, or `scripts/dev-setup.sh --check` if `just` is the thing missing. It checks every tool and version this document asks for and prints the command that fixes each one; `just dev-setup` runs those commands for you.
 - **`just` reports a missing tool.** `just build` needs the Rust toolchain and Bun; `just app-debug` also needs `wasm-pack` and Xcode. [Section 1](#1-install-the-tools) lists them all.
 - **`just dmg` stops with "dmgbuild needs Python 3.10 or later".** The `python3` on your `PATH` is Xcode's. Run `brew install python`, open a new terminal, and run `just dmg` again.
-- **`just app-debug` launches, and the window stays empty.** The debug bundle could not start its Vite dev server. `just logs-debug` shows the reason; `env: node: No such file or directory` means Node is not installed. Run `brew install node`, then `just launch-debug`.
+- **`just app-debug` launches, and the window says the interface did not build, or stays empty with Hot Module Reload on.** The debug bundle could not run Vite. `just logs-debug` shows the reason; `env: node: No such file or directory` means Node is not installed. Run `brew install node`, then `just launch-debug`.
 - **`git status` shows modified `.wasm` files after a build you did not touch them in.** Your `wasm-pack` is not version 0.15.0, which is what `cargo install wasm-pack` gets you. Run `just dev-setup` to install the pinned version, or install it as [section 1](#rust) describes, then run `just wasm`, and the files return to their committed bytes.
 - **A recipe cannot find `tugtool` or `tugcast`.** `just build` symlinks the binaries into `~/.local/bin`. Add that directory to your `PATH`.
 - **The bridge build fails on a missing package.** Run the `bun install` lines from [section 2](#2-get-the-source-and-build-the-command-line-tools); `just build` does not install dependencies.

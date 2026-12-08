@@ -2546,6 +2546,23 @@ final class BodyViewController {
         }
     }
 
+    /// Maker ▸ Reload All Modules: load every card's body afresh, and
+    /// replace the spare, so new code reaches every page. A shell reload
+    /// keeps the bodies (`keepAcrossShellReload`) and the spare, so new
+    /// code reaches them only through this; the overlay needs nothing here,
+    /// because the shell reload that follows removes it and the reloaded
+    /// shell makes a new one. Each body saves its card's state first, as
+    /// `reloadForEdit` does for a dev server's scoped reload.
+    func reloadAllPages() {
+        for body in bodies where body.cardId != nil && body.state != .gone {
+            _ = reloadForEdit(body.webView)
+        }
+        if let spare {
+            remove(spare)
+            scheduleSpare()
+        }
+    }
+
     /// A body's page asked to reload itself: the dev server named the bodies'
     /// entry in a scoped reload (`tugdeck/src/lib/scoped-reload.ts`). Its
     /// card's state is written first, as a shell reload writes every body's,

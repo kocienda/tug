@@ -21,6 +21,10 @@ enum TugConfig {
     static let domain = "dev.tugapp.app"
 
     static let keySourceTreePath = "source-tree-path"
+    /// Hot Module Reload: when true, a debug (maker) launch serves the
+    /// frontend through Vite; absent or false, it serves the checkout's
+    /// built `tugdeck/dist` through tugcast. Read once at launch.
+    static let keyHotModuleReload = "hot-module-reload"
     static let keyWindowBackground = "window-background"
     /// Suggested Project Path the Session picker pre-fills when the user
     /// has no Recent Project Paths yet. Refreshed by AppDelegate at

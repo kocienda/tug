@@ -152,7 +152,7 @@ import { mark as perfMark, marksEnabled } from "@/lib/perf-marks";
 import { pendingAskStore, showAskInBody } from "./lib/pending-ask-store";
 import { registerSessionControlActions } from "./lib/session-control-actions";
 import { hostAvailable, postToHost } from "./host/channel";
-import { sourceTreeToHost } from "./host/declarations/services";
+import { reloadAllModulesToHost, sourceTreeToHost } from "./host/declarations/services";
 import {
   publishListSessionsOk,
   publishListSessionsProgress,
@@ -701,6 +701,14 @@ function wireActionDispatch(
   // already wears it — so this is a record write and nothing else.
   registerAction("apply-theme-to-all-workspaces", () => {
     deckManager.applyThemeToAllSpaces();
+  });
+
+  // reload-all-modules: the host rebuilds (with Hot Module Reload off) and
+  // reloads every page; the deck only asks.
+  registerAction("reload-all-modules", () => {
+    if (hostAvailable(reloadAllModulesToHost)) {
+      postToHost(reloadAllModulesToHost, {});
+    }
   });
 
   // source-tree: Call WKScriptMessageHandler bridge if available

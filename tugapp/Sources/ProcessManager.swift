@@ -16,6 +16,11 @@ typealias ControlParams = [String: Any]
 class ProcessManager {
     private var process: Process?
     private var viteProcess: Process?
+    /// True when tugcast should serve the checkout's `tugdeck/dist` rather
+    /// than the bundle's: a maker launch with Hot Module Reload off. Set
+    /// by `AppDelegate` before `start`; the app-test harness takes the
+    /// same branch by its own environment switch.
+    var servesCheckoutDist = false
     private var sourceTree: String?
 
     /// Control socket infrastructure
@@ -1050,11 +1055,13 @@ class ProcessManager {
         // failure in ServeDir rather than falling back to the dev-only
         // CARGO_MANIFEST_DIR walk.
         //
-        // In the in-app harness, point at the source tree instead of the
-        // bundle so a `bun run build` in tugdeck refreshes the dist tugcast
-        // serves — no xcodebuild needed between iterations. Production
-        // launches keep the bundle path.
-        if ProcessInfo.processInfo.environment["TUGAPP_APP_TEST"] == "1",
+        // Point at the source tree instead of the bundle in two cases: the
+        // in-app harness, so a `bun run build` in tugdeck refreshes the dist
+        // tugcast serves with no xcodebuild between iterations; and a maker
+        // launch with Hot Module Reload off (`servesCheckoutDist`), so the
+        // app's own rebuild of the checkout's dist reaches the running app.
+        // Production launches keep the bundle path.
+        if (ProcessInfo.processInfo.environment["TUGAPP_APP_TEST"] == "1" || servesCheckoutDist),
            let path = sourceTree {
             env["TUGCAST_RESOURCE_ROOT"] = path
         } else if let resourcePath = Bundle.main.resourcePath {

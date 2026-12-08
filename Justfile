@@ -738,8 +738,11 @@ app-debug: _dev-preflight build wasm
     PRODUCT_NAME="$TUG_PRODUCT_NAME"
     echo "==> Quitting prior $INSTANCE_ID, if running"
     bash tugrust/scripts/quit-tug-bundle.sh "$BUNDLE_ID" "$INSTANCE_ID"
-    # Debug bundles serve the frontend via Vite HMR — no `bun run build`
-    # is needed here. The xcodebuild build phase tolerates an empty
+    # No `bun run build` here: a debug app builds the checkout's
+    # tugdeck/dist itself at launch when its sources are newer than the
+    # last build, and serves it from tugcast, unless Maker ▸ Hot Module
+    # Reload is on, when it serves the frontend through the Vite dev
+    # server instead. The xcodebuild build phase tolerates an empty
     # tugdeck/dist; release builds (`app-release`) run the full vite
     # build before xcodebuild.
     # TUG_PRODUCT_NAME gives each variant its own `.app` (Tug-debug.app /

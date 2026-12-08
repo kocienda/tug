@@ -297,7 +297,12 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // Deleted and re-added again at 30 (from 28) on 2026-10-22: the base had
     // reached 29, and row 44's first-visit piece names it for the hand-over
     // the host plans there.
-    "tugapp/Sources/BodyViewController.swift": 30,
+    // Raised in place to 31 for `at0940`, whose subject is this file's
+    // `reloadAllPages`: Reload All Modules reloads every card's body through
+    // the scoped-reload path and replaces the spare, and nothing narrower
+    // carries it. Raised in place, which trips the refinance rule until it is
+    // committed.
+    "tugapp/Sources/BodyViewController.swift": 31,
 
     // The transcript. Every row kind a session can paint — user, assistant,
     // shell, refs, ghost — renders through this one host, so a test that
@@ -417,7 +422,10 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // No narrower path carries that: the item's action and its validation are
     // both here, and a test of "every menu item performs with a body first
     // responder" has nothing else to name.
-    "tugapp/Sources/AppDelegate.swift": 21,
+    // Raised in place to 22 for `at0940`, whose subject is this file's
+    // `reloadAllModules` and the validation of the Maker item that performs
+    // it; raised in place on the same terms as the body hand-off's entry.
+    "tugapp/Sources/AppDelegate.swift": 22,
 
     // The Cycles & Arcs card. Every surface it draws — its cycles, its loose
     // rows, its Shelved, Completed and Dropped folds, and now its card-wide

@@ -61,6 +61,8 @@ func applyWebKitFeatureOverrides(to preferences: WKPreferences) {
 /// Protocol for bridge callbacks from WebKit to AppDelegate
 protocol BridgeDelegate: AnyObject {
     func bridgeChooseSourceTree(completion: @escaping (String?) -> Void)
+    /// The palette's Reload All Modules: the same routine as Maker ▸ Reload All Modules.
+    func bridgeReloadAllModules()
     /// Answers every path chosen, in the panel's order; empty on a cancel.
     /// Only the `insert` kind lets the panel choose more than one.
     func bridgeChoosePath(kind: String, initialPath: String?, suggestedName: String?, completion: @escaping ([String]) -> Void)
@@ -2858,6 +2860,9 @@ extension MainWindow {
             // page reads the tree through `getSettings`, as it does after
             // Maker ▸ Source Tree…, so nothing is sent back.
             bridgeDelegate?.bridgeChooseSourceTree { _ in }
+        case .reloadAllModules:
+            // The command palette's door to Maker ▸ Reload All Modules.
+            bridgeDelegate?.bridgeReloadAllModules()
         case .choosePath(let request):
             // TugFileChooser "Browse…" picker. The web layer sends a request
             // id, an optional starting path, and a `kind` (directory, file,

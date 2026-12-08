@@ -98,6 +98,7 @@ import {
   settingsLoadedToPage,
   tooltipDelayToHost,
   sourceTreeToHost,
+  reloadAllModulesToHost,
   spellingGuessesToHost,
   spellingGuessesToPage,
   thumbnailPathToHost,
@@ -142,6 +143,7 @@ export const TO_HOST: readonly ToHost<unknown>[] = [
   hmrUpdateToHost,
   // services
   sourceTreeToHost,
+  reloadAllModulesToHost,
   choosePathToHost,
   getSettingsToHost,
   setThemeToHost,

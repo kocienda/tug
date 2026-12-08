@@ -73,8 +73,8 @@ import AppKit
     func previousCardInStack(_ sender: Any?)
     func previousTurn(_ sender: Any?)
     func quit(_ sender: Any?)
-    func reload(_ sender: Any)
     func reloadActiveEditor(_ sender: Any)
+    func reloadAllModules(_ sender: Any?)
     func renameWorkspaceFromMenu(_ sender: Any?)
     func revealStack(_ sender: Any)
     func revertActiveEditor(_ sender: Any)
@@ -92,6 +92,7 @@ import AppKit
     func stopDictationAndSend(_ sender: Any?)
     func stopSession(_ sender: Any?)
     func toggleDictation(_ sender: Any?)
+    func toggleHotModuleReload(_ sender: Any)
     func toggleRailFromMenu(_ sender: NSMenuItem)
     func toggleShadeView(_ sender: NSMenuItem)
 }
@@ -781,9 +782,14 @@ struct MenuBarBuilder {
         mainMenu.addItem(makerMenu)
         let mMenu = NSMenu(title: "Maker")
         makerMenu.submenu = mMenu
-        let reloadItem = NSMenuItem(title: "Reload", action: #selector(MenuBarActions.reload(_:)), keyEquivalent: "r", modifierMask: [.command, .shift]).identified("maker.reload")
+        let reloadItem = NSMenuItem(title: "Reload All Modules", action: #selector(MenuBarActions.reloadAllModules(_:)), keyEquivalent: "r", modifierMask: [.command, .shift]).identified("maker.reload")
         reloadItem.target = reloadTarget
         mMenu.addItem(reloadItem)
+        // Hot Module Reload — a setting, read once at launch, so its
+        // checkmark shows the saved value rather than the running mode.
+        let hmrItem = NSMenuItem(title: "Hot Module Reload", action: #selector(MenuBarActions.toggleHotModuleReload(_:)), keyEquivalent: "").identified("maker.hotModuleReload")
+        hmrItem.target = reloadTarget
+        mMenu.addItem(hmrItem)
         mMenu.addItem(NSMenuItem.separator())
         // Show DevTools — the frontend's own inspector card. It has no
         // default chord (⌥⌘/ is Un/Comment Lines); one the keymap pane binds

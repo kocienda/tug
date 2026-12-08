@@ -20,6 +20,10 @@ final class BridgeHandler: BridgeDelegate {
         self.processManager = processManager
     }
 
+    func bridgeReloadAllModules() {
+        delegate?.reloadAllModules(nil)
+    }
+
     func bridgeChooseSourceTree(completion: @escaping (String?) -> Void) {
         guard let window else {
             completion(nil)
@@ -277,8 +281,13 @@ final class BridgeHandler: BridgeDelegate {
             // A PATH that never resolved leaves everything after it unrun,
             // so this arm resumes the sequence rather than repeating one call.
             ProcessManager.resolveShellPATH()
-            delegate.launchStage = .startingTugcast
-            processManager.start(sourceTree: delegate.sourceTreePath)
+            delegate.startServingInterface()
+        case .buildingInterface:
+            // A deadline that passed during a slow build leaves the build
+            // the thing still running; otherwise build again, then start
+            // tugcast. `.startingTugcast` would start one with no dist.
+            guard !delegate.distBuildInFlight else { return }
+            delegate.startServingInterface()
         case .startingTugcast:
             processManager.start(sourceTree: delegate.sourceTreePath)
         case .loadingInterface, .waitingForInterface:

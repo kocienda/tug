@@ -90,6 +90,10 @@
 		AA00000100000000000000FD /* ShareRenderOutputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000200000000000000F9 /* ShareRenderOutputTests.swift */; };
 		AA000001000000000000004C /* MenuState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000047 /* MenuState.swift */; };
 		AA000001000000000000004D /* MenuState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000047 /* MenuState.swift */; };
+		AA0000010000000000000D40 /* DistBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000D40 /* DistBuild.swift */; };
+		AA0000010000000000000D41 /* DistBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000D40 /* DistBuild.swift */; };
+		AA0000010000000000000D42 /* DistBuildRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000D41 /* DistBuildRun.swift */; };
+		AA0000010000000000000D43 /* DistBuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000D42 /* DistBuildTests.swift */; };
 		AA000001000000000000004E /* MenuStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000048 /* MenuStateTests.swift */; };
 		AA0000010000000000000054 /* FrameMeterStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000004D /* FrameMeterStats.swift */; };
 		AA0000010000000000000055 /* FrameMeterStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000004D /* FrameMeterStats.swift */; };
@@ -205,6 +209,9 @@
 		AA00000200000000000000F8 /* ShareRenderOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareRenderOutput.swift; sourceTree = "<group>"; };
 		AA00000200000000000000F9 /* ShareRenderOutputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareRenderOutputTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000047 /* MenuState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuState.swift; sourceTree = "<group>"; };
+		AA0000020000000000000D40 /* DistBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistBuild.swift; sourceTree = "<group>"; };
+		AA0000020000000000000D41 /* DistBuildRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistBuildRun.swift; sourceTree = "<group>"; };
+		AA0000020000000000000D42 /* DistBuildTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistBuildTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000048 /* MenuStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuStateTests.swift; sourceTree = "<group>"; };
 		AA000002000000000000004D /* FrameMeterStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameMeterStats.swift; sourceTree = "<group>"; };
 		AA000002000000000000004E /* HostFrameMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostFrameMeter.swift; sourceTree = "<group>"; };
@@ -292,6 +299,8 @@
 				AA0000020000000000000E12 /* SessionNotifier.swift */,
 				AA00000200000000000000F8 /* ShareRenderOutput.swift */,
 				AA0000020000000000000047 /* MenuState.swift */,
+				AA0000020000000000000D40 /* DistBuild.swift */,
+				AA0000020000000000000D41 /* DistBuildRun.swift */,
 				AA0000020000000000000002 /* MainWindow.swift */,
 				AA000002000000000000004E /* HostFrameMeter.swift */,
 				AA000002000000000000004D /* FrameMeterStats.swift */,
@@ -382,6 +391,7 @@
 				AA00000200000000000000A1 /* BodyStateTests.swift */,
 				AA000002000000000000005B /* HostChannelTests.swift */,
 				AA000002000000000000004B /* MenuBarBuilderTests.swift */,
+				AA0000020000000000000D42 /* DistBuildTests.swift */,
 				AA0000020000000000000045 /* ShellPathResolverTests.swift */,
 				AA0000020000000000000046 /* UpdateStateTests.swift */,
 			);
@@ -507,6 +517,8 @@
 				AA0000010000000000000050 /* MenuBarBuilder.swift in Sources */,
 				AA0000010000000000000053 /* MenuStateSync.swift in Sources */,
 				AA000001000000000000004C /* MenuState.swift in Sources */,
+				AA0000010000000000000D40 /* DistBuild.swift in Sources */,
+				AA0000010000000000000D42 /* DistBuildRun.swift in Sources */,
 				AA0000010000000000000002 /* MainWindow.swift in Sources */,
 				AA0000010000000000000056 /* HostFrameMeter.swift in Sources */,
 				AA0000010000000000000054 /* FrameMeterStats.swift in Sources */,
@@ -603,6 +615,8 @@
 				AA0000010000000000000043 /* BridgePathGuard.swift in Sources */,
 				AA0000010000000000000044 /* DictationState.swift in Sources */,
 				AA000001000000000000004D /* MenuState.swift in Sources */,
+				AA0000010000000000000D41 /* DistBuild.swift in Sources */,
+				AA0000010000000000000D43 /* DistBuildTests.swift in Sources */,
 				AA0000010000000000000055 /* FrameMeterStats.swift in Sources */,
 				AA000001000000000000005B /* BodyGeometry.swift in Sources */,
 				AA0000010000000000000062 /* CardGeometry.swift in Sources */,

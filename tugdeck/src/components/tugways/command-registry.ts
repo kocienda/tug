@@ -3154,8 +3154,20 @@ export const COMMANDS: readonly CommandEntry[] = [
     menuItemId: "app.logout",
   },
   {
+    // No door opens it: Maker ▸ Reload All Modules took `maker.reload`.
+    // It stays registered because the host's Reload All Modules routine
+    // reloads the shell through it, and `test-surface.ts` dispatches it.
     id: "reload",
     title: "Reload",
+    routing: "registry",
+    internal: true,
+  },
+  {
+    // Rebuilds the interface (with Hot Module Reload off) and reloads the
+    // shell, every card body, the overlay and the spare. The palette reaches
+    // the host's routine through `reloadAllModulesToHost`.
+    id: "reload-all-modules",
+    title: "Reload All Modules",
     routing: "registry",
     menuItemId: "maker.reload",
   },

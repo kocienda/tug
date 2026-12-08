@@ -23,6 +23,15 @@ export const sourceTreeToHost = defineToHost({
   refused: [true],
 });
 
+/** Maker ▸ Reload All Modules, asked for from the command palette. */
+export const reloadAllModulesToHost = defineToHost({
+  name: "reloadAllModules",
+  from: "shell",
+  codec: empty,
+  samples: [{}],
+  refused: [true],
+});
+
 export const choosePathToHost = defineToHost({
   name: "choosePath",
   from: "any",

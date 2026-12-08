@@ -1239,7 +1239,7 @@ enum ToHostName: String, CaseIterable {
     case bodyHello, painted, bodyThemed, bodyStale, frontendReady, frontendLaunchStalled, launchLap, pageFault, quitConfirmed, quitRequested
     case crossingReady, crossingSolved, bodySurface, bodyCreate, bodyDestroy, bodyDelays, bodyKept, bodyFocus, hmrUpdate
     // The host's services.
-    case sourceTree, choosePath, getSettings, setTheme, tooltipDelay, sessionNotify, notifyCheck
+    case sourceTree, reloadAllModules, choosePath, getSettings, setTheme, tooltipDelay, sessionNotify, notifyCheck
     case clipboardRead, clipboardWrite, clipboardWriteImage, menuState
     case openPath, lookUpInDictionary, spellingGuesses, rememberSpelling, trashPath, restorePath, thumbnailPath
     case exportSession, sharePreview, shareSave, shareRender, shareHello, shareRenderReady, shareRenderHtml
@@ -1252,7 +1252,7 @@ enum ToHostName: String, CaseIterable {
     /// card's own body, and the answer is the window's whole zoom either way.
     var shellOnly: Bool {
         switch self {
-        case .sourceTree, .setTheme, .tooltipDelay, .sessionNotify, .updateAction, .frontendLaunchStalled, .launchLap, .quitConfirmed,
+        case .sourceTree, .reloadAllModules, .setTheme, .tooltipDelay, .sessionNotify, .updateAction, .frontendLaunchStalled, .launchLap, .quitConfirmed,
              .bodyCreate, .bodyDestroy, .bodyDelays, .bodyKept, .bodyFocus, .hostFrames,
              .cardPlan, .placeCards, .overlayCreate:
             return true
@@ -1325,6 +1325,7 @@ enum ToHost {
     case bodyFocus(BodyFocus)
     case hmrUpdate(HmrUpdate)
     case sourceTree
+    case reloadAllModules
     case choosePath(ChoosePath)
     case getSettings
     case setTheme(SetTheme)
@@ -1399,6 +1400,7 @@ enum ToHost {
         case .pageFault: return .pageFault(try read(PageFault.self))
         case .hmrUpdate: return .hmrUpdate(try read(HmrUpdate.self))
         case .sourceTree: _ = try read(EmptyPayload.self); return .sourceTree
+        case .reloadAllModules: _ = try read(EmptyPayload.self); return .reloadAllModules
         case .choosePath: return .choosePath(try read(ChoosePath.self))
         case .getSettings: _ = try read(EmptyPayload.self); return .getSettings
         case .setTheme: return .setTheme(try read(SetTheme.self))

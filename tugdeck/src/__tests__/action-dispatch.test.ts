@@ -272,6 +272,42 @@ describe("initActionDispatch: source-tree", () => {
   });
 });
 
+// ---- reload-all-modules handler ----
+
+describe("initActionDispatch: reload-all-modules", () => {
+  beforeEach(() => {
+    _resetForTest();
+  });
+
+  it("does not throw when webkit bridge is absent", () => {
+    const conn = createMockConnection();
+    const deck = createMockDeckManager();
+    initActionDispatch(conn as any, deck as any);
+
+    expect(() => dispatchAction({ action: "reload-all-modules" })).not.toThrow();
+  });
+
+  it("posts reloadAllModules to the host when the bridge is present", () => {
+    const conn = createMockConnection();
+    const deck = createMockDeckManager();
+    initActionDispatch(conn as any, deck as any);
+
+    const posted: unknown[] = [];
+    (globalThis as Record<string, unknown>).webkit = {
+      messageHandlers: {
+        reloadAllModules: { postMessage: (v: unknown) => posted.push(JSON.parse(v as string)) },
+      },
+    };
+
+    dispatchAction({ action: "reload-all-modules" });
+
+    expect(posted.length).toBe(1);
+    expect(deck._prepareForReloadCallCount).toBe(0);
+
+    (globalThis as Record<string, unknown>).webkit = undefined;
+  });
+});
+
 // ---- set-theme handler ----
 
 describe("initActionDispatch: set-theme", () => {

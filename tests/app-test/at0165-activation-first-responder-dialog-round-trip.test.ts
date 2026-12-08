@@ -49,6 +49,19 @@ describe.skipIf(!SHOULD_RUN)("AT0165: activation restores the first responder", 
         await app.bindSession("A", { tugSessionId: SID });
         await app.awaitEngineReady("A");
 
+        // Whether the first responder is within A, read until it is `want`
+        // or six seconds pass; the last reading is returned either way. A
+        // single read after the pause raced in a loaded batch, where the
+        // activation lands later than the pause allows for.
+        const frOnA = async (want: boolean): Promise<boolean> => {
+          const deadline = Date.now() + 6000;
+          for (;;) {
+            const now = await app.evalJS<boolean>(frWithin(CARD("A")));
+            if (now === want || Date.now() >= deadline) return now;
+            await Bun.sleep(50);
+          }
+        };
+
         // Present a card-modal permission dialog on A. The request rides in
         // on the replay as a turn blocked on a permission — the session
         // card renders the dialog from its own (body) page's transcript. A
@@ -81,10 +94,7 @@ describe.skipIf(!SHOULD_RUN)("AT0165: activation restores the first responder", 
         // to A. The dialog survives ([P20]/[P21]).
         await app.body("A").nativeClickAtElement(TAB("B"));
         await settle();
-        expect(
-          await app.evalJS<boolean>(frWithin(CARD("A"))),
-          "switching to B moves the first responder off A",
-        ).toBe(false);
+        expect(await frOnA(false), "switching to B moves the first responder off A").toBe(false);
         await app.body("B").nativeClickAtElement(TAB("A"));
         await app.body("A").waitForCondition<boolean>(exists(DIALOG), { timeoutMs: 6000 });
         await settle();
@@ -94,10 +104,7 @@ describe.skipIf(!SHOULD_RUN)("AT0165: activation restores the first responder", 
         // instead of being dropped on B / a dead node. Without it FR stayed off
         // A after the round-trip (the dropped-Cmd-. bug); Escape kept working
         // because the engine ladder reads A's context directly.
-        expect(
-          await app.evalJS<boolean>(frWithin(CARD("A"))),
-          "reactivating A restores its first responder",
-        ).toBe(true);
+        expect(await frOnA(true), "reactivating A restores its first responder").toBe(true);
 
         // And Escape (the engine ladder) still dismisses the dialog — the axis
         // that always worked, confirming the surface itself is healthy.

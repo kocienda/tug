@@ -607,6 +607,9 @@ export async function handleThemeDerive(
  * Vite plugin: duet API endpoint for the dev server.
  * POST /__theme-editor/apply  — re-hue a theme's Key/Accent axes (legacy).
  * POST /__theme-editor/derive — generate a family member from a base theme.
+ *
+ * These endpoints exist only while the dev server serves the app: a debug
+ * app with Maker ▸ Hot Module Reload on.
  */
 function themeEditApplyPlugin(): VitePlugin {
   return {
@@ -674,6 +677,9 @@ function themeEditApplyPlugin(): VitePlugin {
 /**
  * Vite plugin: theme API endpoints for the dev server.
  * POST /__themes/activate     — activate a theme by rewriting the override file
+ *
+ * These endpoints exist only while the dev server serves the app: a debug
+ * app with Maker ▸ Hot Module Reload on.
  */
 function themeSaveLoadPlugin(): VitePlugin {
   return {

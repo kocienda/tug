@@ -93,6 +93,9 @@ const PRE_MIGRATION_MECHANISM: Readonly<Record<string, CommandRouting>> = {
   "configure-tug": "registry",
   logout: "registry",
   reload: "registry",
+  // Maker ▸ Reload All Modules: one post to the host, which owns the build
+  // and every page's reload, like source-tree.
+  "reload-all-modules": "registry",
   // The coverage pass found this one is senderless: the wire has a registry
   // body, but Maker ▸ Source Tree… runs its panel in the host and never
   // sends it, so the entry claims no menu item.
