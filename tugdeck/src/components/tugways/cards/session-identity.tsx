@@ -592,6 +592,7 @@ export function SessionCitation({
   atom,
   className,
   tier = "chip",
+  arc,
 }: {
   /**
    * What the citation named: a full tug session id, or the 8-char short id a
@@ -629,6 +630,11 @@ export function SessionCitation({
    */
   tier?: SessionIdentityTier;
   className?: string;
+  /**
+   * `false` when the surface already names the arc as its own subject, so the
+   * chip does not say it twice — the opt-out `SessionIdentityView` documents.
+   */
+  arc?: false;
 }): React.ReactElement {
   const cited = useCitedSession(citedId);
   // Once the ledger answers, its row is the identity's context — a citation has
@@ -744,6 +750,7 @@ export function SessionCitation({
       // id alone, and `sessionAtomSegmentFor` answering `null` for an
       // unresolved session is the same rule stated one layer up.
       {...(atom !== undefined ? atomIdentityAttrs(atom) : {})}
+      {...(arc === false ? { arc: false as const } : {})}
       className={className}
     />
   );

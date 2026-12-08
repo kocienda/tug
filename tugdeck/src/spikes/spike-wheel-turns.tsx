@@ -62,13 +62,12 @@ import {
   wheelCommitText,
   wheelSessionShort,
   wheelTurnFacts,
+  wheelTurnHeadline,
   type WheelFact,
   type WheelTurn,
 } from "@/lib/wheel-turn";
-import {
-  SessionWheelTurn,
-  WheelTurnHeadline,
-} from "@/components/tugways/cards/session-wheel-turn";
+import { SessionWheelTurn } from "@/components/tugways/cards/session-wheel-turn";
+import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 
 // ---------------------------------------------------------------------------
 // Fixtures: verbatim prompts, one per shape the composer produces
@@ -200,6 +199,29 @@ const SCENARIOS: Scenario[] = [
 // ---------------------------------------------------------------------------
 // The treatments
 // ---------------------------------------------------------------------------
+
+/**
+ * The earlier treatments' headline: one sentence over the facts. The shipped
+ * row moved the verb into its grid's label column.
+ */
+function WheelTurnHeadline({ turn }: { turn: WheelTurn }): React.ReactElement {
+  const { verb, object, flag } = wheelTurnHeadline(turn);
+  return (
+    <span className="session-wheel-turn-headline" title={turn.command}>
+      <span className="session-wheel-turn-sentence">
+        <span className="sp-wt-verb">{verb}</span>{" "}
+        <span className="session-wheel-turn-object">{object}</span>
+        {flag !== null ? (
+          <>
+            {" "}
+            <span className="session-wheel-turn-flag">{flag}</span>
+          </>
+        ) : null}
+      </span>
+      <TugArcAtom name={turn.arc} />
+    </span>
+  );
+}
 
 type Treatment = "shipped" | "ledger" | "brief" | "names" | "paths";
 

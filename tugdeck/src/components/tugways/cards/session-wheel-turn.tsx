@@ -5,24 +5,25 @@
  * from a fixed set of clauses in a fixed order. This is the body the
  * transcript's user row shows for a stage prompt that reads back whole,
  * whether the Wheel sent it or the user did
- * (`readWheelRow` in `lib/wheel-turn.ts`): a headline that says the act in
- * three weights — the verb, the step or document, the arc as its atom — and
- * under it a grid of labelled facts. A prompt that does not read keeps the
+ * (`readWheelRow` in `lib/wheel-turn.ts`): one grid of labelled rows, the act
+ * first — its verb as the label, the step or document and the arc as its
+ * value — and the facts under it. A prompt that does not read keeps the
  * markdown body, so a clause this file has never met is shown, not dropped.
  *
- * **Every value hangs from one edge.** The label column is a fixed measure,
- * so a caution row, a path and a run of citations all start at the same x, on
- * this turn and on the next one.
+ * **Every line hangs from two edges.** The label column is as wide as the
+ * turn's longest label and no wider, so no line is indented past what its
+ * labels need, and the act, a caution row, a path and a run of citations all
+ * start their values at the same x.
  *
- * **The citations are a disclosure, open.** They are the same files on every
- * implement turn of an arc, so they can fold to their count; they start
- * open, one path to a line in the value column, directory dimmed. The rows
- * before them and after them are the same grid, so the disclosure reads as
- * one more row of it. (Chosen in the Wheel Turns spike as "Blend".)
+ * **The citations fold, and start open.** They are the same files on every
+ * implement turn of an arc, so their label is a fold to their count; open,
+ * they are one path to a line in the value column, directory dimmed.
+ * (Chosen in the Wheel Turns spike as "Blend".)
  *
  * **A file is words.** Cited and uncommitted files are plain mono text that
  * opens on a press — no icon, no rule at rest — so twelve of them read as a
- * list rather than a row of buttons. The session is its live atom.
+ * list rather than a row of buttons. The session is its live atom, without
+ * the arc the act row already names.
  *
  * **Find.** Each value is a marked container, and `wheelTurnFindUnits`
  * projects exactly those, in this order, for the search index. A change to
@@ -62,31 +63,6 @@ import {
 
 /** Marks a container as one transcript Find unit. */
 const FINDABLE = { "data-tugx-findable": "" } as const;
-
-// ---------------------------------------------------------------------------
-// Headline
-// ---------------------------------------------------------------------------
-
-/** The act: verb, object, an optional caution word, then the arc. */
-export function WheelTurnHeadline({ turn }: { turn: WheelTurn }): React.ReactElement {
-  const { verb, object, flag } = wheelTurnHeadline(turn);
-  return (
-    <span className="session-wheel-turn-headline" title={turn.command}>
-      {/* One inline sentence, so its spaces are real and Find reads it whole. */}
-      <span className="session-wheel-turn-sentence" {...FINDABLE}>
-        <span className="session-wheel-turn-verb">{verb}</span>{" "}
-        <span className="session-wheel-turn-object">{object}</span>
-        {flag !== null ? (
-          <>
-            {" "}
-            <span className="session-wheel-turn-flag">{flag}</span>
-          </>
-        ) : null}
-      </span>
-      <TugArcAtom name={turn.arc} nameContent={<span {...FINDABLE}>{turn.arc}</span>} />
-    </span>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Values
@@ -223,7 +199,9 @@ export function WheelTurnValue({
     case "session":
       // The live atom. Like every session chip in the transcript it is not a
       // Find unit: its words are the ledger's, not the prompt's.
-      return <SessionCitation citedId={value.id} />;
+      // The arc is the row's own subject, named in its first line, so the
+      // chip does not say it a second time.
+      return <SessionCitation citedId={value.id} arc={false} />;
     case "files":
       return <Files paths={value.paths} root={root} />;
     case "cites":
@@ -240,7 +218,7 @@ export function WheelTurnValue({
                   </span>{" "}
                 </>
               ) : null}
-              <span>{commit.subject}</span>
+              <span className="session-wheel-turn-commit-subject">{commit.subject}</span>
             </span>
           ))}
         </span>
@@ -249,86 +227,101 @@ export function WheelTurnValue({
 }
 
 // ---------------------------------------------------------------------------
-// Facts
+// The row: one grid, the act first
 // ---------------------------------------------------------------------------
 
-/** The labelled grid. Renders nothing for an empty list. */
-function Grid({ rows, root }: { rows: WheelFact[]; root: string | null }): React.ReactElement | null {
-  if (rows.length === 0) return null;
-  return (
-    <dl className="session-wheel-turn-facts">
-      {rows.map((fact) => (
-        <React.Fragment key={fact.key}>
-          <dt className="session-wheel-turn-label">{fact.label}</dt>
-          <dd className="session-wheel-turn-value" data-tone={fact.tone}>
-            <WheelTurnValue value={fact.value} root={root} />
-          </dd>
-        </React.Fragment>
-      ))}
-    </dl>
-  );
-}
-
 /**
- * The citations as a disclosure, open: the label in the label column, the
- * paths in the value column beside it. Uncontrolled — a fold is the reader's
- * glance, and a row that remounts starts open again.
+ * The act as the grid's first row: the verb in the label column, what it acts
+ * on and the arc in the value column, so the line that says what this turn is
+ * hangs from the same two edges as every fact under it.
  */
-function Cites({ fact, root }: { fact: WheelFact; root: string | null }): React.ReactElement | null {
-  if (fact.value.kind !== "cites") return null;
-  return (
-    <details className="session-wheel-turn-cites" open>
-      <summary className="session-wheel-turn-cites-summary">
-        <span className="session-wheel-turn-label">{fact.label}</span>
-        <ChevronRight className="session-wheel-turn-chevron" size={12} aria-hidden />
-      </summary>
-      <PathList paths={citedPaths(fact.value)} root={root} />
-    </details>
-  );
-}
-
-export interface WheelTurnFactsProps {
-  turn: WheelTurn;
-}
-
-/** Every fact the turn carries: the grid, the citations, the grid again. */
-export function WheelTurnFacts({ turn }: WheelTurnFactsProps): React.ReactElement {
-  const facts = wheelTurnFacts(turn);
-  const root = turn.place?.path ?? null;
-  const at = facts.findIndex((fact) => fact.value.kind === "cites");
-  if (at < 0) return <Grid rows={facts} root={root} />;
+function ActRow({ turn }: { turn: WheelTurn }): React.ReactElement {
+  const { verb, object, flag } = wheelTurnHeadline(turn);
   return (
     <>
-      <Grid rows={facts.slice(0, at)} root={root} />
-      <Cites fact={facts[at]} root={root} />
-      <Grid rows={facts.slice(at + 1)} root={root} />
+      <dt className="session-wheel-turn-label session-wheel-turn-verb" {...FINDABLE}>
+        {verb}
+      </dt>
+      <dd className="session-wheel-turn-act" title={turn.command}>
+        {/* One inline phrase, so its space is real and Find reads it whole. */}
+        <span className="session-wheel-turn-sentence" {...FINDABLE}>
+          <span className="session-wheel-turn-object">{object}</span>
+          {flag !== null ? (
+            <>
+              {" "}
+              <span className="session-wheel-turn-flag">{flag}</span>
+            </>
+          ) : null}
+        </span>
+        <TugArcAtom name={turn.arc} nameContent={<span {...FINDABLE}>{turn.arc}</span>} />
+      </dd>
     </>
   );
 }
 
-// ---------------------------------------------------------------------------
-// The row body
-// ---------------------------------------------------------------------------
+/**
+ * Fold or unfold the citations beside this label. The fold is the reader's
+ * glance, not the row's state: it lives on the DOM [L06], and a row that
+ * remounts starts open again.
+ */
+function toggleCites(event: React.MouseEvent<HTMLButtonElement>): void {
+  const button = event.currentTarget;
+  const value = button.closest("dt")?.nextElementSibling;
+  if (!(value instanceof HTMLElement)) return;
+  const folded = value.toggleAttribute("data-folded");
+  button.setAttribute("aria-expanded", folded ? "false" : "true");
+}
+
+/** One labelled fact. The citations' label is also their fold. */
+function FactRow({ fact, root }: { fact: WheelFact; root: string | null }): React.ReactElement {
+  const cites = fact.value.kind === "cites";
+  return (
+    <>
+      <dt className="session-wheel-turn-label">
+        {cites ? (
+          <button
+            type="button"
+            className="session-wheel-turn-fold"
+            aria-expanded="true"
+            data-tug-focus="refuse"
+            onClick={toggleCites}
+          >
+            {fact.label}
+            <ChevronRight className="session-wheel-turn-chevron" size={11} aria-hidden />
+          </button>
+        ) : (
+          fact.label
+        )}
+      </dt>
+      <dd className="session-wheel-turn-value" data-tone={fact.tone}>
+        <WheelTurnValue value={fact.value} root={root} />
+      </dd>
+    </>
+  );
+}
 
 export interface SessionWheelTurnProps
-  extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
+  extends Omit<React.ComponentPropsWithoutRef<"dl">, "children"> {
   /** The prompt, read back into its clauses. */
   turn: WheelTurn;
 }
 
-export const SessionWheelTurn = React.forwardRef<HTMLDivElement, SessionWheelTurnProps>(
+export const SessionWheelTurn = React.forwardRef<HTMLDListElement, SessionWheelTurnProps>(
   function SessionWheelTurn({ turn, className, ...rest }, ref) {
+    const root = turn.place?.path ?? null;
     return (
-      <div
+      <dl
         ref={ref}
         data-slot="session-wheel-turn"
         data-stage={turn.stage}
         className={cn("session-wheel-turn", className)}
         {...rest}
       >
-        <WheelTurnHeadline turn={turn} />
-        <WheelTurnFacts turn={turn} />
-      </div>
+        <ActRow turn={turn} />
+        {wheelTurnFacts(turn).map((fact) => (
+          <FactRow key={fact.key} fact={fact} root={root} />
+        ))}
+      </dl>
     );
   },
 );

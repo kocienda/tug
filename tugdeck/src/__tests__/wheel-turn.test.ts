@@ -171,7 +171,8 @@ describe("parseWheelTurn", () => {
       "Changed",
     ]);
     expect(wheelTurnFindUnits(turn)).toEqual([
-      "Finish Step 4 still open",
+      "Finish",
+      "Step 4 still open",
       "demo",
       "in implement — stopped by you",
       "a.rs",

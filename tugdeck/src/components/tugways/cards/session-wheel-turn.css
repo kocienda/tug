@@ -7,81 +7,55 @@
 
 /**
  * @tug-pairings
- * | Element                                        | Surface                                           | Role          | Context                                   |
- * |------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-object, values        |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-verb, -quiet          |
- * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .session-wheel-turn-label, -cite-dir      |
- * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-flag, caution values  |
+ * | Element                                        | Surface                                           | Role          | Context                                        |
+ * |------------------------------------------------|---------------------------------------------------|---------------|------------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-object, -verb, values      |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-quiet, fold hover          |
+ * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .session-wheel-turn-label, -file-dir, -chevron |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | content       | .session-wheel-turn-flag, caution values       |
  */
 
 /* ============================================================================
-   The Wheel turn — a headline and a grid of labelled facts
+   The Wheel turn — one grid, the act first
    ========================================================================= */
 
 /**
- * Three sizes carry the row: the headline at the transcript's body size, the
- * values one step down, the labels two steps down in small capitals. Tone,
- * not size, tells a caution apart, so a caution word shares its line's
+ * Every line of the row hangs from two edges: a label column as wide as its
+ * longest label and no wider, and the value column beside it. The act is the
+ * grid's first row, its verb in the label column, so the line that says what
+ * the turn is starts where every fact under it starts.
+ *
+ * Three sizes carry it: the act's value at the transcript's body size, the
+ * other values one step down, the labels two steps down in small capitals.
+ * Tone, not size, tells a caution apart, so a caution word shares its line's
  * baseline and a caution value its column's edge.
  */
 
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .session-wheel-turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-sm);
-  min-width: 0;
-}
-
-/* ---- Headline ----------------------------------------------------------- */
-
-.session-wheel-turn-headline {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--tug-space-sm);
-  row-gap: var(--tug-space-2xs);
-  min-width: 0;
-  line-height: var(--tugx-transcript-body-line-height, 1.5);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-verb {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-object {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* The caution word is part of the sentence: the headline's own size and
-   baseline, told apart by tone alone. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-flag {
-  color: var(--tug7-element-global-text-normal-caution-rest);
-}
-
-/* ---- Facts -------------------------------------------------------------- */
-
-/* The label column is one fixed measure, wide enough for the longest label
-   ("Uncommitted"), so every Wheel row starts its values on the same edge. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-facts {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   column-gap: var(--tug-space-lg);
   row-gap: var(--tug-space-xs);
   align-items: baseline;
+  min-width: 0;
   margin: 0;
-  font-size: var(--tug-font-size-sm);
-  line-height: 1.5;
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
+/* Placed by column, never by flow, so a row is a label and its value. */
+.session-wheel-turn > dt {
+  grid-column: 1;
+}
+
+.session-wheel-turn > dd {
+  grid-column: 2;
+  margin: 0;
+  min-width: 0;
+}
+
 /* A label is a small capital in the subtle tone: read once, then only found.
-   Tabular figures keep "Cites 12" from shifting the column. */
+   Tabular figures keep "Cites 12" from shifting its chevron. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .session-wheel-turn-label {
   font-size: var(--tug-font-size-2xs);
@@ -94,11 +68,46 @@
   user-select: none;
 }
 
-/* A plain block: a value's first line sits on its label's baseline, and a
-   value that wraps keeps the paragraph's own leading. */
+/* ---- The act ------------------------------------------------------------ */
+
+/* The verb is a label in full ink: it is the one label that says something. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-label.session-wheel-turn-verb {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  user-select: text;
+}
+
+/* A little more air under the act than between facts. */
+.session-wheel-turn-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--tug-space-sm);
+  row-gap: var(--tug-space-2xs);
+  padding-block-end: var(--tug-space-2xs);
+  line-height: var(--tugx-transcript-body-line-height, 1.5);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-object {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* The caution word is part of the phrase: its size and baseline, told apart
+   by tone alone. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-flag {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* ---- Facts -------------------------------------------------------------- */
+
+/* A value's first line sits on its label's baseline, and a value that wraps
+   keeps its own leading. */
 .session-wheel-turn-value {
-  margin: 0;
-  min-width: 0;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -195,7 +204,38 @@
   line-height: 1.6;
 }
 
-/* ---- What changed: one commit to a line ----------------------------------- */
+/* ---- Citations: the label is the fold ------------------------------------- */
+
+.session-wheel-turn-fold {
+  all: unset;
+  display: inline-flex;
+  align-items: baseline;
+  column-gap: 0.4em;
+  cursor: default;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-fold:hover {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-chevron {
+  align-self: center;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+  transform: rotate(90deg);
+  transition: transform 120ms ease;
+}
+
+.session-wheel-turn-fold[aria-expanded="false"] .session-wheel-turn-chevron {
+  transform: none;
+}
+
+.session-wheel-turn-value[data-folded] > .session-wheel-turn-paths {
+  display: none;
+}
+
+/* ---- What changed: one commit to a line, the subject hanging -------------- */
 
 .session-wheel-turn-commits {
   display: flex;
@@ -204,55 +244,15 @@
   min-width: 0;
 }
 
-/* ---- Citations: a disclosure, open, that reads as one more row ------------ */
-
-/* The grids before and after the citations sit as close to them as the
-   grid's own rows sit to each other, so the three read as one grid. */
-.session-wheel-turn-facts + .session-wheel-turn-cites,
-.session-wheel-turn-cites + .session-wheel-turn-facts {
-  margin-block-start: calc(var(--tug-space-xs) - var(--tug-space-sm));
-}
-
-.session-wheel-turn-cites {
-  font-size: var(--tug-font-size-sm);
-  line-height: 1.5;
-}
-
-.session-wheel-turn-cites-summary {
-  display: inline-flex;
+/* The sha is its own column, so a subject that wraps hangs under itself
+   rather than under the sha. */
+.session-wheel-turn-commit {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.6em;
   align-items: baseline;
-  list-style: none;
-  cursor: default;
 }
 
-.session-wheel-turn-cites-summary::-webkit-details-marker {
-  display: none;
-}
-
-.session-wheel-turn-cites-summary .session-wheel-turn-label {
-  margin-inline-end: 0.5em;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-cites-summary:hover .session-wheel-turn-label {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-chevron {
-  align-self: center;
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-  transition: transform 120ms ease;
-}
-
-.session-wheel-turn-cites[open] .session-wheel-turn-chevron {
-  transform: rotate(90deg);
-}
-
-/* The list hangs from the value column — the grid's label measure plus its
-   gap — and rises to the summary's line, so the first path sits beside its
-   label as a value sits beside its label in the rows above. */
-.session-wheel-turn-cites > .session-wheel-turn-paths {
-  padding-inline-start: calc(6.5rem + var(--tug-space-lg));
-  margin-block-start: -1.5em;
+.session-wheel-turn-commit-subject:only-child {
+  grid-column: 1 / -1;
 }

@@ -405,7 +405,10 @@ export function wheelTurnFacts(turn: WheelTurn): WheelFact[] {
  * disagreement.
  */
 export function wheelTurnFindUnits(turn: WheelTurn): string[] {
-  const units = [wheelHeadlineText(wheelTurnHeadline(turn)), turn.arc];
+  // The act row: the verb in the label column, then what it acts on (with its
+  // caution word), then the arc.
+  const { verb, object, flag } = wheelTurnHeadline(turn);
+  const units = [verb, flag === null ? object : `${object} ${flag}`, turn.arc];
   for (const { value } of wheelTurnFacts(turn)) {
     switch (value.kind) {
       case "text":

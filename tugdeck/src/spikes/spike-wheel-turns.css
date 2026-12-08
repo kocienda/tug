@@ -56,7 +56,16 @@
 
 /* The headline keeps the transcript's body size. */
 .sp-wt > .session-wheel-turn-headline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--tug-space-sm);
   font-size: var(--tug-font-size-md);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-wt-verb {
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 .sp-wt-meta,

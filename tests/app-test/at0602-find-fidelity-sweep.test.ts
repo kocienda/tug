@@ -174,10 +174,11 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
         );
         note(`wheel rows: ${JSON.stringify(wheelRows)}`);
         const wheelRow = wheelRows[0] ?? { sentence: "", labels: [] };
-        expect(wheelRow.sentence, "the Wheel prompt is drawn as a headline").toBe(
-          "Resume Step 2 from its hand-off",
+        expect(wheelRow.sentence, "the Wheel prompt's act is the grid's first row").toBe(
+          "Step 2 from its hand-off",
         );
         expect(wheelRow.labels, "and every clause it carries is a labelled fact").toEqual([
+          "Resume",
           "Hand-off",
           "Stopped",
           "You said",
@@ -191,8 +192,8 @@ describe.skipIf(!SHOULD_RUN)("AT0602: the index and the DOM agree on every row",
         // The same kind of prompt posted by the user's own card is a "You"
         // row, drawn as a stage row too.
         expect(wheelRows[1], "a user-sent composed prompt is drawn as a stage row").toEqual({
-          sentence: "Audit the arc",
-          labels: ["Worktree", "Session", "Cites 2"],
+          sentence: "the arc",
+          labels: ["Audit", "Worktree", "Session", "Cites 2"],
         });
 
         // Open find and put a query up BEFORE the walk: the comparison runs
