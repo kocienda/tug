@@ -5,8 +5,8 @@
  * Geometry is written inline by `zoom-rects.ts`, one rectangle at a time, and
  * nothing here animates: the only animated property is opacity and it is driven
  * by TugAnimator ([B01], [L13]). What this file owns is the layer's place in
- * the window, the stroke, and the `opacity: 0` a rectangle wears while it waits
- * for its slot.
+ * the window, the gray pen, and the `opacity: 0` a rectangle wears while it
+ * waits for its step and after it.
  *
  * @tug-pairings
  * | Element                                          | Surface                                            | Role    | Context |
@@ -23,11 +23,7 @@
  * `--tug-motion-duration-*`, so a reader writes the variable bare and there is
  * one place the scale is applied. */
 :root {
-  --tugx-zoom-run-duration: calc(200ms * var(--tug-timing, 1));
-  /* When the `sheet` run's last rectangle lands, which is when the panel
-   * starts its reveal: must equal the landing its figures in `zoom-rects.ts`
-   * add up to. The stack fades after it, under the arriving panel. */
-  --tugx-zoom-sheet-landing: calc(450ms * var(--tug-timing, 1));
+  --tugx-zoom-run-duration: calc(300ms * var(--tug-timing, 1));
 }
 
 /* ---- The layer ----
@@ -62,37 +58,44 @@
  * so the first rectangle is the source's rect rather than two pixels larger
  * than it.
  *
- * **Solid**, and that closes the brief's one open question. A dashed stroke, as
- * a nod to the original's dithered XOR line, was tried side by side: it is
- * lighter and prettier standing still, and it is the wrong call. The run is
- * 200ms, so the texture never registers; a 1px dash on fractional device pixels
- * shimmers while it travels; and a dashed outline reads as a selection marquee,
- * which is a different gesture from an object growing. Solid is what makes the
- * run read as the pill's own edge on its way somewhere.
+ * **The gray pen.** The original framed its rectangles in QuickDraw's 50 %
+ * gray pattern, which on a plain surface is a line of alternate pixels. So
+ * the stroke is masked to a checkerboard, two pen pixels to the tile, and
+ * `zoom-rects.ts` writes each rectangle's `mask-position` as its own origin
+ * undone, which anchors the pattern to the layer the way the pen's was
+ * anchored to the screen: where two frames meet, their pixels agree. A solid
+ * stroke was the first build's choice, over a dashed one that shimmered as
+ * it moved and read as a selection marquee; these frames stand still for
+ * their four ticks and the stipple is a pixel fine, so neither holds, and
+ * the user asked on 2026-12-08 for the original's line. The mask is an
+ * image, not a gradient, because a gradient tile this small rounds per tile.
  *
  * `opacity: 0` at rest is load-bearing. Every rectangle is planted in the same
  * frame, and each holds itself off with its own animation delay; the animation
- * fills forwards only, so during the delay the element wears this declaration
- * and paints nothing. The frame's arrival is then a pop rather than a fade-in,
- * which is the discrete step the original drew.
+ * fills forwards only, so before its step the element wears this declaration
+ * and paints nothing, and its effect ends on the same 0. A frame arrives
+ * whole and leaves whole, which is the draw and the erase the original made.
  */
 .tugx-zoom-rect {
+  /* One pen pixel: the stroke's width and the checkerboard's cell. */
+  --tugx-zoom-pen: 1px;
   position: absolute;
   box-sizing: border-box;
   /* @tug-renders-on: --tug7-surface-overlay-primary-normal-dim-rest */
-  border: 1px solid var(--tug7-element-control-border-filled-accent-rest);
+  border: var(--tugx-zoom-pen) solid var(--tug7-element-control-border-filled-accent-rest);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1'/%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3C/svg%3E");
+  mask-size: calc(2 * var(--tugx-zoom-pen)) calc(2 * var(--tugx-zoom-pen));
+  mask-repeat: repeat;
   opacity: 0;
   pointer-events: none;
 }
 
 /* A `sheet` run — the workspace naming sheet — is stroked in the text colour:
  * it travels from a sidebar control rather than from an accent pill, so there
- * is no accent edge for it to be. 1.5px, because it crosses a busy deck with
- * no scrim behind it, where a 1px line is lost and 2px is heavy. Its
- * rectangles travel, each at a strength its own animation holds from the
- * first frame, so the resting `opacity: 0` above never shows on one. */
+ * is no accent edge for it to be. A 1.5px pen, because it crosses a busy deck
+ * with no scrim behind it, where a 1px line is lost and 2px is heavy. */
 .tugx-zoom-rects-layer[data-kind="sheet"] > .tugx-zoom-rect {
+  --tugx-zoom-pen: 1.5px;
   /* @tug-renders-on: --tug7-surface-overlay-primary-normal-dim-rest */
   border-color: var(--tug7-element-global-text-normal-default-rest);
-  border-width: 1.5px;
 }

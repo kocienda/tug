@@ -20,25 +20,46 @@
  *
  * # The run
  *
- * A run of rectangles — {@link ZOOM_RECT_COUNT} of them — planted once each at
- * their own interpolated geometry, and turned on and off on a schedule.
- * That is the `pill` run; the `sheet` run travels instead, and `ZoomRunKind`
- * says why. In the pill's, **nothing interpolates position or size**
- * ([B01]): a discrete frame sequence is what the original Finder drew ([F08]),
- * and it sidesteps the trap a scale transform on a 1px border springs, where the
- * stroke thickens with the box. The only animated property is opacity.
+ * The run is the classic Mac OS `ZoomRect`, figure for figure, as Apple's own
+ * `ZoomRecter` sample draws it (`kNumSteps 14`, `kRectsVisible 4`,
+ * `kZoomRatio .7`, `kDelayTicks 1`):
+ *
+ * - **Fourteen frames**, each a rectangle planted once at its own geometry.
+ *   Nothing interpolates position or size ([B01]).
+ * - **Geometric spacing from the small rectangle.** A frame stands at a
+ *   fraction of the way from the smaller rect to the larger, and each
+ *   fraction is the last times 1/0.7 growing, or times 0.7 shrinking. So the
+ *   frames crowd at the *small* end in both directions, and a run growing
+ *   starts slow and leaps, and one shrinking leaps and settles. The fractions
+ *   run 0.7¹⁴ … 0.7 growing: the first frame is all but the small rect, and
+ *   the last is at 70 %, never on the large rect itself, which is drawn by
+ *   whatever arrives there. This reverses [B02]'s bunching toward the
+ *   destination, which rested on [F08], a recollection the brief marked not
+ *   verified; the sample is the source now.
+ * - **Each edge truncated to a whole pixel** of its travel, as the sample's
+ *   `(short)` cast does, so the first frames near the small rect can coincide.
+ * - **Four frames up at once**, every one at full strength. A frame is drawn,
+ *   stands four ticks, and is erased; nothing fades.
+ * - **One tick a step**, a sixtieth of a second: fourteen steps to draw and
+ *   four more to erase the last, eighteen ticks, 300ms.
+ * - **A gray pen.** The original drew in the 50 % gray pattern, XORed onto the
+ *   screen, which on a plain surface is a line of alternate pixels. The
+ *   stylesheet draws that line: a stroke masked to a checkerboard anchored to
+ *   the layer, as the pattern was anchored to the screen. The XOR itself
+ *   cannot be had, since the layer is in a page of its own over the cards'.
  *
  * Every rectangle's effect is created in the **same frame**, each with its own
  * delay, rather than chained on the previous one's `finished` — the sequencing
  * shape `tug-animator.ts` documents, and the reason it scales a delay by the
- * timing setting exactly as it scales a duration. A chain would cost a frame at
- * every hand-off.
+ * timing setting exactly as it scales a duration. Each delay sits half a tick
+ * past its step, so on a 60Hz display every frame's sample falls in the
+ * middle of a step and exactly one rectangle arrives and one leaves per
+ * frame, never two or none.
  *
- * Spacing is eased so the rectangles **bunch toward the destination** ([B02],
- * [F08]): the parameter slows as it approaches 1, so the last few frames land
- * almost on top of one another. Each rectangle fades out over the trail's
- * length, so at any instant three are up at descending opacity and the leading
- * edge is the brightest.
+ * Both runs are this one construction. The naming sheet's once travelled, a
+ * lead and its echoes tweened from box to box, tuned on the user's deck on
+ * 2026-11-12; that was reversed on 2026-12-08 at the user's direction, for
+ * the classic run everywhere. The two kinds differ only in their stroke.
  *
  * # Where the layer lives
  *
@@ -85,151 +106,81 @@ import { getTugTiming, isTugMotionEnabled } from "@/lib/scale-timing";
 // The run's constants
 // ---------------------------------------------------------------------------
 
-/**
- * How many rectangles a run plants.
- *
- * Ten rather than [B02]'s starting eight, settled by eye. At eight the first
- * step off the pill is a leap — the pill is 174pt wide and the panel 560, so
- * an eighth of that gap is a bigger jump than any later one looks like — and
- * ten closes it without the destination turning into a smear. It also lands
- * one rectangle per frame at the run's length: ten stations over twelve slots
- * of a 200ms run is a slot of about one display frame, which is what the
- * original was, a box redrawn each time round the loop.
- */
-const ZOOM_RECT_COUNT = 10;
+/** How many frames a run draws: `kNumSteps`. */
+export const ZOOM_STEPS = 14;
+
+/** How many frames are up at once, each for this many ticks: `kRectsVisible`. */
+export const ZOOM_RECTS_VISIBLE = 4;
 
 /**
- * How many rectangles are up at once. Each rectangle's fade runs for this many
- * slots, so the trail is this deep and its oldest member is its faintest.
- *
- * Three, [B02]'s value, kept: a frozen still of the live run shows three
- * distinct stations with a clean brightness ramp between them, which is the
- * trail the original had. Two reads as a pair rather than a trail, and more
- * than three on a 200ms run is a thicket.
+ * The spacing's ratio, `kZoomRatio`: each frame's fraction of the way from
+ * the small rect to the large is this times the next larger frame's.
  */
-const ZOOM_TRAIL_DEPTH = 3;
+export const ZOOM_RATIO = 0.7;
+
+/** One step's unscaled length: a tick, a sixtieth of a second (`kDelayTicks 1`). */
+const ZOOM_TICK_MS = 1000 / 60;
 
 /**
- * The bunching exponent. The rectangle at index `i` sits at
- * `t = 1 - (1 - i/(n-1))^ZOOM_EASE_POWER` between source and destination, so the
- * parameter's rate falls to zero at the destination and the last frames crowd
- * together there. `1` would be even spacing; higher bunches harder.
- *
- * 1.25, settled by eye, and a long way down from [B02]'s starting 2.2. The
- * evidence the starting value rested on is [F08], which the brief marks **not
- * verified** and which says two things at once — that the steps accelerated
- * toward the destination, and that they bunched there. Bunching is the one the
- * pictures answer: at 2.2 the run leaps off the pill and then piles its last
- * four boxes within a few points of the panel's edge, which reads as the
- * motion dying rather than arriving. At 1 the nesting is even and clean but
- * has no settle at all. 1.25 keeps a trace of the settle and none of the
- * stall.
- */
-const ZOOM_EASE_POWER = 1.25;
-
-/**
- * The whole run's unscaled length, in ms. One `moderate`, per [B02].
+ * The whole run's unscaled length, in ms: fourteen steps that draw and four
+ * more that erase the last frames, a tick each.
  *
  * Cross-reference: `--tugx-zoom-run-duration` in `zoom-rects.css` must carry
- * the same number — it is what the arriving surfaces delay their reveal by, and
- * the stylesheet is the only place that delay is read from. Nothing on the TS
- * side needs the figure, so nothing on the TS side publishes it.
+ * the same number — it is what the arriving surfaces delay their reveal by.
  */
-const ZOOM_RUN_DURATION_MS = 200;
+const ZOOM_RUN_DURATION_MS = (ZOOM_STEPS + ZOOM_RECTS_VISIBLE) * ZOOM_TICK_MS;
 
 /**
- * The two kinds of run, which are two different constructions.
- *
- * - `pill` — the update pill and wizard, drawn in **stations**: the figures
- *   above, a rectangle planted per display frame and turned on and off in
- *   turn, in the pill's accent stroke.
- * - `sheet` — the workspace naming sheet, drawn in **travel**: a lead
- *   rectangle and its echoes, each one element that really moves from the
- *   source's box to the destination's. This reverses [B01] for the sheet, on
- *   purpose. Its trip, from a sidebar control to a centred panel, is long and
- *   crosses a busy deck with no scrim behind it, and stations fail there in
- *   three ways no figure tunes out (tried on the user's deck at 400ms, 600ms
- *   and 450ms, 2026-11-12): position advances in jumps of tens of pixels; the
- *   station clock and the display's refresh are two unsynchronised 16.7ms
- *   ticks, so some frames light two boxes and some none, and a late frame
- *   swallows a station whole; and a lit box fades where it was planted, so
- *   the trail is residue behind the lead rather than something following it.
- *
- *   In travel, position is a function of time: every frame draws where each
- *   box is at that instant, at any refresh rate, and a late frame costs one
- *   longer step and leaves nothing stale. The echoes run the lead's own
- *   animation, each starting `lagMs` after the one ahead at a lower
- *   strength, so they start stacked on the source, spread at speed, close up
- *   as the lead slows, and land stacked on the destination — where the stack
- *   is the arriving panel's outline, and fades out as the panel fades in.
- *
- *   The box's `left`/`top`/`width`/`height` are what animate, not a scale
- *   transform, which would thicken and thin the stroke with the box. That is
- *   layout on every frame, for a handful of absolutely positioned boxes in
- *   the overlay page, which has nothing else to lay out.
- *
- *   Cross-reference: `--tugx-zoom-sheet-landing` in `zoom-rects.css` must
- *   equal the landing, `travelMs + lagMs * (strengths.length - 1)`.
+ * The two kinds of run, which are one construction in two strokes: `pill`,
+ * the update pill and wizard, in the pill's accent; `sheet`, the workspace
+ * naming sheet, in the text colour and a heavier pixel, because it crosses a
+ * busy deck with no scrim behind it. The stylesheet keys both on the layer's
+ * `data-kind`.
  */
 export type ZoomRunKind = "pill" | "sheet";
-
-interface StationFigures {
-  readonly style: "stations";
-  readonly count: number;
-  readonly durationMs: number;
-  /** How many slots each rectangle is up for. */
-  readonly trail: number;
-  /** The spacing's bunching exponent; `1` is even. */
-  readonly ease: number;
-}
-
-interface TravelFigures {
-  readonly style: "travel";
-  /** How long one rectangle takes from source to destination. */
-  readonly travelMs: number;
-  /** How far behind the one ahead each echo starts. */
-  readonly lagMs: number;
-  /** The lead's strength, then each echo's. Its length is how many travel. */
-  readonly strengths: readonly number[];
-  /** The stack's fade once the last echo has landed. */
-  readonly fadeMs: number;
-  /** The trip's pacing: off the source gently, onto the destination gently. */
-  readonly easing: string;
-}
-
-const ZOOM_RUN_FIGURES: { readonly pill: StationFigures; readonly sheet: TravelFigures } = {
-  pill: {
-    style: "stations",
-    count: ZOOM_RECT_COUNT,
-    durationMs: ZOOM_RUN_DURATION_MS,
-    trail: ZOOM_TRAIL_DEPTH,
-    ease: ZOOM_EASE_POWER,
-  },
-  // Lands at 360 + 3 × 30 = 450ms; the fade is shorter than the panel's 150ms
-  // fade-in so the stack is gone before the scrim, which waits on the panel.
-  sheet: {
-    style: "travel",
-    travelMs: 360,
-    lagMs: 30,
-    strengths: [1, 0.6, 0.35, 0.15],
-    fadeMs: 100,
-    easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-  },
-};
-
-/** When a travelling run's last echo lands, unscaled. */
-function landingMs(figures: TravelFigures): number {
-  return figures.travelMs + figures.lagMs * (figures.strengths.length - 1);
-}
 
 /**
  * A run's whole unscaled length, in ms, to its last rectangle going out — for
  * a caller that sequences its own motion after the run. TugAnimator scales a
- * delay by the timing setting, so the figure is passed to it bare.
+ * delay by the timing setting, so the figure is passed to it bare. The same
+ * for both kinds.
  */
-export function zoomRunDurationMs(kind: ZoomRunKind): number {
-  const figures = ZOOM_RUN_FIGURES[kind];
-  return figures.style === "stations" ? figures.durationMs : landingMs(figures) + figures.fadeMs;
+export function zoomRunDurationMs(_kind: ZoomRunKind): number {
+  return ZOOM_RUN_DURATION_MS;
+}
+
+/**
+ * Each frame's fraction of the way from the small rect to the large, in the
+ * order drawn. `ZoomRecter`'s arithmetic, kept as written: growing, the
+ * fractions climb from `ratio^steps` to `ratio`; shrinking, they fall from
+ * `(1 - ratio^(steps+1)) * ratio` by the ratio each step, which is the same
+ * ladder walked down, a hair short.
+ */
+export function zoomStepFractions(growing: boolean): number[] {
+  let first = ZOOM_RATIO;
+  for (let i = 0; i < ZOOM_STEPS; i += 1) first *= ZOOM_RATIO;
+  const ratio = growing ? ZOOM_RATIO : 1 / ZOOM_RATIO;
+  let step = growing ? first : 1 - first;
+  const fractions: number[] = [];
+  for (let i = 0; i < ZOOM_STEPS; i += 1) {
+    step /= ratio;
+    fractions.push(step);
+  }
+  return fractions;
+}
+
+/**
+ * The frame at `fraction` of the way from `small` to `large`: each edge is
+ * the small rect's plus its travel truncated to a whole pixel, the sample's
+ * `CalcRect` and its `(short)` cast.
+ */
+export function zoomStepRect(small: ZoomRect, large: ZoomRect, fraction: number): ZoomRect {
+  const edge = (a: number, b: number): number => a + Math.trunc((b - a) * fraction);
+  const left = edge(small.left, large.left);
+  const top = edge(small.top, large.top);
+  const right = edge(small.left + small.width, large.left + large.width);
+  const bottom = edge(small.top + small.height, large.top + large.height);
+  return { left, top, width: right - left, height: bottom - top };
 }
 
 // ---------------------------------------------------------------------------
@@ -354,20 +305,6 @@ export function clearZoomRects(): void {
 // The run
 // ---------------------------------------------------------------------------
 
-/** Linear interpolation between two numbers. */
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-/**
- * The eased parameter for the rectangle at `index` of `count`. Runs 0 → 1, with
- * its rate falling to zero at 1 so the frames bunch at the destination.
- */
-function bunchedParameter(index: number, count: number, power: number): number {
-  const u = count <= 1 ? 1 : index / (count - 1);
-  return 1 - Math.pow(1 - u, power);
-}
-
 /**
  * Whether a run started now would plant: motion on and a non-zero timing
  * scale. The same test {@link runZoomRects} makes first, for a side that has
@@ -399,12 +336,8 @@ export function runZoomRects(from: ZoomRect, to: ZoomRect, kind: ZoomRunKind = "
   if (host === null) return false;
   const token = runToken;
   host.dataset.kind = kind;
-  const figures = ZOOM_RUN_FIGURES[kind];
 
-  const finishes =
-    figures.style === "stations" ? plantStations(host, from, to, figures) : plantTravel(host, from, to, figures);
-
-  void Promise.allSettled(finishes).then(() => {
+  void Promise.allSettled(plantFrames(host, from, to)).then(() => {
     if (runToken === token) clearZoomRects();
   });
 
@@ -420,90 +353,68 @@ function makeRect(index: number): HTMLDivElement {
   return el;
 }
 
-/** `rect` as the four inline lengths a rectangle is placed with, in layout px. */
-function placement(rect: ZoomRect): { left: string; top: string; width: string; height: string } {
+/**
+ * `rect` as the inline styles a rectangle is placed with, in layout px. The
+ * mask's position is the rect's own origin undone, which anchors every
+ * rectangle's checkerboard to the layer, as the gray pattern was anchored to
+ * the screen.
+ */
+function placement(rect: ZoomRect): Record<string, string> {
+  const left = layoutPxOf(rect.left);
+  const top = layoutPxOf(rect.top);
   return {
-    left: `${layoutPxOf(rect.left)}px`,
-    top: `${layoutPxOf(rect.top)}px`,
+    left: `${left}px`,
+    top: `${top}px`,
     width: `${layoutPxOf(rect.width)}px`,
     height: `${layoutPxOf(rect.height)}px`,
+    maskPosition: `${-left}px ${-top}px`,
   };
 }
 
-/** The `pill` construction: a rectangle per station, lit in turn. */
-function plantStations(host: HTMLElement, from: ZoomRect, to: ZoomRect, figures: StationFigures): Promise<void>[] {
-  const { count, durationMs, trail, ease } = figures;
-
-  // The run's unscaled clock, in slots. A rectangle lights at its own slot and
-  // is gone `trail` slots later, so the last one goes out at slot
-  // `count - 1 + trail` and the whole run is that many slots long.
-  const slotCount = count - 1 + trail;
-  const slotMs = durationMs / slotCount;
-  const lifeMs = slotMs * trail;
-
-  const rects: HTMLDivElement[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const t = bunchedParameter(i, count, ease);
-    const el = makeRect(i);
-    Object.assign(
-      el.style,
-      placement({
-        left: lerp(from.left, to.left, t),
-        top: lerp(from.top, to.top, t),
-        width: lerp(from.width, to.width, t),
-        height: lerp(from.height, to.height, t),
-      }),
-    );
-    host.appendChild(el);
-    rects.push(el);
-  }
-
-  // Every effect is created here, in this frame, each holding itself off with
-  // its own delay. The stylesheet's `opacity: 0` is what the rectangle wears
-  // while it waits — the animation fills forwards only, so nothing paints
-  // before its slot arrives, and the frame's arrival is the discrete pop the
-  // original had rather than a fade-in.
-  return rects.map(
-    (el, i) =>
-      animate(el, [{ opacity: 1 }, { opacity: 0 }], {
-        duration: lifeMs,
-        delay: i * slotMs,
-        easing: "linear",
-      }).finished,
-  );
+/** A rect's area, which says which end of a run is the small one. */
+function areaOf(rect: ZoomRect): number {
+  return rect.width * rect.height;
 }
 
-/** The `sheet` construction: a lead and its echoes, each travelling the whole trip. */
-function plantTravel(host: HTMLElement, from: ZoomRect, to: ZoomRect, figures: TravelFigures): Promise<void>[] {
-  const { travelMs, lagMs, strengths, fadeMs, easing } = figures;
-  const start = placement(from);
-  const end = placement(to);
-  const landing = landingMs(figures);
+/** The run: a rectangle per step, each up for its four ticks at full strength. */
+function plantFrames(host: HTMLElement, from: ZoomRect, to: ZoomRect): Promise<void>[] {
+  const growing = areaOf(to) >= areaOf(from);
+  const small = growing ? from : to;
+  const large = growing ? to : from;
 
-  // Faintest first, so the lead paints over its echoes where they stack.
-  const finishes: Promise<void>[] = [];
-  for (let i = strengths.length - 1; i >= 0; i -= 1) {
+  const rects = zoomStepFractions(growing).map((fraction, i) => {
     const el = makeRect(i);
-    Object.assign(el.style, start);
+    Object.assign(el.style, placement(zoomStepRect(small, large, fraction)));
     host.appendChild(el);
+    return el;
+  });
 
-    // The trip. `both`: on the source through its own lag, on the destination
-    // from its landing until the layer is retired.
-    animate(el, [start, end], { duration: travelMs, delay: i * lagMs, easing, fill: "both" }).finished.catch(() => {
-      /* a run dropped mid-trip is nothing to report */
-    });
-
-    // The strength. `both` again: its own strength from the first frame, over
-    // the stylesheet's resting `opacity: 0`, until the whole stack has landed;
-    // then every member fades together.
-    finishes.push(
-      animate(el, [{ opacity: strengths[i] }, { opacity: 0 }], {
-        duration: fadeMs,
-        delay: landing,
-        easing: "linear",
-        fill: "both",
-      }).finished,
-    );
-  }
-  return finishes;
+  // Every effect is created here, in this frame, each holding itself off with
+  // its own delay. The stylesheet's `opacity: 0` is what a rectangle wears
+  // while it waits. The effect holds it at full strength for its four ticks,
+  // drops it to 0 at a doubled offset, and holds the 0 for one tick more, so
+  // the erase is a keyframe inside the effect and never its last instant.
+  // The animator commits the value an effect stands at when it finishes, and
+  // a step that fell exactly on the end was committed as the held 1 about
+  // half the time, which left those frames up to the run's end. Nothing
+  // fades, in or out.
+  const upTicks = ZOOM_RECTS_VISIBLE;
+  const up = upTicks / (upTicks + 1);
+  return rects.map(
+    (el, i) =>
+      animate(
+        el,
+        [
+          { opacity: 1, offset: 0 },
+          { opacity: 1, offset: up },
+          { opacity: 0, offset: up },
+          { opacity: 0, offset: 1 },
+        ],
+        {
+          duration: (upTicks + 1) * ZOOM_TICK_MS,
+          delay: (i + 0.5) * ZOOM_TICK_MS,
+          easing: "linear",
+        },
+      ).finished,
+  );
 }

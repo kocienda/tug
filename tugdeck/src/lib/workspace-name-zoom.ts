@@ -6,9 +6,9 @@
  * `···` menu — measures itself in its own page and sends that rect with its
  * card id as `from` on the verb's payload ({@link zoomSourceOf}). The shell
  * reads it back ({@link readZoomSource}) and converts it to window points
- * ({@link zoomSourceInWindow}): a body card's page is drawn at its card's
- * content box, the `[data-body-placeholder]` the shell lays out for it, so
- * the rect is offset by that box's origin; a card the shell draws itself
+ * ({@link zoomSourceInWindow}): a body card's rect is given from its pane's
+ * frame, which stands on the shell's own pane for the card, so the rect is
+ * offset by that pane's origin; a card the shell draws itself
  * shares the shell's viewport, and its rect stands as it is. A body card
  * with no placeholder is not on screen, and gives no rect: no run.
  *
@@ -36,10 +36,29 @@ export interface ZoomSource {
   readonly rect: WorkspaceNameRect;
 }
 
-/** The `from` a door sends on its verb's payload: `el`'s rect, in card `cardId`'s page. */
+/**
+ * The `from` a door sends on its verb's payload: `el`'s rect, with the card
+ * it stands in.
+ *
+ * A body card's rect is given from its pane's frame, the `.tug-pane` its
+ * page lays out (`body/body-chrome-frame.tsx`), because that is the one box
+ * the page and the shell both have: the shell's pane for the card is a
+ * stand-in at the same rect, and the host stands the page's on it
+ * (`lib/chrome-placement.ts`). The page's viewport is no such thing. It is
+ * the pane and its apron, so it starts above and left of the pane by the
+ * host's insets, and it is not the card's content box either: a viewport
+ * rect offset by the shell's placeholder, which this once sent, lands down
+ * and right of the control by the gap between the two. A card the shell
+ * draws shares the shell's viewport, and its rect stands as read.
+ */
 export function zoomSourceOf(el: Element, cardId: string): ZoomSource {
   const box = el.getBoundingClientRect();
-  return { cardId, rect: { top: box.top, left: box.left, width: box.width, height: box.height } };
+  const pane = page.isBody ? el.closest(".tug-pane") : null;
+  const origin = pane === null ? { x: 0, y: 0 } : pane.getBoundingClientRect();
+  return {
+    cardId,
+    rect: { top: box.top - origin.y, left: box.left - origin.x, width: box.width, height: box.height },
+  };
 }
 
 function finite(value: unknown): value is number {
@@ -64,9 +83,9 @@ export function readZoomSource(payload: unknown): ZoomSource | null {
 }
 
 /**
- * `source`'s rect in window points, in the shell: offset by its card's
- * content box when the card is a body card, as it stands when the shell
- * draws the card, and `null` when a body card has no box on screen.
+ * `source`'s rect in window points, in the shell: offset by its card's pane
+ * when the card is a body card, as it stands when the shell draws the card,
+ * and `null` when a body card has no box on screen.
  */
 export function zoomSourceInWindow(source: ZoomSource | null): WorkspaceNameRect | null {
   if (source === null) return null;
@@ -75,7 +94,7 @@ export function zoomSourceInWindow(source: ZoomSource | null): WorkspaceNameRect
     `[data-body-placeholder][data-card-id="${CSS.escape(source.cardId)}"]`,
   );
   if (placeholder === null) return null;
-  const box = placeholder.getBoundingClientRect();
+  const box = (placeholder.closest(".tug-pane") ?? placeholder).getBoundingClientRect();
   return windowRectOf(source.rect, { x: box.x, y: box.y });
 }
 
