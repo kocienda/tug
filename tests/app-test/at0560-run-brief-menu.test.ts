@@ -69,10 +69,17 @@ describe.skipIf(!SHOULD_RUN)("AT0560: the three ways to run a command", () => {
         ) as Array<{ action: string; disabled: boolean }>;
         const actions = rows.map((r) => r.action);
         // The two runs lead, the copies follow — the registry's order, on a
-        // real menu rather than in a unit test's array.
+        // real menu rather than in a unit test's array. Run in New Session
+        // is one row plain and one more per model the instance's catalog
+        // lists, so the copies start wherever that run of rows ends.
         expect(actions.indexOf("run-command-here")).toBe(0);
         expect(actions.indexOf("run-command-in-new-session")).toBe(1);
-        expect(actions.indexOf("copy-command")).toBe(2);
+        const lastRun = actions.lastIndexOf("run-command-in-new-session");
+        expect(
+          actions.slice(1, lastRun + 1).every((a) => a === "run-command-in-new-session"),
+          "nothing sits among the new-session runs",
+        ).toBe(true);
+        expect(actions.indexOf("copy-command")).toBe(lastRun + 1);
         // A live card with a composer: both runs stand, and the missing brief
         // dims neither.
         expect(rows[0].disabled).toBe(false);

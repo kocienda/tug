@@ -121,6 +121,8 @@ import {
   fireRestore,
   stashOpeningCommand,
 } from "./lib/session-restore";
+import { resolveModelSelector } from "./lib/model";
+import { writePersistedModel } from "./lib/use-model";
 import { appInfoStore } from "./lib/app-info-store";
 import { getAppLifecycle } from "./lib/app-lifecycle";
 import { keyboardAccessStore } from "./keyboard-access-store";
@@ -1333,6 +1335,15 @@ function wireActionDispatch(
       return;
     }
     const args = typeof payload.args === "string" ? payload.args : "";
+    // The model a per-model row named, narrowed to a selector claude offers
+    // today. A payload is untrusted — and a model withdrawn between the
+    // menu's opening and this dispatch names nothing — so anything that does
+    // not resolve is dropped and the card opens on the deck's default, which
+    // is what the plain row does.
+    const model =
+      typeof payload.model === "string" && payload.model !== ""
+        ? (resolveModelSelector(payload.model) ?? undefined)
+        : undefined;
     const outgoing = deckManager.getFirstResponderCardId();
     const origin =
       typeof payload.originCardId === "string" ? payload.originCardId : null;
@@ -1371,7 +1382,13 @@ function wireActionDispatch(
     // Stashed BEFORE the spawn: the binding can land inside the same tick,
     // and a drain that found nothing would open a card that sits empty
     // wearing every sign of being about to do something.
-    stashOpeningCommand(cardId, { name, args });
+    //
+    // A named model is also written as the card's own, before the card can
+    // read it: the chip shows it, the card keeps it across a relaunch, and
+    // the mount-restore seeds from it rather than pulling the session back
+    // to the deck's default behind the command.
+    if (model !== undefined) writePersistedModel(cardId, model);
+    stashOpeningCommand(cardId, { name, args, ...(model !== undefined ? { model } : {}) });
     fireFreshSpawn(cardId, crypto.randomUUID(), projectDir, connection, "restore-open");
   });
 

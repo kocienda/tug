@@ -182,13 +182,17 @@ export const TUG_ACTIONS = {
   //              originating card's own composer; the item never raises
   //              another card or picks a session, and a surface with no
   //              composer offers the row DIMMED rather than dropping it.
-  // RUN_COMMAND_IN_NEW_SESSION: payload — none. The same command as the first
+  // RUN_COMMAND_IN_NEW_SESSION: payload — none, or `{ model }` from a row
+  //              that names one. The same command as the first
   //              turn of a NEW Session card, opened beside the originating one
   //              on the same project. Not a rotation on this card: the
   //              transcript the reader is looking at stays where it is. The
   //              command is not a wire field — it is stashed against the new
   //              card id and drained into its store once the binding arrives,
   //              then submitted through the same path a typed command takes.
+  //              The menu offers it once plain — the deck's default model —
+  //              and once per model in the live catalog, each such row
+  //              carrying its selector; the new card's first turn runs on it.
   //              Menu-only, and dimmed on the same two conditions as
   //              RUN_COMMAND_HERE.
   // COPY_COPYABLE: payload — none. Copy the text of the copyable the

@@ -53,7 +53,7 @@ import React, { useCallback, useMemo, useRef } from "react";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import { SHA_DISPLAY_LEN } from "@/components/tugways/commit-sha-text";
-import type { ActionHandlerResult } from "@/components/tugways/responder-chain";
+import type { ActionEvent, ActionHandlerResult } from "@/components/tugways/responder-chain";
 import type { TugEditorContextMenuEntry } from "@/components/tugways/tug-editor-context-menu";
 import { entityMenuItems } from "@/components/tugways/entity-menu-items";
 import { annotationFromEvent } from "@/lib/annotator/annotation-element";
@@ -68,6 +68,7 @@ import {
 } from "@/lib/annotator/payloads";
 import { clipboardOriginFor } from "@/lib/clipboard-origin";
 import { escapeHtml, writeCopyClipboard } from "@/lib/copy-clipboard";
+import { newSessionModelOf } from "@/lib/new-session-models";
 import { openAttachmentPreview } from "@/lib/attachment-preview-open";
 import { revealDirectoryInFinder, revealPathInFinder } from "@/lib/os-open";
 import { dispatchCommand } from "@/command-dispatch";
@@ -104,7 +105,7 @@ export interface UseAnnotationMenuResult {
    * / PASTE handlers sit beside these without either side knowing about the
    * other.
    */
-  actions: Record<string, () => ActionHandlerResult>;
+  actions: Record<string, (event: ActionEvent) => ActionHandlerResult>;
   /** Pass to `useTextSurfaceContextMenu`. Samples the press and builds items. */
   extraEntries: (event: MouseEvent) => TugEditorContextMenuEntry[];
   /** Pass to `useTextSurfaceContextMenu`. */
@@ -280,11 +281,15 @@ export function useAnnotationMenu({
   // Gated on the same capability Run in This Session is: a surface with no composer of
   // its own is a surface whose card has no session, and a new card opened
   // from one would have no project to open on.
-  const handleRunCommandInNewSession = useCallback((): ActionHandlerResult => {
+  //
+  // A row for one model carries that model's selector as its value; the
+  // plain row carries none, and the new card takes the deck's default.
+  const handleRunCommandInNewSession = useCallback((event: ActionEvent): ActionHandlerResult => {
     const payload = contextAnnotationRef.current;
     if (payload === null || payload.kind !== "slash-command") return;
     if (insertTarget?.runCommand === undefined) return;
     const { name, args } = payload;
+    const model = newSessionModelOf(event.value);
     return () => {
       // The shell's command: the deck work — the card, the slot, the spawn —
       // lives in the shell's `action-dispatch.ts`, the only place holding the
@@ -294,6 +299,7 @@ export function useAnnotationMenu({
         name,
         args,
         ...(cardId != null ? { originCardId: cardId } : {}),
+        ...(model !== undefined ? { model } : {}),
       });
     };
   }, [insertTarget, cardId]);

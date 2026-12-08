@@ -50,10 +50,18 @@ export function _setCatalogWaitMsForTest(ms: number): void {
   catalogWaitMs = ms;
 }
 
-/** A command to run: the bare name (no slash) and its argument text. */
+/**
+ * A command to run: the bare name (no slash), its argument text, and the
+ * model to run it on when the gesture that opened the card named one.
+ */
 export interface OpeningCommand {
   name: string;
   args: string;
+  /**
+   * The selector of the model the card's first turn runs on. Absent, the
+   * card is left to its own seed — the deck's default.
+   */
+  model?: string;
 }
 
 /**
@@ -112,10 +120,21 @@ export function runOpeningCommand(
     if (catalog.length === 0 && !catalogDeadlinePassed) return;
     const payload = openingCommandPayload(command, catalog);
     dispose();
+    // The model goes first, on the same wire, so the turn it precedes is the
+    // first one to run on it. A session spawns on the account default and
+    // carries no model on its spawn frame (`use-model.ts`); left to the
+    // card's mount-restore, which answers the same capabilities this runner
+    // waits on, the change would land behind the command and the arc's first
+    // turn would run on a model nobody chose.
+    if (command.model !== undefined) {
+      sessionMetadataStore.applyModel(command.model);
+      codeSessionStore.setModel(command.model);
+    }
     logSessionLifecycle("opening_command.sent", {
       card_id: cardId,
       name: payload.atoms[0]?.value,
       catalog_size: catalog.length,
+      ...(command.model !== undefined ? { model: command.model } : {}),
     });
     codeSessionStore.send(payload.text, payload.atoms);
   };

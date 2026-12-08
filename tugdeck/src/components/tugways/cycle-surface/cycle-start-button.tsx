@@ -31,7 +31,7 @@ import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { useFollowedCard } from "@/components/tugways/followed-card";
-import type { ActionHandlerResult } from "@/components/tugways/responder-chain";
+import type { ActionEvent, ActionHandlerResult } from "@/components/tugways/responder-chain";
 import type { TugEditorContextMenuEntry } from "@/components/tugways/tug-editor-context-menu";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
@@ -39,14 +39,31 @@ import { useTextSurfaceContextMenu } from "@/components/tugways/use-text-surface
 import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
 import { clipboardOriginFor } from "@/lib/clipboard-origin";
 import { escapeHtml, writeCopyClipboard } from "@/lib/copy-clipboard";
+import {
+  newSessionModelLabel,
+  newSessionModelOf,
+  readNewSessionModels,
+} from "@/lib/new-session-models";
 
-/** The menu under Start: the run, a rule, then the two copies. */
-const START_MENU: TugEditorContextMenuEntry[] = [
-  { action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, label: "Run in New Session" },
-  { type: "separator" },
-  { action: TUG_ACTIONS.COPY_COMMAND, label: "Copy Command" },
-  { action: TUG_ACTIONS.COPY_COMMAND_AS_PLAIN_TEXT, label: "Copy Command as Plain Text" },
-];
+/**
+ * The menu under Start: the run, the same run on each model claude currently
+ * serves, a rule, then the two copies. Built as the menu opens, so the model
+ * rows are the live catalog's (`new-session-models.ts`) and never a list
+ * written here.
+ */
+function startMenu(): TugEditorContextMenuEntry[] {
+  return [
+    { action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, label: "Run in New Session" },
+    ...readNewSessionModels().map((model) => ({
+      action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
+      label: newSessionModelLabel(model),
+      value: { model: model.selector },
+    })),
+    { type: "separator" },
+    { action: TUG_ACTIONS.COPY_COMMAND, label: "Copy Command" },
+    { action: TUG_ACTIONS.COPY_COMMAND_AS_PLAIN_TEXT, label: "Copy Command as Plain Text" },
+  ];
+}
 
 export interface CycleStartButtonProps {
   entry: CycleReadEntry;
@@ -74,14 +91,16 @@ export function CycleStartButton({ entry, read, onStart }: CycleStartButtonProps
       },
       // A continuation, as the transcript's: the card opens after the menu's
       // activation blink, not inside it.
-      [TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION]: (): ActionHandlerResult => {
+      [TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION]: (event: ActionEvent): ActionHandlerResult => {
         const { args: now, projectDir, followed: card } = facts.current;
+        const model = newSessionModelOf(event.value);
         return () => {
           dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
             name: ARC_COMMAND,
             args: now,
             ...(projectDir !== "" ? { projectDir } : {}),
             ...(card !== null ? { originCardId: card } : {}),
+            ...(model !== undefined ? { model } : {}),
           });
         };
       },
@@ -93,7 +112,7 @@ export function CycleStartButton({ entry, read, onStart }: CycleStartButtonProps
   const { ResponderScope, responderRef } = useOptionalResponder({ id: responderId, actions });
   const { onMouseDown, onContextMenu, menu } = useTextSurfaceContextMenu({
     adapterRef: null,
-    extraEntries: () => START_MENU,
+    extraEntries: startMenu,
     hideStandardItems: () => true,
     wholeEntityTarget: () => rootRef.current,
   });

@@ -143,4 +143,55 @@ describe("runOpeningCommand", () => {
     expect(sent.map((s) => s.values)).toEqual([["arc"]]);
     dispose();
   });
+
+  /**
+   * A run that names a model changes the model first. The session spawns on
+   * the account default, so a command sent ahead of the change would run the
+   * card's first turn on a model nobody chose.
+   */
+  test("a named model is set ahead of the command, and only then", () => {
+    const wire: string[] = [];
+    const applied: string[] = [];
+    const modelCode = {
+      ...session.store,
+      setModel: (model: string) => wire.push(`model:${model}`),
+      send: (_text: string, atoms: Array<{ value: string }>) =>
+        wire.push(`send:${atoms.map((a) => a.value).join(",")}`),
+    } as unknown as CodeSessionStore;
+    const modelMeta = {
+      ...meta.store,
+      applyModel: (model: string) => applied.push(model),
+    } as unknown as SessionMetadataStore;
+    const dispose = runOpeningCommand(
+      "c1",
+      { name: "arc", args: "", model: "sonnet" },
+      modelCode,
+      modelMeta,
+    );
+    session.set({ replayEverCompleted: true, canSubmit: true });
+    expect(wire).toEqual([]);
+    meta.set({ slashCommands: [{ name: "tugplug:arc" }] });
+    expect(wire).toEqual(["model:sonnet", "send:tugplug:arc"]);
+    expect(applied).toEqual(["sonnet"]);
+    dispose();
+  });
+
+  test("a run that names no model sends no model change", () => {
+    const wire: string[] = [];
+    const plainCode = {
+      ...session.store,
+      setModel: (model: string) => wire.push(`model:${model}`),
+      send: () => wire.push("send"),
+    } as unknown as CodeSessionStore;
+    const dispose = runOpeningCommand(
+      "c1",
+      { name: "arc", args: "" },
+      plainCode,
+      meta.store as unknown as SessionMetadataStore,
+    );
+    session.set({ replayEverCompleted: true, canSubmit: true });
+    meta.set({ slashCommands: [{ name: "tugplug:arc" }] });
+    expect(wire).toEqual(["send"]);
+    dispose();
+  });
 });

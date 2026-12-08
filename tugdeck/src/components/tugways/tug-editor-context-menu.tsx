@@ -383,10 +383,13 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   // The only React state is `open` (mount/unmount lifecycle) via the prop.
   const itemsRef = useRef(items);
   const onCloseRef = useRef(onClose);
-  // Keyboard-selected item's action (the item painted via data-highlighted).
-  // Updated by typeahead and pointer enter; writes bypass React state
+  // Keyboard-selected item's index in `items` (the item painted via
+  // data-highlighted). An index rather than an action name, because a menu
+  // may offer one action several times over, each row carrying its own
+  // `value` — a run per model, say — and the action alone cannot tell them
+  // apart. Updated by typeahead and pointer enter; writes bypass React state
   // and imperatively set the attribute on the matching DOM node.
-  const selectedActionRef = useRef<TugAction | null>(null);
+  const selectedIndexRef = useRef<number | null>(null);
   const typeBufferRef = useRef("");
   const typeBufferTimerRef = useRef<number | null>(null);
   // Re-entrancy guard: while the activation blink is in flight, ignore
@@ -437,7 +440,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   useLayoutEffect(() => {
     if (open) return;
     positionedRef.current = false;
-    selectedActionRef.current = null;
+    selectedIndexRef.current = null;
     typeBufferRef.current = "";
     if (typeBufferTimerRef.current !== null) {
       window.clearTimeout(typeBufferTimerRef.current);
@@ -448,24 +451,23 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
 
   /**
    * Imperatively set the highlighted menu item. Queries the DOM by
-   * data-item-action and toggles the `data-highlighted` attribute.
+   * data-item-index and toggles the `data-highlighted` attribute.
    * Avoids React state for appearance per L06 — single item
    * highlighted at any instant, no render cycle, driven by both
    * keyboard typeahead and pointer enter so mouse and keyboard share
    * one selection.
    */
-  const setHighlightedItem = useCallback((action: TugAction | null) => {
+  const setHighlightedItem = useCallback((index: number | null) => {
     const menu = menuRef.current;
     if (!menu) return;
-    selectedActionRef.current = action;
+    selectedIndexRef.current = index;
     // Clear any previously-highlighted item.
     menu.querySelectorAll<HTMLElement>("[data-highlighted]").forEach((el) => {
       el.removeAttribute("data-highlighted");
     });
     // Mark the new one, if any.
-    if (action) {
-      const escAction = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(action) : action;
-      const next = menu.querySelector<HTMLElement>(`[data-item-action="${escAction}"]`);
+    if (index !== null) {
+      const next = menu.querySelector<HTMLElement>(`[data-item-index="${index}"]`);
       next?.setAttribute("data-highlighted", "");
     }
   }, []);
@@ -530,20 +532,19 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
    * (via TugEditorContextMenuItem); no cast or coercion is needed
    * on the dispatch path.
    *
-   * The item's `value` rides along, resolved from the live items by
-   * action name so the pointer and keyboard paths carry it alike.
+   * The item's `value` rides along, read from the live items by the row's
+   * index so the pointer and keyboard paths carry it alike — and so two
+   * rows of one action each carry their own.
    */
-  const activateItem = useCallback((target: HTMLElement, action: TugAction) => {
+  const activateItem = useCallback((target: HTMLElement, index: number) => {
     if (blinkingRef.current) return;
+    const item = itemsRef.current[index];
+    if (item === undefined || !isActionable(item)) return;
     blinkingRef.current = true;
-    const item = itemsRef.current.find(
-      (entry): entry is TugEditorContextMenuItem =>
-        entry.type !== "separator" && entry.type !== "label" && entry.action === action,
-    );
     // Phase 1: synchronous targeted dispatch to the parent responder.
     const { continuation } = dispatchForContinuation({
-      action,
-      value: item?.value,
+      action: item.action,
+      value: item.value,
       phase: "discrete",
     });
     // Phase 2: play the blink, then the continuation (if any), then close.
@@ -566,13 +567,13 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   const applyTypeahead = useCallback((char: string) => {
     typeBufferRef.current += char.toLowerCase();
     const buffer = typeBufferRef.current;
-    const match = itemsRef.current.find(
+    const match = itemsRef.current.findIndex(
       (entry) =>
         isActionable(entry) &&
         entry.label.toLowerCase().startsWith(buffer),
     );
-    if (match && isActionable(match)) {
-      setHighlightedItem(match.action);
+    if (match >= 0) {
+      setHighlightedItem(match);
     }
     if (typeBufferTimerRef.current !== null) {
       window.clearTimeout(typeBufferTimerRef.current);
@@ -767,17 +768,15 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
 
       // Enter / Space — activate the keyboard-selected item, if any.
       if (e.key === "Enter" || e.key === " ") {
-        const action = selectedActionRef.current;
-        if (!action) return;
+        const index = selectedIndexRef.current;
+        if (index === null) return;
         e.preventDefault();
         e.stopPropagation();
-        // Locate the item's DOM element for the blink via its action
-        // name. Escape the action for use in the attribute selector.
-        const escAction = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(action) : action;
+        // Locate the item's DOM element for the blink via its index.
         const target = menuRef.current?.querySelector<HTMLElement>(
-          `[data-item-action="${escAction}"]`,
+          `[data-item-index="${index}"]`,
         );
-        if (target) activateItem(target, action);
+        if (target) activateItem(target, index);
         return;
       }
 
@@ -798,12 +797,12 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
       ) {
         e.preventDefault();
         e.stopPropagation();
-        const actionables = itemsRef.current.filter(isActionable);
+        const actionables = itemsRef.current
+          .map((entry, index) => (isActionable(entry) ? index : -1))
+          .filter((index) => index >= 0);
         if (actionables.length === 0) return;
-        const currentAction = selectedActionRef.current;
-        const currentIdx = currentAction
-          ? actionables.findIndex((it) => it.action === currentAction)
-          : -1;
+        const current = selectedIndexRef.current;
+        const currentIdx = current === null ? -1 : actionables.indexOf(current);
         let nextIdx: number;
         if (e.key === "Home") {
           nextIdx = 0;
@@ -819,7 +818,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
               ? actionables.length - 1
               : (currentIdx - 1 + actionables.length) % actionables.length;
         }
-        setHighlightedItem(actionables[nextIdx].action);
+        setHighlightedItem(actionables[nextIdx]);
         return;
       }
 
@@ -959,8 +958,9 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
 
         return (
           <div
-            key={item.action}
+            key={`item-${index}`}
             data-item-action={item.action}
+            data-item-index={index}
             className="tug-menu-item"
             role="menuitem"
             aria-disabled={disabled || undefined}
@@ -975,13 +975,13 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
               if (e.button !== 0) return;
               e.preventDefault();
               if (disabled) return;
-              activateItem(e.currentTarget as HTMLElement, item.action);
+              activateItem(e.currentTarget as HTMLElement, index);
             }}
             // Mouse hover updates the highlighted item via a direct
             // DOM write (L06) — shares the same single-selection model
             // as keyboard typeahead.
             onPointerEnter={() => {
-              if (!disabled) setHighlightedItem(item.action);
+              if (!disabled) setHighlightedItem(index);
             }}
           >
             {item.icon !== undefined && (

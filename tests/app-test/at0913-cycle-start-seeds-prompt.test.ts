@@ -282,7 +282,10 @@ describe.skipIf(!SHOULD_RUN)("AT0913: Start leaves the arc command in the prompt
         const COMMAND = `/arc ${DERIVED} @${BRIEF}`;
         const items = await openStartMenu(rail);
         note("at0913 Start's menu", JSON.stringify(items));
-        expect(items, "Start's menu is the run and the two copies").toEqual([
+        // The run is one row plain and one more per model the instance's
+        // catalog lists, all under the one action; read as one run here.
+        const kinds = items.filter((item, i) => i === 0 || item !== items[i - 1]);
+        expect(kinds, "Start's menu is the run and the two copies").toEqual([
           "run-command-in-new-session",
           "copy-command",
           "copy-command-as-plain-text",
