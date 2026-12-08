@@ -1,6 +1,6 @@
 /**
  * The zoom run's frames are the classic `ZoomRect`'s: Apple's `ZoomRecter`
- * sample, fourteen frames spaced by a ratio of 0.7 from the small rect, each
+ * sample, fourteen frames spaced by a ratio of 5/6 from the small rect, each
  * edge truncated to a whole pixel of its travel.
  *
  * @covers tugdeck/src/components/chrome/zoom-rects.ts
@@ -14,30 +14,21 @@ const SMALL = { left: 360, top: 80, width: 20, height: 20 };
 const LARGE = { left: 100, top: 200, width: 560, height: 300 };
 
 describe("zoomStepFractions", () => {
-  test("growing: fourteen frames climbing from 0.7^14 to 0.7 by 1/0.7", () => {
+  test("growing: fourteen frames from the small rect to the large, each step 6/5 the last", () => {
     const fractions = zoomStepFractions(true);
     expect(fractions.length).toBe(ZOOM_STEPS);
-    expect(fractions[0]).toBeCloseTo(Math.pow(ZOOM_RATIO, 14), 12);
-    expect(fractions[13]).toBeCloseTo(ZOOM_RATIO, 12);
-    for (let i = 1; i < fractions.length; i += 1) {
-      expect(fractions[i] / fractions[i - 1]).toBeCloseTo(1 / ZOOM_RATIO, 9);
+    expect(fractions[0]).toBe(0);
+    expect(fractions[13]).toBeCloseTo(1, 12);
+    for (let i = 2; i < fractions.length; i += 1) {
+      const step = fractions[i] - fractions[i - 1];
+      const before = fractions[i - 1] - fractions[i - 2];
+      expect(step / before).toBeCloseTo(1 / ZOOM_RATIO, 9);
     }
   });
 
-  test("shrinking: the sample's own start, (1 - 0.7^15) * 0.7, falling by 0.7", () => {
-    const fractions = zoomStepFractions(false);
-    expect(fractions.length).toBe(ZOOM_STEPS);
-    expect(fractions[0]).toBeCloseTo((1 - Math.pow(ZOOM_RATIO, 15)) * ZOOM_RATIO, 12);
-    for (let i = 1; i < fractions.length; i += 1) {
-      expect(fractions[i] / fractions[i - 1]).toBeCloseTo(ZOOM_RATIO, 9);
-    }
-  });
-
-  test("the frames crowd at the small end both ways: no frame reaches the large rect", () => {
-    expect(Math.max(...zoomStepFractions(true))).toBeLessThanOrEqual(ZOOM_RATIO + 1e-9);
-    expect(Math.max(...zoomStepFractions(false))).toBeLessThan(ZOOM_RATIO);
-    expect(Math.min(...zoomStepFractions(true))).toBeLessThan(0.01);
-    expect(Math.min(...zoomStepFractions(false))).toBeLessThan(0.01);
+  test("shrinking: the same ladder walked down, from the large rect to the small", () => {
+    expect(zoomStepFractions(false)).toEqual(zoomStepFractions(true).reverse());
+    expect(zoomStepFractions(false)[13]).toBe(0);
   });
 });
 
@@ -58,9 +49,12 @@ describe("zoomStepRect", () => {
     expect(rect).toEqual({ left: 8, top: 8, width: 32, height: 32 });
   });
 
-  test("the first frames of a run stand on the small rect, within a few pixels", () => {
-    const first = zoomStepRect(SMALL, LARGE, zoomStepFractions(true)[0]);
-    expect(Math.abs(first.left - SMALL.left)).toBeLessThanOrEqual(2);
-    expect(Math.abs(first.width - SMALL.width)).toBeLessThanOrEqual(4);
+  test("every frame of a run is a different box: none is spent standing on the last", () => {
+    for (const growing of [true, false]) {
+      const widths = zoomStepFractions(growing).map((f) => zoomStepRect(SMALL, LARGE, f).width);
+      for (let i = 1; i < widths.length; i += 1) {
+        expect(Math.abs(widths[i] - widths[i - 1])).toBeGreaterThanOrEqual(4);
+      }
+    }
   });
 });

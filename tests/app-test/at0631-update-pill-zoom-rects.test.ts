@@ -18,13 +18,9 @@
  * 1. **The sampled case, at timing 1.** The rectangles' geometry runs
  *    monotonically from the pill's rect toward the panel's, none remain once
  *    the panel is visible, and the reverse holds on Close. The run is the
- *    classic Mac OS one since 2026-12-08, at the user's direction, and its
- *    frames crowd at the pill and stop at 70 % of the way to the panel, which
- *    the panel's own arrival draws. So the guarantee this file held as "the
- *    leading rectangle arrives on the panel's own edge", that the run is
- *    measured between the two real boxes and goes the whole way it is meant
- *    to, is held as the run's span: its nearest frame is all but the pill's
- *    box and its farthest is the 70 % frame, both ways.
+ *    classic Mac OS one since 2026-12-08, at the user's direction: its
+ *    frames crowd at the pill, the first is the source's own box and the
+ *    last is the destination's, both ways.
  * 2. **The reduced case, at timing 0.** No rectangle is ever planted, and the
  *    panel is fully visible on the first frame it is committed in, no later
  *    than the second frame after the click. This is the half that keeps [B09]
@@ -38,7 +34,7 @@
  *    past the gesture's first painted frame, so the census's frame 0 — the
  *    rendering update of the click's own task — always predates the wizard's
  *    mount. That is a one-frame hold by design. A delay standing in for the
- *    run is a run's length (300 ms, eighteen frames), so the bar still
+ *    run is a run's length (600 ms, thirty-six frames), so the bar still
  *    catches it.
  *
  * The timing scale is **set by this file rather than inherited**, on both cases,
@@ -69,8 +65,8 @@ const ui = (app: App) => overlayPage(app);
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
 
-/** How long each census runs. The whole run is 300ms and the panel's fade ends
- *  at 500ms, so this is comfortably past the last thing either could do. */
+/** How long each census runs. The whole run is 600ms and the panel's fade ends
+ *  at 800ms, so this is comfortably past the last thing either could do. */
 const CENSUS_MS = 1200;
 
 /**
@@ -80,19 +76,12 @@ const CENSUS_MS = 1200;
  */
 const ARRIVAL_PX = 3;
 
-/** The classic run's figures (`zoom-rects.ts`): fourteen frames, each 0.7 of the next larger. */
-const STEPS = 14;
-const RATIO = 0.7;
-
 /**
  * The widths of a run's nearest and farthest frames between a pill and a
  * panel of these widths, growing out or shrinking home.
  */
-function spanWidths(pill: number, panel: number, growing: boolean): { near: number; far: number } {
-  const first = Math.pow(RATIO, STEPS + 1);
-  const near = growing ? first / RATIO : (1 - first) * Math.pow(RATIO, STEPS);
-  const far = growing ? RATIO : (1 - first) * RATIO;
-  return { near: pill + (panel - pill) * near, far: pill + (panel - pill) * far };
+function spanWidths(pill: number, panel: number, _growing: boolean): { near: number; far: number } {
+  return { near: pill, far: panel };
 }
 
 /** The pressable part of the pill. */
@@ -429,7 +418,7 @@ describe.skipIf(!SHOULD_RUN)("AT0631: zoom rectangles between the pill and the w
         );
 
         // It runs the whole way the classic does: the nearest frame is all
-        // but the pill's own width and the leading edge reaches the 70 %
+        // but the pill's own width and the leading edge reaches the panel-sized
         // frame, rather than stopping somewhere short of it — which is what
         // a box measured through the panel's entrance transform would do,
         // and did. The nearest is read over every lit frame, since the first
@@ -443,7 +432,7 @@ describe.skipIf(!SHOULD_RUN)("AT0631: zoom rectangles between the pill and the w
         if (outTravel === null) throw new Error("no arrival");
         expect(
           Math.abs(Math.min(...out.filter((s) => s.litCount > 0).map((s) => s.minWidth)) - outSpan.near),
-          "the first rectangle is all but the pill's own box",
+          `the first rectangle is the run's nearest frame, ${outSpan.near.toFixed(1)} wide`,
         ).toBeLessThan(ARRIVAL_PX);
         // Monotonic, to within a rounding wobble: the leading rectangle only
         // ever grows toward the panel. A run that tweened, or that lit its
@@ -498,12 +487,12 @@ describe.skipIf(!SHOULD_RUN)("AT0631: zoom rectangles between the pill and the w
         const backTravel = travelToArrival(backWidths, backSpan.near, ARRIVAL_PX);
         expect(
           backTravel,
-          "the leading rectangle arrives all but on the pill's own box",
+          `the leading rectangle reaches the run's nearest frame, ${backSpan.near.toFixed(1)} wide`,
         ).not.toBeNull();
         if (backTravel === null) throw new Error("no arrival");
         expect(
           Math.abs(Math.max(...back.filter((s) => s.litCount > 0).map((s) => s.maxWidth)) - backSpan.far),
-          `the first rectangle home is the 70 % frame, ${backSpan.far.toFixed(1)} wide`,
+          `the first rectangle home is the panel's own box, ${backSpan.far.toFixed(1)} wide`,
         ).toBeLessThan(ARRIVAL_PX);
         expect(
           worstRegression(backTravel.map((w) => -w)),

@@ -44,7 +44,7 @@
 .tug-alert-content.update-tug[data-zoom][data-state="open"] {
   animation:
     update-tug-zoom-in calc(200ms * var(--tug-timing, 1)) ease-out
-    var(--tugx-zoom-run-duration, 300ms) backwards;
+    var(--tugx-zoom-run-duration, 600ms) backwards;
 }
 
 /* The offered version's notes. Their length is whatever the release was, so the

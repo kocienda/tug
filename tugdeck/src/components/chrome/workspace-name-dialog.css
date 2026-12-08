@@ -63,7 +63,7 @@
 .tug-alert-content.tug-workspace-name-dialog[data-zoom="run"][data-state="open"] {
   animation:
     tug-workspace-name-zoom-in calc(200ms * var(--tug-timing, 1)) ease-out
-    var(--tugx-zoom-run-duration, 300ms) backwards;
+    var(--tugx-zoom-run-duration, 600ms) backwards;
 }
 
 /*
@@ -84,7 +84,7 @@
 .tug-alert-overlay.tug-workspace-name-scrim[data-zoom="run"][data-state="open"] {
   animation:
     tug-workspace-name-scrim-in calc(200ms * var(--tug-timing, 1)) ease-out
-    calc(var(--tugx-zoom-run-duration, 300ms) + 200ms * var(--tug-timing, 1)) backwards;
+    calc(var(--tugx-zoom-run-duration, 600ms) + 200ms * var(--tug-timing, 1)) backwards;
 }
 
 /*

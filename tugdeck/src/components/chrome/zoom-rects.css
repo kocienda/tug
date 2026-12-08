@@ -11,8 +11,7 @@
  * @tug-pairings
  * | Element                                          | Surface                                            | Role    | Context |
  * |--------------------------------------------------|----------------------------------------------------|---------|---------|
- * | --tug7-element-control-border-filled-accent-rest | --tug7-surface-overlay-primary-normal-dim-rest     | control | .tugx-zoom-rect stroke over the wizard's scrim |
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-overlay-primary-normal-dim-rest     | control | .tugx-zoom-rect sheet-run stroke over the naming sheet's scrim |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-overlay-primary-normal-dim-rest     | control | .tugx-zoom-rect stroke over the wizard's and the naming sheet's scrim |
  */
 
 /* The run's unscaled length, published for the two arriving surfaces that
@@ -23,7 +22,7 @@
  * `--tug-motion-duration-*`, so a reader writes the variable bare and there is
  * one place the scale is applied. */
 :root {
-  --tugx-zoom-run-duration: calc(300ms * var(--tug-timing, 1));
+  --tugx-zoom-run-duration: calc(600ms * var(--tug-timing, 1));
 }
 
 /* ---- The layer ----
@@ -52,11 +51,13 @@
 
 /* ---- A rectangle ----
  *
- * The pill's own border colour and the pill's own stroke width, so what travels
- * reads as the pill's edge growing into the panel and the panel's edge going
- * home ([B02]). `box-sizing: border-box` keeps the 1px inside the measured box,
- * so the first rectangle is the source's rect rather than two pixels larger
- * than it.
+ * A 2px pen in the text colour, for both kinds of run. A classic Mac's pixel
+ * was a seventy-second of an inch, most of two points on a display of today,
+ * and its pen was black on white; a 1px stipple in the pill's accent was half
+ * that weight at a fraction of the contrast, and the run did not carry. So
+ * the pen is the original's size and the strongest ink the theme has
+ * (2026-12-08). `box-sizing: border-box` keeps the pen inside the measured
+ * box, so a rectangle on the source's rect is not larger than it.
  *
  * **The gray pen.** The original framed its rectangles in QuickDraw's 50 %
  * gray pattern, which on a plain surface is a line of alternate pixels. So
@@ -70,19 +71,19 @@
  * the user asked on 2026-12-08 for the original's line. The mask is an
  * image, not a gradient, because a gradient tile this small rounds per tile.
  *
- * `opacity: 0` at rest is load-bearing. Every rectangle is planted in the same
- * frame, and each holds itself off with its own animation delay; the animation
- * fills forwards only, so before its step the element wears this declaration
- * and paints nothing, and its effect ends on the same 0. A frame arrives
- * whole and leaves whole, which is the draw and the erase the original made.
+ * `opacity: 0` at rest is what a rectangle wears once its effect is retired.
+ * Every rectangle is planted in the same frame under an effect the length of
+ * the run, whose keyframes hold it at 0 before its step and after it. A
+ * frame arrives whole and leaves whole, which is the draw and the erase the
+ * original made.
  */
 .tugx-zoom-rect {
   /* One pen pixel: the stroke's width and the checkerboard's cell. */
-  --tugx-zoom-pen: 1px;
+  --tugx-zoom-pen: 2px;
   position: absolute;
   box-sizing: border-box;
   /* @tug-renders-on: --tug7-surface-overlay-primary-normal-dim-rest */
-  border: var(--tugx-zoom-pen) solid var(--tug7-element-control-border-filled-accent-rest);
+  border: var(--tugx-zoom-pen) solid var(--tug7-element-global-text-normal-default-rest);
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1'/%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3C/svg%3E");
   mask-size: calc(2 * var(--tugx-zoom-pen)) calc(2 * var(--tugx-zoom-pen));
   mask-repeat: repeat;
@@ -90,12 +91,3 @@
   pointer-events: none;
 }
 
-/* A `sheet` run — the workspace naming sheet — is stroked in the text colour:
- * it travels from a sidebar control rather than from an accent pill, so there
- * is no accent edge for it to be. A 1.5px pen, because it crosses a busy deck
- * with no scrim behind it, where a 1px line is lost and 2px is heavy. */
-.tugx-zoom-rects-layer[data-kind="sheet"] > .tugx-zoom-rect {
-  --tugx-zoom-pen: 1.5px;
-  /* @tug-renders-on: --tug7-surface-overlay-primary-normal-dim-rest */
-  border-color: var(--tug7-element-global-text-normal-default-rest);
-}

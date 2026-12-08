@@ -28,38 +28,44 @@
  *   Nothing interpolates position or size ([B01]).
  * - **Geometric spacing from the small rectangle.** A frame stands at a
  *   fraction of the way from the smaller rect to the larger, and each
- *   fraction is the last times 1/0.7 growing, or times 0.7 shrinking. So the
+ *   fraction is the last times 6/5 growing, or times 5/6 shrinking. So the
  *   frames crowd at the *small* end in both directions, and a run growing
  *   starts slow and leaps, and one shrinking leaps and settles. The fractions
- *   run 0.7¹⁴ … 0.7 growing: the first frame is all but the small rect, and
- *   the last is at 70 %, never on the large rect itself, which is drawn by
- *   whatever arrives there. This reverses [B02]'s bunching toward the
- *   destination, which rested on [F08], a recollection the brief marked not
- *   verified; the sample is the source now.
+ *   run from 0 to 1: the first frame is the source's own box and the last
+ *   is the destination's ({@link zoomStepFractions}). Two departures from
+ *   the sample, both of 2026-12-08. Its ratio is 0.7, which spends its first
+ *   six frames within a few pixels of the small rect; at two ticks a step
+ *   that was a fifth of a second of standing still, so the ratio is 5/6.
+ *   And its ladder touches neither rect, which at that ratio left a run home
+ *   stopping visibly short, so the ladder is stretched to both. This
+ *   reverses [B02]'s bunching toward the destination, which rested on
+ *   [F08], a recollection the brief marked not verified.
  * - **Each edge truncated to a whole pixel** of its travel, as the sample's
  *   `(short)` cast does, so the first frames near the small rect can coincide.
  * - **Four frames up at once**, every one at full strength. A frame is drawn,
- *   stands four ticks, and is erased; nothing fades.
- * - **One tick a step**, a sixtieth of a second: fourteen steps to draw and
- *   four more to erase the last, eighteen ticks, 300ms.
+ *   stands four steps, and is erased; nothing fades.
+ * - **Two ticks a step**, a thirtieth of a second: fourteen steps to draw and
+ *   four more to erase the last, eighteen steps, 600ms. The sample waits one
+ *   tick; at one, each frame was glimpsed rather than seen and the run did
+ *   not read as a zoom, so the clock was halved on 2026-12-08 and nothing
+ *   else about the run changed.
  * - **A gray pen.** The original drew in the 50 % gray pattern, XORed onto the
  *   screen, which on a plain surface is a line of alternate pixels. The
  *   stylesheet draws that line: a stroke masked to a checkerboard anchored to
  *   the layer, as the pattern was anchored to the screen. The XOR itself
  *   cannot be had, since the layer is in a page of its own over the cards'.
  *
- * Every rectangle's effect is created in the **same frame**, each with its own
- * delay, rather than chained on the previous one's `finished` — the sequencing
- * shape `tug-animator.ts` documents, and the reason it scales a delay by the
- * timing setting exactly as it scales a duration. Each delay sits half a tick
- * past its step, so on a 60Hz display every frame's sample falls in the
- * middle of a step and exactly one rectangle arrives and one leaves per
- * frame, never two or none.
+ * Every rectangle's effect is created in the **same frame**, rather than
+ * chained on the previous one's `finished` — the sequencing shape
+ * `tug-animator.ts` documents. Each effect is the whole run long, and a
+ * rectangle's step is a pair of keyframes in it, half a tick past the step,
+ * so on a 60Hz display every frame's sample falls clear of a step's edge
+ * and a rectangle never arrives a frame early or leaves a frame late.
  *
  * Both runs are this one construction. The naming sheet's once travelled, a
  * lead and its echoes tweened from box to box, tuned on the user's deck on
  * 2026-11-12; that was reversed on 2026-12-08 at the user's direction, for
- * the classic run everywhere. The two kinds differ only in their stroke.
+ * the classic run everywhere, in one pen.
  *
  * # Where the layer lives
  *
@@ -113,29 +119,31 @@ export const ZOOM_STEPS = 14;
 export const ZOOM_RECTS_VISIBLE = 4;
 
 /**
- * The spacing's ratio, `kZoomRatio`: each frame's fraction of the way from
- * the small rect to the large is this times the next larger frame's.
+ * The spacing's ratio: each frame's fraction of the way from the small rect
+ * to the large is this times the next larger frame's. The sample's
+ * `kZoomRatio` is 0.7; see the header for why this is gentler.
  */
-export const ZOOM_RATIO = 0.7;
+export const ZOOM_RATIO = 5 / 6;
 
-/** One step's unscaled length: a tick, a sixtieth of a second (`kDelayTicks 1`). */
+/** A tick, a sixtieth of a second, unscaled. */
 const ZOOM_TICK_MS = 1000 / 60;
+
+/** How many ticks a step waits. The sample's `kDelayTicks` is 1; see the header. */
+const ZOOM_STEP_TICKS = 2;
 
 /**
  * The whole run's unscaled length, in ms: fourteen steps that draw and four
- * more that erase the last frames, a tick each.
+ * more that erase the last frames.
  *
  * Cross-reference: `--tugx-zoom-run-duration` in `zoom-rects.css` must carry
  * the same number — it is what the arriving surfaces delay their reveal by.
  */
-const ZOOM_RUN_DURATION_MS = (ZOOM_STEPS + ZOOM_RECTS_VISIBLE) * ZOOM_TICK_MS;
+const ZOOM_RUN_DURATION_MS = (ZOOM_STEPS + ZOOM_RECTS_VISIBLE) * ZOOM_STEP_TICKS * ZOOM_TICK_MS;
 
 /**
- * The two kinds of run, which are one construction in two strokes: `pill`,
- * the update pill and wizard, in the pill's accent; `sheet`, the workspace
- * naming sheet, in the text colour and a heavier pixel, because it crosses a
- * busy deck with no scrim behind it. The stylesheet keys both on the layer's
- * `data-kind`.
+ * The two kinds of run: `pill`, the update pill and wizard, and `sheet`, the
+ * workspace naming sheet. They are one construction in one pen; the kind is
+ * on the layer as `data-kind`, for a reader that wants to tell them apart.
  */
 export type ZoomRunKind = "pill" | "sheet";
 
@@ -151,22 +159,25 @@ export function zoomRunDurationMs(_kind: ZoomRunKind): number {
 
 /**
  * Each frame's fraction of the way from the small rect to the large, in the
- * order drawn. `ZoomRecter`'s arithmetic, kept as written: growing, the
- * fractions climb from `ratio^steps` to `ratio`; shrinking, they fall from
- * `(1 - ratio^(steps+1)) * ratio` by the ratio each step, which is the same
- * ladder walked down, a hair short.
+ * order drawn: the geometric ladder `ratio^(steps-1) … ratio^0`, moved and
+ * stretched so its first rung is 0 and its last is 1. So a run's first frame
+ * is the source's own box and its last is the destination's, whichever way
+ * it goes, and between them each step is 6/5 the one before it growing and
+ * 5/6 shrinking, which is the same ladder walked down.
+ *
+ * The sample's own ladder touches neither end: it starts a rung out from the
+ * small rect and stops a rung short of the large. With a ratio gentle enough
+ * for its first frames to be told apart, those rungs are 8 % and 17 % of the
+ * trip, and a run home stopped visibly short of the control it was going
+ * to. The ends were pinned on 2026-12-08, at the user's direction.
  */
 export function zoomStepFractions(growing: boolean): number[] {
-  let first = ZOOM_RATIO;
-  for (let i = 0; i < ZOOM_STEPS; i += 1) first *= ZOOM_RATIO;
-  const ratio = growing ? ZOOM_RATIO : 1 / ZOOM_RATIO;
-  let step = growing ? first : 1 - first;
+  const floor = Math.pow(ZOOM_RATIO, ZOOM_STEPS - 1);
   const fractions: number[] = [];
   for (let i = 0; i < ZOOM_STEPS; i += 1) {
-    step /= ratio;
-    fractions.push(step);
+    fractions.push((Math.pow(ZOOM_RATIO, ZOOM_STEPS - 1 - i) - floor) / (1 - floor));
   }
-  return fractions;
+  return growing ? fractions : fractions.reverse();
 }
 
 /**
@@ -175,6 +186,9 @@ export function zoomStepFractions(growing: boolean): number[] {
  * `CalcRect` and its `(short)` cast.
  */
 export function zoomStepRect(small: ZoomRect, large: ZoomRect, fraction: number): ZoomRect {
+  // The ends are the rects themselves, whatever their fractions of a pixel.
+  if (fraction <= 0) return small;
+  if (fraction >= 1) return large;
   const edge = (a: number, b: number): number => a + Math.trunc((b - a) * fraction);
   const left = edge(small.left, large.left);
   const top = edge(small.top, large.top);
@@ -389,32 +403,35 @@ function plantFrames(host: HTMLElement, from: ZoomRect, to: ZoomRect): Promise<v
     return el;
   });
 
-  // Every effect is created here, in this frame, each holding itself off with
-  // its own delay. The stylesheet's `opacity: 0` is what a rectangle wears
-  // while it waits. The effect holds it at full strength for its four ticks,
-  // drops it to 0 at a doubled offset, and holds the 0 for one tick more, so
-  // the erase is a keyframe inside the effect and never its last instant.
-  // The animator commits the value an effect stands at when it finishes, and
-  // a step that fell exactly on the end was committed as the held 1 about
-  // half the time, which left those frames up to the run's end. Nothing
-  // fades, in or out.
-  const upTicks = ZOOM_RECTS_VISIBLE;
-  const up = upTicks / (upTicks + 1);
-  return rects.map(
-    (el, i) =>
-      animate(
-        el,
-        [
-          { opacity: 1, offset: 0 },
-          { opacity: 1, offset: up },
-          { opacity: 0, offset: up },
-          { opacity: 0, offset: 1 },
-        ],
-        {
-          duration: (upTicks + 1) * ZOOM_TICK_MS,
-          delay: (i + 0.5) * ZOOM_TICK_MS,
-          easing: "linear",
-        },
-      ).finished,
-  );
+  // Every effect is created here, in this frame, and every one is the whole
+  // run long with no delay: a rectangle's own step is written into its
+  // keyframes, off until its step, at full strength for four steps, off
+  // again to the end, each change a doubled offset. The stylesheet's
+  // `opacity: 0` is what it wears otherwise. Nothing fades, in or out.
+  //
+  // The shape is for the animator's last act, which commits the value an
+  // effect stands at when it finishes. An effect with a delay ends at
+  // `delay + duration`, and for some rectangles that sum lands a rounding
+  // error past the end, where the effect reads as the start of a second
+  // iteration: an effect that began at full strength was then committed at
+  // full strength and stood to the run's end. Here the end is the duration
+  // itself, and the first keyframe and the last are both 0.
+  const totalTicks = (ZOOM_STEPS + ZOOM_RECTS_VISIBLE) * ZOOM_STEP_TICKS + 1;
+  return rects.map((el, i) => {
+    // Half a tick past its step; see the header.
+    const on = (i * ZOOM_STEP_TICKS + 0.5) / totalTicks;
+    const off = on + (ZOOM_RECTS_VISIBLE * ZOOM_STEP_TICKS) / totalTicks;
+    return animate(
+      el,
+      [
+        { opacity: 0, offset: 0 },
+        { opacity: 0, offset: on },
+        { opacity: 1, offset: on },
+        { opacity: 1, offset: off },
+        { opacity: 0, offset: off },
+        { opacity: 0, offset: 1 },
+      ],
+      { duration: totalTicks * ZOOM_TICK_MS, easing: "linear" },
+    ).finished;
+  });
 }

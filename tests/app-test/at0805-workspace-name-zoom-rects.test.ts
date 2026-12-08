@@ -45,11 +45,9 @@
  * and its early frames are simply empty. The timing scale is set to 1 by
  * this file rather than inherited.
  *
- * The run's ends are the classic's: its frames crowd at the smaller rect,
- * the nearest all but on it, and stop at 70 % of the way to the larger,
- * which is drawn by what arrives there. So a run in starts on the `+`'s box,
- * and a run out or home ends on the row's or the `+`'s, and the other end of
- * each is the 70 % frame. What is pinned is that span, travel one way only,
+ * The run's ends are its two boxes: its frames crowd at the smaller rect, the
+ * first is the source's own box and the last is the destination's. What is
+ * pinned is that span, travel one way only,
  * a run that cleans up after itself, and no run where there is no source.
  *
  * @covers tugdeck/src/components/chrome/zoom-rects.ts
@@ -92,19 +90,13 @@ const STAND_IN = `[data-slot="tug-workspace-name-scrim-stand-in"]`;
  */
 const ARRIVAL_PX = 3;
 
-/** The classic run's figures (`zoom-rects.ts`): fourteen frames, each 0.7 of the next larger, four ticks up. */
-const STEPS = 14;
-const RATIO = 0.7;
-/** Four ticks of a sixtieth of a second, and two frames of slack for a late sample. */
-const LIT_MS_MAX = (4 * 1000) / 60 + 40;
+/** Four steps of a thirtieth of a second, and two frames of slack for a late sample. */
+const LIT_MS_MAX = (4 * 1000) / 30 + 40;
 const LIT_AT_ONCE_MAX = 4;
 
 /** The fractions of the way from the small rect to the large that a run's nearest and farthest frames stand at. */
-function spanOf(growing: boolean): { near: number; far: number } {
-  const first = Math.pow(RATIO, STEPS + 1);
-  return growing
-    ? { near: first / RATIO, far: RATIO }
-    : { near: (1 - first) * Math.pow(RATIO, STEPS), far: (1 - first) * RATIO };
+function spanOf(_growing: boolean): { near: number; far: number } {
+  return { near: 0, far: 1 };
 }
 
 /** The box `fraction` of the way from `small` to `large`, edge by edge. */
@@ -337,7 +329,7 @@ function offTheClassic(samples: Sample[]): string[] {
 
 /**
  * Check one run from `from` to `to`: its frames span the classic's, the
- * nearest all but on the smaller rect and the farthest 70 % of the way to the
+ * nearest on the smaller rect and the farthest on the
  * larger; it travels one way only up to its last frame (the trail drains
  * behind it afterwards); and it leaves nothing standing once the census
  * ends. Answers what went wrong, empty for nothing, so every leg is read
@@ -364,7 +356,7 @@ function checkRun(label: string, samples: Sample[], from: Box, to: Box): string[
   const wrong: string[] = [];
   if (lead.length <= 2) return [`${label}: only ${lead.length} frames had rectangles lit`];
   // The run's first frame stands where the classic's does: on the source's
-  // own box growing, 70 % of the way back to it shrinking. A source converted
+  // own box, whichever way it goes. A source converted
   // wrongly, or a clock that starts before the frames that paint it, never
   // shows it lit there.
   const firstLit = samples.find((s) => s.lit.length > 0);
@@ -389,10 +381,12 @@ function checkRun(label: string, samples: Sample[], from: Box, to: Box): string[
   if (off.length > 0) {
     wrong.push(`${label}: ${off.length} departures from the classic's frames (${off.slice(0, 4).join(", ")})`);
     // What each rectangle's effect was doing, frame by frame, for the reader of a red run.
+    const crowded = samples.findIndex((s) => s.lit.length > LIT_AT_ONCE_MAX);
+    const traceFrom = crowded >= 0 ? Math.max(0, crowded - 3) : Math.max(0, firstPlanted);
     note(
       `at0805 ${label} trace`,
       samples
-        .slice(Math.max(0, firstPlanted), firstPlanted + 12)
+        .slice(traceFrom, traceFrom + 8)
         .map((s) => `[t=${s.t.toFixed(0)} ${s.trace}]`)
         .join("\n"),
     );
@@ -514,11 +508,14 @@ describe.skipIf(!SHOULD_RUN)("AT0805: zoom rectangles around the workspace namin
         const overlay = await overlayReady(app);
 
         // ---- 1. Order-in: + → panel -----------------------------------------
-        const plus = await windowBoxOf(app, home, NEW_BUTTON);
         const IN_MS = 1500;
         await armCensus(overlay, IN_MS);
         await home.nativeClickAtElement(NEW_BUTTON);
         const panel = await panelBox(overlay);
+        // Read once the panel is up: the press does not move the `+`, and a
+        // reading taken straight after launch can catch the rail's view
+        // before its insets have settled, 12 px off where the press finds it.
+        const plus = await windowBoxOf(app, home, NEW_BUTTON);
         const inSamples = await readCensus(overlay);
         const wrong = checkRun("in", inSamples, plus, panel);
         wrong.push(...checkScrimIn(inSamples));

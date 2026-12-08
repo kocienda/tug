@@ -174,5 +174,5 @@
 .tugx-update-pill[data-zoom] {
   animation:
     update-pill-zoom-in var(--tug-motion-duration-fast) ease-out
-    var(--tugx-zoom-run-duration, 300ms) backwards;
+    var(--tugx-zoom-run-duration, 600ms) backwards;
 }
