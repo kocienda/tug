@@ -1,0 +1,172 @@
+import XCTest
+
+// `SubjectDoor` is the pure half of the subject door: the grammar a filming
+// client writes, the coordinate flip between a recording's space and
+// AppKit's, the scripts the door sends a page, the isolation a shoot launch
+// must have, and the verb object each `act` becomes. A wrong answer here is
+// a wrong answer on the wire, so each is pinned against the shape the
+// protocol states.
+final class SubjectDoorTests: XCTestCase {
+
+    // MARK: Anchors
+
+    func testAnchorParsesShellAndCardSelectors() throws {
+        XCTAssertEqual(try SubjectDoor.Anchor.parse("css:.a b"), .css(selector: ".a b"))
+        XCTAssertEqual(try SubjectDoor.Anchor.parse("card:A css:#x"), .cardCSS(card: "A", selector: "#x"))
+    }
+
+    func testAnchorRefusesWhatIsNotAnAnchor() {
+        for text in ["card:A", "xpath:/a", "", "css:", "card: css:#x"] {
+            XCTAssertThrowsError(try SubjectDoor.Anchor.parse(text), text) { error in
+                XCTAssertEqual((error as? SubjectDoor.DoorError)?.name, "AnchorError", text)
+            }
+        }
+    }
+
+    // MARK: Conditions
+
+    func testConditionParsesEachForm() throws {
+        XCTAssertEqual(try SubjectDoor.Condition.parse("settled"), .settled)
+        XCTAssertEqual(try SubjectDoor.Condition.parse("js:1 === 1"), .js(expression: "1 === 1"))
+        XCTAssertEqual(try SubjectDoor.Condition.parse("card:B js:true"), .cardJS(card: "B", expression: "true"))
+    }
+
+    func testConditionRefusesACardWithNoExpression() {
+        XCTAssertThrowsError(try SubjectDoor.Condition.parse("card:B")) { error in
+            XCTAssertEqual((error as? SubjectDoor.DoorError)?.name, "ConditionError")
+        }
+    }
+
+    // MARK: Window points
+
+    func testFlipRoundTrips() {
+        let base = SubjectDoor.windowBase(fromTopLeft: CGPoint(x: 10, y: 28), frameHeight: 928)
+        XCTAssertEqual(base, CGPoint(x: 10, y: 900))
+        XCTAssertEqual(SubjectDoor.windowTopLeft(fromBase: base, frameHeight: 928), CGPoint(x: 10, y: 28))
+    }
+
+    // MARK: Script composition
+
+    func testSurfaceCallIsTheHarnessCallSurface() throws {
+        let expression = "window.__tug.seedDeckState(" + (try SubjectDoor.literal(["state": ["cards": [Any]()]])) + ")"
+        let expected = "(function(){\n  if (typeof window.__tug === \"undefined\") {\n    throw new Error(\"[tug] window.__tug is not attached (is the page in test mode?)\");\n  }\n  var __r = window.__tug.seedDeckState({\"state\":{\"cards\":[]}});\n  return typeof __r === \"undefined\" ? null : __r;\n})()"
+        XCTAssertEqual(SubjectDoor.surfaceCall(expression), expected)
+    }
+
+    func testConditionScriptMapsUndefinedToNull() {
+        let expected = "(function(){\n  var __r = (\nwindow.ready // set late\n  );\n  return typeof __r === \"undefined\" ? null : __r;\n})()"
+        XCTAssertEqual(SubjectDoor.conditionScript("window.ready // set late"), expected)
+    }
+
+    func testLiteralRoundTripsAWkwardString() throws {
+        let value = "say \"hi\"\nthen\u{2028}stop"
+        let text = try SubjectDoor.literal(value)
+        let decoded = try JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])
+        XCTAssertEqual(decoded as? String, value)
+    }
+
+    // MARK: Isolation
+
+    private let dataDir = "/Users/u/Library/Application Support/Tug/instances/apptest-shoot-x"
+
+    private func isolatedEnv(_ dir: String) -> [String: String] {
+        [
+            "TUG_CHANGES_DB": "\(dir)/changes.db",
+            "TUG_PROMPT_HISTORY_DB": "\(dir)/prompt_history.db",
+            "TUG_SESSIONS_DB": "\(dir)/sessions.db",
+            "TUG_SESSION_INDEX_DB": "\(dir)/session_index.db",
+            "TUG_SEMANTIC_DB": "\(dir)/semantic.db",
+            "TUG_REPORT_GAPS_DB": "\(dir)/report_gaps.db",
+        ]
+    }
+
+    func testIsolatedLaunchHasNoFailures() {
+        XCTAssertEqual(
+            SubjectDoor.isolationFailures(env: isolatedEnv(dataDir), instanceId: "apptest-shoot-x", dataDir: dataDir),
+            []
+        )
+    }
+
+    func testIsolationRefusesAnInstanceThatIsNotAShoot() {
+        let failures = SubjectDoor.isolationFailures(env: isolatedEnv(dataDir), instanceId: "harness-1", dataDir: dataDir)
+        XCTAssertTrue(failures.contains("TUG_INSTANCE_ID"))
+    }
+
+    func testIsolationRefusesALedgerOutsideTheDataDir() {
+        var env = isolatedEnv(dataDir)
+        env["TUG_CHANGES_DB"] = "/Users/u/Library/Application Support/Tug/changes.db"
+        env.removeValue(forKey: "TUG_SEMANTIC_DB")
+        let failures = SubjectDoor.isolationFailures(env: env, instanceId: "apptest-shoot-x", dataDir: dataDir)
+        XCTAssertEqual(failures, ["TUG_CHANGES_DB", "TUG_SEMANTIC_DB"])
+    }
+
+    func testIsolationRefusesASiblingSharingThePrefix() {
+        var env = isolatedEnv(dataDir)
+        env["TUG_SESSIONS_DB"] = "\(dataDir)2/sessions.db"
+        let failures = SubjectDoor.isolationFailures(env: env, instanceId: "apptest-shoot-x", dataDir: dataDir)
+        XCTAssertEqual(failures, ["TUG_SESSIONS_DB"])
+    }
+
+    // MARK: Settled
+
+    func testBodiesPaintedIgnoresSparesAndHiddenBodies() {
+        let rows: [[String: Any]] = [
+            ["cardId": NSNull(), "visible": true, "painted": false],
+            ["cardId": "hidden", "visible": false, "painted": false],
+            ["cardId": "shown", "visible": true, "painted": true],
+        ]
+        XCTAssertTrue(SubjectDoor.bodiesPainted(rows))
+    }
+
+    func testBodiesPaintedWaitsOnAShownUnpaintedBody() {
+        let rows: [[String: Any]] = [
+            ["cardId": "shown", "visible": true, "painted": true],
+            ["cardId": "late", "visible": true, "painted": false],
+        ]
+        XCTAssertFalse(SubjectDoor.bodiesPainted(rows))
+    }
+
+    // MARK: Acts
+
+    func testEachActKindBecomesItsHarnessVerb() throws {
+        let key = try SubjectDoor.harnessVerb(forAct: ["kind": "key", "key": "k", "modifiers": ["cmd"]])
+        XCTAssertEqual(key["method"] as? String, "nativeKey")
+        XCTAssertEqual(key["modifiers"] as? [String], ["cmd"])
+
+        let type = try SubjectDoor.harnessVerb(forAct: ["kind": "type", "text": "hello"])
+        XCTAssertEqual(type["method"] as? String, "nativeType")
+        XCTAssertEqual(type["text"] as? String, "hello")
+
+        let click = try SubjectDoor.harnessVerb(forAct: ["kind": "click", "x": 12, "y": 40.5, "clickCount": 2])
+        XCTAssertEqual(click["method"] as? String, "nativeClick")
+        XCTAssertEqual(click["x"] as? Double, 12)
+        XCTAssertEqual(click["y"] as? Double, 40.5)
+        XCTAssertEqual(click["clickCount"] as? Int, 2)
+
+        let drag = try SubjectDoor.harnessVerb(forAct: [
+            "kind": "drag", "from": ["x": 1, "y": 2], "to": ["x": 3, "y": 4], "steps": 5, "stepDelayMs": 16,
+        ])
+        XCTAssertEqual(drag["method"] as? String, "nativeDrag")
+        XCTAssertEqual(drag["from"] as? [String: Double], ["x": 1, "y": 2])
+        XCTAssertEqual(drag["to"] as? [String: Double], ["x": 3, "y": 4])
+        XCTAssertEqual(drag["interpolationSteps"] as? Int, 5)
+        XCTAssertEqual(drag["interpolationDelayMs"] as? Int, 16)
+
+        let menu = try SubjectDoor.harnessVerb(forAct: ["kind": "menu", "identifier": "tug.view.zoomIn"])
+        XCTAssertEqual(menu["method"] as? String, "performMenuItem")
+        XCTAssertEqual(menu["identifier"] as? String, "tug.view.zoomIn")
+    }
+
+    func testActRefusesAnUnknownKindAndAMissingField() {
+        XCTAssertThrowsError(try SubjectDoor.harnessVerb(forAct: ["kind": "swipe"])) { error in
+            let door = error as? SubjectDoor.DoorError
+            XCTAssertEqual(door?.name, "ProtocolError")
+            XCTAssertTrue(door?.message.contains("swipe") ?? false)
+        }
+        XCTAssertThrowsError(try SubjectDoor.harnessVerb(forAct: ["kind": "click", "x": 1])) { error in
+            let door = error as? SubjectDoor.DoorError
+            XCTAssertEqual(door?.name, "ProtocolError")
+            XCTAssertTrue(door?.message.contains("y") ?? false)
+        }
+    }
+}

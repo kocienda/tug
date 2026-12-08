@@ -992,7 +992,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // asynchronously and would otherwise be lost with it.
         TugLog.flush()
         #if DEBUG
-        if harnessRunnerGone {
+        if harnessRunnerGone || TestHarnessBridge.reclaimAtTerminate {
             TestHarnessBridge.reclaimOwnAppTestInstance()
         }
         #endif

@@ -11,6 +11,8 @@
 
 The app-test harness is a Bun-side test driver that launches `Tug.app` as a subprocess and talks to it over a Unix-domain socket exposed by a DEBUG-only `TestHarness` listener inside the app. From a test author's perspective, it looks like a normal `bun:test` file: import `launchTugApp` from `@/_harness`, call it inside an `async test(...)`, drive gestures and DOM reads through the returned `App` object, close the app in a `finally` block.
 
+The same socket answers a second vocabulary, the [subject door](subject-door.md), to a client whose first request is `hello`: a versioned protocol for filming Tug, which the test suite never sees.
+
 What makes the harness interesting is what is on the other end of that socket. It is not a fake DOM, not a headless rendering shim. It is the real `Tug.app` bundle running the real WKWebView, hosting the real tugdeck bundle, executing the real production JavaScript. The harness is the only test surface in the repo that exercises the actual WebKit code paths that ship to users — selection rendering, gesture focus-lock, drag-to-select, double-click word boundaries, modifier-key accelerators, scroll containers, paint timing.
 
 The colocated unit tests under `tugdeck/src/__tests__/` are pure-logic tests (stores, protocol, math, validators) — no DOM. Anything that depends on WebKit's `isTrusted: true` paths, on focus surviving a real gesture, or on the timing of WebKit's gesture focus-lock belongs in app-test.
@@ -343,7 +345,7 @@ Primary canonical authority — the harness JS surface.
 
 - [`tests/app-test/_harness/index.ts`](../tests/app-test/_harness/index.ts) — `launchTugApp`, the `App` class with all typed wrappers (`click`, `type`, `focusElement`, `reset`, `seedDeckState`, `nativeClick`, `nativeKey`, `nativeDrag`, `holdModifier`, `appReload`, `quitGracefully`, `startTugcode` / `stopTugcode`, deck-trace verbs). `EXPECTED_SURFACE_VERSION` lives here.
 - [`tests/app-test/_harness/client.ts`](../tests/app-test/_harness/client.ts) — Unix-socket transport. Single-connection guarantee per [D12].
-- [`tests/app-test/_harness/rpc.ts`](../tests/app-test/_harness/rpc.ts) — Length-prefixed JSON RPC framing and request / response correlation.
+- [`tests/app-test/_harness/rpc.ts`](../tests/app-test/_harness/rpc.ts) — Newline-delimited JSON RPC framing (one object a line) and request / response correlation.
 - [`tests/app-test/_harness/errors.ts`](../tests/app-test/_harness/errors.ts) — Typed error hierarchy. `AccessibilityPermissionMissingError`, `NativeTypeAsciiOnlyError`, etc.
 - [`tests/app-test/_harness/matchers.ts`](../tests/app-test/_harness/matchers.ts) — `toContainOrderedSubset` partial-ordered-subset matcher; `registerSubsetMatcher()`.
 - [`tests/app-test/_harness/types.ts`](../tests/app-test/_harness/types.ts) — Surface types shared between Bun-side and Swift-side JSON shapes.

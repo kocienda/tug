@@ -82,6 +82,12 @@ final class TestHarnessBridge {
         listener = nil
     }
 
+    /// Set by a subject-door `quit`: the instance is a shoot, which nothing
+    /// relaunches on the same id, so its graceful quit reclaims the data
+    /// directory the way a runner that vanished already does. A test's
+    /// graceful quit keeps it, for a continuity test to relaunch on.
+    static var reclaimAtTerminate = false
+
     // MARK: - Environment probe
 
     /// Remove what an app-test instance leaves behind when no runner is

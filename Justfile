@@ -2316,6 +2316,32 @@ app-test-build *FILES:
     fi
     just app-test {{FILES}}
 
+# Drive the subject door end to end from a client that is not the harness:
+# tests/subject-door/smoke.py launches the app-test bundle exactly as the
+# door's launch contract states and checks each verb's answer. Run
+# `just app-test-build` first; this launches that bundle, so it waits on the
+# app-test gate like any app-test run.
+[group('app-test')]
+subject-door-smoke:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export TUG_FORCE_BUNDLE_ID=dev.tugapp.app.apptest
+    PRODUCT_NAME="$(bash tugrust/scripts/product-name-from-cwd.sh debug)"
+    APP_DIR="$(bash tugrust/scripts/derived-data-path.sh debug)/Build/Products/Debug/${PRODUCT_NAME}.app"
+    if [ ! -x tugrust/target/debug/tugtool ]; then
+        echo "==> building tugtool (needed for the app-test gate)…"
+        (cd tugrust && cargo build -p tugtool >/dev/null)
+    fi
+    run=(python3 tests/subject-door/smoke.py "$APP_DIR")
+    TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
+    if [ -n "$TUGTOOL_BIN" ]; then
+        run=("$TUGTOOL_BIN" test run --suite subject-door --kind lines --label subject-door \
+            --item '^(?P<status>ok|fail) (?P<name>\S+)' --needle "just subject-door-smoke" -- "${run[@]}")
+    else
+        echo "[test] not recorded: no tugtool that knows test run" >&2
+    fi
+    exec tugrust/target/debug/tugtool host gate run --name apptest --label subject-door -- "${run[@]}"
+
 # One-time, reliable Accessibility grant for the app-test identity.
 #
 # macOS has no scripted way to grant Accessibility (the system TCC

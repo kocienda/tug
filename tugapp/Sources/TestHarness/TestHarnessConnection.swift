@@ -20,6 +20,10 @@ import WebKit
 //     `evaluateJavaScript` at `pollMs ?? 16` intervals until truthy
 //     or `timeoutMs ?? 2000` elapsed.
 //
+// A connection whose first request is `hello` speaks the subject
+// vocabulary instead, for its whole life (`SubjectDoorConnection.swift`,
+// `tuglaws/subject-door.md`).
+//
 // `webView` is injected by the bridge at construction time; we call
 // `evaluateJavaScript` on the main thread (WebKit contract).
 
@@ -230,7 +234,15 @@ final class TestHarnessConnection {
 
     private let fileHandle: FileHandle
     private var buffer = Data()
-    private weak var webView: WKWebView?
+    weak var webView: WKWebView?
+    /// Which vocabulary this connection speaks, decided by its first
+    /// well-formed request and kept for the connection's life: `hello`
+    /// makes it a subject connection (`SubjectDoorConnection.swift`),
+    /// anything else a test connection. The harness's first request is
+    /// always `version`, so it never meets the subject door, and a subject
+    /// client never reaches a test verb.
+    private enum Vocabulary { case undecided, test, subject }
+    private var vocabulary: Vocabulary = .undecided
     /// The one composite burst a connection may have running.
     private var captureBurst: CaptureBurst?
     /// The input source this connection's first `selectInputSource`
@@ -316,6 +328,14 @@ final class TestHarnessConnection {
         guard let id = obj["id"] as? Int,
               let method = obj["method"] as? String else {
             NSLog("tughost.test-harness.missing-id-or-method")
+            return
+        }
+
+        if vocabulary == .undecided {
+            vocabulary = method == "hello" ? .subject : .test
+        }
+        if vocabulary == .subject {
+            dispatchSubject(id: id, method: method, obj: obj)
             return
         }
 
@@ -496,7 +516,7 @@ final class TestHarnessConnection {
     /// `card`, else that card's body view. Responds with the error and
     /// returns nil when there is no such view. Body lookup reads the window's
     /// `BodyViewController`, which is main-thread state, so it hops there.
-    private func targetView(id: Int, obj: [String: Any], verb: String) -> WKWebView? {
+    func targetView(id: Int, obj: [String: Any], verb: String) -> WKWebView? {
         guard let shell = webView else {
             respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
             return nil
@@ -985,7 +1005,7 @@ final class TestHarnessConnection {
     /// Responds with the content size the window actually ended up at, so
     /// a test can state its fixture against the real number rather than
     /// the one it asked for.
-    private func dispatchSetWindowContentSize(id: Int, width: Double?, height: Double?) {
+    func dispatchSetWindowContentSize(id: Int, width: Double?, height: Double?) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             guard let window = self.webView?.window else {
@@ -1023,7 +1043,7 @@ final class TestHarnessConnection {
     /// start, so nothing set here reaches the next launch. Responds once the
     /// deck's apply has resolved — the new factor painted — with the factor
     /// taken, so no test waits on a ratio.
-    private func dispatchSetPageZoom(id: Int, zoom: Double?) {
+    func dispatchSetPageZoom(id: Int, zoom: Double?) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             guard let mainWindow = self.webView?.window as? MainWindow, let zoom = zoom else {
@@ -1165,35 +1185,41 @@ final class TestHarnessConnection {
     private func dispatchPerformMenuItem(id: Int, identifier: String) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            guard let mainMenu = NSApp.mainMenu else {
+            guard let value = self.performMenuItemCore(identifier: identifier) else {
                 self.respondError(id: id, name: "NoMainMenu", message: "NSApp.mainMenu is nil")
                 return
             }
-            guard let item = Self.findMenuItem(in: mainMenu, identifier: identifier) else {
-                self.respond(id: id, ok: true, payload: ["value": ["found": false]])
-                return
-            }
-            let enabled = self.validatedEnabled(item)
-            var performed = false
-            if enabled, let action = item.action {
-                performed = NSApp.sendAction(action, to: item.target, from: item)
-            }
-            self.respond(id: id, ok: true, payload: [
-                "value": [
-                    "found": true,
-                    "identifier": identifier,
-                    "title": item.title,
-                    "enabled": enabled,
-                    "performed": performed,
-                ] as [String: Any],
-            ])
+            self.respond(id: id, ok: true, payload: ["value": value])
         }
+    }
+
+    /// The work `performMenuItem` does, shared with the subject door's
+    /// `act menu`: `{found, identifier, title, enabled, performed}`, or
+    /// `{found: false}` for a missing identifier, or nil when the app has no
+    /// main menu. Main thread only.
+    func performMenuItemCore(identifier: String) -> [String: Any]? {
+        guard let mainMenu = NSApp.mainMenu else { return nil }
+        guard let item = Self.findMenuItem(in: mainMenu, identifier: identifier) else {
+            return ["found": false]
+        }
+        let enabled = validatedEnabled(item)
+        var performed = false
+        if enabled, let action = item.action {
+            performed = NSApp.sendAction(action, to: item.target, from: item)
+        }
+        return [
+            "found": true,
+            "identifier": identifier,
+            "title": item.title,
+            "enabled": enabled,
+            "performed": performed,
+        ]
     }
 
     /// The `NSMenuItem` carrying `identifier`, depth-first through every
     /// submenu, with each menu's delegate given its `menuNeedsUpdate` first so
     /// a lazily built submenu holds its items before it is searched.
-    private static func findMenuItem(in menu: NSMenu, identifier: String) -> NSMenuItem? {
+    static func findMenuItem(in menu: NSMenu, identifier: String) -> NSMenuItem? {
         menu.delegate?.menuNeedsUpdate?(menu)
         for item in menu.items {
             if item.identifier?.rawValue == identifier { return item }
@@ -1248,7 +1274,7 @@ final class TestHarnessConnection {
     /// resolves the responder-chain target exactly as AppKit does and asks
     /// its `NSMenuItemValidation`. Items in a manual-enabling menu, or with
     /// no resolvable target, fall back to their stored / disabled state.
-    private func validatedEnabled(_ item: NSMenuItem) -> Bool {
+    func validatedEnabled(_ item: NSMenuItem) -> Bool {
         if item.isSeparatorItem { return false }
         let autoenables = item.menu?.autoenablesItems ?? true
         // A parent item carries AppKit's own `submenuAction:`, which resolves
@@ -1444,7 +1470,7 @@ final class TestHarnessConnection {
     /// onto main synchronously and parks on a `DispatchSemaphore`
     /// from the background queue while the notification fires on
     /// main and signals.
-    private func dispatchAppLifecycleVerb(
+    func dispatchAppLifecycleVerb(
         id: Int,
         method: String,
         verbObj: [String: Any],
@@ -1644,7 +1670,7 @@ final class TestHarnessConnection {
     ///   2. `executeHoldModifier` — inner; re-throws so the parent's
     ///      response reflects any inner failure, with the modifier-
     ///      release `defer` still running to avoid stuck modifiers.
-    fileprivate func executeNativeVerb(
+    func executeNativeVerb(
         _ verbObj: [String: Any],
         handlers: NativeEventHandlers,
     ) throws {
@@ -1853,7 +1879,7 @@ final class TestHarnessConnection {
 
     // MARK: - evalJS
 
-    private func dispatchEvalJS(id: Int, script: String, timeoutMs: Int, in webView: WKWebView) {
+    func dispatchEvalJS(id: Int, script: String, timeoutMs: Int, in webView: WKWebView) {
         let completionState = EvalCompletionState()
         DispatchQueue.main.async { [weak self] in
             webView.evaluateJavaScript(script) { [weak self] result, error in
@@ -1902,7 +1928,7 @@ final class TestHarnessConnection {
 
     // MARK: - waitForCondition
 
-    private func dispatchWaitForCondition(id: Int, script: String, timeoutMs: Int, pollMs: Int, in webView: WKWebView) {
+    func dispatchWaitForCondition(id: Int, script: String, timeoutMs: Int, pollMs: Int, in webView: WKWebView) {
         let pollState = PollState()
         let deadline = DispatchTime.now() + .milliseconds(timeoutMs)
 
@@ -1961,7 +1987,7 @@ final class TestHarnessConnection {
 
     // MARK: - Response writers
 
-    private func respond(id: Int, ok: Bool, payload: [String: Any]) {
+    func respond(id: Int, ok: Bool, payload: [String: Any]) {
         var obj: [String: Any] = ["id": id, "ok": ok]
         for (k, v) in payload { obj[k] = v }
         guard let jsonData = try? JSONSerialization.data(withJSONObject: obj),
@@ -1981,7 +2007,7 @@ final class TestHarnessConnection {
         }
     }
 
-    private func respondError(id: Int, name: String, message: String, stack: String? = nil) {
+    func respondError(id: Int, name: String, message: String, stack: String? = nil) {
         var error: [String: Any] = ["name": name, "message": message]
         if let stack = stack { error["stack"] = stack }
         respond(id: id, ok: false, payload: ["error": error])
@@ -1989,7 +2015,7 @@ final class TestHarnessConnection {
 
     /// Serialize a JS return value into the `{ ok: true, value }`
     /// shape. Non-serializable values become `SerializationError`.
-    private func respondWithSerialized(id: Int, jsValue: Any?) {
+    func respondWithSerialized(id: Int, jsValue: Any?) {
         let normalized: Any = jsValue ?? NSNull()
         // JSONSerialization accepts only arrays or dictionaries at the
         // top level; wrap into a dictionary so we can extract the
@@ -2069,7 +2095,7 @@ extension CaptureBurst.Reading {
 // (fires timeout) and a completion handler (fires value/error). We
 // need exactly one winner; the loser drops silently.
 
-private final class EvalCompletionState {
+final class EvalCompletionState {
     private var completed = false
     private let lock = NSLock()
 
@@ -2085,7 +2111,7 @@ private final class EvalCompletionState {
     func markTimedOut() -> Bool { markCompleted() }
 }
 
-private final class PollState {
+final class PollState {
     private var completed = false
     private let lock = NSLock()
 

@@ -26,6 +26,10 @@
 		AA000001000000000000000E /* TestHarnessUserScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000000E /* TestHarnessUserScript.swift */; };
 		AA000001000000000000000F /* CoordMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000000F /* CoordMapping.swift */; };
 		AA0000010000000000000011 /* VirtualKeyMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000011 /* VirtualKeyMap.swift */; };
+		AA0000010000000000000F01 /* SubjectDoor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000F01 /* SubjectDoor.swift */; };
+		AA0000010000000000000F02 /* SubjectDoor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000F01 /* SubjectDoor.swift */; };
+		AA0000010000000000000F03 /* SubjectDoorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000F02 /* SubjectDoorTests.swift */; };
+		AA0000010000000000000F04 /* SubjectDoorConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000F03 /* SubjectDoorConnection.swift */; };
 		AA0000010000000000000012 /* NativeEventHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000012 /* NativeEventHandlers.swift */; };
 		AA0000010000000000000013 /* AppLifecycleHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000013 /* AppLifecycleHandlers.swift */; };
 		AA0000010000000000000014 /* TugcodeLifecycleHandlers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000014 /* TugcodeLifecycleHandlers.swift */; };
@@ -158,6 +162,9 @@
 		AA000002000000000000000E /* TestHarnessUserScript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestHarnessUserScript.swift; sourceTree = "<group>"; };
 		AA000002000000000000000F /* CoordMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordMapping.swift; sourceTree = "<group>"; };
 		AA0000020000000000000011 /* VirtualKeyMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualKeyMap.swift; sourceTree = "<group>"; };
+		AA0000020000000000000F01 /* SubjectDoor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubjectDoor.swift; sourceTree = "<group>"; };
+		AA0000020000000000000F02 /* SubjectDoorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubjectDoorTests.swift; sourceTree = "<group>"; };
+		AA0000020000000000000F03 /* SubjectDoorConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubjectDoorConnection.swift; sourceTree = "<group>"; };
 		AA0000020000000000000E10 /* LabInputSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabInputSource.swift; sourceTree = "<group>"; };
 		AA0000020000000000000E11 /* VirtualKeyMapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualKeyMapTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000012 /* NativeEventHandlers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeEventHandlers.swift; sourceTree = "<group>"; };
@@ -354,6 +361,8 @@
 				AA000002000000000000000E /* TestHarnessUserScript.swift */,
 				AA000002000000000000000F /* CoordMapping.swift */,
 				AA0000020000000000000011 /* VirtualKeyMap.swift */,
+				AA0000020000000000000F01 /* SubjectDoor.swift */,
+				AA0000020000000000000F03 /* SubjectDoorConnection.swift */,
 				AA0000020000000000000012 /* NativeEventHandlers.swift */,
 				AA0000020000000000000013 /* AppLifecycleHandlers.swift */,
 				AA0000020000000000000014 /* TugcodeLifecycleHandlers.swift */,
@@ -384,6 +393,7 @@
 				AA0000020000000000000054 /* BodyGeometryTests.swift */,
 				AA0000020000000000000058 /* CardGeometryTests.swift */,
 				AA0000020000000000000E11 /* VirtualKeyMapTests.swift */,
+				AA0000020000000000000F02 /* SubjectDoorTests.swift */,
 				AA000002000000000000005E /* RailGeometryTests.swift */,
 				AA0000020000000000000056 /* BodyBeatsTests.swift */,
 				AA0000020000000000000E02 /* BodyStagesTests.swift */,
@@ -547,6 +557,8 @@
 				AA000001000000000000000E /* TestHarnessUserScript.swift in Sources */,
 				AA000001000000000000000F /* CoordMapping.swift in Sources */,
 				AA0000010000000000000011 /* VirtualKeyMap.swift in Sources */,
+				AA0000010000000000000F01 /* SubjectDoor.swift in Sources */,
+				AA0000010000000000000F04 /* SubjectDoorConnection.swift in Sources */,
 				AA0000010000000000000012 /* NativeEventHandlers.swift in Sources */,
 				AA0000010000000000000013 /* AppLifecycleHandlers.swift in Sources */,
 				AA0000010000000000000014 /* TugcodeLifecycleHandlers.swift in Sources */,
@@ -611,6 +623,7 @@
 				AA000001000000000000004A /* ShellPathResolverTests.swift in Sources */,
 				AA000001000000000000004B /* UpdateStateTests.swift in Sources */,
 				AA0000010000000000000E12 /* VirtualKeyMapTests.swift in Sources */,
+				AA0000010000000000000F03 /* SubjectDoorTests.swift in Sources */,
 				AA0000010000000000000042 /* BranchSlug.swift in Sources */,
 				AA0000010000000000000043 /* BridgePathGuard.swift in Sources */,
 				AA0000010000000000000044 /* DictationState.swift in Sources */,
@@ -630,6 +643,7 @@
 				AA0000010000000000000045 /* ShellPathResolver.swift in Sources */,
 				AA0000010000000000000046 /* UpdateState.swift in Sources */,
 				AA0000010000000000000E11 /* VirtualKeyMap.swift in Sources */,
+				AA0000010000000000000F02 /* SubjectDoor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
