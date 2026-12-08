@@ -335,6 +335,12 @@ interface ResolvedLaunch {
   expectedSurfaceVersion: string;
   skipAccessibilityPreflight: boolean;
   instanceId: string;
+  /**
+   * The instance's data dir, `<data root>/instances/<id>`, under the launch's
+   * `TUG_DATA_DIR` when it sets one — the dir the app, tugcast and every
+   * ledger restatement below resolve.
+   */
+  instanceDataDir: string;
   /** The `testName` the test gave `launchTugApp`, when it gave one. */
   testName: string | null;
   /**
@@ -573,12 +579,7 @@ export class App {
   }
 
   quiesceReport(): QuiesceReport | null {
-    const path = join(
-      homedir(),
-      "Library/Application Support/Tug/instances",
-      this.instanceId,
-      QUIESCE_REPORT_NAME,
-    );
+    const path = join(this.resolvedLaunch.instanceDataDir, QUIESCE_REPORT_NAME);
     try {
       return JSON.parse(readFileSync(path, "utf8")) as QuiesceReport;
     } catch {
@@ -596,7 +597,7 @@ export class App {
    * complete. Empty when the app has written nothing.
    */
   tugappLog(): string {
-    const dir = join(homedir(), "Library/Application Support/Tug/instances", this.instanceId, "Logs");
+    const dir = join(this.resolvedLaunch.instanceDataDir, "Logs");
     let names: string[];
     try {
       names = readdirSync(dir).filter((name) => name.startsWith("tugapp.log.")).sort();
@@ -3080,6 +3081,7 @@ function resolveLaunchOptions(opts: LaunchTugAppOptions): ResolvedLaunch {
     expectedSurfaceVersion: opts.expectedSurfaceVersion ?? EXPECTED_SURFACE_VERSION,
     skipAccessibilityPreflight: opts.skipAccessibilityPreflight ?? false,
     instanceId,
+    instanceDataDir,
     testName: opts.testName ?? null,
     ephemeralInstanceId,
   };

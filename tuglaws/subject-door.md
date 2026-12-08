@@ -134,6 +134,7 @@ A client launches the app-test bundle (`dev.tugapp.app.apptest`, built by `just 
   --env TUGAPP_NATIVE_EVENT_MODE=pid \
   --env TUGAPP_HARNESS_VISIBLE=1 \
   --env TUGAPP_CLIP_MODE=1 \
+  [--env TUG_DATA_DIR=<root>] \
   --env TUG_CHANGES_DB=<data>/changes.db \
   --env TUG_PROMPT_HISTORY_DB=<data>/prompt_history.db \
   --env TUG_SESSIONS_DB=<data>/sessions.db \
@@ -143,7 +144,7 @@ A client launches the app-test bundle (`dev.tugapp.app.apptest`, built by `just 
   <app-test bundle> --args -ApplePersistenceIgnoreState YES
 ```
 
-`<data>` is `~/Library/Application Support/Tug/instances/apptest-shoot-<uuid>`.
+`<data>` is the shoot's instance directory, `<Tug>/instances/apptest-shoot-<uuid>`, where `<Tug>` is the data root: `<root>/Tug` when the launch sets `TUG_DATA_DIR=<root>`, and `~/Library/Application Support/Tug` when it does not. A non-empty `TUG_DATA_DIR` moves the whole root, exactly as `tugcore::instance::base_data_dir` does for every Tug process: the app (`InstanceConfig.baseDataDir`), its tugcast, and any `tugtool` run with the same variable all put the instance, the tugbank, the logs, and each project's arc log, arcs and cycles (`<Tug>/projects/`) under it. So a shoot that stages real arcs runs its setup's `tugtool arc create` with the same `TUG_DATA_DIR`, and the app shows those arcs; nothing of the shoot touches the user's own data root.
 
 | Variable | Why |
 |---|---|
@@ -152,7 +153,8 @@ A client launches the app-test bundle (`dev.tugapp.app.apptest`, built by `just 
 | `TUGAPP_NATIVE_EVENT_MODE=pid` | Delivers keys and mouse events to the process, so the app never needs to be frontmost; `hello` reports it as `background`. |
 | `TUGAPP_HARNESS_VISIBLE=1` | Puts the window on screen, where it can be recorded. |
 | `TUGAPP_CLIP_MODE=1` | The clip presentation a recording wants; `hello` reports it as `clip`. |
-| The six `TUG_*_DB` variables | Point every machine-global ledger inside the instance's data directory, so a shoot's throwaway sessions, prompts and changes never land in the user's real ledgers. `hello` refuses a launch that does not set all six. |
+| `TUG_DATA_DIR` | Optional. Moves the whole data root to `<it>/Tug`, for a shoot that must not read or write the user's projects' arc logs. The app honours it only beside `TUGAPP_TEST_SOCKET`, as it does `TUG_INSTANCE_ID`, and passes tugcast exactly the root it resolved. |
+| The six `TUG_*_DB` variables | Point every machine-global ledger inside the instance's data directory, so a shoot's throwaway sessions, prompts and changes never land in the user's real ledgers. `hello` refuses a launch that does not set all six, measured against the instance directory under the data root the launch resolves: with `TUG_DATA_DIR` set, ledgers left under `~/Library/Application Support` are refused. |
 | `-ApplePersistenceIgnoreState YES` | Keeps a crash's "reopen windows?" modal from blocking the launch. |
 
 Then retry `connect()` until one succeeds. That connection is the shoot's: send `hello` first on it and keep it open for the whole shoot. End with `quit`.
@@ -161,8 +163,8 @@ Then retry `connect()` until one succeeds. That connection is the shoot's: send 
 
 A shoot runs as its own app-test instance and leaves nothing behind.
 
-- `hello` answers `IsolationError` unless the instance id begins `apptest-shoot-` and each of the six ledger variables names a path inside the instance's data directory. Nothing can be staged by a client that skipped them.
-- `quit` sets `TestHarnessBridge.reclaimAtTerminate` and runs the harness's graceful quit; `applicationWillTerminate` then reclaims the data directory, as it already does when the harness's runner vanishes. A test's graceful quit keeps the directory because a continuity test may relaunch on the same id; a shoot never does. The reclaim goes through `TestHarnessBridge.reclaimOwnAppTestInstance`, which refuses any directory without the `apptest-` prefix.
+- `hello` answers `IsolationError` unless the instance id begins `apptest-shoot-` and each of the six ledger variables names a path inside the instance's data directory, under `TUG_DATA_DIR` when the launch sets it. Nothing can be staged by a client that skipped them.
+- `quit` sets `TestHarnessBridge.reclaimAtTerminate` and runs the harness's graceful quit; `applicationWillTerminate` then reclaims the data directory, wherever the data root put it, as it already does when the harness's runner vanishes. A test's graceful quit keeps the directory because a continuity test may relaunch on the same id; a shoot never does. The reclaim goes through `TestHarnessBridge.reclaimOwnAppTestInstance`, which refuses any directory without the `apptest-` prefix.
 - **Never name a branch or worktree `shoot`.** The app-test recipe prefixes instance ids with the worktree's slug (`apptest-<wtslug>-<uuid>`, `tests/app-test/scripts/app-test.sh`), and an arc's worktree is named for its branch, so an app-test run there would mint, and its sweeps would reclaim, `apptest-shoot-*` ids — the namespace a live shoot owns.
 
 ## What changes the protocol number
@@ -171,4 +173,4 @@ Any change to a protocol verb's request fields, answer shape, error names or mea
 
 ## The reference client
 
-`tests/subject-door/smoke.py` is the reference client: standard-library Python with nothing of Tug's, launching the bundle exactly as the contract above states and driving every verb. `just subject-door-smoke` runs it behind the app-test gate (`tugtool host gate run --name apptest`), since it launches the same bundle the app-tests do, and records it to the test ledger as the `subject-door` suite. It is not part of `just ci`; run it after `just app-test-build` whenever the door changes.
+`tests/subject-door/smoke.py` is the reference client: standard-library Python with nothing of Tug's, launching the bundle exactly as the contract above states and driving every verb. It shoots twice: once under the user's data root, and once under a scratch `TUG_DATA_DIR`, where it cuts an arc with the checkout's built `tugtool`, writes a start into that root's arc log, and checks that the app's tugcast reads it and that `quit` reclaims the instance under that root. `just subject-door-smoke` runs it behind the app-test gate (`tugtool host gate run --name apptest`), since it launches the same bundle the app-tests do, and records it to the test ledger as the `subject-door` suite. It is not part of `just ci`; run it after `just app-test-build` whenever the door changes.

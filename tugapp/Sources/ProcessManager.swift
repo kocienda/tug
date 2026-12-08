@@ -1024,6 +1024,15 @@ class ProcessManager {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = ProcessManager.childPATH(shellPATH: ProcessManager.shellPATH)
 
+        // tugcast resolves the data root from `TUG_DATA_DIR` alone, so it
+        // sees exactly the root this app resolved: inherited only when
+        // `InstanceConfig.baseDataDir` honoured it (a harness launch), and
+        // dropped otherwise, so a stray variable can never put tugcast's
+        // instance in a different place than the app's.
+        if InstanceConfig.baseDataDir == InstanceConfig.platformDataRoot {
+            env.removeValue(forKey: InstanceConfig.envDataDir)
+        }
+
         // Point every tmux invocation (tugcast and its panes) at the
         // self-contained tmux bundled in the app, plus its terminfo — so a
         // factory-fresh machine needs nothing installed. tmux_bin() on the

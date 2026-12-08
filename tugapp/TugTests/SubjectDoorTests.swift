@@ -100,6 +100,51 @@ final class SubjectDoorTests: XCTestCase {
         XCTAssertEqual(failures, ["TUG_CHANGES_DB", "TUG_SEMANTIC_DB"])
     }
 
+    // MARK: Data root
+
+    // A shoot that sets `TUG_DATA_DIR` puts its instance under that root, and
+    // the isolation check measures the ledgers against the instance dir the
+    // root gives — the same dir tugcast resolves from the same variable.
+
+    private let platformRoot = URL(fileURLWithPath: "/Users/u/Library/Application Support/Tug", isDirectory: true)
+
+    func testDataRootFollowsTugDataDirUnderTheHarness() {
+        let root = DataRoot.resolve(
+            env: ["TUGAPP_TEST_SOCKET": "/s.sock", "TUG_DATA_DIR": "/tmp/x/data"],
+            platformRoot: platformRoot
+        )
+        XCTAssertEqual(root.path, "/tmp/x/data/Tug")
+    }
+
+    func testDataRootIgnoresTugDataDirWithoutTheHarness() {
+        let root = DataRoot.resolve(env: ["TUG_DATA_DIR": "/tmp/x/data"], platformRoot: platformRoot)
+        XCTAssertEqual(root, platformRoot)
+    }
+
+    func testDataRootIgnoresAnEmptyTugDataDir() {
+        let root = DataRoot.resolve(
+            env: ["TUGAPP_TEST_SOCKET": "/s.sock", "TUG_DATA_DIR": ""],
+            platformRoot: platformRoot
+        )
+        XCTAssertEqual(root, platformRoot)
+    }
+
+    func testIsolationMeasuresLedgersAgainstTheMovedInstanceDir() {
+        let moved = DataRoot.resolve(
+            env: ["TUGAPP_TEST_SOCKET": "/s.sock", "TUG_DATA_DIR": "/tmp/x/data"],
+            platformRoot: platformRoot
+        ).appendingPathComponent("instances/apptest-shoot-x").path
+        XCTAssertEqual(
+            SubjectDoor.isolationFailures(env: isolatedEnv(moved), instanceId: "apptest-shoot-x", dataDir: moved),
+            []
+        )
+        // Ledgers left under the live root are not inside the moved instance.
+        XCTAssertEqual(
+            SubjectDoor.isolationFailures(env: isolatedEnv(dataDir), instanceId: "apptest-shoot-x", dataDir: moved),
+            SubjectDoor.isolationVariables
+        )
+    }
+
     func testIsolationRefusesASiblingSharingThePrefix() {
         var env = isolatedEnv(dataDir)
         env["TUG_SESSIONS_DB"] = "\(dataDir)2/sessions.db"

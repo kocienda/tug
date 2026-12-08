@@ -8,18 +8,31 @@ only: the point is that a filming client needs nothing of Tug's.
 
     smoke.py <path to the app-test .app bundle>
 
+Runs two shoots. The first launches under the user's own data root, with the
+ledgers in its instance directory there. The second sets `TUG_DATA_DIR` to a
+scratch root, as a shoot that stages real arcs does: it cuts an arc in a
+scratch repository with the checkout's built `tugtool` under that root,
+writes a made-up start into the root's arc log, and checks that the app reads
+the same log, that the ledgers it requires are the ones under that root, and
+that `quit` reclaims the instance there.
+
 Prints one line per check, `ok <name>` or `fail <name>: <why>`, and ends
 `VERDICT: PASS` or `VERDICT: FAIL`. Exits 0 only on a pass.
 """
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+
+CHECKOUT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TUGTOOL = os.path.join(CHECKOUT, "tugrust", "target", "debug", "tugtool")
+SCRATCH_ARC = "shoot-scratch"
 
 LEDGERS = [
     ("TUG_CHANGES_DB", "changes.db"),
@@ -129,11 +142,95 @@ def main():
         print(f"no app bundle at {bundle}; run `just app-test-build` first", file=sys.stderr)
         return 2
 
-    shoot = str(uuid.uuid4())
-    instance_id = f"apptest-shoot-{shoot}"
-    data_dir = os.path.expanduser(f"~/Library/Application Support/Tug/instances/{instance_id}")
-    socket_path = os.path.join(tempfile.gettempdir(), f"tug-shoot-{shoot}.sock")
-    log_path = os.path.join(tempfile.gettempdir(), f"tug-shoot-{shoot}.log")
+    shoot(bundle, run_checks)
+    shoot_in_a_data_root(bundle)
+
+    if failures:
+        print("VERDICT: FAIL", flush=True)
+        return 1
+    print("VERDICT: PASS", flush=True)
+    return 0
+
+
+def shoot_in_a_data_root(bundle):
+    """The second shoot: everything under a `TUG_DATA_DIR` of its own."""
+    if not os.access(TUGTOOL, os.X_OK):
+        check("data-root-tugtool", False, f"no built tugtool at {TUGTOOL}")
+        return
+    scratch = tempfile.mkdtemp(prefix="tug-shoot-root-")
+    try:
+        data_root = os.path.join(scratch, "data")
+        repo = os.path.join(scratch, "repo")
+        os.makedirs(repo)
+        if not cut_scratch_arc(repo, data_root):
+            return
+        project = os.path.realpath(repo)
+        shoot(bundle, lambda door: run_data_root_checks(door, project), data_root=data_root)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def cut_scratch_arc(repo, data_root):
+    """Cut an arc in `repo` with the built `tugtool` under `data_root`, and
+    record a start for it in that root's arc log, the way a shoot's setup
+    writes a made-up history."""
+    env = dict(os.environ, TUG_DATA_DIR=data_root)
+    git = ["git", "-c", "user.name=shoot", "-c", "user.email=shoot@example.invalid"]
+    for command in (git + ["init", "-q", "-b", "main"], git + ["commit", "-q", "--allow-empty", "-m", "init"]):
+        subprocess.run(command, cwd=repo, check=True)
+    created = subprocess.run(
+        [TUGTOOL, "arc", "create", SCRATCH_ARC, "--description", "a shoot's arc", "--base", "main", "--json"],
+        cwd=repo, env=env, capture_output=True, text=True,
+    )
+    check("data-root-arc-create", created.returncode == 0, created.stderr.strip() or created.stdout.strip())
+    if created.returncode != 0:
+        return False
+    projects = os.path.join(data_root, "Tug", "projects")
+    logs = [
+        os.path.join(projects, entry, "arc-log.md")
+        for entry in (os.listdir(projects) if os.path.isdir(projects) else [])
+        if os.path.isfile(os.path.join(projects, entry, "arc-log.md"))
+    ]
+    check("data-root-arc-log", len(logs) == 1, f"arc logs under {projects}: {logs}")
+    if len(logs) != 1:
+        return False
+    at = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    with open(logs[0], "a", encoding="utf-8") as log:
+        log.write(f"{at}  {SCRATCH_ARC}  arc-start  {SCRATCH_ARC}\n")
+    return True
+
+
+def run_data_root_checks(door, project):
+    hello = door.call("hello")
+    check("data-root-hello", hello.get("protocol") == 1, f"protocol {hello.get('protocol')!r}")
+    window = door.call("window.get")
+    check("data-root-window-get", window["contentSize"]["width"] > 0, f"window {window!r}")
+    # The app's own tugcast reads the project's arc log through the data root
+    # it resolved. Under the user's root there is no log for this scratch
+    # repository at all; under the shoot's it holds the arc `tugtool` cut.
+    url = "/api/chart/arcs?project=" + project
+    door.call(
+        "tug.evalJS",
+        script="(function () { window.__shootArcs = undefined;"
+        f" fetch({json.dumps(url)}).then(function (r) {{ return r.json(); }})"
+        " .then(function (j) { window.__shootArcs = JSON.stringify(j); },"
+        " function (e) { window.__shootArcs = 'error: ' + e; }); return null; })()",
+    )
+    answer = door.call("tug.waitForCondition", script="window.__shootArcs", timeoutMs=10000)
+    check("data-root-arc-visible", "1 started" in str(answer), f"the app's arcs chart answered {answer}")
+
+
+def shoot(bundle, checks, data_root=None):
+    """One launch under the subject-door contract, `checks(door)` on its
+    connection, then `quit` and the instance reclaimed. With `data_root`,
+    the launch sets `TUG_DATA_DIR` to it and every ledger lives under it."""
+    token = str(uuid.uuid4())
+    instance_id = f"apptest-shoot-{token}"
+    tag = "data-root-" if data_root else ""
+    root = os.path.join(data_root, "Tug") if data_root else os.path.expanduser("~/Library/Application Support/Tug")
+    data_dir = os.path.join(root, "instances", instance_id)
+    socket_path = os.path.join(tempfile.gettempdir(), f"tug-shoot-{token}.sock")
+    log_path = os.path.join(tempfile.gettempdir(), f"tug-shoot-{token}.log")
 
     env = [
         ("TUGAPP_TEST_SOCKET", socket_path),
@@ -142,25 +239,28 @@ def main():
         ("TUGAPP_HARNESS_VISIBLE", "1"),
         ("TUGAPP_CLIP_MODE", "1"),
     ] + [(name, os.path.join(data_dir, file)) for name, file in LEDGERS]
+    if data_root:
+        env.append(("TUG_DATA_DIR", data_root))
     command = ["/usr/bin/open", "-n", "-g", "-W", "--stdout", log_path, "--stderr", log_path]
     for name, value in env:
         command += ["--env", f"{name}={value}"]
     command += [bundle, "--args", "-ApplePersistenceIgnoreState", "YES"]
 
-    print(f"[smoke] launching {instance_id}", flush=True)
+    print(f"[smoke] launching {instance_id}" + (f" under {data_root}" if data_root else ""), flush=True)
+    failed_before = len(failures)
     opener = subprocess.Popen(command)
     door = None
     quit_sent = False
     try:
         door = Door(connect(socket_path))
-        run_checks(door)
+        checks(door)
         try:
-            check("quit-answers", door.call("quit") is None, "quit answered a value")
+            check(tag + "quit-answers", door.call("quit") is None, "quit answered a value")
             quit_sent = True
         except (DoorError, ConnectionError) as error:
-            check("quit-answers", False, str(error))
+            check(tag + "quit-answers", False, str(error))
     except Exception as error:  # noqa: BLE001 — any escape is a failed shoot
-        check("shoot", False, f"{type(error).__name__}: {error}")
+        check(tag + "shoot", False, f"{type(error).__name__}: {error}")
     finally:
         if door is not None and not quit_sent:
             try:
@@ -172,22 +272,19 @@ def main():
             door.close()
         exited = wait_until(lambda: opener.poll() is not None, 20)
         if not exited:
-            subprocess.run(["tugtool", "host", "instance", "stop", instance_id], check=False)
+            stop_env = dict(os.environ, TUG_DATA_DIR=data_root) if data_root else None
+            subprocess.run(["tugtool", "host", "instance", "stop", instance_id], check=False, env=stop_env)
             wait_until(lambda: opener.poll() is not None, 10)
         if quit_sent:
-            check("app-exits", exited, "the app was still running 20 s after quit")
+            check(tag + "app-exits", exited, "the app was still running 20 s after quit")
             check(
-                "data-dir-reclaimed",
+                tag + "data-dir-reclaimed",
                 wait_until(lambda: not os.path.exists(data_dir), 5),
                 f"{data_dir} still exists 5 s after the app exited",
             )
 
-    if failures:
+    if len(failures) > failed_before:
         print(f"[smoke] app log: {log_path}", flush=True)
-        print("VERDICT: FAIL", flush=True)
-        return 1
-    print("VERDICT: PASS", flush=True)
-    return 0
 
 
 def run_checks(door):

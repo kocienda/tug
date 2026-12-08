@@ -37,6 +37,8 @@
 		AA0000010000000000000040 /* BridgePathGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000040 /* BridgePathGuard.swift */; };
 		AA0000010000000000000016 /* BuildInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000016 /* BuildInfo.swift */; };
 		AA0000010000000000000017 /* InstanceConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000017 /* InstanceConfig.swift */; };
+		AA0000010000000000000F11 /* DataRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000F11 /* DataRoot.swift */; };
+		AA0000010000000000000F12 /* DataRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000F11 /* DataRoot.swift */; };
 		AA000001000000000000001F /* TugLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000001C /* TugLog.swift */; };
 		AA0000010000000000000068 /* HostRunLoopWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000005C /* HostRunLoopWatch.swift */; };
 		AA0000010000000000000028 /* PageFaultScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000025 /* PageFaultScript.swift */; };
@@ -174,6 +176,7 @@
 		AA0000020000000000000040 /* BridgePathGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgePathGuard.swift; sourceTree = "<group>"; };
 		AA0000020000000000000016 /* BuildInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildInfo.swift; sourceTree = "<group>"; };
 		AA0000020000000000000017 /* InstanceConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstanceConfig.swift; sourceTree = "<group>"; };
+		AA0000020000000000000F11 /* DataRoot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataRoot.swift; sourceTree = "<group>"; };
 		AA000002000000000000001C /* TugLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TugLog.swift; sourceTree = "<group>"; };
 		AA000002000000000000005C /* HostRunLoopWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostRunLoopWatch.swift; sourceTree = "<group>"; };
 		AA0000020000000000000025 /* PageFaultScript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageFaultScript.swift; sourceTree = "<group>"; };
@@ -334,6 +337,7 @@
 				AA0000020000000000000015 /* BranchSlug.swift */,
 				AA0000020000000000000040 /* BridgePathGuard.swift */,
 				AA0000020000000000000017 /* InstanceConfig.swift */,
+				AA0000020000000000000F11 /* DataRoot.swift */,
 				AA0000020000000000000018 /* UpdateController.swift */,
 				AA000002000000000000001F /* UpdateState.swift */,
 				AA0000020000000000000020 /* TugUpdateDriver.swift */,
@@ -569,6 +573,7 @@
 				AA0000010000000000000015 /* BranchSlug.swift in Sources */,
 				AA0000010000000000000040 /* BridgePathGuard.swift in Sources */,
 				AA0000010000000000000017 /* InstanceConfig.swift in Sources */,
+				AA0000010000000000000F11 /* DataRoot.swift in Sources */,
 				AA0000010000000000000018 /* UpdateController.swift in Sources */,
 				AA0000010000000000000022 /* UpdateState.swift in Sources */,
 				AA0000010000000000000023 /* TugUpdateDriver.swift in Sources */,
@@ -644,6 +649,7 @@
 				AA0000010000000000000046 /* UpdateState.swift in Sources */,
 				AA0000010000000000000E11 /* VirtualKeyMap.swift in Sources */,
 				AA0000010000000000000F02 /* SubjectDoor.swift in Sources */,
+				AA0000010000000000000F12 /* DataRoot.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

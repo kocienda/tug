@@ -48,6 +48,11 @@ enum InstanceConfig {
     /// harness and `TestHarnessBridge`.
     static let envTestSocket = "TUGAPP_TEST_SOCKET"
 
+    /// Environment variable relocating the whole data root to `<it>/Tug`.
+    /// Honoured only under the app-test harness, like `TUG_INSTANCE_ID` —
+    /// see `DataRoot`.
+    static let envDataDir = DataRoot.envDataDir
+
     /// Environment variable name carrying the absolute path of the
     /// running app bundle. Swift sets this when spawning tugcast so
     /// tugcast can write the per-instance bundle-path marker. Kept
@@ -231,7 +236,24 @@ enum InstanceConfig {
     // MARK: - Internals
 
     /// The `Tug/` data root: the parent of `instances/` and `retired/`.
-    static var baseDataDir: URL {
+    ///
+    /// Mirrors `tugcore::instance::base_data_dir`: a non-empty
+    /// `TUG_DATA_DIR` moves it to `<TUG_DATA_DIR>/Tug`, so the app,
+    /// tugcast and every `tugtool` run under the same variable agree on
+    /// where the instance, its ledgers and the project arc logs live. A
+    /// side that disagreed is not merely untidy: tugcast refuses a
+    /// `TUG_SESSIONS_DB` outside the instance dir it resolves and exits,
+    /// and the app restarts it forever.
+    ///
+    /// Gated on `TUGAPP_TEST_SOCKET`, as `instanceId` is; the rule is
+    /// `DataRoot.resolve`. Frozen on first access.
+    static let baseDataDir: URL = DataRoot.resolve(
+        env: ProcessInfo.processInfo.environment,
+        platformRoot: platformDataRoot
+    )
+
+    /// The user's real `Tug/` root, ignoring `TUG_DATA_DIR`.
+    static var platformDataRoot: URL {
         // Application Support directory. On macOS this resolves to
         // `~/Library/Application Support`; this matches what the
         // Rust `dirs::data_dir()` crate returns on macOS, keeping
