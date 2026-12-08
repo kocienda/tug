@@ -11,22 +11,33 @@
  * arc is the densest, least scannable thing in the column: a 36-character
  * uuid, an absolute path that wraps, and a comma-run of twelve file paths.
  *
- * The Ledger below has shipped: it is `SessionWheelTurn`
+ * The Shipped setting below is the row on main: `SessionWheelTurn`
  * (`components/tugways/cards/session-wheel-turn.tsx`), drawn by the
  * transcript's Wheel row from `lib/wheel-turn.ts`. This spike stays as the
  * place to judge it across the grammar's whole range, beside the prose it
- * replaced and the folded variant that did not ship. It reads the prompt's
- * own bytes back into clauses and sets them three ways:
+ * replaced and the cuts that might replace it. It reads the prompt's
+ * own bytes back into clauses and sets them five ways:
  *
  *   - **Prose**: the prompt as markdown, what the row showed before.
- *   - **Ledger**: a headline that says the act in three weights (verb, the
- *     step or document, the arc), then a hairline-quiet grid of labelled
- *     facts. Citations are grouped under the directory they share, so the
- *     file names line up as a column instead of running as a paragraph.
- *   - **Folded**: the headline alone, one line, with the routine facts (place,
- *     session, citations) behind a native disclosure. What is not routine, a
- *     step still open, a hand-off, a stale audit, a stop, uncommitted work,
- *     stays outside the fold, because that is the part worth reading.
+ *   - **Shipped**: the row on main, `SessionWheelTurn` exactly. It was chosen
+ *     here as "Blend": the first cut's labelled grid (a "Ledger") for the
+ *     steps, the place and the session, the session as its live atom, and
+ *     the citations as Brief's disclosure, open by default, one path to a
+ *     line aligned to the value column.
+ *   - **Brief**, **Names**, **Paths**: one shape, three ways to show the
+ *     citations. The shape: the headline; one quiet line for what is the
+ *     same on every turn of an arc (the steps left, the place, the session);
+ *     then any news (a hand-off, a stale audit, a stop, uncommitted work) as
+ *     a paragraph with a run-in label. No columns, and one typeface but
+ *     for paths and shas. Brief keeps the citations behind a count, Names
+ *     runs their file names inline, Paths lists each path on a line of its
+ *     own under the label.
+ *
+ * The first Ledger was judged on screen and found too busy: a directory
+ * column inside the value column, and a file atom with an icon and an
+ * underline for each of twelve citations. A Stacked cut (each label on its
+ * own line) made a routine turn half a screen tall. Blend kept the Ledger's
+ * grid for the facts and took Brief's plain paths for the citations.
  *
  * Every scenario below is a verbatim prompt the composer can produce, one per
  * shape of the grammar, so each treatment is judged across its whole range.
@@ -39,17 +50,25 @@ import React, { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 
 import type { SpikeDef } from "./spike-registry";
-import {
-  SessionWheelTurn,
-  WheelTurnFacts,
-  WheelTurnHeadline,
-  WheelTurnSteps,
-} from "@/components/tugways/cards/session-wheel-turn";
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import { parseWheelTurn, selectionSteps, wheelTurnFacts } from "@/lib/wheel-turn";
+import { ANNOTATION_CLASS } from "@/lib/annotator/types";
+import { cn } from "@/lib/utils";
+import {
+  parseWheelTurn,
+  selectionSteps,
+  wheelCommitText,
+  wheelSessionShort,
+  wheelTurnFacts,
+  type WheelFact,
+  type WheelTurn,
+} from "@/lib/wheel-turn";
+import {
+  SessionWheelTurn,
+  WheelTurnHeadline,
+} from "@/components/tugways/cards/session-wheel-turn";
 
 // ---------------------------------------------------------------------------
 // Fixtures: verbatim prompts, one per shape the composer produces
@@ -182,49 +201,246 @@ const SCENARIOS: Scenario[] = [
 // The treatments
 // ---------------------------------------------------------------------------
 
-type Treatment = "shipped" | "ledger" | "folded";
+type Treatment = "shipped" | "ledger" | "brief" | "names" | "paths";
 
 const TREATMENTS: TugChoiceItem[] = [
   { value: "shipped", label: "Prose" },
-  { value: "ledger", label: "Ledger" },
-  { value: "folded", label: "Folded" },
+  { value: "ledger", label: "Shipped" },
+  { value: "brief", label: "Brief" },
+  { value: "names", label: "Names" },
+  { value: "paths", label: "Paths" },
 ];
 
 const TREATMENT_BLURB: Record<Treatment, string> = {
   shipped: "Before: the prompt's paragraphs as body text, every clause at the same weight.",
   ledger:
-    "Shipped, as the transcript draws it. The act as a headline, then every fact on a labelled row. Nothing is hidden; the eye lands on the verb and the step and can stop there.",
-  folded:
-    "The headline is the whole row. Place, session and citations are one press away; a hand-off, a stale audit, a stop or uncommitted work is never folded.",
+    "The row on main, chosen here as Blend: labelled rows for the steps, the place and the session (as its atom), and the citations as a disclosure, open by default, one path to a line.",
+  brief:
+    "The headline, one quiet line of what never changes within an arc, then any news. Citations are a count; press it for the paths.",
+  names:
+    "The same, with the cited files' names run inline after their label. Always visible, two or three lines.",
+  paths:
+    "The same, with every cited path on a line of its own, indented under the label. Always visible, a line per file.",
 };
+
+/** How a compact row shows its citations. */
+type CiteMode = "count" | "names" | "paths";
+
+/** A file as plain text that opens on a press: no icon, no rule at rest. */
+function FileText({
+  path,
+  root,
+  full,
+}: {
+  path: string;
+  root: string | null;
+  /** Show the directory, muted, ahead of the name. */
+  full: boolean;
+}): React.ReactElement {
+  const absolute =
+    root !== null && !path.startsWith("/") ? `${root.replace(/\/+$/, "")}/${path}` : path;
+  const slash = path.lastIndexOf("/");
+  return (
+    <span
+      className={cn("sp-wt-file", ANNOTATION_CLASS)}
+      data-tug-annotation="file-path"
+      data-path={absolute}
+      data-tug-focus="refuse"
+      data-no-activate=""
+      title={path}
+    >
+      {full && slash >= 0 ? <span className="sp-wt-file-dir">{path.slice(0, slash + 1)}</span> : null}
+      <span className="sp-wt-file-name">{slash < 0 ? path : path.slice(slash + 1)}</span>
+    </span>
+  );
+}
+
+function PathList({ paths, root }: { paths: string[]; root: string | null }): React.ReactElement {
+  return (
+    <ul className="sp-wt-list">
+      {paths.map((path) => (
+        <li key={path}>
+          <FileText path={path} root={root} full />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A paragraph that opens on its label; wrapped lines hang under the text. */
+function RunIn({
+  label,
+  tone,
+  children,
+}: {
+  label: string;
+  tone?: "caution";
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <p className="sp-wt-runin" data-tone={tone}>
+      <span className="sp-wt-label">{label}</span>
+      {children}
+    </p>
+  );
+}
+
+/** The steps left after the one in hand, as a phrase. */
+function stepsPhrase(turn: WheelTurn): string | null {
+  const steps = selectionSteps(turn);
+  if (steps === null) return null;
+  const after = steps.through - steps.inHand;
+  if (after === 0) return "the last step";
+  return after === 1 ? `then ${steps.through}` : `then ${steps.inHand + 1}–${steps.through}`;
+}
+
+/** What is the same on every turn of an arc, as one quiet line. */
+function Meta({ turn }: { turn: WheelTurn }): React.ReactElement | null {
+  const { place } = turn;
+  const items: React.ReactNode[] = [];
+  const steps = stepsPhrase(turn);
+  if (steps !== null) items.push(steps);
+  if (place !== null) {
+    items.push(
+      <span
+        className={cn("sp-wt-place", ANNOTATION_CLASS)}
+        data-tug-annotation="directory"
+        data-path={place.path}
+        data-tug-focus="refuse"
+        data-no-activate=""
+        title={place.path}
+      >
+        {place.kind === "worktree" ? "in its worktree" : "in the checkout"}
+      </span>,
+    );
+    items.push(<span title={place.session}>session {wheelSessionShort(place.session)}</span>);
+  }
+  if (items.length === 0) return null;
+  return (
+    <p className="sp-wt-meta">
+      {items.map((item, i) => (
+        <React.Fragment key={i}>
+          {i > 0 ? <span className="sp-wt-sep"> · </span> : null}
+          {item}
+        </React.Fragment>
+      ))}
+    </p>
+  );
+}
+
+function Names({ paths, root }: { paths: string[]; root: string | null }): React.ReactElement {
+  return (
+    <>
+      {paths.map((path) => (
+        <React.Fragment key={path}>
+          <FileText path={path} root={root} full={false} />{" "}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+/** One fact below the meta line: news, the brief, citations, what changed. */
+function CompactFact({
+  fact,
+  root,
+  cites,
+}: {
+  fact: WheelFact;
+  root: string | null;
+  cites: CiteMode;
+}): React.ReactElement | null {
+  const { value } = fact;
+  switch (value.kind) {
+    case "text":
+      return (
+        <RunIn label={fact.label} tone={fact.tone}>
+          {value.text}
+        </RunIn>
+      );
+    case "files":
+      return (
+        <RunIn label={fact.label}>
+          <Names paths={value.paths} root={root} />
+        </RunIn>
+      );
+    case "cites": {
+      const paths = value.groups.flatMap((group) => group.paths);
+      if (cites === "names") {
+        return (
+          <RunIn label={fact.label}>
+            <Names paths={paths} root={root} />
+          </RunIn>
+        );
+      }
+      if (cites === "paths") {
+        return (
+          <div className="sp-wt-block">
+            <span className="sp-wt-label">{fact.label}</span>
+            <PathList paths={paths} root={root} />
+          </div>
+        );
+      }
+      return (
+        <details className="sp-wt-block sp-wt-more">
+          <summary>
+            <span className="sp-wt-label">{fact.label}</span>
+            <ChevronRight className="sp-wt-chevron" size={12} aria-hidden />
+          </summary>
+          <PathList paths={paths} root={root} />
+        </details>
+      );
+    }
+    case "commits":
+      return (
+        <div className="sp-wt-block">
+          <span className="sp-wt-label">{fact.label}</span>
+          <ul className="sp-wt-list">
+            {value.commits.map((commit) => (
+              <li key={wheelCommitText(commit)}>
+                {commit.sha !== "" ? <span className="sp-wt-sha">{commit.sha} </span> : null}
+                <span className="sp-wt-subject">{commit.subject}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    // The steps, the place and the session are the meta line's.
+    default:
+      return null;
+  }
+}
+
+/** The shape Brief, Names and Paths share. */
+function Compact({ turn, cites }: { turn: WheelTurn; cites: CiteMode }): React.ReactElement {
+  const facts = wheelTurnFacts(turn);
+  const root = turn.place?.path ?? null;
+  const row = (fact: WheelFact): React.ReactElement => (
+    <CompactFact key={fact.key} fact={fact} root={root} cites={cites} />
+  );
+  return (
+    <div className="sp-wt">
+      <WheelTurnHeadline turn={turn} />
+      {/* The second line is the same line on every turn, so the eye learns
+          to skip it; the labelled lines then run as one group, news first. */}
+      <Meta turn={turn} />
+      {facts.filter((fact) => fact.exception).map(row)}
+      {facts.filter((fact) => !fact.exception).map(row)}
+    </div>
+  );
+}
 
 function Body({ treatment, text }: { treatment: Treatment; text: string }): React.ReactElement {
   const turn = treatment === "shipped" ? null : parseWheelTurn(text);
   // A prompt that does not read is shown as it is shown today.
   if (turn === null) return <TugMarkdownBlock initialText={text} className="sp-wt-prose" />;
-  // The shipped row, exactly as the transcript mounts it.
+  // The row on main, exactly as the transcript mounts it.
   if (treatment === "ledger") return <SessionWheelTurn turn={turn} />;
-  // Folded is the shipped row's own pieces, rearranged: the step run rides
-  // the summary, the routine facts sit behind it, the exceptions stay out.
-  const facts = wheelTurnFacts(turn);
-  const steps = selectionSteps(turn);
-  const count = turn.citations.length;
   return (
-    <div className="sp-wt">
-      <details className="sp-wt-fold">
-        <summary className="sp-wt-summary">
-          <ChevronRight className="sp-wt-chevron" size={14} aria-hidden />
-          <WheelTurnHeadline turn={turn} />
-          {steps !== null ? <WheelTurnSteps {...steps} /> : null}
-          {count > 0 ? <span className="sp-wt-count">{count} cited</span> : null}
-        </summary>
-        <WheelTurnFacts
-          turn={turn}
-          facts={facts.filter((fact) => !fact.exception && fact.key !== "steps")}
-        />
-      </details>
-      <WheelTurnFacts turn={turn} facts={facts.filter((fact) => fact.exception)} />
-    </div>
+    <Compact
+      turn={turn}
+      cites={treatment === "brief" ? "count" : treatment === "names" ? "names" : "paths"}
+    />
   );
 }
 
@@ -238,7 +454,7 @@ function SpikeWheelTurns(): React.ReactElement {
     <ResponderScope>
       <div className="sp-content" ref={responderRef as (el: HTMLDivElement | null) => void}>
         <section className="sp-section">
-          <h2 className="sp-section-title">One grammar, three settings</h2>
+          <h2 className="sp-section-title">One grammar, five settings</h2>
           <TugChoiceGroup
             className="sp-wt-choice"
             items={TREATMENTS}
@@ -277,12 +493,13 @@ function SpikeWheelTurns(): React.ReactElement {
               stage, and Copy still writes the prompt as sent.
             </li>
             <li>
-              The session is its eight-character short id with the uuid on hover. The worktree
-              path elides in the middle and keeps its tail, which is the arc's name.
+              Brief, Names and Paths say the place as a phrase, "in its worktree", with the path
+              on hover and the directory a press away: within an arc it never changes, and its
+              last component is the arc's own name. The session is its eight-character short id.
             </li>
             <li>
-              Citations group under their directory, so twelve paths read as a handful of rows of
-              file names. A shared directory is said once.
+              A file is its name as plain text that opens on a press, with no icon and no rule
+              at rest, so twelve of them read as a line of words rather than a row of buttons.
             </li>
           </ul>
         </section>

@@ -168,11 +168,8 @@ describe("parseWheelTurn", () => {
       "in implement — stopped by you",
       "a.rs",
       "/repo/.tug/worktrees/demo",
-      "s-1",
-      "src/",
-      "a.rs",
-      "b.ts",
-      "./",
+      "src/a.rs",
+      "src/b.ts",
       "README.md",
       "abc1234 one",
     ]);

@@ -37,55 +37,127 @@
   --tugx-md-block-padding-x: 0;
 }
 
-/* ---- Folded: the headline is the row ------------------------------------- */
+/* ---- Brief, Names, Paths: one column, no gutter --------------------------- */
 
+/* Two sizes under the headline and no more: text one step down from the
+   body, labels two steps down in small capitals. Mono is spent only on paths
+   and shas. Every line starts on the body's left edge; a wrapped line hangs
+   one indent in, and so does a list under its label. */
 .sp-wt {
+  --sp-wt-indent: 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: var(--tug-space-sm);
+  gap: var(--tug-space-xs);
   min-width: 0;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-.sp-wt-fold {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* The headline keeps the transcript's body size. */
+.sp-wt > .session-wheel-turn-headline {
+  font-size: var(--tug-font-size-md);
 }
 
-.sp-wt-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--tug-space-md);
-  row-gap: var(--tug-space-2xs);
+.sp-wt-meta,
+.sp-wt-runin {
+  margin: 0;
+}
+
+/* What never changes within an arc: one muted line. */
+.sp-wt-meta {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-wt-sep {
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+.sp-wt-place:hover {
+  text-decoration: underline;
+}
+
+/* A run-in paragraph: the label leads the first line, the rest hang. */
+.sp-wt-runin {
+  padding-inline-start: var(--sp-wt-indent);
+  text-indent: calc(-1 * var(--sp-wt-indent));
+}
+
+.sp-wt-runin[data-tone="caution"] {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+.sp-wt-label {
+  margin-inline-end: 0.75em;
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+/* A file is words until the pointer is on it. */
+.sp-wt-file {
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.sp-wt-runin .sp-wt-file {
+  margin-inline-end: 0.6em;
+}
+
+.sp-wt-file:hover .sp-wt-file-name {
+  text-decoration: underline;
+}
+
+.sp-wt-file-dir {
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+/* A list under its label: paths, or what changed. One item to a line. */
+.sp-wt-list {
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--sp-wt-indent);
+  list-style: none;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.6;
+}
+
+.sp-wt-sha {
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+.sp-wt-subject {
+  font-family: var(--tug-font-family-sans, inherit);
+  font-size: var(--tug-font-size-sm);
+}
+
+/* Brief: the citations behind their count. */
+.sp-wt-more > summary {
+  display: inline-flex;
+  align-items: center;
   list-style: none;
   cursor: default;
 }
 
-.sp-wt-summary::-webkit-details-marker {
+.sp-wt-more > summary::-webkit-details-marker {
   display: none;
 }
 
-/* The chevron hangs in the gutter so the verb keeps the body's left edge. */
+.sp-wt-more > summary:hover .sp-wt-label {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
 .sp-wt-chevron {
-  align-self: center;
-  flex: 0 0 auto;
-  margin-inline: calc(-1 * (14px + var(--tug-space-xs))) calc(-1 * var(--tug-space-sm));
+  margin-inline-start: -0.4em;
   color: var(--tug7-element-global-text-normal-subtle-rest);
   transition: transform 120ms ease;
 }
 
-.sp-wt-fold[open] .sp-wt-chevron {
+.sp-wt-more[open] .sp-wt-chevron {
   transform: rotate(90deg);
 }
 
-.sp-wt-count {
-  margin-inline-start: auto;
-  font-size: var(--tug-font-size-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-wt-fold[open] > .session-wheel-turn-facts {
-  margin-block-start: var(--tug-space-sm);
-}

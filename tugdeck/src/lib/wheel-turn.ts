@@ -391,9 +391,11 @@ export function wheelTurnFacts(turn: WheelTurn): WheelFact[] {
 /**
  * The row as transcript Find reads it: one unit per marked container, in the
  * order the row draws them. The headline sentence, the arc's name, then each
- * fact's value; labels are chrome and the step numerals are a figure, so
- * neither is a unit. `session-wheel-turn.tsx` marks exactly these, and
- * `at0602` fails on any disagreement.
+ * fact's value; labels are chrome, the step numerals are a figure, and the
+ * session is its live atom, whose words are the ledger's, so none of them is
+ * a unit. Files are a unit each: a name, or a cited path whole.
+ * `session-wheel-turn.tsx` marks exactly these, and `at0602` fails on any
+ * disagreement.
  */
 export function wheelTurnFindUnits(turn: WheelTurn): string[] {
   const units = [wheelHeadlineText(wheelTurnHeadline(turn)), turn.arc];
@@ -408,13 +410,12 @@ export function wheelTurnFindUnits(turn: WheelTurn): string[] {
         units.push(value.path);
         break;
       case "session":
-        units.push(wheelSessionShort(value.id));
         break;
       case "files":
         units.push(...value.paths.map(basename));
         break;
       case "cites":
-        for (const group of value.groups) units.push(group.dir, ...group.paths.map(basename));
+        for (const group of value.groups) units.push(...group.paths);
         break;
       case "commits":
         units.push(...value.commits.map(wheelCommitText));

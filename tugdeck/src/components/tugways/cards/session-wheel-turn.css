@@ -156,34 +156,103 @@
   box-shadow: 0 1px 0 0 currentColor;
 }
 
-/* ---- Citations: one row per directory, file names as a column ------------- */
+/* ---- Files: words, not buttons -------------------------------------------- */
 
-.session-wheel-turn-cites,
-.session-wheel-turn-commits {
-  display: grid;
-  column-gap: var(--tug-space-md);
-  row-gap: var(--tug-space-2xs);
-  align-items: baseline;
-  min-width: 0;
+/* A file is plain mono text that opens on a press. No icon and no rule at
+   rest, so a list of twelve reads as a list; the name underlines under the
+   pointer. The global annotation rule draws nothing here at rest. */
+.session-wheel-turn-file {
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  white-space: nowrap;
+  text-decoration: none;
 }
 
-.session-wheel-turn-cites {
-  grid-template-columns: max-content minmax(0, 1fr);
+.session-wheel-turn-file:hover .session-wheel-turn-file-name {
+  text-decoration: underline;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-cite-dir {
-  font-family: var(--tug-font-family-mono);
-  font-size: var(--tug-font-size-2xs);
+.session-wheel-turn-file-dir {
   color: var(--tug7-element-global-text-normal-subtle-rest);
-  white-space: nowrap;
 }
 
 .session-wheel-turn-files {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--tug-space-md);
+  column-gap: 1.25em;
   row-gap: var(--tug-space-2xs);
   min-width: 0;
+}
+
+/* Paths one to a line. */
+.session-wheel-turn-paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.6;
+}
+
+/* ---- What changed: one commit to a line ----------------------------------- */
+
+.session-wheel-turn-commits {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--tug-space-2xs);
+  min-width: 0;
+}
+
+/* ---- Citations: a disclosure, open, that reads as one more row ------------ */
+
+/* The grids before and after the citations sit as close to them as the
+   grid's own rows sit to each other, so the three read as one grid. */
+.session-wheel-turn-facts + .session-wheel-turn-cites,
+.session-wheel-turn-cites + .session-wheel-turn-facts {
+  margin-block-start: calc(var(--tug-space-xs) - var(--tug-space-sm));
+}
+
+.session-wheel-turn-cites {
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.5;
+}
+
+.session-wheel-turn-cites-summary {
+  display: inline-flex;
+  align-items: baseline;
+  list-style: none;
+  cursor: default;
+}
+
+.session-wheel-turn-cites-summary::-webkit-details-marker {
+  display: none;
+}
+
+.session-wheel-turn-cites-summary .session-wheel-turn-label {
+  margin-inline-end: 0.5em;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-cites-summary:hover .session-wheel-turn-label {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-chevron {
+  align-self: center;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+  transition: transform 120ms ease;
+}
+
+.session-wheel-turn-cites[open] .session-wheel-turn-chevron {
+  transform: rotate(90deg);
+}
+
+/* The list hangs from the value column — the grid's label measure plus its
+   gap — and rises to the summary's line, so the first path sits beside its
+   label as a value sits beside its label in the rows above. */
+.session-wheel-turn-cites > .session-wheel-turn-paths {
+  padding-inline-start: calc(6.5rem + var(--tug-space-lg));
+  margin-block-start: -1.5em;
 }
