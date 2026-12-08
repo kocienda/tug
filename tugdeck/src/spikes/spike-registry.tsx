@@ -55,6 +55,7 @@ import { spike as workspaceSessionRowSpike } from "./spike-workspace-session-row
 import { spike as cycleBandSpike } from "./spike-cycle-band";
 import { spike as cycleProgressionSpike } from "./spike-cycle-progression";
 import { spike as cycleGlanceSpike } from "./spike-cycle-glance";
+import { spike as wheelTurnsSpike } from "./spike-wheel-turns";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -137,6 +138,7 @@ export const SPIKES: readonly SpikeDef[] = [
   cycleBandSpike,
   cycleProgressionSpike,
   cycleGlanceSpike,
+  wheelTurnsSpike,
 ].sort((a, b) => a.title.localeCompare(b.title));
 
 /**
