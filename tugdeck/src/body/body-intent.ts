@@ -34,6 +34,7 @@ import { subscribeToListCardBindingsOk } from "../lib/session-ledger-events";
 import { cardSessionBindingStore, type CardSessionMode } from "../lib/card-session-binding-store";
 import { sessionLineStore } from "../lib/session-line-store";
 import { markHarnessSession } from "../lib/harness-sessions";
+import type { OpeningCommand } from "../lib/opening-command-runner";
 
 /**
  * What the body does, with the card's state as the shell held it when it
@@ -57,7 +58,7 @@ type BodyIntentKind =
       tugSessionId: string;
       projectDir: string;
       reason: ReloadReason;
-      openingCommand?: { name: string; args: string };
+      openingCommand?: OpeningCommand;
     }
   | {
       kind: "new";
@@ -129,14 +130,20 @@ function parseIntentKind(r: Record<string, unknown>): BodyIntentKind | null {
       };
     case "fresh": {
       if (!str(r.tugSessionId) || !str(r.projectDir) || !isReloadReason(r.reason)) return null;
-      const opening = r.openingCommand as { name?: unknown; args?: unknown } | undefined;
+      const opening = r.openingCommand as
+        | { name?: unknown; args?: unknown; model?: unknown }
+        | undefined;
+      // The model rides with the command: a per-model Run in New Session row
+      // names it, and dropping it here opened the card on the default model.
+      const model =
+        opening !== undefined && str(opening.model) ? { model: opening.model } : {};
       return {
         kind: "fresh",
         tugSessionId: r.tugSessionId,
         projectDir: r.projectDir,
         reason: r.reason,
         ...(opening !== undefined && str(opening.name) && typeof opening.args === "string"
-          ? { openingCommand: { name: opening.name, args: opening.args } }
+          ? { openingCommand: { name: opening.name, args: opening.args, ...model } }
           : {}),
       };
     }
