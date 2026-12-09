@@ -507,17 +507,20 @@ db-inspect DB *ARGS:
     esac
     [ -f "$src" ] || { echo "no such database: $src" >&2; exit 1; }
     tmp="$(mktemp -d /tmp/tug-db-inspect.XXXXXX)"
+    bash tugrust/scripts/report-phase.sh db-inspect 0 "copy" --of "copy" "query"
     cp -p "$src" "$tmp/"
     for ext in -wal -shm; do
         [ -f "$src$ext" ] && cp -p "$src$ext" "$tmp/"
     done
     db="$tmp/$(basename "$src")"
     echo "inspecting COPY at $db (live files untouched)" >&2
+    bash tugrust/scripts/report-phase.sh db-inspect 1 "query"
     if [ -n {{ quote(ARGS) }} ]; then
         sqlite3 "$db" {{ quote(ARGS) }}
     else
         sqlite3 "$db"
     fi
+    bash tugrust/scripts/report-phase.sh db-inspect 2
 
 # Regenerate the Rust session-tag lexicon from its TypeScript source.
 # tugdeck/src/lib/session-tag-lexicon.ts owns the words; the ledger's mint
