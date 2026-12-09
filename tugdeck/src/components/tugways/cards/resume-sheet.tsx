@@ -16,10 +16,13 @@
  *
  * Picking a non-live session resumes it (`fireRestore` — same path the full
  * picker's Open uses, which a live card's rebind goes through); "New session"
- * spawns a fresh one. Cancel / ESC / backdrop dismiss and leave the live
- * session intact. The wire send is deferred past the sheet's exit animation so
- * the binding flip doesn't unmount the sheet mid-animation (mirrors
- * `SessionProjectPicker`'s Open).
+ * spawns a fresh one, the same request `/clear` sends. Either way the card is
+ * leaving a session it holds, and neither send names it: tugcast closes every
+ * other session a card holds once its spawn is acknowledged, and a refused
+ * spawn leaves the card where it was. Cancel / ESC / backdrop dismiss and
+ * leave the live session intact. The wire send is deferred past the sheet's
+ * exit animation so the binding flip doesn't unmount the sheet mid-animation
+ * (mirrors `SessionProjectPicker`'s Open).
  *
  * Compositional — composes `TugSheet`, `TugListView`, `TugPushButton`; the
  * reused session cells keep their own tokens ([L20]).
@@ -59,11 +62,7 @@ import {
 import { useSessionLedger } from "@/lib/session-ledger-store";
 import { SESSIONS_CELL_RENDERERS, PickerCellProvider } from "./session-picker-cells";
 import { getConnection } from "@/lib/connection-singleton";
-import {
-  provisionSpawnLine,
-  provisionSpawnTag,
-  sendSpawnSession,
-} from "@/lib/session-lifecycle";
+import { sendClearSession } from "@/lib/session-lifecycle";
 import { fireRestore } from "@/lib/session-restore";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import { sessionTagStore } from "@/lib/session-tag-store";
@@ -235,21 +234,11 @@ function ResumeSheetBody({
           fireRestore(cardId, sessionId, projectDir, connection, "restore-open");
         }, SHEET_EXIT_ANIMATION_MS);
       } else if (row.kind === "session-new") {
-        const sessionId = crypto.randomUUID();
-        const lineId = provisionSpawnLine(sessionId);
-        const tag = provisionSpawnTag(lineId);
         onClose("new");
         window.setTimeout(() => {
-          sendSpawnSession(
-            connection,
-            cardId,
-            sessionId,
-            projectDir,
-            "new",
-            "restore-open",
-            tag,
-            lineId,
-          );
+          // A new session in place of the bound one is what `/clear` sends.
+          const bound = cardSessionBindingStore.getBinding(cardId);
+          if (bound) sendClearSession(connection, cardId, bound);
         }, SHEET_EXIT_ANIMATION_MS);
       }
       // "loading" — inert.
