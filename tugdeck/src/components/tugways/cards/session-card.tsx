@@ -279,9 +279,9 @@ import {
   beginDirectoryChange,
   directoryChangeRefusal,
   firstPathAtomValue,
-  registerDirectoryChangeNotifier,
   resolveDirectoryTarget,
 } from "@/lib/directory-change";
+import { registerCardNotifier } from "@/lib/card-notifier";
 import { hostFactsStore } from "@/lib/host-facts-store";
 import { TugProgressIndicator } from "../tug-progress-indicator";
 import {
@@ -4077,12 +4077,14 @@ export function SessionCardBody({
     return false;
   };
 
-  // A `/cd` settles on its spawn ack, in action dispatch, which speaks
-  // through this card's pane bulletin by way of the notifier registered here
-  // ([L03]: the ack can land before any later effect would have run).
+  // A spawn's ack or refusal settles in action dispatch — a `/cd` that
+  // moved, and any swap tugcast refused — and speaks through this card's
+  // pane bulletin by way of the notifier registered here ([L03]: the answer
+  // can land before any later effect would have run). A notice that landed
+  // while the card was unmounted is raised by this registration.
   useLayoutEffect(
     () =>
-      registerDirectoryChangeNotifier(cardId, {
+      registerCardNotifier(cardId, {
         success: (message) => paneBulletinRef.current?.success(message),
         danger: (message) => paneBulletinRef.current?.danger(message),
       }),

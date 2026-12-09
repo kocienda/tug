@@ -3,11 +3,12 @@
  * registers every one of them; a body's card filter admits its own card's
  * acks and its own session's pushes and refuses every other card's and
  * session's. A refused spawn on a card that is still bound says why on that
- * card and leaves the picker's error store alone.
+ * card, mounted or not yet, and leaves the picker's error store alone.
  *
  * @covers tugdeck/src/lib/session-control-actions.ts
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import type { TugConnection } from "../../connection";
 import { _resetPageForTest, installPage } from "../../bus/page";
 import { _resetActionRegistryForTest, getRegistryHandler } from "../../action-registry";
 import {
@@ -18,8 +19,9 @@ import {
 import { cardSessionBindingStore } from "../card-session-binding-store";
 import {
   _resetDirectoryChangeForTests,
-  registerDirectoryChangeNotifier,
+  beginDirectoryChange,
 } from "../directory-change";
+import { _resetCardNotifierForTests, registerCardNotifier } from "../card-notifier";
 import { sessionSpawnErrorStore, spawnErrorMessage } from "../session-spawn-error-store";
 import { sessionRestoreRegistry } from "../session-restore";
 
@@ -143,6 +145,7 @@ describe("a refused spawn", () => {
   afterEach(() => {
     dangers.length = 0;
     _resetDirectoryChangeForTests();
+    _resetCardNotifierForTests();
     cardSessionBindingStore.clearBinding("bound");
     sessionSpawnErrorStore.clear("bound");
     sessionSpawnErrorStore.clear("unbound");
@@ -157,7 +160,7 @@ describe("a refused spawn", () => {
       projectDir: "/w",
       sessionMode: "new",
     });
-    registerDirectoryChangeNotifier("bound", {
+    registerCardNotifier("bound", {
       success: () => {},
       danger: (message) => dangers.push(message),
     });
@@ -189,8 +192,54 @@ describe("a refused spawn", () => {
     expect(cardSessionBindingStore.getBinding("bound")?.tugSessionId).toBe("s1");
   });
 
+  test("of a directory change says why in the wording every refusal uses", () => {
+    cardSessionBindingStore.setBinding("bound", {
+      tugSessionId: "s1",
+      lineId: "line-1",
+      workspaceKey: "/w",
+      projectDir: "/w",
+      sessionMode: "new",
+    });
+    registerCardNotifier("bound", {
+      success: () => {},
+      danger: (message) => dangers.push(message),
+    });
+    beginDirectoryChange({
+      cardId: "bound",
+      binding: cardSessionBindingStore.getBinding("bound")!,
+      targetDir: "/gone",
+      connection: { send: () => {} } as unknown as TugConnection,
+    });
+
+    refuse("bound", "does_not_exist");
+
+    expect(dangers).toEqual([spawnErrorMessage("does_not_exist")]);
+    expect(sessionSpawnErrorStore.get("bound")).toBe(null);
+    expect(cardSessionBindingStore.getBinding("bound")?.tugSessionId).toBe("s1");
+  });
+
+  test("on a bound card that is not mounted is said when the card mounts", () => {
+    cardSessionBindingStore.setBinding("bound", {
+      tugSessionId: "s1",
+      lineId: "line-1",
+      workspaceKey: "/w",
+      projectDir: "/w",
+      sessionMode: "new",
+    });
+
+    refuse("bound", "spawn_rate_limited");
+    expect(dangers).toEqual([]);
+    expect(sessionSpawnErrorStore.get("bound")).toBe(null);
+
+    registerCardNotifier("bound", {
+      success: () => {},
+      danger: (message) => dangers.push(message),
+    });
+    expect(dangers).toEqual([spawnErrorMessage("spawn_rate_limited")]);
+  });
+
   test("on an unbound card still reaches the picker's inline alert", () => {
-    registerDirectoryChangeNotifier("unbound", {
+    registerCardNotifier("unbound", {
       success: () => {},
       danger: (message) => dangers.push(message),
     });

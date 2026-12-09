@@ -41,10 +41,10 @@ import { takePendingReload } from "./reload-reasons";
 import { sendRequestInflight } from "./session-lifecycle";
 import { getConnection } from "./connection-singleton";
 import {
-  directoryChangeNotifier,
   settleDirectoryChangeAck,
   settleDirectoryChangeError,
 } from "./directory-change";
+import { notifyCard } from "./card-notifier";
 import { decodeSessionUpdated, type CardBinding } from "../protocol";
 import { cardServicesStore } from "./card-services-store";
 import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
@@ -376,7 +376,7 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
     // already closed the session the card moved away from.
     const movedTo = settleDirectoryChangeAck(cardId, tugSessionId);
     if (movedTo !== null) {
-      directoryChangeNotifier(cardId)?.success(`Moved to ${movedTo}`);
+      notifyCard(cardId, "success", `Moved to ${movedTo}`);
     }
     // Seed the chip's name/tag caches straight off the bind ack so a bound
     // card shows its identity immediately — never stranded on the id-hash
@@ -663,27 +663,27 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
       return;
     }
     const reason = typeof payload.detail === "string" ? payload.detail : "unknown";
-    // A refused directory change leaves the card on its old session, still
-    // bound and still working — so it says why on the card and stops here,
-    // rather than dropping the card to the picker.
-    const refusedMove = settleDirectoryChangeError(cardId, reason);
-    if (refusedMove !== null) {
-      notifySpawnRejected(cardId);
-      directoryChangeNotifier(cardId)?.danger(refusedMove);
-      return;
-    }
-    // Every other refused swap on a bound card — a `/clear`, a Resume-sheet
-    // pick — is the same case: tugcast closed nothing, the card is still on
-    // its session, and the picker that reads the error store is not showing.
-    // So it says why on the card, and the store is left alone, where an
-    // entry would sit unread until the card unmounted.
+    // A refused swap — a `/cd`, a `/clear`, a Resume-sheet pick — leaves
+    // the card where it was: tugcast closed nothing, the card is still on
+    // its session and still working, and the picker that reads the error
+    // store is not showing. So it says why on the card ([L31]), in the
+    // wording every other spawn refusal uses, and the store is left alone,
+    // where an entry would sit unread until the card unmounted. A pending
+    // move is settled either way, so its ack is not waited for.
     //
     // A Resume pick armed a restore hold beside its spawn, and no ack will
     // come to clear it: left standing, its timeout re-sends the resume
     // tugcast just refused. So it is dropped here as on the picker's path.
-    if (cardSessionBindingStore.getBinding(cardId) !== undefined) {
+    const refusedMove = settleDirectoryChangeError(cardId, reason) !== null;
+    if (refusedMove || cardSessionBindingStore.getBinding(cardId) !== undefined) {
       notifySpawnRejected(cardId);
-      directoryChangeNotifier(cardId)?.danger(spawnErrorMessage(reason));
+      const raised = notifyCard(cardId, "danger", spawnErrorMessage(reason));
+      logSessionLifecycle("spawn.refused_on_bound_card", {
+        card_id: cardId,
+        reason,
+        move: refusedMove,
+        raised,
+      });
       return;
     }
     sessionSpawnErrorStore.set(cardId, {

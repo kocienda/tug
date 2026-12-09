@@ -13,8 +13,8 @@
  *
  * The pending move is plain module state ([L02]: it is never rendered): the
  * `spawn_session_ok` / `spawn_session_error` actions read it to tell a move's
- * ack from any other, and speak through the per-card notifier the Session
- * card registers, so action dispatch needs no React access.
+ * ack from any other, and speak through the card's notifier
+ * (`lib/card-notifier.ts`), so action dispatch needs no React access.
  *
  * @module lib/directory-change
  */
@@ -37,14 +37,7 @@ interface PendingMove {
   readonly targetDir: string;
 }
 
-/** The bulletins a move's settle raises on its card. */
-export interface DirectoryChangeNotifier {
-  success(message: string): void;
-  danger(message: string): void;
-}
-
 const pendingMoves = new Map<string, PendingMove>();
-const notifiers = new Map<string, DirectoryChangeNotifier>();
 
 /** `dir` without trailing slashes, the root excepted. */
 function trimTrailingSlashes(dir: string): string {
@@ -120,24 +113,6 @@ export function resolveDirectoryTarget(args: {
   return joinPath(args.projectDir, text);
 }
 
-/** Register the bulletins a move on `cardId` settles through. */
-export function registerDirectoryChangeNotifier(
-  cardId: string,
-  notify: DirectoryChangeNotifier,
-): () => void {
-  notifiers.set(cardId, notify);
-  return () => {
-    if (notifiers.get(cardId) === notify) notifiers.delete(cardId);
-  };
-}
-
-/** The notifier registered for `cardId`, if the card is mounted. */
-export function directoryChangeNotifier(
-  cardId: string,
-): DirectoryChangeNotifier | undefined {
-  return notifiers.get(cardId);
-}
-
 /**
  * Send the move: a new session in `targetDir`, on a fresh line, forked from
  * the card's current session. The old session is not closed here.
@@ -207,8 +182,7 @@ export function settleDirectoryChangeError(
   return detail;
 }
 
-/** Test seam: forget every pending move and notifier. */
+/** Test seam: forget every pending move. */
 export function _resetDirectoryChangeForTests(): void {
   pendingMoves.clear();
-  notifiers.clear();
 }
