@@ -266,12 +266,7 @@ import {
   cardSessionBindingStore,
 } from "@/lib/card-session-binding-store";
 import { clipboardOriginProps } from "@/lib/clipboard-origin";
-import {
-  provisionSpawnTag,
-  provisionSpawnLine,
-  sendCloseSessionKeepingBinding,
-  sendSpawnSession,
-} from "@/lib/session-lifecycle";
+import { sendClearSession } from "@/lib/session-lifecycle";
 import { exportSession, isExportAvailable } from "@/lib/os-export";
 import {
   exportBaseName,
@@ -4573,35 +4568,18 @@ export function SessionCardBody({
       );
     },
     help: () => helpSheet.openHelpSheet(),
-    // Start a fresh session in this card ([#step-13b3]). Spawn a new session
-    // (the spawn ack flips this card's binding → `cardServicesStore` swaps in
-    // a fresh, empty store: the transcript resets without ever wiping it,
-    // [L23]), then close the old subprocess. The card stays bound throughout
-    // (old → new), so the project picker never flashes. The previous session
-    // persists on disk and is resumable via `/resume` if it had committed
-    // turns. No-op when the card isn't bound (nothing to clear). Reads the
-    // binding live at click time ([L07]).
+    // Start a fresh session in this card ([#step-13b3]). The spawn ack flips
+    // this card's binding, so `cardServicesStore` swaps in a fresh, empty
+    // store and the transcript resets without ever being wiped ([L23]). The
+    // card stays bound throughout (old → new), so the project picker never
+    // flashes. The previous session persists on disk and is resumable via
+    // `/resume` if it had committed turns. No-op when the card isn't bound
+    // (nothing to clear). Reads the binding live at click time ([L07]).
     clear: () => {
       const binding = cardSessionBindingStore.getBinding(cardId);
       const connection = getConnection();
       if (binding === undefined || connection === null) return;
-      const newSessionId = crypto.randomUUID();
-      // `/clear` is a plain `/new`: a fresh line, not the card's ([P03]). The
-      // server births it and answers with `session_line_rebound`, which is what
-      // re-seats the binding and starts the card's identity over.
-      const lineId = provisionSpawnLine(newSessionId);
-      sendSpawnSession(
-        connection,
-        cardId,
-        newSessionId,
-        binding.projectDir,
-        "new",
-        // A `/clear` shows a different session afterwards; building it is an open.
-        "restore-open",
-        provisionSpawnTag(lineId),
-        lineId,
-      );
-      sendCloseSessionKeepingBinding(connection, cardId, binding.tugSessionId);
+      sendClearSession(connection, cardId, binding);
     },
     // `/private` — toggle this session out of the Overview.
     // Deliberately a composer command and nothing else: no menu row, no chord.

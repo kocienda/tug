@@ -379,6 +379,27 @@ describe("session CONTROL frame builders", () => {
     expect(moved.relocate_from).toBe("sess-1");
   });
 
+  test("encodeSpawnSession writes replaces only when a clear names the session it leaves", () => {
+    const plain = parsePayload(encodeSpawnSession("card-1", "sess-2", "/work/a"));
+    expect("replaces" in plain).toBe(false);
+    const cleared = parsePayload(
+      encodeSpawnSession(
+        "card-1",
+        "sess-2",
+        "/work/a",
+        "new",
+        undefined,
+        "azure-heron",
+        "line-2",
+        undefined,
+        undefined,
+        "sess-1",
+      ),
+    );
+    expect(cleared.replaces).toBe("sess-1");
+    expect("relocate_from" in cleared).toBe(false);
+  });
+
   test("encodeSpawnSession omits tag when not provided", () => {
     const frame = encodeSpawnSession("card-1", "sess-1", "/work/alpha");
     const payload = parsePayload(frame);

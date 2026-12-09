@@ -196,6 +196,7 @@ export function sendSpawnSession(
   tag?: string,
   lineId?: string,
   relocateFrom?: string,
+  replaces?: string,
 ): void {
   const permissionMode = resolveSpawnPermissionMode(cardId);
   const effort = resolveSpawnEffort(cardId);
@@ -209,6 +210,7 @@ export function sendSpawnSession(
     lineId,
     relocateFrom,
     effort,
+    replaces,
   );
   logSessionLifecycle("spawn.frame_send", {
     card_id: cardId,
@@ -219,11 +221,47 @@ export function sendSpawnSession(
     tag: tag ?? "",
     line_id: lineId ?? "",
     relocate_from: relocateFrom ?? "",
+    replaces: replaces ?? "",
     effort: effort ?? "",
     reason,
   });
   notePendingReload(cardId, reason);
   connection.send(frame.feedId, frame.payload);
+}
+
+/**
+ * `/clear`: give `cardId` a fresh session in the directory it is already in.
+ *
+ * One frame: a `mode=new` spawn naming the card's current session as the one
+ * it `replaces` (see {@link encodeSpawnSession}). tugcast closes that session
+ * once the new one is acknowledged, and the ack flips the binding, which is
+ * what swaps in a fresh, empty store. A refused spawn closes nothing, and the
+ * card stays on the session it had.
+ *
+ * Returns the new tug session id.
+ */
+export function sendClearSession(
+  connection: TugConnection,
+  cardId: string,
+  current: { tugSessionId: string; projectDir: string },
+): string {
+  const newSessionId = crypto.randomUUID();
+  // A plain `/new`: a fresh line, not the card's ([P03]).
+  const lineId = provisionSpawnLine(newSessionId);
+  sendSpawnSession(
+    connection,
+    cardId,
+    newSessionId,
+    current.projectDir,
+    "new",
+    // A `/clear` shows a different session afterwards; building it is an open.
+    "restore-open",
+    provisionSpawnTag(lineId),
+    lineId,
+    undefined,
+    current.tugSessionId,
+  );
+  return newSessionId;
 }
 
 /**
@@ -254,10 +292,9 @@ export function sendCloseSession(
  * Send a `close_session` CONTROL frame for `(cardId, tugSessionId)` WITHOUT
  * touching the card binding.
  *
- * Used by `/clear` ([#step-13b3]): the card is being rebound to a *fresh*
- * session in the same breath, so the binding must stay put — it flips to the
- * new session on `spawn_session_ok`, and `cardServicesStore` swaps in a fresh
- * store on that flip. Only the old subprocess is torn down here. (Contrast
+ * Used by the test surface to drive a close under a card that stays bound.
+ * Like every `close_session`, it closes every bridge the card holds, so it is
+ * never the second half of a swap: see {@link sendClearSession}. (Contrast
  * {@link sendCloseSession}, which clears the binding because it means "the
  * card is going away.")
  */

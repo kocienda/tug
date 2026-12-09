@@ -696,6 +696,13 @@ export type SpawnSessionMode = "new" | "resume";
  * `projectDir` and closes it once the new one is acknowledged. Omitted for
  * every other spawn.
  *
+ * `replaces` names the card's current tug session when this spawn is a
+ * `/clear`: a fresh conversation in the same directory. tugcast closes that
+ * session once the new one is acknowledged, and leaves it alone if the spawn
+ * is refused. The deck sends no `close_session` of its own for it, because
+ * that close sweeps every bridge the card holds, the new one included.
+ * Omitted for every other spawn.
+ *
  * `effort` is the card's seed reasoning-effort level, resolved the way
  * `permissionMode` is: the card's own remembered level, else the deck-wide
  * default. Forwarded as `effort` so tugcast passes `--effort` to tugcode and
@@ -714,6 +721,7 @@ export function encodeSpawnSession(
   lineId?: string,
   relocateFrom?: string,
   effort?: string,
+  replaces?: string,
 ): Frame {
   const payload: Record<string, string> = {
     card_id: cardId,
@@ -735,6 +743,9 @@ export function encodeSpawnSession(
   }
   if (effort !== undefined) {
     payload.effort = effort;
+  }
+  if (replaces !== undefined) {
+    payload.replaces = replaces;
   }
   return controlFrame("spawn_session", payload);
 }
