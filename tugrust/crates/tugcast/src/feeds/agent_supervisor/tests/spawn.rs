@@ -1675,3 +1675,93 @@ async fn a_clear_sent_twice_closes_nothing_the_second_time() {
     assert!(holds(&sup, "new").await);
     assert_eq!(sup.ledger.lock().await.len(), 1);
 }
+
+// ---- The Resume sheet: a bound card opening another conversation ----
+
+fn resume_replacing_payload(card_id: &str, tug_session_id: &str, replaces: &str) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({
+        "action": "spawn_session",
+        "card_id": card_id,
+        "tug_session_id": tug_session_id,
+        "project_dir": test_project_dir(),
+        "session_mode": "resume",
+        "replaces": replaces,
+    }))
+    .unwrap()
+}
+
+/// **What the Resume sheet used to send, and what it left behind.** A spawn
+/// for a conversation on another line names nothing to close, and tugcast
+/// retires a card's bridge on its own only for a segment of the same line
+/// ([B03]). So the card ends up holding two, and the one it left is still
+/// running, and still reads live to anything that would resume it.
+#[tokio::test]
+async fn a_spawn_on_another_line_leaves_the_cards_first_session_open() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("spawn_session", &resume_payload("card-1", "other"), 10)
+        .await
+        .expect_handled();
+
+    assert!(
+        holds(&sup, "old").await,
+        "nothing named it, so nothing closed it"
+    );
+    assert!(holds(&sup, "other").await);
+}
+
+/// The sheet's pick names the session the card leaves, as a `/clear` does,
+/// and the swap is the same one: `replaces` is read on a resume too.
+#[tokio::test]
+async fn a_resume_closes_the_session_it_replaces() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control(
+        "spawn_session",
+        &resume_replacing_payload("card-1", "other", "old"),
+        10,
+    )
+    .await
+    .expect_handled();
+
+    assert!(
+        !holds(&sup, "old").await,
+        "the session the card left is closed"
+    );
+    assert!(holds(&sup, "other").await);
+    let live = sup.ledger.lock().await;
+    let entry = live
+        .get(&TugSessionId::new("other"))
+        .expect("entry")
+        .lock()
+        .await;
+    assert_ne!(entry.spawn_state, SpawnState::Closed);
+    assert_eq!(entry.card_id.as_deref(), Some("card-1"));
+}
+
+/// A resume that names the session it is resuming replaces nothing: the
+/// card is where it was.
+#[tokio::test]
+async fn a_resume_naming_its_own_session_closes_nothing() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control(
+        "spawn_session",
+        &resume_replacing_payload("card-1", "old", "old"),
+        10,
+    )
+    .await
+    .expect_handled();
+
+    assert!(holds(&sup, "old").await);
+    assert_eq!(sup.ledger.lock().await.len(), 1);
+}

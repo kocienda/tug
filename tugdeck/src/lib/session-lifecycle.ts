@@ -230,7 +230,8 @@ export function sendSpawnSession(
 }
 
 /**
- * `/clear`: give `cardId` a fresh session in the directory it is already in.
+ * `/clear`, and the Resume sheet's "New session": give `cardId` a fresh
+ * session in the directory it is already in.
  *
  * One frame: a `mode=new` spawn naming the card's current session as the one
  * it `replaces` (see {@link encodeSpawnSession}). tugcast closes that session
