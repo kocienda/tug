@@ -1833,6 +1833,32 @@ async fn a_resume_of_the_same_line_leaves_the_card_one_session() {
     assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["root".to_string()]);
 }
 
+/// A resume of the session the card already holds is not a swap: the card is
+/// where it was, and the rule that closes every other session spares the one
+/// the spawn names. From #181, which pinned it while the sheet still named
+/// what it left.
+#[tokio::test]
+async fn a_resume_of_the_session_the_card_holds_closes_nothing() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("spawn_session", &resume_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["old".to_string()]);
+    assert_eq!(sup.ledger.lock().await.len(), 1);
+    let live = sup.ledger.lock().await;
+    let entry = live
+        .get(&TugSessionId::new("old"))
+        .expect("entry")
+        .lock()
+        .await;
+    assert_ne!(entry.spawn_state, SpawnState::Closed);
+}
+
 /// After a restart the supervisor holds an idle entry for every row that ever
 /// carried a card's id, closed rows included. Those are the card's history,
 /// not sessions it is leaving: a card restoring its session drops them and
