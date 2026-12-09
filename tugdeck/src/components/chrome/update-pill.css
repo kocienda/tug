@@ -153,9 +153,10 @@
  * A pill that came back from a closing wizard is the destination of a run of
  * zoom rectangles, and `update-pill.tsx` marks it with `data-zoom` before first
  * paint when that is what happened. Under the attribute the pill holds at
- * nothing until the run lands and then takes the `fast` fade, so the last
- * rectangle and the pill's edge coincide rather than the pill sitting there
- * being travelled toward.
+ * nothing through the run's first three-fifths and fades in over the rest
+ * (`zoom-rects.css` publishes both figures), so it comes up under the last
+ * rectangles and finishes with them rather than sitting there being
+ * travelled toward.
  *
  * `backwards` is what holds it at `opacity: 0` through the delay. Opacity only,
  * with no scale term: a 1px border on a scaled box thickens with it, which is
@@ -173,6 +174,6 @@
 
 .tugx-update-pill[data-zoom] {
   animation:
-    update-pill-zoom-in var(--tug-motion-duration-fast) ease-out
-    var(--tugx-zoom-run-duration, 600ms) backwards;
+    update-pill-zoom-in var(--tugx-zoom-surface-fade, 140ms) ease-out
+    var(--tugx-zoom-surface-delay, 210ms) backwards;
 }

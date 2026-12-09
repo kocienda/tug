@@ -69,8 +69,8 @@
  * `to` leaves by the overlays' shared exit (`overlay-motion.ts`): the
  * panel and scrim fade out over 200ms while Radix stays open, and Radix
  * closes when the exit settles or at its deadline. A close a zoom carries
- * skips that fade — the panel goes at once and the rectangles carry it, with
- * the scrim's stand-in lingering behind them.
+ * shortens that fade to the run's first two-fifths, so the panel and the
+ * scrim are going as the rectangles leave the panel.
  *
  * A cancel — the Cancel button, Escape, ⌘. — zooms back the way it came,
  * from the panel to the question's `from`, as a window closes back into its
@@ -78,17 +78,14 @@
  * closed snapshot returns, so the run is taken in the cancel with the panel
  * still standing. A question with no `from` cancels with the fade alone.
  *
- * ## The scrim comes last both ways
+ * ## The surface rides the run
  *
- * The scrim arrives late and leaves late, so the order reads as one gesture:
- * in, the rectangles run, the panel fades in where they landed, and only then
- * does the scrim dim the deck; out, the panel goes, the rectangles run, and
- * the scrim lifts after they have. In, the scrim wears the panel's marks —
- * `hold`, then `run` — with a delay one panel fade longer. Out, the alert's
- * scrim still unmounts at once (`tug-alert.css` says why its exit must name
- * no animation), so a stand-in that is no Radix node — dead to the pointer,
- * holding no lock — is planted in its place as it goes, held through the
- * run, and faded. A close with no run plants no stand-in.
+ * The panel and the scrim move with the rectangles, so the order reads as
+ * one gesture (`zoom-rects.ts` has the figures): in, they come up together
+ * over the run's last two-fifths, under its last frames; out, they fade
+ * together over its first two-fifths, as its first frames leave the panel.
+ * In, the scrim wears the panel's marks, `hold` and then `run`; out, the
+ * shared exit fades both.
  *
  * Laws: [L02] the question enters React through `useSyncExternalStore`;
  * [L06] the panel's look is the alert's CSS, keyed on Radix's `data-state`,
@@ -102,9 +99,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 
-import { runZoomRects, zoomRunDurationMs } from "@/components/chrome/zoom-rects";
-import { animate } from "@/components/tugways/tug-animator";
-import * as canvasOverlayRegistry from "@/lib/canvas-overlay-registry";
+import { runZoomRects, ZOOM_SURFACE_FADE_MS } from "@/components/chrome/zoom-rects";
 import { getTugTiming, isTugMotionEnabled } from "@/lib/scale-timing";
 import { useOverlayExit } from "@/components/tugways/overlay-motion";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
@@ -142,41 +137,6 @@ const COMMIT_LABELS: Record<WorkspaceNameRequest["verb"], string> = {
   duplicate: "Duplicate",
 };
 
-/** The scrim's fade, in and out, unscaled — the overlays' one 200ms (`OVERLAY_DURATION`). */
-const SCRIM_FADE_MS = 200;
-
-/** The stand-in scrim lingering after a close, if one is up. */
-let scrimStandIn: HTMLDivElement | null = null;
-
-function dropScrimStandIn(): void {
-  if (scrimStandIn !== null) scrimStandIn.remove();
-  scrimStandIn = null;
-}
-
-/**
- * Plant a stand-in for the scrim the closing panel takes with it, hold it
- * through the zoom run, then fade it. Called only when a run planted, so
- * reduced motion never reaches it.
- */
-function lingerScrim(): void {
-  dropScrimStandIn();
-  const root = canvasOverlayRegistry.getRoot();
-  if (root === null) return;
-  const el = document.createElement("div");
-  el.className = "tug-workspace-name-scrim-stand-in";
-  el.dataset.slot = "tug-workspace-name-scrim-stand-in";
-  root.appendChild(el);
-  scrimStandIn = el;
-  void animate(el, [{ opacity: 1 }, { opacity: 0 }], {
-    duration: SCRIM_FADE_MS,
-    delay: zoomRunDurationMs("sheet"),
-    easing: "ease-in",
-  }).finished.finally(() => {
-    if (scrimStandIn === el) dropScrimStandIn();
-    else el.remove();
-  });
-}
-
 export function WorkspaceNameDialog(): React.ReactElement {
   const request = useSyncExternalStore(subscribeWorkspaceNameRequest, getWorkspaceNameRequest);
   const deck = useGateDeck();
@@ -200,8 +160,8 @@ export function WorkspaceNameDialog(): React.ReactElement {
   // The panel as it stands: what the zoom out measures.
   const contentRef = useRef<HTMLDivElement | null>(null);
   // The overlays' shared exit. Radix follows `presented`, which outlasts `open` by
-  // the length of the fade; a zoom that carries the panel skips it.
-  const { shown: presented, skipNextExit } = useOverlayExit({
+  // the length of the fade; a zoom that carries the panel shortens it.
+  const { shown: presented, shortenNextExit } = useOverlayExit({
     open,
     panelRef: contentRef,
     scrimRef: overlayRef,
@@ -220,15 +180,14 @@ export function WorkspaceNameDialog(): React.ReactElement {
         if (from !== null && node !== null) {
           const box = node.getBoundingClientRect();
           if (runZoomRects({ top: box.top, left: box.left, width: box.width, height: box.height }, from, "sheet")) {
-            lingerScrim();
-            skipNextExit();
+            shortenNextExit(ZOOM_SURFACE_FADE_MS);
           }
         }
         setAnswered(request.seq);
       }
       deck.answerWorkspaceName(request.seq, name);
     },
-    [open, request.waiting, request.seq, deck, skipNextExit],
+    [open, request.waiting, request.seq, deck, shortenNextExit],
   );
   const cancel = useCallback(() => answer(null), [answer]);
 
@@ -266,8 +225,6 @@ export function WorkspaceNameDialog(): React.ReactElement {
       zoomedSeqRef.current = question.seq;
       const from = question.from;
       if (from === null) return;
-      // A fresh question takes down any stand-in a last close left lifting.
-      dropScrimStandIn();
       // A run that would plant nothing — reduced motion, a zero timing
       // scale — marks nothing, so the panel is up on its first frame.
       if (!isTugMotionEnabled() || getTugTiming() === 0) return;
@@ -319,11 +276,10 @@ export function WorkspaceNameDialog(): React.ReactElement {
       if (node === null) return;
       const box = node.getBoundingClientRect();
       if (runZoomRects({ top: box.top, left: box.left, width: box.width, height: box.height }, next.to, "sheet")) {
-        lingerScrim();
-        skipNextExit();
+        shortenNextExit(ZOOM_SURFACE_FADE_MS);
       }
     });
-  }, [skipNextExit]);
+  }, [shortenNextExit]);
 
   return (
     <Dialog.Root

@@ -1,0 +1,242 @@
+/*
+ * spike-zoom-rects — a miniature window for judging zoom runs: a rail with a
+ * `+`, a deck, an update pill, and a surface the run raises and puts away.
+ *
+ * Every pose that moves is written by `spike-zoom-rects.tsx` through
+ * TugAnimator ([L13]); this file owns the stage's furniture, the pens, and
+ * the poses things rest in before the first run.
+ *
+ * @tug-pairings
+ * | Element                                          | Surface                                              | Role          | Context |
+ * |--------------------------------------------------|------------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest    | informational | .sp-zr-caption, .sp-zr-rail-head, .sp-zr-rail-row |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-overlay-rest    | content       | .sp-zr-panel-title |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-overlay-rest    | informational | .sp-zr-panel-text, .sp-zr-panel-field |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-overlay-primary-normal-dim-rest       | control       | .sp-zr-rect stroke |
+ * | --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-overlay-primary-normal-dim-rest       | control       | .sp-zr-rect stroke, accent pen |
+ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-zr-caption {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-zr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+.sp-zr-tuner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  max-width: 460px;
+}
+
+/* ---- The stage: a window in miniature ---- */
+
+.sp-zr-stage {
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-default-rest);
+}
+
+.sp-zr-rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 150px;
+  padding: var(--tug-space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  border-right: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-zr-rail-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-zr-rail-row {
+  padding: var(--tug-space-2xs) var(--tug-space-xs);
+  border-radius: var(--tug-radius-sm);
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-zr-rail-row[data-current="true"] {
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.sp-zr-deck {
+  position: absolute;
+  inset: 0 0 0 150px;
+  padding: var(--tug-space-lg);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--tug-space-md);
+}
+
+.sp-zr-card {
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-sm);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* The pill hangs from the window's top edge, right of centre, as the real one
+ * does. The wrapper is what the run measures. */
+.sp-zr-pill {
+  position: absolute;
+  top: 0;
+  right: 96px;
+}
+
+/* ---- The surface and its scrim ----
+ *
+ * Both rest at `opacity: 0`; a run's last act commits the pose it ended on
+ * inline, which is what holds the surface up between runs. The stage's
+ * `data-open` decides only whether the surface can be pressed.
+ */
+
+.sp-zr-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--tug7-surface-overlay-primary-normal-dim-rest);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sp-zr-panel {
+  position: absolute;
+  left: calc(50% - 150px);
+  top: 70px;
+  width: 300px;
+  padding: var(--tug-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 0.5rem;
+  background: var(--tug7-surface-global-primary-normal-overlay-rest);
+  box-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sp-zr-stage[data-scene="workspace"] .sp-zr-panel {
+  left: calc(50% - 130px);
+  top: 44px;
+  width: 260px;
+}
+
+.sp-zr-stage[data-open="true"] .sp-zr-panel {
+  pointer-events: auto;
+}
+
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-zr-panel-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-zr-panel-text {
+  margin: 0;
+  font-size: var(--tug-font-size-xs);
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-zr-panel-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding: var(--tug-space-xs) 0;
+}
+
+.sp-zr-panel-lines > span {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.sp-zr-panel-lines > span:nth-child(2) {
+  width: 82%;
+}
+
+.sp-zr-panel-lines > span:nth-child(3) {
+  width: 58%;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.sp-zr-panel-field {
+  padding: var(--tug-space-xs) var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-field-border-normal-plain-rest);
+  border-radius: var(--tug-radius-sm);
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-zr-panel-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--tug-space-xs);
+}
+
+/* ---- The rectangles ---- */
+
+.sp-zr-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* @tug-renders-on: --tug7-surface-overlay-primary-normal-dim-rest */
+.sp-zr-rect {
+  --sp-zr-pen: 1px;
+  position: absolute;
+  box-sizing: border-box;
+  border: var(--sp-zr-pen) solid var(--tug7-element-global-text-normal-default-rest);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sp-zr-stage[data-pen="ink"] .sp-zr-rect {
+  --sp-zr-pen: 2px;
+}
+
+.sp-zr-stage[data-pen="accent"] .sp-zr-rect {
+  --sp-zr-pen: 1.5px;
+  border-color: var(--tug7-element-tone-border-normal-accent-rest);
+}
+
+/* The shipped pen: a 2px stroke masked to a checkerboard anchored to the
+ * layer, as `zoom-rects.css` draws it. */
+.sp-zr-stage[data-pen="stipple"] .sp-zr-rect {
+  --sp-zr-pen: 2px;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1'/%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3C/svg%3E");
+  mask-size: calc(2 * var(--sp-zr-pen)) calc(2 * var(--sp-zr-pen));
+  mask-repeat: repeat;
+}

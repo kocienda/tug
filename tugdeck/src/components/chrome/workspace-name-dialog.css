@@ -3,8 +3,7 @@
  * open and close animation) comes from the inherited `tug-alert-overlay` /
  * `tug-alert-content` classes and the title and button row from the shared
  * `.tug-alert-*` classes; this file styles the field between them and the
- * zoom's sequencing. Its one color-setting rule is the scrim stand-in, which
- * wears the alert's own scrim alias.
+ * zoom's sequencing. It sets no colour.
  */
 
 .tug-workspace-name-dialog {
@@ -40,19 +39,19 @@
 
 /*
  * Zoomed in from the control that raised it: the panel is held hidden while
- * the zoom rectangles run, then fades in where the last one landed. Two
+ * the zoom rectangles start, then comes up under the last of them. Two
  * marks, because the run waits out the panel's own first frame: `hold` from
  * the mount, hidden with no animation at all, so the box measured for the run
- * is the panel at its real size; then `run` when the rectangles plant, a fade
- * with no scale term delayed until the last rectangle lands, so the stack of
- * them fades out as the panel fades in beneath it. `backwards` holds it at
- * `opacity: 0` through the delay; the shorthand resets what the alert's own
- * entrance wrote. The close is untouched. Neither mark is set when no run
- * would plant.
+ * is the panel at its real size; then `run` when the rectangles plant, the
+ * alert's own entrance, its fade and its settle from `scale(0.96)`, held off
+ * to the run's last two-fifths so it finishes with the run (`zoom-rects.css`
+ * publishes both figures). `backwards` holds it at `opacity: 0` through the
+ * delay; the shorthand resets what the alert's own entrance wrote. Neither
+ * mark is set when no run would plant.
  */
 @keyframes tug-workspace-name-zoom-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
 .tug-alert-content.tug-workspace-name-dialog[data-zoom="hold"][data-state="open"] {
@@ -62,14 +61,13 @@
 
 .tug-alert-content.tug-workspace-name-dialog[data-zoom="run"][data-state="open"] {
   animation:
-    tug-workspace-name-zoom-in calc(200ms * var(--tug-timing, 1)) ease-out
-    var(--tugx-zoom-run-duration, 600ms) backwards;
+    tug-workspace-name-zoom-in var(--tugx-zoom-surface-fade, 140ms) ease-out
+    var(--tugx-zoom-surface-delay, 210ms) backwards;
 }
 
 /*
- * The scrim comes last both ways. In, it wears the panel's marks and waits
- * one panel fade longer than the panel, so the deck dims only once the panel
- * has arrived where the rectangles landed and the last of them is gone.
+ * The scrim wears the panel's marks and its timing: the deck dims as the
+ * panel comes up. Out, the shared exit fades both together.
  */
 @keyframes tug-workspace-name-scrim-in {
   from { opacity: 0; }
@@ -83,23 +81,6 @@
 
 .tug-alert-overlay.tug-workspace-name-scrim[data-zoom="run"][data-state="open"] {
   animation:
-    tug-workspace-name-scrim-in calc(200ms * var(--tug-timing, 1)) ease-out
-    calc(var(--tugx-zoom-run-duration, 600ms) + 200ms * var(--tug-timing, 1)) backwards;
-}
-
-/*
- * Out, on a close a zoom carries, the panel and scrim go at once (the shared
- * exit is skipped so the rectangles carry the panel), so
- * `workspace-name-dialog.tsx` plants this stand-in as it goes: the scrim's
- * look and place, no Radix node, dead to the pointer. TugAnimator holds it
- * through the zoom run and then fades it. Any other close fades the real
- * scrim through the shared exit.
- */
-.tug-workspace-name-scrim-stand-in {
-  position: fixed;
-  inset: 0;
-  z-index: 99990;
-  pointer-events: none;
-  /* @tug-renders-on: --tugx-alert-overlay-bg */
-  background-color: var(--tugx-alert-overlay-bg);
+    tug-workspace-name-scrim-in var(--tugx-zoom-surface-fade, 140ms) ease-out
+    var(--tugx-zoom-surface-delay, 210ms) backwards;
 }

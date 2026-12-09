@@ -5,7 +5,7 @@
  * Geometry is written inline by `zoom-rects.ts`, one rectangle at a time, and
  * nothing here animates: the only animated property is opacity and it is driven
  * by TugAnimator ([B01], [L13]). What this file owns is the layer's place in
- * the window, the gray pen, and the `opacity: 0` a rectangle wears while it
+ * the window, the pen, and the `opacity: 0` a rectangle wears while it
  * waits for its step and after it.
  *
  * @tug-pairings
@@ -14,15 +14,19 @@
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-overlay-primary-normal-dim-rest     | control | .tugx-zoom-rect stroke over the wizard's and the naming sheet's scrim |
  */
 
-/* The run's unscaled length, published for the two arriving surfaces that
- * delay their reveal by it so the last rectangle and their own edge coincide
- * ([B06]). Cross-reference: must equal `ZOOM_RUN_DURATION_MS` in
- * `zoom-rects.ts`, the same way `DURATION_TOKEN_MAP` must equal `tug.css`.
+/* The run's figures, published for the surfaces it carries ([B06]): the fade
+ * an arriving surface takes over the run's last two-fifths, after the delay
+ * that makes the two end together with the run. A departing
+ * surface takes the same fade from the run's start, in TugAnimator
+ * (`overlay-motion.ts`'s `shortenNextExit`). Cross-reference: these must equal
+ * `ZOOM_SURFACE_DELAY_MS` and `ZOOM_SURFACE_FADE_MS` in `zoom-rects.ts`, the
+ * same way `DURATION_TOKEN_MAP` must equal `tug.css`.
  * Published already scaled by `--tug-timing`, the way the themes publish
- * `--tug-motion-duration-*`, so a reader writes the variable bare and there is
- * one place the scale is applied. */
+ * `--tug-motion-duration-*`, so a reader writes the variables bare and there
+ * is one place the scale is applied. */
 :root {
-  --tugx-zoom-run-duration: calc(600ms * var(--tug-timing, 1));
+  --tugx-zoom-surface-delay: calc(210ms * var(--tug-timing, 1));
+  --tugx-zoom-surface-fade: calc(140ms * var(--tug-timing, 1));
 }
 
 /* ---- The layer ----
@@ -51,42 +55,22 @@
 
 /* ---- A rectangle ----
  *
- * A 2px pen in the text colour, for both kinds of run. A classic Mac's pixel
- * was a seventy-second of an inch, most of two points on a display of today,
- * and its pen was black on white; a 1px stipple in the pill's accent was half
- * that weight at a fraction of the contrast, and the run did not carry. So
- * the pen is the original's size and the strongest ink the theme has
- * (2026-12-08). `box-sizing: border-box` keeps the pen inside the measured
- * box, so a rectangle on the source's rect is not larger than it.
- *
- * **The gray pen.** The original framed its rectangles in QuickDraw's 50 %
- * gray pattern, which on a plain surface is a line of alternate pixels. So
- * the stroke is masked to a checkerboard, two pen pixels to the tile, and
- * `zoom-rects.ts` writes each rectangle's `mask-position` as its own origin
- * undone, which anchors the pattern to the layer the way the pen's was
- * anchored to the screen: where two frames meet, their pixels agree. A solid
- * stroke was the first build's choice, over a dashed one that shimmered as
- * it moved and read as a selection marquee; these frames stand still for
- * their four ticks and the stipple is a pixel fine, so neither holds, and
- * the user asked on 2026-12-08 for the original's line. The mask is an
- * image, not a gradient, because a gradient tile this small rounds per tile.
+ * A solid 1px pen in the text colour, for both kinds of run: chosen in the
+ * Zoom Rects spike on 2026-12-09 over the classic's 2px stipple, which read
+ * coarse at a display's density. The strength each frame peaks at is the
+ * run's, written by TugAnimator, so the trail fades toward the source.
+ * `box-sizing: border-box` keeps the pen inside the measured box, so a
+ * rectangle on the source's rect is not larger than it.
  *
  * `opacity: 0` at rest is what a rectangle wears once its effect is retired.
  * Every rectangle is planted in the same frame under an effect the length of
- * the run, whose keyframes hold it at 0 before its step and after it. A
- * frame arrives whole and leaves whole, which is the draw and the erase the
- * original made.
+ * the run, whose keyframes hold it at 0 before its beat and after it.
  */
 .tugx-zoom-rect {
-  /* One pen pixel: the stroke's width and the checkerboard's cell. */
-  --tugx-zoom-pen: 2px;
   position: absolute;
   box-sizing: border-box;
   /* @tug-renders-on: --tug7-surface-overlay-primary-normal-dim-rest */
-  border: var(--tugx-zoom-pen) solid var(--tug7-element-global-text-normal-default-rest);
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1'/%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3C/svg%3E");
-  mask-size: calc(2 * var(--tugx-zoom-pen)) calc(2 * var(--tugx-zoom-pen));
-  mask-repeat: repeat;
+  border: 1px solid var(--tug7-element-global-text-normal-default-rest);
   opacity: 0;
   pointer-events: none;
 }

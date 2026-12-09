@@ -174,6 +174,7 @@ import {
   claimZoomRect,
   runZoomRects,
   stashZoomRect,
+  ZOOM_SURFACE_FADE_MS,
   zoomRunsCanPlant,
 } from "../chrome/zoom-rects";
 import { isUpdateLive } from "../chrome/update-pill";
@@ -410,7 +411,7 @@ export function UpdateTug(): ReactElement {
   const contentRef = useRef<HTMLDivElement | null>(null);
   // The scrim, for the shared exit's fade.
   const scrimRef = useRef<HTMLDivElement | null>(null);
-  const { shown, skipNextExit } = useOverlayExit({
+  const { shown, shortenNextExit } = useOverlayExit({
     open,
     panelRef: contentRef,
     scrimRef,
@@ -525,15 +526,16 @@ export function UpdateTug(): ReactElement {
     if (!openNow.current) return;
     const from = claimZoomRect();
     if (from === null) return;
-    // Mark first, measure second, and the order is the difference between the
+    // Hold, measure, then run, and the order is the difference between the
     // last rectangle landing on the panel's edge and landing 4% inside it.
-    // The panel's ordinary entrance opens at `scale(0.96)`, and a box read
-    // while that keyframe is in effect is a box 4% small — which is precisely
-    // the entrance `data-zoom` replaces with a fade that has no scale term. So
-    // the attribute goes on, the read is of the panel at its real size, and the
-    // mark comes off again if the run turns out not to plant ([B09]).
-    node.dataset.zoom = "";
+    // Both the panel's ordinary entrance and its zoomed one open at
+    // `scale(0.96)`, and a box read while that keyframe is in effect is a box
+    // 4% small. The hold is no animation at all, so the read is of the panel
+    // at its real size; then the zoomed entrance goes on, and the mark comes
+    // off again if the run turns out not to plant ([B09]).
+    node.dataset.zoom = "hold";
     const box = node.getBoundingClientRect();
+    node.dataset.zoom = "run";
     const planted = runZoomRects(from, {
       top: box.top,
       left: box.left,
@@ -552,11 +554,11 @@ export function UpdateTug(): ReactElement {
     // pill's to decide, since only a pill that actually mounts claims the rect
     // and an unclaimed stash is swept a tick later ([B05]).
     if (contentRef.current !== null) stashZoomRect(contentRef.current);
-    // A close into a live update is one the pill zooms home: the rectangles
-    // carry the panel, so it goes at once rather than fading under them.
-    if (isUpdateLive(stage) && zoomRunsCanPlant()) skipNextExit();
+    // A close into a live update is one the pill zooms home: the panel fades
+    // over the run's first two-fifths, going as the rectangles leave it.
+    if (isUpdateLive(stage) && zoomRunsCanPlant()) shortenNextExit(ZOOM_SURFACE_FADE_MS);
     setUpdateTugOpen(false);
-  }, [skipNextExit]);
+  }, [shortenNextExit]);
 
   // Escape and ⌘. — `cancelDialog`, answered by the panel's
   // `DialogCancelResponder` (#173): the same act as the bottom button, on

@@ -53,6 +53,8 @@ Two notes from using the naming modal the `workspace-naming-modal` arc landed:
 
 **Amended 2026-12-08, at the user's direction.** Two things here changed. The run is the classic Mac OS `ZoomRect` for the sheet as for the pill, 300 ms in fourteen standing frames, which replaces [B03]'s 200 ms and the travelling lead and echoes the sheet was later given (see the amendment in `briefs/update-pill-zoom-rects-brief.md`). And [B09]'s conversion was wrong once cards drew their own chrome: a body page's viewport is its pane and apron, not its content box, so a rect offset by the content-box origin landed down and right of the control. A body page now gives its rect from its pane's frame and the shell adds its own pane's origin (`tugdeck/src/lib/workspace-name-zoom.ts`).
 
+**Amended 2026-12-09, at the user's direction.** The run is the one `update-pill-zoom-rects-brief.md`'s 2026-12-09 amendment describes, for the sheet as for the pill. The panel and its scrim now come up together over the run's last two-fifths, under its last frames, and on a commit or a cancel they fade together over its first two-fifths through the shared overlay exit; the stand-in scrim that lingered behind the run is gone, so "the scrim comes last both ways" no longer holds.
+
 **[B10] Proven at two layers.** The question store's handling of `from`/`to` — carried, dropped on supersession, closed with no `to` past the bound — is pure logic under unit tests. That the rectangles actually appear between the `+` and the panel, and between the panel and the new top row, and not on a menu-raised New, is an app-test that clicks the real `+` and samples frames, carrying `@covers` for the files it exercises.
 
 ---

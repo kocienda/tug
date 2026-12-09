@@ -3,7 +3,8 @@
  *
  * ## What this pins
  *
- * Clicking the pill grows a run of classic Mac OS outline rectangles from the
+ * Clicking the pill grows a run of outline rectangles, after the classic Mac
+ * OS zoom, from the
  * pill's rect down to the wizard's panel, and closing the wizard shrinks the
  * same run back up to the pill. The claim is about *motion*, and a motion claim
  * read from before-and-after states is not a claim about motion at all — a run
@@ -16,11 +17,13 @@
  * Two cases, which are [B10]'s two:
  *
  * 1. **The sampled case, at timing 1.** The rectangles' geometry runs
- *    monotonically from the pill's rect toward the panel's, none remain once
- *    the panel is visible, and the reverse holds on Close. The run is the
- *    classic Mac OS one since 2026-12-08, at the user's direction: its
- *    frames crowd at the pill, the first is the source's own box and the
- *    last is the destination's, both ways.
+ *    monotonically from the pill's rect toward the panel's, and the reverse
+ *    holds on Close; the first frame is the source's own box and the last is
+ *    the destination's, both ways. The surface rides the run, as the Zoom
+ *    Rects spike settled on 2026-12-09: the panel comes up while the run's
+ *    last rectangles are still lit, and none stand long after it is up; on
+ *    Close the panel is still there, fading, when the first rectangle lights,
+ *    and the pill comes back while the last are lit.
  * 2. **The reduced case, at timing 0.** No rectangle is ever planted, and the
  *    panel is fully visible on the first frame it is committed in, no later
  *    than the second frame after the click. This is the half that keeps [B09]
@@ -34,15 +37,16 @@
  *    past the gesture's first painted frame, so the census's frame 0 — the
  *    rendering update of the click's own task — always predates the wizard's
  *    mount. That is a one-frame hold by design. A delay standing in for the
- *    run is a run's length (600 ms, thirty-six frames), so the bar still
- *    catches it.
+ *    run is most of a run's length (210 ms, a dozen frames), so the bar
+ *    still catches it.
  *
  * The timing scale is **set by this file rather than inherited**, on both cases,
  * so neither depends on what the harness happens to default to.
  *
  * What is deliberately not pinned here is the stroke. What is pinned is the
- * shape: the classic's span, monotonic travel, a run that cleans up after
- * itself, and a reduced-motion path that plants nothing.
+ * shape: the run's span, monotonic travel, the surface's overlap with it, a
+ * run that cleans up after itself, and a reduced-motion path that plants
+ * nothing.
  *
  * `[B##]` and `[F##]` are the `update-pill-zoom-rects` arc's brief.
  *
@@ -65,16 +69,18 @@ const ui = (app: App) => overlayPage(app);
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
 
-/** How long each census runs. The whole run is 600ms and the panel's fade ends
- *  at 800ms, so this is comfortably past the last thing either could do. */
+/** How long each census runs. The whole run is 350ms and the panel's fade ends
+ *  with it, so this is comfortably past the last thing either could do. */
 const CENSUS_MS = 1200;
 
 /**
- * How near its figure a frame's width has to be. Each edge is truncated to a
- * whole pixel of its travel, so a width is off its figure by under two, and
+ * How near its figure a frame's width has to be: a sample's rounding, and
  * anything wider than this is a coordinate the run got wrong.
  */
 const ARRIVAL_PX = 3;
+
+/** How long after the surface is up a rectangle may still stand: the run's last fade, and two frames. */
+const TAIL_MS = 100;
 
 /**
  * The widths of a run's nearest and farthest frames between a pill and a
@@ -417,12 +423,12 @@ describe.skipIf(!SHOULD_RUN)("AT0631: zoom rectangles between the pill and the w
               .join(" ")}`,
         );
 
-        // It runs the whole way the classic does: the nearest frame is all
-        // but the pill's own width and the leading edge reaches the panel-sized
+        // It runs the whole way: the nearest frame is all but the pill's own
+        // width and the leading edge reaches the panel-sized
         // frame, rather than stopping somewhere short of it — which is what
         // a box measured through the panel's entrance transform would do,
         // and did. The nearest is read over every lit frame, since the first
-        // frame stands four ticks and a late sample still sees it.
+        // frame stands three steps and a late sample still sees it.
         const outSpan = spanWidths(pillBox.width, panelBox.width, true);
         const outTravel = travelToArrival(outWidths, outSpan.far, ARRIVAL_PX);
         expect(
@@ -442,15 +448,17 @@ describe.skipIf(!SHOULD_RUN)("AT0631: zoom rectangles between the pill and the w
           "the leading rectangle never travels back toward the pill",
         ).toBeLessThan(1);
 
-        // Nothing is left standing once the panel is up. The panel's reveal is
-        // delayed by the run's own length, so "visible" and "the run is over"
-        // are the same instant by construction — which is the whole point of
-        // [B06], and what this asserts rather than assumes.
+        // The panel rides the run's tail ([B06]): it starts to show while
+        // rectangles are still lit, so it is prefigured by them rather than
+        // waiting for them to go, and nothing stands long after it is up.
+        const outShows = out.findIndex((s) => s.panelOpacity > 0.01);
+        expect(outShows, "the panel showed during the census").toBeGreaterThan(-1);
+        expect(out[outShows].litCount, "the panel comes up while the run's last rectangles are lit").toBeGreaterThan(0);
         const outArrived = out.findIndex((s) => s.panelOpacity >= 0.99);
         expect(outArrived, "the panel became visible during the census").toBeGreaterThan(-1);
         expect(
-          out.slice(outArrived).every((s) => s.planted === 0),
-          "no rectangle outlives the panel's arrival",
+          out.filter((s) => s.t > out[outArrived].t + TAIL_MS).every((s) => s.planted === 0),
+          "no rectangle stands long after the panel's arrival",
         ).toBe(true);
         expect(
           await elementCount(app, `${LAYER} > *`),
@@ -499,11 +507,25 @@ describe.skipIf(!SHOULD_RUN)("AT0631: zoom rectangles between the pill and the w
           "the leading rectangle never travels back toward the panel",
         ).toBeLessThan(1);
 
+        // The panel goes with the run rather than before it: still showing,
+        // fading, when the first rectangle home lights, and gone by the last.
+        const homeFirstLit = back.find((s) => s.litCount > 0);
+        const homeLastLit = [...back].reverse().find((s) => s.litCount > 0);
+        note(
+          "at0631 home panel",
+          `panel ${homeFirstLit?.panelOpacity} on the first lit frame, ${homeLastLit?.panelOpacity} on the last`,
+        );
+        expect(homeFirstLit?.panelOpacity ?? -1, "the panel is still fading when the run home starts").toBeGreaterThan(0.01);
+        expect(homeLastLit?.panelOpacity ?? -1, "the panel is gone by the run's last frame").toBeLessThan(0.01);
+
+        const backShows = back.findIndex((s) => s.pillOpacity > 0.01);
+        expect(backShows, "the pill showed during the census").toBeGreaterThan(-1);
+        expect(back[backShows].litCount, "the pill comes back while the run's last rectangles are lit").toBeGreaterThan(0);
         const backArrived = back.findIndex((s) => s.pillOpacity >= 0.99);
         expect(backArrived, "the pill became visible during the census").toBeGreaterThan(-1);
         expect(
-          back.slice(backArrived).every((s) => s.planted === 0),
-          "no rectangle outlives the pill's return",
+          back.filter((s) => s.t > back[backArrived].t + TAIL_MS).every((s) => s.planted === 0),
+          "no rectangle stands long after the pill's return",
         ).toBe(true);
 
         // ---- 3. Timing zero plants nothing, and delays nothing [B09] ------

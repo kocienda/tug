@@ -252,11 +252,12 @@ export interface OverlayExitPresence {
    */
   shown: boolean;
   /**
-   * The close that is coming is carried by something else (a zoom run that
-   * flies the panel to where it went), so the panel goes at once rather than
-   * fading under the rectangles. Call it before the render that closes.
+   * The close that is coming is carried by something else (a zoom run from
+   * the panel to where it went), so the exit fades over `durationMs`, unscaled
+   * and eased out, rather than the overlays' own length: the panel is going
+   * as the run's first frames leave it. Call it before the render that closes.
    */
-  skipNextExit: () => void;
+  shortenNextExit: (durationMs: number) => void;
 }
 
 /**
@@ -277,11 +278,11 @@ export function useOverlayExit(options: UseOverlayExitOptions): OverlayExitPrese
   if (open && !shown) setShown(true);
 
   const exitRef = useRef<OverlayExit | null>(null);
-  const skipRef = useRef(false);
+  const shortenRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     if (open) {
-      skipRef.current = false;
+      shortenRef.current = null;
       if (exitRef.current !== null) {
         exitRef.current.cancel();
         exitRef.current = null;
@@ -290,13 +291,15 @@ export function useOverlayExit(options: UseOverlayExitOptions): OverlayExitPrese
     }
     if (!shown || exitRef.current !== null) return;
     const panel = panelRef.current;
-    if (skipRef.current || panel === null) {
-      skipRef.current = false;
+    const shortened = shortenRef.current;
+    shortenRef.current = null;
+    if (panel === null) {
       setShown(false);
       return;
     }
     exitRef.current = runOverlayExit({
       closing: [panel],
+      ...(shortened === null ? {} : { duration: shortened, easing: "ease-out" }),
       tracks: [
         { el: panel, frames: panelFramesRef.current(panel), key: "overlay-panel" },
         { el: scrimRef?.current, frames: OVERLAY_SCRIM_EXIT, key: "overlay-scrim" },
@@ -318,9 +321,9 @@ export function useOverlayExit(options: UseOverlayExitOptions): OverlayExitPrese
     [],
   );
 
-  const skipNextExit = useRef(() => {
-    skipRef.current = true;
+  const shortenNextExit = useRef((durationMs: number) => {
+    shortenRef.current = durationMs;
   }).current;
 
-  return { shown: open || shown, skipNextExit };
+  return { shown: open || shown, shortenNextExit };
 }
