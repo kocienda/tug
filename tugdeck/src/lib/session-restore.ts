@@ -1462,9 +1462,37 @@ export function handOffUnaskedAck(cardId: string): boolean {
 }
 
 /**
+ * Resume `tugSessionId` in a card that is bound to another session — the
+ * Resume sheet's pick, and `/resume <callsign>`. The session the card holds
+ * is named as the one this resume replaces, read here, at send time, since
+ * the sheet sends after its exit animation.
+ */
+export function resumeInBoundCard(
+  cardId: string,
+  tugSessionId: string,
+  projectDir: string,
+  connection: TugConnection,
+): void {
+  fireRestore(
+    cardId,
+    tugSessionId,
+    projectDir,
+    connection,
+    "restore-open",
+    undefined,
+    cardSessionBindingStore.getBinding(cardId)?.tugSessionId,
+  );
+}
+
+/**
  * Send the `spawn_session(mode=resume)` frame and register the
  * restore expectation. Shared between startup restore and the
  * picker's Retry button.
+ *
+ * `replaces` is the session a bound card is leaving for this one — the
+ * Resume sheet's pick. tugcast closes it once the resume is acknowledged
+ * (see `encodeSpawnSession`); a resume that names none closes nothing, which
+ * is right for every card that held no session to begin with.
  */
 export function fireRestore(
   cardId: string,
@@ -1473,6 +1501,7 @@ export function fireRestore(
   connection: TugConnection,
   reason: ReloadReason,
   display?: ResumeDisplayMetadata,
+  replaces?: string,
 ): void {
   // A card that becomes a body resumes there.
   if (
@@ -1518,6 +1547,8 @@ export function fireRestore(
     reason,
     tag,
     lineId,
+    undefined,
+    replaces,
   );
   // The expectation is cleared by the binding that answers it, and that
   // subscription is this module's to stand wherever one is registered: a
