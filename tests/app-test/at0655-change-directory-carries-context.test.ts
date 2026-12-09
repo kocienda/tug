@@ -50,6 +50,7 @@ import { join } from "node:path";
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
 import { claudeProjectDir } from "./_harness/claude-home";
+import { restoreSettled } from "./overlay-fixture";
 
 /**
  * Two gates: `TUGAPP_APP_TEST` is every app-test's; `TUG_REAL_CLAUDE` is this
@@ -226,6 +227,9 @@ describe.skipIf(!SHOULD_RUN)("AT0655: /cd carries the conversation", () => {
           `(document.querySelector(${JSON.stringify(TRANSCRIPT)})?.textContent ?? "").includes(${JSON.stringify(WORD)})`,
           { timeoutMs: 30_000 },
         );
+        // The resume raised the restore gate over the card, and a key typed
+        // while it stands lands on the gate's modal, not the card's entry.
+        await restoreSettled(app, "A");
         const parentLinesBefore = lineCount(parentJsonl());
 
         // ── The move ─────────────────────────────────────────────────────
@@ -281,6 +285,10 @@ describe.skipIf(!SHOULD_RUN)("AT0655: /cd carries the conversation", () => {
 
         // ── The first turn in B: claude remembers, and runs in B ─────────
         await app.body("A").waitForCondition<boolean>(chipIdle, { timeoutMs: 60_000 });
+        // The reload's resume raised the restore gate, and it is waited down
+        // here, just before the typing, because a key typed while it stands
+        // lands on the gate's modal, not the card's entry.
+        await restoreSettled(app, "A");
         await submit(
           app,
           "What code word did I ask you to remember? Also state your current working directory as an absolute path.",
@@ -329,7 +337,8 @@ describe.skipIf(!SHOULD_RUN)("AT0655: /cd carries the conversation", () => {
         await submit(app, "Count slowly from 1 to 60, one number per line.");
         await app.body("A").waitForCondition<boolean>(`!${chipIdle}`, { timeoutMs: 30_000 });
         await submit(app, `/cd ${dirA}`, { idle: false });
-        await app.waitForCondition<boolean>(
+        // The bulletin is drawn in the card's own page.
+        await app.body("A").waitForCondition<boolean>(
           `Array.from(document.querySelectorAll(${JSON.stringify(BULLETIN)}))
              .some((b) => (b.textContent ?? "").includes("Can't change the directory while a turn is in flight"))`,
           { timeoutMs: 15_000 },

@@ -56,6 +56,7 @@ import { join } from "node:path";
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
 import { claudeProjectDir } from "./_harness/claude-home";
+import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 
@@ -277,6 +278,9 @@ describe.skipIf(!SHOULD_RUN)("AT0659: /cd never shows an empty card", () => {
           { timeoutMs: 30_000 },
         );
 
+        // The resume raised the restore gate over the card, and a key typed
+        // while it stands lands on the gate's modal, not the card's entry.
+        await restoreSettled(app, "A");
         // Type the command and dismiss its completion popup, then arm the
         // recorder immediately before the one key that sends it.
         await app.body("A").nativeClickAtElement(EDITOR);
