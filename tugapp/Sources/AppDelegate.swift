@@ -1238,6 +1238,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if sourceTreePath == nil, let buildTimePath = BuildInfo.sourceTree {
             sourceTreePath = buildTimePath
         }
+        // A source tree that has moved or been deleted since it was chosen
+        // is not passed on: this launch runs as one with no source tree
+        // chosen (issue #178, where tugcast died on every start watching a
+        // clone the user had moved). The saved choice is kept, so a tree on
+        // a volume that is merely not mounted comes back with the volume.
+        if let path = sourceTreePath {
+            var isDirectory: ObjCBool = false
+            if !FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) || !isDirectory.boolValue {
+                TugLog.warn("launch", "source tree is not a directory; launching without it", [
+                    TugLog.field("path", path),
+                ])
+                sourceTreePath = nil
+            }
+        }
     }
 
     func savePreferences() {

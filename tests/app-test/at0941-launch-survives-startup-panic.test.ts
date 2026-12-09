@@ -32,16 +32,22 @@
  * so. What it says now carries the panic, read from tugcast's stderr: the
  * launch in issue #178 showed an exit code and nothing else.
  *
+ * The third test is issue #178's own cause: the saved source tree is a
+ * directory that has since moved. The app launches as one with no source
+ * tree chosen, says so in its log, and tugcast never sees the missing path.
+ *
  * @covers tugrust/crates/tugcast/src/boot/guard.rs
  * @covers tugrust/crates/tugcast/src/boot/serve.rs
  * @covers tugrust/crates/tugcast/src/main.rs
  * @covers tugapp/Sources/TugcastCauseLine.swift
+ * @covers tugapp/Sources/AppDelegate.swift
  * @covers tugdeck/src/components/tugways/launch-health-notice.tsx
  * @covers tugdeck/src/lib/launch-health-store.ts
  */
 
 import { describe, expect, test } from "bun:test";
 import { launchTugApp } from "./_harness";
+import { mkSeededTugbank, rmTempTugbank } from "./_harness/tugbank-helpers";
 import { overlayReady } from "./overlay-fixture";
 
 const ALERT = '[data-slot="tug-alert"]';
@@ -161,6 +167,42 @@ describe.skipIf(!SHOULD_RUN)("at0941: a launch survives a panic in an optional s
         throw err;
       } finally {
         await app.close();
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  test(
+    "a saved source tree that has moved is left out of the launch",
+    async () => {
+      const moved = `/tmp/at0941-moved-source-tree-${process.pid}`;
+      const tugbank = mkSeededTugbank([
+        { domain: "dev.tugapp.app", key: "source-tree-path", type: "string", value: moved },
+      ]);
+      const app = await launchTugApp({
+        skipAccessibilityPreflight: true,
+        testName: "at0941-moved-source-tree",
+        env: { TUGBANK_PATH: tugbank },
+      });
+      try {
+        await app.waitForCondition<boolean>(`typeof window.__tug !== "undefined"`, { timeoutMs: 15_000 });
+
+        const log = app.tugappLog();
+        const line = log.split("\n").find((l) => l.includes("source tree is not a directory"));
+        expect(line, "the app said it left the moved tree out").toBeDefined();
+        expect(line).toContain(moved);
+        expect(log, "tugcast was never respawned").not.toContain("respawning after unexpected exit");
+        expect(log, "tugcast skipped no step").not.toContain("started without a step");
+
+        process.stdout.write("VERDICT: PASS\n");
+      } catch (err) {
+        process.stdout.write("VERDICT: FAIL\n");
+        const tail = app.tailLog(200);
+        if (tail !== "") process.stderr.write(`\n[at0941] log tail:\n${tail}\n`);
+        throw err;
+      } finally {
+        await app.close();
+        rmTempTugbank(tugbank);
       }
     },
     TEST_TIMEOUT_MS,
