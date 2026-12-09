@@ -449,7 +449,7 @@ export function CommitRecordBody({
         <div className="tugx-commit-files-empty">No file changes.</div>
       ) : null}
       {/* Attribution is one string so a query spanning the name and the email
-          (`ken kocienda@mac.com`) marks across the whole line, not per part. */}
+          (`jane jane@example.com`) marks across the whole line, not per part. */}
       {showAttribution ? (
         <div
           className={

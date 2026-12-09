@@ -48,8 +48,8 @@ import "./spike-card-chrome.css";
 // Fixture content
 // ---------------------------------------------------------------------------
 
-const NOTES_PATH = "/Users/kocienda/Desktop/session-naming-notes.md";
-const SHOT_PATH = "/Users/kocienda/Mounts/u/src/tugtool/docs/shots/masthead-2026-08-10.png";
+const NOTES_PATH = "/Users/you/Desktop/session-naming-notes.md";
+const SHOT_PATH = "/Users/you/src/tug/docs/shots/masthead-2026-08-10.png";
 
 /**
  * A two-pane stack, so the stack badge renders and the control cluster gets

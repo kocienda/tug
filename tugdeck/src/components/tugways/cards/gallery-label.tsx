@@ -30,7 +30,7 @@ const LONG_TEXT =
   "This is a long label that demonstrates multiline text wrapping behavior when the content exceeds the available width of the container element";
 
 const PATH_TEXT =
-  "/Users/kocienda/Documents/Projects/tugways/src/components/tugways/cards/gallery-label.tsx";
+  "/Users/you/Documents/Projects/tugways/src/components/tugways/cards/gallery-label.tsx";
 
 // ---------------------------------------------------------------------------
 // GalleryLabel

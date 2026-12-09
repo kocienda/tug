@@ -32,6 +32,7 @@ check() {
 
 audit() {
     check tugplug-lint "bun scripts/tugplug-lint.ts"
+    check identity-lint "bash tugrust/scripts/check-identity.sh --source"
     check recipe-lint "bun scripts/recipe-lint.ts && bun test $guard scripts/__tests__/recipe-lint.test.ts"
     check test-shape-lint "bun scripts/test-shape-lint.ts && bun test $guard scripts/__tests__/test-shape-lint.test.ts"
     check workflow-lint "bun scripts/workflow-lint.ts && bun test $guard scripts/__tests__/workflow-lint.test.ts"

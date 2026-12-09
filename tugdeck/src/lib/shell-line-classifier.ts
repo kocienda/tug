@@ -65,7 +65,7 @@
  * opener-only judgement while the user types: the set of English words that are
  * also PATH executables is large (`write`, `say`, `who`, `last`, `join`,
  * `split`, `yes`, `top`, `sleep`, …) and varies by machine, so a first-word
- * test cannot tell `write me a haiku` from `write kocienda ttys001` and has no
+ * test cannot tell `write me a haiku` from `write alex ttys001` and has no
  * line context yet to help it.
  *
  * Pure — no side effects, no store reads. The caller enforces the rest of the
@@ -403,8 +403,8 @@ export function unendingProgram(text: string): string | null {
  * `open`, `find`, `sort` and `head` open English just as readily and are
  * absent, because people do run them; those stay the model's question.
  *
- * What the list costs is one prefix. `write kocienda` goes to Claude, and the
- * person who meant it types `/shell write kocienda`.
+ * What the list costs is one prefix. `write alex` goes to Claude, and the
+ * person who meant it types `/shell write alex`.
  */
 const PROSE_FIRST = new Set([
   "write", "say", "wall", "last", "join", "split", "look", "at", "test", "type",

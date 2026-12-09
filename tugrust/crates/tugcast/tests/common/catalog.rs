@@ -185,11 +185,44 @@ fn is_iso_timestamp(s: &str) -> bool {
     true
 }
 
-fn cwd_prefix() -> Option<String> {
-    std::env::var("HOME").ok()
+/// The path prefixes a capture must not carry verbatim: the probes' working
+/// directory and the capturing user's home. Both name the machine the capture
+/// ran on, and `capabilities/` ships inside Tug.app.
+#[derive(Clone, Copy)]
+pub struct PathPrefixes<'a> {
+    /// The probes' working directory — the canonical checkout root every
+    /// probe spawns claude in. Replaced by `{{cwd}}`.
+    pub cwd: Option<&'a str>,
+    /// `$HOME`, for a path under it that is not under `cwd`. Replaced by
+    /// `{{home}}`.
+    pub home: Option<&'a str>,
 }
 
-fn normalize_string(key: Option<&str>, value: &str, home: Option<&str>) -> String {
+/// The canonical checkout root, computed the way the capture test computes
+/// its `project_dir`, so the two always agree.
+fn checkout_root() -> Option<String> {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("..")
+        .canonicalize()
+        .ok()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// `value` with `prefix` replaced by `placeholder`, when `value` is `prefix`
+/// itself or a path beneath it. `/Users/ab` is not a prefix of `/Users/abc`.
+fn replace_path_prefix(value: &str, prefix: Option<&str>, placeholder: &str) -> Option<String> {
+    let p = prefix.filter(|p| !p.is_empty())?.trim_end_matches('/');
+    let suffix = value.strip_prefix(p)?;
+    if suffix.is_empty() || suffix.starts_with('/') {
+        Some(format!("{placeholder}{suffix}"))
+    } else {
+        None
+    }
+}
+
+fn normalize_string(key: Option<&str>, value: &str, prefixes: PathPrefixes<'_>) -> String {
     if let Some(k) = key {
         if LEAF_ID_KEYS.contains(&k) {
             return "{{uuid}}".to_string();
@@ -204,11 +237,11 @@ fn normalize_string(key: Option<&str>, value: &str, home: Option<&str>) -> Strin
     if is_uuid_like(value) {
         return "{{uuid}}".to_string();
     }
-    if let Some(h) = home {
-        if !h.is_empty() && value.starts_with(h) {
-            let suffix = &value[h.len()..];
-            return format!("{{{{cwd}}}}{suffix}");
-        }
+    if let Some(s) = replace_path_prefix(value, prefixes.cwd, "{{cwd}}") {
+        return s;
+    }
+    if let Some(s) = replace_path_prefix(value, prefixes.home, "{{home}}") {
+        return s;
     }
     value.to_string()
 }
@@ -229,25 +262,37 @@ fn normalize_number(key: Option<&str>, value: &serde_json::Number) -> Value {
 /// and leaf numbers according to [#deep-normalization]. Object keys and
 /// array structure are preserved exactly.
 pub fn normalize_event(value: &mut Value) {
-    let home = cwd_prefix();
-    normalize_inner(value, None, home.as_deref());
+    let cwd = checkout_root();
+    let home = std::env::var("HOME").ok();
+    normalize_event_with(
+        value,
+        PathPrefixes {
+            cwd: cwd.as_deref(),
+            home: home.as_deref(),
+        },
+    );
 }
 
-fn normalize_inner(value: &mut Value, parent_key: Option<&str>, home: Option<&str>) {
+/// [`normalize_event`] against explicit path prefixes, for tests.
+pub fn normalize_event_with(value: &mut Value, prefixes: PathPrefixes<'_>) {
+    normalize_inner(value, None, prefixes);
+}
+
+fn normalize_inner(value: &mut Value, parent_key: Option<&str>, prefixes: PathPrefixes<'_>) {
     match value {
         Value::Object(map) => {
             for (k, v) in map.iter_mut() {
                 let k_owned = k.clone();
-                normalize_inner(v, Some(k_owned.as_str()), home);
+                normalize_inner(v, Some(k_owned.as_str()), prefixes);
             }
         }
         Value::Array(arr) => {
             for v in arr.iter_mut() {
-                normalize_inner(v, parent_key, home);
+                normalize_inner(v, parent_key, prefixes);
             }
         }
         Value::String(s) => {
-            *value = Value::String(normalize_string(parent_key, s, home));
+            *value = Value::String(normalize_string(parent_key, s, prefixes));
         }
         Value::Number(n) => {
             *value = normalize_number(parent_key, n);

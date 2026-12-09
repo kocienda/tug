@@ -444,9 +444,9 @@ async fn announce_line(ctx: &ArcNotesContext, root: &Path, line: &str) {
 ///
 /// **Both sides pass through [`canonical_repo_root`] first**, because the two
 /// spellings arrive from different writers: `root` is the registry's original
-/// pre-canonicalized project path (`/u/src/tug`, say — the spelling the
+/// pre-canonicalized project path (`/w/tug`, say — the spelling the
 /// workspace was opened by), while `project_dir` is what the binding row
-/// recorded (`/Users/…/Mounts/u/src/tug`). A raw `starts_with` across those
+/// recorded (`/Users/…/work/tug`). A raw `starts_with` across those
 /// filtered every line of the wheel machinery's first fully-instrumented run
 /// — silently, because a non-member is not an error — and with it the gate's
 /// record-side backstop. One repo, one spelling, is the state dir's own rule

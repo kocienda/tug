@@ -374,7 +374,7 @@ function stepsAt(moment: Moment, fixture: Fixture): ArcStep[] {
 }
 
 function trackAt(moment: Moment, fixture: Fixture): ArcTrackModel {
-  const dir = "/u/src/tug/.tug/arcs/cycle-keeper";
+  const dir = "/Users/you/src/tug/.tug/arcs/cycle-keeper";
   return moment === "devising"
     ? arcTrackModel({
         documents: { brief: `${dir}/brief.md` },

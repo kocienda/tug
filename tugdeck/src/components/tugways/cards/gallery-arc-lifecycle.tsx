@@ -107,7 +107,7 @@ import { sessionTagStore } from "@/lib/session-tag-store";
 // Fixtures — one wire entry per point in an arc's life, planned and direct
 // ---------------------------------------------------------------------------
 
-const ROOT = "/Users/kocienda/Mounts/u/src/tugtool";
+const ROOT = "/Users/you/src/tugtool";
 const WORKER = "5d2e9b10-0000-4000-8000-00000000d45c";
 const SOLO = "5d2e9b10-0000-4000-8000-00000000b0ce";
 const TOUCHED = 1_760_000_000_000;

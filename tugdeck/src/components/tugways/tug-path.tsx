@@ -2,12 +2,12 @@
  * TugPath — a file path that truncates in the MIDDLE.
  *
  * A path's two informative ends are its root and its filename, and end
- * truncation destroys the more informative one: `/Users/kocienda/Mounts/u/src/
+ * truncation destroys the more informative one: `/Users/you/Projects/src/
  * tugtool/tests/app-test/at0391-open-diff-neighbor-slot.te…` names a directory
  * chain the reader already knows and withholds the one word they were looking
  * for. This renders the path as two runs — a head that shrinks and ellipsizes
  * from its trailing edge, and a tail that stays — so the same path collapses as
- * `/Users/kocienda/Moun…/at0391-open-diff-neighbor-slot.test.ts`.
+ * `/Users/you/Proje…/at0391-open-diff-neighbor-slot.test.ts`.
  *
  * Pure CSS, no measurement: two flex children, the head absorbing the shrink.
  * The tail shrinks only once the head has nothing left to give, so a filename

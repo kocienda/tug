@@ -9,7 +9,7 @@ So every ordinary message the user types on a bound card ends with one block nam
 ```text
 <!-- tug:arc -->
 This card is bound to an arc (changes asked for here belong on its worktree):
-- arc dictation — worktree /u/src/tug/.tug/worktrees/dictation — ready to join
+- arc dictation — worktree /work/tug/.tug/worktrees/dictation — ready to join
 Changes the user asks for on this card are made by absolute path under that worktree, never in the base checkout, and each is committed as a round with `tugtool arc commit dictation`. Landing it is the user's act. This block is not a request to start work: a question is still just a question.
 ```
 

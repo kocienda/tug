@@ -115,7 +115,7 @@ interface PathItem {
  */
 function buildItems(): PathItem[] {
   const owners = ["Alex", "Ben", "Cory", "Dana", "Ellie"];
-  const roots = ["projects", "src", "Mounts/u", "Documents", "code"];
+  const roots = ["projects", "src", "work", "Documents", "code"];
   const projects = [
     "tugtool",
     "wisdom",

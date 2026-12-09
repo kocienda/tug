@@ -55,9 +55,10 @@ use serde_json::{Value, json};
 // status_tag / build_manifest) keep compiling and running in standard
 // `cargo nextest run` invocations.
 use common::catalog::{
-    CapturedProbe, canonical_sequence, derive_schema, diff_capabilities, extract_capabilities,
-    extract_version, normalize_event, normalize_wire_value, read_wire_tap, schema_to_json,
-    stability_outcome, stability_runs, summarize_capabilities, wire_tap_path,
+    CapturedProbe, PathPrefixes, canonical_sequence, derive_schema, diff_capabilities,
+    extract_capabilities, extract_version, normalize_event, normalize_event_with,
+    normalize_wire_value, read_wire_tap, schema_to_json, stability_outcome, stability_runs,
+    summarize_capabilities, wire_tap_path,
 };
 use common::probes::ProbeStatus;
 
@@ -447,22 +448,28 @@ mod tests {
     }
 
     #[test]
-    fn normalize_cwd_prefix_replaces_home_path() {
-        // SAFETY: this test mutates the process environment. Other
-        // normalization tests don't read `$HOME` at the moment they
-        // normalize strings that would collide — they use literal
-        // values that don't start with the real home. The mutation is
-        // bracketed so a concurrent test that reads `$HOME` would see
-        // the saved-and-restored value.
-        let saved = std::env::var("HOME").ok();
-        unsafe { std::env::set_var("HOME", "/Users/kocienda") };
-        let mut v = json!({"cwd": "/Users/kocienda/Mounts/u/src/tugtool"});
-        normalize_event(&mut v);
-        assert_eq!(v["cwd"], "{{cwd}}/Mounts/u/src/tugtool");
-        match saved {
-            Some(val) => unsafe { std::env::set_var("HOME", val) },
-            None => unsafe { std::env::remove_var("HOME") },
-        }
+    fn normalize_replaces_the_whole_working_directory() {
+        // The probes' working directory becomes `{{cwd}}` whole, so the
+        // checkout's layout under the home folder never reaches a fixture
+        // or the `capabilities/` snapshot Tug.app ships. Anything else
+        // under the home folder becomes `{{home}}`.
+        let prefixes = PathPrefixes {
+            cwd: Some("/Users/dev/work/tug"),
+            home: Some("/Users/dev"),
+        };
+        let mut v = json!({
+            "cwd": "/Users/dev/work/tug",
+            "plugins": [{"path": "/Users/dev/work/tug/tugplug"}],
+            "other": "/Users/dev/.claude/settings.json",
+            "sibling": "/Users/dev/work/tugboat",
+            "near": "/Users/developer/x",
+        });
+        normalize_event_with(&mut v, prefixes);
+        assert_eq!(v["cwd"], "{{cwd}}");
+        assert_eq!(v["plugins"][0]["path"], "{{cwd}}/tugplug");
+        assert_eq!(v["other"], "{{home}}/.claude/settings.json");
+        assert_eq!(v["sibling"], "{{home}}/work/tugboat");
+        assert_eq!(v["near"], "/Users/developer/x");
     }
 
     // ---- raw-wire tap ----

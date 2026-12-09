@@ -107,9 +107,9 @@ const variantsRowStyle: React.CSSProperties = {
 // ---------------------------------------------------------------------------
 
 const RECENTS: ReadonlyArray<string> = [
-  "/u/src/tugtool",
+  "~/src/tugtool",
   "/tmp/test-project",
-  "/u/src/tugtool/tugdeck",
+  "~/src/tugtool/tugdeck",
 ];
 
 // ---------------------------------------------------------------------------
@@ -318,7 +318,7 @@ export function GalleryTugListRow(): React.ReactElement {
           <TugListRow
             variant="pill"
             leading={<Folder size={16} aria-hidden="true" />}
-            title="/u/src/tugtool"
+            title="~/src/tugtool"
             trailing={<ChevronRight size={16} aria-hidden="true" />}
           />
           <TugListRow
@@ -604,7 +604,7 @@ export function GalleryTugListRow(): React.ReactElement {
         <div style={pillStackStyle}>
           <TugListRow variant="pill">
             <span style={{ fontFamily: "var(--tug-font-family-mono)" }}>
-              /u/src/tugtool/tugdeck/src
+              ~/src/tugtool/tugdeck/src
             </span>
           </TugListRow>
         </div>

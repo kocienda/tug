@@ -67,7 +67,7 @@ import { sessionTagStore } from "@/lib/session-tag-store";
 
 const ARC = "settle-engine-and-beat";
 const WORKER = "5d2e9b10-0000-4000-8000-0000000a2c05";
-const ROOT = "/Users/kocienda/Mounts/u/src/tug";
+const ROOT = "/Users/you/src/tug";
 const BRIEF = `${ROOT}/.tug/arcs/${ARC}/brief.md`;
 const PLAN = `${ROOT}/.tug/arcs/${ARC}/plan.md`;
 

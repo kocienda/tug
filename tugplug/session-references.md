@@ -11,7 +11,7 @@ A message carrying any session reference ends with one block that resolves each 
 ```text
 <!-- tug:session-refs -->
 Session references in this message (read one with the command shown; do not guess at what a reference means):
-- @session:eucit/curly-apple — uuid 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90, project /u/src/eucit, verdict: elsewhere — read: tugtool session show 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90
+- @session:eucit/curly-apple — uuid 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90, project /work/eucit, verdict: elsewhere — read: tugtool session show 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90
 - @session:tug/odd-kiln — verdict: absent — this session is not on this machine
 ```
 

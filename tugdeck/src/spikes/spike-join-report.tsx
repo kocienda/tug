@@ -64,7 +64,7 @@ import type { ShellExchangeMessage } from "@/lib/code-session-store/types";
 // Fixtures — the landing of `copy-paste-fidelity`, as it happened.
 // ---------------------------------------------------------------------------
 
-const ROOT = "/Users/kocienda/Mounts/u/src/tug";
+const ROOT = "/Users/you/src/tug";
 const ARC = "copy-paste-fidelity";
 const BRIEF = ".tug/arcs/copy-paste-fidelity/brief.md";
 const SHA = "133eae39bed04de122d5e6897abc0bd086a0f95d";

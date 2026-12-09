@@ -87,7 +87,7 @@ export interface GoldenProbe {
  * - `{{text:len=N}}` → N repeated `"x"` characters (stays inside the
  *   enclosing JSON string).
  * - `{{cwd}}` → `FIXTURE_IDS.CWD` (stays inside the enclosing JSON string;
- *   suffix paths like `{{cwd}}/Mounts/u/src/tugtool` are preserved).
+ *   suffix paths like `{{cwd}}/tugplug` are preserved).
  * - `{{iso}}` → `FIXTURE_IDS.ISO` (an ISO-8601 timestamp, e.g. the
  *   `written_at` Claude Code 2.1.335 added to `background_tasks_changed`).
  *

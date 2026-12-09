@@ -15,22 +15,22 @@ A message carrying an arc reference ends with one block that resolves each of th
 ```text
 <!-- tug:arc-refs -->
 Arc references in this message (read one with the command shown; do not guess at what a reference means):
-- @arc:tug/gpu-wedge — project /u/src/tug, created 2026-11-22T14:59:33.128Z, fate: joined a34061901, verdict: here — read: tugtool arc show gpu-wedge --created 2026-11-22T14:59:33.128Z
-- @arc:eucit/fold-rail — project /u/src/eucit, fate: live, verdict: elsewhere — read: tugtool arc show fold-rail --project /u/src/eucit
+- @arc:tug/gpu-wedge — project /work/tug, created 2026-11-22T14:59:33.128Z, fate: joined a34061901, verdict: here — read: tugtool arc show gpu-wedge --created 2026-11-22T14:59:33.128Z
+- @arc:eucit/fold-rail — project /work/eucit, fate: live, verdict: elsewhere — read: tugtool arc show fold-rail --project /work/eucit
 - @arc:tug/nope — verdict: absent — no arc of this name is recorded for that project
 ```
 
 ```text
 <!-- tug:sketch-refs -->
 Sketch references in this message (read one with the command shown; do not guess at what a reference means):
-- @sketch:3f9a1c2e — project /u/src/tug, arc gpu-wedge, versions 3, verdict: here — read: tugtool sketch show 3f9a1c2e
+- @sketch:3f9a1c2e — project /work/tug, arc gpu-wedge, versions 3, verdict: here — read: tugtool sketch show 3f9a1c2e
 - @sketch:00ff00ff — verdict: absent — this sketch is not on this machine
 ```
 
 ```text
 <!-- tug:cycle-refs -->
 Cycle references in this message (read one with the command shown; do not guess at what a reference means):
-- @cycle:7a1b2c3d — name "Search", project /u/src/tug, 2 of 3 landed, closed, verdict: here — read: tugtool cycle show 7a1b2c3d
+- @cycle:7a1b2c3d — name "Search", project /work/tug, 2 of 3 landed, closed, verdict: here — read: tugtool cycle show 7a1b2c3d
 - @cycle:00ff00ff — verdict: absent — this cycle is not on this machine
 ```
 

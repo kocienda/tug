@@ -139,6 +139,16 @@ fi
 
 cp -R "$XCODE_APP" "$STAGING_APP"
 
+# Strip the debug map from the app's own executable. A Release build keeps
+# its debug information in a dSYM and leaves, in the executable's symbol
+# table, the paths the dSYM is made from: every object file under
+# build/derived and every source directory, which is the build machine's
+# home folder and the checkout's place in it. The dSYM is made by then, and
+# this script discards build/ at the end anyway; `strip -S` removes only
+# those debug entries, never a symbol the app runs with, which is what an
+# Xcode archive does to the same binary.
+xcrun strip -S "$STAGING_APP/Contents/MacOS/Tug"
+
 # Step 5: Inject the helper binaries into Contents/MacOS/
 echo "==> Copying helper binaries to Contents/MacOS/"
 mkdir -p "$STAGING_APP/Contents/MacOS"
@@ -199,6 +209,15 @@ if [ -n "${TUG_BUILD_NUMBER:-}" ]; then
 fi
 
 # Step 8: Code signing
+#
+# First, refuse a bundle that carries the build machine's identity: its
+# username, its home folder, or the checkout's place in it. Done on the
+# finished bundle, before signing and notarizing spend their minutes on one
+# that cannot ship. The patterns come from this build's own $HOME and $USER;
+# see check-identity.sh.
+bash "$SCRIPT_DIR/check-identity.sh" --bundle "$STAGING_APP"
+
+# Signing proper.
 #
 # Inside-out signing with per-binary entitlements per [D16]. The
 # legacy `codesign --deep --force --sign` block here used to apply

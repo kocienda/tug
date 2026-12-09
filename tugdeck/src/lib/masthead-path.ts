@@ -9,7 +9,7 @@
  * file under more than one of them (a nested checkout) takes the deepest.
  *
  * The roots are canonical spellings, and a file path may arrive in another
- * (`/u/src/tug` through a symlink to the same checkout), so the comparison is
+ * (`/w/tug` through a symlink to the same checkout), so the comparison is
  * made on the server's canonical spelling of the file's DIRECTORY ([L29]);
  * until that answer lands the path stands for itself. A file in no open
  * project is written in full — the path worth reading whole is exactly the

@@ -221,9 +221,9 @@ pub(crate) fn resolve_symlinks(path: &Path) -> std::io::Result<PathBuf> {
 /// Shorten a path by reversing macOS `/etc/synthetic.conf` firmlinks.
 ///
 /// On macOS, synthetic.conf maps short names to real paths, e.g.:
-///   `u\t/Users/kocienda/Mounts/u`
+///   `u\t/Users/you/Mounts/u`
 /// This function reverses that mapping for display: given
-/// `/Users/kocienda/Mounts/u/src/tugtool`, it returns `/u/src/tugtool`.
+/// `/Users/you/Mounts/u/src/tugtool`, it returns `/u/src/tugtool`.
 ///
 /// On non-macOS platforms, returns the path unchanged.
 #[allow(dead_code)]

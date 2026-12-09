@@ -31,10 +31,40 @@ case "${1:-}" in
 esac
 
 echo "==> Building release Rust binaries"
+# rustc writes the source path of every panic location into the binary, and
+# for a crate outside the workspace (a crates.io dependency, the toolchain's
+# own sources, tugdeck/crates) that path is absolute: the build machine's home
+# folder and the checkout's place in it. Remap them, so a shipped binary names
+# `~/.cargo/registry/…` and `./tugdeck/crates/…` instead of a username. rustc
+# applies the last remap that matches, so the checkout, which may sit under
+# the home folder, comes after it. It is given in every spelling cargo may
+# hand rustc: the logical one this script was reached by (`/u/src/tug`
+# through a synthetic link, say), the physical one, and the physical one
+# without the Data volume's `/System/Volumes/Data` firmlink prefix, which is
+# the spelling cargo's canonical paths take. `--config` joins these to the
+# workspace's own `build.rustflags` (`-D warnings`) rather than replacing
+# them, as a RUSTFLAGS export would. check-identity.sh holds the
+# bundle to this.
+REMAPS=()
+add_remap() {  # <from> <to>
+    if [ -n "$1" ] && [ "$1" != "/" ]; then
+        REMAPS+=("'--remap-path-prefix=$1=$2'")
+    fi
+}
+# The targets are literal text for the binary, never expanded.
+TILDE='~'
+add_remap "$HOME" "$TILDE"
+add_remap "${CARGO_HOME:-}" "$TILDE/.cargo"
+add_remap "${RUSTUP_HOME:-}" "$TILDE/.rustup"
+add_remap "$REPO_ROOT" "."
+REPO_PHYS="$(cd "$REPO_ROOT" && pwd -P)"
+add_remap "$REPO_PHYS" "."
+add_remap "${REPO_PHYS#/System/Volumes/Data}" "."
+RUSTFLAGS_CONFIG="build.rustflags=[$(IFS=,; echo "${REMAPS[*]}")]"
 (
     cd "$REPO_ROOT/tugrust"
     if [ "$DEV" = 1 ]; then export CARGO_INCREMENTAL=1; fi
-    cargo build --release -p tugcast -p tugtool -p tugexec -p tugrelaunch
+    cargo build --release --config "$RUSTFLAGS_CONFIG" -p tugcast -p tugtool -p tugexec -p tugrelaunch
 )
 
 echo "==> Compiling tugcode (bun)"

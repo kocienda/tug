@@ -38,7 +38,7 @@ const PHASES: ReadonlyArray<ToolCallPhase> = [
 ];
 
 const LONG_COMMAND =
-  'cd /Users/kocienda/Mounts/u/src/tugtool && echo "===== enhance-img: what URL schemes it accepts =====" && ' +
+  'cd /Users/you/src/tugtool && echo "===== enhance-img: what URL schemes it accepts =====" && ' +
   'grep -n "http\\|data:\\|file:\\|src\\|blob:" tugdeck/src/lib/markdown/enhance-img.ts | head -20';
 
 const SAMPLE_PATH = "tugdeck/src/lib/markdown/dompurify-instance.ts";

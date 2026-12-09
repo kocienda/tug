@@ -138,7 +138,7 @@ pub async fn resolve_readable_path(dir: &Path, path: &str) -> Result<PathResolut
 /// because `path_arg` only inspects the argument's *text* — a symlink sitting
 /// inside the repository and pointing outside it passes every textual check
 /// and escapes. The root, because the project dir is itself commonly reached
-/// through a symlink (`/u/src/tugtool` → `/Users/kocienda/Mounts/u/src/tugtool`
+/// through a symlink (`/w/tug` → `/Users/you/work/tug`
 /// on the development machine), so canonicalizing only the target would make
 /// the prefix comparison fail for every legitimate read.
 pub fn contained_path(project_dir: &Path, relative: &str) -> Result<std::path::PathBuf, String> {

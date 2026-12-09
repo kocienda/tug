@@ -42,7 +42,7 @@ const META_BASE = {
   model: "claude-opus-4-7[1m]",
   permissionMode: "acceptEdits",
   version: "2.1.148",
-  cwd: "/Users/koci/Mounts/u/src/tugtool",
+  cwd: "/Users/you/src/tugtool",
   tools: ["Bash", "Read", "Edit", "Write"],
   skills: ["commit", "verify"],
   agents: ["claude", "Explore"],

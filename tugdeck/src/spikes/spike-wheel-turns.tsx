@@ -74,7 +74,7 @@ import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 // ---------------------------------------------------------------------------
 
 const ARC = "liven-depth-grounding";
-const ROOT = "/Users/kocienda/Mounts/u/src/liven";
+const ROOT = "/Users/you/src/liven";
 const WORKTREE = `${ROOT}/.tug/worktrees/${ARC}`;
 const SESSION = "4eda35de-4b50-49d3-be9a-9dc93e38e0e3";
 const CITATIONS = [

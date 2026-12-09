@@ -62,7 +62,11 @@ SDKROOT="$(xcrun --show-sdk-path)"; export SDKROOT
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-VERKEY="tmux${TMUX_VER}-libevent${LIBEVENT_VER}-ncurses${NCURSES_VER}-${ARCH}"
+# Bumped when the build recipe changes what the binary holds, so a cached
+# binary from the old recipe is rebuilt. r2: ncurses' default terminfo dir is
+# /usr/share/terminfo, not a path in the checkout.
+RECIPE_REV="r2"
+VERKEY="tmux${TMUX_VER}-libevent${LIBEVENT_VER}-ncurses${NCURSES_VER}-${ARCH}-${RECIPE_REV}"
 CACHE_ROOT="$REPO_ROOT/.tmux-build"
 WORK="$CACHE_ROOT/work"
 DEPS="$CACHE_ROOT/deps"          # static libevent + ncurses install prefix
@@ -116,6 +120,14 @@ extract() { tar -xzf "$1" -C "$WORK"; }
 NC_TGZ="$(fetch "$NCURSES_URL" "$NCURSES_SHA256")"
 extract "$NC_TGZ"
 log "building ncurses ${NCURSES_VER} (static)"
+# ncurses compiles its install dir for terminfo into the library as the
+# default database, which would put the checkout's path (and the build
+# machine's username) into the shipped tmux. Name /usr/share/terminfo
+# instead: it is already the one entry of --with-terminfo-dirs, and on a
+# user's Mac the checkout path never exists, so the search finds what it did
+# before. The database is then installed under a staging DESTDIR rather than
+# into /usr/share, and step 4 copies the entries Tug bundles from there.
+NC_DATA_ROOT="$DEPS/terminfo-root"
 (
     cd "$WORK/ncurses-${NCURSES_VER}"
     CFLAGS="$COMMON_FLAGS" CPPFLAGS="-P" ./configure \
@@ -125,9 +137,11 @@ log "building ncurses ${NCURSES_VER} (static)"
         --with-pkg-config-libdir="$DEPS/lib/pkgconfig" \
         --disable-stripping \
         --with-terminfo-dirs="/usr/share/terminfo" \
+        --with-default-terminfo-dir="/usr/share/terminfo" \
         --enable-termcap
     make -j"$(sysctl -n hw.ncpu)"
-    make install
+    make install.libs install.includes
+    make -C misc install.data DESTDIR="$NC_DATA_ROOT"
 )
 # tmux links `-lncurses`; we built the wide variant (libncursesw.a). Without
 # these aliases the linker finds no static libncurses and silently falls back
@@ -190,7 +204,7 @@ log "building tmux ${TMUX_VER}"
 # tmux sets TERM=tmux-256color inside; the outer pane is typically
 # xterm-256color. Copy the entries we actually rely on from the ncurses db.
 log "assembling terminfo"
-NC_TIDB="$DEPS/share/terminfo"
+NC_TIDB="$NC_DATA_ROOT/usr/share/terminfo"
 for entry in tmux tmux-256color screen screen-256color xterm xterm-256color ansi vt100; do
     found="$(find "$NC_TIDB" -name "$entry" -type f 2>/dev/null | head -1 || true)"
     if [ -n "$found" ]; then

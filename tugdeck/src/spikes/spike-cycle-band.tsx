@@ -92,7 +92,7 @@ import { sessionTagStore } from "@/lib/session-tag-store";
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const ROOT = "/Users/kocienda/Mounts/u/src/liven";
+const ROOT = "/Users/you/src/liven";
 const HERE = "81acbce8-0000-4000-8000-0000000c1c1e";
 const OTHER = "5d2e9b10-0000-4000-8000-0000000c1c1e";
 
