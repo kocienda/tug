@@ -9,8 +9,9 @@
  * in it used to exit 101; Tug.app respawned tugcast into the same panic and
  * the launch never left "starting tugcast" (issue #178). The steps startup
  * can do without now run under `boot::guard`, which catches the panic, keeps
- * the step, and sends the list on the `ready` message; Tug.app logs each one
- * and puts up a sheet saying the launch is missing them.
+ * the step, and sends the list on the `ready` message, which Tug.app logs.
+ * The deck reads the same list from tugcast (`GET /api/launch-health`) and
+ * tells the user in the app's own alert, which the overlay page draws.
  *
  * ## Shape
  *
@@ -18,10 +19,13 @@
  *      tugcast panics inside that step; under the harness nothing else is
  *      ever caught, so every other app-test still fails on a startup panic.
  *   2. The deck comes up: the launch finished.
- *   3. The app's log holds tugcast's own stderr line for the skip (stderr is
- *      read by the app now, and used to go nowhere), the step as the `ready`
- *      message carried it, and the notice with its sheet attached.
- *   4. tugcast never respawned.
+ *   3. The app's alert stands on the overlay page, naming the step, with
+ *      "OK" as its confirm, the default at the bottom right, and "Show Log"
+ *      beside it.
+ *   4. The app's log holds tugcast's own stderr line for the skip (stderr is
+ *      read by the app now, and used to go nowhere) and the step as the
+ *      `ready` message carried it.
+ *   5. tugcast never respawned.
  *
  * The second test forces a panic outside every guard (`fatal`). tugcast
  * exits 101 each time it is respawned, and at the third exit the splash says
@@ -32,10 +36,16 @@
  * @covers tugrust/crates/tugcast/src/boot/serve.rs
  * @covers tugrust/crates/tugcast/src/main.rs
  * @covers tugapp/Sources/TugcastCauseLine.swift
+ * @covers tugdeck/src/components/tugways/launch-health-notice.tsx
+ * @covers tugdeck/src/lib/launch-health-store.ts
  */
 
 import { describe, expect, test } from "bun:test";
 import { launchTugApp } from "./_harness";
+import { overlayReady } from "./overlay-fixture";
+
+const ALERT = '[data-slot="tug-alert"]';
+const text = (selector: string): string => `(document.querySelector(${JSON.stringify(selector)})?.textContent ?? "").trim()`;
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 
@@ -50,7 +60,7 @@ describe.skipIf(!SHOULD_RUN)("at0941: a launch survives a panic in an optional s
     async () => {
       const app = await launchTugApp({
         skipAccessibilityPreflight: true,
-        // The sheet holds the keyboard, so no page ever reads focused.
+        // The alert holds the keyboard, so the shell never reads focused.
         skipInterfaceSettle: true,
         testName: "at0941-launch-survives-startup-panic",
         env: { TUG_FORCE_BOOT_PANIC: STEP },
@@ -58,14 +68,34 @@ describe.skipIf(!SHOULD_RUN)("at0941: a launch survives a panic in an optional s
       try {
         await app.waitForCondition<boolean>(`typeof window.__tug !== "undefined"`, { timeoutMs: 15_000 });
 
-        // The notice is the last of the three lines to be written.
-        const deadline = Date.now() + 10_000;
-        let log = app.tugappLog();
-        while (!log.includes("degraded launch notice shown") && Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          log = app.tugappLog();
-        }
+        const overlay = await overlayReady(app);
+        await overlay.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(ALERT)}) !== null`, {
+          timeoutMs: 10_000,
+        });
+        expect(await overlay.evalJS<string>(text(`${ALERT} .tug-alert-title`)), "the user was told").toBe(
+          "Tug Started Without Some of Its Parts",
+        );
+        expect(await overlay.evalJS<string>(text(`${ALERT} .tug-alert-message`))).toContain(
+          `skipped ${STEP} and carried on`,
+        );
+        const buttons = await overlay.evalJS<string[]>(
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${ALERT} .tug-alert-actions [data-slot="tug-push-button"]`)})).map(function (b) { return (b.textContent || "").trim(); })`,
+        );
+        expect(buttons, "OK is the default at the right; Show Log sits beside it").toEqual(["Show Log", "OK"]);
+        const ringed = await overlay.evalJS<string[]>(
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${ALERT} .tug-alert-actions [data-slot="tug-push-button"]`)})).filter(function (b) { return b.hasAttribute("data-key-view-kbd"); }).map(function (b) { return (b.textContent || "").trim(); })`,
+        );
+        expect(ringed, "the default OK holds the key view's ring").toEqual(["OK"]);
+        expect(
+          await overlay.evalJS<string | null>(`document.documentElement.getAttribute("data-app-active")`),
+          "the page knows the app is frontmost, so the ring is painted",
+        ).toBe("true");
+        expect(
+          await overlay.evalJS<boolean>(`document.querySelector(${JSON.stringify(`${ALERT} .tug-alert-icon svg`)}) !== null`),
+          "the alert wears its icon",
+        ).toBe(true);
 
+        const log = app.tugappLog();
         const lines = log.split("\n");
         const stderrLine = lines.find((line) => line.includes("stderr: tugcast: error: startup step"));
         expect(stderrLine, "tugcast's stderr reached the app's log").toBeDefined();
@@ -76,11 +106,6 @@ describe.skipIf(!SHOULD_RUN)("at0941: a launch survives a panic in an optional s
         expect(readyLine, "the ready message carried the skipped step").toBeDefined();
         expect(readyLine).toContain(STEP);
         expect(readyLine).toContain("TUG_FORCE_BOOT_PANIC");
-
-        const notice = lines.find((line) => line.includes("degraded launch notice shown"));
-        expect(notice, "the user was told").toBeDefined();
-        expect(notice).toContain(STEP);
-        expect(notice, "as a sheet on the window").toContain("attached");
 
         expect(log, "tugcast was never respawned").not.toContain("respawning after unexpected exit");
 

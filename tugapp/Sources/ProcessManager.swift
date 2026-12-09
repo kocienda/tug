@@ -95,11 +95,6 @@ class ProcessManager {
     /// unchanged by it — this only reports.
     var onRepeatedRespawn: ((Int, Int32, String?) -> Void)?
 
-    /// Called when tugcast comes up having skipped startup steps that
-    /// panicked (`boot::guard` on the Rust side), with each step's name and
-    /// its panic. The launch goes on; this is for telling the user.
-    var onDegradedLaunch: (([(step: String, panic: String)]) -> Void)?
-
 
     /// Resolved shell PATH. Access via `resolvedShellPATH` — populated by `resolveShellPATH()`.
     private static var _shellPATH: String?
@@ -673,14 +668,14 @@ class ProcessManager {
                 guard let step = entry["step"] as? String else { return nil }
                 return (step: step, panic: entry["panic"] as? String ?? "")
             }
-            if !skipped.isEmpty {
-                for s in skipped {
-                    TugLog.error("tugcast", "started without a step", [
-                        TugLog.field("step", s.step),
-                        TugLog.field("panic", s.panic),
-                    ])
-                }
-                onDegradedLaunch?(skipped)
+            // Logged here, beside the launch it belongs to. The user is told
+            // by the deck, which reads the same list from tugcast
+            // (`GET /api/launch-health`) and shows it in the app's own alert.
+            for s in skipped {
+                TugLog.error("tugcast", "started without a step", [
+                    TugLog.field("step", s.step),
+                    TugLog.field("panic", s.panic),
+                ])
             }
         case "dev_mode_result":
             let success = msg.data["success"] as? Bool ?? false

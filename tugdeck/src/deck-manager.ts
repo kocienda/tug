@@ -139,6 +139,7 @@ import { Logout } from "./components/chrome/logout";
 import { QuitGuard } from "./components/chrome/quit-guard";
 import { writeCanvasFlowOffset } from "./components/chrome/flow-offset";
 import { ConfigureTugRequest } from "./components/tugways/configure-tug-request";
+import { LaunchHealthNotice } from "./components/tugways/launch-health-notice";
 import { AppGates } from "./components/tugways/app-gates";
 import { GateDeckContext } from "./lib/gate-deck";
 import { createShellGateDeck } from "./lib/shell-gate-deck";
@@ -2670,6 +2671,9 @@ export class DeckManager implements IDeckManagerStore {
           // nothing is running, otherwise confirms → interrupts every turn
           // first, so the app-modal never lands on top of live work.
           React.createElement(ConfigureTugRequest, {}),
+          // Says once that this launch came up without some startup steps,
+          // when tugcast skipped any (renders nothing).
+          React.createElement(LaunchHealthNotice, {}),
         ),
       ),
     );

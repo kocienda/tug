@@ -353,6 +353,38 @@ async fn call_median_handler(
     .into_response()
 }
 
+/// `GET /api/launch-health`: the startup steps a panic made this tugcast skip
+/// ([`crate::boot::guard`]), as `{status, skipped: [{step, panic}], logDir}`.
+/// The deck reads it once a page to tell the user the launch is missing
+/// something; `logDir` is where the panic is written down. Loopback only and
+/// read-only.
+async fn launch_health_handler(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> Response {
+    if !addr.ip().is_loopback() {
+        return (
+            StatusCode::FORBIDDEN,
+            axum::Json(serde_json::json!({ "status": "error", "message": "forbidden" })),
+        )
+            .into_response();
+    }
+    axum::Json(launch_health_body(
+        &crate::boot::guard::skipped_steps(),
+        &tugcore::instance::log_dir(),
+    ))
+    .into_response()
+}
+
+/// The body [`launch_health_handler`] answers with.
+fn launch_health_body(
+    skipped: &[crate::boot::guard::SkippedStep],
+    log_dir: &std::path::Path,
+) -> serde_json::Value {
+    serde_json::json!({
+        "status": "ok",
+        "skipped": skipped,
+        "logDir": log_dir.display().to_string(),
+    })
+}
+
 /// `GET /api/chart/list`: the well-known chart recipes, as
 /// `{status, recipes: [{name, question, form, data, args}]}`, the list
 /// `tugtool chart list --json` prints. Loopback only and read-only.
@@ -2755,6 +2787,7 @@ pub(crate) fn build_app(
         .route("/api/report-gaps", get(report_gaps_handler))
         .route("/api/report-gaps/clear", post(report_gaps_clear_handler))
         .route("/api/call-median", get(call_median_handler))
+        .route("/api/launch-health", get(launch_health_handler))
         .route("/api/chart/list", get(chart_list_handler))
         .route("/api/chart/forms", get(chart_forms_handler))
         .route("/api/chart/report", post(chart_report_handler))
@@ -2902,6 +2935,29 @@ pub async fn run_server(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ── /api/launch-health — what the deck's notice reads ─────────────────
+
+    #[test]
+    fn launch_health_names_each_skipped_step_and_the_log_dir() {
+        let skipped = [crate::boot::guard::SkippedStep {
+            step: "moving snippets to jots".to_string(),
+            panic: "panicked at a.rs:1:1: boom".to_string(),
+        }];
+        let body = launch_health_body(&skipped, std::path::Path::new("/data/Logs"));
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "status": "ok",
+                "skipped": [{ "step": "moving snippets to jots", "panic": "panicked at a.rs:1:1: boom" }],
+                "logDir": "/data/Logs",
+            })
+        );
+        assert_eq!(
+            launch_health_body(&[], std::path::Path::new("/d"))["skipped"],
+            serde_json::json!([])
+        );
+    }
 
     // ── /api/session `resolve` — the identity chokepoint ──────────────────
 
