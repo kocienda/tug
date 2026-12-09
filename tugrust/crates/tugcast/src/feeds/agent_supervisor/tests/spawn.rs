@@ -1729,7 +1729,10 @@ async fn a_clear_at_the_cap_is_admitted() {
     sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
         .await
         .expect_handled();
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["new".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["new".to_string()]
+    );
 }
 
 /// So is a `/cd`, which forks the session it leaves and then closes it.
@@ -1743,7 +1746,10 @@ async fn a_directory_change_at_the_cap_is_admitted() {
     )
     .await
     .expect_handled();
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["moved".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["moved".to_string()]
+    );
 }
 
 /// And a Resume-sheet pick of another conversation.
@@ -1753,7 +1759,10 @@ async fn a_resume_pick_at_the_cap_is_admitted() {
     sup.handle_control("spawn_session", &resume_payload("card-1", "picked"), 10)
         .await
         .expect_handled();
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["picked".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["picked".to_string()]
+    );
 }
 
 /// A card that holds nothing has nothing to give back: it is still refused.
@@ -1789,7 +1798,10 @@ async fn a_directory_change_leaves_the_card_one_session() {
     )
     .await
     .expect_handled();
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["moved".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["moved".to_string()]
+    );
 }
 
 /// A Resume-sheet pick of another conversation, on a line of its own.
@@ -1802,7 +1814,10 @@ async fn a_resume_of_another_line_leaves_the_card_one_session() {
     sup.handle_control("spawn_session", &resume_payload("card-1", "picked"), 10)
         .await
         .expect_handled();
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["picked".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["picked".to_string()]
+    );
 }
 
 /// A resume of an earlier segment of the line the card is on: the tip it
@@ -1830,7 +1845,10 @@ async fn a_resume_of_the_same_line_leaves_the_card_one_session() {
     sup.handle_control("spawn_session", &resume_payload("card-1", "root"), 10)
         .await
         .expect_handled();
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["root".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["root".to_string()]
+    );
 }
 
 /// A resume of the session the card already holds is not a swap: the card is
@@ -1848,7 +1866,10 @@ async fn a_resume_of_the_session_the_card_holds_closes_nothing() {
         .await
         .expect_handled();
 
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["old".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["old".to_string()]
+    );
     assert_eq!(sup.ledger.lock().await.len(), 1);
     let live = sup.ledger.lock().await;
     let entry = live
@@ -1886,8 +1907,14 @@ async fn a_restore_leaves_a_line_the_card_once_had_to_the_card_that_has_it_now()
         .await
         .expect_handled();
 
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["mine".to_string()]);
-    assert!(holds(&sup, "theirs").await, "card-2 still holds its session");
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["mine".to_string()]
+    );
+    assert!(
+        holds(&sup, "theirs").await,
+        "card-2 still holds its session"
+    );
     let theirs = ledger.get("theirs").unwrap().expect("card-2's row");
     assert!(
         matches!(theirs.state, crate::session_ledger::SessionState::Live),
@@ -1910,7 +1937,10 @@ async fn a_spawn_refused_for_its_directory_closes_nothing() {
     )
     .await
     .expect_error();
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["old".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["old".to_string()]
+    );
 }
 
 /// A background owner's sessions are no card's, so a card's spawn leaves
@@ -1930,5 +1960,8 @@ async fn a_background_owners_session_survives_a_cards_spawn() {
         .expect_handled();
 
     assert!(sup.ledger.lock().await.contains_key(&background));
-    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["new".to_string()]);
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["new".to_string()]
+    );
 }

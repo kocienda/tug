@@ -1313,10 +1313,7 @@ impl AgentSupervisor {
             if &id == now {
                 now_line = entry.line_id.clone().filter(|line| !line.is_empty());
             } else if entry.card_id.as_deref() == Some(card_id) {
-                let running = matches!(
-                    entry.spawn_state,
-                    SpawnState::Spawning | SpawnState::Live
-                );
+                let running = matches!(entry.spawn_state, SpawnState::Spawning | SpawnState::Live);
                 others.push((id, entry.line_id.clone(), running));
             }
         }
