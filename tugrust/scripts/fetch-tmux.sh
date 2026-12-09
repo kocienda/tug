@@ -53,6 +53,15 @@ ARCH="arm64"
 export MACOSX_DEPLOYMENT_TARGET="13.0"
 COMMON_FLAGS="-arch ${ARCH} -mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET} -O2"
 
+# autoconf decides a function exists by linking against the SDK, not the
+# deployment target. An SDK newer than the oldest macOS we run on therefore
+# turns a function that macOS lacks into a weak import, which is NULL there:
+# the macOS 27 SDK added pipe2(2), libevent's configure found it, and tmux
+# crashed on its first call into libevent on every macOS before 27, so
+# tugcast could never create its tmux session. Answer each such probe here;
+# step 6 refuses any weak import the next SDK slips in.
+NEW_SDK_FUNCS=(ac_cv_func_pipe2=no)
+
 # Force Apple's Xcode toolchain. A Homebrew LLVM clang on PATH would link the
 # binary against /opt/homebrew libc++/libunwind, defeating relocatability.
 CC="$(xcrun -find clang)"; export CC
@@ -64,8 +73,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # Bumped when the build recipe changes what the binary holds, so a cached
 # binary from the old recipe is rebuilt. r2: ncurses' default terminfo dir is
-# /usr/share/terminfo, not a path in the checkout.
-RECIPE_REV="r2"
+# /usr/share/terminfo, not a path in the checkout. r3: nothing newer than the
+# deployment target is linked (see NEW_SDK_FUNCS).
+RECIPE_REV="r3"
 VERKEY="tmux${TMUX_VER}-libevent${LIBEVENT_VER}-ncurses${NCURSES_VER}-${ARCH}-${RECIPE_REV}"
 CACHE_ROOT="$REPO_ROOT/.tmux-build"
 WORK="$CACHE_ROOT/work"
@@ -82,14 +92,20 @@ unexpected_dylibs() {  # tmux-path -> prints any disallowed dylib lines
     otool -L "$1" | tail -n +2 | awk '{print $1}' | grep -vE "$ALLOWED_DYLIBS" || true
 }
 
+# A weak import is a function the SDK has and some supported macOS may lack;
+# it resolves to NULL there and the first call crashes. tmux needs none.
+weak_imports() {  # tmux-path -> prints any weakly imported symbols
+    nm -m "$1" | grep 'weak external' | grep -v '(__TEXT' || true
+}
+
 # ---- cache check -----------------------------------------------------------
 if [ "$FORCE" = 0 ] && [ -x "$OUT/bin/tmux" ] && [ -d "$OUT/terminfo" ]; then
-    if [ -z "$(unexpected_dylibs "$OUT/bin/tmux")" ]; then
+    if [ -z "$(unexpected_dylibs "$OUT/bin/tmux")" ] && [ -z "$(weak_imports "$OUT/bin/tmux")" ]; then
         log "cache hit: $OUT"
         echo "$OUT" >&3
         exit 0
     fi
-    log "cached binary references non-system dylibs; rebuilding"
+    log "cached binary references non-system dylibs or weak imports; rebuilding"
 fi
 
 rm -rf "$WORK" "$DEPS" "$OUT"
@@ -156,7 +172,7 @@ extract "$LE_TGZ"
 log "building libevent ${LIBEVENT_VER} (static)"
 (
     cd "$WORK/libevent-${LIBEVENT_VER}"
-    CFLAGS="$COMMON_FLAGS" ./configure \
+    CFLAGS="$COMMON_FLAGS" ./configure "${NEW_SDK_FUNCS[@]}" \
         --prefix="$DEPS" \
         --disable-shared --enable-static \
         --disable-openssl --disable-samples --disable-debug-mode --disable-libevent-regress
@@ -195,7 +211,7 @@ log "building tmux ${TMUX_VER}"
     LIBEVENT_LIBS="$DEPS/lib/libevent.a" \
     LIBUTF8PROC_CFLAGS="-I$DEPS/include" \
     LIBUTF8PROC_LIBS="$DEPS/lib/libutf8proc.a" \
-    ./configure --prefix="$OUT" --enable-sixel --enable-utf8proc
+    ./configure "${NEW_SDK_FUNCS[@]}" --prefix="$OUT" --enable-sixel --enable-utf8proc
     make -j"$(sysctl -n hw.ncpu)"
     cp tmux "$OUT/bin/tmux"
 )
@@ -229,6 +245,13 @@ BAD="$(unexpected_dylibs "$OUT/bin/tmux")"
 if [ -n "$BAD" ]; then
     log "ERROR: tmux links non-system dylibs — not relocatable:"
     echo "$BAD" >&2
+    exit 1
+fi
+WEAK="$(weak_imports "$OUT/bin/tmux")"
+if [ -n "$WEAK" ]; then
+    log "ERROR: tmux weakly imports symbols macOS ${MACOSX_DEPLOYMENT_TARGET} may lack (add each to NEW_SDK_FUNCS):"
+    echo "$WEAK" >&2
+    rm -f "$OUT/bin/tmux"
     exit 1
 fi
 log "tmux version: $("$OUT/bin/tmux" -V 2>&1 || true)"

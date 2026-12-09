@@ -425,7 +425,11 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // Raised in place to 22 for `at0940`, whose subject is this file's
     // `reloadAllModules` and the validation of the Maker item that performs
     // it; raised in place on the same terms as the body hand-off's entry.
-    "tugapp/Sources/AppDelegate.swift": 22,
+    // Raised in place to 23 for `at0941`, whose moved-source-tree case pins
+    // `loadPreferences` dropping a saved tree path that no longer exists
+    // (issue #178): the check lives in this file and nowhere narrower. Raised
+    // in place, which trips the refinance rule until it is committed.
+    "tugapp/Sources/AppDelegate.swift": 23,
 
     // The Cycles & Arcs card. Every surface it draws — its cycles, its loose
     // rows, its Shelved, Completed and Dropped folds, and now its card-wide
