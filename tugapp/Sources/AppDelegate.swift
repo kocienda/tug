@@ -507,7 +507,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 // on the same data directory.
                 guard !self.terminationStarted else { return }
                 self.harnessRunnerGone = true
-                NSApp.terminate(nil)
+                // From a run-loop timer, never from inside this main-queue
+                // block: `terminateLater` spins a nested run loop, and the
+                // main queue cannot drain while one of its own blocks is
+                // running, so the termination pipeline's deadline and the
+                // page's answers (which need it when the deck has not loaded
+                // yet) would never arrive and the app would hang in quit.
+                NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
             }
             bridge.start()
             bridge.attach(webView: window.testHarnessWebView())

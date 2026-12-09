@@ -25,7 +25,13 @@ On a subject connection, a name that is not a protocol verb answers `NotImplemen
 
 ## The wire
 
-Requests are `{"id": <int>, "method": "<verb>", …fields}`. Answers are `{"id", "ok": true, "value": …}` or `{"id", "ok": false, "error": {"name", "message"}}`. The error names below are the contract; messages are for people.
+Requests are `{"id": <int>, "method": "<verb>", …fields}`. Answers are `{"id", "ok": true, "value": …}` or `{"id", "ok": false, "error": {"name", "message"}}`. The error names below are the contract; messages are for people. An `id` must be an integer: a fraction, a string or a boolean cannot be answered by its own id, so it is refused `ProtocolError` with `"id": null`. Answers are written from several queues, one whole line at a time, never interleaved.
+
+Every field named `timeoutMs`, on any verb, is read one way (`SubjectDoor.timeoutMs`): absent is the verb's default; a number past 600000 (ten minutes) is held to it; a boolean, a string, a negative number or one that is not finite is `ProtocolError`. A request never traps the app by asking for an absurd wait.
+
+### Every wait has a horizon
+
+The door waits on web pages, and a wedged page's `evaluateJavaScript` never calls back. So no verb waits on one without a deadline [L33]: each single evaluation (`locate`, a `tug.` surface call, `hello`'s surface check, `tug.seedDeck`'s arrival poll) answers `EvalError`, "the page did not answer within 10 s", when its page is silent for `SubjectDoor.evaluationDeadlineMs`; a poll (`wait`, `tug.waitForCondition`, `tug.driveSession`'s settle) ends at its own deadline, and with `EvalError` if a page has still not answered 10 s past it; and `tug.seedLedger` ends its `tugcast` after 60 s with `TimeoutError`. A poll evaluates at least once, even with no time left, and reads its deadline only after a falsy answer, so a condition already true is never reported as timed out. A poll that names a card reads that card's page afresh on every poll, so a body made or remade during the wait is the one asked.
 
 ## Core verbs
 
@@ -36,8 +42,10 @@ Requests are `{"id": <int>, "method": "<verb>", …fields}`. Answers are `{"id",
 | `window.setContentSize` | `width`, `height` (points, numbers) | `{width, height}` granted | `ProtocolError` |
 | `locate` | `anchor` (see [Anchors](#anchors-and-window-points)) | `{x, y, width, height}` in window points | `AnchorError`, `NoSuchBody`, `EvalError` |
 | `act` | `kind` and its fields (see [act](#act)) | `{deliveredAt, uptimeMs, …}` | `ProtocolError`, `PointOutOfContentError`, `NoSuchMenuItem`, native-event errors |
-| `wait` | `condition` (see [wait](#wait)), `timeoutMs` (default 5000) | `{held: bool}` | `ConditionError`, `EvalError` |
+| `wait` | `condition` (see [wait](#wait)), `timeoutMs` (default 5000) | `{held: bool}` | `ConditionError`, `EvalError`, `ProtocolError` |
 | `quit` | none | `null`; the app then exits and its instance is reclaimed | — |
+
+Until `hello` has found the launch isolated, every verb but `hello` answers `IsolationError`, `quit` included: a client that skipped `hello`, or carried on past its refusal, reaches nothing. Such a client ends the app by closing the socket.
 
 ### hello
 
@@ -50,7 +58,7 @@ Requests are `{"id": <int>, "method": "<verb>", …fields}`. Answers are `{"id",
            "tug.seedDeckState", "tug.seedSessionState", "tug.seedDeck"]}
 ```
 
-`hello` first runs the [isolation check](#the-instance-rule) and answers `IsolationError`, naming every variable that failed, when the launch is not isolated. It then waits up to 20 s for the shell page's `window.__tug` and answers `NotReady` past that, so a client never has to know Tug's readiness signal. Last, it lists only the `tug.` verbs whose `window.__tug` methods are functions on the live page (`SubjectDoor.tugVerbSurfaceNeeds`): a renamed test-surface method shows as a missing verb at `hello`, logged as `tughost.subject-door.verb-missing`, rather than as a failure in the middle of a shoot.
+`hello` first runs the [isolation check](#the-instance-rule) and answers `IsolationError`, naming every variable that failed, when the launch is not isolated. It then waits up to 20 s for the shell page's `window.__tug` and answers `NotReady` past that, so a client never has to know Tug's readiness signal. Last, it lists only the `tug.` verbs whose `window.__tug` methods are functions on the live page (`SubjectDoor.tugVerbSurfaceNeeds`), and whose other page functions are there too (`SubjectDoor.tugVerbPageNeeds`: `tug.seedDeck` reads `window.tugdeck.diag.getDeckState`): a renamed test-surface method shows as a missing verb at `hello`, logged as `tughost.subject-door.verb-missing`, rather than as a failure in the middle of a shoot.
 
 `capabilities` holds `background` when native events are delivered to the process rather than the screen (`TUGAPP_NATIVE_EVENT_MODE=pid`), so the app need not be frontmost, and `clip` when `TUGAPP_CLIP_MODE=1`.
 
@@ -83,11 +91,11 @@ Viewport CSS pixels are taken as view points, which holds at page zoom 1, the zo
 | `drag` | `from {x,y}`, `to {x,y}` (window points), `steps?`, `stepDelayMs?` | `nativeDrag` through the shell view |
 | `menu` | `identifier` | `performMenuItem`; the answer adds `title`, `enabled`, `performed` |
 
-Every `act` answers when it was delivered, on two clocks: `deliveredAt` in epoch milliseconds for logs, and `uptimeMs` (`systemUptime × 1000`), the host clock ScreenCaptureKit stamps frames with. Mouse acts go through the shell view: the event is rebuilt at a window location and routed by hit-testing, so a point over a card's body reaches the body. A point outside the content (the title bar) is `PointOutOfContentError`; an unknown menu identifier is `NoSuchMenuItem`; an unknown `kind` or a missing field is `ProtocolError`.
+Every `act` answers when it was delivered, on two clocks: `deliveredAt` in epoch milliseconds for logs, and `uptimeMs` (`systemUptime × 1000`), the host clock ScreenCaptureKit stamps frames with. Both are read once the act is done: after its last event was posted (a key's up, a drag's last step), or for `menu` after the item's action ran. So they mark the act's end, not its start, and a long `type` or a drag with `stepDelayMs` has run its whole length by then. Neither is when the page handled the event: WebKit dispatches it on its own run loop afterwards. A recording that wants the moment the first event went out reads the client's own send time. Numeric fields refuse booleans: `x`, `y`, a point's `x` and `y`, `clickCount`, `steps` and `stepDelayMs` are numbers, the last three whole ones. Mouse acts go through the shell view: the event is rebuilt at a window location and routed by hit-testing, so a point over a card's body reaches the body. A point outside the content (the title bar) is `PointOutOfContentError`; an unknown menu identifier is `NoSuchMenuItem`; an unknown `kind` or a missing field is `ProtocolError`.
 
 ### wait
 
-- `settled` holds when the shell answers `!window.__tug.isGestureScopePending()` and every body with a card that is visible has painted (`MainWindow.bodies.snapshot()`). It deliberately does not read `document.fonts.status`: lazily fetched unicode-range faces keep it `loading` for seconds after the deck has drawn. A client that needs a particular face waits on it with `js:` and `document.fonts.check(…)`.
+- `settled` holds when the shell answers `!window.__tug.isGestureScopePending()` and every card's body is at rest (`SubjectDoor.bodiesPainted` over `MainWindow.bodies.snapshot()`): every card the deck places visible and unfolded has a body row, and every visible body has painted, runs no beats (`beatsPlanId` null), is not in the hand, is not part way through a fade (its presented opacity is 0 or 1) and is presented at its frame. A card whose body is not made yet, or one still moving or fading in, holds the window. It deliberately does not read `document.fonts.status`: lazily fetched unicode-range faces keep it `loading` for seconds after the deck has drawn. A client that needs a particular face waits on it with `js:` and `document.fonts.check(…)`.
 - `js:<expression>` holds when the expression is truthy in the shell page. An expression that evaluates to `undefined`, such as a flag the page has not set yet, reads as `null` and keeps the wait going.
 - `card:<id> js:<expression>` holds when it is truthy in that card's body view.
 
@@ -111,7 +119,7 @@ The `tug.` verbs stage Tug. Each is one `window.__tug` call, wrapped as the harn
 | `tug.seedSessionState` | `card`, `sessionId`, `fields` | page holding the card | `__tug.seedSessionRow(sessionId, JSON.stringify(fields))` | bool |
 | `tug.seedDeck` | `theme`, `deck` (with a `cards` array), `cardStates?`, `focusCardId?` | shell | see below | `{cards, theme}` |
 
-A missing or mistyped field is `ProtocolError`; a thrown page error is `EvalError`.
+A missing or mistyped field is `ProtocolError`; a thrown page error is `EvalError`. `tug.evalJS` and `tug.waitForCondition` with a `card` that has no body view answer `NoSuchBody`, "no body for card '<id>'", before evaluating anything: they never fall back to the shell. (The verbs that run in "the page holding the card" do fall back, by the `pageOf` rule above.) `tug.waitForCondition` reads the card's body afresh on each poll and keeps waiting while it has none.
 
 ### tug.seedDeck
 
@@ -120,7 +128,7 @@ A shoot stages its deck after launch, never with a pre-launch file: in test mode
 1. In the shell, `__tug.seedDeckState({state: deck, cardStates, focusCardId})`. The deck goes first so the theme is recorded on the workspace that holds it.
 2. In the shell, `__tug.dispatchControlAction("set-theme", {theme})`.
 3. Every 16 ms, until the shell's `window.tugdeck.diag.getDeckState().cards.length` reaches the number of cards asked for and the host's published on-screen theme (`AppDelegate.menuState.activeTheme`) is the theme. `localStorage`'s `td-theme` is not a signal: it is never written for the theme already on screen, and a fresh instance already shows `ironclad`.
-4. Wait `settled`.
+4. Wait `settled`, read at least once even when the arrival used the whole deadline.
 5. Answer `{cards, theme}`. All of this runs under one 15 s deadline; past it the answer is `TimeoutError`, naming which half did not arrive.
 
 ## The launch contract
@@ -163,14 +171,15 @@ Then retry `connect()` until one succeeds. That connection is the shoot's: send 
 
 A shoot runs as its own app-test instance and leaves nothing behind.
 
-- `hello` answers `IsolationError` unless the instance id begins `apptest-shoot-` and each of the six ledger variables names a path inside the instance's data directory, under `TUG_DATA_DIR` when the launch sets it. Nothing can be staged by a client that skipped them.
+- `hello` answers `IsolationError` unless the instance id begins `apptest-shoot-` and each of the six ledger variables names a path inside the instance's data directory, under `TUG_DATA_DIR` when the launch sets it. Both sides are compared with every symlink resolved, so `/tmp/…` and `/private/tmp/…` are one place and a link inside the directory that points out of it is outside. Nothing can be staged by a client that skipped them: every other verb answers `IsolationError` until `hello` has passed.
 - `quit` sets `TestHarnessBridge.reclaimAtTerminate` and runs the harness's graceful quit; `applicationWillTerminate` then reclaims the data directory, wherever the data root put it, as it already does when the harness's runner vanishes. A test's graceful quit keeps the directory because a continuity test may relaunch on the same id; a shoot never does. The reclaim goes through `TestHarnessBridge.reclaimOwnAppTestInstance`, which refuses any directory without the `apptest-` prefix.
-- **Never name a branch or worktree `shoot`.** The app-test recipe prefixes instance ids with the worktree's slug (`apptest-<wtslug>-<uuid>`, `tests/app-test/scripts/app-test.sh`), and an arc's worktree is named for its branch, so an app-test run there would mint, and its sweeps would reclaim, `apptest-shoot-*` ids — the namespace a live shoot owns.
+- **The slug `shoot` is reserved.** The app-test recipe prefixes instance ids with the worktree's slug (`apptest-<wtslug>-<uuid>`, `tests/app-test/scripts/app-test.sh`) and reclaims every instance under that prefix, and an arc's worktree is named for its branch, so a run on a branch slugged `shoot` would mint, and its sweeps would reclaim, `apptest-shoot-*` ids — the namespace a live shoot owns. So the slug algorithm (`tugrust/scripts/branch-slug.sh` and `BranchSlug.compute`, held equal by `tests/build-info/test-slug-parity.sh`) gives a slug that is `shoot` or starts `shoot-` a `branch-` in front: a branch named `shoot` is slugged `branch-shoot`.
+- **An app-test run spares a shoot.** A shoot launches the same app-test bundle outside the app-test gate, so the recipe's backstop for apps that hung before registering kills each process running its bundle by pid, and passes over one whose launch environment names an `apptest-shoot-` instance.
 
 ## What changes the protocol number
 
-Any change to a protocol verb's request fields, answer shape, error names or meaning — including a `tug.` verb, whose wire shape is the door's even though it is built over a test-surface call — bumps `SubjectDoor.protocolVersion`, with a line in its history comment and in this document. Adding a verb a client may ignore is also a bump, since `hello`'s `verbs` is part of the answer. A change to the test surface beneath a `tug.` verb is not: the door's composition absorbs it, and `hello`'s live check is what catches a rename the door has not absorbed.
+Any change to a protocol verb's request fields, answer shape, error names or meaning — including a `tug.` verb, whose wire shape is the door's even though it is built over a test-surface call — bumps `SubjectDoor.protocolVersion`, with a line in its history comment and in this document. Adding a verb a client may ignore is also a bump, since `hello`'s `verbs` is part of the answer. Refusing a request the protocol never admitted is not: an `id` that is not an integer, a `timeoutMs` that is not a wait, a verb sent before `hello` passed, a boolean where a number belongs. Those were always outside version 1, and answering them by name rather than by accident changes nothing a conforming client sends. A change to the test surface beneath a `tug.` verb is not: the door's composition absorbs it, and `hello`'s live check is what catches a rename the door has not absorbed.
 
 ## The reference client
 
-`tests/subject-door/smoke.py` is the reference client: standard-library Python with nothing of Tug's, launching the bundle exactly as the contract above states and driving every verb. It shoots twice: once under the user's data root, and once under a scratch `TUG_DATA_DIR`, where it cuts an arc with the checkout's built `tugtool`, writes a start into that root's arc log, and checks that the app's tugcast reads it and that `quit` reclaims the instance under that root. `just subject-door-smoke` runs it behind the app-test gate (`tugtool host gate run --name apptest`), since it launches the same bundle the app-tests do, and records it to the test ledger as the `subject-door` suite. It is not part of `just ci`; run it after `just app-test-build` whenever the door changes.
+`tests/subject-door/smoke.py` is the reference client: standard-library Python with nothing of Tug's, launching the bundle exactly as the contract above states and driving every verb. It launches three times: once under the user's data root, once under a scratch `TUG_DATA_DIR`, where it cuts an arc with the `tugtool` `$TUGTOOL` names (the checkout's debug build by default), writes a start into that root's arc log, and checks that the app's tugcast reads it and that `quit` reclaims the instance under that root, and once un-isolated, checking that `hello` and every verb after it answer `IsolationError` and that closing the socket ends the app. Every call it makes waits a bounded time for its answer. `just subject-door-smoke` runs it behind the app-test gate (`tugtool host gate run --name apptest`), since it launches the same bundle the app-tests do, and records it to the test ledger as the `subject-door` suite. It is not part of `just ci`; run it after `just app-test-build` whenever the door changes.

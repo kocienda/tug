@@ -241,11 +241,24 @@ done < <(tugrust/target/debug/tugtool host instance list 2>/dev/null | tail -n +
 # wrapper (it never learned the GUI PID), and the instance-registry
 # stop above never saw it (registration happens later in boot).
 # Kill by EXACT binary path: the apptest bundle lives in THIS
-# worktree's own DerivedData, and the gate guarantees no
-# legitimate instance of it is running when a sweep starts — so a
-# path-scoped pkill reaps exactly this orphan class and can never
-# touch a developer's real Tug.app or another worktree's bundle.
-pkill -f "$APP_BIN" 2>/dev/null || true
+# worktree's own DerivedData, and the gate guarantees no app-test
+# instance of it is running when a sweep starts — so a path-scoped
+# reap takes exactly this orphan class and can never touch a
+# developer's real Tug.app or another worktree's bundle. The one
+# other user of the same bundle is a shoot (tuglaws/subject-door.md):
+# Liven launches it as an `apptest-shoot-<uuid>` instance, outside
+# the gate, and ends it itself. So each process is killed by its pid,
+# and one whose launch environment names a shoot instance is spared.
+reap_orphan_apps() {
+    local pid
+    for pid in $(pgrep -f "$APP_BIN" 2>/dev/null); do
+        if ps -E -ww -o command= -p "$pid" 2>/dev/null | grep -q 'TUG_INSTANCE_ID=apptest-shoot-'; then
+            continue
+        fi
+        kill "$pid" 2>/dev/null || true
+    done
+}
+reap_orphan_apps
 sleep 0.3
 
 # Reclaim leaked runtime debris before the first spawn: orphaned
@@ -305,8 +318,9 @@ cleanup() {
     done < <(tugrust/target/debug/tugtool host instance list 2>/dev/null | tail -n +2 | awk '{print $1}')
     # Registry-blind orphan backstop (same rationale as the
     # clean-slate copy above): reap any apptest app that hung
-    # before registering, by its worktree-scoped binary path.
-    pkill -f "$APP_BIN" 2>/dev/null || true
+    # before registering, by its worktree-scoped binary path, a
+    # shoot's instance spared.
+    reap_orphan_apps
     # Reap any private tmux servers (and stale socket files) the
     # stopped apptest instances left behind, so a run leaves nothing.
     tugrust/target/debug/tugtool host sweep --yes --quiet || true

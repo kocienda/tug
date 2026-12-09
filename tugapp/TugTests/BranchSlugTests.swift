@@ -47,6 +47,13 @@ let branchSlugCases: [(input: String, expected: String)] = [
     ("--leading",     "leading"),
     ("trailing--",    "trailing"),
 
+    // `shoot` is reserved: a slug that is it or starts `shoot-` is taken
+    // under `branch-`, so `apptest-<slug>-` never matches a shoot's
+    // `apptest-shoot-<uuid>` instance.
+    ("shoot",         "branch-shoot"),
+    ("Shoot/a1b2",    "branch-shoot-a1b2"),
+    ("shooting",      "shooting"),
+
     // Unicode becomes separators (only ASCII a-z, 0-9 survive).
     ("café",          "caf"),
     ("naïve",         "na-ve"),

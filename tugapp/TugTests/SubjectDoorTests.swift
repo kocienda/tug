@@ -152,6 +152,53 @@ final class SubjectDoorTests: XCTestCase {
         XCTAssertEqual(failures, ["TUG_SESSIONS_DB"])
     }
 
+    func testIsolationResolvesSymlinksAndPrivate() throws {
+        // `/tmp` is a link to `/private/tmp`: a data dir named one way and
+        // ledgers named the other are one place.
+        let leaf = "subject-door-\(UUID().uuidString)"
+        let real = "/private/tmp/\(leaf)"
+        try FileManager.default.createDirectory(atPath: real, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: real) }
+        XCTAssertEqual(
+            SubjectDoor.isolationFailures(env: isolatedEnv("/tmp/\(leaf)"), instanceId: "apptest-shoot-x", dataDir: real),
+            []
+        )
+        XCTAssertEqual(
+            SubjectDoor.isolationFailures(env: isolatedEnv(real), instanceId: "apptest-shoot-x", dataDir: "/tmp/\(leaf)"),
+            []
+        )
+        // A link inside the data dir that points out of it is outside.
+        let outside = "/private/tmp/\(leaf)-outside"
+        try FileManager.default.createDirectory(atPath: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: outside) }
+        try FileManager.default.createSymbolicLink(atPath: "\(real)/escape", withDestinationPath: outside)
+        var env = isolatedEnv(real)
+        env["TUG_CHANGES_DB"] = "\(real)/escape/changes.db"
+        XCTAssertEqual(SubjectDoor.isolationFailures(env: env, instanceId: "apptest-shoot-x", dataDir: real), ["TUG_CHANGES_DB"])
+    }
+
+    // MARK: Request fields
+
+    func testRequestIdIsAnIntegerAndNothingElse() {
+        XCTAssertEqual(SubjectDoor.requestId(7), 7)
+        XCTAssertEqual(SubjectDoor.requestId(NSNumber(value: 7.0)), 7)
+        XCTAssertNil(SubjectDoor.requestId(7.5))
+        XCTAssertNil(SubjectDoor.requestId(true))
+        XCTAssertNil(SubjectDoor.requestId("7"))
+        XCTAssertNil(SubjectDoor.requestId(nil))
+    }
+
+    func testTimeoutIsClampedOrRefusedNeverTrapped() throws {
+        XCTAssertEqual(try SubjectDoor.timeoutMs(nil, fallback: 5000, verb: "wait"), 5000)
+        XCTAssertEqual(try SubjectDoor.timeoutMs(250, fallback: 5000, verb: "wait"), 250)
+        XCTAssertEqual(try SubjectDoor.timeoutMs(1e300, fallback: 5000, verb: "wait"), SubjectDoor.longestTimeoutMs)
+        for bad: Any in [-1, Double.nan, Double.infinity, true, "100"] {
+            XCTAssertThrowsError(try SubjectDoor.timeoutMs(bad, fallback: 5000, verb: "wait"), "\(bad)") { error in
+                XCTAssertEqual((error as? SubjectDoor.DoorError)?.name, "ProtocolError")
+            }
+        }
+    }
+
     // MARK: Settled
 
     func testBodiesPaintedIgnoresSparesAndHiddenBodies() {
@@ -169,6 +216,31 @@ final class SubjectDoorTests: XCTestCase {
             ["cardId": "late", "visible": true, "painted": false],
         ]
         XCTAssertFalse(SubjectDoor.bodiesPainted(rows))
+    }
+
+    func testBodiesPaintedWaitsOnACardWithNoBodyYet() {
+        let rows: [[String: Any]] = [["cardId": "shown", "visible": true, "painted": true]]
+        XCTAssertTrue(SubjectDoor.bodiesPainted(rows, expected: ["shown"]))
+        XCTAssertFalse(SubjectDoor.bodiesPainted(rows, expected: ["shown", "coming"]))
+    }
+
+    func testBodiesPaintedWaitsWhileABodyFadesOrMoves() {
+        let frame: [String: Any] = ["x": 0, "y": 0, "width": 100, "height": 100]
+        let still: [String: Any] = ["cardId": "a", "visible": true, "painted": true, "opacity": 1,
+                                    "frame": frame, "presentedFrame": frame, "beatsPlanId": NSNull(), "inHand": false]
+        XCTAssertTrue(SubjectDoor.bodiesPainted([still]))
+        var fading = still
+        fading["opacity"] = 0.5
+        XCTAssertFalse(SubjectDoor.bodiesPainted([fading]))
+        var moving = still
+        moving["presentedFrame"] = ["x": 12, "y": 0, "width": 100, "height": 100]
+        XCTAssertFalse(SubjectDoor.bodiesPainted([moving]))
+        var beating = still
+        beating["beatsPlanId"] = 3
+        XCTAssertFalse(SubjectDoor.bodiesPainted([beating]))
+        var held = still
+        held["inHand"] = true
+        XCTAssertFalse(SubjectDoor.bodiesPainted([held]))
     }
 
     // MARK: Acts
@@ -213,5 +285,13 @@ final class SubjectDoorTests: XCTestCase {
             XCTAssertEqual(door?.name, "ProtocolError")
             XCTAssertTrue(door?.message.contains("y") ?? false)
         }
+    }
+
+    func testActRefusesBooleansWhereNumbersBelong() {
+        XCTAssertThrowsError(try SubjectDoor.harnessVerb(forAct: ["kind": "drag", "from": ["x": true, "y": 2], "to": ["x": 3, "y": 4]]))
+        XCTAssertThrowsError(try SubjectDoor.harnessVerb(forAct: ["kind": "click", "x": 1, "y": 2, "clickCount": true]))
+        XCTAssertThrowsError(try SubjectDoor.harnessVerb(forAct: [
+            "kind": "drag", "from": ["x": 1, "y": 2], "to": ["x": 3, "y": 4], "steps": false,
+        ]))
     }
 }

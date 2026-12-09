@@ -16,6 +16,10 @@ set -euo pipefail
 #   2. replace every char not in [a-z0-9] with `-`
 #   3. collapse runs of `-`
 #   4. trim leading/trailing `-`
+#   5. a slug that is `shoot` or starts `shoot-` takes `branch-` in
+#      front: `shoot` is reserved for a shoot's `apptest-shoot-<uuid>`
+#      instance (tuglaws/subject-door.md), which an app-test run's
+#      `apptest-<slug>-` sweep would otherwise reach.
 #
 # Parity with the Swift implementation is verified on every commit
 # touching either side by `tests/build-info/test-slug-parity.sh`.
@@ -31,4 +35,4 @@ fi
 
 printf '%s' "$1" \
     | LC_ALL=C tr '[:upper:]' '[:lower:]' \
-    | LC_ALL=C sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
+    | LC_ALL=C sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//; s/^shoot(-|$)/branch-shoot\1/'

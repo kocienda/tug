@@ -28,6 +28,11 @@ enum SubjectDoor {
     /// History:
     /// - 1: `hello`, `window.get`, `window.setContentSize`, `locate`, `act`,
     ///   `wait`, `quit`, and the eleven `tug.` verbs.
+    ///   Still 1 after the door began refusing what version 1 never
+    ///   admitted (a non-integer `id`, a `timeoutMs` that is no wait, a verb
+    ///   before `hello` passed, a boolean for a number) and putting a
+    ///   deadline on every page evaluation: a conforming client sees no
+    ///   change.
     static let protocolVersion = 1
 
     /// The protocol's core verbs, in the order `hello` lists them.
@@ -45,7 +50,9 @@ enum SubjectDoor {
     /// Each `tug.` verb's `window.__tug` methods. `hello` lists a verb only
     /// when every method it needs is a function on the live page, so a
     /// renamed test-surface method shows as a missing verb rather than as a
-    /// failure in the middle of a shoot. A verb absent here needs none.
+    /// failure in the middle of a shoot. A verb absent here needs none. The
+    /// check reads the shell; a verb that runs in a card's body page needs
+    /// the same methods there, which every page's test surface carries.
     static let tugVerbSurfaceNeeds: [String: [String]] = [
         "tug.dispatchControlAction": ["dispatchControlAction"],
         "tug.spawnSessionNew": ["spawnSessionNew"],
@@ -55,6 +62,25 @@ enum SubjectDoor {
         "tug.seedSessionState": ["seedSessionRow"],
         "tug.seedDeck": ["seedDeckState", "dispatchControlAction", "isGestureScopePending"],
     ]
+
+    /// What a `tug.` verb reads off the shell page beyond `window.__tug`,
+    /// each a dotted path from `window` that must name a function: checked
+    /// by `hello` beside `tugVerbSurfaceNeeds`.
+    static let tugVerbPageNeeds: [String: [String]] = [
+        "tug.seedDeck": ["tugdeck.diag.getDeckState"],
+    ]
+
+    /// The longest wait a request may ask for, in milliseconds: ten minutes.
+    /// A longer `timeoutMs` is held to it rather than refused.
+    static let longestTimeoutMs = 600_000
+
+    /// How long one page evaluation may take before the door answers for it:
+    /// an `evaluateJavaScript` whose page has wedged never calls back, and a
+    /// verb waiting on it would never answer [L33].
+    static let evaluationDeadlineMs = 10_000
+
+    /// How long `tug.seedLedger` gives `tugcast --seed-ledger` to finish.
+    static let seedLedgerDeadlineMs = 60_000
 
     /// The instance-id prefix a shoot launch must carry. It sits under the
     /// `apptest-` prefix every sweep and self-reclaim already guards.
@@ -73,6 +99,33 @@ enum SubjectDoor {
     struct DoorError: Error, Equatable {
         let name: String
         let message: String
+    }
+
+    // MARK: Request fields
+
+    /// A request's `id`: an integer JSON number, never a boolean or a
+    /// fraction. Nil for anything else, which is answered `ProtocolError`
+    /// with a `null` id.
+    static func requestId(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let double = number.doubleValue
+        guard double.isFinite, double == double.rounded(), abs(double) < 9.0e15 else { return nil }
+        return Int(double)
+    }
+
+    /// A request's `timeoutMs`, read the same way by every verb: absent is
+    /// `fallback`; a number past `longestTimeoutMs` is held to it; a boolean,
+    /// a string, a negative number or one that is not finite is refused.
+    static func timeoutMs(_ value: Any?, fallback: Int, verb: String) throws -> Int {
+        guard let value, !(value is NSNull) else { return fallback }
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+            throw protocolError("\(verb): timeoutMs must be a number of milliseconds")
+        }
+        let double = number.doubleValue
+        guard double.isFinite, double >= 0 else {
+            throw protocolError("\(verb): timeoutMs must be 0 or more")
+        }
+        return Int(min(double.rounded(), Double(longestTimeoutMs)))
     }
 
     // MARK: Anchors
@@ -200,7 +253,9 @@ enum SubjectDoor {
     /// What keeps a shoot launch from being isolated, in a stable order:
     /// `TUG_INSTANCE_ID` when the instance id lacks the shoot prefix, then
     /// each ledger variable that is unset, empty, or outside `dataDir`.
-    /// Empty means isolated.
+    /// Empty means isolated. Both sides are compared with their symlinks
+    /// resolved, so `/var/…` and `/private/var/…`, or a data directory
+    /// reached through a link, are one place.
     static func isolationFailures(env: [String: String], instanceId: String, dataDir: String) -> [String] {
         var failures: [String] = []
         if !instanceId.hasPrefix(shootInstancePrefix) {
@@ -220,22 +275,58 @@ enum SubjectDoor {
         return failures
     }
 
-    private static func standardized(_ path: String) -> String {
-        URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path
+    /// `path` absolute, with `.` and `..` gone and every symlink resolved.
+    /// A ledger's file need not exist yet, so the deepest part of it that
+    /// does is resolved and the rest laid back on top.
+    static func standardized(_ path: String) -> String {
+        let plain = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path
+        var existing = plain
+        var rest: [String] = []
+        while !FileManager.default.fileExists(atPath: existing), existing != "/" {
+            rest.insert((existing as NSString).lastPathComponent, at: 0)
+            existing = (existing as NSString).deletingLastPathComponent
+        }
+        var resolved = existing
+        if let real = realpath(existing, nil) {
+            resolved = String(cString: real)
+            free(real)
+        }
+        return rest.reduce(resolved) { ($0 as NSString).appendingPathComponent($1) }
     }
 
     // MARK: Settled
 
-    /// Whether every shown card body has painted. Rows are the body
-    /// snapshot's: a row with no `cardId` is a spare and a row that is not
-    /// `visible` is not on screen, and neither holds the window back.
-    static func bodiesPainted(_ rows: [[String: Any]]) -> Bool {
+    /// Whether every shown card body has painted and come to rest. Rows are
+    /// the body snapshot's: a row with no `cardId` is a spare and a row that
+    /// is not `visible` is not on screen, and neither holds the window back.
+    /// A shown row holds it while it is unpainted, while beats run on it
+    /// (`beatsPlanId`), while it is in the hand, while it is part way through
+    /// a fade (`opacity` between 0 and 1) and while its presented frame is
+    /// not yet its frame. `expected` names every card the deck shows, and one
+    /// with no row at all holds the window too: its body is not made yet.
+    static func bodiesPainted(_ rows: [[String: Any]], expected: [String] = []) -> Bool {
+        var present = Set<String>()
         for row in rows {
             guard let card = row["cardId"], !(card is NSNull) else { continue }
+            if let id = card as? String { present.insert(id) }
             guard (row["visible"] as? Bool) == true else { continue }
             if (row["painted"] as? Bool) != true { return false }
+            if let plan = row["beatsPlanId"], !(plan is NSNull) { return false }
+            if (row["inHand"] as? Bool) == true { return false }
+            if let opacity = (row["opacity"] as? NSNumber)?.doubleValue, opacity > 0.001, opacity < 0.999 { return false }
+            if let frame = rect(row["frame"]), let presented = rect(row["presentedFrame"]),
+               zip(frame, presented).contains(where: { abs($0 - $1) > 0.5 }) {
+                return false
+            }
         }
-        return true
+        return expected.allSatisfy(present.contains)
+    }
+
+    /// A snapshot rect, `{x, y, width, height}`, as four numbers.
+    private static func rect(_ value: Any?) -> [Double]? {
+        guard let object = value as? [String: Any] else { return nil }
+        let numbers = ["x", "y", "width", "height"].compactMap { (object[$0] as? NSNumber)?.doubleValue }
+        return numbers.count == 4 ? numbers : nil
     }
 
     // MARK: Acts
@@ -266,7 +357,7 @@ enum SubjectDoor {
             ]
             if let button = act["button"] { verb["button"] = button }
             if let count = act["clickCount"] {
-                guard let n = count as? Int else { throw protocolError("act click: clickCount must be an integer") }
+                guard let n = integer(count) else { throw protocolError("act click: clickCount must be an integer") }
                 verb["clickCount"] = n
             }
             return verb
@@ -275,11 +366,11 @@ enum SubjectDoor {
                 "method": "nativeDrag", "from": try point(act, "from", kind), "to": try point(act, "to", kind),
             ]
             if let steps = act["steps"] {
-                guard let n = steps as? Int else { throw protocolError("act drag: steps must be an integer") }
+                guard let n = integer(steps) else { throw protocolError("act drag: steps must be an integer") }
                 verb["interpolationSteps"] = n
             }
             if let delay = act["stepDelayMs"] {
-                guard let n = delay as? Int else { throw protocolError("act drag: stepDelayMs must be an integer") }
+                guard let n = integer(delay) else { throw protocolError("act drag: stepDelayMs must be an integer") }
                 verb["interpolationDelayMs"] = n
             }
             return verb
@@ -290,8 +381,15 @@ enum SubjectDoor {
         }
     }
 
-    private static func protocolError(_ message: String) -> DoorError {
+    static func protocolError(_ message: String) -> DoorError {
         DoorError(name: "ProtocolError", message: message)
+    }
+
+    /// An integer JSON number, refusing a boolean, which `as? Int` takes.
+    private static func integer(_ value: Any) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+              number.doubleValue == number.doubleValue.rounded() else { return nil }
+        return number.intValue
     }
 
     private static func string(_ act: [String: Any], _ field: String, _ kind: String) throws -> String {
@@ -310,7 +408,8 @@ enum SubjectDoor {
 
     private static func point(_ act: [String: Any], _ field: String, _ kind: String) throws -> [String: Double] {
         guard let object = act[field] as? [String: Any],
-              let x = object["x"] as? NSNumber, let y = object["y"] as? NSNumber else {
+              let x = object["x"] as? NSNumber, let y = object["y"] as? NSNumber,
+              CFGetTypeID(x) != CFBooleanGetTypeID(), CFGetTypeID(y) != CFBooleanGetTypeID() else {
             throw protocolError("act \(kind) needs \(field) as {x, y} in window points")
         }
         return ["x": x.doubleValue, "y": y.doubleValue]

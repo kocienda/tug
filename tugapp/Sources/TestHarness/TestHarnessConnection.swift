@@ -243,6 +243,16 @@ final class TestHarnessConnection {
     /// client never reaches a test verb.
     private enum Vocabulary { case undecided, test, subject }
     private var vocabulary: Vocabulary = .undecided
+    /// A subject connection's `hello` found the launch isolated. Until it
+    /// has, the door answers every other verb `IsolationError`, so a client
+    /// that skips `hello` or carries on past its refusal never reaches a
+    /// staging verb on an instance that would write the user's ledgers.
+    /// Read and written on the reading queue, where requests dispatch.
+    var subjectIsolated = false
+    /// Serializes writes to the socket: answers are written from the main
+    /// queue, from the reading queue and from background queues, and two
+    /// lines written at once could interleave.
+    private let writeLock = NSLock()
     /// The one composite burst a connection may have running.
     private var captureBurst: CaptureBurst?
     /// The input source this connection's first `selectInputSource`
@@ -283,7 +293,12 @@ final class TestHarnessConnection {
         runnerGoneLock.unlock()
         guard first else { return }
         NSLog("tughost.test-harness.runner-gone: %@", reason)
-        DispatchQueue.main.async { [weak self] in self?.onRunnerGone?(reason) }
+        // The handler is taken now, not on the main queue: the EOF that
+        // reports the runner gone also drops this connection (the bridge's
+        // `onDisconnect`), so a weak read there finds nothing and the app
+        // never quits.
+        let handler = onRunnerGone
+        DispatchQueue.main.async { handler?(reason) }
     }
 
     /// Attach a WKWebView for `evalJS` / `waitForCondition` dispatch.
@@ -325,9 +340,18 @@ final class TestHarnessConnection {
             NSLog("tughost.test-harness.malformed-request")
             return
         }
-        guard let id = obj["id"] as? Int,
-              let method = obj["method"] as? String else {
+        guard let method = obj["method"] as? String else {
             NSLog("tughost.test-harness.missing-id-or-method")
+            return
+        }
+        // An `id` that is not an integer (a fraction, a string, a boolean,
+        // which `as? Int` would read as 1) cannot be answered by its own id:
+        // it is refused under a null one.
+        guard let id = SubjectDoor.requestId(obj["id"]) else {
+            NSLog("tughost.test-harness.missing-id-or-method")
+            writeLine(["id": NSNull(), "ok": false, "error": [
+                "name": "ProtocolError", "message": "a request's id is an integer",
+            ] as [String: Any]])
             return
         }
 
@@ -1990,9 +2014,14 @@ final class TestHarnessConnection {
     func respond(id: Int, ok: Bool, payload: [String: Any]) {
         var obj: [String: Any] = ["id": id, "ok": ok]
         for (k, v) in payload { obj[k] = v }
+        writeLine(obj)
+    }
+
+    /// Writes one answer as a line, one writer at a time.
+    private func writeLine(_ obj: [String: Any]) {
         guard let jsonData = try? JSONSerialization.data(withJSONObject: obj),
               var payloadStr = String(data: jsonData, encoding: .utf8) else {
-            NSLog("tughost.test-harness.response-serialize-failed id=%d", id)
+            NSLog("tughost.test-harness.response-serialize-failed id=%@", "\(obj["id"] ?? NSNull())")
             return
         }
         payloadStr.append("\n")
@@ -2000,6 +2029,8 @@ final class TestHarnessConnection {
         // `write(contentsOf:)` throws where `write(_:)` raises an Objective-C
         // exception: a write to a closed pipe is the runner having gone away,
         // which ends the instance in order instead of aborting it.
+        writeLock.lock()
+        defer { writeLock.unlock() }
         do {
             try fileHandle.write(contentsOf: data)
         } catch {

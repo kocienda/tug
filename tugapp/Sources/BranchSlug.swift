@@ -9,6 +9,12 @@ import Foundation
 ///      whitespace, `_`, `.`, and punctuation all become separators).
 ///   3. Collapse runs of `-` into a single `-`.
 ///   4. Trim leading and trailing `-`.
+///   5. A slug that is `shoot` or starts `shoot-` takes `branch-` in front.
+///      `shoot` is reserved: an app-test run names its instances
+///      `apptest-<slug>-<uuid>` and reclaims every one under that prefix,
+///      and a shoot's instance is `apptest-shoot-<uuid>`
+///      (`tuglaws/subject-door.md`), which a run on a branch slugged
+///      `shoot` would take for its own.
 ///
 /// Reference: the multi-instance design record's terminology gives the
 /// short summary ("lowercased, `/` → `-`, non-`[a-z0-9-]` stripped");
@@ -39,6 +45,7 @@ enum BranchSlug {
         var result = String(collapsed)
         while result.hasPrefix("-") { result.removeFirst() }
         while result.hasSuffix("-") { result.removeLast() }
+        if result == "shoot" || result.hasPrefix("shoot-") { result = "branch-" + result }
         return result
     }
 }

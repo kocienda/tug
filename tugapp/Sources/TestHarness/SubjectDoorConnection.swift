@@ -10,10 +10,27 @@ import WebKit
 // handlers, so a subject verb and the test verb beneath it share one
 // implementation; the pure half — grammar, coordinates, scripts, the
 // isolation check — is `SubjectDoor.swift`.
+//
+// Every page evaluation here has a horizon [L33]: an `evaluateJavaScript`
+// on a wedged page never calls back, so each one is raced against
+// `SubjectDoor.evaluationDeadlineMs` (`subjectEvaluate`), and a poll against
+// its own deadline plus that much (`subjectPoll`). A verb never waits on a
+// page without an answer at the end of it.
 
 extension TestHarnessConnection {
 
     func dispatchSubject(id: Int, method: String, obj: [String: Any]) {
+        // Nothing but `hello` is answered until `hello` has found the launch
+        // isolated: a client that skipped it, or carried on past its
+        // refusal, would otherwise stage an instance writing the user's own
+        // ledgers.
+        if method != "hello", !subjectIsolated {
+            respondError(
+                id: id, name: "IsolationError",
+                message: "\(method): the door answers nothing until hello has found the launch isolated"
+            )
+            return
+        }
         switch method {
         case "hello":
             subjectHello(id: id)
@@ -54,6 +71,7 @@ extension TestHarnessConnection {
             dataDir: InstanceConfig.dataDir.path
         )
         guard failures.isEmpty else {
+            subjectIsolated = false
             respondError(
                 id: id,
                 name: "IsolationError",
@@ -61,13 +79,14 @@ extension TestHarnessConnection {
             )
             return
         }
+        subjectIsolated = true
         guard let shell = webView else {
             respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
             return
         }
         subjectPoll(
             script: "typeof window.__tug === \"object\"",
-            in: shell,
+            in: { [weak shell] in shell },
             timeoutMs: 20_000,
             pollMs: 50
         ) { [weak self] outcome in
@@ -85,44 +104,51 @@ extension TestHarnessConnection {
 
     private func subjectHelloAnswer(id: Int, shell: WKWebView) {
         let needed = Array(Set(SubjectDoor.tugVerbSurfaceNeeds.values.joined())).sorted()
-        guard let names = try? SubjectDoor.literal(needed) else {
+        let pageNeeded = Array(Set(SubjectDoor.tugVerbPageNeeds.values.joined())).sorted()
+        guard let names = try? SubjectDoor.literal(needed), let paths = try? SubjectDoor.literal(pageNeeded) else {
             respondError(id: id, name: "ProtocolError", message: "hello: could not compose the surface check")
             return
         }
+        // The names that are not functions: each `window.__tug` method, then
+        // each dotted path from `window`.
         let script = SubjectDoor.surfaceCall(
-            "\(names).filter(function (n) { return typeof window.__tug[n] !== \"function\"; })"
+            "\(names).filter(function (n) { return typeof window.__tug[n] !== \"function\"; }).concat("
+                + "\(paths).filter(function (p) { var v = window; p.split(\".\").forEach(function (k) { v = v == null ? v : v[k]; }); return typeof v !== \"function\"; }))"
         )
-        DispatchQueue.main.async { [weak self] in
-            shell.evaluateJavaScript(script) { [weak self] result, error in
-                guard let self else { return }
-                if let error {
-                    self.respondError(id: id, name: "EvalError", message: Self.subjectMessage(error))
-                    return
-                }
-                let missing = Set((result as? [String]) ?? [])
-                var verbs = SubjectDoor.coreVerbs
-                for verb in SubjectDoor.tugVerbs {
-                    let gaps = (SubjectDoor.tugVerbSurfaceNeeds[verb] ?? []).filter(missing.contains)
-                    if gaps.isEmpty {
-                        verbs.append(verb)
-                    } else {
-                        NSLog("tughost.subject-door.verb-missing verb=%@ needs=%@", verb, gaps.joined(separator: ","))
-                    }
-                }
-                var capabilities: [String] = []
-                if AppDelegate.harnessPidMode { capabilities.append("background") }
-                if ProcessInfo.processInfo.environment["TUGAPP_CLIP_MODE"] == "1" { capabilities.append("clip") }
-                let info = Bundle.main.infoDictionary ?? [:]
-                self.respond(id: id, ok: true, payload: ["value": [
-                    "protocol": SubjectDoor.protocolVersion,
-                    "name": (info["CFBundleName"] as? String) ?? "Tug",
-                    "bundleId": Bundle.main.bundleIdentifier ?? "",
-                    "version": (info["CFBundleShortVersionString"] as? String) ?? "",
-                    "pid": Int(ProcessInfo.processInfo.processIdentifier),
-                    "capabilities": capabilities,
-                    "verbs": verbs,
-                ] as [String: Any]])
+        subjectEvaluate(script, in: shell) { [weak self] result in
+            guard let self else { return }
+            let missing: Set<String>
+            switch result {
+            case .failure(let failure):
+                let message = failure.message
+                self.respondError(id: id, name: "EvalError", message: message)
+                return
+            case .success(let value):
+                missing = Set((value as? [String]) ?? [])
             }
+            var verbs = SubjectDoor.coreVerbs
+            for verb in SubjectDoor.tugVerbs {
+                let needs = (SubjectDoor.tugVerbSurfaceNeeds[verb] ?? []) + (SubjectDoor.tugVerbPageNeeds[verb] ?? [])
+                let gaps = needs.filter(missing.contains)
+                if gaps.isEmpty {
+                    verbs.append(verb)
+                } else {
+                    NSLog("tughost.subject-door.verb-missing verb=%@ needs=%@", verb, gaps.joined(separator: ","))
+                }
+            }
+            var capabilities: [String] = []
+            if AppDelegate.harnessPidMode { capabilities.append("background") }
+            if ProcessInfo.processInfo.environment["TUGAPP_CLIP_MODE"] == "1" { capabilities.append("clip") }
+            let info = Bundle.main.infoDictionary ?? [:]
+            self.respond(id: id, ok: true, payload: ["value": [
+                "protocol": SubjectDoor.protocolVersion,
+                "name": (info["CFBundleName"] as? String) ?? "Tug",
+                "bundleId": Bundle.main.bundleIdentifier ?? "",
+                "version": (info["CFBundleShortVersionString"] as? String) ?? "",
+                "pid": Int(ProcessInfo.processInfo.processIdentifier),
+                "capabilities": capabilities,
+                "verbs": verbs,
+            ] as [String: Any]])
         }
     }
 
@@ -197,29 +223,31 @@ extension TestHarnessConnection {
           return [r.left, r.top, r.width, r.height];
         })()
         """
-        DispatchQueue.main.async { [weak self] in
-            view.evaluateJavaScript(script) { [weak self] result, error in
-                guard let self else { return }
-                if let error {
-                    let message = Self.subjectMessage(error)
-                    let name = message.contains("matched no element") ? "AnchorError" : "EvalError"
-                    self.respondError(id: id, name: name, message: "\(text): \(message)")
-                    return
-                }
-                guard let window = view.window,
-                      let numbers = result as? [NSNumber], numbers.count == 4 else {
-                    self.respondError(id: id, name: "WindowError", message: "locate: no window, or no rect from the page")
-                    return
-                }
-                let (x, y, w, h) = (numbers[0].doubleValue, numbers[1].doubleValue, numbers[2].doubleValue, numbers[3].doubleValue)
-                let height = window.frame.height
-                let a = SubjectDoor.windowTopLeft(fromBase: view.convert(CGPoint(x: x, y: y), to: nil), frameHeight: height)
-                let b = SubjectDoor.windowTopLeft(fromBase: view.convert(CGPoint(x: x + w, y: y + h), to: nil), frameHeight: height)
-                self.respond(id: id, ok: true, payload: ["value": [
-                    "x": Double(min(a.x, b.x)), "y": Double(min(a.y, b.y)),
-                    "width": Double(abs(b.x - a.x)), "height": Double(abs(b.y - a.y)),
-                ]])
+        subjectEvaluate(script, in: view) { [weak self] result in
+            guard let self else { return }
+            let value: Any?
+            switch result {
+            case .failure(let failure):
+                let message = failure.message
+                let name = message.contains("matched no element") ? "AnchorError" : "EvalError"
+                self.respondError(id: id, name: name, message: "\(text): \(message)")
+                return
+            case .success(let answered):
+                value = answered
             }
+            guard let window = view.window,
+                  let numbers = value as? [NSNumber], numbers.count == 4 else {
+                self.respondError(id: id, name: "WindowError", message: "locate: no window, or no rect from the page")
+                return
+            }
+            let (x, y, w, h) = (numbers[0].doubleValue, numbers[1].doubleValue, numbers[2].doubleValue, numbers[3].doubleValue)
+            let height = window.frame.height
+            let a = SubjectDoor.windowTopLeft(fromBase: view.convert(CGPoint(x: x, y: y), to: nil), frameHeight: height)
+            let b = SubjectDoor.windowTopLeft(fromBase: view.convert(CGPoint(x: x + w, y: y + h), to: nil), frameHeight: height)
+            self.respond(id: id, ok: true, payload: ["value": [
+                "x": Double(min(a.x, b.x)), "y": Double(min(a.y, b.y)),
+                "width": Double(abs(b.x - a.x)), "height": Double(abs(b.y - a.y)),
+            ]])
         }
     }
 
@@ -343,13 +371,14 @@ extension TestHarnessConnection {
             return
         }
         let condition: SubjectDoor.Condition
+        let timeoutMs: Int
         do {
             condition = try SubjectDoor.Condition.parse(text)
+            timeoutMs = try SubjectDoor.timeoutMs(obj["timeoutMs"], fallback: 5000, verb: "wait")
         } catch {
             respondDoor(id: id, error)
             return
         }
-        let timeoutMs = Int(Self.subjectNumber(obj["timeoutMs"]) ?? 5000)
         let answer: (SubjectPollOutcome) -> Void = { [weak self] outcome in
             guard let self else { return }
             switch outcome {
@@ -358,34 +387,37 @@ extension TestHarnessConnection {
             case .failed(let message): self.respondError(id: id, name: "EvalError", message: message)
             }
         }
+        guard let shell = webView else {
+            respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
+            return
+        }
         switch condition {
         case .settled:
-            guard let shell = webView else {
-                respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
-                return
-            }
             subjectPoll(
-                script: Self.subjectSettledScript, in: shell, timeoutMs: timeoutMs, pollMs: 16,
+                script: Self.subjectSettledScript, in: { [weak shell] in shell }, timeoutMs: timeoutMs, pollMs: 16,
                 alsoHolds: { Self.subjectBodiesPainted(shell) }, completion: answer
             )
         case .js(let expression):
-            guard let shell = webView else {
-                respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
-                return
-            }
-            subjectPoll(script: SubjectDoor.conditionScript(expression), in: shell, timeoutMs: timeoutMs, pollMs: 16, completion: answer)
+            subjectPoll(script: SubjectDoor.conditionScript(expression), in: { [weak shell] in shell },
+                        timeoutMs: timeoutMs, pollMs: 16, completion: answer)
         case .cardJS(let card, let expression):
-            guard let view = targetView(id: id, obj: ["card": card], verb: "wait") else { return }
-            subjectPoll(script: SubjectDoor.conditionScript(expression), in: view, timeoutMs: timeoutMs, pollMs: 16, completion: answer)
+            // The card must have a body when the wait starts; each poll then
+            // reads the body as it stands, so a page remade mid-wait is read
+            // and not the one torn down.
+            guard targetView(id: id, obj: ["card": card], verb: "wait") != nil else { return }
+            subjectPoll(script: SubjectDoor.conditionScript(expression),
+                        in: { (shell.window as? MainWindow)?.bodies?.view(for: card) },
+                        timeoutMs: timeoutMs, pollMs: 16, completion: answer)
         }
     }
 
-    /// Whether every shown card body in the shell's window has painted.
-    /// Main thread.
+    /// Whether every shown card body in the shell's window has painted and
+    /// come to rest, and every card the deck shows has a body. Main thread.
     static func subjectBodiesPainted(_ shell: WKWebView) -> Bool {
         guard let bodies = (shell.window as? MainWindow)?.bodies else { return true }
         let rows = bodies.snapshot().compactMap { $0.foundation as? [String: Any] }
-        return SubjectDoor.bodiesPainted(rows)
+        let shown = bodies.cardPlacements.filter { $0.value.visible && !$0.value.folded }.map(\.key)
+        return SubjectDoor.bodiesPainted(rows, expected: shown)
     }
 
     // MARK: Tug's verbs
@@ -407,18 +439,40 @@ extension TestHarnessConnection {
             }
             return text
         }
+        func timeout(_ fallback: Int) -> Int? {
+            do {
+                return try SubjectDoor.timeoutMs(obj["timeoutMs"], fallback: fallback, verb: method)
+            } catch {
+                respondDoor(id: id, error)
+                return nil
+            }
+        }
         switch method {
         case "tug.evalJS":
             guard let script = obj["script"] as? String else { return refuse("missing 'script'") }
-            let timeoutMs = (obj["timeoutMs"] as? Int) ?? 5000
+            guard let timeoutMs = timeout(5000) else { return }
             guard let view = targetView(id: id, obj: obj, verb: method) else { return }
             dispatchEvalJS(id: id, script: script, timeoutMs: timeoutMs, in: view)
         case "tug.waitForCondition":
             guard let script = obj["script"] as? String else { return refuse("missing 'script'") }
-            let timeoutMs = (obj["timeoutMs"] as? Int) ?? 2000
-            let pollMs = (obj["pollMs"] as? Int) ?? 16
+            guard let timeoutMs = timeout(2000) else { return }
+            let pollMs = SubjectDoor.requestId(obj["pollMs"]).map { max(1, $0) } ?? 16
             guard let view = targetView(id: id, obj: obj, verb: method) else { return }
-            dispatchWaitForCondition(id: id, script: script, timeoutMs: timeoutMs, pollMs: pollMs, in: view)
+            let card = obj["card"] as? String
+            let shell = webView
+            subjectPoll(
+                script: script,
+                in: { card.flatMap { (shell?.window as? MainWindow)?.bodies?.view(for: $0) } ?? (card == nil ? view : nil) },
+                timeoutMs: timeoutMs, pollMs: pollMs
+            ) { [weak self] outcome in
+                guard let self else { return }
+                switch outcome {
+                case .held(let value): self.respondWithSerialized(id: id, jsValue: value)
+                case .timedOut:
+                    self.respondError(id: id, name: "TimeoutError", message: "waitForCondition exceeded \(timeoutMs)ms")
+                case .failed(let message): self.respondError(id: id, name: "EvalError", message: message)
+                }
+            }
         case "tug.setPageZoom":
             let zoom = (obj["zoom"] as? Double) ?? (obj["zoom"] as? Int).map(Double.init)
             dispatchSetPageZoom(id: id, zoom: zoom)
@@ -449,29 +503,25 @@ extension TestHarnessConnection {
                 return refuse("needs card (a string) and a non-empty actions array")
             }
             guard let c = lit(card), let a = lit(actions) else { return }
-            let timeoutMs = (obj["timeoutMs"] as? Int) ?? 5000
+            guard let timeoutMs = timeout(5000) else { return }
             subjectSurface(
                 id: id, verb: method, card: card,
                 expression: "(\(a).forEach(function (a) { window.__tug.driveSession(\(c), a); }), null)"
             ) { [weak self] _ in
                 guard let self else { return }
-                DispatchQueue.main.async {
-                    let page = self.subjectPage(holding: card)
-                    guard let page else {
-                        self.respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
-                        return
-                    }
-                    self.subjectPoll(
-                        script: SubjectDoor.surfaceCall("window.__tug.sessionSettled(\(c))"),
-                        in: page, timeoutMs: timeoutMs, pollMs: 16
-                    ) { outcome in
-                        switch outcome {
-                        case .held: null(nil)
-                        case .timedOut:
-                            self.respondError(id: id, name: "TimeoutError",
-                                              message: "\(method): card \(card) did not settle within \(timeoutMs) ms")
-                        case .failed(let message): self.respondError(id: id, name: "EvalError", message: "\(method): \(message)")
-                        }
+                // The page holding the card is read again on every poll: a
+                // body made or remade while the session settles is the one
+                // asked, not the shell it was read from before.
+                self.subjectPoll(
+                    script: SubjectDoor.surfaceCall("window.__tug.sessionSettled(\(c))"),
+                    in: { [weak self] in self?.subjectPage(holding: card) }, timeoutMs: timeoutMs, pollMs: 16
+                ) { outcome in
+                    switch outcome {
+                    case .held: null(nil)
+                    case .timedOut:
+                        self.respondError(id: id, name: "TimeoutError",
+                                          message: "\(method): card \(card) did not settle within \(timeoutMs) ms")
+                    case .failed(let message): self.respondError(id: id, name: "EvalError", message: "\(method): \(message)")
                     }
                 }
             }
@@ -532,7 +582,7 @@ extension TestHarnessConnection {
 
     /// Evaluate one test-surface expression, wrapped as `callSurface` wraps
     /// it, in the shell (no `card`) or the page holding `card`; a thrown
-    /// page error is `EvalError`.
+    /// page error, or a page that does not answer in time, is `EvalError`.
     private func subjectSurface(
         id: Int, verb: String, card: String?, expression: String,
         answer: @escaping (Any?) -> Void
@@ -545,19 +595,22 @@ extension TestHarnessConnection {
                 self.respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
                 return
             }
-            view.evaluateJavaScript(script) { [weak self] result, error in
+            self.subjectEvaluate(script, in: view) { [weak self] result in
                 guard let self else { return }
-                if let error {
-                    self.respondError(id: id, name: "EvalError", message: "\(verb): \(Self.subjectMessage(error))")
-                    return
+                switch result {
+                case .failure(let failure):
+                    let message = failure.message
+                    self.respondError(id: id, name: "EvalError", message: "\(verb): \(message)")
+                case .success(let value):
+                    answer(value is NSNull ? nil : value)
                 }
-                answer(result is NSNull ? nil : result)
             }
         }
     }
 
     /// Seed this instance's session ledger through the bundle's own
-    /// `tugcast --seed-ledger`, which refuses a non-app-test instance.
+    /// `tugcast --seed-ledger`, which refuses a non-app-test instance. The
+    /// process is given `SubjectDoor.seedLedgerDeadlineMs`, and ended past it.
     private func subjectSeedLedger(id: Int, spec: [String: Any]) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
@@ -578,14 +631,32 @@ extension TestHarnessConnection {
             let stderr = Pipe()
             process.standardError = stderr
             process.standardOutput = FileHandle.nullDevice
+            let exited = DispatchSemaphore(value: 0)
+            process.terminationHandler = { _ in exited.signal() }
             do {
                 try process.run()
             } catch {
                 self.respondError(id: id, name: "SeedLedgerError", message: "tugcast did not start: \(error)")
                 return
             }
-            let message = String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            process.waitUntilExit()
+            // Its stderr is read beside the wait, so a chatty run cannot fill
+            // the pipe and stall on it.
+            let collected = SubjectStderr()
+            let reader = DispatchGroup()
+            reader.enter()
+            DispatchQueue.global(qos: .utility).async {
+                collected.data = stderr.fileHandleForReading.readDataToEndOfFile()
+                reader.leave()
+            }
+            if exited.wait(timeout: .now() + .milliseconds(SubjectDoor.seedLedgerDeadlineMs)) == .timedOut {
+                process.terminate()
+                if exited.wait(timeout: .now() + 2) == .timedOut { kill(process.processIdentifier, SIGKILL) }
+                self.respondError(id: id, name: "TimeoutError",
+                                  message: "tug.seedLedger: tugcast --seed-ledger did not finish within \(SubjectDoor.seedLedgerDeadlineMs / 1000) s and was ended")
+                return
+            }
+            _ = reader.wait(timeout: .now() + 2)
+            let message = String(data: collected.data, encoding: .utf8) ?? ""
             guard process.terminationStatus == 0 else {
                 let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
                 self.respondError(id: id, name: "SeedLedgerError",
@@ -616,8 +687,9 @@ extension TestHarnessConnection {
         }
     }
 
-    /// Poll both halves of `tug.seedDeck`'s arrival, then wait `settled`.
-    /// Main thread.
+    /// Poll both halves of `tug.seedDeck`'s arrival, then wait `settled`,
+    /// which is read at least once even when the arrival used the whole
+    /// deadline. Main thread.
     private func subjectSeedDeckArrival(id: Int, theme: String, cardCount: Int, deadline: Date) {
         guard let shell = webView else {
             respondError(id: id, name: "AppCrashedError", message: "WKWebView unavailable")
@@ -625,20 +697,24 @@ extension TestHarnessConnection {
         }
         let countScript = "window.tugdeck.diag.getDeckState().cards.length"
         func poll() {
-            shell.evaluateJavaScript(countScript) { [weak self] result, error in
+            subjectEvaluate(countScript, in: shell) { [weak self] result in
                 guard let self else { return }
-                if let error {
-                    self.respondError(id: id, name: "EvalError", message: "tug.seedDeck: \(Self.subjectMessage(error))")
+                let count: Int
+                switch result {
+                case .failure(let failure):
+                    let message = failure.message
+                    self.respondError(id: id, name: "EvalError", message: "tug.seedDeck: \(message)")
                     return
+                case .success(let value):
+                    count = (value as? NSNumber)?.intValue ?? 0
                 }
-                let count = (result as? NSNumber)?.intValue ?? 0
                 let onScreen = (NSApp.delegate as? AppDelegate)?.menuState.activeTheme ?? ""
                 let cardsHere = count >= cardCount
                 let themeHere = onScreen == theme
                 if cardsHere && themeHere {
                     let remaining = max(0, Int(deadline.timeIntervalSinceNow * 1000))
                     self.subjectPoll(
-                        script: Self.subjectSettledScript, in: shell, timeoutMs: remaining, pollMs: 16,
+                        script: Self.subjectSettledScript, in: { [weak shell] in shell }, timeoutMs: remaining, pollMs: 16,
                         alsoHolds: { Self.subjectBodiesPainted(shell) }
                     ) { outcome in
                         switch outcome {
@@ -667,20 +743,53 @@ extension TestHarnessConnection {
         poll()
     }
 
+    // MARK: Evaluating
+
+    /// Evaluate `script` in `view` on main and answer its value, or the
+    /// page's error, or that the page did not answer within
+    /// `SubjectDoor.evaluationDeadlineMs`, whichever comes first; a late
+    /// answer after the deadline is dropped.
+    func subjectEvaluate(_ script: String, in view: WKWebView,
+                         completion: @escaping (Result<Any?, SubjectEvaluationError>) -> Void) {
+        let state = PollState()
+        DispatchQueue.main.async {
+            view.evaluateJavaScript(script) { result, error in
+                guard state.markCompleted() else { return }
+                if let error {
+                    completion(.failure(SubjectEvaluationError(Self.subjectMessage(error))))
+                } else {
+                    completion(.success(result))
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(SubjectDoor.evaluationDeadlineMs)) {
+            guard state.markCompleted() else { return }
+            completion(.failure(SubjectEvaluationError(
+                "the page did not answer within \(SubjectDoor.evaluationDeadlineMs / 1000) s"
+            )))
+        }
+    }
+
     // MARK: Polling
 
     enum SubjectPollOutcome {
-        case held
+        /// The script was truthy, with the value it answered.
+        case held(Any?)
         case timedOut
         case failed(String)
     }
 
-    /// Evaluate `script` in `view` every `pollMs` until it is truthy or
-    /// `timeoutMs` passes, and `alsoHolds` (read on main) is true beside
-    /// it. A thrown page error ends the poll as `.failed`.
+    /// Evaluate `script` in the view `resolve` answers every `pollMs` until
+    /// it is truthy and `alsoHolds` (read on main) is true beside it, or
+    /// `timeoutMs` passes. The view is resolved again on every poll, so a
+    /// page remade during the wait is the one read, and a poll with no view
+    /// to read keeps waiting. It is evaluated at least once, even with no
+    /// time left, and the deadline is read only after a falsy answer. A
+    /// thrown page error ends the poll as `.failed`, and so does a page that
+    /// has not answered `SubjectDoor.evaluationDeadlineMs` past the deadline.
     func subjectPoll(
         script: String,
-        in view: WKWebView,
+        in resolve: @escaping () -> WKWebView?,
         timeoutMs: Int,
         pollMs: Int,
         alsoHolds: (() -> Bool)? = nil,
@@ -688,12 +797,16 @@ extension TestHarnessConnection {
     ) {
         let state = PollState()
         let deadline = DispatchTime.now() + .milliseconds(timeoutMs)
-        func poll() {
-            guard !state.isCompleted else { return }
+        func again() {
             if DispatchTime.now() >= deadline {
                 if state.markCompleted() { completion(.timedOut) }
                 return
             }
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(pollMs)) { poll() }
+        }
+        func poll() {
+            guard !state.isCompleted else { return }
+            guard let view = resolve() else { return again() }
             view.evaluateJavaScript(script) { result, error in
                 if state.isCompleted { return }
                 if let error {
@@ -701,13 +814,17 @@ extension TestHarnessConnection {
                     return
                 }
                 if Self.isTruthy(result), alsoHolds?() ?? true {
-                    if state.markCompleted() { completion(.held) }
+                    if state.markCompleted() { completion(.held(result)) }
                     return
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(pollMs)) { poll() }
+                again()
             }
         }
         DispatchQueue.main.async { poll() }
+        DispatchQueue.main.asyncAfter(deadline: deadline + .milliseconds(SubjectDoor.evaluationDeadlineMs)) {
+            guard state.markCompleted() else { return }
+            completion(.failed("the page did not answer within \(SubjectDoor.evaluationDeadlineMs / 1000) s of the wait's deadline"))
+        }
     }
 
     // MARK: Helpers
@@ -732,5 +849,17 @@ extension TestHarnessConnection {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         return number.doubleValue
     }
+}
+
+/// Why a page evaluation gave no value: the page's own error, or no answer
+/// in time.
+struct SubjectEvaluationError: Error {
+    let message: String
+    init(_ message: String) { self.message = message }
+}
+
+/// `tug.seedLedger`'s stderr, read on one queue and handed to another.
+private final class SubjectStderr: @unchecked Sendable {
+    var data = Data()
 }
 #endif
