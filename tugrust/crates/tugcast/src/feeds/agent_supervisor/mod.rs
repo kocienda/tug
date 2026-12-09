@@ -939,6 +939,10 @@ struct OwnedControlPayload {
     /// Sent with a `mode=new` spawn; tugcast resolves it to the parent's
     /// claude id and directory. `None` on every other payload.
     relocate_from: Option<String>,
+    /// The tug session a `/clear` moves the card away from, carrying nothing
+    /// over. Closed once the new session is acknowledged, as `relocate_from`
+    /// is. `None` on every other payload.
+    replaces: Option<String>,
 }
 
 fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, ControlError> {
@@ -988,6 +992,11 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string());
+    let replaces = value
+        .get("replaces")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
     Ok(OwnedControlPayload {
         card_id,
         tug_session_id: TugSessionId::new(tug_session_id),
@@ -998,6 +1007,7 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         tag,
         line_id,
         relocate_from,
+        replaces,
     })
 }
 

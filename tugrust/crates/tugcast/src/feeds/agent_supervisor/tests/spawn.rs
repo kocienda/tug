@@ -1525,3 +1525,153 @@ async fn a_subscription_session_and_a_reconnect_pass_the_gate() {
         .await
         .expect_handled_with("a reconnect passes the gate");
 }
+
+// ---- `/clear`: a spawn that names the session it replaces (kocienda/tug#179) ----
+
+fn clear_payload(card_id: &str, tug_session_id: &str, replaces: &str) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({
+        "action": "spawn_session",
+        "card_id": card_id,
+        "tug_session_id": tug_session_id,
+        "project_dir": test_project_dir(),
+        "line_id": format!("line-{tug_session_id}"),
+        "replaces": replaces,
+    }))
+    .unwrap()
+}
+
+async fn holds(sup: &AgentSupervisor, id: &str) -> bool {
+    sup.ledger.lock().await.contains_key(&TugSessionId::new(id))
+}
+
+#[test]
+fn parse_control_payload_owned_reads_replaces() {
+    let parsed = parse_control_payload_owned(&clear_payload("card-1", "new", "old")).unwrap();
+    assert_eq!(parsed.replaces.as_deref(), Some("old"));
+    assert_eq!(parsed.relocate_from, None, "a clear is not a move");
+
+    let empty = parse_control_payload_owned(&clear_payload("card-1", "new", "")).unwrap();
+    assert_eq!(empty.replaces, None, "an empty replaces is absent");
+
+    let plain = parse_control_payload_owned(&spawn_payload("card-1", "new")).unwrap();
+    assert_eq!(plain.replaces, None);
+}
+
+/// A `/clear` is one spawn: the session it names is closed once the new one
+/// is acknowledged, and the new one is spared the card-wide sweep.
+#[tokio::test]
+async fn a_clear_closes_the_session_it_replaces_and_keeps_the_new_one() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("spawn_session", &clear_payload("card-1", "new", "old"), 10)
+        .await
+        .expect_handled();
+
+    assert!(!holds(&sup, "old").await, "the replaced session is closed");
+    assert!(
+        holds(&sup, "new").await,
+        "the session the card was moved onto survives, so its next prompt is not `session_unknown`"
+    );
+    let live = sup.ledger.lock().await;
+    let entry = live
+        .get(&TugSessionId::new("new"))
+        .expect("entry")
+        .lock()
+        .await;
+    assert_ne!(entry.spawn_state, SpawnState::Closed);
+    assert_eq!(entry.card_id.as_deref(), Some("card-1"));
+}
+
+/// **The shape `/clear` used to send, and why it must not.** A
+/// `close_session` is resolved to the card, so one sent beside the spawn
+/// takes the new session down with the old. This is the card-wide rule
+/// ([B04]) doing its job; the swap has to be the spawn's, never the deck's.
+#[tokio::test]
+async fn a_close_sent_beside_a_spawn_takes_the_new_session_too() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("close_session", &close_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+
+    assert!(
+        sup.ledger.lock().await.is_empty(),
+        "a close from the deck closes every bridge the card holds"
+    );
+}
+
+/// A refused spawn closes nothing: the card stays on the session it had.
+#[tokio::test]
+async fn a_refused_clear_leaves_the_card_on_its_session() {
+    let config = AgentSupervisorConfig {
+        max_concurrent_sessions: 1,
+        max_spawns_per_minute: 100,
+        ..Default::default()
+    };
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store_config(config);
+    preload_entry_in_state(&sup, &TugSessionId::new("old"), SpawnState::Live).await;
+
+    let err = sup
+        .handle_control("spawn_session", &clear_payload("card-1", "new", "old"), 10)
+        .await
+        .expect_error();
+    assert_eq!(
+        err,
+        ControlError::CapExceeded {
+            reason: "concurrent_session_cap_exceeded"
+        }
+    );
+    assert!(
+        holds(&sup, "old").await,
+        "the session is still there to prompt"
+    );
+    assert!(!holds(&sup, "new").await);
+}
+
+/// `replaces` is a name, not authority over another card's conversation.
+#[tokio::test]
+async fn a_clear_naming_another_cards_session_leaves_it_open() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-2", "theirs"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control(
+        "spawn_session",
+        &clear_payload("card-1", "new", "theirs"),
+        10,
+    )
+    .await
+    .expect_handled();
+
+    assert!(holds(&sup, "theirs").await, "card-2 is still sitting on it");
+    assert!(holds(&sup, "new").await);
+}
+
+/// A reconnect re-sends the spawn after the swap has happened: the session
+/// it names is already gone, and nothing else is closed.
+#[tokio::test]
+async fn a_clear_sent_twice_closes_nothing_the_second_time() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    for _ in 0..2 {
+        sup.handle_control("spawn_session", &clear_payload("card-1", "new", "old"), 10)
+            .await
+            .expect_handled();
+    }
+
+    assert!(holds(&sup, "new").await);
+    assert_eq!(sup.ledger.lock().await.len(), 1);
+}

@@ -396,6 +396,7 @@ impl AgentSupervisor {
         tag: Option<String>,
         line_id: Option<String>,
         relocate_from: Option<TugSessionId>,
+        replaces: Option<TugSessionId>,
         client_id: ClientId,
     ) -> Result<(), ControlError> {
         let project_dir = PathBuf::from(&project_dir_str);
@@ -1274,27 +1275,46 @@ impl AgentSupervisor {
         // this card holds is closed: the payload names it, and a name is not
         // authority over another card's conversation. A session already gone
         // (a reconnect re-sending the move) closes nothing.
-        if let Some(from) = relocate_from.filter(|from| *from != tug_session_id) {
-            let entry_arc = self.ledger.lock().await.get(&from).cloned();
-            let held_by = match entry_arc {
-                Some(entry_arc) => Some(entry_arc.lock().await.card_id.clone()),
-                None => None,
-            };
-            if let Some(held_by) = held_by {
-                if held_by.as_deref().is_none_or(|held| held == card_id) {
-                    self.close_card_session_keeping(card_id, &from, Some(&tug_session_id))
-                        .await;
-                } else {
-                    warn!(
-                        card_id,
-                        relocate_from = %from,
-                        held_by = %held_by.as_deref().unwrap_or(""),
-                        "spawn_session: relocate_from names another card's session; leaving it open"
-                    );
-                }
+        //
+        // A `/clear` is the same swap without the fork: `replaces` names the
+        // session the card leaves, and it is closed by the same rule.
+        for (field, left) in [("relocate_from", relocate_from), ("replaces", replaces)] {
+            if let Some(left) = left.filter(|left| *left != tug_session_id) {
+                self.close_the_session_a_card_left(card_id, &left, &tug_session_id, field)
+                    .await;
             }
         }
 
         Ok(())
+    }
+
+    /// Close `left`, the session `card_id` has just been moved off, sparing
+    /// `now`, the one it was moved onto. Only a session this card holds, or
+    /// one no card holds yet, is closed; one already gone closes nothing.
+    /// `field` is the payload field that named it, for the refusal's log.
+    async fn close_the_session_a_card_left(
+        &self,
+        card_id: &str,
+        left: &TugSessionId,
+        now: &TugSessionId,
+        field: &'static str,
+    ) {
+        let entry_arc = self.ledger.lock().await.get(left).cloned();
+        let Some(entry_arc) = entry_arc else {
+            return;
+        };
+        let held_by = entry_arc.lock().await.card_id.clone();
+        if held_by.as_deref().is_none_or(|held| held == card_id) {
+            self.close_card_session_keeping(card_id, left, Some(now))
+                .await;
+        } else {
+            warn!(
+                card_id,
+                field,
+                session = %left,
+                held_by = %held_by.as_deref().unwrap_or(""),
+                "spawn_session: the payload names another card's session; leaving it open"
+            );
+        }
     }
 }

@@ -146,6 +146,7 @@ impl AgentSupervisor {
                     parsed.tag,
                     parsed.line_id,
                     parsed.relocate_from.map(TugSessionId::new),
+                    parsed.replaces.map(TugSessionId::new),
                     client_id,
                 )
                 .await
