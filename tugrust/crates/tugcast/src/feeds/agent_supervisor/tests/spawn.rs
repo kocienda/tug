@@ -762,8 +762,10 @@ async fn spawn_session_relocate_from_resolves_the_live_parent() {
     let (sup, ledger, _rx) = make_supervisor_for_ledger(ledger_in(&tmp), None);
     let (a, b) = two_project_dirs(&tmp);
 
-    for parent in ["p-full", "p-empty"] {
-        sup.handle_control("spawn_session", &spawn_payload_in("card-1", parent, &a), 10)
+    // Each move on a card of its own: a card holds one session, so a second
+    // parent spawned on the same card would retire the first.
+    for (card, parent) in [("card-1", "p-full"), ("card-2", "p-empty")] {
+        sup.handle_control("spawn_session", &spawn_payload_in(card, parent, &a), 10)
             .await
             .expect_handled();
         let live = sup.ledger.lock().await;
@@ -784,7 +786,7 @@ async fn spawn_session_relocate_from_resolves_the_live_parent() {
     .expect_handled();
     sup.handle_control(
         "spawn_session",
-        &relocate_payload("card-1", "m-empty", &b, "p-empty"),
+        &relocate_payload("card-2", "m-empty", &b, "p-empty"),
         10,
     )
     .await
@@ -1526,47 +1528,25 @@ async fn a_subscription_session_and_a_reconnect_pass_the_gate() {
         .expect_handled_with("a reconnect passes the gate");
 }
 
-// ---- `/clear`: a spawn that names the session it replaces (kocienda/tug#179) ----
-
-fn clear_payload(card_id: &str, tug_session_id: &str, replaces: &str) -> Vec<u8> {
-    serde_json::to_vec(&serde_json::json!({
-        "action": "spawn_session",
-        "card_id": card_id,
-        "tug_session_id": tug_session_id,
-        "project_dir": test_project_dir(),
-        "line_id": format!("line-{tug_session_id}"),
-        "replaces": replaces,
-    }))
-    .unwrap()
-}
+// ---- `/clear`: a fresh spawn on a card that has a session (kocienda/tug#179) ----
+//
+// A `/clear` names nothing it leaves: it is a plain `mode=new` spawn, and the
+// card's one-session rule closes what it held.
 
 async fn holds(sup: &AgentSupervisor, id: &str) -> bool {
     sup.ledger.lock().await.contains_key(&TugSessionId::new(id))
 }
 
-#[test]
-fn parse_control_payload_owned_reads_replaces() {
-    let parsed = parse_control_payload_owned(&clear_payload("card-1", "new", "old")).unwrap();
-    assert_eq!(parsed.replaces.as_deref(), Some("old"));
-    assert_eq!(parsed.relocate_from, None, "a clear is not a move");
-
-    let empty = parse_control_payload_owned(&clear_payload("card-1", "new", "")).unwrap();
-    assert_eq!(empty.replaces, None, "an empty replaces is absent");
-
-    let plain = parse_control_payload_owned(&spawn_payload("card-1", "new")).unwrap();
-    assert_eq!(plain.replaces, None);
-}
-
-/// A `/clear` is one spawn: the session it names is closed once the new one
-/// is acknowledged, and the new one is spared the card-wide sweep.
+/// A `/clear` is one spawn: the session the card held is closed once the new
+/// one is acknowledged, and the new one is spared the card-wide sweep.
 #[tokio::test]
-async fn a_clear_closes_the_session_it_replaces_and_keeps_the_new_one() {
+async fn a_clear_closes_the_session_the_card_held_and_keeps_the_new_one() {
     let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
 
     sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
         .await
         .expect_handled();
-    sup.handle_control("spawn_session", &clear_payload("card-1", "new", "old"), 10)
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
         .await
         .expect_handled();
 
@@ -1609,25 +1589,29 @@ async fn a_close_sent_beside_a_spawn_takes_the_new_session_too() {
     );
 }
 
-/// A refused spawn closes nothing: the card stays on the session it had.
+/// A refused spawn closes nothing: the card stays on the session it had. The
+/// refusal here is the rate bucket, which a swap is not spared.
 #[tokio::test]
 async fn a_refused_clear_leaves_the_card_on_its_session() {
     let config = AgentSupervisorConfig {
-        max_concurrent_sessions: 1,
-        max_spawns_per_minute: 100,
+        max_concurrent_sessions: 64,
+        max_spawns_per_minute: 1,
         ..Default::default()
     };
     let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store_config(config);
-    preload_entry_in_state(&sup, &TugSessionId::new("old"), SpawnState::Live).await;
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    hold_live(&sup, "old", "card-1").await;
 
     let err = sup
-        .handle_control("spawn_session", &clear_payload("card-1", "new", "old"), 10)
+        .handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
         .await
         .expect_error();
     assert_eq!(
         err,
         ControlError::CapExceeded {
-            reason: "concurrent_session_cap_exceeded"
+            reason: "spawn_rate_limited"
         }
     );
     assert!(
@@ -1637,28 +1621,24 @@ async fn a_refused_clear_leaves_the_card_on_its_session() {
     assert!(!holds(&sup, "new").await);
 }
 
-/// `replaces` is a name, not authority over another card's conversation.
+/// The rule is the card's: another card's conversation is never closed.
 #[tokio::test]
-async fn a_clear_naming_another_cards_session_leaves_it_open() {
+async fn a_clear_leaves_another_cards_session_open() {
     let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
 
     sup.handle_control("spawn_session", &spawn_payload("card-2", "theirs"), 10)
         .await
         .expect_handled();
-    sup.handle_control(
-        "spawn_session",
-        &clear_payload("card-1", "new", "theirs"),
-        10,
-    )
-    .await
-    .expect_handled();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
+        .await
+        .expect_handled();
 
     assert!(holds(&sup, "theirs").await, "card-2 is still sitting on it");
     assert!(holds(&sup, "new").await);
 }
 
 /// A reconnect re-sends the spawn after the swap has happened: the session
-/// it names is already gone, and nothing else is closed.
+/// the card left is already gone, and nothing else is closed.
 #[tokio::test]
 async fn a_clear_sent_twice_closes_nothing_the_second_time() {
     let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
@@ -1667,11 +1647,226 @@ async fn a_clear_sent_twice_closes_nothing_the_second_time() {
         .await
         .expect_handled();
     for _ in 0..2 {
-        sup.handle_control("spawn_session", &clear_payload("card-1", "new", "old"), 10)
+        sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
             .await
             .expect_handled();
     }
 
     assert!(holds(&sup, "new").await);
     assert_eq!(sup.ledger.lock().await.len(), 1);
+}
+
+// ---- One session per card ----
+
+/// The sessions the ledger holds for `card_id`, in no particular order.
+async fn sessions_on_card(sup: &AgentSupervisor, card_id: &str) -> Vec<String> {
+    let live = sup.ledger.lock().await;
+    let mut held = Vec::new();
+    for (id, entry) in live.iter() {
+        if entry.lock().await.card_id.as_deref() == Some(card_id) {
+            held.push(id.as_str().to_string());
+        }
+    }
+    held
+}
+
+/// The Resume sheet's "New session" row on a card that already has one: a
+/// plain `mode=new` spawn that names nothing it leaves. The card holds the
+/// new session and nothing else once the spawn is acknowledged.
+#[tokio::test]
+async fn a_new_session_from_the_resume_sheet_leaves_the_card_one_session() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
+        .await
+        .expect_handled();
+
+    assert_eq!(
+        sessions_on_card(&sup, "card-1").await,
+        vec!["new".to_string()],
+        "the card holds the session it moved onto and nothing else"
+    );
+}
+
+// ---- A swap at the session cap ----
+
+/// Mark `id` live on `card_id`, the state a card's running session is in.
+async fn hold_live(sup: &AgentSupervisor, id: &str, card_id: &str) {
+    let entry_arc = sup
+        .ledger
+        .lock()
+        .await
+        .get(&TugSessionId::new(id))
+        .cloned()
+        .expect("entry");
+    let mut entry = entry_arc.lock().await;
+    entry.card_id = Some(card_id.to_string());
+    entry.spawn_state = SpawnState::Live;
+}
+
+/// A supervisor whose one session slot is taken by `old`, live on `card-1`.
+async fn a_card_at_the_cap() -> AgentSupervisor {
+    let config = AgentSupervisorConfig {
+        max_concurrent_sessions: 1,
+        max_spawns_per_minute: 100,
+        ..Default::default()
+    };
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store_config(config);
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    hold_live(&sup, "old", "card-1").await;
+    sup
+}
+
+/// A `/clear` at the cap leaves the count where it was, so it is admitted.
+#[tokio::test]
+async fn a_clear_at_the_cap_is_admitted() {
+    let sup = a_card_at_the_cap().await;
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
+        .await
+        .expect_handled();
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["new".to_string()]);
+}
+
+/// So is a `/cd`, which forks the session it leaves and then closes it.
+#[tokio::test]
+async fn a_directory_change_at_the_cap_is_admitted() {
+    let sup = a_card_at_the_cap().await;
+    sup.handle_control(
+        "spawn_session",
+        &relocate_payload("card-1", "moved", test_project_dir(), "old"),
+        10,
+    )
+    .await
+    .expect_handled();
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["moved".to_string()]);
+}
+
+/// And a Resume-sheet pick of another conversation.
+#[tokio::test]
+async fn a_resume_pick_at_the_cap_is_admitted() {
+    let sup = a_card_at_the_cap().await;
+    sup.handle_control("spawn_session", &resume_payload("card-1", "picked"), 10)
+        .await
+        .expect_handled();
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["picked".to_string()]);
+}
+
+/// A card that holds nothing has nothing to give back: it is still refused.
+#[tokio::test]
+async fn a_fresh_card_at_the_cap_is_refused() {
+    let sup = a_card_at_the_cap().await;
+    let err = sup
+        .handle_control("spawn_session", &spawn_payload("card-2", "new"), 10)
+        .await
+        .expect_error();
+    assert_eq!(
+        err,
+        ControlError::CapExceeded {
+            reason: "concurrent_session_cap_exceeded"
+        }
+    );
+    assert!(holds(&sup, "old").await, "card-1's session is untouched");
+}
+
+// ---- Every door leaves the card one session ----
+
+/// A `/cd` forks the session it leaves into the new directory, then closes it.
+#[tokio::test]
+async fn a_directory_change_leaves_the_card_one_session() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control(
+        "spawn_session",
+        &relocate_payload("card-1", "moved", test_project_dir(), "old"),
+        10,
+    )
+    .await
+    .expect_handled();
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["moved".to_string()]);
+}
+
+/// A Resume-sheet pick of another conversation, on a line of its own.
+#[tokio::test]
+async fn a_resume_of_another_line_leaves_the_card_one_session() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("spawn_session", &resume_payload("card-1", "picked"), 10)
+        .await
+        .expect_handled();
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["picked".to_string()]);
+}
+
+/// A resume of an earlier segment of the line the card is on: the tip it
+/// leaves goes, and the card holds the segment it asked for.
+#[tokio::test]
+async fn a_resume_of_the_same_line_leaves_the_card_one_session() {
+    let (mut sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
+    sup.session_ledger = Some(Arc::clone(&ledger));
+    ledger
+        .record_spawn("root", "ws", "/proj", "card-1", 1_000, "line-1", None)
+        .expect("the root segment");
+    ledger.mark_closed("root").expect("closed");
+    sup.handle_control(
+        "spawn_session",
+        &spawn_payload_on_line("card-1", "tip", "line-1"),
+        10,
+    )
+    .await
+    .expect_handled();
+    ledger
+        .record_spawn("tip", "ws", "/proj", "card-1", 2_000, "line-1", None)
+        .expect("the tip segment");
+
+    sup.handle_control("spawn_session", &resume_payload("card-1", "root"), 10)
+        .await
+        .expect_handled();
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["root".to_string()]);
+}
+
+/// A spawn refused before it is acknowledged closes nothing, whatever the
+/// refusal: here the directory it names is not there.
+#[tokio::test]
+async fn a_spawn_refused_for_its_directory_closes_nothing() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control(
+        "spawn_session",
+        &spawn_payload_in("card-1", "new", "/no/such/directory/for/this/test"),
+        10,
+    )
+    .await
+    .expect_error();
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["old".to_string()]);
+}
+
+/// A background owner's sessions are no card's, so a card's spawn leaves
+/// them running.
+#[tokio::test]
+async fn a_background_owners_session_survives_a_cards_spawn() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    let background = sup
+        .spawn_headless_session("tugedit", Path::new(test_project_dir()), None, None)
+        .await
+        .expect("headless spawn succeeds");
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "old"), 10)
+        .await
+        .expect_handled();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "new"), 10)
+        .await
+        .expect_handled();
+
+    assert!(sup.ledger.lock().await.contains_key(&background));
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["new".to_string()]);
 }

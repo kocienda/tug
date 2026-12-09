@@ -14,8 +14,8 @@
  * (kocienda/tug#179). No test sent a prompt after a `/clear`, so nothing
  * went red when the card-wide close landed.
  *
- * The clear is now one spawn that names the session it replaces, and tugcast
- * closes that one itself, sparing the new one.
+ * The clear is now one plain spawn, and tugcast closes every other session
+ * the card holds once it is acknowledged, sparing the new one.
  *
  * ## What it reads
  *

@@ -2,7 +2,8 @@
  * The session-domain acks moved out of the dispatcher, and the shell still
  * registers every one of them; a body's card filter admits its own card's
  * acks and its own session's pushes and refuses every other card's and
- * session's.
+ * session's. A refused spawn on a card that is still bound says why on that
+ * card and leaves the picker's error store alone.
  *
  * @covers tugdeck/src/lib/session-control-actions.ts
  */
@@ -14,6 +15,13 @@ import {
   bodyCardFilter,
   registerSessionControlActions,
 } from "../session-control-actions";
+import { cardSessionBindingStore } from "../card-session-binding-store";
+import {
+  _resetDirectoryChangeForTests,
+  registerDirectoryChangeNotifier,
+} from "../directory-change";
+import { sessionSpawnErrorStore, spawnErrorMessage } from "../session-spawn-error-store";
+import { sessionRestoreRegistry } from "../session-restore";
 
 afterEach(() => {
   _resetActionRegistryForTest();
@@ -121,5 +129,75 @@ describe("a listing body's card filter", () => {
     expect(filter("bind_arc_ok", { card_id: "c2", tug_session_id: "s2" })).toBe(null);
     expect(filter("rename_session_ok", { line_id: "line-2", name: "n" })).toBe(null);
     expect(filter("set_session_private_ok", { session_id: "s2", private: true })).toBe(null);
+  });
+});
+
+describe("a refused spawn", () => {
+  const dangers: string[] = [];
+
+  function refuse(cardId: string, detail: string): void {
+    registerSessionControlActions();
+    getRegistryHandler("spawn_session_error")?.({ card_id: cardId, detail });
+  }
+
+  afterEach(() => {
+    dangers.length = 0;
+    _resetDirectoryChangeForTests();
+    cardSessionBindingStore.clearBinding("bound");
+    sessionSpawnErrorStore.clear("bound");
+    sessionSpawnErrorStore.clear("unbound");
+    sessionRestoreRegistry._clear("bound");
+  });
+
+  test("on a bound card says why on the card and writes no picker error", () => {
+    cardSessionBindingStore.setBinding("bound", {
+      tugSessionId: "s1",
+      lineId: "line-1",
+      workspaceKey: "/w",
+      projectDir: "/w",
+      sessionMode: "new",
+    });
+    registerDirectoryChangeNotifier("bound", {
+      success: () => {},
+      danger: (message) => dangers.push(message),
+    });
+
+    refuse("bound", "concurrent_session_cap_exceeded");
+
+    expect(dangers).toEqual([spawnErrorMessage("concurrent_session_cap_exceeded")]);
+    expect(sessionSpawnErrorStore.get("bound")).toBe(null);
+    expect(cardSessionBindingStore.getBinding("bound")?.tugSessionId).toBe("s1");
+  });
+
+  test("on a bound card drops the hold a Resume pick armed", () => {
+    cardSessionBindingStore.setBinding("bound", {
+      tugSessionId: "s1",
+      lineId: "line-1",
+      workspaceKey: "/w",
+      projectDir: "/w",
+      sessionMode: "new",
+    });
+    sessionRestoreRegistry._register(
+      "bound",
+      { tugSessionId: "s2", projectDir: "/w", reason: "restore-open" },
+      () => {},
+    );
+
+    refuse("bound", "session_live_in_terminal");
+
+    expect(sessionRestoreRegistry.has("bound")).toBe(false);
+    expect(cardSessionBindingStore.getBinding("bound")?.tugSessionId).toBe("s1");
+  });
+
+  test("on an unbound card still reaches the picker's inline alert", () => {
+    registerDirectoryChangeNotifier("unbound", {
+      success: () => {},
+      danger: (message) => dangers.push(message),
+    });
+
+    refuse("unbound", "does_not_exist");
+
+    expect(dangers).toEqual([]);
+    expect(sessionSpawnErrorStore.get("unbound")?.reason).toBe("does_not_exist");
   });
 });

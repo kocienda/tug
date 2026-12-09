@@ -396,7 +396,6 @@ impl AgentSupervisor {
         tag: Option<String>,
         line_id: Option<String>,
         relocate_from: Option<TugSessionId>,
-        replaces: Option<TugSessionId>,
         client_id: ClientId,
     ) -> Result<(), ControlError> {
         let project_dir = PathBuf::from(&project_dir_str);
@@ -604,6 +603,9 @@ impl AgentSupervisor {
                     self.config.max_concurrent_sessions,
                     &self.spawn_timestamps,
                     self.config.max_spawns_per_minute,
+                    // The sessions this card holds go once the spawn is
+                    // acknowledged, so a swap does not count them.
+                    Some(card_id),
                 ) {
                     drop(ledger);
                     // Release the workspace refcount acquired in Phase 0;
@@ -1266,55 +1268,63 @@ impl AgentSupervisor {
         });
         send_control(&self.control_tx, ack);
 
-        // **The swap's second half ([P01]).** A directory change leaves the
-        // session it moved away from, and closes it here, after the new one is
-        // acknowledged and its origin resolved from the old entry — never
-        // before, so a refused target leaves the card on its old session, and
-        // never from the deck, whose `close_session` sweeps every bridge the
-        // card holds and would take the new session with it. Only a session
-        // this card holds is closed: the payload names it, and a name is not
-        // authority over another card's conversation. A session already gone
-        // (a reconnect re-sending the move) closes nothing.
-        //
-        // A `/clear` is the same swap without the fork: `replaces` names the
-        // session the card leaves, and it is closed by the same rule.
-        for (field, left) in [("relocate_from", relocate_from), ("replaces", replaces)] {
-            if let Some(left) = left.filter(|left| *left != tug_session_id) {
-                self.close_the_session_a_card_left(card_id, &left, &tug_session_id, field)
-                    .await;
-            }
-        }
+        // **One session per card.** Whatever the card held before this spawn
+        // is closed here, after the new session is acknowledged and a move's
+        // origin resolved from the old entry — never before, so a refused
+        // spawn leaves the card on the session it had, and never from the
+        // deck, whose `close_session` sweeps every bridge the card holds and
+        // would take the new session with it. No door has to name what it
+        // leaves: a `/clear`, a `/cd`, and a Resume-sheet pick all arrive
+        // here, and so does any door added later. Only entries this card
+        // holds go; one another card took over is that card's.
+        self.close_every_other_session_the_card_holds(card_id, &tug_session_id)
+            .await;
 
         Ok(())
     }
 
-    /// Close `left`, the session `card_id` has just been moved off, sparing
-    /// `now`, the one it was moved onto. Only a session this card holds, or
-    /// one no card holds yet, is closed; one already gone closes nothing.
-    /// `field` is the payload field that named it, for the refusal's log.
-    async fn close_the_session_a_card_left(
-        &self,
-        card_id: &str,
-        left: &TugSessionId,
-        now: &TugSessionId,
-        field: &'static str,
-    ) {
-        let entry_arc = self.ledger.lock().await.get(left).cloned();
-        let Some(entry_arc) = entry_arc else {
-            return;
+    /// Close every session `card_id` holds except `now`, the one it has just
+    /// been moved onto. A session left on another line goes the way a card
+    /// close takes it, line and all; one on `now`'s own line loses only its
+    /// bridge, because that line goes on under `now`. A session already gone
+    /// (a reconnect re-sending the spawn) closes nothing.
+    async fn close_every_other_session_the_card_holds(&self, card_id: &str, now: &TugSessionId) {
+        let handles: Vec<(TugSessionId, Arc<Mutex<LedgerEntry>>)> = {
+            let ledger = self.ledger.lock().await;
+            ledger
+                .iter()
+                .map(|(id, entry)| (id.clone(), entry.clone()))
+                .collect()
         };
-        let held_by = entry_arc.lock().await.card_id.clone();
-        if held_by.as_deref().is_none_or(|held| held == card_id) {
-            self.close_card_session_keeping(card_id, left, Some(now))
-                .await;
-        } else {
-            warn!(
-                card_id,
-                field,
-                session = %left,
-                held_by = %held_by.as_deref().unwrap_or(""),
-                "spawn_session: the payload names another card's session; leaving it open"
+        let mut now_line: Option<String> = None;
+        let mut others: Vec<(TugSessionId, Option<String>)> = Vec::new();
+        for (id, entry_arc) in handles {
+            let entry = entry_arc.lock().await;
+            if &id == now {
+                now_line = entry.line_id.clone().filter(|line| !line.is_empty());
+            } else if entry.card_id.as_deref() == Some(card_id) {
+                others.push((id, entry.line_id.clone()));
+            }
+        }
+        for (other, line) in others {
+            // An earlier sweep in this loop may already have taken it.
+            if !self.ledger.lock().await.contains_key(&other) {
+                continue;
+            }
+            tracing::info!(
+                target: "dev::session-lifecycle",
+                event = "spawn.closed_the_session_the_card_left",
+                card_id = card_id,
+                left = %other,
+                now = %now,
+                "the card moved onto another session; closing the one it left",
             );
+            if now_line.is_some() && line == now_line {
+                self.do_close_session(card_id, &other).await;
+            } else {
+                self.close_card_session_keeping(card_id, &other, Some(now))
+                    .await;
+            }
         }
     }
 }

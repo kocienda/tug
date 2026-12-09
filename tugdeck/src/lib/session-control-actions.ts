@@ -33,7 +33,7 @@ import { sessionPrivateStore } from "./session-private-store";
 import { sessionSynopsisStore } from "./session-synopsis-store";
 import { sessionUsageStore } from "./session-usage-store";
 import { sessionCitationStore } from "./session-citation-store";
-import { sessionSpawnErrorStore } from "./session-spawn-error-store";
+import { sessionSpawnErrorStore, spawnErrorMessage } from "./session-spawn-error-store";
 import { parsePaidLogin } from "./paid-login";
 import { handOffUnaskedAck, notifySpawnRejected } from "./session-restore";
 import { logSessionLifecycle } from "./session-lifecycle-log";
@@ -652,29 +652,42 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
 
   // spawn_session_error: the supervisor rejected a `spawn_session`
   // (e.g. the project directory no longer exists). The router echoes
-  // the originating `card_id` so the failure routes to that card's
-  // picker, which surfaces it as an inline alert — the unbound card has
-  // no CodeSessionStore to carry it.
+  // the originating `card_id` so the failure routes to that card. An
+  // unbound card's picker surfaces it as an inline alert — that card has
+  // no CodeSessionStore to carry it. A card that is still bound was asking
+  // to move off the session it has, and a refused move leaves it there.
   registerAction("spawn_session_error", (payload) => {
     const cardId = payload.card_id;
     if (typeof cardId !== "string") {
       console.warn("spawn_session_error: missing card_id", payload);
       return;
     }
-    const detail = payload.detail;
+    const reason = typeof payload.detail === "string" ? payload.detail : "unknown";
     // A refused directory change leaves the card on its old session, still
     // bound and still working — so it says why on the card and stops here,
     // rather than dropping the card to the picker.
-    const refusedMove = settleDirectoryChangeError(
-      cardId,
-      typeof detail === "string" ? detail : "unknown",
-    );
+    const refusedMove = settleDirectoryChangeError(cardId, reason);
     if (refusedMove !== null) {
+      notifySpawnRejected(cardId);
       directoryChangeNotifier(cardId)?.danger(refusedMove);
       return;
     }
+    // Every other refused swap on a bound card — a `/clear`, a Resume-sheet
+    // pick — is the same case: tugcast closed nothing, the card is still on
+    // its session, and the picker that reads the error store is not showing.
+    // So it says why on the card, and the store is left alone, where an
+    // entry would sit unread until the card unmounted.
+    //
+    // A Resume pick armed a restore hold beside its spawn, and no ack will
+    // come to clear it: left standing, its timeout re-sends the resume
+    // tugcast just refused. So it is dropped here as on the picker's path.
+    if (cardSessionBindingStore.getBinding(cardId) !== undefined) {
+      notifySpawnRejected(cardId);
+      directoryChangeNotifier(cardId)?.danger(spawnErrorMessage(reason));
+      return;
+    }
     sessionSpawnErrorStore.set(cardId, {
-      reason: typeof detail === "string" ? detail : "unknown",
+      reason,
       // A pay-per-token refusal carries the login it found ([B08]), which
       // the picker names in its confirm.
       login: parsePaidLogin(payload.login),

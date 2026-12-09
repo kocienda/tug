@@ -5,7 +5,8 @@
  * bridge the card holds. A `/clear` that sent a close for the old session
  * beside its spawn lost the new session to that sweep, and the card's next
  * prompt was answered `session_unknown` (kocienda/tug#179). So a clear is one
- * frame, and tugcast does the closing.
+ * frame, a plain spawn that names nothing it leaves, and tugcast closes what
+ * the card held.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -27,7 +28,7 @@ describe("sendClearSession", () => {
     return { sent, newId };
   }
 
-  test("sends one spawn naming the session it replaces, and no close", () => {
+  test("sends one plain spawn, and no close", () => {
     const { sent, newId } = clear();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -36,8 +37,8 @@ describe("sendClearSession", () => {
       tug_session_id: newId,
       project_dir: "/work/a",
       session_mode: "new",
-      replaces: "old-session",
     });
+    expect(Object.values(sent[0]!)).not.toContain("old-session");
     expect(sent.some((frame) => frame.action === "close_session")).toBe(false);
   });
 

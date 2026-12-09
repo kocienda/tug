@@ -196,7 +196,6 @@ export function sendSpawnSession(
   tag?: string,
   lineId?: string,
   relocateFrom?: string,
-  replaces?: string,
 ): void {
   const permissionMode = resolveSpawnPermissionMode(cardId);
   const effort = resolveSpawnEffort(cardId);
@@ -210,7 +209,6 @@ export function sendSpawnSession(
     lineId,
     relocateFrom,
     effort,
-    replaces,
   );
   logSessionLifecycle("spawn.frame_send", {
     card_id: cardId,
@@ -221,7 +219,6 @@ export function sendSpawnSession(
     tag: tag ?? "",
     line_id: lineId ?? "",
     relocate_from: relocateFrom ?? "",
-    replaces: replaces ?? "",
     effort: effort ?? "",
     reason,
   });
@@ -232,11 +229,10 @@ export function sendSpawnSession(
 /**
  * `/clear`: give `cardId` a fresh session in the directory it is already in.
  *
- * One frame: a `mode=new` spawn naming the card's current session as the one
- * it `replaces` (see {@link encodeSpawnSession}). tugcast closes that session
- * once the new one is acknowledged, and the ack flips the binding, which is
- * what swaps in a fresh, empty store. A refused spawn closes nothing, and the
- * card stays on the session it had.
+ * One frame: a plain `mode=new` spawn (see {@link encodeSpawnSession}).
+ * tugcast closes the session the card held once the new one is acknowledged,
+ * and the ack flips the binding, which is what swaps in a fresh, empty store.
+ * A refused spawn closes nothing, and the card stays on the session it had.
  *
  * Returns the new tug session id.
  */
@@ -258,8 +254,6 @@ export function sendClearSession(
     "restore-open",
     provisionSpawnTag(lineId),
     lineId,
-    undefined,
-    current.tugSessionId,
   );
   return newSessionId;
 }

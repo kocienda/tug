@@ -939,10 +939,6 @@ struct OwnedControlPayload {
     /// Sent with a `mode=new` spawn; tugcast resolves it to the parent's
     /// claude id and directory. `None` on every other payload.
     relocate_from: Option<String>,
-    /// The tug session a `/clear` moves the card away from, carrying nothing
-    /// over. Closed once the new session is acknowledged, as `relocate_from`
-    /// is. `None` on every other payload.
-    replaces: Option<String>,
 }
 
 fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, ControlError> {
@@ -992,11 +988,6 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string());
-    let replaces = value
-        .get("replaces")
-        .and_then(|v| v.as_str())
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string());
     Ok(OwnedControlPayload {
         card_id,
         tug_session_id: TugSessionId::new(tug_session_id),
@@ -1007,7 +998,6 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         tag,
         line_id,
         relocate_from,
-        replaces,
     })
 }
 
@@ -2089,17 +2079,25 @@ fn tell_dropped_replays(
 /// consume slots. The per-entry `try_lock` is non-blocking; a contended
 /// entry is counted conservatively as active so the cap cannot be
 /// bypassed by a racing dispatcher.
+///
+/// `swapping_card` is the card asking, when the spawn is one whose
+/// acknowledgement closes every other session that card holds: those
+/// sessions' slots are counted free, so a `/clear`, a `/cd` or a Resume pick
+/// is admitted at the cap, since each leaves the count where it was. The
+/// rate bucket is not waived for it.
 fn cap_check_reason(
     ledger: &HashMap<TugSessionId, Arc<Mutex<LedgerEntry>>>,
     max_concurrent_sessions: usize,
     spawn_timestamps: &SyncMutex<VecDeque<Instant>>,
     max_spawns_per_minute: usize,
+    swapping_card: Option<&str>,
 ) -> Option<&'static str> {
     let reason = spawn_budget_reason(
         ledger,
         max_concurrent_sessions,
         spawn_timestamps,
         max_spawns_per_minute,
+        swapping_card,
     );
     if reason.is_none() {
         spawn_timestamps.lock().push_back(Instant::now());
@@ -2126,12 +2124,14 @@ fn spawn_budget_reason(
     max_concurrent_sessions: usize,
     spawn_timestamps: &SyncMutex<VecDeque<Instant>>,
     max_spawns_per_minute: usize,
+    swapping_card: Option<&str>,
 ) -> Option<&'static str> {
     let mut active = 0usize;
     for entry_arc in ledger.values() {
         let counted = match entry_arc.try_lock() {
             Ok(entry) => {
                 matches!(entry.spawn_state, SpawnState::Spawning | SpawnState::Live)
+                    && (swapping_card.is_none() || entry.card_id.as_deref() != swapping_card)
             }
             Err(_) => true,
         };
@@ -2702,6 +2702,8 @@ impl AgentSupervisor {
                 self.config.max_concurrent_sessions,
                 &self.spawn_timestamps,
                 self.config.max_spawns_per_minute,
+                // A background owner's sessions are never closed by a spawn.
+                None,
             ) {
                 drop(ledger);
                 if let Err(e) = self.registry.release(&workspace_key) {
@@ -3041,9 +3043,15 @@ impl AgentSupervisor {
         let (Some(line), Some(handle)) = (line, self.ledger_handle()) else {
             return;
         };
+        // The session the card was moved onto is never one of them, whatever
+        // line it is on: its row is live because it is the card's now.
+        let kept = keep.map(|id| id.as_str().to_owned());
         handle
             .run(move |ledger| {
                 for segment in ledger.live_segments_of_line(&line) {
+                    if kept.as_deref() == Some(segment.as_str()) {
+                        continue;
+                    }
                     crate::arc_api::stop_an_on_arc_cards_arc_as_closed(ledger, &segment);
                     match ledger.mark_closed(&segment) {
                         Ok(true) => tracing::info!(
