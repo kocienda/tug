@@ -95,6 +95,11 @@ class ProcessManager {
     /// unchanged by it — this only reports.
     var onRepeatedRespawn: ((Int, Int32, String?) -> Void)?
 
+    /// Whether the last `ready` tugcast sent named a startup step it skipped:
+    /// the launch the deck will warn of. Read by `BridgeHandler` on the first
+    /// page load, and by nothing on a launch where every step ran.
+    private(set) var startedWithSkippedSteps = false
+
 
     /// Resolved shell PATH. Access via `resolvedShellPATH` — populated by `resolveShellPATH()`.
     private static var _shellPATH: String?
@@ -668,6 +673,7 @@ class ProcessManager {
                 guard let step = entry["step"] as? String else { return nil }
                 return (step: step, panic: entry["panic"] as? String ?? "")
             }
+            startedWithSkippedSteps = !skipped.isEmpty
             // Logged here, beside the launch it belongs to. The user is told
             // by the deck, which reads the same list from tugcast
             // (`GET /api/launch-health`) and shows it in the app's own alert.

@@ -140,6 +140,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// and the first paint is driven by `revealWebView` in
     /// `MainWindow.bridgeFrontendReady`.
     var frontendHasLoadedOnce = false
+    /// Whether tugcast skipped a startup step on this launch
+    /// (`ProcessManager.startedWithSkippedSteps`).
+    var launchSkippedSteps: Bool { processManager.startedWithSkippedSteps }
     /// The launch's purge of WebKit's cache, begun beside tugcast's start;
     /// `onReady` loads the interface only once it has finished, so the first
     /// page never reads a record a prior build left. See `WebCachePurge`.

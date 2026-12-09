@@ -208,20 +208,32 @@ final class BridgeHandler: BridgeDelegate {
                 self?.window?.bridgeNetworkPath(report)
             }
 
-            // First frontendReady is the initial mount: the WebView is
-            // already painted by `revealWebView` upstream, and the page is
-            // told the app's state now, the first moment a control frame
-            // reaches it. The activation that launched the app came before
-            // any control connection existed to carry it, and the OS will
-            // not announce it again while the app stays frontmost. The
-            // shell's own seed, `document.hasFocus()` at construction,
-            // reads its page and not the app: when a launch-time alert holds
-            // the keyboard in the overlay page, the shell reads unfocused,
-            // and every page then paints no focus ring, the alert's default
-            // button included, until the user switches away and back.
+            // First frontendReady is the initial mount — no replay
+            // needed (the OS hasn't told tugdeck anything that needs
+            // re-asserting yet) and the WebView is already painted by
+            // `revealWebView` upstream.
+            //
+            // Except in harness pid mode, where the activation is announced
+            // in-process at launch, before any control connection exists to
+            // carry it, and never again by the OS. A real activation lands
+            // after this point as its own frame, and a foreground page seeds
+            // its active bit from `document.hasFocus()` at construction; a
+            // pid-mode page is constructed before WebKit reads the real key
+            // window active, so it is told now, the first moment a control
+            // frame reaches it.
+            //
+            // And except on a launch where tugcast skipped a startup step.
+            // The deck raises its launch-health alert at once, the alert
+            // holds the keyboard in the overlay page, and the shell's
+            // `document.hasFocus()` seed reads unfocused: every page would
+            // then paint no focus ring, the alert's default button included,
+            // until the user switched away and back. A launch where every
+            // step ran is untouched.
             if !delegate.frontendHasLoadedOnce {
                 delegate.frontendHasLoadedOnce = true
-                delegate.replayLifecycleState()
+                if AppDelegate.harnessPidMode || delegate.launchSkippedSteps {
+                    delegate.replayLifecycleState()
+                }
                 return
             }
 
