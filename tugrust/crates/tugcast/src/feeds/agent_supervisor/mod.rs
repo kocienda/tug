@@ -2944,10 +2944,10 @@ impl AgentSupervisor {
     }
 
     /// [`Self::close_card_session`], sparing `keep` — the session the card
-    /// has just been moved onto. A directory change is the one close whose
-    /// card is not going away: it leaves the old line for a new one, and the
-    /// card-wide sweep would otherwise take the session it moved to along
-    /// with the one it left.
+    /// has just been moved onto. A spawn on a card that already holds a
+    /// session is the one close whose card is not going away: it leaves the
+    /// old line for another, and the card-wide sweep would otherwise take the
+    /// session it moved to along with the one it left.
     async fn close_card_session_keeping(
         &self,
         card_id: &str,

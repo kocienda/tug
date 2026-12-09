@@ -1288,6 +1288,16 @@ impl AgentSupervisor {
     /// close takes it, line and all; one on `now`'s own line loses only its
     /// bridge, because that line goes on under `now`. A session already gone
     /// (a reconnect re-sending the spawn) closes nothing.
+    ///
+    /// **An entry's `card_id` is the card it was last bound to, not proof
+    /// the card holds it.** After a restart `rebind_from_ledger` seats an
+    /// idle entry for every row that ever carried the card's id, closed rows
+    /// included, so a card's first spawn finds its whole history here. A
+    /// session is one the card is leaving only when a connected client has
+    /// claimed it or a subprocess runs under it. The rest is history: its
+    /// entry is dropped, and its line is left alone, because that line may
+    /// have gone on under another card since, and closing it would close
+    /// that card's live row out from under a running bridge.
     async fn close_every_other_session_the_card_holds(&self, card_id: &str, now: &TugSessionId) {
         let handles: Vec<(TugSessionId, Arc<Mutex<LedgerEntry>>)> = {
             let ledger = self.ledger.lock().await;
@@ -1297,18 +1307,41 @@ impl AgentSupervisor {
                 .collect()
         };
         let mut now_line: Option<String> = None;
-        let mut others: Vec<(TugSessionId, Option<String>)> = Vec::new();
+        let mut others: Vec<(TugSessionId, Option<String>, bool)> = Vec::new();
         for (id, entry_arc) in handles {
             let entry = entry_arc.lock().await;
             if &id == now {
                 now_line = entry.line_id.clone().filter(|line| !line.is_empty());
             } else if entry.card_id.as_deref() == Some(card_id) {
-                others.push((id, entry.line_id.clone()));
+                let running = matches!(
+                    entry.spawn_state,
+                    SpawnState::Spawning | SpawnState::Live
+                );
+                others.push((id, entry.line_id.clone(), running));
             }
         }
-        for (other, line) in others {
+        if others.is_empty() {
+            return;
+        }
+        let claimed: HashSet<TugSessionId> = {
+            let cs = self.client_sessions.lock().await;
+            cs.values().flatten().cloned().collect()
+        };
+        for (other, line, running) in others {
             // An earlier sweep in this loop may already have taken it.
             if !self.ledger.lock().await.contains_key(&other) {
+                continue;
+            }
+            if !running && !claimed.contains(&other) {
+                tracing::info!(
+                    target: "dev::session-lifecycle",
+                    event = "spawn.dropped_a_session_the_card_once_had",
+                    card_id = card_id,
+                    once = %other,
+                    now = %now,
+                    "an entry rebound from the ledger that nobody holds; dropping it, line untouched",
+                );
+                self.do_close_session(card_id, &other).await;
                 continue;
             }
             tracing::info!(

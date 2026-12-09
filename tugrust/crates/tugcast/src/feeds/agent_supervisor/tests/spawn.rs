@@ -1833,6 +1833,42 @@ async fn a_resume_of_the_same_line_leaves_the_card_one_session() {
     assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["root".to_string()]);
 }
 
+/// After a restart the supervisor holds an idle entry for every row that ever
+/// carried a card's id, closed rows included. Those are the card's history,
+/// not sessions it is leaving: a card restoring its session drops them and
+/// leaves their lines alone. Here an old conversation of card-1's has gone on
+/// under card-2, and card-1's restore must not close card-2's live row.
+#[tokio::test]
+async fn a_restore_leaves_a_line_the_card_once_had_to_the_card_that_has_it_now() {
+    let (mut sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
+    sup.session_ledger = Some(Arc::clone(&ledger));
+    let dir = test_project_dir();
+    ledger
+        .record_spawn("once-mine", "ws", dir, "card-1", 1_000, "line-shared", None)
+        .expect("the segment card-1 had");
+    ledger.mark_closed("once-mine").expect("closed");
+    ledger
+        .record_spawn("theirs", "ws", dir, "card-2", 2_000, "line-shared", None)
+        .expect("the segment card-2 has");
+    ledger
+        .record_spawn("mine", "ws", dir, "card-1", 3_000, "line-mine", None)
+        .expect("the session card-1 is on");
+    sup.rebind_from_ledger().await.expect("rebound");
+
+    sup.handle_control("spawn_session", &resume_payload("card-1", "mine"), 10)
+        .await
+        .expect_handled();
+
+    assert_eq!(sessions_on_card(&sup, "card-1").await, vec!["mine".to_string()]);
+    assert!(holds(&sup, "theirs").await, "card-2 still holds its session");
+    let theirs = ledger.get("theirs").unwrap().expect("card-2's row");
+    assert!(
+        matches!(theirs.state, crate::session_ledger::SessionState::Live),
+        "card-2's row was closed by card-1's restore"
+    );
+}
+
 /// A spawn refused before it is acknowledged closes nothing, whatever the
 /// refusal: here the directory it names is not there.
 #[tokio::test]
