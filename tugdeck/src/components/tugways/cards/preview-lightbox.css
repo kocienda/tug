@@ -132,7 +132,8 @@
   flex: 1 1 0;
   display: flex;
   min-width: 0;
-  gap: var(--tug-space-sm);
+  /* The sheet's A gap between buttons, as in `.tug-sheet-actions`. */
+  gap: var(--tugx-sheet-space-a);
 }
 
 .tug-preview-lightbox__footer-end {

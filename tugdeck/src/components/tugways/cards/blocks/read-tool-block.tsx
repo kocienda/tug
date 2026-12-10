@@ -11,10 +11,12 @@
  *     `title` tooltip. When `input.offset` / `input.limit` set, an
  *     inline line-range badge surfaces the window the model asked for.
  *     A path the deck can display — an image or a PDF — puts a
- *     `FilePreviewThumbnail` before the ref, and the header centres its
+ *     `FilePreviewThumbnail` after the ref, and the header centres its
  *     row on it; a click opens the file in the deck's preview lightbox
  *     (`preview-lightbox.tsx`) as its one item, marked openable so the
- *     lightbox offers Open. An errored read shows no thumbnail.
+ *     lightbox offers Open. An errored read shows no thumbnail, and the
+ *     thumbnail fetches nothing until the read has finished, since the file
+ *     may be written by a command in the same message.
  *   - **Body:** `FileBlock` in `embedded` mode, fed from
  *     `tool_use_structured.file`. The structured result carries
  *     `{ content, filePath, startLine, numLines, totalLines }`
@@ -266,12 +268,13 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
   const identity =
     ref !== undefined && previewKind !== null && filePath !== undefined ? (
       <span className="read-tool-block-identity">
+        {ref}
         <FilePreviewThumbnail
           path={filePath}
           kind={previewKind}
+          ready={status !== "streaming"}
           onActivate={() => openLightbox({ items: [readLightboxItem(filePath, previewKind)] })}
         />
-        {ref}
       </span>
     ) : (
       ref

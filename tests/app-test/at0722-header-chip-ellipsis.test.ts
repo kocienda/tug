@@ -18,8 +18,8 @@
  *    column's, and left of the first trailing section (the timing).
  *
  * A `.png` is a file the deck can display, so the same header carries the
- * preview thumbnail before the chip, and the row centres on it. Also asserts:
- *  - **the thumbnail leads the chip**: present, and ending left of it;
+ * preview thumbnail after the chip, and the row centres on it. Also asserts:
+ *  - **the thumbnail follows the chip**: present, and starting right of it;
  *  - **the row is centred on it**: the status dot's vertical centre and the
  *    thumbnail's agree to a pixel.
  *
@@ -107,7 +107,7 @@ interface ChipReading {
   chipClientWidth: number;
   detailRight: number;
   timingLeft: number;
-  thumbRight: number | null;
+  thumbLeft: number | null;
   thumbMidY: number | null;
   dotMidY: number;
   chipLeft: number;
@@ -138,7 +138,7 @@ describe.skipIf(!SHOULD_RUN)("AT0722: a long header chip ellipsizes", () => {
                  chipClientWidth: chip.clientWidth,
                  detailRight: detail.getBoundingClientRect().right,
                  timingLeft: timing.getBoundingClientRect().left,
-                 thumbRight: thumb === null ? null : thumb.getBoundingClientRect().right,
+                 thumbLeft: thumb === null ? null : thumb.getBoundingClientRect().left,
                  thumbMidY: thumb === null ? null : mid(thumb),
                  dotMidY: mid(dot),
                });
@@ -159,11 +159,11 @@ describe.skipIf(!SHOULD_RUN)("AT0722: a long header chip ellipsizes", () => {
           reading.chipRight,
           "the chip ends left of the timing",
         ).toBeLessThanOrEqual(reading.timingLeft);
-        expect(reading.thumbRight, "a .png Read carries a preview thumbnail").not.toBeNull();
+        expect(reading.thumbLeft, "a .png Read carries a preview thumbnail").not.toBeNull();
         expect(
-          reading.thumbRight ?? Infinity,
-          "the thumbnail ends left of the chip",
-        ).toBeLessThanOrEqual(reading.chipLeft);
+          reading.thumbLeft ?? -Infinity,
+          "the thumbnail starts right of the chip",
+        ).toBeGreaterThanOrEqual(reading.chipRight);
         expect(
           Math.abs((reading.thumbMidY ?? Infinity) - reading.dotMidY),
           "the status dot is centred on the thumbnail",

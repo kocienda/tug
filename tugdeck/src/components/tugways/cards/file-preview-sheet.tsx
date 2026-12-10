@@ -72,6 +72,14 @@ export interface FilePreviewThumbnailProps {
   /** Absolute path of the file; its kind decides where the pixels come from. */
   path: string;
   kind: PreviewKind;
+  /**
+   * Whether the file can be fetched yet. A Read's header mounts as soon as
+   * its input streams in, which can be before the command that writes the
+   * file has run (the two often come in one assistant message); a fetch then
+   * fails, and the failure would stick. Until `ready`, the thumbnail paints
+   * the glyph and fetches nothing. Defaults to `true`.
+   */
+  ready?: boolean;
   /** Activation — opens the caller's preview. */
   onActivate: () => void;
 }
@@ -88,17 +96,18 @@ export interface FilePreviewThumbnailProps {
 export function FilePreviewThumbnail({
   path,
   kind,
+  ready = true,
   onActivate,
 }: FilePreviewThumbnailProps): React.ReactElement {
   React.useEffect(() => {
-    if (kind === "pdf") requestOSThumbnail(path, QUICKLOOK_EDGE_PX);
-  }, [kind, path]);
+    if (ready && kind === "pdf") requestOSThumbnail(path, QUICKLOOK_EDGE_PX);
+  }, [ready, kind, path]);
   const quickLook = useSyncExternalStore(
     subscribeToOSThumbnails,
     () => osThumbnailFor(path),
     () => osThumbnailFor(path),
   );
-  const src = kind === "image" ? blobUrl(path) : quickLook;
+  const src = !ready ? null : kind === "image" ? blobUrl(path) : quickLook;
   const handleError = React.useCallback(
     (event: React.SyntheticEvent<HTMLImageElement>): void => {
       event.currentTarget.parentElement?.setAttribute("data-status", "error");
