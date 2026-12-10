@@ -28,7 +28,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Bind / Binding.** The link between a live *session card* and an *arc*. A bound card is the one the *wheel* seats stages on and the one the *join* offer reaches. A session has at most one arc, and an arc is bound to at most one live card. Closing the card unbinds it, and the arc stops as `card closed`.
 
-**Brief.** The first document in the *artifact ladder*: a formal statement of what was found and what was decided, written against the skeleton the plugin ships. It carries findings and decisions, and no execution steps. Every arc opens on a brief. Written by `/tugplug:brief`, or by the *door* from the conversation.
+**Brief.** The first document in the *artifact ladder*: a formal statement of what was found and what was decided, written against the skeleton the plugin ships. It carries findings and decisions, and no execution steps. Every arc opens on a brief. Written by `/tugplug:brief`, by `/cycle` when the work is more than one arc, or by the *door* from the conversation.
 
 **Bullseye.** A posture that takes the focused *card* to the center of the window at a comfortable reading width and slides every other card off to the side it was on. It writes nothing to the layout: click another card, move keyboard focus, or press Control-Command-B again and everything returns. See *Fold* for the other way to concentrate.
 
@@ -61,6 +61,8 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 **Composer.** The prompt entry at the bottom of a session card, and the matching entry in the *Overview*. It styles Markdown as you type, accepts dropped and pasted *atoms*, and takes *jots*.
 
 **Context.** The amount of the model's window a session has used. The *status row* reads it out.
+
+**Cycle.** A run of related work: the *sketches* it came from, and the *briefs* written from them, each carrying one *arc*. Every arc is on one, and a bare `/arc` makes a cycle of one. `/cycle` lays out work larger than one arc as a cycle: it shows the list of briefs it would write, each with its one arc, and writes them only once you say go. The Cycles & Arcs card draws each cycle's map.
 
 **Deck.** The set of cards in one *workspace*, arranged on the *canvas* under *imposition*. The deck holds the arrangement, not you.
 

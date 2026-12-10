@@ -22,6 +22,11 @@ There is no button, menu item or chord that starts an arc: the one door is `/arc
 
 Type `/tugplug:brief` once the conversation has settled the shape, or say "write a brief". The model writes what was found and what was decided as a document and commits that one file. It opens no arc: `/arc` is what takes a brief further, and `/arc` will write the brief itself if you have not. There is no button or chord for it.
 
+### Lay out a cycle of briefs
+<!-- source: tugplug/skills/cycle/SKILL.md -->
+
+Type `/cycle` once the conversation has settled work that is bigger than one arc, or say "cycle this". The model shows the list of briefs it would write, one per arc, each with what its arc delivers and what it waits on, and writes nothing yet. Change the list in your own words and it shows the whole list again; say "go" and it writes every brief, commits them in one commit, and queues their arcs on one cycle in order. It starts no arc: each one is started from its cycle, with **Start** on the Cycles & Arcs card or `/arc` typed. Typed with nothing settled, `/cycle` lists the cycles already open.
+
 ### See where my arcs stand
 <!-- source: tugdeck/src/components/tugways/command-registry.ts (SIDEBAR_MENU_CARDS, Arcs Control-Command-R); tugdeck/src/components/arcs/arcs-card.tsx; tugrust/crates/tugtool/src/arc.rs -->
 

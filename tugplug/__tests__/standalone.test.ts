@@ -139,7 +139,7 @@ describe("the hook script, from the bundle alone", () => {
   });
 
   test("allows the model-invocable skills", () => {
-    for (const skill of ["tugplug:brief", "tugplug:viz"]) {
+    for (const skill of ["tugplug:brief", "tugplug:cycle", "tugplug:viz"]) {
       const decision = hook({ tool_name: "Skill", tool_input: { skill } });
       expect(decision?.hookSpecificOutput?.permissionDecision).toBe("allow");
     }
@@ -616,8 +616,8 @@ describe("the cycle verbs the brief skill and the door call, from the bundle alo
   });
 });
 
-describe("brief, explain and viz are the skills a model may reach for", () => {
-  test("only skills/brief, skills/explain and skills/viz carry no disable-model-invocation", () => {
+describe("brief, cycle, explain and viz are the skills a model may reach for", () => {
+  test("only skills/brief, skills/cycle, skills/explain and skills/viz carry no disable-model-invocation", () => {
     const skills = join(pluginRoot, "skills");
     const invocable: string[] = [];
     for (const skill of readdirSync(skills).filter((s) => statSync(join(skills, s)).isDirectory())) {
@@ -628,10 +628,11 @@ describe("brief, explain and viz are the skills a model may reach for", () => {
     }
     // The exceptions are few and deliberate: a model reaching for a door would
     // start work nobody asked for, while a brief is a document written where
-    // the user said to write one, and a chart is a figure in the transcript
-    // that starts nothing and writes no file, as is an explanation, which
-    // writes a file only when the request asks to keep it.
-    expect(invocable.sort()).toEqual(["brief", "explain", "viz"]);
+    // the user said to write one, as are the briefs of a cycle, written only
+    // after the user agrees to their list; a chart is a figure in the
+    // transcript that starts nothing and writes no file, as is an explanation,
+    // which writes a file only when the request asks to keep it.
+    expect(invocable.sort()).toEqual(["brief", "cycle", "explain", "viz"]);
   });
 });
 
