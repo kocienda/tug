@@ -438,7 +438,12 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // that answers its rows' enablement and titles, and the fold, map and
     // section state the card holds so one press reaches every cycle, live in
     // `useArcsCommands` and `ArcsBody` here and nowhere narrower.
-    "tugdeck/src/components/arcs/arcs-card.tsx": 21,
+    // The 22nd is at0913, whose second test presses the sidebar's Start:
+    // what Start does there, opening a new Session card with the arc command
+    // seeded and unsent, is the `start` callback in `ArcsCycles` here, and
+    // nowhere narrower. Raised in place, which trips the refinance rule until
+    // it is committed.
+    "tugdeck/src/components/arcs/arcs-card.tsx": 22,
 };
 
 /**
