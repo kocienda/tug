@@ -40,7 +40,7 @@
   background: var(--tugx-block-well-bg);
   color: var(--tugx-block-text-color-muted);
   overflow: hidden;
-  cursor: zoom-in;
+  cursor: pointer;
 }
 
 .tug-file-preview-thumbnail > img {
