@@ -33,7 +33,7 @@ import type { DeckState } from "../../layout-tree";
 import type { AppInfo } from "../../lib/app-info-store";
 import type { CardBinding } from "../../protocol";
 import { CARDS_CARD_ID } from "../../lib/cards-card-id";
-import { arr, bool, empty, literal, nullable, num, obj, opaque, optional, rec, str } from "../codec";
+import { arr, bool, empty, literal, nullable, num, obj, oneOf, opaque, optional, rec, str } from "../codec";
 import { defineRequest } from "../request";
 import { defineAction } from "../routed-action";
 import { defineSharedStore } from "../shared-store";
@@ -305,6 +305,13 @@ export const deckAddCard = defineAction({
     initialContent: optional(initialContent),
     origin: optional(nullable(str)),
     opening: optional(literal("bound")),
+    /** Where a drop put the card (`CardPlace`): a slot and a position, or a point. */
+    place: optional(
+      oneOf(
+        obj({ kind: literal("slot"), slot: num, index: optional(num) }),
+        obj({ kind: literal("point"), x: num, y: num }),
+      ),
+    ),
   }),
 });
 

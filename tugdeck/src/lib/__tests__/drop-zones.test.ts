@@ -24,9 +24,11 @@ import {
   FLOW_STEP_REARM_PX,
   FLOW_STEP_REPEAT_MS,
   ZONE_HYSTERESIS_PX,
+  ARRIVING_PANE_ID,
   autoscrollDelta,
   autoscrollKey,
   dropZoneKey,
+  enumerateArrivalZones,
   enumerateDropZones,
   flowStepArmed,
   flowStepDecision,
@@ -1443,5 +1445,133 @@ describe("a card dropped free merges onto a pane's title band", () => {
   it("takes in the tab bar below the title bar on a pane of several cards", () => {
     expect(mergeBandOf(pane, "content", true)).toEqual({ x: 100, y: 40, width: 600, height: 72 });
     expect(mergeBandOf({ ...pane, height: 50 }, "content", true).height).toBe(50);
+  });
+});
+
+// ---- Arrival ----
+
+describe("a card not yet on the deck arrives as a card from elsewhere", () => {
+  it("offers an empty anchor whole, a lone member's halves, and every gap of a split slot", () => {
+    const state = deck([pane("p1", 0), pane("p2", 1), pane("p3", 1)], {
+      kind: "three-up",
+      slots: { 1: { mode: "split" } },
+    });
+    const rects = splitRects(1, [300, 295]);
+    const zones = enumerateArrivalZones(
+      state,
+      measured({
+        slots: new Map([
+          [0, slotRect(0)],
+          [2, slotRect(2)],
+        ]),
+        panes: new Map([
+          ["p1", slotRect(0)],
+          ["p2", rects[0]],
+          ["p3", rects[1]],
+        ]),
+      }),
+    );
+    expect(keys(zones)).toEqual([
+      "slot:0:0",
+      "slot:0:1",
+      "slot:1:0",
+      "slot:1:1",
+      "slot:1:2",
+      "slot:2",
+    ]);
+    // The empty anchor's tile is the vacancy the canvas measured.
+    expect(zones[zones.length - 1].rect).toEqual(slotRect(2));
+    // The lone member's halves are the ones a card from elsewhere is offered.
+    const fromElsewhere = enumerateDropZones(
+      state,
+      "p2",
+      measured({
+        slots: new Map([[2, slotRect(2)]]),
+        panes: new Map([
+          ["p1", slotRect(0)],
+          ["p2", rects[0]],
+          ["p3", rects[1]],
+        ]),
+      }),
+    ).zones.filter((zone) => zone.kind === "slot-index" && zone.slot === 0);
+    expect(zones.slice(0, 2)).toEqual(fromElsewhere);
+  });
+
+  it("joins a stacked slot whole, and is offered no tab bar and no rail", () => {
+    const state = deck([pane("p1", 0), pane("p2", 0), pane("dashes")]);
+    const zones = enumerateArrivalZones(
+      state,
+      measured({
+        slots: new Map([[0, slotRect(0)]]),
+        panes: new Map([
+          ["p1", slotRect(0)],
+          ["p2", slotRect(0)],
+          ["dashes", slotRect(2)],
+        ]),
+        tabBars: new Map([["p1", { x: 0, y: RUN_TOP, width: SLOT_WIDTH, height: 30 }]]),
+        rails: [{ side: "right", members: ["dashes"] }],
+      }),
+    );
+    expect(keys(zones)).toEqual(["slot:0"]);
+  });
+
+  it("one-up and an unimposed deck offer nothing, so the card opens at the drop point", () => {
+    const slots = new Map([[0, slotRect(0)]]);
+    expect(enumerateArrivalZones(deck([], { kind: "one-up" }), measured({ slots }))).toEqual([]);
+    expect(enumerateArrivalZones(deck([], {}), measured({ slots }))).toEqual([]);
+  });
+
+  it("a slot wholly outside the band is not offered", () => {
+    const zones = enumerateArrivalZones(
+      deck([]),
+      measured({
+        slots: new Map([
+          [0, slotRect(0)],
+          [1, slotRect(1)],
+          [2, slotRect(2)],
+        ]),
+        band: { start: 0, end: 700 },
+      }),
+    );
+    expect(keys(zones)).toEqual(["slot:0", "slot:1"]);
+  });
+
+  it("allocates the arrival from the floor its caller declares", () => {
+    // Two members that share the run today, and an arrival whose floor puts
+    // the three past it: the tiles are drawn against the overflow the commit
+    // will stand in, because the caller named the arrival's appetite.
+    const state = deck([pane("p2", 1), pane("p3", 1)], {
+      kind: "three-up",
+      slots: { 1: { mode: "split" } },
+    });
+    const rects = splitRects(1, [300, RUN_HEIGHT - 300 - IMPOSITION_GAP_PX]);
+    const zones = enumerateArrivalZones(
+      state,
+      measured({
+        panes: new Map([
+          ["p2", rects[0]],
+          ["p3", rects[1]],
+        ]),
+        members: overflowFloors(["p2", "p3", ARRIVING_PANE_ID], RUN_HEIGHT),
+      }),
+    );
+    expect(keys(zones)).toEqual(["slot:1:0", "slot:1:1", "slot:1:2"]);
+    const height = overflowHeightOf(RUN_HEIGHT);
+    for (const zone of zones) expect(zone.rect.height).toBeCloseTo(height, 6);
+  });
+
+  it("the pointer over an empty slot asks for that slot", () => {
+    const zones = enumerateArrivalZones(
+      deck([pane("p1", 0)]),
+      measured({
+        slots: new Map([
+          [0, slotRect(0)],
+          [1, slotRect(1)],
+        ]),
+        panes: new Map([["p1", slotRect(0)]]),
+      }),
+    );
+    const live = pickLiveZone(zones, { x: SLOT_X[1] + 50, y: RUN_TOP + 200 }, null);
+    expect(dropZoneKey(live!)).toBe("slot:1");
   });
 });

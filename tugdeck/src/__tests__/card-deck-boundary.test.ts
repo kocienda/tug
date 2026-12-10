@@ -44,6 +44,7 @@ const SHELL_DECK_READERS: Record<string, string> = {
   "lib/bodiless-facts-store.ts": "follows the sessions of the cards in workspaces the shell has not shown, which have no page",
   "lib/host-card-gesture.ts": "commits a body card's move or resize on the shell's arrangement",
   "lib/card-gesture-commit.ts": "lands a dropped pane on the shell's arrangement",
+  "lib/open-dropped-files.ts": "opens files dropped on the shell's canvas at the place under the hand, moving a card already holding one there",
   "lib/card-close-commands.ts": "closes cards and workspaces on the shell's arrangement",
   "lib/pane-verbs.ts": "answers the `pane.*` verbs on the shell's arrangement",
   "lib/restore-gate-store.ts": "holds the shell's restore gate only for cards in the shell's shown workspace",

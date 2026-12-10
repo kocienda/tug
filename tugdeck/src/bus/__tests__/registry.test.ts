@@ -142,14 +142,14 @@ describe("the deck verbs any card makes", () => {
     deckInterruptLiveSessions.on(shell.bus).handle(() => ({ interrupted: ["s1"], unacknowledged: ["s2"] }));
     await testBus.flush();
 
-    deckAddCard.on(body.bus).dispatch({ cardId: "c-new", componentId: "text", initialContent: { path: "/a" }, origin: "c-asker", opening: undefined });
+    deckAddCard.on(body.bus).dispatch({ cardId: "c-new", componentId: "text", initialContent: { path: "/a" }, origin: "c-asker", opening: undefined, place: { kind: "slot", slot: 2, index: 1 } });
     deckShowSingletonCard.on(body.bus).dispatch({ componentId: "settings" });
     paneRevealCard.on(body.bus).dispatch({ cardId: "c-asker" });
     const asked = deckInterruptLiveSessions.on(body.bus).ask({}, { horizon: { ms: 1_000 } });
     await testBus.flush();
 
     expect(heard).toEqual([
-      ["deck.addCard", { cardId: "c-new", componentId: "text", initialContent: { path: "/a" }, origin: "c-asker" }, "c-asker"],
+      ["deck.addCard", { cardId: "c-new", componentId: "text", initialContent: { path: "/a" }, origin: "c-asker", place: { kind: "slot", slot: 2, index: 1 } }, "c-asker"],
       ["deck.showSingletonCard", { componentId: "settings" }, "c-asker"],
       ["pane.revealCard", { cardId: "c-asker" }, "c-asker"],
     ]);

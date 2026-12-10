@@ -82,7 +82,11 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 11: close, close all, reload an
         await typeDraft(app, D, DRAFT_BEFORE_RELOAD);
         await app.body(D).evalJS<boolean>(`(window.__row11Kept = true)`);
         const genBefore = await app.evalJS<number>(READY_GEN);
-        await app.nativeKey("r", ["cmd", "shift"]);
+        // The shell alone reloads: the internal `reload` action, which keeps every
+        // body. ⇧⌘R is Reload All Modules, which remakes every body on purpose.
+        await app.evalJS<unknown>(`(window.__tug.appReload(), null)`).catch(() => {
+          // A navigation may cut the reply short; the reload is in flight either way.
+        });
         // Across the navigation: D's body is bound in every host sample.
         let goneSamples = 0;
         let samples = 0;

@@ -72,7 +72,11 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 11: close, close all, reload an
           const genBefore = await app.evalJS<number>(READY_GEN);
           // The page itself is kept: a mark set in it before is in it after.
           await k.evalJS<boolean>(`(window.__row11Kept = true)`);
-          await app.nativeKey("r", ["cmd", "shift"]);
+          // The shell alone reloads: the internal `reload` action, which keeps every
+          // body. ⇧⌘R is Reload All Modules, which remakes every body on purpose.
+          await app.evalJS<unknown>(`(window.__tug.appReload(), null)`).catch(() => {
+            // A navigation may cut the reply short; the reload is in flight either way.
+          });
           let goneSamples = 0;
           const genAfter = await settleFor(
             async () => {

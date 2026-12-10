@@ -991,8 +991,24 @@ struct SettingsLoaded: Codable, Equatable {
 /// `onDragFiles`: the file paths a drag entering a page carries, read off its
 /// pasteboard — empty when it carries none. WebKit hides a Finder drag's
 /// locations from the page, so a drop learns them here.
+///
+/// `openable` is the host's verdict on each path, in the same order: whether
+/// Tug can open it in a card (`OpenableFiles.isOpenable`). The page can read
+/// neither a file's type nor its bytes, so a surface that opens what is
+/// dropped on it — the deck canvas — judges the drag by this, before the drop.
 struct DragFiles: Codable, Equatable {
     var paths: [String]
+    var openable: [Bool]
+}
+
+extension DragFiles {
+    /// The paths of a drag with the host's verdict on each, judged now.
+    init(judging paths: [String]) {
+        self.init(
+            paths: paths,
+            openable: paths.map { OpenableFiles.isOpenable(URL(fileURLWithPath: $0)) }
+        )
+    }
 }
 
 /// `onPathChosen`: the paths a picker chose, in its order, and the first of

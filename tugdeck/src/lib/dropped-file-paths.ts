@@ -15,6 +15,11 @@
  * card, parked in the store — and {@link droppedFilePath} reads it back where
  * the file finally lands. A pasted or synthesized file carries no tag.
  *
+ * The host also judges each path — whether Tug can open it in a card — and
+ * {@link hostDraggedFiles} answers with the paths and those verdicts. A
+ * surface that opens what is dropped on it reads that during the drag, when
+ * `dataTransfer.files` is still empty and the bytes are out of reach.
+ *
  * @module lib/dropped-file-paths
  */
 
@@ -24,16 +29,38 @@ import { dragFilesToPage } from "@/host/declarations/services";
 /** The paths the host reported for the drag in progress, in its order. */
 let hostPaths: readonly string[] = [];
 
+/** The host's verdict on each of {@link hostPaths}, in the same order. */
+let hostOpenable: readonly boolean[] = [];
+
 let installed = false;
 
-/** Take `__tugBridge.onDragFiles({paths})` in this page, once. */
+/** Take `__tugBridge.onDragFiles({paths, openable})` in this page, once. */
 export function installDroppedFilePathsBridge(): void {
   installHostChannel();
   if (installed) return;
   installed = true;
-  onHostMessage(dragFilesToPage, ({ paths }) => {
+  onHostMessage(dragFilesToPage, ({ paths, openable }) => {
     hostPaths = paths;
+    hostOpenable = openable;
   });
+}
+
+/** One file of the drag in progress, as the host named and judged it. */
+export interface HostDraggedFile {
+  /** Its absolute path. */
+  readonly path: string;
+  /** Whether Tug can open it in a card. */
+  readonly openable: boolean;
+}
+
+/**
+ * The files the host named for the drag in progress, in its order, each with
+ * the host's verdict. Empty when the host named none — a drag with no files,
+ * or a page outside the host. A path the host sent no verdict for reads as
+ * not openable, so a short list can only refuse, never admit.
+ */
+export function hostDraggedFiles(): readonly HostDraggedFile[] {
+  return hostPaths.map((path, i) => ({ path, openable: hostOpenable[i] === true }));
 }
 
 /** Path of each file a drop carried, keyed by the `File` object itself. */

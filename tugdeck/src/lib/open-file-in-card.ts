@@ -26,6 +26,11 @@
  * change the eye has to find, and a reused card that was already on screen
  * gives no sign at all that the click did anything.
  *
+ * A file dropped on open canvas has its own entry, `openDroppedFiles`
+ * (`lib/open-dropped-files.ts`): the drop names a place, so its cards open
+ * there, and a card already holding the path comes to that place rather than
+ * flashing where it stands.
+ *
  * Callers: the `open-file` registry handler (Control frames +
  * `dispatchCommand` from transcript links) and DeckCanvas's
  * `TUG_ACTIONS.OPEN_FILE` chain handler (context-menu items).
@@ -56,7 +61,7 @@ import { page } from "../bus/page";
  * page — a body card — found among the active deck's cards by the path its
  * page published. The open registries are per page and hold none of these.
  */
-function bodyCardByPath(store: CardDeck, componentId: string, path: string): string | null {
+export function bodyCardByPath(store: CardDeck, componentId: string, path: string): string | null {
   for (const card of store.getSnapshot().cards) {
     if (card.componentId === componentId && cardIdentityElsewhere.get(card.id)?.path === path) return card.id;
   }

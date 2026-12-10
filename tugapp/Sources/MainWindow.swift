@@ -911,7 +911,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         }
         clickThroughWebView.onDragFiles = { [weak self, weak clickThroughWebView] paths in
             guard let self, let clickThroughWebView else { return }
-            self.hostChannel.send(.dragFiles(DragFiles(paths: paths)), to: clickThroughWebView)
+            self.hostChannel.send(.dragFiles(DragFiles(judging: paths)), to: clickThroughWebView)
         }
         webView = clickThroughWebView
         webView.navigationDelegate = self

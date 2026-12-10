@@ -122,4 +122,19 @@ final class OpenableFilesTests: XCTestCase {
         XCTAssertFalse(editable(sub))
         XCTAssertFalse(OpenableFiles.isOpenable(sub))
     }
+
+    func testDragFilesJudgesEveryPathInOrder() throws {
+        let notes = try text("notes.md")
+        let folder = dir.appendingPathComponent("folder")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let png = try file("pic.png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00])
+        let missing = dir.appendingPathComponent("gone.txt")
+        let drag = DragFiles(judging: [notes.path, folder.path, png.path, missing.path])
+        XCTAssertEqual(drag.paths, [notes.path, folder.path, png.path, missing.path])
+        XCTAssertEqual(drag.openable, [true, false, true, false])
+    }
+
+    func testDragFilesWithNoPathsJudgesNothing() {
+        XCTAssertEqual(DragFiles(judging: []), DragFiles(paths: [], openable: []))
+    }
 }

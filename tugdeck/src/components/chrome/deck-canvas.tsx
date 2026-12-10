@@ -130,6 +130,12 @@ import { useDeckManager } from "@/deck-manager-context";
 import { cardDragCoordinator } from "@/card-drag-coordinator";
 import { copySelectionAsPlainText } from "@/lib/copy-as-plain-text";
 import { openFileInCard } from "@/lib/open-file-in-card";
+import { openDroppedFiles } from "@/lib/open-dropped-files";
+import {
+  hostDraggedFiles,
+  installDroppedFilePathsBridge,
+} from "@/lib/dropped-file-paths";
+import type { CardPlace } from "@/lib/opening-placement";
 import { revealPathInFinder } from "@/lib/os-open";
 import {
   isDictionaryLookupRequest,
@@ -169,7 +175,9 @@ import {
   type FocusTravelSpan,
 } from "@/lib/directional-focus";
 import {
+  enumerateArrivalZones,
   enumerateDropZones,
+  pickLiveZone,
   type DropZone,
   type DropZoneSet,
   type DropZoneHost,
@@ -374,6 +382,80 @@ function placeMembersByPaneId(
  *  place with no run has no allocation, and asking for one would measure the
  *  canvas for an answer nobody reads. */
 const UNMEASURED_RUNS: PlaceRuns = { rail: null, slot: null };
+
+/**
+ * Every shown pane frame and every content slot, measured off the DOM in
+ * canvas coordinates — what the drop-zone engine reads for a card drag and a
+ * file drag alike.
+ *
+ * A slot's rect is the union of what stands in it: one pane's frame for a
+ * lone card or a stack, the whole divided run for a split slot, read off the
+ * members rather than re-solved. A slot with no pane in it is measured from
+ * its vacancy tile, which stands at the anchor and the width a card landing
+ * there would take, so the tile IS the promise the indicator draws. Both are
+ * read off the DOM because the arrangement's geometry is resolved in CSS
+ * `calc()` chains, and a second derivation in TypeScript would drift from it.
+ */
+function measureCanvasPlaces(
+  canvas: HTMLElement,
+  state: DeckState,
+): { panes: Map<string, Rect>; slots: Map<number, Rect> } {
+  const zoom = pageZoomFactor();
+  const canvasRect = canvas.getBoundingClientRect();
+  const toCanvas = (rect: DOMRect): Rect => ({
+    x: (rect.left - canvasRect.left) / zoom,
+    y: (rect.top - canvasRect.top) / zoom,
+    width: rect.width / zoom,
+    height: rect.height / zoom,
+  });
+  const panes = new Map<string, Rect>();
+  for (const el of canvas.querySelectorAll<HTMLElement>(SHOWN_PANE_FRAMES)) {
+    const paneId = el.getAttribute("data-pane-id");
+    if (paneId === null) continue;
+    panes.set(paneId, toCanvas(el.getBoundingClientRect()));
+  }
+  const slots = new Map<number, Rect>();
+  const kind = state.imposition.kind;
+  if (kind === undefined) return { panes, slots };
+  for (const pane of state.panes) {
+    if (pane.slot === undefined) continue;
+    const rect = panes.get(pane.id);
+    if (rect === undefined) continue;
+    const slot = clampSlot(kind, pane.slot);
+    const standing = slots.get(slot);
+    if (standing === undefined) {
+      slots.set(slot, rect);
+      continue;
+    }
+    const top = Math.min(standing.y, rect.y);
+    const bottom = Math.max(standing.y + standing.height, rect.y + rect.height);
+    slots.set(slot, {
+      x: Math.min(standing.x, rect.x),
+      y: top,
+      width: Math.max(standing.width, rect.width),
+      height: bottom - top,
+    });
+  }
+  for (const el of canvas.querySelectorAll<HTMLElement>(
+    ".tug-slot-vacancy[data-vacant-slot]",
+  )) {
+    const slot = Number(el.getAttribute("data-vacant-slot"));
+    if (!Number.isInteger(slot) || slots.has(slot)) continue;
+    slots.set(slot, toCanvas(el.getBoundingClientRect()));
+  }
+  return { panes, slots };
+}
+
+/**
+ * Whether a file drag over `target` is over open canvas: inside the canvas
+ * and over no card. A drop on a card keeps the meaning that card gives it,
+ * and a rail is not a place a file opens into ([B01]), so both are left to
+ * themselves.
+ */
+function isOpenCanvasTarget(canvas: HTMLElement, target: EventTarget | null): boolean {
+  if (!(target instanceof Element) || !canvas.contains(target)) return false;
+  return target.closest(".tug-pane, .tug-rail-vacancy") === null;
+}
 
 /**
  * Where a lateral focus run entered, and the card it last landed on ([B06]).
@@ -3695,6 +3777,13 @@ export function DeckCanvas(_props: DeckCanvasProps) {
     ): DropZoneSet => {
       const canvas = containerRef.current;
       if (canvas === null) return { zones: [], origin: null };
+      const state = store.getSnapshot();
+      const { panes, slots } = measureCanvasPlaces(canvas, state);
+      const startRect =
+        draggedAtStart === "measured"
+          ? panes.get(draggedPaneId)
+          : draggedAtStart;
+      if (startRect === undefined) return { zones: [], origin: null };
       const zoom = pageZoomFactor();
       const canvasRect = canvas.getBoundingClientRect();
       const toCanvas = (rect: DOMRect): Rect => ({
@@ -3703,68 +3792,6 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         width: rect.width / zoom,
         height: rect.height / zoom,
       });
-      const state = store.getSnapshot();
-      const panes = new Map<string, Rect>();
-      for (const el of canvas.querySelectorAll<HTMLElement>(
-        SHOWN_PANE_FRAMES,
-      )) {
-        const paneId = el.getAttribute("data-pane-id");
-        if (paneId === null) continue;
-        panes.set(paneId, toCanvas(el.getBoundingClientRect()));
-      }
-      const startRect =
-        draggedAtStart === "measured"
-          ? panes.get(draggedPaneId)
-          : draggedAtStart;
-      if (startRect === undefined) return { zones: [], origin: null };
-      // A slot's rect is the union of what stands in it — one pane's frame
-      // for a lone card or a stack, the whole divided run for a split slot.
-      // Read off the members rather than re-solved, for the reason above.
-      const slots = new Map<number, Rect>();
-      const kind = state.imposition.kind;
-      if (kind !== undefined) {
-        for (const pane of state.panes) {
-          if (pane.slot === undefined) continue;
-          const rect = panes.get(pane.id);
-          if (rect === undefined) continue;
-          const slot = clampSlot(kind, pane.slot);
-          const standing = slots.get(slot);
-          if (standing === undefined) {
-            slots.set(slot, rect);
-            continue;
-          }
-          const top = Math.min(standing.y, rect.y);
-          const bottom = Math.max(
-            standing.y + standing.height,
-            rect.y + rect.height,
-          );
-          slots.set(slot, {
-            x: Math.min(standing.x, rect.x),
-            y: top,
-            width: Math.max(standing.width, rect.width),
-            height: bottom - top,
-          });
-        }
-        // The held-open places. A slot with no pane in it has nothing above
-        // to measure, and `drop-zones.ts` has advertised an empty anchor as
-        // one of its four zone kinds since it shipped — a branch that has
-        // been unreachable the whole time, because a missing rect makes the
-        // slot advertise nothing. The vacancy tile is what closes that: it
-        // stands at the anchor and the width a card landing there would
-        // take, so the tile IS the promise the indicator draws.
-        //
-        // Read off the DOM like everything else here, and for the same
-        // reason: the alternative is re-solving the anchor from the kind,
-        // the rail widths and the band, which is a second derivation of
-        // geometry the CSS `calc()` chain owns and can drift from.
-        for (const el of canvas.querySelectorAll<HTMLElement>(
-          ".tug-slot-vacancy[data-vacant-slot]",
-        )) {
-          const slot = Number(el.getAttribute("data-vacant-slot"));
-          if (!Number.isInteger(slot) || slots.has(slot)) continue;
-          slots.set(slot, toCanvas(el.getBoundingClientRect()));
-        }
-      }
       // The held-open deck edge, read the same way: the tile IS the promise
       // the indicator draws for a side with no rail ([B10]).
       const railVacancies: Partial<Record<SidebarSide, Rect>> = {};
@@ -4188,6 +4215,111 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       if (getDropZoneHost() === dropZoneHost) registerDropZoneHost(null);
     };
   }, [dropZoneHost]);
+
+  // ---- Files dropped on open canvas ([B01], [B04], [B08]) ----
+  //
+  // A file dragged in from the Finder opens a card where it is dropped. The
+  // canvas claims the drag only over open canvas; a card under the hand keeps
+  // the meaning it gives a drop, and a rail opens nothing. The place is chosen
+  // by the card drag's own engine in arrival mode, and the cue is the card
+  // drag's cue — the held-open places shown and the live zone outlined, both
+  // DOM writes ([L06]). The zone in force and whether a cue is up live in
+  // refs, never React state.
+  //
+  // The drop is all or nothing ([B04]): one dragged file the host judged Tug
+  // cannot open, or a multi-slot deck with no zone that takes a card, and the
+  // drag is not accepted, so the OS shows it refused and slides it back.
+  useLayoutEffect(() => {
+    installDroppedFilePathsBridge();
+  }, []);
+  const fileDropZoneRef = useRef<DropZone | null>(null);
+  const fileDropCueRef = useRef(false);
+  const fileDrop = useMemo(() => {
+    const clearCue = (): void => {
+      fileDropZoneRef.current = null;
+      if (!fileDropCueRef.current) return;
+      fileDropCueRef.current = false;
+      dropZoneHost.outline(null);
+      dropZoneHost.carry(null);
+    };
+    /**
+     * Where a file drag at `event` would open its cards, and the zone that
+     * says so, or null when the canvas refuses it. One-up and an unimposed
+     * deck have no zones; the cards open at the drop point.
+     */
+    const aim = (
+      event: React.DragEvent<HTMLElement>,
+    ): { place: CardPlace; zone: DropZone | null } | null => {
+      const canvas = containerRef.current;
+      if (canvas === null || !isOpenCanvasTarget(canvas, event.target)) return null;
+      if (!event.dataTransfer.types.includes("Files")) return null;
+      const files = hostDraggedFiles();
+      if (files.length === 0 || files.some((file) => !file.openable)) return null;
+      const state = store.getSnapshot();
+      const zoom = pageZoomFactor();
+      const box = canvas.getBoundingClientRect();
+      const pointer = {
+        x: (event.clientX - box.left) / zoom,
+        y: (event.clientY - box.top) / zoom,
+      };
+      const kind = state.imposition.kind;
+      if (kind === undefined || slotCount(kind) < 2) {
+        return { place: { kind: "point", ...pointer }, zone: null };
+      }
+      const { panes, slots } = measureCanvasPlaces(canvas, state);
+      const zones = enumerateArrivalZones(state, {
+        slots,
+        panes,
+        members: placeMembersByPaneId(state, sidebarRailsOf(state, UNMEASURED_RUNS)),
+        runs: { slot: store.getSlotRunHeight(), rail: store.getRailRunHeight() },
+        band: store.getBandEdges(),
+      });
+      const zone = pickLiveZone(zones, pointer, fileDropZoneRef.current);
+      if (zone === null) return null;
+      if (zone.kind === "slot") return { place: { kind: "slot", slot: zone.slot }, zone };
+      if (zone.kind === "slot-index") {
+        return { place: { kind: "slot", slot: zone.slot, index: zone.index }, zone };
+      }
+      // Arrival offers neither tab bars nor rails; anything else takes nothing.
+      return null;
+    };
+    return {
+      onDragOver(event: React.DragEvent<HTMLElement>): void {
+        if (event.defaultPrevented) return;
+        const aimed = aim(event);
+        if (aimed === null) {
+          clearCue();
+          return;
+        }
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        fileDropZoneRef.current = aimed.zone;
+        fileDropCueRef.current = true;
+        dropZoneHost.carry("card");
+        dropZoneHost.outline(aimed.zone);
+      },
+      onDragLeave(event: React.DragEvent<HTMLElement>): void {
+        // A leave that only crosses into another element of the canvas is
+        // not the drag leaving it.
+        const canvas = containerRef.current;
+        const next = event.relatedTarget as Node | null;
+        if (canvas !== null && next !== null && canvas.contains(next)) return;
+        clearCue();
+      },
+      onDrop(event: React.DragEvent<HTMLElement>): void {
+        if (event.defaultPrevented) return;
+        const aimed = aim(event);
+        clearCue();
+        if (aimed === null) return;
+        event.preventDefault();
+        openDroppedFiles(
+          store,
+          hostDraggedFiles().map((file) => file.path),
+          aimed.place,
+        );
+      },
+    };
+  }, [store, dropZoneHost]);
 
   // ---------------------------------------------------------------------------
   // The switch is a cut, and what it leaves behind is the epoch
@@ -5076,6 +5208,9 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       <div
         ref={containerRef}
         style={{ position: "absolute", inset: 0 }}
+        onDragOver={fileDrop.onDragOver}
+        onDragLeave={fileDrop.onDragLeave}
+        onDrop={fileDrop.onDrop}
         {...{ [CANVAS_BACKGROUND_ATTRIBUTE]: "" }}
         {...{ [RAIL_TREATMENT_ATTRIBUTE]: RAIL_TREATMENT }}
         {...(bullseyePaneId !== null ? { "data-bullseye": "" } : {})}

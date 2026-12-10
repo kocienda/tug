@@ -53,7 +53,7 @@ The user asked for drag and drop to extend "so that I can drop a file, say, from
 
 ## Open Questions {#open-questions}
 
-- **Two Text cards on one path in two workspaces.** [B07] can put a fresh Text card in this workspace on a path a parked workspace's card is still bound to. The Text card registry exists because "two cards live-editing the same file would fight through the filesystem watcher." ⌘O may already allow this case ([F03]), but that was not tested. Checking what a parked Text card does when its file changes under it would settle whether the fresh card needs a guard, such as opening read-only or saying the file is open elsewhere.
+- **Two Text cards on one path in two workspaces.** [B07] can put a fresh Text card in this workspace on a path a parked workspace's card is still bound to. The Text card registry exists because "two cards live-editing the same file would fight through the filesystem watcher." ⌘O may already allow this case ([F03]), but that was not tested. Checking what a parked Text card does when its file changes under it would settle whether the fresh card needs a guard, such as opening read-only or saying the file is open elsewhere. **Settled while building the drop entry: no guard.** A parked workspace's cards stay mounted, so its Text card keeps its own watch on the file (`watchFile` holds any number of listeners per path), every write is conditional on the disk hash it last read, and a card whose file changes under it reverts a clean buffer in place and three-way merges a dirty one, raising a conflict only when the same lines moved on both sides (`lib/text-card-store.ts`). Neither card can silently lose the other's edits. The registry comment about cards fighting predates the conditional writes.
 
 ---
 

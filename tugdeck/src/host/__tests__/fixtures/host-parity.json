@@ -2554,11 +2554,17 @@
       "samples": [
         {
           "paths": [
-            "/Users/me/Desktop/notes.pdf"
+            "/Users/me/Desktop/notes.pdf",
+            "/Users/me/Desktop/Folder"
+          ],
+          "openable": [
+            true,
+            false
           ]
         },
         {
-          "paths": []
+          "paths": [],
+          "openable": []
         }
       ],
       "refused": [
@@ -2568,6 +2574,22 @@
         {
           "paths": [
             7
+          ],
+          "openable": [
+            true
+          ]
+        },
+        {
+          "paths": [
+            "/Users/me/Desktop/notes.pdf"
+          ]
+        },
+        {
+          "paths": [
+            "/Users/me/Desktop/notes.pdf"
+          ],
+          "openable": [
+            "yes"
           ]
         },
         {}

@@ -25,12 +25,19 @@
  * panes, tab adds, and reuse. Rail panes hold no slot and centered dialogs
  * are never slotted, so neither is in any slot this reads.
  *
+ * A drop names its place instead of being ranked to one ({@link CardPlace}):
+ * a file let go over a slot opens there, read through the same slot classes
+ * ({@link placedOpeningSlot}), and one let go over a deck with no multi-slot
+ * arrangement opens where the hand is ({@link dropPointPosition}).
+ *
  * @module lib/opening-placement
  */
 
 import type { DeckState } from "@/layout-tree";
 import { slotIsWall } from "@/fold";
 import { deckSlotsOf, deckFlowStrip } from "@/deck-store-selectors";
+import type { CascadeInsets } from "@/cascade";
+import { TITLE_BAR_HEIGHT_PX } from "./drop-zones";
 import {
   centerSlot,
   centerVisibleFlowSlot,
@@ -262,5 +269,64 @@ function choiceOf(slot: OpeningSlot): OpeningChoice {
     class: slot.class,
     members: slot.members,
     wall: slot.class === "wall",
+  };
+}
+
+// ---- A named place ----
+
+/**
+ * Where a gesture puts a new card, when the gesture names a place rather than
+ * leaving it to the ranking: a file dropped on the canvas.
+ *
+ * `slot` is the slot the hand let go over, and `index` the position among the
+ * slot's members when the drop asked for one (a gap of a split slot, or a half
+ * of a slot holding one card); with no index the card joins the slot as an
+ * ordinary arrival does. `point` is where the hand let go, in canvas layout px,
+ * for a deck with no multi-slot arrangement, where a new card has no slot to
+ * take and stands where it was dropped instead of on the cascade.
+ */
+export type CardPlace =
+  | { kind: "slot"; slot: number; index?: number }
+  | { kind: "point"; x: number; y: number };
+
+/**
+ * The opening a drop on `slot` makes, read as the ranking would read that
+ * slot: what stands there, and whether it is a wall, whose sitters the
+ * arrival folds in the same commit ([P06]). A drop names the slot, but what
+ * the slot owes an arrival is the slot's, not the drop's.
+ */
+export function placedOpeningSlot(
+  deck: OpeningDeck,
+  slot: number,
+): OpeningChoice {
+  const placed = clampSlot(deck.kind, slot);
+  const reading = deck.slots.find((s) => s.slot === placed) ?? {
+    slot: placed,
+    class: "empty" as const,
+    members: [],
+  };
+  return choiceOf(reading);
+}
+
+/**
+ * Where a card of `size` stands when it is dropped at `point`: its title bar
+ * under the hand, centred on it, kept inside the room the rails leave and
+ * inside the canvas. A card larger than that room stands at the room's
+ * top-left edge.
+ */
+export function dropPointPosition(
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+  canvas: { width: number; height: number },
+  insets: CascadeInsets,
+): { x: number; y: number } {
+  const left = insets.left;
+  const right = Math.max(left, canvas.width - insets.right - size.width);
+  const bottom = Math.max(0, canvas.height - size.height);
+  const x = point.x - size.width / 2;
+  const y = point.y - TITLE_BAR_HEIGHT_PX.content / 2;
+  return {
+    x: Math.round(Math.min(Math.max(x, left), right)),
+    y: Math.round(Math.min(Math.max(y, 0), bottom)),
   };
 }

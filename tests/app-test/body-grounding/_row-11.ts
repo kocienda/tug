@@ -12,7 +12,9 @@
  * - **close all** — File › Close All Card Tabs on a pane holding a body
  *   card with a draft beside a text card; the shell asks, and both cards
  *   go, the body with them.
- * - **reload** — ⇧⌘R from inside a body; only the shell's page reloads.
+ * - **reload** — the shell's own reload (the internal `reload` action; ⇧⌘R
+ *   is Reload All Modules, which remakes every body); only the shell's page
+ *   reloads.
  *   Every body stays bound to its card across it — the same page, never
  *   gone from the host's snapshot — and the reloaded shell re-adopts it,
  *   so the draft typed in the body before the reload is in it after; and

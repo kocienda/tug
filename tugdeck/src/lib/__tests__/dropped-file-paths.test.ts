@@ -4,7 +4,9 @@
  * WebKit hides a Finder drag's locations from the page, so the host sends
  * them as `onDragFiles` when the drag enters. These assert that a drop's
  * files come back tagged with those paths, matched by name, and that a file
- * the host did not name carries no path.
+ * the host did not name carries no path. The host also judges each path, and
+ * `hostDraggedFiles` answers with the paths and the verdicts, a missing
+ * verdict reading as not openable.
  *
  * @covers tugdeck/src/lib/dropped-file-paths.ts
  */
@@ -14,6 +16,7 @@ import { describe, expect, test } from "bun:test";
 import {
   droppedFilePath,
   droppedFiles,
+  hostDraggedFiles,
   installDroppedFilePathsBridge,
 } from "../dropped-file-paths";
 
@@ -27,8 +30,8 @@ function transfer(files: File[]): DataTransfer {
   } as unknown as DataTransfer;
 }
 
-function hostSends(paths: string[]): void {
-  (globalThis as unknown as Scope).__tugBridge!.onDragFiles!({ paths });
+function hostSends(paths: string[], openable: boolean[] = paths.map(() => true)): void {
+  (globalThis as unknown as Scope).__tugBridge!.onDragFiles!({ paths, openable });
 }
 
 describe("droppedFiles", () => {
@@ -57,5 +60,32 @@ describe("droppedFiles", () => {
     const file = new File(["x"], "new.pdf");
     droppedFiles(transfer([file]));
     expect(droppedFilePath(file)).toBeUndefined();
+  });
+});
+
+describe("hostDraggedFiles", () => {
+  test("pairs each path with the host's verdict, in the host's order", () => {
+    installDroppedFilePathsBridge();
+    hostSends(["/tmp/notes.md", "/tmp/Folder", "/tmp/pic.png"], [true, false, true]);
+    expect(hostDraggedFiles()).toEqual([
+      { path: "/tmp/notes.md", openable: true },
+      { path: "/tmp/Folder", openable: false },
+      { path: "/tmp/pic.png", openable: true },
+    ]);
+  });
+
+  test("a path the host sent no verdict for is not openable", () => {
+    installDroppedFilePathsBridge();
+    hostSends(["/tmp/a.txt", "/tmp/b.txt"], [true]);
+    expect(hostDraggedFiles()).toEqual([
+      { path: "/tmp/a.txt", openable: true },
+      { path: "/tmp/b.txt", openable: false },
+    ]);
+  });
+
+  test("a drag with no files names none", () => {
+    installDroppedFilePathsBridge();
+    hostSends([], []);
+    expect(hostDraggedFiles()).toEqual([]);
   });
 });

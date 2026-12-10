@@ -1391,8 +1391,8 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
   // page minted, which the page has already handed on (a fresh spawn, a
   // flash), so a refusal for an unregistered kind is said here.
   releases.push(
-    deckAddCard.handle(({ cardId, componentId, initialContent, origin, opening }) => {
-      if (deck.addCard(componentId, initialContent, { origin, opening, cardId }) === null) {
+    deckAddCard.handle(({ cardId, componentId, initialContent, origin, opening, place }) => {
+      if (deck.addCard(componentId, initialContent, { origin, opening, cardId, place }) === null) {
         tugDevLogStore.warn("body", `deck.addCard: no registration for ${componentId}`, { cardId });
       }
     }),

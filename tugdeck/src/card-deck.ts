@@ -27,6 +27,7 @@ import type { ComponentStatePreservationRegistry } from "./components/tugways/co
 import type { CardAssembler } from "./card-state-orchestrator";
 import type { CommitLanding, SaveCallbackSource } from "./deck-trace";
 import type { EngineHooks } from "./deck-manager-store";
+import type { CardPlace } from "./lib/opening-placement";
 
 /**
  * The deck a card sees. Conforms to the useSyncExternalStore contract.
@@ -359,11 +360,16 @@ export interface CardDeck {
    *
    * `options.cardId` is the id the new card takes, minted by the caller so it
    * holds the id before the card lands; omitted, the deck mints one.
+   *
+   * `options.place` is where a drop put the card — a slot (and a position in
+   * it) under a multi-slot arrangement, a point otherwise. It is the one way a
+   * caller names a place rather than having one ranked for it: a caller names
+   * the gesture's origin, and a drop names the place under the hand.
    */
   addCard: (
     componentId: string,
     initialContent?: unknown,
-    options?: { origin?: string | null; opening?: "bound"; cardId?: string },
+    options?: { origin?: string | null; opening?: "bound"; cardId?: string; place?: CardPlace },
   ) => string | null;
 
   /**

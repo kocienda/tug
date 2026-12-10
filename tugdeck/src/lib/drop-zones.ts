@@ -971,8 +971,51 @@ export function enumerateDropZones(
   if (kind === undefined) return { zones: [], origin: null };
   const dragged = state.panes.find((pane) => pane.id === draggedPaneId);
   if (dragged?.slot === undefined) return { zones: [], origin: null };
-  const ownSlot = clampSlot(kind, dragged.slot);
+  const { zones, origin } = slotZonesOf(
+    state,
+    kind,
+    draggedPaneId,
+    clampSlot(kind, dragged.slot),
+    measured,
+    measured.draggedAtStart,
+  );
 
+  for (const [paneId, rect] of measured.tabBars) {
+    if (paneId === draggedPaneId) continue;
+    zones.push({ kind: "tab-bar", paneId, rect });
+  }
+
+  return clipZonesToBand(zones, origin, measured.band);
+}
+
+/** What the slot zones are read from: the arrangement's measured anchors, the
+ *  panes' frames, the members' appetites and the deck's run. */
+type SlotMeasurements = Pick<
+  DropZoneMeasurements,
+  "slots" | "panes" | "members" | "runs"
+>;
+
+/**
+ * The content slots' zones for a card standing in `ownSlot`, or for a card
+ * standing in none (`null`), which is foreign to every slot.
+ *
+ * A split slot offers a position per member plus one for an arrival, and the
+ * card's own split slot one per member; a foreign card standing alone in its
+ * slot offers the two halves the drop will cut; a stacked slot, the card's own
+ * single-pane slot and an empty anchor are each one whole-slot zone. The origin
+ * is the card's own position, and `null` when it stands in no slot.
+ *
+ * `draggedAtStart` is read only when the card is the sole member of its own
+ * place, which a card standing in no slot never is.
+ */
+function slotZonesOf(
+  state: DeckState,
+  kind: NonNullable<DeckState["imposition"]["kind"]>,
+  draggedPaneId: string,
+  ownSlot: number | null,
+  measured: SlotMeasurements,
+  draggedAtStart: Rect,
+): { zones: DropZone[]; origin: DropZone | null } {
   const deckSlots = deckSlotsOf(state, measured.runs.slot);
   const zones: DropZone[] = [];
   let origin: DropZone | null = null;
@@ -996,7 +1039,7 @@ export function enumerateDropZones(
         state.imposition.slots?.[slot]?.shares,
         measured.members,
         draggedPaneId,
-        measured.draggedAtStart,
+        draggedAtStart,
         measured.runs.slot,
       );
       // The card's own slot keeps its member count; a foreign one grows by
@@ -1035,7 +1078,7 @@ export function enumerateDropZones(
           state.imposition.slots?.[slot]?.shares,
           measured.members,
           draggedPaneId,
-          measured.draggedAtStart,
+          draggedAtStart,
           measured.runs.slot,
         );
         for (const [index, place] of places.entries()) {
@@ -1061,12 +1104,54 @@ export function enumerateDropZones(
     if (own) origin = zone;
   }
 
-  for (const [paneId, rect] of measured.tabBars) {
-    if (paneId === draggedPaneId) continue;
-    zones.push({ kind: "tab-bar", paneId, rect });
-  }
+  return { zones, origin };
+}
 
-  return clipZonesToBand(zones, origin, measured.band);
+// ---- Arrival ----
+
+/**
+ * The id an arriving card goes by while the engine places it: a card opened
+ * by a drop on the canvas, which is in the air before it is on the deck. It
+ * names no pane, so no slot holds it and every slot is foreign to it. A caller
+ * that knows what the arriving card wants of a run puts that under this id in
+ * `members`, so the tiles are allocated from the floor its commit will use;
+ * absent, the arrival is floorless.
+ */
+export const ARRIVING_PANE_ID = "tug:arriving-card";
+
+/** What {@link enumerateArrivalZones} reads: the slot measurements and the band. */
+export type ArrivalMeasurements = SlotMeasurements &
+  Pick<DropZoneMeasurements, "band">;
+
+/**
+ * The places a card not yet on the deck may arrive in: every slot of a
+ * multi-slot arrangement, as a card from elsewhere sees it. An empty anchor
+ * and a stacked slot are each one whole-slot zone; a slot with one member
+ * offers the two halves the drop will cut; a split slot offers every gap
+ * between its members, ends included. Neither tab bars nor rails are offered:
+ * an arrival opens a card of its own, and a sidebar is not a place a dropped
+ * file opens into.
+ *
+ * One-up and an unimposed deck offer nothing, which is the deck's own rule for
+ * a new card ({@link slotCount} of one claims nothing): the caller opens it at
+ * the drop point instead. The zones are clipped to the band as a card drag's
+ * are, and {@link pickLiveZone} chooses among them unchanged.
+ */
+export function enumerateArrivalZones(
+  state: DeckState,
+  measured: ArrivalMeasurements,
+): readonly DropZone[] {
+  const kind = state.imposition.kind;
+  if (kind === undefined || slotCount(kind) < 2) return [];
+  const { zones } = slotZonesOf(
+    state,
+    kind,
+    ARRIVING_PANE_ID,
+    null,
+    measured,
+    { x: 0, y: 0, width: 0, height: 0 },
+  );
+  return clipZonesToBand(zones, null, measured.band).zones;
 }
 
 // ---- The band clip ----

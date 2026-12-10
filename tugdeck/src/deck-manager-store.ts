@@ -347,6 +347,14 @@ export interface IDeckManagerStore extends DeckView {
   ) => SlotAssignment;
 
   /**
+   * Stand a pane under a drop point, its title bar centred on the hand and
+   * held inside the canvas and clear of the rails — the commit for a dropped
+   * file whose card is already open, on a deck with no multi-slot
+   * arrangement. Its size is kept.
+   */
+  movePaneToPoint: (paneId: string, point: { x: number; y: number }) => void;
+
+  /**
    * Put a card's pane in a slot of the imposed chain — the Layouts click's
    * commit, and the drop-zone drag's for a plain slot ([P10]). Refuses as a
    * group, which the caller must read rather than discard.

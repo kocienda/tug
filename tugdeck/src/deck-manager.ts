@@ -231,7 +231,10 @@ import {
 import { sheetReservationMemberIdOf } from "./lib/sheet-reservation";
 import {
   chooseOpeningSlot,
+  dropPointPosition,
+  placedOpeningSlot,
   readOpeningDeck,
+  type CardPlace,
   type OpeningChoice,
 } from "./lib/opening-placement";
 import {
@@ -2956,8 +2959,18 @@ export class DeckManager implements IDeckManagerStore {
    * `options.origin` names the card the gesture was made in. Under a
    * multi-slot arrangement the deck chooses the new card's slot itself
    * ({@link openingSlotFor}), ranked from that card when it holds a slot, from
-   * the first responder when it does not, and from the deck otherwise. A
-   * caller says where the gesture came from, never which slot to take.
+   * the first responder when it does not, and from the deck otherwise.
+   *
+   * `options.place` is the one exception, and it is a drop's: a caller names
+   * the gesture's origin, and a drop names the place under the hand. A file
+   * let go over a slot opens in that slot, at the position the drop asked for
+   * when it asked for one, seated in this same commit — a later
+   * `movePaneToSlot` would show the deck a frame with the card arrived but
+   * unplaced. What the slot owes an arrival is still the slot's: a wall's
+   * sitters fold as they do for any opening ({@link placedOpeningSlot}). With
+   * no multi-slot arrangement a `point` place stands the card where it was
+   * dropped instead of on the cascade. Every other opener names no place and
+   * is ranked.
    */
   addCard(
     componentId: string,
@@ -2979,6 +2992,12 @@ export class DeckManager implements IDeckManagerStore {
        * Omitted, the deck mints one. Under `defaultCards` it names the first.
        */
       cardId?: string;
+      /**
+       * Where a drop put the card: a slot (and a position in it) under a
+       * multi-slot arrangement, a point on the canvas otherwise. A place of
+       * the other kind is ignored and the card opens as it would have.
+       */
+      place?: CardPlace;
     },
   ): string | null {
     const registration = getRegistration(componentId);
@@ -3033,19 +3052,28 @@ export class DeckManager implements IDeckManagerStore {
       Math.max(sizePolicy.min.height, Math.floor(canvasHeightForCap * 0.9)),
     );
     // Dialog-like cards (registration `placement: "center"`) open
-    // centered in the live canvas; everything else walks the cascade.
+    // centered in the live canvas; a card dropped at a point stands where
+    // it was dropped; everything else walks the cascade.
+    const place = options?.place;
     const position =
       registration.placement === "center"
         ? {
             x: Math.max(0, Math.floor((canvasWidthForCap - cappedPreferredWidth) / 2)),
             y: Math.max(0, Math.floor((canvasHeightForCap - cappedPreferredHeight) / 2)),
           }
-        : nextCascadePosition(
-            this.deckState.panes.map((pane) => pane.position),
-            { width: this.container.clientWidth, height: this.container.clientHeight },
-            { width: cappedPreferredWidth, height: cappedPreferredHeight },
-            railInsets,
-          );
+        : place?.kind === "point"
+          ? dropPointPosition(
+              place,
+              { width: cappedPreferredWidth, height: cappedPreferredHeight },
+              { width: canvasWidthForCap, height: canvasHeightForCap },
+              railInsets,
+            )
+          : nextCascadePosition(
+              this.deckState.panes.map((pane) => pane.position),
+              { width: this.container.clientWidth, height: this.container.clientHeight },
+              { width: cappedPreferredWidth, height: cappedPreferredHeight },
+              railInsets,
+            );
 
     const seededCards: CardState[] = [];
     if (registration.defaultCards && registration.defaultCards.length > 0) {
@@ -3078,12 +3106,17 @@ export class DeckManager implements IDeckManagerStore {
     // the deck's resting state rather than a chosen arrangement, so it claims
     // nothing: a new card cascades as it always did and takes the single slot
     // only by being put there. Centered dialog cards stay centered under
-    // every kind; they are not part of the arrangement.
+    // every kind; they are not part of the arrangement. A drop's slot place
+    // names the slot instead of the ranking, and its index the position.
     const opening =
       slotCount(this.deckState.imposition.kind ?? DEFAULT_IMPOSITION_KIND) > 1 &&
       registration.placement !== "center"
-        ? this.openingSlotFor(options?.origin ?? null)
+        ? place?.kind === "slot"
+          ? this._placedOpening(place.slot)
+          : this.openingSlotFor(options?.origin ?? null)
         : null;
+    const seatIndex =
+      opening !== null && place?.kind === "slot" ? place.index : undefined;
     const win: TugPaneState = {
       id: paneId,
       position,
@@ -3168,7 +3201,7 @@ export class DeckManager implements IDeckManagerStore {
                 arrived,
                 paneId,
                 win.slot,
-                undefined,
+                seatIndex,
                 { arriving },
               ),
         ...(arriving !== undefined ? { arriving } : {}),
@@ -5497,6 +5530,21 @@ export class DeckManager implements IDeckManagerStore {
     );
   }
 
+  /**
+   * The opening a drop on `slot` makes, read off the same reading of the deck
+   * {@link openingSlotFor} ranks over, so a drop into a wall folds its sitters
+   * as any opening there does. `null` when nothing is imposed.
+   */
+  private _placedOpening(slot: number): OpeningChoice | null {
+    const state = this.deckState;
+    const run = this._placeRunHeight("slot");
+    const deck = readOpeningDeck(state, {
+      run: run > 0 ? run : null,
+      band: this._flowBandWidth(state.panes, state.imposition),
+    });
+    return deck === null ? null : placedOpeningSlot(deck, slot);
+  }
+
   /** The slot `cardId` stands in, when it stands in one: not a rail card,
    *  not a free pane, not a card no longer on the deck. */
   private _openingAnchorSlot(cardId: string | null): number | undefined {
@@ -6795,6 +6843,29 @@ export class DeckManager implements IDeckManagerStore {
   movePaneToSlot(paneId: string, slot: number, index?: number): SlotAssignment {
     return layoutImposition.movePaneToSlot(this.impositionDeps, paneId, slot, index);
   }
+
+  /**
+   * Stand a pane under a drop point: its title bar centred on the hand and
+   * held inside the canvas and clear of the rails, by the same rule a card
+   * opened at a point takes ({@link dropPointPosition}). The commit for a file
+   * dropped on a deck with no multi-slot arrangement whose card is already
+   * open in the active workspace. Its size is kept.
+   */
+  movePaneToPoint(paneId: string, point: { x: number; y: number }): void {
+    const pane = this.deckState.panes.find((p) => p.id === paneId);
+    if (pane === undefined) return;
+    const position = dropPointPosition(
+      point,
+      pane.size,
+      {
+        width: this.container.clientWidth || 800,
+        height: this.container.clientHeight || 600,
+      },
+      this._cascadeInsets(),
+    );
+    this.movePane(paneId, position, pane.size);
+  }
+
   // ---- Per-card state cache API ([D01], [D06]) ----
 
   getCardState(cardId: string): CardStateBag | undefined {

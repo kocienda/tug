@@ -698,16 +698,26 @@ export const pathChosenToPage = defineToPage({
  * The file paths a drag entering this page carries, read by the host off the
  * drag's pasteboard — empty for a drag with no files. WebKit hides a Finder
  * drag's locations from the page, so this is how a drop learns them.
+ *
+ * `openable` is the host's verdict on each path, in the same order: whether
+ * Tug can open it in a card. The page can read neither a file's type nor its
+ * bytes, so a surface that opens what is dropped on it judges by this.
  */
 export const dragFilesToPage = defineToPage({
   member: "onDragFiles",
   to: "any",
-  codec: obj({ paths: arr(str) }),
+  codec: obj({ paths: arr(str), openable: arr(bool) }),
   samples: [
-    { paths: ["/Users/me/Desktop/notes.pdf"] },
-    { paths: [] },
+    { paths: ["/Users/me/Desktop/notes.pdf", "/Users/me/Desktop/Folder"], openable: [true, false] },
+    { paths: [], openable: [] },
   ],
-  refused: [["/Users/me/Desktop/notes.pdf"], { paths: [7] }, {}],
+  refused: [
+    ["/Users/me/Desktop/notes.pdf"],
+    { paths: [7], openable: [true] },
+    { paths: ["/Users/me/Desktop/notes.pdf"] },
+    { paths: ["/Users/me/Desktop/notes.pdf"], openable: ["yes"] },
+    {},
+  ],
 });
 
 export const exportDoneToPage = defineToPage({

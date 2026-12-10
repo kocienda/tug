@@ -15,9 +15,12 @@ import { impositionGapPx } from "../lib/layout-imposer";
 import { deckFlowStrip } from "../deck-store-selectors";
 import {
   chooseOpeningSlot,
+  dropPointPosition,
+  placedOpeningSlot,
   readOpeningDeck,
   type OpeningDeck,
 } from "../lib/opening-placement";
+import { TITLE_BAR_HEIGHT_PX } from "../lib/drop-zones";
 
 const RUN = 1000;
 const WIDTH = 800;
@@ -355,5 +358,67 @@ describe("chooseOpeningSlot — when nothing qualifies", () => {
     const deck = read(deckOf("one-up", ["stack"]));
     expect(chooseOpeningSlot(deck, { kind: "origin", slot: 0 })).toBeNull();
     expect(fromDeck(deck)).toBe(0);
+  });
+});
+
+describe("placedOpeningSlot", () => {
+  test("names the slot the drop asked for, whatever the ranking would choose", () => {
+    // The ranking would take the empty slot; a drop on the stacked one opens
+    // there all the same.
+    const deck = read(deckOf("three-up", ["stack", "empty", "stack"]));
+    expect(fromDeck(deck)).toBe(1);
+    const placed = placedOpeningSlot(deck, 2);
+    expect(placed.slot).toBe(2);
+    expect(placed.class).toBe("stack");
+    expect(placed.members).toEqual(["s2"]);
+    expect(placed.wall).toBe(false);
+  });
+
+  test("a drop on a wall folds its sitters, as any opening there does", () => {
+    const deck = read(deckOf("three-up", ["wall", "empty", "empty"]));
+    const placed = placedOpeningSlot(deck, 0);
+    expect(placed.class).toBe("wall");
+    expect(placed.wall).toBe(true);
+    expect(placed.members).toEqual(["s0a", "s0b"]);
+  });
+
+  test("an empty slot is an empty opening, and a split is not a wall", () => {
+    const deck = read(deckOf("three-up", ["split", "empty", "stack"]));
+    expect(placedOpeningSlot(deck, 1)).toEqual({ slot: 1, class: "empty", members: [], wall: false });
+    expect(placedOpeningSlot(deck, 0).wall).toBe(false);
+  });
+
+  test("a slot past the arrangement is clamped into it", () => {
+    const deck = read(deckOf("two-up", ["stack", "empty"]));
+    expect(placedOpeningSlot(deck, 7).slot).toBe(1);
+  });
+});
+
+describe("dropPointPosition", () => {
+  const size = { width: 400, height: 300 };
+  const canvas = { width: 1200, height: 800 };
+  const none = { left: 0, right: 0 };
+
+  test("stands the card's title bar under the hand, centred on it", () => {
+    expect(dropPointPosition({ x: 600, y: 200 }, size, canvas, none)).toEqual({
+      x: 400,
+      y: 200 - TITLE_BAR_HEIGHT_PX.content / 2,
+    });
+  });
+
+  test("keeps the card inside the canvas at every edge", () => {
+    expect(dropPointPosition({ x: 10, y: 5 }, size, canvas, none)).toEqual({ x: 0, y: 0 });
+    expect(dropPointPosition({ x: 1190, y: 790 }, size, canvas, none)).toEqual({ x: 800, y: 500 });
+  });
+
+  test("keeps the card out from under the rails", () => {
+    const rails = { left: 250, right: 300 };
+    expect(dropPointPosition({ x: 100, y: 200 }, size, canvas, rails).x).toBe(250);
+    expect(dropPointPosition({ x: 1100, y: 200 }, size, canvas, rails).x).toBe(500);
+  });
+
+  test("a card larger than the room stands at the room's top-left edge", () => {
+    const big = { width: 1400, height: 900 };
+    expect(dropPointPosition({ x: 600, y: 400 }, big, canvas, { left: 250, right: 0 })).toEqual({ x: 250, y: 0 });
   });
 });

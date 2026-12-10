@@ -68,6 +68,7 @@ import type { ComponentStatePreservationRegistry } from "../components/tugways/c
 import { CardLifecycle, type CardLifecycleObserver } from "../lib/card-lifecycle";
 import type { SpaceLayerShownSource } from "../components/chrome/space-layer";
 import { defaultSidebarSide } from "../lib/layout-imposer";
+import type { CardPlace } from "../lib/opening-placement";
 import { applyBagFocus } from "../focus-transfer";
 import { tugDevLogStore } from "../lib/tug-dev-log-store/tug-dev-log-store";
 import { flushFindReplacementSync } from "../settings-api";
@@ -521,15 +522,21 @@ export class BodyCardDeck implements CardDeck {
   addCard = (
     componentId: string,
     initialContent?: unknown,
-    options?: { origin?: string | null; opening?: "bound"; cardId?: string },
+    options?: { origin?: string | null; opening?: "bound"; cardId?: string; place?: CardPlace },
   ): string | null => {
     const cardId = options?.cardId ?? crypto.randomUUID();
+    // The bus's shape names every field of a place, an absent index included.
+    const place = options?.place;
     deckAddCard.dispatch({
       cardId,
       componentId,
       initialContent,
       origin: options?.origin,
       opening: options?.opening,
+      place:
+        place?.kind === "slot"
+          ? { kind: "slot", slot: place.slot, index: place.index }
+          : place,
     });
     return cardId;
   };
