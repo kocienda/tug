@@ -1343,6 +1343,9 @@ function wireActionDispatch(
       return;
     }
     const args = typeof payload.args === "string" ? payload.args : "";
+    // `seed: true` leaves the command in the new card's prompt, unsent, for
+    // the user to send: a cycle's Start in the Cycles & Arcs card.
+    const seed = payload.seed === true;
     // The model a per-model row named, narrowed to a selector claude offers
     // today. A payload is untrusted — and a model withdrawn between the
     // menu's opening and this dispatch names nothing — so anything that does
@@ -1396,7 +1399,12 @@ function wireActionDispatch(
     // the mount-restore seeds from it rather than pulling the session back
     // to the deck's default behind the command.
     if (model !== undefined) writePersistedModel(cardId, model);
-    stashOpeningCommand(cardId, { name, args, ...(model !== undefined ? { model } : {}) });
+    stashOpeningCommand(cardId, {
+      name,
+      args,
+      ...(model !== undefined ? { model } : {}),
+      ...(seed ? { seed: true } : {}),
+    });
     fireFreshSpawn(cardId, crypto.randomUUID(), projectDir, connection, "restore-open");
   });
 

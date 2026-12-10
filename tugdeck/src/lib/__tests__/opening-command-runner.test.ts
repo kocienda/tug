@@ -66,12 +66,14 @@ function fakeStore<S>(initial: S): {
 
 describe("runOpeningCommand", () => {
   let sent: Array<{ text: string; values: string[] }>;
+  let seeded: Array<{ name: string; args: string }>;
   let session: ReturnType<typeof fakeStore<{ replayEverCompleted: boolean; canSubmit: boolean }>>;
   let meta: ReturnType<typeof fakeStore<{ slashCommands: Array<{ name: string }> }>>;
   let code: CodeSessionStore;
 
   beforeEach(() => {
     sent = [];
+    seeded = [];
     session = fakeStore<{ replayEverCompleted: boolean; canSubmit: boolean }>({
       replayEverCompleted: false,
       canSubmit: false,
@@ -81,6 +83,7 @@ describe("runOpeningCommand", () => {
       ...session.store,
       send: (text: string, atoms: Array<{ value: string }>) =>
         sent.push({ text, values: atoms.map((a) => a.value) }),
+      insertCommandDraft: (name: string, args: string) => seeded.push({ name, args }),
     } as unknown as CodeSessionStore;
   });
   afterEach(() => {
@@ -106,6 +109,23 @@ describe("runOpeningCommand", () => {
     expect(sent.length).toBe(1);
     expect(session.listeners()).toBe(0);
     expect(meta.listeners()).toBe(0);
+    dispose();
+  });
+
+  test("a seed leaves the command in the prompt once the card can submit, sends nothing, and waits on no catalog", () => {
+    const dispose = runOpeningCommand(
+      "c1",
+      { name: "arc", args: "x @b.md", seed: true },
+      code,
+      meta.store as unknown as SessionMetadataStore,
+    );
+    expect(seeded).toEqual([]);
+    session.set({ replayEverCompleted: true, canSubmit: true });
+    expect(seeded).toEqual([{ name: "arc", args: "x @b.md" }]);
+    meta.set({ slashCommands: [{ name: "tugplug:arc" }] });
+    expect(seeded.length).toBe(1);
+    expect(sent).toEqual([]);
+    expect(session.listeners()).toBe(0);
     dispose();
   });
 

@@ -62,6 +62,12 @@ export interface OpeningCommand {
    * card is left to its own seed — the deck's default.
    */
   model?: string;
+  /**
+   * Leave the command in the card's prompt, unsent, rather than running it.
+   * A cycle's Start opens a card for the user to read before they press
+   * Return, and to pick a model on if the deck's default is not the one.
+   */
+  seed?: boolean;
 }
 
 /**
@@ -116,6 +122,15 @@ export function runOpeningCommand(
     if (done) return;
     const session = codeSessionStore.getSnapshot();
     if (!session.replayEverCompleted || !session.canSubmit) return;
+    // A seed parks the draft on the store's command slot, which the
+    // composer takes whenever it mounts; it names the command as written,
+    // the way a clicked command does, so it waits on no catalog.
+    if (command.seed === true) {
+      dispose();
+      logSessionLifecycle("opening_command.seeded", { card_id: cardId, name: command.name });
+      codeSessionStore.insertCommandDraft(command.name, command.args);
+      return;
+    }
     const catalog = sessionMetadataStore.getSnapshot().slashCommands.map((c) => c.name);
     if (catalog.length === 0 && !catalogDeadlinePassed) return;
     const payload = openingCommandPayload(command, catalog);

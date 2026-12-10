@@ -202,7 +202,7 @@ import { sendCycleProposal } from "@/lib/cycle-proposal";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
 import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
 import { markCycleSeen, useCycleSeen } from "@/lib/cycle-seen-store";
-import { seedCommandInCard } from "@/components/tugways/seed-command-in-card";
+import { dispatchCommand } from "@/command-dispatch";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
 import { paneTitleBarItemsStore } from "@/lib/pane-title-bar-items-store";
@@ -840,17 +840,23 @@ function ArcsCycles({
 }): React.ReactElement {
   const cyclesRef = useRef<HTMLDivElement | null>(null);
 
-  // Start leaves the ready entry's arc command in the prompt of the Session
-  // card this one follows, unsent. With no Session card followed there is
-  // nowhere to leave it, and the surface draws no Start.
+  // Start opens a new Session card on the cycle's project with the ready
+  // entry's arc command in its prompt, unsent, on the deck's default model:
+  // the user reads it, changes the model if they want, and presses Return.
+  // The card is rung where it lands ([P04]), placed from the card this one
+  // follows when there is one.
   const followedCardId = useContext(FollowedCardContext);
-  const followedSession = useFollowedSessionId();
-  const target = followedSession !== null ? followedCardId : null;
   const start = useCallback(
-    (entry: CycleReadEntry) => {
-      if (target !== null) seedCommandInCard(target, ARC_COMMAND, arcCommandArgs(entryStatedArc(entry)));
+    (entry: CycleReadEntry, projectDir: string) => {
+      dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
+        name: ARC_COMMAND,
+        args: arcCommandArgs(entryStatedArc(entry)),
+        seed: true,
+        ...(projectDir !== "" ? { projectDir } : {}),
+        ...(followedCardId !== null ? { originCardId: followedCardId } : {}),
+      });
     },
-    [target],
+    [followedCardId],
   );
 
   // An open arc row's verbs: the ones the arc has as a loose row, from the
@@ -901,7 +907,7 @@ function ArcsCycles({
             const dir = dirs.get(read.id);
             if (dir !== undefined) sendCycleShelve(dir, read.id);
           }}
-          {...(target !== null ? { onStart: start } : {})}
+          onStart={(entry) => start(entry, read.projectDir || (dirs.get(read.id) ?? ""))}
         />
       ))}
     </div>

@@ -131,7 +131,7 @@ function parseIntentKind(r: Record<string, unknown>): BodyIntentKind | null {
     case "fresh": {
       if (!str(r.tugSessionId) || !str(r.projectDir) || !isReloadReason(r.reason)) return null;
       const opening = r.openingCommand as
-        | { name?: unknown; args?: unknown; model?: unknown }
+        | { name?: unknown; args?: unknown; model?: unknown; seed?: unknown }
         | undefined;
       // The model rides with the command: a per-model Run in New Session row
       // names it, and dropping it here opened the card on the default model.
@@ -143,7 +143,14 @@ function parseIntentKind(r: Record<string, unknown>): BodyIntentKind | null {
         projectDir: r.projectDir,
         reason: r.reason,
         ...(opening !== undefined && str(opening.name) && typeof opening.args === "string"
-          ? { openingCommand: { name: opening.name, args: opening.args, ...model } }
+          ? {
+              openingCommand: {
+                name: opening.name,
+                args: opening.args,
+                ...model,
+                ...(opening.seed === true ? { seed: true } : {}),
+              },
+            }
           : {}),
       };
     }

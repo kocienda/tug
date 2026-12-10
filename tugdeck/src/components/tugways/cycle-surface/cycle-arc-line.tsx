@@ -313,7 +313,6 @@ export interface CycleArcOpenProps {
  */
 export function CycleArcVerbs({
   entry,
-  read,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
@@ -334,7 +333,7 @@ export function CycleArcVerbs({
           </TugPushButton>
         </span>
       ) : null}
-      {start ? <CycleStartButton entry={entry} read={read} onStart={onStart} /> : null}
+      {start ? <CycleStartButton entry={entry} onStart={onStart} /> : null}
     </div>
   );
 }
