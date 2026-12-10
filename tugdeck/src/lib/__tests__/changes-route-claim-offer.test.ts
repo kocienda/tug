@@ -66,6 +66,9 @@ function stubAllStore(initial: WorkspacesChangesetSnapshot): {
   const listeners = new Set<() => void>();
   const store = {
     getSnapshot: () => data,
+    getFeedSnapshot: () => data,
+    claimPending: () => {},
+    hasPendingClaim: () => false,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -202,8 +202,14 @@ pub(crate) async fn compose_snapshot(
     // "no session claims these" while the truth is "the ledger is
     // damaged". Note the error (latches the degraded guard on
     // corruption) and log it at warn.
+    //
+    // Only rows for paths dirty right now are read: every later pass skips a
+    // row whose path is clean, so the rest of the project's history is never
+    // needed, and reading it made every recompute — and so every claim —
+    // slower with each edit ever recorded.
+    let dirty_paths: Vec<String> = dirty.keys().cloned().collect();
     let read_events = |ledger: &crate::session_ledger::SessionLedger, project: &str| {
-        ledger.file_events_for_project(project).unwrap_or_else(|err| {
+        ledger.file_events_for_project_paths(project, &dirty_paths).unwrap_or_else(|err| {
             crate::ledger_integrity::health::note_error("changes", &err);
             tracing::warn!(project, error = %err, "file_events read failed; claims unavailable this cycle");
             Vec::new()
@@ -329,6 +335,9 @@ pub(crate) async fn compose_snapshot(
     let mut line_seat: HashMap<String, String> = HashMap::new();
     let mut line_live: HashMap<String, bool> = HashMap::new();
     if let Some(ledger) = ledger {
+        let owned = ledger
+            .line_ownerships(events.iter().filter_map(|pfe| pfe.line_id.as_deref()))
+            .unwrap_or_default();
         for pfe in &events {
             let Some(line_id) = &pfe.line_id else {
                 continue;
@@ -336,7 +345,7 @@ pub(crate) async fn compose_snapshot(
             if line_seat.contains_key(line_id) {
                 continue;
             }
-            match ledger.line_ownership(line_id).ok().flatten() {
+            match owned.get(line_id).cloned() {
                 Some(own) => {
                     let live = own.any_live || own.segment_ids.iter().any(|id| seated.contains(id));
                     for id in &own.segment_ids {

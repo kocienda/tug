@@ -297,11 +297,20 @@ export class ChangesRouteController extends Subscribable {
       this._claimOffer = null;
     }
     this.notify();
-    if (this._draftAfterClaim !== null && held > 0) {
+    // The owed draft waits on the **feed's** entry, not the drawn one: the
+    // server answers a draft from its own published snapshot, and a claim is
+    // drawn moved here before that snapshot has the files.
+    if (this._draftAfterClaim !== null && this._feedHeld() > 0) {
       const force = this._draftAfterClaim;
       this._settleDraftAfterClaim();
       this.requestDraft(force);
     }
+  }
+
+  /** How many files the feed itself — no drawn claim — gives this entry. */
+  private _feedHeld(): number {
+    const data = this._allStore?.getFeedSnapshot() ?? EMPTY_SNAPSHOT;
+    return deriveChangesRouteSnapshot(data, this._binding).entry?.files.length ?? 0;
   }
 
   private _settleDraftAfterClaim(): void {
@@ -483,12 +492,12 @@ export class ChangesRouteController extends Subscribable {
    */
   claim(paths: string[]): void {
     if (paths.length === 0) return;
-    getChangesetVerbStore()?.claim(
-      this.entryKey,
-      this.workspaceKey,
-      this.requestOwnerId(),
-      paths,
-    );
+    const verbs = getChangesetVerbStore();
+    if (verbs === null) return;
+    const owner = this.requestOwnerId();
+    verbs.claim(this.entryKey, this.workspaceKey, owner, paths);
+    // Move the rows now; the reply and the recompose's frame settle it.
+    this._allStore?.claimPending(this.workspaceKey, owner, paths);
   }
 
   /**
@@ -523,6 +532,13 @@ export class ChangesRouteController extends Subscribable {
    *  confirmed Regenerate — the only path that overwrites an edited draft
    *  ([P03]). */
   requestDraft(force = false): void {
+    // A claim drawn ahead of the feed: the server cannot describe those files
+    // until its snapshot has them, so the draft is owed until it does.
+    if (this._allStore?.hasPendingClaim(this.workspaceKey) === true && this._feedHeld() === 0) {
+      this._draftAfterClaim = force;
+      this._watchClaim();
+      return;
+    }
     // A session holding no files has nothing to describe, and the server says
     // so as a refusal. When the tree has changes nobody claims, the useful
     // answer is the way out instead: offer to claim them all, then draft.

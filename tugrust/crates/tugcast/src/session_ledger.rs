@@ -4388,7 +4388,35 @@ impl SessionLedger {
     /// evicted) — the caller falls back to the raw id it was asked about.
     pub fn line_ownership(&self, line_id: &str) -> Result<Option<LineOwnership>, LedgerError> {
         let conn = self.db.lock();
-        let mut stmt = conn.prepare(&format!(
+        Self::line_ownership_in(&conn, line_id)
+    }
+
+    /// [`Self::line_ownership`] for many lines under one lock, keyed by line
+    /// id. A line no `sessions` row wears is absent from the map. The compose
+    /// asks this once per project instead of taking the lock and preparing a
+    /// statement once per line.
+    pub fn line_ownerships<'a>(
+        &self,
+        line_ids: impl IntoIterator<Item = &'a str>,
+    ) -> Result<HashMap<String, LineOwnership>, LedgerError> {
+        let conn = self.db.lock();
+        let mut out = HashMap::new();
+        for line_id in line_ids {
+            if out.contains_key(line_id) {
+                continue;
+            }
+            if let Some(own) = Self::line_ownership_in(&conn, line_id)? {
+                out.insert(line_id.to_owned(), own);
+            }
+        }
+        Ok(out)
+    }
+
+    fn line_ownership_in(
+        conn: &rusqlite::Connection,
+        line_id: &str,
+    ) -> Result<Option<LineOwnership>, LedgerError> {
+        let mut stmt = conn.prepare_cached(&format!(
             "SELECT s.session_id, s.state FROM sessions s
              WHERE s.line_id = ?1
              {RESUME_SEGMENT_ORDER}"
@@ -8311,10 +8339,42 @@ impl SessionLedger {
     /// by `at`. The workspace changeset composition groups these by owner
     /// (the LEFT JOIN keeps events whose session row was evicted — they
     /// fall into the unattributed/unknown-owner bucket rather than
-    /// vanishing).
+    /// vanishing). The compose reads through
+    /// [`Self::file_events_for_project_paths`]; this whole-history read is
+    /// what the tests compare it against.
+    #[cfg(test)]
     pub fn file_events_for_project(
         &self,
         project_dir: &str,
+    ) -> Result<Vec<ProjectFileEvent>, LedgerError> {
+        self.project_file_events(project_dir, None)
+    }
+
+    /// The rows of [`Self::file_events_for_project`] that can matter to a
+    /// compose whose working tree has exactly `paths` dirty: rows naming one
+    /// of those repo-relative paths, plus every legacy absolute row (its
+    /// repo-relative spelling is only known once it is resolved, and the
+    /// compose's one-time sweep needs to see it to rewrite or purge it).
+    ///
+    /// The fold drops every row whose path is not dirty, so this answers it
+    /// identically while costing the size of the working tree rather than
+    /// the project's whole recorded history — which is what every claim,
+    /// disclaim and bump waits on before the Changes shade moves.
+    pub fn file_events_for_project_paths(
+        &self,
+        project_dir: &str,
+        paths: &[String],
+    ) -> Result<Vec<ProjectFileEvent>, LedgerError> {
+        let paths_json = serde_json::to_string(paths).unwrap_or_else(|_| "[]".to_owned());
+        self.project_file_events(project_dir, Some(&paths_json))
+    }
+
+    /// The one query behind both project reads. `paths_json` is a JSON array
+    /// of repo-relative paths to keep, or `None` for every row.
+    fn project_file_events(
+        &self,
+        project_dir: &str,
+        paths_json: Option<&str>,
     ) -> Result<Vec<ProjectFileEvent>, LedgerError> {
         let conn = self.db.lock();
         // The row's own stamp is the first-choice line ([P01]); the
@@ -8333,6 +8393,9 @@ impl SessionLedger {
              -- segment answers only for liveness, which is its own fact.
              LEFT JOIN lines l ON l.line_id = s.line_id
              WHERE fe.project_dir = ?1
+               AND (?2 IS NULL
+                    OR fe.file_path LIKE '/%'
+                    OR fe.file_path IN (SELECT value FROM json_each(?2)))
              ORDER BY fe.at ASC, fe.tool_use_id ASC, fe.file_path ASC";
         let sql_v2 = "SELECT fe.tug_session_id, fe.tool_use_id, fe.file_path,
                     fe.tool_name, fe.op, fe.origin, fe.ambiguous,
@@ -8343,18 +8406,21 @@ impl SessionLedger {
              LEFT JOIN sessions s ON s.session_id = fe.tug_session_id
              LEFT JOIN lines l ON l.line_id = s.line_id
              WHERE fe.project_dir = ?1
+               AND (?2 IS NULL
+                    OR fe.file_path LIKE '/%'
+                    OR fe.file_path IN (SELECT value FROM json_each(?2)))
              ORDER BY fe.at ASC, fe.tool_use_id ASC, fe.file_path ASC";
-        let mut stmt = match conn.prepare(sql_v3) {
+        let mut stmt = match conn.prepare_cached(sql_v3) {
             Ok(stmt) => stmt,
             Err(rusqlite::Error::SqliteFailure(_, Some(ref msg)))
                 if msg.contains("no such column") =>
             {
-                conn.prepare(sql_v2)?
+                conn.prepare_cached(sql_v2)?
             }
             Err(err) => return Err(err.into()),
         };
         let rows = stmt
-            .query_map(params![project_dir], |row| {
+            .query_map(params![project_dir, paths_json], |row| {
                 Ok(ProjectFileEvent {
                     event: FileEventRow {
                         tug_session_id: row.get(0)?,
@@ -18369,6 +18435,45 @@ mod tests {
         l.record_file_event(&elsewhere).unwrap();
         assert_eq!(l.file_events_for_project("/proj").unwrap().len(), 1);
         assert_eq!(l.file_events_for_project("/other").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn file_events_for_project_paths_keeps_dirty_and_absolute_rows_only() {
+        // The compose reads only rows that can matter: the dirty paths it
+        // asks for, plus legacy absolute rows its sweep still has to resolve.
+        let l = fresh();
+        seed_live(&l, "s1", "ws", "card-1", millis(0));
+        for (tu, path) in [
+            ("tu-1", "a.rs"),
+            ("tu-2", "b.rs"),
+            ("tu-3", "/proj/legacy.rs"),
+            ("tu-4", "it's.rs"),
+        ] {
+            let mut row = sample_file_event("s1", tu, path);
+            row.project_dir = "/proj".to_owned();
+            l.record_file_event(&row).unwrap();
+        }
+        let paths = |dirty: &[&str]| -> Vec<String> {
+            let wanted: Vec<String> = dirty.iter().map(|p| p.to_string()).collect();
+            l.file_events_for_project_paths("/proj", &wanted)
+                .unwrap()
+                .into_iter()
+                .map(|pfe| pfe.event.file_path)
+                .collect()
+        };
+        assert_eq!(paths(&["a.rs", "it's.rs"]), ["a.rs", "/proj/legacy.rs", "it's.rs"]);
+        assert_eq!(paths(&[]), ["/proj/legacy.rs"]);
+        assert_eq!(l.file_events_for_project("/proj").unwrap().len(), 4);
+    }
+
+    #[test]
+    fn line_ownerships_answers_every_line_under_one_call() {
+        let l = fresh();
+        seed_live(&l, "s1", "ws", "card-1", millis(0));
+        let line = l.line_of("s1").expect("a seeded session wears a line");
+        let owned = l.line_ownerships([line.as_str(), "no-such-line", line.as_str()]).unwrap();
+        assert_eq!(owned.len(), 1);
+        assert_eq!(owned.get(&line), l.line_ownership(&line).unwrap().as_ref());
     }
 
     #[test]

@@ -63,6 +63,7 @@ import {
 } from "./arc-replay-outcome-store";
 import { gitLogStore } from "./git-log-store";
 import { getChangesetJoinStore, pressAcknowledgementMs } from "./changeset-join-store";
+import { getChangesetAllStore } from "./changeset-all-store";
 
 export type GitInitPhase = "idle" | "pending" | "error";
 
@@ -610,6 +611,13 @@ export class ChangesetVerbStore extends Subscribable {
         commits: null,
       });
     } else if (body.action === "changeset_claim_ok") {
+      // The rows were drawn moved when the claim was sent; the answer says
+      // whether that drawing stands until the recompose's frame or comes down.
+      getChangesetAllStore()?.settleClaim(
+        sentDir,
+        "ok",
+        typeof body.claimed === "number" ? body.claimed : 0,
+      );
       const entryKey = this._claimInflight.get(sentDir);
       if (entryKey === undefined) return;
       this._claimInflight.delete(sentDir);
@@ -629,6 +637,7 @@ export class ChangesetVerbStore extends Subscribable {
         requested,
       });
     } else if (body.action === "changeset_claim_err") {
+      getChangesetAllStore()?.settleClaim(sentDir, "err", 0);
       const entryKey = this._claimInflight.get(sentDir);
       if (entryKey === undefined) return;
       this._claimInflight.delete(sentDir);

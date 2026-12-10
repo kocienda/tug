@@ -26,9 +26,12 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import type { TugConnection } from "../connection";
 import { FeedId } from "../protocol";
 import { FeedStore } from "./feed-store";
+import { sessionLineStore } from "./session-line-store";
 import {
   isWorkspacesChangesetSnapshot,
+  type ChangesetFile,
   type ProjectChangeset,
+  type SessionChangesetEntry,
   type WorkspacesChangesetSnapshot,
 } from "./changeset-types";
 
@@ -37,8 +40,108 @@ const IDLE_SNAPSHOT: WorkspacesChangesetSnapshot = Object.freeze({
   projects: [] as ProjectChangeset[],
 });
 
+/**
+ * A claim sent and not yet reflected by the feed. While it stands, its paths
+ * are drawn in the claimant's entry rather than in the unattributed or
+ * orphaned bucket, so a claim moves the rows the moment it is pressed instead
+ * of after the server's whole recompose.
+ */
+export interface PendingClaim {
+  /** The workspace the claim was sent for — the reply's `project_dir`. */
+  workspaceKey: string;
+  /** The id the claim was sent under; its line finds a rotated entry. */
+  ownerId: string;
+  /** The repo-relative paths still waiting for the feed to move them. */
+  paths: readonly string[];
+  /** True once the server answered ok: the next frame is the truth. */
+  replied: boolean;
+  /** When the claim was sent, epoch ms — the moved rows' `last_touched`. */
+  at: number;
+}
+
+/**
+ * Draw `pending` claims over the feed's snapshot: each claimed path leaves the
+ * unattributed and orphaned buckets and joins its claimant's entry, as the
+ * server's next frame will draw it. A project whose claimant has no entry yet
+ * is left as the feed drew it, since there is no row to move the files into.
+ * Returns `data` itself when nothing changes. Exported for unit tests.
+ */
+export function applyPendingClaims(
+  data: WorkspacesChangesetSnapshot,
+  pending: readonly PendingClaim[],
+  lineOf: (sessionId: string) => string | null = (id) => sessionLineStore.lineOf(id),
+): WorkspacesChangesetSnapshot {
+  if (pending.length === 0) return data;
+  let changed = false;
+  const projects = data.projects.map((project) => {
+    const claims = pending.filter((p) => p.workspaceKey === project.workspace_key);
+    if (claims.length === 0) return project;
+    let next = project;
+    for (const claim of claims) next = moveClaimed(next, claim, lineOf);
+    if (next !== project) changed = true;
+    return next;
+  });
+  return changed ? { ...data, projects } : data;
+}
+
+function moveClaimed(
+  project: ProjectChangeset,
+  claim: PendingClaim,
+  lineOf: (sessionId: string) => string | null,
+): ProjectChangeset {
+  const line = lineOf(claim.ownerId);
+  // Exact id first, then the line — the same match the card's own entry uses.
+  let index = project.changesets.findIndex(
+    (c) => c.kind === "session" && c.owner_id === claim.ownerId,
+  );
+  if (index < 0 && line !== null) {
+    index = project.changesets.findIndex((c) => c.kind === "session" && c.line_id === line);
+  }
+  if (index < 0) return project;
+  const entry = project.changesets[index] as SessionChangesetEntry;
+  const wanted = new Set(claim.paths);
+  const held = new Set(entry.files.map((f) => f.path));
+  const moved: ChangesetFile[] = [];
+  const take = (path: string, git_status: string): void => {
+    if (held.has(path)) return;
+    held.add(path);
+    moved.push({
+      path,
+      git_status,
+      op: "claimed",
+      origin: "claim",
+      shared: false,
+      last_touched: claim.at,
+    });
+  };
+  const unattributed = project.unattributed.filter((f) => {
+    if (!wanted.has(f.path)) return true;
+    take(f.path, f.git_status);
+    return false;
+  });
+  const orphanedIn = project.orphaned ?? [];
+  const orphaned = orphanedIn.filter((f) => {
+    if (!wanted.has(f.path)) return true;
+    take(f.path, f.git_status);
+    return false;
+  });
+  if (unattributed.length === project.unattributed.length && orphaned.length === orphanedIn.length) {
+    return project;
+  }
+  const files = [...entry.files, ...moved].sort((a, b) =>
+    a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+  );
+  const changesets = project.changesets.slice();
+  changesets[index] = { ...entry, files };
+  return { ...project, changesets, unattributed, orphaned };
+}
+
 export class ChangesetAllStore extends Subscribable {
+  /** What the feed last said — the server's truth, with no claim drawn over it. */
+  private _feedSnapshot: WorkspacesChangesetSnapshot = IDLE_SNAPSHOT;
+  /** The feed's truth with every pending claim drawn over it. */
   private _snapshot: WorkspacesChangesetSnapshot = IDLE_SNAPSHOT;
+  private _pending: PendingClaim[] = [];
   private readonly _feedStore: FeedStore;
   private readonly _unsubscribeFeed: () => void;
   private _lastPayloadRef: unknown = undefined;
@@ -64,9 +167,85 @@ export class ChangesetAllStore extends Subscribable {
     if (payload === this._lastPayloadRef) return;
     this._lastPayloadRef = payload;
     if (!isWorkspacesChangesetSnapshot(payload)) return;
-    this._snapshot = payload;
+    this._feedSnapshot = payload;
+    this._settleAgainstFeed();
+    this._redraw();
+  }
+
+  /**
+   * A frame is the server's word on every path it lists. A claimed path the
+   * frame no longer has in either claimable bucket has moved (or gone clean),
+   * so it needs drawing no longer; a claim the server already answered is
+   * settled outright by the first frame after the answer, which is the
+   * recompose that answer fired.
+   */
+  private _settleAgainstFeed(): void {
+    if (this._pending.length === 0) return;
+    const next: PendingClaim[] = [];
+    for (const claim of this._pending) {
+      if (claim.replied) continue;
+      const project = this._feedSnapshot.projects.find(
+        (p) => p.workspace_key === claim.workspaceKey,
+      );
+      if (project === undefined) {
+        next.push(claim);
+        continue;
+      }
+      const claimable = new Set([
+        ...project.unattributed.map((f) => f.path),
+        ...(project.orphaned ?? []).map((f) => f.path),
+      ]);
+      const paths = claim.paths.filter((path) => claimable.has(path));
+      if (paths.length > 0) next.push({ ...claim, paths });
+    }
+    this._pending = next;
+  }
+
+  private _redraw(): void {
+    this._snapshot = applyPendingClaims(this._feedSnapshot, this._pending);
     this.notify();
   }
+
+  /**
+   * Draw a claim at once, before the server has answered it. Called by the
+   * card that sends the claim, beside the send.
+   */
+  claimPending(workspaceKey: string, ownerId: string, paths: readonly string[]): void {
+    if (paths.length === 0) return;
+    this._pending = [
+      ...this._pending,
+      { workspaceKey, ownerId, paths: [...paths], replied: false, at: Date.now() },
+    ];
+    this._redraw();
+  }
+
+  /**
+   * The server answered the oldest outstanding claim for `workspaceKey`. A
+   * refusal, or an ok that claimed nothing, takes the drawing down now; an ok
+   * that claimed files leaves it standing until the frame its recompose sends.
+   */
+  settleClaim(workspaceKey: string, outcome: "ok" | "err", claimed: number): void {
+    const index = this._pending.findIndex(
+      (p) => p.workspaceKey === workspaceKey && !p.replied,
+    );
+    if (index < 0) return;
+    const next = this._pending.slice();
+    if (outcome === "err" || claimed === 0) {
+      next.splice(index, 1);
+    } else {
+      next[index] = { ...next[index], replied: true };
+    }
+    this._pending = next;
+    this._redraw();
+  }
+
+  /** True while a claim for `workspaceKey` is drawn ahead of the feed. */
+  hasPendingClaim(workspaceKey: string): boolean {
+    return this._pending.some((p) => p.workspaceKey === workspaceKey);
+  }
+
+  /** The feed's own snapshot, with no pending claim drawn over it. */
+  getFeedSnapshot = (): WorkspacesChangesetSnapshot => this._feedSnapshot;
 
   dispose(): void {
     this._unsubscribeFeed();
