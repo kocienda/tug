@@ -1698,6 +1698,8 @@ export function TextCardContent({ cardId }: { cardId: string }) {
             // Enabled only now that the ✕ has a restore path: no shipped
             // intermediate state could ever remove a file irreversibly.
             deletable={!snapshot.readOnly && !previewing}
+            // A document's assets are files worth opening as cards.
+            openable
             onActivateFile={(atom) => {
               // A tile with no pixels: retry the attach that failed, or
               // reveal the link the tile stands for — the document is where

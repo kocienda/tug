@@ -1,0 +1,213 @@
+/**
+ * at0947-read-preview-lightbox.test.ts — a Read header's thumbnail opens the
+ * deck's preview lightbox, with the verbs its item earns.
+ *
+ * A Read of an image or a PDF carries a thumbnail in its header, and a click
+ * on it opens the file in the same lightbox the attachment strip opens: one
+ * item, by its path, marked openable because the file is on disk and worth a
+ * card of its own. Copy is for images only; Open is for both.
+ *
+ * Asserts, on a replayed transcript holding a completed Read of a `.png` and
+ * one of a `.pdf`, both real files on disk:
+ *  - **the image opens painted**: the lightbox's image has loaded from the
+ *    path, and the lightbox offers Copy, Open and Done, with no pager and no
+ *    Delete;
+ *  - **Escape dismisses it**;
+ *  - **the PDF opens on the PDF surface**: the image area is the PDF kind and
+ *    holds the PDF view, and the lightbox offers Open and Done with no Copy.
+ *
+ * Gating: `describe.skipIf(!SHOULD_RUN)`.
+ *
+ * @covers tugdeck/src/components/tugways/cards/blocks/read-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/cards/preview-lightbox.tsx
+ * @covers tugdeck/src/components/tugways/cards/preview-lightbox.css
+ * @covers tugdeck/src/components/tugways/cards/file-preview-sheet.tsx
+ */
+
+import { describe, expect, test } from "bun:test";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+import { launchTugApp, note } from "./_harness";
+import { sessionCardShape, SESSION_CARD_SIZE_SHORT } from "./_harness/shapes";
+import { encodePdf } from "./fixtures/pdf";
+import { restoreSettled } from "./overlay-fixture";
+
+const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
+const TEST_TIMEOUT_MS = 120_000;
+
+const CODE_OUTPUT_FEED = 0x40; // FeedId.CODE_OUTPUT
+const SID = "test-session-A";
+
+const CARD = '[data-card-id="A"]';
+const LIGHTBOX = '[data-slot="tug-preview-lightbox"]';
+
+/** A 1×1 PNG, small enough to carry inline. */
+const PNG_1X1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+type Harness = Awaited<ReturnType<typeof launchTugApp>>;
+
+function thumbOf(toolUseId: string): string {
+  return `${CARD} [data-tool-use-id="${toolUseId}"] .tug-file-preview-thumbnail`;
+}
+
+/** Seed one Session card, bind it, and replay a Read of each file. */
+async function mountReads(app: Harness, pngPath: string, pdfPath: string): Promise<void> {
+  const ingest = (decoded: unknown) =>
+    app.driveSession("A", { op: "ingestFrame", feedId: CODE_OUTPUT_FEED, decoded });
+
+  await app.seedDeckState({ state: sessionCardShape(SESSION_CARD_SIZE_SHORT), focusCardId: "A" });
+  await app.waitForCondition<boolean>(
+    `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+    { timeoutMs: 30_000 },
+  );
+  await app.bindSession("A", { tugSessionId: SID, sessionMode: "resume" });
+
+  await ingest({ type: "replay_started", tug_session_id: SID });
+  await ingest({
+    type: "add_user_message",
+    tug_session_id: SID,
+    content: [{ type: "text", text: "read the picture and the document" }],
+  });
+  const reads: Array<[string, string, number]> = [
+    ["tc-png", pngPath, 1],
+    ["tc-pdf", pdfPath, 2],
+  ];
+  for (const [id, file, seq] of reads) {
+    await ingest({
+      type: "tool_use",
+      tug_session_id: SID,
+      msg_id: "m1",
+      tool_use_id: id,
+      tool_name: "Read",
+      input: { file_path: file },
+      seq,
+    });
+    await ingest({
+      type: "tool_result",
+      is_error: false,
+      tug_session_id: SID,
+      tool_use_id: id,
+      output: "read\n",
+    });
+  }
+  await ingest({ type: "turn_complete", seq: 0, tug_session_id: SID, msg_id: "m1", result: "success" });
+  await ingest({
+    type: "replay_complete",
+    tug_session_id: SID,
+    count: 1,
+    firstLoadedTurnIndex: 0,
+    totalTurns: 1,
+    hasOlder: false,
+  });
+
+  await app.body("A").waitForCondition<boolean>(
+    `document.querySelector(${JSON.stringify(thumbOf("tc-png"))}) !== null &&
+     document.querySelector(${JSON.stringify(thumbOf("tc-pdf"))}) !== null`,
+    { timeoutMs: 12_000 },
+  );
+}
+
+interface LightboxReading {
+  kind: string | null;
+  copy: boolean;
+  pager: boolean;
+  pdf: boolean;
+  buttons: string[];
+}
+
+/** What the open lightbox shows: its kind, its verbs, its button labels. */
+async function readLightbox(app: Harness): Promise<LightboxReading> {
+  return JSON.parse(
+    await app.body("A").evalJS<string>(
+      `(function(){
+         var box = document.querySelector(${JSON.stringify(LIGHTBOX)});
+         var area = box.querySelector('[data-slot="tug-preview-lightbox__image-area"]');
+         return JSON.stringify({
+           kind: area === null ? null : area.getAttribute("data-kind"),
+           copy: box.querySelector('[data-slot="tug-preview-lightbox__copy"]') !== null,
+           pager: box.querySelector(".tug-preview-lightbox__dot") !== null,
+           pdf: box.querySelector('[data-slot="tug-preview-lightbox__pdf"]') !== null,
+           buttons: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer button"))
+             .map(function (b) { return (b.textContent || "").trim(); })
+             .filter(function (t) { return t.length > 0; }),
+         });
+       })()`,
+    ),
+  ) as LightboxReading;
+}
+
+describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
+  test(
+    "an image opens with Copy and Open, a PDF with Open alone",
+    async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "at0947-"));
+      const pngPath = path.join(dir, "swatch.png");
+      const pdfPath = path.join(dir, "notes.pdf");
+      fs.writeFileSync(pngPath, PNG_1X1);
+      fs.writeFileSync(pdfPath, encodePdf(2));
+
+      const app = await launchTugApp({ testName: "at0947-read-preview-lightbox" });
+      try {
+        await mountReads(app, pngPath, pdfPath);
+
+        // The image.
+        // The replay raised the restore gate over the card; a native press
+        // made before it is down lands on the gate's modal.
+        await restoreSettled(app, "A");
+        await app.body("A").nativeClickAtElement(thumbOf("tc-png"));
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(LIGHTBOX)}) !== null`,
+          { timeoutMs: 10_000 },
+        );
+        await app.body("A").waitForCondition<boolean>(
+          `(function () {
+            var img = document.querySelector('[data-slot="tug-preview-lightbox__image"]');
+            return img !== null && img.complete && img.naturalWidth > 0;
+          })()`,
+          { timeoutMs: 15_000 },
+        );
+        const image = await readLightbox(app);
+        note(`at0947 image: ${JSON.stringify(image)}`);
+        expect(image.kind, "the image area shows an image").toBe("image");
+        expect(image.copy, "an image offers Copy").toBe(true);
+        expect(image.pager, "one item has no pager").toBe(false);
+        expect(image.buttons, "Open before Done, and no Delete").toEqual(["Open", "Done"]);
+
+        await app.nativeKey("Escape");
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(LIGHTBOX)}) === null`,
+          { timeoutMs: 10_000 },
+        );
+
+        // The PDF.
+        await app.body("A").nativeClickAtElement(thumbOf("tc-pdf"));
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="tug-preview-lightbox__pdf"]`)}) !== null`,
+          { timeoutMs: 15_000 },
+        );
+        const pdf = await readLightbox(app);
+        note(`at0947 pdf: ${JSON.stringify(pdf)}`);
+        expect(pdf.kind, "the image area shows a PDF").toBe("pdf");
+        expect(pdf.pdf, "the PDF view is mounted").toBe(true);
+        expect(pdf.copy, "a PDF offers no Copy").toBe(false);
+        expect(pdf.buttons, "Open before Done").toEqual(["Open", "Done"]);
+
+        process.stdout.write("VERDICT: PASS\n");
+      } catch (err) {
+        process.stdout.write("VERDICT: FAIL\n");
+        const tail = app.tailLog(200);
+        if (tail !== "") process.stderr.write(`\n[at0947] log tail:\n${tail}\n`);
+        throw err;
+      } finally {
+        await app.close();
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+});

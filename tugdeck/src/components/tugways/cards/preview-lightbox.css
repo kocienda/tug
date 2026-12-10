@@ -1,0 +1,213 @@
+/**
+ * preview-lightbox.css — the one lightbox every file preview opens.
+ *
+ * The sheet's content: a title bar, the image area (the sheet's aspect-lock
+ * region), and a footer of Delete, the pager, Open and Done. See
+ * `preview-lightbox.tsx` for which verbs appear when.
+ *
+ * Slot family: `--tugx-preview-lightbox-*`.
+ */
+
+/* @tug-pairings:
+   - --tugx-block-strip-bg / --tug7-element-global-text-normal-default-rest   (the title on the top bar's strip surface; from tugx-block.css)
+   The rest paints no ink of its own: the panel's surface is the sheet's, the
+   buttons are TugPushButton's and BlockCopyButton's, the dots inherit the
+   sheet's text color, and the preview is the file's own pixels.
+*/
+
+.tug-preview-lightbox {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/**
+ * Top bar — a header band taking its cues from the tool-call header: the
+ * chrome strip surface with a hairline divider underneath. Title at the
+ * left is the flexible column that pushes the right-aligned actions to the
+ * trailing edge. The host sheet hides its own header, so this band bleeds
+ * past the sheet's B padding to the panel's edges.
+ *
+ * @tug-renders-on --tugx-block-strip-bg
+ */
+.tug-preview-lightbox__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-md);
+  margin:
+    calc(-1 * var(--tugx-sheet-space-b))
+    calc(-1 * var(--tugx-sheet-space-b))
+    var(--tugx-sheet-space-b);
+  padding: var(--tugx-sheet-space-a) var(--tugx-sheet-space-b);
+  background: var(--tugx-block-strip-bg);
+  border-bottom: 1px solid var(--tugx-block-strip-border);
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+/* @tug-renders-on: --tugx-block-strip-bg */
+.tug-preview-lightbox__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tug-font-size-md);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.tug-preview-lightbox__actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+}
+
+/**
+ * Image area — the sheet's aspect-lock region. Its `aspect-ratio` is set
+ * from the image's natural size on load (square fallback before then); at
+ * `width: 100%` that fixes its height, which drives the whole panel's
+ * content height. The image fills it exactly, so there is no letterbox.
+ */
+.tug-preview-lightbox__image-area {
+  flex: 0 0 auto;
+  aspect-ratio: var(--preview-aspect, 1);
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/**
+ * The image fills the aspect-locked area (which already carries the
+ * image's own ratio, so `contain` neither crops nor letterboxes).
+ *
+ * @tug-renders-on .tug-sheet-body (background established by tug-sheet.css)
+ */
+.tug-preview-lightbox__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/**
+ * A PDF fills the aspect-locked area, whose ratio is its first page's, and
+ * scrolls inside it: the surface is the PDF card's own, which sizes itself to
+ * its container.
+ */
+.tug-preview-lightbox__pdf {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/**
+ * Empty-body placeholder. Lower-contrast indicator that the slot is there
+ * but no pixels are available; aria-hidden so screen readers don't announce
+ * a missing image.
+ */
+.tug-preview-lightbox__empty {
+  width: 100%;
+  height: 100%;
+  background-color: var(--tug7-surface-indicator-primary-normal-plain-rest);
+  opacity: 0.4;
+}
+
+/**
+ * Footer — a three-part flex row: a left cell (Delete), the centred paging
+ * dots, and the right cell (Open, then Done). The outer cells carry equal
+ * weight so the dots cell sits on the row's true centre (under the image)
+ * while Done stays at the trailing edge.
+ */
+.tug-preview-lightbox__footer {
+  display: flex;
+  align-items: center;
+  margin-top: var(--tugx-sheet-space-b);
+}
+
+.tug-preview-lightbox__footer-side {
+  flex: 1 1 0;
+  display: flex;
+  min-width: 0;
+  gap: var(--tug-space-sm);
+}
+
+.tug-preview-lightbox__footer-end {
+  justify-content: flex-end;
+}
+
+/**
+ * Paging dots — the centred cell, a roving item-container. `flex: 0 0 auto`
+ * keeps it sized to its dots so the two side cells split the remaining width
+ * evenly, landing the cluster on the row's centre. Empty (zero-width) for a
+ * single item.
+ *
+ * Focus language: the dots are too small to ring individually, so the WHOLE
+ * SET rings — the container carries the key-view ring (the global
+ * `[data-key-view-kbd]` leaf ring in `focus-ring.css`, which follows this
+ * `border-radius`), and the per-dot cursor ring is suppressed below. The
+ * inline padding gives the ring room so it doesn't hug the dots.
+ */
+.tug-preview-lightbox__pager {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  padding: var(--tugx-preview-lightbox-pager-pad, 6px 8px);
+  border-radius: var(--tugx-preview-lightbox-pager-radius, 999px);
+}
+
+/* Ring the dot SET, not each dot: suppress the per-item cursor ring so only
+   the container's key-view ring shows. The current item still reads via the
+   `[data-active]` fill. */
+.tug-preview-lightbox__dot[data-key-cursor] {
+  outline: none;
+}
+
+/**
+ * One dot per item. A small neutral disc that brightens on hover and fills
+ * to full strength for the current item (`[data-active]`).
+ */
+.tug-preview-lightbox__dot {
+  appearance: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  color: inherit;
+  background: currentColor;
+  opacity: 0.4;
+  transition: opacity 120ms ease;
+}
+
+.tug-preview-lightbox__dot:hover {
+  opacity: 0.7;
+}
+
+.tug-preview-lightbox__dot[data-active] {
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------------------
+ * Compact density — the lightbox as it opens on a rail
+ * ---------------------------------------------------------------------------
+ * The narrow tier is a third the width of the comfortable one, and the two
+ * rows that are not the image are the ones that feel it: the title band and
+ * the footer both run edge to edge, so a size tuned for a 1040px panel reads
+ * as crowding at 400. The image area is untouched — it is aspect-locked to
+ * the panel, so it has already scaled itself.
+ *
+ * The button floor drops rather than disappearing (`minWidth="compact-action"`
+ * on every footer button): they still reserve a common width, because a
+ * footer whose buttons size to their own words puts them at different widths
+ * on either end of the same row. */
+[data-slot="tug-preview-lightbox"][data-density="compact"]
+  .tug-preview-lightbox__title {
+  font-size: var(--tug-font-size-sm);
+}

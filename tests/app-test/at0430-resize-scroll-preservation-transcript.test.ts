@@ -3,7 +3,9 @@
  * card's width never moves the transcript row the reader is looking at.
  *
  * One piece of the at0430 split; the decks and instruments are
- * `resize-scroll-preservation-fixture.ts`.
+ * `resize-scroll-preservation-fixture.ts`. The four doors that move the
+ * width through the settle are here; the west-edge drag and follow-bottom are
+ * `at0430-resize-scroll-preservation-transcript-drag.test.ts`.
  *
  * The scroller survives a width change intact, and that is the whole problem:
  * `scrollTop` is faithfully preserved while the content it names re-wraps out
@@ -14,15 +16,9 @@
  *  1. **The episode actually ran.** A `MutationObserver` on the frame's
  *     `data-resize-episode` stamp records every episode raised during the run,
  *     and each gesture is asserted to have raised one.
- *  2. **Every raise site, not one.** The width popup and bullseye come in
- *     through the FLIP settle; the west-edge drag comes in at pointer-down and
- *     lives across a gesture the settle never sees; the deck-wide Card Width
- *     bypasses `movePane` entirely. Three doors, three different lifetimes.
- *     The drag applies its width from a rAF loop, and a background app-test
- *     window suspends rAF, so that door asserts its raise only.
- *  3. **Follow-bottom is not an anchor.** A transcript pinned to the bottom
- *     must still be pinned after the width change.
- *  4. **The displacement guard.** `data-scroll-displacements` counts
+ *  2. **Both settle doors, both ways.** The width popup and bullseye come in
+ *     through the FLIP settle, each widening and narrowing.
+ *  3. **The displacement guard.** `data-scroll-displacements` counts
  *     `scrollTop` moves the list view could not account for. The episode
  *     writes `scrollTop` deliberately and repeatedly; if those writes are not
  *     attributed through SmartScroll the counter climbs. Read before and
@@ -68,21 +64,17 @@ import {
   claimSubject,
   displacements,
   episodeCount,
-  isAtBottom,
   paneWidth,
   readSubject,
   wait,
   waitForEpisodesClosed,
 } from "./resize-scroll-preservation-fixture";
 
-/** The card's page's deck root, where its own episodes are stamped. */
-const PAGE_ROOT = "#deck-container";
-
 describe.skipIf(!SHOULD_RUN)(
   "at0430 — a width change never moves what the reader is looking at",
   () => {
     test(
-      "a virtualized transcript holds its anchored row through every width door",
+      "a virtualized transcript holds its anchored row through the popup and bullseye",
       async () => {
         const tugbankPath = mkTempTugbank();
         seedTugbankForLaunch(tugbankPath);
@@ -179,67 +171,6 @@ describe.skipIf(!SHOULD_RUN)(
           await holdsThrough("slim", async () => {
             await chooseWidth(app, "p1", "slim", "A");
           });
-
-          // ── Door 5: a west-edge drag — the gesture the settle never sees. ─
-          // The episode is raised at pointer-down and lives across the whole
-          // drag, so this is the one door whose lifetime is bounded by the
-          // user's hand rather than by an animation.
-          //
-          // Only the raise is asserted. The drag applies its geometry from a
-          // rAF loop and a background app-test window suspends rAF entirely,
-          // so the width cannot move here and the position claim the other
-          // four doors make would have nothing to bite on. What this door
-          // contributes is the pointer-down raise — the episode must open
-          // while the pre-gesture layout is still on screen, not at the move
-          // latch — and that is what fails if the call is removed.
-          const beforeDrag = await claimSubject(app.body("A"), SCROLLER);
-          // The Session card draws its own grips, and its page holds the
-          // reader's place across their resize: the episode is raised there,
-          // on its deck root, at the press.
-          const page = app.body("A");
-          await armEpisodeWatch(page, PAGE_ROOT);
-          const episodesBeforeDrag = await episodeCount(page);
-          const view = (await app.bodies()).find((b) => b.cardId === "A")!.frame;
-          const grip = await page.evalJS<{ x: number; y: number }>(
-            `(function () {
-              var h = document.querySelector(".tug-pane-resize-w");
-              if (h === null) throw new Error("west resize handle not found");
-              var r = h.getBoundingClientRect();
-              return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
-            })()`,
-          );
-          const handle = { x: view.x + grip.x, y: view.y + grip.y };
-          // Rightward narrows the pane from its west edge, which keeps the
-          // drag inside the canvas wherever the pane happens to sit.
-          await app.nativeDrag(handle, { x: handle.x + 180, y: handle.y });
-          await waitForEpisodesClosed(page, PAGE_ROOT, episodesBeforeDrag);
-          expect(await episodeCount(page)).toBeGreaterThan(episodesBeforeDrag);
-          // And a gesture that changed no geometry left the reader alone.
-          const afterDrag = await readSubject(app.body("A"), SCROLLER);
-          expect(afterDrag).not.toBeNull();
-          note(`west-edge drag: subject delta ${beforeDrag.delta}→${afterDrag!.delta}`);
-          expect(
-            Math.abs(afterDrag!.delta - beforeDrag.delta),
-          ).toBeLessThanOrEqual(ANCHOR_TOLERANCE_PX);
-
-          // ── Follow-bottom is not an anchor. ──────────────────────────────
-          // A transcript riding the tail must still be riding it afterwards.
-          await app.body("A").evalJS<null>(
-            `(function () {
-              var el = document.querySelector(${JSON.stringify(SCROLLER)});
-              el.scrollTop = el.scrollHeight;
-              el.dispatchEvent(new Event("scroll", { bubbles: true }));
-              return null;
-            })()`,
-          );
-          await wait(600);
-          expect(await isAtBottom(app.body("A"), SCROLLER)).toBe(true);
-
-          const episodesBeforeTail = await episodeCount(app);
-          await chooseWidth(app, "p1", "wide", "A");
-          await waitForEpisodesClosed(app, FRAME, episodesBeforeTail);
-          expect(await episodeCount(app)).toBeGreaterThan(episodesBeforeTail);
-          expect(await isAtBottom(app.body("A"), SCROLLER)).toBe(true);
 
           // ── The guard. ───────────────────────────────────────────────────
           // Every `scrollTop` the episode wrote was attributed; nothing in

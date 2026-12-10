@@ -163,9 +163,14 @@ export interface PdfViewProps {
   /**
    * What the loaded document turned out to be. Reported once per binding,
    * after the document resolves — the card's masthead says how many pages it
-   * is holding, and this surface is the only thing that knows.
+   * is holding, and this surface is the only thing that knows. `firstPage` is
+   * the first page's size at scale 1, for a host that sizes itself to the
+   * page's proportions (the preview lightbox's aspect lock).
    */
-  onDocumentInfo?: (info: { pages: number }) => void;
+  onDocumentInfo?: (info: {
+    pages: number;
+    firstPage?: { width: number; height: number };
+  }) => void;
 }
 
 /** Pages kept mounted beyond the viewport, so a scroll lands on drawn ink. */
@@ -392,7 +397,10 @@ export function PdfView({
         setDocument(doc);
         setPageSizes(sizes);
         setStatus("ready");
-        onDocumentInfoRef.current?.({ pages: doc.numPages });
+        onDocumentInfoRef.current?.({
+          pages: doc.numPages,
+          ...(sizes[0] !== undefined ? { firstPage: sizes[0] } : {}),
+        });
       } catch (error) {
         tugDevLogStore.error("pdf-view", `load failed: ${String(error)}`, {
           path,

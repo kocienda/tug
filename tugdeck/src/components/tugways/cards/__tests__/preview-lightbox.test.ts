@@ -1,0 +1,199 @@
+/**
+ * Pure-logic tests for the preview lightbox's item contract and the
+ * attachment strip's adapter onto it.
+ *
+ * The lightbox is a React surface; per the project's no-fake-DOM rule its
+ * render is the app-tests' to read. What is pinned here is the seam it
+ * stands on: which verbs an item earns, which URL an item paints from, and
+ * how the strip projects atoms and its bytes store into items — including
+ * that the item source keeps its array stable until something changes, which
+ * `useSyncExternalStore` depends on.
+ */
+
+import { describe, expect, test } from "bun:test";
+
+import {
+  itemImageUrl,
+  itemPath,
+  lightboxVerbs,
+  type PreviewLightboxItem,
+} from "../preview-lightbox";
+import {
+  attachmentLightboxItem,
+  attachmentLightboxSource,
+} from "../attachment-preview";
+import { createAtomBytesStore } from "@/lib/atom-bytes-store";
+import type { AtomSegment } from "@/lib/tug-atom-img";
+
+function imageAtom(id: string, label = "image-1"): AtomSegment {
+  return { kind: "atom", type: "image", label, value: label, id };
+}
+
+function fileAtom(id: string, name: string): AtomSegment {
+  return { kind: "atom", type: "file", label: name, value: name, id };
+}
+
+const bytesItem: PreviewLightboxItem = {
+  key: "a",
+  title: "image-1",
+  source: { kind: "image-bytes", dataUrl: "data:image/png;base64,AAAA" },
+};
+
+const pathItem: PreviewLightboxItem = {
+  key: "b",
+  title: "shot.png",
+  source: { kind: "image-path", path: "/tmp/shot.png" },
+  openable: true,
+};
+
+describe("lightboxVerbs — each verb appears only when it applies", () => {
+  test("a lone image from bytes offers Copy and nothing else but Done", () => {
+    expect(lightboxVerbs(bytesItem, 1, false)).toEqual({
+      copy: true,
+      delete: false,
+      pager: false,
+      open: false,
+    });
+  });
+
+  test("Delete follows the caller's ability to remove", () => {
+    expect(lightboxVerbs(bytesItem, 1, true).delete).toBe(true);
+  });
+
+  test("the pager appears for more than one item", () => {
+    expect(lightboxVerbs(bytesItem, 2, false).pager).toBe(true);
+  });
+
+  test("Open needs the caller's mark and a file behind the item", () => {
+    expect(lightboxVerbs(pathItem, 1, false).open).toBe(true);
+    expect(lightboxVerbs({ ...pathItem, openable: false }, 1, false).open).toBe(false);
+    // Marked openable, but bytes with no file behind them have nothing to open.
+    expect(lightboxVerbs({ ...bytesItem, openable: true }, 1, false).open).toBe(false);
+  });
+
+  test("with no item on show, only the pager can apply", () => {
+    expect(lightboxVerbs(undefined, 0, true)).toEqual({
+      copy: false,
+      delete: false,
+      pager: false,
+      open: false,
+    });
+  });
+});
+
+describe("lightboxVerbs — a PDF", () => {
+  const pdfItem: PreviewLightboxItem = {
+    key: "p",
+    title: "spec.pdf",
+    source: { kind: "pdf-path", path: "/tmp/spec.pdf" },
+    openable: true,
+  };
+
+  test("a PDF offers no Copy, and Open when its caller marks it", () => {
+    expect(lightboxVerbs(pdfItem, 1, false)).toEqual({
+      copy: false,
+      delete: false,
+      pager: false,
+      open: true,
+    });
+  });
+
+  test("a PDF has no pixels of its own to paint, and opens its path", () => {
+    expect(itemImageUrl(pdfItem)).toBeNull();
+    expect(itemPath(pdfItem)).toBe("/tmp/spec.pdf");
+  });
+});
+
+describe("item paths and pixels", () => {
+  test("an image from a path paints from the blob route", () => {
+    expect(itemImageUrl(pathItem)).toBe(
+      `/api/fs/blob?path=${encodeURIComponent("/tmp/shot.png")}`,
+    );
+    expect(itemPath(pathItem)).toBe("/tmp/shot.png");
+  });
+
+  test("an image from bytes paints its data URL and opens its file when it has one", () => {
+    expect(itemImageUrl(bytesItem)).toBe("data:image/png;base64,AAAA");
+    expect(itemPath(bytesItem)).toBeNull();
+    expect(
+      itemPath({
+        ...bytesItem,
+        source: { kind: "image-bytes", dataUrl: null, path: "/tmp/x.png" },
+      }),
+    ).toBe("/tmp/x.png");
+  });
+});
+
+describe("attachmentLightboxItem — the strip's projection", () => {
+  test("full bytes win, then the thumbnail, then the file, then nothing", () => {
+    const store = createAtomBytesStore();
+    store.put("full", {
+      content: "AAAA",
+      mediaType: "image/png",
+      thumbnailDataUrl: "data:image/png;base64,THUMB",
+      path: "/att/full.png",
+    });
+    store.put("thumb", { content: "", mediaType: "", thumbnailDataUrl: "data:image/png;base64,THUMB" });
+    store.put("disk", { content: "", mediaType: "", path: "/docs/assets/a.png" });
+    store.put("broken", { content: "", mediaType: "" });
+
+    const full = attachmentLightboxItem(imageAtom("full"), store, false);
+    expect(full.source).toEqual({
+      kind: "image-bytes",
+      dataUrl: "data:image/png;base64,AAAA",
+      path: "/att/full.png",
+    });
+    expect(attachmentLightboxItem(imageAtom("thumb"), store, false).source).toEqual({
+      kind: "image-bytes",
+      dataUrl: "data:image/png;base64,THUMB",
+    });
+    expect(attachmentLightboxItem(imageAtom("disk"), store, true)).toEqual({
+      key: "disk",
+      title: "image-1",
+      alt: "image-1",
+      openable: true,
+      source: { kind: "image-path", path: "/docs/assets/a.png" },
+    });
+    expect(attachmentLightboxItem(imageAtom("broken"), store, false).source).toEqual({
+      kind: "image-bytes",
+      dataUrl: null,
+    });
+    expect(attachmentLightboxItem(imageAtom("absent"), store, false).source).toEqual({
+      kind: "image-bytes",
+      dataUrl: null,
+    });
+  });
+});
+
+describe("attachmentLightboxSource — items over the live store", () => {
+  test("only image atoms become items", () => {
+    const store = createAtomBytesStore();
+    const source = attachmentLightboxSource(
+      [imageAtom("a", "image-1"), fileAtom("f", "notes.zip"), imageAtom("b", "image-2")],
+      store,
+      false,
+    );
+    expect(source.getItems().map((i) => i.key)).toEqual(["a", "b"]);
+  });
+
+  test("the array is stable until an item changes, and a late thumbnail reaches it", () => {
+    const store = createAtomBytesStore();
+    const source = attachmentLightboxSource([imageAtom("a")], store, false);
+    let notified = 0;
+    const unsubscribe = source.subscribe(() => {
+      notified += 1;
+    });
+
+    const before = source.getItems();
+    expect(source.getItems()).toBe(before);
+    expect(itemImageUrl(before[0] as PreviewLightboxItem)).toBeNull();
+
+    store.put("a", { content: "", mediaType: "", thumbnailDataUrl: "data:image/png;base64,LATE" });
+    expect(notified).toBe(1);
+    const after = source.getItems();
+    expect(after).not.toBe(before);
+    expect(itemImageUrl(after[0] as PreviewLightboxItem)).toBe("data:image/png;base64,LATE");
+    expect(source.getItems()).toBe(after);
+    unsubscribe();
+  });
+});

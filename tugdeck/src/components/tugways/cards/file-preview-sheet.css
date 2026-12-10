@@ -1,6 +1,6 @@
 /**
- * file-preview-sheet.css — the header thumbnail of a viewable file and the
- * sheet a click on it opens.
+ * file-preview-sheet.css — the header thumbnail of a viewable file. What a
+ * click on it opens is the deck's preview lightbox (`preview-lightbox.css`).
  *
  * The thumbnail is half again the header's file glyph box (33 px), and a
  * block header that carries one centres its whole row on it — the status
@@ -14,16 +14,11 @@
 /* @tug-pairings:
    - --tugx-block-well-bg / --tugx-block-text-color-muted   (thumbnail well and its fallback file glyph; from tugx-block.css)
    The thumbnail's only ink is the glyph it shows when there is no picture;
-   its border is the block hairline. The sheet paints no color of its own:
-   its surface is the sheet's, its buttons TugPushButton's, and the preview
-   is the file's own pixels.
+   its border is the block hairline, and the picture is the file's own pixels.
 */
 
-.tug-file-preview-thumbnail,
-.tug-file-preview-sheet {
+.tug-file-preview-thumbnail {
   --tugx-file-preview-thumb-size: 33px;
-  --tugx-file-preview-max-height: 80vh;
-  --tugx-file-preview-min-width: 640px;
 }
 
 /* A header that carries a thumbnail centres its row on it. */
@@ -70,44 +65,4 @@
  * well rather than a file icon through its clear pixels. */
 .tug-file-preview-thumbnail:not([data-status="error"]):has(> img) .tug-file-preview-thumbnail-glyph {
   display: none;
-}
-
-/* The sheet. */
-.tug-file-preview-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tugx-sheet-space-b);
-  min-height: 0;
-}
-
-.tug-file-preview-sheet-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-}
-
-.tug-file-preview-sheet[data-kind="pdf"] .tug-file-preview-sheet-body {
-  height: var(--tugx-file-preview-max-height);
-  align-items: stretch;
-}
-
-.tug-file-preview-sheet[data-kind="pdf"] .tug-file-preview-sheet-body > * {
-  flex: 1;
-  min-width: 0;
-}
-
-.tug-file-preview-sheet-image {
-  display: block;
-  max-width: 100%;
-  min-width: min(100%, var(--tugx-file-preview-min-width));
-  max-height: var(--tugx-file-preview-max-height);
-  object-fit: contain;
-}
-
-.tug-file-preview-sheet-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--tugx-sheet-space-a);
 }

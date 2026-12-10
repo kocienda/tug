@@ -1202,7 +1202,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         await kindBody(app, "overview").waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector(
-              '[data-slot="tug-attachment-preview-sheet__image"]',
+              '[data-slot="tug-preview-lightbox__image"]',
             );
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
@@ -1213,7 +1213,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
           await kindBody(app, "overview").evalJS<string>(
             `(function () {
               var img = document.querySelector(
-                '[data-slot="tug-attachment-preview-sheet__image"]',
+                '[data-slot="tug-preview-lightbox__image"]',
               );
               return JSON.stringify({
                 width: img === null ? 0 : img.naturalWidth,
@@ -1237,7 +1237,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         } | null>(
           `(function () {
             var body = document.querySelector(
-              '[data-slot="tug-attachment-preview-sheet"]',
+              '[data-slot="tug-preview-lightbox"]',
             );
             if (body === null) return null;
             var panel = body.closest(".tug-sheet-content");
@@ -1292,7 +1292,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         const chromeSizes = await kindBody(app, "overview").evalJS<string[]>(
           `Array.from(
             document.querySelectorAll(
-              '[data-slot="tug-attachment-preview-sheet"] button',
+              '[data-slot="tug-preview-lightbox"] button',
             ),
           )
             .map(function (b) {
@@ -1313,7 +1313,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         }
         await app.nativeKey("Escape");
         await kindBody(app, "overview").waitForCondition<boolean>(
-          `document.querySelector('[data-slot="tug-attachment-preview-sheet"]') === null`,
+          `document.querySelector('[data-slot="tug-preview-lightbox"]') === null`,
           { timeoutMs: 10_000 },
         );
 

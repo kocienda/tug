@@ -12,8 +12,9 @@
  *     inline line-range badge surfaces the window the model asked for.
  *     A path the deck can display — an image or a PDF — puts a
  *     `FilePreviewThumbnail` before the ref, and the header centres its
- *     row on it; a click opens the file in the preview sheet
- *     (`file-preview-sheet.tsx`). An errored read shows no thumbnail.
+ *     row on it; a click opens the file in the deck's preview lightbox
+ *     (`preview-lightbox.tsx`) as its one item, marked openable so the
+ *     lightbox offers Open. An errored read shows no thumbnail.
  *   - **Body:** `FileBlock` in `embedded` mode, fed from
  *     `tool_use_structured.file`. The structured result carries
  *     `{ content, filePath, startLine, numLines, totalLines }`
@@ -79,11 +80,15 @@ import {
 } from "@/components/tugways/body-kinds/file-block";
 
 import {
+  basename,
   FilePreviewThumbnail,
   previewKindOf,
-  useFilePreviewSheet,
   type PreviewKind,
 } from "../file-preview-sheet";
+import {
+  usePreviewLightbox,
+  type PreviewLightboxItem,
+} from "../preview-lightbox";
 import { BlockChrome } from "../../blocks/block-chrome";
 import { TugAtomRef } from "../../tug-atom-ref";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
@@ -209,6 +214,20 @@ export function readPreviewKind(
   return previewKindOf(input.file_path);
 }
 
+/**
+ * The one lightbox item a Read's thumbnail opens: the file by its path, an
+ * image or a PDF by its kind, and openable, since the file is on disk and
+ * worth a card of its own.
+ */
+export function readLightboxItem(path: string, kind: PreviewKind): PreviewLightboxItem {
+  return {
+    key: path,
+    title: basename(path),
+    source: kind === "pdf" ? { kind: "pdf-path", path } : { kind: "image-path", path },
+    openable: true,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -234,7 +253,7 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
   );
   const filePath = readInput.file_path;
   const previewKind = readPreviewKind(readInput, status);
-  const { openFilePreview, renderSheet } = useFilePreviewSheet();
+  const { openLightbox, renderSheet } = usePreviewLightbox();
   // Identity: the inline file ref. The trailing result summary (line count)
   // is computed below as `resultSummary`.
   const ref =
@@ -250,7 +269,7 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
         <FilePreviewThumbnail
           path={filePath}
           kind={previewKind}
-          onActivate={() => openFilePreview(filePath)}
+          onActivate={() => openLightbox({ items: [readLightboxItem(filePath, previewKind)] })}
         />
         {ref}
       </span>
