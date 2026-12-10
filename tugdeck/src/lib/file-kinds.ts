@@ -70,9 +70,36 @@ export function isViewableFile(path: string): boolean {
  * The tugcast URL a viewer card points an `<img>` / `<embed>` at. Relative,
  * so it resolves against the page origin in both serving modes — tugcast
  * serving the built frontend, and the Vite dev server proxying `/api`.
+ *
+ * `version` makes the URL a different one for the same path. WebKit hands
+ * back an image it has already loaded for a URL anywhere in the page, cache
+ * headers or not, so a file that is rewritten in place (a render's output,
+ * read again after each render) keeps showing its first picture, and a load
+ * that failed keeps failing, unless each look at it asks by its own URL. The
+ * route ignores the parameter.
  */
-export function blobUrl(path: string): string {
-  return `/api/fs/blob?path=${encodeURIComponent(path)}`;
+export function blobUrl(path: string, version?: string): string {
+  const base = `/api/fs/blob?path=${encodeURIComponent(path)}`;
+  return version !== undefined && version.length > 0
+    ? `${base}&v=${encodeURIComponent(version)}`
+    : base;
+}
+
+/**
+ * Answer an `<img>`'s `error` by loading its URL once more under a fresh
+ * version, and report whether it did. A blob load fails when it lands while
+ * the file is being written; the next one, a moment later, usually finds it
+ * whole. One retry, caused by the failure itself, never a timer: a second
+ * failure returns `false` and the caller shows its failed state. The mark
+ * lives on the element, so a new element (a new URL) starts over.
+ */
+export function retryImageLoadOnce(img: HTMLImageElement): boolean {
+  if (img.dataset.tugRetried !== undefined) return false;
+  img.dataset.tugRetried = "";
+  const url = new URL(img.src, window.location.href);
+  url.searchParams.set("v", `${url.searchParams.get("v") ?? ""}-retry-${Date.now()}`);
+  img.src = `${url.pathname}${url.search}`;
+  return true;
 }
 
 /**

@@ -32,7 +32,12 @@ import "./file-preview-sheet.css";
 import React from "react";
 import { FileText } from "lucide-react";
 
-import { blobUrl, classifyFileKind, type FileKind } from "@/lib/file-kinds";
+import {
+  blobUrl,
+  classifyFileKind,
+  retryImageLoadOnce,
+  type FileKind,
+} from "@/lib/file-kinds";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import {
   osThumbnailFor,
@@ -80,6 +85,12 @@ export interface FilePreviewThumbnailProps {
    * the glyph and fetches nothing. Defaults to `true`.
    */
   ready?: boolean;
+  /**
+   * What makes this look at the file its own: the image's URL carries it, so
+   * two Reads of one path, before and after the file changed, each show what
+   * was there when they ran. The Read passes its tool-use id.
+   */
+  version?: string;
   /** Activation — opens the caller's preview. */
   onActivate: () => void;
 }
@@ -97,6 +108,7 @@ export function FilePreviewThumbnail({
   path,
   kind,
   ready = true,
+  version,
   onActivate,
 }: FilePreviewThumbnailProps): React.ReactElement {
   React.useEffect(() => {
@@ -107,10 +119,12 @@ export function FilePreviewThumbnail({
     () => osThumbnailFor(path),
     () => osThumbnailFor(path),
   );
-  const src = !ready ? null : kind === "image" ? blobUrl(path) : quickLook;
+  const src = !ready ? null : kind === "image" ? blobUrl(path, version) : quickLook;
   const handleError = React.useCallback(
     (event: React.SyntheticEvent<HTMLImageElement>): void => {
-      event.currentTarget.parentElement?.setAttribute("data-status", "error");
+      const img = event.currentTarget;
+      if (retryImageLoadOnce(img)) return;
+      img.parentElement?.setAttribute("data-status", "error");
     },
     [],
   );
@@ -121,11 +135,11 @@ export function FilePreviewThumbnail({
       className="tug-file-preview-thumbnail"
       data-slot="tug-file-preview-thumbnail"
       data-kind={kind}
-      data-status={src === null ? "empty" : undefined}
+      data-status={!ready ? "pending" : src === null ? "empty" : undefined}
       aria-label={`Preview ${basename(path)}`}
       onClick={onActivate}
     >
-      {src !== null ? <img src={src} alt="" onError={handleError} /> : null}
+      {src !== null ? <img key={src} src={src} alt="" onError={handleError} /> : null}
       <FileText className="tug-file-preview-thumbnail-glyph" aria-hidden="true" />
     </button>
   );

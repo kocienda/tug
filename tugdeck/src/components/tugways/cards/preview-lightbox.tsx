@@ -61,7 +61,7 @@ import "./preview-lightbox.css";
 import * as React from "react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { blobUrl } from "@/lib/file-kinds";
+import { blobUrl, retryImageLoadOnce } from "@/lib/file-kinds";
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/lib/action-vocabulary";
 import { writeImageToNativeClipboard } from "@/lib/tug-native-clipboard";
@@ -92,7 +92,12 @@ export type PreviewLightboxSource =
       /** The file behind the bytes, when there is one (what Open opens). */
       readonly path?: string;
     }
-  | { readonly kind: "image-path"; readonly path: string }
+  | {
+      readonly kind: "image-path";
+      readonly path: string;
+      /** Carried on the URL, so this look at the file is its own (`blobUrl`). */
+      readonly version?: string;
+    }
   | { readonly kind: "pdf-path"; readonly path: string };
 
 /** One thing the lightbox shows. */
@@ -133,7 +138,7 @@ export function itemImageUrl(item: PreviewLightboxItem): string | null {
     case "image-bytes":
       return item.source.dataUrl;
     case "image-path":
-      return blobUrl(item.source.path);
+      return blobUrl(item.source.path, item.source.version);
     case "pdf-path":
       return null;
   }
@@ -632,11 +637,15 @@ export function PreviewLightbox({
             </div>
           ) : imageUrl !== null ? (
             <img
+              key={imageUrl}
               data-slot="tug-preview-lightbox__image"
               className="tug-preview-lightbox__image"
               src={imageUrl}
               alt={item?.alt ?? title}
               onLoad={handleImageLoad}
+              onError={(event) => {
+                retryImageLoadOnce(event.currentTarget);
+              }}
             />
           ) : (
             <div

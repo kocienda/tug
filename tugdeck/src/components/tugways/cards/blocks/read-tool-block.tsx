@@ -219,13 +219,23 @@ export function readPreviewKind(
 /**
  * The one lightbox item a Read's thumbnail opens: the file by its path, an
  * image or a PDF by its kind, and openable, since the file is on disk and
- * worth a card of its own.
+ * worth a card of its own. An image carries the thumbnail's `version`, so
+ * the lightbox shows the same picture the thumbnail does.
  */
-export function readLightboxItem(path: string, kind: PreviewKind): PreviewLightboxItem {
+export function readLightboxItem(
+  path: string,
+  kind: PreviewKind,
+  version?: string,
+): PreviewLightboxItem {
   return {
     key: path,
     title: basename(path),
-    source: kind === "pdf" ? { kind: "pdf-path", path } : { kind: "image-path", path },
+    source:
+      kind === "pdf"
+        ? { kind: "pdf-path", path }
+        : version !== undefined
+          ? { kind: "image-path", path, version }
+          : { kind: "image-path", path },
     openable: true,
   };
 }
@@ -273,7 +283,10 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
           path={filePath}
           kind={previewKind}
           ready={status !== "streaming"}
-          onActivate={() => openLightbox({ items: [readLightboxItem(filePath, previewKind)] })}
+          version={toolUseId}
+          onActivate={() =>
+            openLightbox({ items: [readLightboxItem(filePath, previewKind, toolUseId)] })
+          }
         />
       </span>
     ) : (

@@ -61,6 +61,13 @@
   display: none;
 }
 
+/* Until the Read has finished there is nothing to show yet, which is not the
+ * same as a file with no picture: the well stays empty rather than wearing
+ * the file glyph, which reads as a failure. */
+.tug-file-preview-thumbnail[data-status="pending"] .tug-file-preview-thumbnail-glyph {
+  visibility: hidden;
+}
+
 /* A picture hides the glyph beneath it, so a transparent image shows the
  * well rather than a file icon through its clear pixels. */
 .tug-file-preview-thumbnail:not([data-status="error"]):has(> img) .tug-file-preview-thumbnail-glyph {

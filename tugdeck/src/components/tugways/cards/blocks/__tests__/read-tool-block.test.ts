@@ -16,7 +16,8 @@ import { describe, expect, test } from "bun:test";
 
 import { readLightboxItem, readPreviewKind } from "../read-tool-block";
 import { previewKindOf } from "../../file-preview-sheet";
-import { lightboxVerbs } from "../../preview-lightbox";
+import { itemImageUrl, lightboxVerbs } from "../../preview-lightbox";
+import { blobUrl } from "@/lib/file-kinds";
 
 describe("previewKindOf", () => {
   test("images and PDFs are previewable, case-insensitively", () => {
@@ -66,6 +67,19 @@ describe("readLightboxItem", () => {
       pager: false,
       open: true,
     });
+  });
+
+  test("each Read's image asks by its own URL, and the lightbox by the thumbnail's", () => {
+    // WebKit reuses an image already loaded for a URL anywhere in the page,
+    // so two Reads of a file rewritten between them must not share one.
+    const first = readLightboxItem("/repo/out/face.png", "image", "toolu_1");
+    const second = readLightboxItem("/repo/out/face.png", "image", "toolu_2");
+    expect(itemImageUrl(first)).toBe(blobUrl("/repo/out/face.png", "toolu_1"));
+    expect(itemImageUrl(first)).not.toBe(itemImageUrl(second));
+    expect(blobUrl("/repo/out/face.png", "toolu_1")).toBe(
+      "/api/fs/blob?path=%2Frepo%2Fout%2Fface.png&v=toolu_1",
+    );
+    expect(blobUrl("/repo/out/face.png")).toBe("/api/fs/blob?path=%2Frepo%2Fout%2Fface.png");
   });
 
   test("a PDF opens from its path, with Open and no Copy", () => {
