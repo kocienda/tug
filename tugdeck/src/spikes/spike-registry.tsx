@@ -57,6 +57,7 @@ import { spike as cycleProgressionSpike } from "./spike-cycle-progression";
 import { spike as cycleGlanceSpike } from "./spike-cycle-glance";
 import { spike as wheelTurnsSpike } from "./spike-wheel-turns";
 import { spike as zoomRectsSpike } from "./spike-zoom-rects";
+import { spike as transcriptPreviewsSpike } from "./spike-transcript-previews";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -141,6 +142,7 @@ export const SPIKES: readonly SpikeDef[] = [
   cycleGlanceSpike,
   wheelTurnsSpike,
   zoomRectsSpike,
+  transcriptPreviewsSpike,
 ].sort((a, b) => a.title.localeCompare(b.title));
 
 /**

@@ -9,7 +9,31 @@
  * via `TugBadge`. No read-specific header CSS remains; the file is kept
  * as the wrapper's import target ([L19] file pair).
  *
+ * A viewable file's identity is the preview thumbnail beside the path ref,
+ * one inline row (`.read-tool-block-identity`); the thumbnail and the
+ * header's centring are `file-preview-sheet.css`'s.
+ *
  * Tuglaw cross-check:
  *  - [L19] file pair, `data-slot="read-tool-block"` (delegated via `rootSlot`).
  *  - [L20] no `--tugx-*` slot introduced.
  */
+
+.read-tool-block-identity {
+  /* Seated like a bare file ref (`.tool-call-header-detail > .tug-atom-ref`
+   * in block-header.css): fit to content, capped at the detail column, so a
+   * long name ellipsizes rather than painting over the timing and actions.
+   * The ref inside carries the clip; the thumbnail never shrinks. */
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.read-tool-block-identity > .tug-atom-ref {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

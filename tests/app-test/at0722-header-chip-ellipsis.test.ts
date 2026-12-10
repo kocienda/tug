@@ -17,11 +17,20 @@
  *  - **the chip stays in its column**: its right edge is inside the detail
  *    column's, and left of the first trailing section (the timing).
  *
+ * A `.png` is a file the deck can display, so the same header carries the
+ * preview thumbnail before the chip, and the row centres on it. Also asserts:
+ *  - **the thumbnail leads the chip**: present, and ending left of it;
+ *  - **the row is centred on it**: the status dot's vertical centre and the
+ *    thumbnail's agree to a pixel.
+ *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/components/tugways/blocks/block-header.css
  * @covers tugdeck/src/components/tugways/tug-atom-ref.css
  * @covers tugdeck/src/components/tugways/cards/blocks/read-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/read-tool-block.css
+ * @covers tugdeck/src/components/tugways/cards/file-preview-sheet.tsx
+ * @covers tugdeck/src/components/tugways/cards/file-preview-sheet.css
  */
 
 import { describe, expect, test } from "bun:test";
@@ -98,6 +107,10 @@ interface ChipReading {
   chipClientWidth: number;
   detailRight: number;
   timingLeft: number;
+  thumbRight: number | null;
+  thumbMidY: number | null;
+  dotMidY: number;
+  chipLeft: number;
 }
 
 describe.skipIf(!SHOULD_RUN)("AT0722: a long header chip ellipsizes", () => {
@@ -115,12 +128,19 @@ describe.skipIf(!SHOULD_RUN)("AT0722: a long header chip ellipsizes", () => {
                var chip = h.querySelector(".tug-atom-ref");
                var detail = h.querySelector(".tool-call-header-detail");
                var timing = h.querySelector(".tool-call-header-timing");
+               var thumb = h.querySelector(".tug-file-preview-thumbnail");
+               var dot = h.querySelector(".tool-call-header-dot");
+               var mid = function (el) { var r = el.getBoundingClientRect(); return r.top + r.height / 2; };
                return JSON.stringify({
                  chipRight: chip.getBoundingClientRect().right,
+                 chipLeft: chip.getBoundingClientRect().left,
                  chipScrollWidth: chip.scrollWidth,
                  chipClientWidth: chip.clientWidth,
                  detailRight: detail.getBoundingClientRect().right,
                  timingLeft: timing.getBoundingClientRect().left,
+                 thumbRight: thumb === null ? null : thumb.getBoundingClientRect().right,
+                 thumbMidY: thumb === null ? null : mid(thumb),
+                 dotMidY: mid(dot),
                });
              })()`,
           ),
@@ -139,6 +159,15 @@ describe.skipIf(!SHOULD_RUN)("AT0722: a long header chip ellipsizes", () => {
           reading.chipRight,
           "the chip ends left of the timing",
         ).toBeLessThanOrEqual(reading.timingLeft);
+        expect(reading.thumbRight, "a .png Read carries a preview thumbnail").not.toBeNull();
+        expect(
+          reading.thumbRight ?? Infinity,
+          "the thumbnail ends left of the chip",
+        ).toBeLessThanOrEqual(reading.chipLeft);
+        expect(
+          Math.abs((reading.thumbMidY ?? Infinity) - reading.dotMidY),
+          "the status dot is centred on the thumbnail",
+        ).toBeLessThanOrEqual(1);
 
         process.stdout.write("VERDICT: PASS\n");
       } catch (err) {

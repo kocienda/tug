@@ -1,0 +1,116 @@
+/**
+ * spike-transcript-previews.css — the header thumbnail and the sheet a click
+ * opens. Block and sheet tokens only, so every theme reads it honestly.
+ */
+
+.sp-tp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  max-width: 720px;
+}
+
+.sp-tp-command {
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The spike fills its card: the content scrolls, and the rest line is pinned
+ * at the card's bottom edge, standing in for the Session card's
+ * MODAL_REST_LINE so the sheet rests on the bottom as it will there. */
+.sp-tp-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.sp-tp-root > .sp-content {
+  flex: 1;
+  min-height: 0;
+}
+
+.sp-tp-rest-line {
+  flex: none;
+  height: 0;
+}
+
+/* A Read that carries a thumbnail centres its whole header row on it — the
+ * status dot, the tool name, the thumbnail and the file ref — rather than
+ * pinning them to the first line the way a wrapping Bash command needs. */
+.sp-tp-read > .tool-call-header {
+  align-items: center;
+}
+
+/* The header glyph becomes the picture: 33 px, half again the old 22. */
+.sp-tp-header-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.sp-tp-header-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 33px;
+  height: 33px;
+  padding: 0;
+  border-radius: var(--tug-radius-sm);
+  border: 1px solid var(--tugx-block-hairline);
+  background: var(--tugx-block-well-bg);
+  color: var(--tugx-block-text-color-muted);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.sp-tp-header-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The sheet a click opens. */
+.sp-tp-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-sheet-space-b);
+  min-height: 0;
+}
+
+.sp-tp-sheet-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.sp-tp-sheet[data-kind="pdf"] .sp-tp-sheet-body {
+  height: 80vh;
+  align-items: stretch;
+}
+
+.sp-tp-sheet[data-kind="pdf"] .sp-tp-sheet-body > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.sp-tp-sheet-image {
+  display: block;
+  max-width: 100%;
+  min-width: min(100%, 640px);
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+.sp-tp-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tugx-sheet-space-a);
+}

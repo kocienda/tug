@@ -10,6 +10,10 @@
  *     boxed atom chip). Hovering shows the full path via the ref's
  *     `title` tooltip. When `input.offset` / `input.limit` set, an
  *     inline line-range badge surfaces the window the model asked for.
+ *     A path the deck can display — an image or a PDF — puts a
+ *     `FilePreviewThumbnail` before the ref, and the header centres its
+ *     row on it; a click opens the file in the preview sheet
+ *     (`file-preview-sheet.tsx`). An errored read shows no thumbnail.
  *   - **Body:** `FileBlock` in `embedded` mode, fed from
  *     `tool_use_structured.file`. The structured result carries
  *     `{ content, filePath, startLine, numLines, totalLines }`
@@ -74,6 +78,12 @@ import {
   type FileData,
 } from "@/components/tugways/body-kinds/file-block";
 
+import {
+  FilePreviewThumbnail,
+  previewKindOf,
+  useFilePreviewSheet,
+  type PreviewKind,
+} from "../file-preview-sheet";
 import { BlockChrome } from "../../blocks/block-chrome";
 import { TugAtomRef } from "../../tug-atom-ref";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
@@ -185,6 +195,20 @@ export function composeFileData(
   };
 }
 
+/**
+ * The preview a Read's header carries: the path's viewable kind, or `null`
+ * when there is no path, the deck cannot display the file, or the read
+ * failed (a thumbnail of a file the model could not read would claim a
+ * result that does not exist).
+ */
+export function readPreviewKind(
+  input: ReadToolInput,
+  status: ToolBlockProps["status"],
+): PreviewKind | null {
+  if (status === "error") return null;
+  return previewKindOf(input.file_path);
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -209,15 +233,30 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
     [readInput, structured],
   );
   const filePath = readInput.file_path;
+  const previewKind = readPreviewKind(readInput, status);
+  const { openFilePreview, renderSheet } = useFilePreviewSheet();
   // Identity: the inline file ref. The trailing result summary (line count)
   // is computed below as `resultSummary`.
-  const identity =
+  const ref =
     filePath !== undefined && filePath.length > 0 ? (
       <TugAtomRef
         entity={{ kind: "file", path: filePath, line: readInput.offset }}
         data-slot="read-tool-block-path"
       />
     ) : undefined;
+  const identity =
+    ref !== undefined && previewKind !== null && filePath !== undefined ? (
+      <span className="read-tool-block-identity">
+        <FilePreviewThumbnail
+          path={filePath}
+          kind={previewKind}
+          onActivate={() => openFilePreview(filePath)}
+        />
+        {ref}
+      </span>
+    ) : (
+      ref
+    );
   // Errored reads carry the failure message in `textOutput` (e.g.
   // "ENOENT: no such file"). When errored, prefer the chrome's error
   // band — don't double-render through the body.
@@ -249,21 +288,24 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
       : undefined;
 
   return (
-    <BlockChrome
-      rootSlot="read-tool-block"
-      toolName={toolName}
-      identity={identity}
-      resultSummary={resultSummary}
-      status={status}
-      phase={phase}
-      caution={caution}
-      notice={
-        status === "error" && textOutput !== undefined && textOutput.length > 0
-          ? { tone: "error", text: textOutput }
-          : undefined
-      }
-    >
-      {body}
-    </BlockChrome>
+    <>
+      <BlockChrome
+        rootSlot="read-tool-block"
+        toolName={toolName}
+        identity={identity}
+        resultSummary={resultSummary}
+        status={status}
+        phase={phase}
+        caution={caution}
+        notice={
+          status === "error" && textOutput !== undefined && textOutput.length > 0
+            ? { tone: "error", text: textOutput }
+            : undefined
+        }
+      >
+        {body}
+      </BlockChrome>
+      {renderSheet()}
+    </>
   );
 };
