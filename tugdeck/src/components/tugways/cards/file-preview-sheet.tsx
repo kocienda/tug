@@ -137,7 +137,9 @@ export function FilePreviewThumbnail({
       data-kind={kind}
       data-status={!ready ? "pending" : src === null ? "empty" : undefined}
       aria-label={`Preview ${basename(path)}`}
-      onClick={onActivate}
+      // Until the Read has run there is no file to show, or only an older
+      // one: a lightbox opened then would fetch it and paint a broken image.
+      onClick={ready ? onActivate : undefined}
     >
       {src !== null ? <img key={src} src={src} alt="" onError={handleError} /> : null}
       <FileText className="tug-file-preview-thumbnail-glyph" aria-hidden="true" />

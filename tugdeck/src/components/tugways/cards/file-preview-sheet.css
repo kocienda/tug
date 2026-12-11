@@ -68,6 +68,11 @@
   visibility: hidden;
 }
 
+/* Nor does it open anything yet, so it does not offer to. */
+.tug-file-preview-thumbnail[data-status="pending"] {
+  cursor: default;
+}
+
 /* A picture hides the glyph beneath it, so a transparent image shows the
  * well rather than a file icon through its clear pixels. */
 .tug-file-preview-thumbnail:not([data-status="error"]):has(> img) .tug-file-preview-thumbnail-glyph {

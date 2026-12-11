@@ -644,7 +644,11 @@ export function PreviewLightbox({
               alt={item?.alt ?? title}
               onLoad={handleImageLoad}
               onError={(event) => {
-                retryImageLoadOnce(event.currentTarget);
+                const img = event.currentTarget;
+                if (retryImageLoadOnce(img)) return;
+                // A second failure is final: the well shows empty rather
+                // than WebKit's broken-image glyph and the alt text [L06].
+                img.setAttribute("data-status", "error");
               }}
             />
           ) : (

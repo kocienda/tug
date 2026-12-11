@@ -92,6 +92,20 @@
   object-fit: contain;
 }
 
+/* An image that could not be loaded draws nothing of its own (WebKit's
+ * broken-image glyph and the alt text), and the area shows the empty well. */
+.tug-preview-lightbox__image[data-status="error"] {
+  visibility: hidden;
+}
+
+.tug-preview-lightbox__image-area:has(> .tug-preview-lightbox__image[data-status="error"]) {
+  background-color: color-mix(
+    in srgb,
+    var(--tug7-surface-indicator-primary-normal-plain-rest) 40%,
+    transparent
+  );
+}
+
 /**
  * A PDF fills the aspect-locked area, whose ratio is its first page's, and
  * scrolls inside it: the surface is the PDF card's own, which sizes itself to
