@@ -440,10 +440,22 @@ mod tests {
         let p = parse_prompt_fence_project;
         assert_eq!(p(""), None);
         assert_eq!(p("tugprompt"), None);
-        assert_eq!(p("tugprompt project=/work/eucit"), Some("/work/eucit".into()));
-        assert_eq!(p("tugprompt project=\"/work/my app\""), Some("/work/my app".into()));
-        assert_eq!(p("tugprompt project='/work/my app'"), Some("/work/my app".into()));
-        assert_eq!(p("tugprompt project=/work/eucit/"), Some("/work/eucit".into()));
+        assert_eq!(
+            p("tugprompt project=/work/eucit"),
+            Some("/work/eucit".into())
+        );
+        assert_eq!(
+            p("tugprompt project=\"/work/my app\""),
+            Some("/work/my app".into())
+        );
+        assert_eq!(
+            p("tugprompt project='/work/my app'"),
+            Some("/work/my app".into())
+        );
+        assert_eq!(
+            p("tugprompt project=/work/eucit/"),
+            Some("/work/eucit".into())
+        );
         assert_eq!(p("tugprompt project=/"), Some("/".into()));
         assert_eq!(p("tugprompt project=eucit"), None);
         assert_eq!(p("tugprompt title=x PROJECT=/a other=y"), Some("/a".into()));
@@ -456,10 +468,18 @@ mod tests {
         let html = "<pre><code class=\"language-tugprompt\">Do &lt;it&gt;.\n</code></pre>\n";
         let mut kind = "code".to_string();
         let mut out = html.to_string();
-        apply_default_transformers(&mut kind, &mut out, "```tugprompt project=\"/w/a \\\"b\\\"\"\nDo <it>.\n```\n");
+        apply_default_transformers(
+            &mut kind,
+            &mut out,
+            "```tugprompt project=\"/w/a \\\"b\\\"\"\nDo <it>.\n```\n",
+        );
         assert_eq!(kind, "code");
         let mut out2 = html.to_string();
-        apply_default_transformers(&mut kind, &mut out2, "```tugprompt project=/w/a&b\nDo <it>.\n```\n");
+        apply_default_transformers(
+            &mut kind,
+            &mut out2,
+            "```tugprompt project=/w/a&b\nDo <it>.\n```\n",
+        );
         assert_eq!(
             out2,
             "<pre><code class=\"language-tugprompt\" data-tug-project=\"/w/a&amp;b\">Do &lt;it&gt;.\n</code></pre>\n"

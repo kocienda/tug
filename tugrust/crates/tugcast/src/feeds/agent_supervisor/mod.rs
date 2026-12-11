@@ -9243,7 +9243,9 @@ mod tests {
             let mark = format!(r#"{{"tug_session_id":"sess-cache","type":"mark","n":{marks}}}"#);
             let tx = tx.clone();
             async move {
-                tx.send(Frame::new(FeedId::CODE_OUTPUT, payload.to_vec())).await.unwrap();
+                tx.send(Frame::new(FeedId::CODE_OUTPUT, payload.to_vec()))
+                    .await
+                    .unwrap();
                 tx.send(Frame::new(FeedId::CODE_OUTPUT, mark.clone().into_bytes()))
                     .await
                     .unwrap();
@@ -9264,7 +9266,10 @@ mod tests {
         wait_forwarded(&mut forwarded, &mark).await;
         {
             let entry = entry_arc.lock().await;
-            let reading = entry.last_turn_cache.as_ref().expect("a live cost_update writes it");
+            let reading = entry
+                .last_turn_cache
+                .as_ref()
+                .expect("a live cost_update writes it");
             assert_eq!(reading.family, Some(crate::compact_then::Family::Opus));
             assert_eq!(reading.lifetime, Some(Duration::from_secs(3600)));
         }

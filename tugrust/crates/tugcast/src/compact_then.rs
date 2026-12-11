@@ -325,7 +325,12 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn reading(now: Instant, ago_mins: u64, family: Family, lifetime: Option<Duration>) -> CacheReading {
+    fn reading(
+        now: Instant,
+        ago_mins: u64,
+        family: Family,
+        lifetime: Option<Duration>,
+    ) -> CacheReading {
         CacheReading {
             at: now - Duration::from_secs(ago_mins * 60),
             family: Some(family),
@@ -341,7 +346,13 @@ mod tests {
         let now = Instant::now();
         let r = reading(now, 10, Family::Opus, Some(ONE_HOUR));
         assert_eq!(
-            choose_compactor(Some(&r), now, Some(Family::Opus), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                Some(&r),
+                now,
+                Some(Family::Opus),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Current
         );
     }
@@ -352,7 +363,13 @@ mod tests {
         let now = Instant::now();
         let r = reading(now, 61, Family::Opus, Some(ONE_HOUR));
         assert_eq!(
-            choose_compactor(Some(&r), now, Some(Family::Opus), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                Some(&r),
+                now,
+                Some(Family::Opus),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Switch("sonnet")
         );
     }
@@ -361,7 +378,13 @@ mod tests {
     fn no_reading_is_cold() {
         let now = Instant::now();
         assert_eq!(
-            choose_compactor(None, now, Some(Family::Opus), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                None,
+                now,
+                Some(Family::Opus),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Switch("sonnet")
         );
     }
@@ -371,7 +394,13 @@ mod tests {
         let now = Instant::now();
         let r = reading(now, 1, Family::Opus, None);
         assert_eq!(
-            choose_compactor(Some(&r), now, Some(Family::Opus), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                Some(&r),
+                now,
+                Some(Family::Opus),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Switch("sonnet")
         );
     }
@@ -380,7 +409,13 @@ mod tests {
     fn at_the_floor_never_switches() {
         let now = Instant::now();
         assert_eq!(
-            choose_compactor(None, now, Some(Family::Sonnet), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                None,
+                now,
+                Some(Family::Sonnet),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Current
         );
     }
@@ -389,7 +424,13 @@ mod tests {
     fn below_the_floor_never_switches() {
         let now = Instant::now();
         assert_eq!(
-            choose_compactor(None, now, Some(Family::Haiku), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                None,
+                now,
+                Some(Family::Haiku),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Current
         );
     }
@@ -398,7 +439,13 @@ mod tests {
     fn an_unranked_current_model_never_switches() {
         let now = Instant::now();
         assert_eq!(
-            choose_compactor(None, now, family_of("fable"), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                None,
+                now,
+                family_of("fable"),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Current
         );
     }
@@ -423,7 +470,13 @@ mod tests {
             );
         }
         assert_eq!(
-            choose_compactor(None, now, Some(Family::Opus), Some(Family::Sonnet), Some(200_000)),
+            choose_compactor(
+                None,
+                now,
+                Some(Family::Opus),
+                Some(Family::Sonnet),
+                Some(200_000)
+            ),
             Compactor::Switch("sonnet"),
             "the limit itself fits"
         );
@@ -434,7 +487,13 @@ mod tests {
         let now = Instant::now();
         let r = reading(now, 10, Family::Sonnet, Some(ONE_HOUR));
         assert_eq!(
-            choose_compactor(Some(&r), now, Some(Family::Opus), Some(Family::Sonnet), Some(150_000)),
+            choose_compactor(
+                Some(&r),
+                now,
+                Some(Family::Opus),
+                Some(Family::Sonnet),
+                Some(150_000)
+            ),
             Compactor::Switch("sonnet")
         );
     }
@@ -506,7 +565,10 @@ mod tests {
     #[test]
     fn another_frame_is_no_reading() {
         let v = json!({"type": "turn_complete", "modelUsage": {}});
-        assert_eq!(cache_reading_from_cost_update(&v, None, Instant::now()), None);
+        assert_eq!(
+            cache_reading_from_cost_update(&v, None, Instant::now()),
+            None
+        );
     }
 
     #[test]

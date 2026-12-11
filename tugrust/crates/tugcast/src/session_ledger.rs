@@ -18461,7 +18461,10 @@ mod tests {
                 .map(|pfe| pfe.event.file_path)
                 .collect()
         };
-        assert_eq!(paths(&["a.rs", "it's.rs"]), ["a.rs", "/proj/legacy.rs", "it's.rs"]);
+        assert_eq!(
+            paths(&["a.rs", "it's.rs"]),
+            ["a.rs", "/proj/legacy.rs", "it's.rs"]
+        );
         assert_eq!(paths(&[]), ["/proj/legacy.rs"]);
         assert_eq!(l.file_events_for_project("/proj").unwrap().len(), 4);
     }
@@ -18471,7 +18474,9 @@ mod tests {
         let l = fresh();
         seed_live(&l, "s1", "ws", "card-1", millis(0));
         let line = l.line_of("s1").expect("a seeded session wears a line");
-        let owned = l.line_ownerships([line.as_str(), "no-such-line", line.as_str()]).unwrap();
+        let owned = l
+            .line_ownerships([line.as_str(), "no-such-line", line.as_str()])
+            .unwrap();
         assert_eq!(owned.len(), 1);
         assert_eq!(owned.get(&line), l.line_ownership(&line).unwrap().as_ref());
     }

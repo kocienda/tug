@@ -29,9 +29,8 @@ use tugcast_core::protocol::{FeedId, Frame, TugSessionId};
 use super::spawn_state::SpawnState;
 use super::{AgentSupervisor, ControlError, ControlOutcome, parse_tug_session_id_payload};
 use crate::compact_then::{
-    Compactor, HeldPrompt, HeldState, choose_compactor, compact_instructions,
-    compact_then_payload, content_message_payload, family_of, prompt_text_of,
-    user_notice_payload,
+    Compactor, HeldPrompt, HeldState, choose_compactor, compact_instructions, compact_then_payload,
+    content_message_payload, family_of, prompt_text_of, user_notice_payload,
 };
 use crate::feeds::base_motion::{notice_payload, user_message_payload};
 use crate::feeds::session_scoped::SessionScopedFeed;
