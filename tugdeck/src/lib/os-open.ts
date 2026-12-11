@@ -22,9 +22,10 @@ import { openPathToHost } from "../host/declarations/services";
 /**
  * How the host opens `path`: `file` opens it in the default editor,
  * `folder` opens it in Finder, `reveal` opens Finder with the file
- * selected (highlighted) inside its containing folder.
+ * selected (highlighted) inside its containing folder, and `app` opens an
+ * existing file in its default app and never creates one.
  */
-export type OsOpenKind = "file" | "folder" | "reveal";
+export type OsOpenKind = "file" | "folder" | "reveal" | "app";
 
 /**
  * Ask the host to open `path` in the OS. `path` may be absolute or
@@ -80,4 +81,13 @@ export function revealDirectoryInFinder(path: string): void {
 
 export function openUrlInOS(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/**
+ * Open a file in the app macOS hands it to, as `open` does: a PNG in Preview,
+ * say. Unlike the `file` kind, a missing file is left missing; nothing is
+ * created to have something to open.
+ */
+export function openPathInDefaultApp(path: string): void {
+  if (path !== "") openPathInOS(path, "app");
 }

@@ -25,9 +25,15 @@
  *    item-container whose dots page the item with ←/→ while it has focus.
  *    A PDF's own arrows are its own once the reader clicks into it, and a
  *    lone PDF, with no pager, has them from the start.
- *  - **Open**, an icon button in the footer's right cell, for every item,
- *    enabled when a file is behind it. It hands the path to `OPEN_FILE`, so
- *    the file becomes a card of its own.
+ *  - **Open in Tug**, the first icon button in the footer's right cell, for
+ *    every item, enabled when a file is behind it. It hands the path to
+ *    `OPEN_FILE`, so the file becomes a card of its own.
+ *  - **Open in Default App**, next, which hands the file to macOS the way
+ *    `open` does. The host is asked about the file as the item shows
+ *    (`lib/os-default-app.ts`): the tooltip names the app ("Open in
+ *    Preview"), and a file that is gone disables the button.
+ *  - **Show in Finder**, next, which opens the file's folder with the file
+ *    selected.
  *  - **Copy**, an icon button just before Done, for every item, enabled when
  *    there is an image or a PDF to copy. Its glyph turns to a check on a
  *    confirmed write.
@@ -61,7 +67,7 @@
 import "./preview-lightbox.css";
 
 import * as React from "react";
-import { SquareArrowOutUpRight } from "lucide-react";
+import { AppWindow, FolderOpenDot, SquareArrowOutUpRight } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { blobUrl, retryImageLoadOnce } from "@/lib/file-kinds";
@@ -69,6 +75,14 @@ import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/lib/action-vocabulary";
 import { writeImageToNativeClipboard } from "@/lib/tug-native-clipboard";
 import { toBase64 } from "@/lib/attachment-upload";
+import { openPathInDefaultApp, revealPathInFinder } from "@/lib/os-open";
+import {
+  defaultAppFor,
+  openInDefaultAppLabel,
+  requestDefaultApp,
+  subscribeToDefaultApps,
+} from "@/lib/os-default-app";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useTugSheet } from "@/components/tugways/tug-sheet";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
@@ -147,24 +161,32 @@ export interface PreviewLightboxVerbs {
   readonly delete: boolean;
   readonly pager: boolean;
   readonly open: boolean;
+  readonly openInApp: boolean;
+  readonly reveal: boolean;
 }
 
 /**
- * What each verb can do over the item on show. Open and Copy are always
- * drawn for an item, and these say whether each is live: Open when a file is
- * behind it, Copy when there are pixels or a PDF. Delete appears when the
- * caller can remove, the pager for more than one item. Done is always there.
+ * What each verb can do over the item on show. Open in Tug, Open in Default
+ * App, Show in Finder and Copy are always drawn for an item, and these say
+ * whether each is live: the three that go to the file when a file is behind
+ * it, Copy when there are pixels or a PDF. (The host's answer that the file
+ * is gone disables Open in Default App on top of this.) Delete appears when
+ * the caller can remove, the pager for more than one item. Done is always
+ * there.
  */
 export function lightboxVerbs(
   item: PreviewLightboxItem | undefined,
   count: number,
   canRemove: boolean,
 ): PreviewLightboxVerbs {
+  const hasFile = item !== undefined && itemPath(item) !== null;
   return {
     copy: item !== undefined && (itemImageUrl(item) !== null || item.source.kind === "pdf-path"),
     delete: canRemove && item !== undefined,
     pager: count > 1,
-    open: item !== undefined && itemPath(item) !== null,
+    open: hasFile,
+    openInApp: hasFile,
+    reveal: hasFile,
   };
 }
 
@@ -401,13 +423,15 @@ function copyItemToClipboard(item: PreviewLightboxItem | undefined): Promise<boo
 const EMPTY_LIGHTBOX_ACTIONS = {};
 
 // Focus-group order of the keyboard stops, in Tab order. Delete and the pager
-// are conditional, and a disabled Open or Copy takes no stop; an absent
+// are conditional, and a disabled icon button takes no stop; an absent
 // stop's slot is simply missing from the ring.
 const DELETE_ORDER = 0;
 const PAGER_ORDER = 1;
 const OPEN_ORDER = 2;
-const COPY_ORDER = 3;
-const DONE_ORDER = 4;
+const OPEN_IN_APP_ORDER = 3;
+const REVEAL_ORDER = 4;
+const COPY_ORDER = 5;
+const DONE_ORDER = 6;
 
 export interface PreviewLightboxProps {
   /** The items, read through `useSyncExternalStore` ([L02]). */
@@ -450,6 +474,22 @@ export function PreviewLightbox({
   const imageUrl = item !== undefined ? itemImageUrl(item) : null;
   const pdfPath = item?.source.kind === "pdf-path" ? item.source.path : null;
   const verbs = lightboxVerbs(item, count, onRemove !== undefined);
+
+  // Open in Default App asks the host about the file each time an item with
+  // one shows: whether it is still there, and the app that would open it
+  // ([L02]). Until the answer, the button is live and generic; a press then
+  // opens what is there and never creates a file.
+  const filePath = item !== undefined ? itemPath(item) : null;
+  React.useEffect(() => {
+    if (filePath !== null) requestDefaultApp(filePath);
+  }, [filePath]);
+  const appAnswer = useSyncExternalStore(
+    subscribeToDefaultApps,
+    () => (filePath !== null ? defaultAppFor(filePath) : undefined),
+    () => (filePath !== null ? defaultAppFor(filePath) : undefined),
+  );
+  const openInAppLive = verbs.openInApp && appAnswer?.exists !== false;
+  const openInAppLabel = openInDefaultAppLabel(appAnswer);
 
   // The node exists for identity — the sheet's trapped focus rests inside
   // this root — and handles nothing. ⌘C is `routing: "native"`, so claiming
@@ -525,6 +565,8 @@ export function PreviewLightbox({
     if (verbs.delete) nodes.push(`${focusGroup}:${DELETE_ORDER}`);
     if (verbs.pager) nodes.push(pagerNode);
     if (verbs.open) nodes.push(`${focusGroup}:${OPEN_ORDER}`);
+    if (openInAppLive) nodes.push(`${focusGroup}:${OPEN_IN_APP_ORDER}`);
+    if (verbs.reveal) nodes.push(`${focusGroup}:${REVEAL_ORDER}`);
     if (verbs.copy) nodes.push(`${focusGroup}:${COPY_ORDER}`);
     nodes.push(`${focusGroup}:${DONE_ORDER}`);
     return {
@@ -536,7 +578,7 @@ export function PreviewLightbox({
       // the dots, and only an off-the-end arrow falls through to the ring.
       groups: verbs.pager ? [{ node: pagerNode, length: count }] : [],
     };
-  }, [focusGroup, verbs.copy, verbs.delete, verbs.pager, verbs.open, count]);
+  }, [focusGroup, verbs.copy, verbs.delete, verbs.pager, verbs.open, openInAppLive, verbs.reveal, count]);
   useSpatialOrder(spatialOrder);
 
   const pagerId = React.useId();
@@ -663,8 +705,9 @@ export function PreviewLightbox({
           )}
         </div>
         {/* Footer — a left cell (Delete), the centred pager, and a right cell
-            (Open, Copy, then Done). The side cells carry equal weight so the
-            dots land on the row's true centre. */}
+            (Open in Tug, Open in Default App, Show in Finder, Copy, then
+            Done). The side cells carry equal weight so the dots land on the
+            row's true centre. */}
         <div className="tug-preview-lightbox__footer">
           <div className="tug-preview-lightbox__footer-side">
             {verbs.delete ? (
@@ -719,34 +762,80 @@ export function PreviewLightbox({
           )}
           <div className="tug-preview-lightbox__footer-side tug-preview-lightbox__footer-end">
             {item !== undefined ? (
-              <TugPushButton
-                subtype="icon"
-                icon={<SquareArrowOutUpRight />}
-                emphasis="outlined"
-                role="action"
-                size={CHROME_SIZE[density].button}
-                aria-label="Open as a card"
-                data-slot="tug-preview-lightbox__open"
-                disabled={!verbs.open}
-                onClick={open}
-                focusGroup={focusGroup}
-                focusOrder={OPEN_ORDER}
-              >
-                Open
-              </TugPushButton>
-            ) : null}
-            {item !== undefined ? (
-              <BlockCopyButton
-                subtype="icon"
-                size={CHROME_SIZE[density].button}
-                emphasis="outlined"
-                aria-label={pdfPath !== null ? "Copy PDF" : "Copy image"}
-                data-slot="tug-preview-lightbox__copy"
-                disabled={!verbs.copy}
-                copyAction={() => copyItemToClipboard(item)}
-                focusGroup={focusGroup}
-                focusOrder={COPY_ORDER}
-              />
+              <>
+                <TugTooltip content="Open in Tug">
+                  <TugPushButton
+                    subtype="icon"
+                    icon={<AppWindow />}
+                    emphasis="outlined"
+                    role="action"
+                    size={CHROME_SIZE[density].button}
+                    aria-label="Open in Tug"
+                    data-slot="tug-preview-lightbox__open"
+                    disabled={!verbs.open}
+                    onClick={open}
+                    focusGroup={focusGroup}
+                    focusOrder={OPEN_ORDER}
+                  >
+                    Open in Tug
+                  </TugPushButton>
+                </TugTooltip>
+                <TugTooltip content={openInAppLabel}>
+                  <TugPushButton
+                    subtype="icon"
+                    icon={<SquareArrowOutUpRight />}
+                    emphasis="outlined"
+                    role="action"
+                    size={CHROME_SIZE[density].button}
+                    aria-label={openInAppLabel}
+                    data-slot="tug-preview-lightbox__open-in-app"
+                    disabled={!openInAppLive}
+                    onClick={() => {
+                      if (filePath !== null) openPathInDefaultApp(filePath);
+                    }}
+                    focusGroup={focusGroup}
+                    focusOrder={OPEN_IN_APP_ORDER}
+                  >
+                    {openInAppLabel}
+                  </TugPushButton>
+                </TugTooltip>
+                <TugTooltip content="Show in Finder">
+                  <TugPushButton
+                    subtype="icon"
+                    icon={<FolderOpenDot />}
+                    emphasis="outlined"
+                    role="action"
+                    size={CHROME_SIZE[density].button}
+                    aria-label="Show in Finder"
+                    data-slot="tug-preview-lightbox__reveal"
+                    disabled={!verbs.reveal}
+                    onClick={() => {
+                      if (filePath !== null) revealPathInFinder(filePath);
+                    }}
+                    focusGroup={focusGroup}
+                    focusOrder={REVEAL_ORDER}
+                  >
+                    Show in Finder
+                  </TugPushButton>
+                </TugTooltip>
+                {/* A span carries the tooltip: the copy button forwards no
+                    ref for the tooltip's trigger to hold. */}
+                <TugTooltip content={pdfPath !== null ? "Copy PDF" : "Copy Image"}>
+                  <span className="tug-preview-lightbox__tip">
+                    <BlockCopyButton
+                      subtype="icon"
+                      size={CHROME_SIZE[density].button}
+                      emphasis="outlined"
+                      aria-label={pdfPath !== null ? "Copy PDF" : "Copy image"}
+                      data-slot="tug-preview-lightbox__copy"
+                      disabled={!verbs.copy}
+                      copyAction={() => copyItemToClipboard(item)}
+                      focusGroup={focusGroup}
+                      focusOrder={COPY_ORDER}
+                    />
+                  </span>
+                </TugTooltip>
+              </>
             ) : null}
             <TugPushButton
               emphasis="primary"

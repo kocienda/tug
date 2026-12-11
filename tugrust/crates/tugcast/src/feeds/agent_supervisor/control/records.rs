@@ -13,7 +13,7 @@ use super::super::*;
 use std::collections::BTreeSet;
 use std::path::Path;
 use tugarc_core::archive::{self, ArchiveEntry, ArchiveFate};
-use tugarc_core::log::{GenerationEnd, arc_fates, arc_generations, generation_sketch_id};
+use tugarc_core::log::{GenerationEnd, arc_fates, arc_generations, arc_logs, generation_sketch_id};
 use tugarc_core::ops::{documents_dir, first_heading};
 use tugarc_core::sketch;
 use tugcast_core::ControlAction;
@@ -281,6 +281,10 @@ impl ArcRow {
 /// log records that is live, joined, or kept (an archive entry, or the newest
 /// generation's documents still on disk), and each archive entry the log
 /// does not name.
+///
+/// The log is split by name once ([`arc_logs`]) and each name's walks read only
+/// its own lines: walking the whole log once per name made this quadratic, and
+/// a long-lived checkout's log runs to tens of thousands of lines.
 fn arc_rows(paths: &Paths, repo: &Path, log_text: &str) -> Vec<ArcRow> {
     let entries = archive::all_entries(paths, repo);
     let mut names: BTreeSet<String> = arc_fates(log_text).into_keys().collect();
@@ -295,8 +299,14 @@ fn arc_rows(paths: &Paths, repo: &Path, log_text: &str) -> Vec<ArcRow> {
 
     let mut rows = Vec::new();
     let mut covered: BTreeSet<(String, String)> = BTreeSet::new();
+    let own_logs: std::collections::HashMap<&str, String> =
+        arc_logs(log_text).into_iter().collect();
     for name in &names {
-        let generations = arc_generations(log_text, name);
+        let own_log = own_logs
+            .get(name.as_str())
+            .map(String::as_str)
+            .unwrap_or("");
+        let generations = arc_generations(own_log, name);
         let newest = generations.len().saturating_sub(1);
         for (i, generation) in generations.iter().enumerate() {
             let stamp = archive::compact_stamp(&generation.started_at);
@@ -320,7 +330,7 @@ fn arc_rows(paths: &Paths, repo: &Path, log_text: &str) -> Vec<ArcRow> {
             };
             let sketch_id = entry.and_then(|e| e.sketch_id.clone()).or_else(|| {
                 (i == newest)
-                    .then(|| generation_sketch_id(log_text, name))
+                    .then(|| generation_sketch_id(own_log, name))
                     .flatten()
             });
             covered.insert((name.clone(), stamp));

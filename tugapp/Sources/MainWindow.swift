@@ -2995,6 +2995,13 @@ extension MainWindow {
                     fm.createFile(atPath: expanded, contents: nil)
                 }
                 NSWorkspace.shared.open(url)
+            case .app:
+                // The preview lightbox's Open in Default App: what `open`
+                // does. Unlike `.file`, a missing file stays missing — the
+                // lightbox asked first (`defaultApp`), and a file that went
+                // away since is not one to create.
+                guard fm.fileExists(atPath: expanded) else { return }
+                NSWorkspace.shared.open(url)
             }
         case .trashPath(let request):
             // Move an attachment to the macOS Trash. `NSWorkspace.recycle`
@@ -3094,6 +3101,24 @@ extension MainWindow {
                 let dataUrl = representation.flatMap { Self.pngDataURL(for: $0.cgImage) }
                 self.reply(.thumbnail(Thumbnail(requestId: asked.requestId, dataUrl: dataUrl)), in: replyView)
             }
+        case .defaultApp(let asked):
+            // Whether a file is there, and the app `NSWorkspace` would open it
+            // in — the preview lightbox's Open in Default App names it in its
+            // tooltip ("Open in Preview") and disables itself for a file that
+            // is gone. Always answered, so the page settles.
+            //
+            // JS-side contract: post {requestId, path} and wait for
+            // `onDefaultApp`.
+            let url = URL(fileURLWithPath: (asked.path as NSString).expandingTildeInPath)
+            let exists = !asked.path.isEmpty && FileManager.default.fileExists(atPath: url.path)
+            var appName: String? = nil
+            if exists, let appURL = NSWorkspace.shared.urlForApplication(toOpen: url) {
+                appName = FileManager.default.displayName(atPath: appURL.path)
+                if let trimmed = appName, trimmed.hasSuffix(".app") {
+                    appName = String(trimmed.dropLast(4))
+                }
+            }
+            reply(.defaultApp(DefaultApp(requestId: asked.requestId, exists: exists, appName: appName)), in: replyView)
         case .updateAction(let action):
             // The deck's one way to answer the update flow — the pill's and
             // the popover's controls all arrive here [B03]. The host maps the

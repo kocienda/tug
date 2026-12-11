@@ -763,6 +763,33 @@ pub fn generation_sketch_id(log_text: &str, arc: &str) -> Option<String> {
     id.map(str::to_owned)
 }
 
+/// The arc log split by arc name: each name the log mentions, in the order it
+/// first appears, with every line naming it, in log order.
+///
+/// Every per-name walk here ([`arc_generations`], [`generation_sketch_id`],
+/// [`generation_started_at`], `cycle::link_status`) reads only the lines that
+/// name its arc, so each answers the same over a name's own lines as over the
+/// whole log. A reader that asks about every arc walks the log once through
+/// this rather than once per name: the log only grows, and a per-name walk
+/// over all of it made a search of a long-lived checkout's arcs take seconds.
+pub fn arc_logs(log_text: &str) -> Vec<(&str, String)> {
+    let mut order: Vec<(&str, String)> = Vec::new();
+    let mut index: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for line in log_text.lines() {
+        let Some((_, name, _, _)) = split_log_line(line) else {
+            continue;
+        };
+        let slot = *index.entry(name).or_insert_with(|| {
+            order.push((name, String::new()));
+            order.len() - 1
+        });
+        let text = &mut order[slot].1;
+        text.push_str(line);
+        text.push('\n');
+    }
+    order
+}
+
 /// [`generation_started_at`] over this checkout's arc log. A missing or
 /// unreadable log is `None`, as a name the log never mentions is.
 pub fn generation_start(paths: &Paths, repo_root: &Path, arc: &str) -> Option<String> {
@@ -1549,6 +1576,39 @@ mod tests {
             ]
         );
         assert!(arc_generations(log, "absent").is_empty());
+    }
+
+    #[test]
+    fn arc_logs_splits_by_name_and_each_walk_answers_the_same_over_its_own_lines() {
+        let log = "\
+2026-11-02T00:00:00Z  a  arc-start  a.md
+2026-11-02T00:00:30Z  b  arc-start  b.md
+2026-11-02T00:01:00Z  a  arc-sketch  3f9a1c2e
+2026-11-02T00:02:00Z  b  302d43b5d1  joined
+2026-11-02T00:05:00Z  a  discarded
+2026-11-02T00:06:00Z  b  302d43b5d1  joined via card
+2026-11-03T00:00:00Z  a  arc-start  a.md
+2026-11-03T00:01:00Z  a  arc-sketch  00ff00ff
+";
+        let split = arc_logs(log);
+        let names: Vec<&str> = split.iter().map(|(n, _)| *n).collect();
+        assert_eq!(names, vec!["a", "b"], "names in first-appearance order");
+        for (name, own) in &split {
+            assert!(
+                own.lines()
+                    .all(|l| split_log_line(l).is_some_and(|(_, n, _, _)| n == *name))
+            );
+            assert_eq!(arc_generations(own, name), arc_generations(log, name));
+            assert_eq!(
+                generation_sketch_id(own, name),
+                generation_sketch_id(log, name)
+            );
+            assert_eq!(
+                generation_started_at(own, name),
+                generation_started_at(log, name)
+            );
+        }
+        assert!(arc_logs("").is_empty());
     }
 
     #[test]

@@ -1525,6 +1525,10 @@
         {
           "path": "/tmp/shots/one.png",
           "kind": "reveal"
+        },
+        {
+          "path": "/tmp/shots/one.png",
+          "kind": "app"
         }
       ],
       "refused": [
@@ -1661,6 +1665,26 @@
         {
           "requestId": "thumb-1",
           "path": "~/Documents/report.pdf"
+        }
+      ]
+    },
+    {
+      "name": "defaultApp",
+      "from": "any",
+      "samples": [
+        {
+          "requestId": "app-1",
+          "path": "/tmp/shots/one.png"
+        }
+      ],
+      "refused": [
+        "/tmp/shots/one.png",
+        {
+          "requestId": "app-1"
+        },
+        {
+          "requestId": 1,
+          "path": "/tmp/a.png"
         }
       ]
     },
@@ -2909,6 +2933,39 @@
         {
           "requestId": "thumb-1",
           "dataUrl": false
+        }
+      ]
+    },
+    {
+      "member": "onDefaultApp",
+      "to": "any",
+      "samples": [
+        {
+          "requestId": "app-1",
+          "exists": true,
+          "appName": "Preview"
+        },
+        {
+          "requestId": "app-2",
+          "exists": true,
+          "appName": null
+        },
+        {
+          "requestId": "app-3",
+          "exists": false,
+          "appName": null
+        }
+      ],
+      "refused": [
+        null,
+        {
+          "requestId": "app-1",
+          "exists": true
+        },
+        {
+          "requestId": "app-1",
+          "exists": "yes",
+          "appName": null
         }
       ]
     },

@@ -52,6 +52,8 @@ describe("lightboxVerbs — what each verb can do", () => {
       delete: false,
       pager: false,
       open: false,
+      openInApp: false,
+      reveal: false,
     });
   });
 
@@ -84,6 +86,8 @@ describe("lightboxVerbs — what each verb can do", () => {
       delete: false,
       pager: false,
       open: false,
+      openInApp: false,
+      reveal: false,
     });
   });
 });
@@ -101,6 +105,8 @@ describe("lightboxVerbs — a PDF", () => {
       delete: false,
       pager: false,
       open: true,
+      openInApp: true,
+      reveal: true,
     });
   });
 

@@ -56,6 +56,12 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
+/* The wrapper a tooltip holds around the copy button: it lays out as the
+ * button alone. */
+.tug-preview-lightbox__tip {
+  display: inline-flex;
+}
+
 /**
  * Image area — the sheet's aspect-lock region. Its `aspect-ratio` is set
  * from the image's natural size on load (square fallback before then); at

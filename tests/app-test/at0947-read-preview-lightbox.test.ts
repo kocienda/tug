@@ -4,17 +4,19 @@
  *
  * A Read of an image or a PDF carries a thumbnail in its header, and a click
  * on it opens the file in the same lightbox the attachment strip opens: one
- * item, by its path, so Open can make it a card of its own. Every item has
- * Open and Copy, icon buttons in the footer before Done.
+ * item, by its path. Every item has Open in Tug, Open in Default App, Show in
+ * Finder and Copy, icon buttons in the footer before Done.
  *
  * Asserts, on a replayed transcript holding a completed Read of a `.png` and
  * one of a `.pdf`, both real files on disk:
  *  - **the image opens painted**: the lightbox's image has loaded from the
- *    path, and the footer offers Open, Copy and Done, all live, with no
- *    pager and no Delete;
+ *    path, and the footer offers Open in Tug, Open in Default App, Show in
+ *    Finder, Copy and Done, all live, with no pager and no Delete;
+ *  - **the host names the app**: Open in Default App's label turns from the
+ *    generic words to the app the host says opens a PNG;
  *  - **Escape dismisses it**;
  *  - **the PDF opens on the PDF surface**: the image area is the PDF kind and
- *    holds the PDF view, and the footer offers Open, Copy and Done, all live.
+ *    holds the PDF view, and the footer offers the same five, all live.
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
@@ -147,9 +149,12 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
   ) as LightboxReading;
 }
 
+/** The footer's buttons, in order, each named by its slot (Done by its text). */
+const FOOTER = ["open", "open-in-app", "reveal", "copy", "Done"];
+
 describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
   test(
-    "an image and a PDF each open with Open, Copy and Done",
+    "an image and a PDF each open with the same five footer buttons",
     async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "at0947-"));
       const pngPath = path.join(dir, "swatch.png");
@@ -182,7 +187,24 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         expect(image.kind, "the image area shows an image").toBe("image");
         expect(image.copy, "an image offers Copy").toBe(true);
         expect(image.pager, "one item has no pager").toBe(false);
-        expect(image.buttons, "Open, Copy, Done, and no Delete").toEqual(["open", "copy", "Done"]);
+        expect(image.buttons, "the five, and no Delete").toEqual(FOOTER);
+
+        // The host's answer names the app, which on any Mac is one that
+        // claims a PNG; the generic words would mean it never answered.
+        await app.body("A").waitForCondition<boolean>(
+          `(function () {
+            var b = document.querySelector('[data-slot="tug-preview-lightbox__open-in-app"]');
+            var label = b === null ? "" : (b.getAttribute("aria-label") || "");
+            return label.indexOf("Open in ") === 0 && label !== "Open in Default App";
+          })()`,
+          { timeoutMs: 10_000 },
+        );
+        note(
+          "at0947 open-in-app label",
+          await app.body("A").evalJS<string>(
+            `document.querySelector('[data-slot="tug-preview-lightbox__open-in-app"]').getAttribute("aria-label")`,
+          ),
+        );
 
         await app.nativeKey("Escape");
         await app.body("A").waitForCondition<boolean>(
@@ -201,7 +223,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         expect(pdf.kind, "the image area shows a PDF").toBe("pdf");
         expect(pdf.pdf, "the PDF view is mounted").toBe(true);
         expect(pdf.copy, "a PDF offers Copy").toBe(true);
-        expect(pdf.buttons, "Open, Copy, Done").toEqual(["open", "copy", "Done"]);
+        expect(pdf.buttons, "the five").toEqual(FOOTER);
 
         process.stdout.write("VERDICT: PASS\n");
       } catch (err) {

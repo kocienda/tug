@@ -389,11 +389,12 @@ export const menuStateToHost = defineToHost<MenuStatePayload | MenuStateBodyPayl
 export const openPathToHost = defineToHost({
   name: "openPath",
   from: "any",
-  codec: obj({ path: str, kind: literal("file", "folder", "reveal") }),
+  codec: obj({ path: str, kind: literal("file", "folder", "reveal", "app") }),
   samples: [
     { path: "~/CLAUDE.md", kind: "file" },
     { path: "~/Projects", kind: "folder" },
     { path: "/tmp/shots/one.png", kind: "reveal" },
+    { path: "/tmp/shots/one.png", kind: "app" },
   ],
   refused: ["~/CLAUDE.md", { path: "~/CLAUDE.md" }, { path: "~/CLAUDE.md", kind: "edit" }],
 });
@@ -453,6 +454,20 @@ export const thumbnailPathToHost = defineToHost({
   codec: obj({ requestId: str, path: str, size: num }),
   samples: [{ requestId: "thumb-1", path: "~/Documents/report.pdf", size: 64 }],
   refused: ["~/Documents/report.pdf", { requestId: "thumb-1", path: "~/Documents/report.pdf" }],
+});
+
+/**
+ * Whether a file is there and which app `open` would hand it to, answered with
+ * `onDefaultApp` under `requestId`. The preview lightbox asks before it offers
+ * Open in Default App, so the button can name the app and stay disabled for a
+ * file that is gone.
+ */
+export const defaultAppToHost = defineToHost({
+  name: "defaultApp",
+  from: "any",
+  codec: obj({ requestId: str, path: str }),
+  samples: [{ requestId: "app-1", path: "/tmp/shots/one.png" }],
+  refused: ["/tmp/shots/one.png", { requestId: "app-1" }, { requestId: 1, path: "/tmp/a.png" }],
 });
 
 /** A session's two renderings, which the save panel's format popup chooses between. */
@@ -883,6 +898,22 @@ export const thumbnailToPage = defineToPage({
     { requestId: "thumb-2", dataUrl: null },
   ],
   refused: [null, { requestId: "thumb-1" }, { requestId: "thumb-1", dataUrl: false }],
+});
+
+/**
+ * The answer to `defaultApp`: whether the file exists, and the display name of
+ * the app that opens it, or null when it is gone or no app claims its type.
+ */
+export const defaultAppToPage = defineToPage({
+  member: "onDefaultApp",
+  to: "any",
+  codec: obj({ requestId: str, exists: bool, appName: nullable(str) }),
+  samples: [
+    { requestId: "app-1", exists: true, appName: "Preview" },
+    { requestId: "app-2", exists: true, appName: null },
+    { requestId: "app-3", exists: false, appName: null },
+  ],
+  refused: [null, { requestId: "app-1", exists: true }, { requestId: "app-1", exists: "yes", appName: null }],
 });
 
 /** One presentation sample of a metered layer: ms from arming, position, opacity. */

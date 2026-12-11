@@ -66,6 +66,8 @@ describe("readLightboxItem", () => {
       delete: false,
       pager: false,
       open: true,
+      openInApp: true,
+      reveal: true,
     });
   });
 
@@ -91,6 +93,8 @@ describe("readLightboxItem", () => {
       delete: false,
       pager: false,
       open: true,
+      openInApp: true,
+      reveal: true,
     });
   });
 });

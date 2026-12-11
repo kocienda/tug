@@ -408,23 +408,18 @@ fn in_wait_order(entries: Vec<OpenItem>, cycles: &[&CycleRecord]) -> Vec<OpenIte
 
 /// The arcs whose newest generation the log reads as open.
 fn open_arcs(log: &str) -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
-    for line in log.lines() {
-        if let Some((_, name, _, _)) = crate::log::split_log_line(line) {
-            if !names.iter().any(|n| n == name) {
-                names.push(name.to_string());
-            }
-        }
-    }
-    names
+    // One split of the log by name, each name's walks over its own lines:
+    // walking the whole log once per name is quadratic in a long-lived log.
+    crate::log::arc_logs(log)
         .into_iter()
-        .filter(|name| {
+        .filter(|(name, own_log)| {
             let link = CycleArc {
-                name: name.clone(),
-                created: crate::log::generation_started_at(log, name),
+                name: name.to_string(),
+                created: crate::log::generation_started_at(own_log, name),
             };
-            crate::cycle::link_status(log, &link) == LinkStatus::Open
+            crate::cycle::link_status(own_log, &link) == LinkStatus::Open
         })
+        .map(|(name, _)| name.to_string())
         .collect()
 }
 

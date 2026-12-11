@@ -727,9 +727,10 @@ struct ClipboardWriteImage: Decodable, Equatable {
 /// `openPath`: hand a path to the OS.
 struct OpenPath: Decodable, Equatable {
     /// `file` opens it in its editor, `folder` in Finder, and `reveal`
-    /// selects it in its folder.
+    /// selects it in its folder. `app` opens an existing file in its default
+    /// app, as `open` does, and never creates one.
     enum Kind: String, Decodable, Equatable {
-        case file, folder, reveal
+        case file, folder, reveal, app
     }
 
     var path: String
@@ -799,6 +800,13 @@ struct ThumbnailPath: Decodable, Equatable {
     var requestId: String
     var path: String
     var size: Double
+}
+
+/// `defaultApp`: whether a file is there and which app opens it, answered
+/// with `onDefaultApp`.
+struct DefaultAppRequest: Decodable, Equatable {
+    var requestId: String
+    var path: String
 }
 
 /// `exportSession`: a session's two renderings, which the save panel's
@@ -1172,6 +1180,36 @@ enum TrashResult: Codable, Equatable {
     }
 }
 
+/// `onDefaultApp`: whether the file exists, and the display name of the app
+/// `NSWorkspace` would open it in, or nil when it is gone or none claims it.
+struct DefaultApp: Codable, Equatable {
+    var requestId: String
+    var exists: Bool
+    var appName: String?
+
+    private enum CodingKeys: String, CodingKey { case requestId, exists, appName }
+
+    init(requestId: String, exists: Bool, appName: String?) {
+        self.requestId = requestId
+        self.exists = exists
+        self.appName = appName
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        requestId = try container.decode(String.self, forKey: .requestId)
+        exists = try container.decode(Bool.self, forKey: .exists)
+        appName = try container.decodeValueOrNull(String.self, forKey: .appName)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(requestId, forKey: .requestId)
+        try container.encode(exists, forKey: .exists)
+        try container.encode(appName, forKey: .appName)
+    }
+}
+
 /// `onThumbnail`: a PNG data URL, or nil when QuickLook had nothing — sent
 /// all the same, so the page settles rather than timing out.
 struct Thumbnail: Codable, Equatable {
@@ -1257,7 +1295,7 @@ enum ToHostName: String, CaseIterable {
     // The host's services.
     case sourceTree, reloadAllModules, choosePath, getSettings, setTheme, tooltipDelay, sessionNotify, notifyCheck
     case clipboardRead, clipboardWrite, clipboardWriteImage, menuState
-    case openPath, lookUpInDictionary, spellingGuesses, rememberSpelling, trashPath, restorePath, thumbnailPath
+    case openPath, lookUpInDictionary, spellingGuesses, rememberSpelling, trashPath, restorePath, thumbnailPath, defaultApp
     case exportSession, sharePreview, shareSave, shareRender, shareHello, shareRenderReady, shareRenderHtml
     case shareCopy, sharePick
     case updateAction, dictation, pageZoom, hostFrames
@@ -1359,6 +1397,7 @@ enum ToHost {
     case trashPath(TrashPath)
     case restorePath(RestorePath)
     case thumbnailPath(ThumbnailPath)
+    case defaultApp(DefaultAppRequest)
     case exportSession(ExportSession)
     case sharePreview(SharePreview)
     case shareRender(ShareRender)
@@ -1433,6 +1472,7 @@ enum ToHost {
         case .trashPath: return .trashPath(try read(TrashPath.self))
         case .restorePath: return .restorePath(try read(RestorePath.self))
         case .thumbnailPath: return .thumbnailPath(try read(ThumbnailPath.self))
+        case .defaultApp: return .defaultApp(try read(DefaultAppRequest.self))
         case .exportSession: return .exportSession(try read(ExportSession.self))
         case .sharePreview: return .sharePreview(try read(SharePreview.self))
         case .shareRender: return .shareRender(try read(ShareRender.self))
@@ -1553,7 +1593,7 @@ enum ToPageMember: String, CaseIterable {
     // Page lifecycle.
     case onBodyBind, onBodyState, onBodyVisibility, onBodyTheme, onPlanStarted
     // The host's services.
-    case onSettingsLoaded, onPathChosen, onDragFiles, onExportDone, onShareDone, onShareDocument, onShareHtmlRequest, onShareRendered, onClipboardRead, onSpellingGuesses, onNotifyStatus, onTrashResult, onThumbnail, onHostFrames
+    case onSettingsLoaded, onPathChosen, onDragFiles, onExportDone, onShareDone, onShareDocument, onShareHtmlRequest, onShareRendered, onClipboardRead, onSpellingGuesses, onNotifyStatus, onTrashResult, onThumbnail, onDefaultApp, onHostFrames
     case onDictation, onUpdateState, onPageZoom, onActivationClick, onNetworkPath, onScrollPhase
 }
 
@@ -1581,6 +1621,7 @@ enum ToPage {
     case notifyStatus(NotifyStatus)
     case trashResult(TrashResult)
     case thumbnail(Thumbnail)
+    case defaultApp(DefaultApp)
     case hostFrames(HostFramesReply)
     case pageZoom(PageZoom)
     case activationClick(ActivationClick)
@@ -1613,6 +1654,7 @@ enum ToPage {
         case .notifyStatus: return .onNotifyStatus
         case .trashResult: return .onTrashResult
         case .thumbnail: return .onThumbnail
+        case .defaultApp: return .onDefaultApp
         case .hostFrames: return .onHostFrames
         case .pageZoom: return .onPageZoom
         case .activationClick: return .onActivationClick
@@ -1649,6 +1691,7 @@ enum ToPage {
         case .notifyStatus(let status): return try? encoder.encode(status)
         case .trashResult(let result): return try? encoder.encode(result)
         case .thumbnail(let thumbnail): return try? encoder.encode(thumbnail)
+        case .defaultApp(let answer): return try? encoder.encode(answer)
         case .hostFrames(let reply): return try? encoder.encode(reply)
         case .pageZoom(let zoom): return try? encoder.encode(zoom)
         case .activationClick(let click): return try? encoder.encode(click)
@@ -1688,6 +1731,7 @@ enum ToPage {
             case .onNotifyStatus: return .success(.notifyStatus(try read(NotifyStatus.self)))
             case .onTrashResult: return .success(.trashResult(try read(TrashResult.self)))
             case .onThumbnail: return .success(.thumbnail(try read(Thumbnail.self)))
+            case .onDefaultApp: return .success(.defaultApp(try read(DefaultApp.self)))
             case .onHostFrames: return .success(.hostFrames(try read(HostFramesReply.self)))
             case .onPageZoom: return .success(.pageZoom(try read(PageZoom.self)))
             case .onActivationClick: return .success(.activationClick(try read(ActivationClick.self)))
