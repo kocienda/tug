@@ -5,7 +5,7 @@
  * PDF, per `lib/file-kinds.ts`) gets one, unless the read failed; any other
  * path keeps the plain file ref. `previewKindOf` is the path half, shared
  * with any other surface that wants the thumbnail. `readLightboxItem` is
- * what a click on the thumbnail opens: the file as one openable lightbox item,
+ * what a click on the thumbnail opens: the file as one lightbox item,
  * whose verbs `lightboxVerbs` reads.
  *
  * No DOM: per the project's testing policy these are `bun:test` pure-logic
@@ -87,7 +87,7 @@ describe("readLightboxItem", () => {
     expect(item.title).toBe("License.pdf");
     expect(item.source).toEqual({ kind: "pdf-path", path: "/repo/docs/License.pdf" });
     expect(lightboxVerbs(item, 1, false)).toEqual({
-      copy: false,
+      copy: true,
       delete: false,
       pager: false,
       open: true,

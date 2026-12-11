@@ -129,15 +129,6 @@ export interface AttachmentPreviewProps {
    */
   deletable?: boolean;
   /**
-   * Offer Open in the lightbox, so an image can become a card of its own.
-   * For a surface whose attachments are files worth opening — the Text
-   * card's assets. Omitted for the prompt, the transcript and the rail, whose
-   * attachments live under the instance's attachment folder, where opening
-   * one as a card is not something a reader wants.
-   * @default false
-   */
-  openable?: boolean;
-  /**
    * How much room the surface can spare for pictures.
    *
    * `comfortable` (the default) is the Session card's: a card read at a
@@ -321,13 +312,12 @@ function snapshotKey(snap: ReadonlyArray<TileSnapshot>): string {
 export function attachmentLightboxItem(
   atom: AtomSegment,
   bytesStore: AtomBytesStore,
-  openable: boolean,
 ): PreviewLightboxItem {
   const id = atom.id ?? "";
   const entry = id.length > 0 ? bytesStore.get(id) : null;
   const path =
     entry?.path !== undefined && entry.path.length > 0 ? entry.path : undefined;
-  const base = { key: id, title: atom.value, alt: atom.label, openable };
+  const base = { key: id, title: atom.value, alt: atom.label };
   if (entry !== null && entry.content.length > 0 && entry.mediaType.length > 0) {
     return {
       ...base,
@@ -360,7 +350,6 @@ function sameItem(a: PreviewLightboxItem, b: PreviewLightboxItem): boolean {
     a.key !== b.key ||
     a.title !== b.title ||
     a.alt !== b.alt ||
-    a.openable !== b.openable ||
     a.source.kind !== b.source.kind ||
     a.source.path !== b.source.path
   ) {
@@ -381,14 +370,13 @@ function sameItem(a: PreviewLightboxItem, b: PreviewLightboxItem): boolean {
 export function attachmentLightboxSource(
   atoms: ReadonlyArray<AtomSegment>,
   bytesStore: AtomBytesStore,
-  openable: boolean,
 ): PreviewLightboxItemSource {
   const images = atoms.filter((a) => a.type === "image");
   let last: ReadonlyArray<PreviewLightboxItem> | null = null;
   return {
     subscribe: (listener) => bytesStore.subscribe(listener),
     getItems: () => {
-      const next = images.map((a) => attachmentLightboxItem(a, bytesStore, openable));
+      const next = images.map((a) => attachmentLightboxItem(a, bytesStore));
       const prev = last;
       if (
         prev !== null &&
@@ -484,7 +472,6 @@ export const AttachmentPreview = React.forwardRef<
     atoms,
     bytesStore,
     deletable = false,
-    openable = false,
     density = "comfortable",
     className,
     "data-testid": dataTestid,
@@ -560,7 +547,7 @@ export const AttachmentPreview = React.forwardRef<
       }
       const images = atoms.filter((a) => a.type === "image");
       openLightbox({
-        items: attachmentLightboxSource(atoms, bytesStore, openable),
+        items: attachmentLightboxSource(atoms, bytesStore),
         startIndex: Math.max(images.indexOf(atom), 0),
         density,
         onRemove: deletable
@@ -571,7 +558,7 @@ export const AttachmentPreview = React.forwardRef<
           : undefined,
       });
     },
-    [openLightbox, atoms, bytesStore, deletable, openable, density, dispatchRemove],
+    [openLightbox, atoms, bytesStore, deletable, density, dispatchRemove],
   );
 
   // A transcript image chip is an annotation, and its click reaches the

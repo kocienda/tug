@@ -4,17 +4,17 @@
  *
  * A Read of an image or a PDF carries a thumbnail in its header, and a click
  * on it opens the file in the same lightbox the attachment strip opens: one
- * item, by its path, marked openable because the file is on disk and worth a
- * card of its own. Copy is for images only; Open is for both.
+ * item, by its path, so Open can make it a card of its own. Every item has
+ * Open and Copy, icon buttons in the footer before Done.
  *
  * Asserts, on a replayed transcript holding a completed Read of a `.png` and
  * one of a `.pdf`, both real files on disk:
  *  - **the image opens painted**: the lightbox's image has loaded from the
- *    path, and the lightbox offers Copy, Open and Done, with no pager and no
- *    Delete;
+ *    path, and the footer offers Open, Copy and Done, all live, with no
+ *    pager and no Delete;
  *  - **Escape dismisses it**;
  *  - **the PDF opens on the PDF surface**: the image area is the PDF kind and
- *    holds the PDF view, and the lightbox offers Open and Done with no Copy.
+ *    holds the PDF view, and the footer offers Open, Copy and Done, all live.
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
@@ -133,7 +133,13 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
            pager: box.querySelector(".tug-preview-lightbox__dot") !== null,
            pdf: box.querySelector('[data-slot="tug-preview-lightbox__pdf"]') !== null,
            buttons: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer button"))
-             .map(function (b) { return (b.textContent || "").trim(); })
+             .map(function (b) {
+               var slot = b.getAttribute("data-slot") || "";
+               var name = slot.indexOf("tug-preview-lightbox__") === 0
+                 ? slot.slice("tug-preview-lightbox__".length)
+                 : (b.textContent || "").trim();
+               return b.disabled ? name + " (disabled)" : name;
+             })
              .filter(function (t) { return t.length > 0; }),
          });
        })()`,
@@ -143,7 +149,7 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
 
 describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
   test(
-    "an image opens with Copy and Open, a PDF with Open alone",
+    "an image and a PDF each open with Open, Copy and Done",
     async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "at0947-"));
       const pngPath = path.join(dir, "swatch.png");
@@ -176,7 +182,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         expect(image.kind, "the image area shows an image").toBe("image");
         expect(image.copy, "an image offers Copy").toBe(true);
         expect(image.pager, "one item has no pager").toBe(false);
-        expect(image.buttons, "Open before Done, and no Delete").toEqual(["Open", "Done"]);
+        expect(image.buttons, "Open, Copy, Done, and no Delete").toEqual(["open", "copy", "Done"]);
 
         await app.nativeKey("Escape");
         await app.body("A").waitForCondition<boolean>(
@@ -194,8 +200,8 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         note(`at0947 pdf: ${JSON.stringify(pdf)}`);
         expect(pdf.kind, "the image area shows a PDF").toBe("pdf");
         expect(pdf.pdf, "the PDF view is mounted").toBe(true);
-        expect(pdf.copy, "a PDF offers no Copy").toBe(false);
-        expect(pdf.buttons, "Open before Done").toEqual(["Open", "Done"]);
+        expect(pdf.copy, "a PDF offers Copy").toBe(true);
+        expect(pdf.buttons, "Open, Copy, Done").toEqual(["open", "copy", "Done"]);
 
         process.stdout.write("VERDICT: PASS\n");
       } catch (err) {

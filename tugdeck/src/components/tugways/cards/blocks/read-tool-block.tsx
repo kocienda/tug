@@ -14,7 +14,7 @@
  *     `FilePreviewThumbnail` as the header's accessory, the first of
  *     the right-hand sections, and the header centres its row on it;
  *     a click opens the file in the deck's preview lightbox
- *     (`preview-lightbox.tsx`) as its one item, marked openable so the
+ *     (`preview-lightbox.tsx`) as its one item, with a file behind it so the
  *     lightbox offers Open. An errored read shows no thumbnail, and the
  *     thumbnail fetches nothing until the read has finished, since the file
  *     may be written by a command in the same message.
@@ -219,8 +219,8 @@ export function readPreviewKind(
 
 /**
  * The one lightbox item a Read's thumbnail opens: the file by its path, an
- * image or a PDF by its kind, and openable, since the file is on disk and
- * worth a card of its own. An image carries the thumbnail's `version`, so
+ * image or a PDF by its kind, so the lightbox's Open makes it a card of its
+ * own. An image carries the thumbnail's `version`, so
  * the lightbox shows the same picture the thumbnail does.
  */
 export function readLightboxItem(
@@ -237,7 +237,6 @@ export function readLightboxItem(
         : version !== undefined
           ? { kind: "image-path", path, version }
           : { kind: "image-path", path },
-    openable: true,
   };
 }
 

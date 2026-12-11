@@ -1304,10 +1304,10 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
             .filter(function (s) { return s.length > 0; })`,
         );
         note("sheet chrome sizes", JSON.stringify(chromeSizes));
-        // Copy and Done. This sheet was opened from a POST, which is
+        // Open, Copy and Done. This sheet was opened from a POST, which is
         // read-only — there is no Delete on a picture already in the channel,
         // which is claim 4's own rule restated from the sheet's side.
-        expect(chromeSizes.length, "Copy and Done").toBe(2);
+        expect(chromeSizes.length, "Open, Copy and Done").toBe(3);
         for (const size of chromeSizes) {
           expect(size, "every control is at the rail's scale").toBe("sm");
         }

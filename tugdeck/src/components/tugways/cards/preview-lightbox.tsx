@@ -19,16 +19,18 @@
  *    area takes the first page's proportions, so the sheet keeps its
  *    aspect-locked sizing.
  *
- * The chrome is fixed and each verb appears only when it applies
- * ({@link lightboxVerbs}):
- *  - **Copy**, in the top bar, for an image.
+ * The chrome is fixed ({@link lightboxVerbs}); the top bar is the title alone:
  *  - **Delete**, in the footer's left cell, when the caller can remove items.
  *  - **The pager**, in the centre, for more than one item: a roving
  *    item-container whose dots page the item with ←/→ while it has focus.
  *    A PDF's own arrows are its own once the reader clicks into it, and a
  *    lone PDF, with no pager, has them from the start.
- *  - **Open**, before Done, for an item its caller marks openable. It hands the
- *    path to `OPEN_FILE`, so the file becomes a card of its own.
+ *  - **Open**, an icon button in the footer's right cell, for every item,
+ *    enabled when a file is behind it. It hands the path to `OPEN_FILE`, so
+ *    the file becomes a card of its own.
+ *  - **Copy**, an icon button just before Done, for every item, enabled when
+ *    there is an image or a PDF to copy. Its glyph turns to a check on a
+ *    confirmed write.
  *  - **Done**, last, is the default: seeded and wearing the persistent default
  *    ring, so Return dismisses.
  *
@@ -59,6 +61,7 @@
 import "./preview-lightbox.css";
 
 import * as React from "react";
+import { SquareArrowOutUpRight } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { blobUrl, retryImageLoadOnce } from "@/lib/file-kinds";
@@ -109,12 +112,6 @@ export interface PreviewLightboxItem {
   /** The image's alternative text. Defaults to the title. */
   readonly alt?: string;
   readonly source: PreviewLightboxSource;
-  /**
-   * Offer Open for this item. The caller's to decide, never inferred from a
-   * path: a sent attachment has a path too, under the instance's attachment
-   * folder, and opening that as a card is not something a reader wants.
-   */
-  readonly openable?: boolean;
 }
 
 /**
@@ -153,23 +150,21 @@ export interface PreviewLightboxVerbs {
 }
 
 /**
- * Each verb appears only when it applies: Copy for an image, Delete when the
- * caller can remove, the pager for more than one item, Open for an openable
- * item with a file behind it. Done is always there.
+ * What each verb can do over the item on show. Open and Copy are always
+ * drawn for an item, and these say whether each is live: Open when a file is
+ * behind it, Copy when there are pixels or a PDF. Delete appears when the
+ * caller can remove, the pager for more than one item. Done is always there.
  */
 export function lightboxVerbs(
   item: PreviewLightboxItem | undefined,
   count: number,
   canRemove: boolean,
 ): PreviewLightboxVerbs {
-  const isImage =
-    item !== undefined &&
-    (item.source.kind === "image-bytes" || item.source.kind === "image-path");
   return {
-    copy: isImage,
+    copy: item !== undefined && (itemImageUrl(item) !== null || item.source.kind === "pdf-path"),
     delete: canRemove && item !== undefined,
     pager: count > 1,
-    open: item !== undefined && item.openable === true && itemPath(item) !== null,
+    open: item !== undefined && itemPath(item) !== null,
   };
 }
 
@@ -206,10 +201,10 @@ const SHEET_GEOMETRY: Record<
  */
 const CHROME_SIZE: Record<
   PreviewLightboxDensity,
-  { button: "sm" | "md"; copy: "sm" | "md" }
+  { button: "sm" | "md" }
 > = {
-  comfortable: { button: "md", copy: "md" },
-  compact: { button: "sm", copy: "sm" },
+  comfortable: { button: "md" },
+  compact: { button: "sm" },
 };
 
 // ---------------------------------------------------------------------------
@@ -375,6 +370,28 @@ async function copyImageToClipboard(url: string): Promise<boolean> {
   }
 }
 
+/**
+ * Write a PDF to the clipboard. The host reads the bytes as an `NSImage`,
+ * which takes a PDF as readily as a bitmap and writes it as one, so the same
+ * bridge serves both. Outside Tug.app there is no clipboard path for it.
+ */
+async function copyPdfToClipboard(path: string): Promise<boolean> {
+  try {
+    const blob = await (await fetch(blobUrl(path))).blob();
+    return writeImageToNativeClipboard(toBase64(new Uint8Array(await blob.arrayBuffer())));
+  } catch {
+    return false;
+  }
+}
+
+/** Copy the item on show: its pixels, or its PDF. */
+function copyItemToClipboard(item: PreviewLightboxItem | undefined): Promise<boolean> {
+  if (item === undefined) return Promise.resolve(false);
+  if (item.source.kind === "pdf-path") return copyPdfToClipboard(item.source.path);
+  const url = itemImageUrl(item);
+  return url === null ? Promise.resolve(false) : copyImageToClipboard(url);
+}
+
 // ---------------------------------------------------------------------------
 // The sheet body
 // ---------------------------------------------------------------------------
@@ -383,12 +400,13 @@ async function copyImageToClipboard(url: string): Promise<boolean> {
  *  the registration is not a fresh object on every render. */
 const EMPTY_LIGHTBOX_ACTIONS = {};
 
-// Focus-group order of the keyboard stops, in Tab order. Copy, Delete and
-// Open are conditional; an absent stop's slot is simply missing from the ring.
-const COPY_ORDER = 0;
-const DELETE_ORDER = 1;
-const PAGER_ORDER = 2;
-const OPEN_ORDER = 3;
+// Focus-group order of the keyboard stops, in Tab order. Delete and the pager
+// are conditional, and a disabled Open or Copy takes no stop; an absent
+// stop's slot is simply missing from the ring.
+const DELETE_ORDER = 0;
+const PAGER_ORDER = 1;
+const OPEN_ORDER = 2;
+const COPY_ORDER = 3;
 const DONE_ORDER = 4;
 
 export interface PreviewLightboxProps {
@@ -504,10 +522,10 @@ export function PreviewLightbox({
   const spatialOrder = React.useMemo<SpatialOrder>(() => {
     const pagerNode = `${focusGroup}:${PAGER_ORDER}`;
     const nodes: string[] = [];
-    if (verbs.copy) nodes.push(`${focusGroup}:${COPY_ORDER}`);
     if (verbs.delete) nodes.push(`${focusGroup}:${DELETE_ORDER}`);
     if (verbs.pager) nodes.push(pagerNode);
     if (verbs.open) nodes.push(`${focusGroup}:${OPEN_ORDER}`);
+    if (verbs.copy) nodes.push(`${focusGroup}:${COPY_ORDER}`);
     nodes.push(`${focusGroup}:${DONE_ORDER}`);
     return {
       rings: [
@@ -599,25 +617,10 @@ export function PreviewLightbox({
         onFocus={handleRootFocus}
         onPointerDownCapture={handleRootPointerDown}
       >
-        {/* Top bar — the title at the left, the actions at the right. The
-            sheet runs with `hideHeader`, so this bar owns the title. */}
+        {/* Top bar — the title. The sheet runs with `hideHeader`, so this
+            bar owns it. */}
         <div data-slot="tug-preview-lightbox__bar" className="tug-preview-lightbox__bar">
           <span className="tug-preview-lightbox__title">{title}</span>
-          <div className="tug-preview-lightbox__actions">
-            {verbs.copy ? (
-              <BlockCopyButton
-                subtype="text"
-                size={CHROME_SIZE[density].copy}
-                emphasis="outlined"
-                aria-label="Copy image"
-                data-slot="tug-preview-lightbox__copy"
-                disabled={imageUrl === null}
-                copyAction={() => copyImageToClipboard(imageUrl ?? "")}
-                focusGroup={focusGroup}
-                focusOrder={COPY_ORDER}
-              />
-            ) : null}
-          </div>
         </div>
         <div
           ref={imageAreaRef}
@@ -660,8 +663,8 @@ export function PreviewLightbox({
           )}
         </div>
         {/* Footer — a left cell (Delete), the centred pager, and a right cell
-            (Open, then Done). The side cells carry equal weight so the dots
-            land on the row's true centre. */}
+            (Open, Copy, then Done). The side cells carry equal weight so the
+            dots land on the row's true centre. */}
         <div className="tug-preview-lightbox__footer">
           <div className="tug-preview-lightbox__footer-side">
             {verbs.delete ? (
@@ -715,18 +718,35 @@ export function PreviewLightbox({
             />
           )}
           <div className="tug-preview-lightbox__footer-side tug-preview-lightbox__footer-end">
-            {verbs.open ? (
+            {item !== undefined ? (
               <TugPushButton
+                subtype="icon"
+                icon={<SquareArrowOutUpRight />}
                 emphasis="outlined"
                 role="action"
                 size={CHROME_SIZE[density].button}
-                minWidth={minWidth}
+                aria-label="Open as a card"
+                data-slot="tug-preview-lightbox__open"
+                disabled={!verbs.open}
                 onClick={open}
                 focusGroup={focusGroup}
                 focusOrder={OPEN_ORDER}
               >
                 Open
               </TugPushButton>
+            ) : null}
+            {item !== undefined ? (
+              <BlockCopyButton
+                subtype="icon"
+                size={CHROME_SIZE[density].button}
+                emphasis="outlined"
+                aria-label={pdfPath !== null ? "Copy PDF" : "Copy image"}
+                data-slot="tug-preview-lightbox__copy"
+                disabled={!verbs.copy}
+                copyAction={() => copyItemToClipboard(item)}
+                focusGroup={focusGroup}
+                focusOrder={COPY_ORDER}
+              />
             ) : null}
             <TugPushButton
               emphasis="primary"

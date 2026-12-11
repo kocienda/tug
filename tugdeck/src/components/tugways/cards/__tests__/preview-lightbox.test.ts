@@ -43,11 +43,10 @@ const pathItem: PreviewLightboxItem = {
   key: "b",
   title: "shot.png",
   source: { kind: "image-path", path: "/tmp/shot.png" },
-  openable: true,
 };
 
-describe("lightboxVerbs — each verb appears only when it applies", () => {
-  test("a lone image from bytes offers Copy and nothing else but Done", () => {
+describe("lightboxVerbs — what each verb can do", () => {
+  test("a lone image from bytes can be copied, and has no file to open", () => {
     expect(lightboxVerbs(bytesItem, 1, false)).toEqual({
       copy: true,
       delete: false,
@@ -64,11 +63,19 @@ describe("lightboxVerbs — each verb appears only when it applies", () => {
     expect(lightboxVerbs(bytesItem, 2, false).pager).toBe(true);
   });
 
-  test("Open needs the caller's mark and a file behind the item", () => {
+  test("Open needs a file behind the item, whoever shows it", () => {
     expect(lightboxVerbs(pathItem, 1, false).open).toBe(true);
-    expect(lightboxVerbs({ ...pathItem, openable: false }, 1, false).open).toBe(false);
-    // Marked openable, but bytes with no file behind them have nothing to open.
-    expect(lightboxVerbs({ ...bytesItem, openable: true }, 1, false).open).toBe(false);
+    // A sent attachment's bytes carry their file, so it opens too.
+    const withFile: PreviewLightboxItem = {
+      ...bytesItem,
+      source: { kind: "image-bytes", dataUrl: "data:image/png;base64,AAAA", path: "/att/a.png" },
+    };
+    expect(lightboxVerbs(withFile, 1, false).open).toBe(true);
+  });
+
+  test("an item with no pixels yet has nothing to copy", () => {
+    const empty: PreviewLightboxItem = { ...bytesItem, source: { kind: "image-bytes", dataUrl: null } };
+    expect(lightboxVerbs(empty, 1, false).copy).toBe(false);
   });
 
   test("with no item on show, only the pager can apply", () => {
@@ -86,12 +93,11 @@ describe("lightboxVerbs — a PDF", () => {
     key: "p",
     title: "spec.pdf",
     source: { kind: "pdf-path", path: "/tmp/spec.pdf" },
-    openable: true,
   };
 
-  test("a PDF offers no Copy, and Open when its caller marks it", () => {
+  test("a PDF can be copied and opened", () => {
     expect(lightboxVerbs(pdfItem, 1, false)).toEqual({
-      copy: false,
+      copy: true,
       delete: false,
       pager: false,
       open: true,
@@ -137,28 +143,27 @@ describe("attachmentLightboxItem — the strip's projection", () => {
     store.put("disk", { content: "", mediaType: "", path: "/docs/assets/a.png" });
     store.put("broken", { content: "", mediaType: "" });
 
-    const full = attachmentLightboxItem(imageAtom("full"), store, false);
+    const full = attachmentLightboxItem(imageAtom("full"), store);
     expect(full.source).toEqual({
       kind: "image-bytes",
       dataUrl: "data:image/png;base64,AAAA",
       path: "/att/full.png",
     });
-    expect(attachmentLightboxItem(imageAtom("thumb"), store, false).source).toEqual({
+    expect(attachmentLightboxItem(imageAtom("thumb"), store).source).toEqual({
       kind: "image-bytes",
       dataUrl: "data:image/png;base64,THUMB",
     });
-    expect(attachmentLightboxItem(imageAtom("disk"), store, true)).toEqual({
+    expect(attachmentLightboxItem(imageAtom("disk"), store)).toEqual({
       key: "disk",
       title: "image-1",
       alt: "image-1",
-      openable: true,
       source: { kind: "image-path", path: "/docs/assets/a.png" },
     });
-    expect(attachmentLightboxItem(imageAtom("broken"), store, false).source).toEqual({
+    expect(attachmentLightboxItem(imageAtom("broken"), store).source).toEqual({
       kind: "image-bytes",
       dataUrl: null,
     });
-    expect(attachmentLightboxItem(imageAtom("absent"), store, false).source).toEqual({
+    expect(attachmentLightboxItem(imageAtom("absent"), store).source).toEqual({
       kind: "image-bytes",
       dataUrl: null,
     });
@@ -171,14 +176,13 @@ describe("attachmentLightboxSource — items over the live store", () => {
     const source = attachmentLightboxSource(
       [imageAtom("a", "image-1"), fileAtom("f", "notes.zip"), imageAtom("b", "image-2")],
       store,
-      false,
     );
     expect(source.getItems().map((i) => i.key)).toEqual(["a", "b"]);
   });
 
   test("the array is stable until an item changes, and a late thumbnail reaches it", () => {
     const store = createAtomBytesStore();
-    const source = attachmentLightboxSource([imageAtom("a")], store, false);
+    const source = attachmentLightboxSource([imageAtom("a")], store);
     let notified = 0;
     const unsubscribe = source.subscribe(() => {
       notified += 1;
