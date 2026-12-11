@@ -62,13 +62,8 @@
 }
 
 /* Until the Read has finished there is nothing to show yet, which is not the
- * same as a file with no picture: the well stays empty rather than wearing
- * the file glyph, which reads as a failure. */
-.tug-file-preview-thumbnail[data-status="pending"] .tug-file-preview-thumbnail-glyph {
-  visibility: hidden;
-}
-
-/* Nor does it open anything yet, so it does not offer to. */
+ * same as a file with no picture: the well wears a spinner rather than the
+ * file glyph, and opens nothing, so it does not offer to. */
 .tug-file-preview-thumbnail[data-status="pending"] {
   cursor: default;
 }

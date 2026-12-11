@@ -32,6 +32,8 @@ import "./file-preview-sheet.css";
 import React from "react";
 import { FileText } from "lucide-react";
 
+import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
+
 import {
   blobUrl,
   classifyFileKind,
@@ -142,7 +144,19 @@ export function FilePreviewThumbnail({
       onClick={ready ? onActivate : undefined}
     >
       {src !== null ? <img key={src} src={src} alt="" onError={handleError} /> : null}
-      <FileText className="tug-file-preview-thumbnail-glyph" aria-hidden="true" />
+      {ready ? (
+        <FileText className="tug-file-preview-thumbnail-glyph" aria-hidden="true" />
+      ) : (
+        // Waiting on the Read, which can sit behind a long command: a spinner
+        // says so, where an empty well reads as a failed picture.
+        <TugProgressIndicator
+          variant="spinner"
+          state="running"
+          tone="inherit"
+          size={14}
+          aria-hidden="true"
+        />
+      )}
     </button>
   );
 }
