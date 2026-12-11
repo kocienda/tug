@@ -422,11 +422,12 @@ function copyItemToClipboard(item: PreviewLightboxItem | undefined): Promise<boo
  *  the registration is not a fresh object on every render. */
 const EMPTY_LIGHTBOX_ACTIONS = {};
 
-// Focus-group order of the keyboard stops, in Tab order. Delete and the pager
-// are conditional, and a disabled icon button takes no stop; an absent
-// stop's slot is simply missing from the ring.
-const DELETE_ORDER = 0;
-const PAGER_ORDER = 1;
+// Focus-group order of the keyboard stops, in Tab order: the pager in the top
+// bar, then the footer left to right. The pager and Delete are conditional,
+// and a disabled icon button takes no stop; an absent stop's slot is simply
+// missing from the ring.
+const PAGER_ORDER = 0;
+const DELETE_ORDER = 1;
 const OPEN_ORDER = 2;
 const OPEN_IN_APP_ORDER = 3;
 const REVEAL_ORDER = 4;
@@ -579,8 +580,8 @@ export function PreviewLightbox({
   const spatialOrder = React.useMemo<SpatialOrder>(() => {
     const pagerNode = `${focusGroup}:${PAGER_ORDER}`;
     const nodes: string[] = [];
-    if (verbs.delete) nodes.push(`${focusGroup}:${DELETE_ORDER}`);
     if (verbs.pager) nodes.push(pagerNode);
+    if (verbs.delete) nodes.push(`${focusGroup}:${DELETE_ORDER}`);
     if (verbs.open) nodes.push(`${focusGroup}:${OPEN_ORDER}`);
     if (openInAppLive) nodes.push(`${focusGroup}:${OPEN_IN_APP_ORDER}`);
     if (verbs.reveal) nodes.push(`${focusGroup}:${REVEAL_ORDER}`);
@@ -683,10 +684,47 @@ export function PreviewLightbox({
         onFocus={handleRootFocus}
         onPointerDownCapture={handleRootPointerDown}
       >
-        {/* Top bar — the title. The sheet runs with `hideHeader`, so this
-            bar owns it. */}
+        {/* Top bar — the title, and the pager at its end for more than one
+            item. The sheet runs with `hideHeader`, so this bar owns it. The
+            pager lives here rather than in the footer so the footer's buttons
+            never share a row with it. */}
         <div data-slot="tug-preview-lightbox__bar" className="tug-preview-lightbox__bar">
           <span className="tug-preview-lightbox__title">{title}</span>
+          {verbs.pager ? (
+            <div
+              ref={pager.attachRoot}
+              onKeyDown={pager.onKeyDown}
+              data-slot="tug-preview-lightbox__pager"
+              className="tug-preview-lightbox__pager"
+              role="tablist"
+              aria-label="Item"
+            >
+              {items.map((it, i) => (
+                <button
+                  key={it.key.length > 0 ? `id-${it.key}` : `pos-${i}`}
+                  ref={(el) => {
+                    dotRefs.current[i] = el;
+                  }}
+                  type="button"
+                  className="tug-preview-lightbox__dot"
+                  data-active={i === index ? "" : undefined}
+                  data-off={i < windowStart || i > windowEnd ? "" : undefined}
+                  data-more={
+                    (i === windowStart && i > 0) || (i === windowEnd && i < count - 1)
+                      ? ""
+                      : undefined
+                  }
+                  role="tab"
+                  aria-selected={i === index ? "true" : "false"}
+                  aria-label={it.title}
+                  onClick={() => {
+                    pager.setCursor(i);
+                    setIndex(clamp(i));
+                  }}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
         <div
           ref={imageAreaRef}
@@ -728,10 +766,9 @@ export function PreviewLightbox({
             />
           )}
         </div>
-        {/* Footer — a left cell (Delete), the centred pager, and a right cell
-            (Open in Tug, Open in Default App, Show in Finder, Copy, then
-            Done). The side cells carry equal weight so the dots land on the
-            row's true centre. */}
+        {/* Footer — Delete at the start, and at the end Open in Tug, Open in
+            Default App, Show in Finder, Copy, then Done. Each cell is as wide
+            as its buttons, the space between them taking up the slack. */}
         <div className="tug-preview-lightbox__footer">
           <div className="tug-preview-lightbox__footer-side">
             {verbs.delete ? (
@@ -750,46 +787,6 @@ export function PreviewLightbox({
               </TugPushButton>
             ) : null}
           </div>
-          {verbs.pager ? (
-            <div
-              ref={pager.attachRoot}
-              onKeyDown={pager.onKeyDown}
-              data-slot="tug-preview-lightbox__pager"
-              className="tug-preview-lightbox__pager"
-              role="tablist"
-              aria-label="Item"
-            >
-              {items.map((it, i) => (
-                <button
-                  key={it.key.length > 0 ? `id-${it.key}` : `pos-${i}`}
-                  ref={(el) => {
-                    dotRefs.current[i] = el;
-                  }}
-                  type="button"
-                  className="tug-preview-lightbox__dot"
-                  data-active={i === index ? "" : undefined}
-                  data-off={i < windowStart || i > windowEnd ? "" : undefined}
-                  data-more={
-                    (i === windowStart && i > 0) || (i === windowEnd && i < count - 1)
-                      ? ""
-                      : undefined
-                  }
-                  role="tab"
-                  aria-selected={i === index ? "true" : "false"}
-                  aria-label={it.title}
-                  onClick={() => {
-                    pager.setCursor(i);
-                    setIndex(clamp(i));
-                  }}
-                />
-              ))}
-            </div>
-          ) : (
-            <div
-              data-slot="tug-preview-lightbox__pager"
-              className="tug-preview-lightbox__pager"
-            />
-          )}
           <div className="tug-preview-lightbox__footer-side tug-preview-lightbox__footer-end">
             {item !== undefined ? (
               <>

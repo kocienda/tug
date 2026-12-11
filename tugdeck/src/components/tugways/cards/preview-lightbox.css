@@ -130,10 +130,10 @@
 }
 
 /**
- * Footer — a three-part flex row: a left cell (Delete), the centred paging
- * dots, and the right cell (Open, then Done). The outer cells carry equal
- * weight so the dots cell sits on the row's true centre (under the image)
- * while Done stays at the trailing edge.
+ * Footer — a left cell (Delete) and a right cell (the icon buttons, then
+ * Done), each as wide as its buttons, with the slack between them. Neither
+ * cell ever narrows below its buttons, so they can never overlap; the pager
+ * lives in the top bar.
  */
 .tug-preview-lightbox__footer {
   display: flex;
@@ -142,22 +142,19 @@
 }
 
 .tug-preview-lightbox__footer-side {
-  flex: 1 1 0;
+  flex: 0 0 auto;
   display: flex;
-  min-width: 0;
   /* The sheet's A gap between buttons, as in `.tug-sheet-actions`. */
   gap: var(--tugx-sheet-space-a);
 }
 
 .tug-preview-lightbox__footer-end {
-  justify-content: flex-end;
+  margin-left: auto;
 }
 
 /**
- * Paging dots — the centred cell, a roving item-container. `flex: 0 0 auto`
- * keeps it sized to its dots so the two side cells split the remaining width
- * evenly, landing the cluster on the row's centre. Empty (zero-width) for a
- * single item.
+ * Paging dots — at the end of the top bar, a roving item-container sized to
+ * its dots, the title taking the rest of the bar. Absent for a single item.
  *
  * Focus language: the dots are too small to ring individually, so the WHOLE
  * SET rings — the container carries the key-view ring (the global

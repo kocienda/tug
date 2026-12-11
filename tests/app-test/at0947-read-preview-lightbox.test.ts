@@ -142,8 +142,10 @@ interface LightboxReading {
   active: number;
   /** Dots the pager draws (not `display: none`). */
   visibleDots: number;
-  /** Whether the pager's box overlaps the first right-hand footer button's. */
-  pagerOverlaps: boolean;
+  /** The pager sits in the top bar, wholly above the image area. */
+  pagerOnTop: boolean;
+  /** No two footer buttons overlap. */
+  footerClear: boolean;
   /** Every footer icon button is at least as wide as it is tall. */
   buttonsWhole: boolean;
   pdf: boolean;
@@ -165,11 +167,20 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
              .findIndex(function (d) { return d.hasAttribute("data-active"); }),
            visibleDots: Array.from(box.querySelectorAll(".tug-preview-lightbox__dot"))
              .filter(function (d) { return getComputedStyle(d).display !== "none"; }).length,
-           pagerOverlaps: (function () {
+           pagerOnTop: (function () {
              var p = box.querySelector('[data-slot="tug-preview-lightbox__pager"]');
-             var b = box.querySelector(".tug-preview-lightbox__footer-end button");
-             if (p === null || b === null) return false;
-             return p.getBoundingClientRect().right > b.getBoundingClientRect().left;
+             var a = box.querySelector('[data-slot="tug-preview-lightbox__image-area"]');
+             if (p === null || a === null) return false;
+             return p.closest('[data-slot="tug-preview-lightbox__bar"]') !== null &&
+               p.getBoundingClientRect().bottom <= a.getBoundingClientRect().top;
+           })(),
+           footerClear: (function () {
+             var rs = Array.from(box.querySelectorAll(".tug-preview-lightbox__footer button"))
+               .map(function (b) { return b.getBoundingClientRect(); });
+             for (var i = 1; i < rs.length; i += 1) {
+               if (rs[i].left < rs[i - 1].right - 0.5) return false;
+             }
+             return true;
            })(),
            buttonsWhole: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer-end button"))
              .every(function (b) {
@@ -235,7 +246,8 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         expect(image.pager, "the transcript's assets are paged").toBe(true);
         expect(image.active, "it opens on the image that was clicked").toBe(0);
         expect(image.visibleDots, "the pager shows five of the eight").toBe(5);
-        expect(image.pagerOverlaps, "the pager stays clear of the buttons").toBe(false);
+        expect(image.pagerOnTop, "the pager is in the top bar, above the image").toBe(true);
+        expect(image.footerClear, "no footer button overlaps another").toBe(true);
         expect(image.buttonsWhole, "the footer's buttons keep their size").toBe(true);
         expect(image.buttons, "the five, and no Delete").toEqual(FOOTER);
 
