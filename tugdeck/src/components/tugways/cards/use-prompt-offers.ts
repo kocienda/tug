@@ -4,11 +4,17 @@
  * A `tugprompt` fence is drawn by the markdown enhance pass, which knows
  * nothing of the card it is in, so the frame it builds can only be copied.
  * This hook is the card's half: handed to the block as part of its
- * `onAnnotated`, it adopts the frames after every pass, enables Run and Edit
- * first once the turn that wrote the prompt has finished, and on a press
- * opens a new Session card with the prompt.
+ * `onAnnotated`, it adopts the frames after every pass, enables Use here,
+ * Run and Edit first once the turn that wrote the prompt has finished, and
+ * on a press puts the prompt where the control says.
  *
- * Both presses go through the shell's `run-command-in-new-session`, the one
+ * Use here puts the prompt in this card's own composer, unsent, through the
+ * card's own prompt insert target, as a drop on the composer does: an empty
+ * composer takes it as it is, and a draft in progress keeps its text and
+ * gets the prompt on a line of its own. It is the prompt for this session
+ * to take next, such as the one to send after a compaction.
+ *
+ * Run and Edit first go through the shell's `run-command-in-new-session`, the one
  * door that opens a card for a first turn: the card is placed by the deck's
  * opening rule from this card, flashed, and spawned in the fence's project,
  * or this card's when the fence names none. Run sends the prompt as the new
@@ -36,19 +42,23 @@ import React from "react";
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
+import { useSessionPromptInsertTarget } from "@/components/tugways/use-prompt-insert-target";
+import type { CodeSessionStore } from "@/lib/code-session-store";
 import { promptOfferFrames, promptOfferPress, syncPromptOfferFrame } from "@/lib/markdown/enhance-prompt-offer";
 
 /**
  * `promptsFinal` is whether the message the block renders has finished
- * streaming; until it has, the prompt may still change, so Run and Edit
- * first stay off.
+ * streaming; until it has, the prompt may still change, so the controls
+ * stay off. `session` is the card's own session, whose composer Use here
+ * writes into.
  *
  * Returns the callback to hand `TugMarkdownBlock` as (part of) `onAnnotated`.
  */
-export function usePromptOffers(promptsFinal: boolean): (container: HTMLElement) => void {
+export function usePromptOffers(promptsFinal: boolean, session: CodeSessionStore): (container: HTMLElement) => void {
   const cardId = useCardId();
-  const live = React.useRef({ cardId, promptsFinal });
-  live.current = { cardId, promptsFinal };
+  const insertTarget = useSessionPromptInsertTarget(session);
+  const live = React.useRef({ cardId, promptsFinal, insertTarget });
+  live.current = { cardId, promptsFinal, insertTarget };
 
   const listening = React.useRef<{ container: HTMLElement; release: () => void } | null>(null);
 
@@ -70,11 +80,16 @@ export function usePromptOffers(promptsFinal: boolean): (container: HTMLElement)
           const press = promptOfferPress(event.target, container);
           if (press === null) return;
           event.preventDefault();
+          if (press.action === "here") {
+            live.current.insertTarget.raise();
+            live.current.insertTarget.insertText(press.prompt, [], null);
+            return;
+          }
           dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
             prompt: press.prompt,
             originCardId: origin,
             ...(press.project !== null ? { projectDir: press.project } : {}),
-            ...(press.seed ? { seed: true } : {}),
+            ...(press.action === "edit" ? { seed: true } : {}),
           });
         };
         container.addEventListener("click", onClick);
@@ -88,7 +103,7 @@ export function usePromptOffers(promptsFinal: boolean): (container: HTMLElement)
     [sync],
   );
 
-  // The message settling is what enables Run and Edit first, and no store says so.
+  // The message settling is what enables the controls, and no store says so.
   React.useLayoutEffect(() => {
     sync();
   }, [cardId, promptsFinal, sync]);

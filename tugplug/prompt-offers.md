@@ -1,14 +1,16 @@
 # Prompts the user can run from the transcript
 
-The Session card can run a prompt for the user. A fenced block whose language is `tugprompt` is drawn as a **prompt offer**: the prompt set as prose under an accent rail, with three controls. **Run** opens a new Session card and sends the prompt as its first turn, **Edit first** opens the same card with the prompt in its composer, unsent, and **Copy** copies it. You never run an offer and you are never told that one ran.
+The Session card can run a prompt for the user. A fenced block whose language is `tugprompt` is drawn as a **prompt offer**: the prompt set as prose under an accent rail, with four controls. **Use here** puts the prompt in the composer of the card it is in, unsent, for this session to take next. **Run** opens a new Session card and sends the prompt as its first turn, **Edit first** opens the same card with the prompt in its composer, unsent, and **Copy** copies it. You never run an offer and you are never told that one ran.
 
 ## When to offer
 
-**Write a prompt offer when you have written a prompt for the user to give to a session.** The user asked you to draft a prompt for another session, for work in another checkout, or for a fresh session to pick up where this one stops: that prompt is an offer. An offer says *give this to a session*, so write one only when that is what you mean.
+**Write a prompt offer whenever you write a prompt for the user to give to a session, this one included.** The user asked you to draft a prompt for another session, for work in another checkout, for a fresh session to pick up where this one stops, or for this session to be given after a compaction, a clear or a break: every one of those is an offer. The last is the commonest, and Use here is made for it. An offer says *give this to a session*, so write one only when that is what you mean.
 
-**A prompt quoted as an example is a plain fence.** A prompt shown to explain how to phrase something, a prompt from a transcript you are discussing, or a template with blanks to fill in goes in a `text` fence. A prompt the user must edit before it makes sense cannot be run as written, so it is an illustration: use a plain fence and say what to change. The card treats the two differently on purpose, so that the offer's look keeps meaning *run this*.
+**A prompt quoted as an example is a plain fence.** A prompt shown to explain how to phrase something, a prompt from a transcript you are discussing, or a template with blanks to fill in goes in a `text` fence. A prompt with a placeholder the user must fill in before it makes sense cannot be run as written, so it is an illustration: use a plain fence and say what to change. The card treats the two differently on purpose, so that the offer's look keeps meaning *run this*.
 
-**Work you can do here is not an offer.** When the work belongs to this session, do it. An offer is for a prompt meant for another session: one in another project, one the user wants to start fresh, or one whose timing is theirs to choose.
+**A prompt that is complete as written is an offer, even when the user might change it.** Write the prompt you recommend, whole, and say in the sentence before the fence what the user might want to change, such as whether the work runs on an arc. Edit first and Use here both leave the prompt unsent for exactly that. Never drop to a plain fence because a choice is the user's.
+
+**Work you can do now is not an offer.** When the user wants the work done in this turn, do it rather than writing a prompt for it. A prompt is for work whose timing is the user's: after a compaction, in a fresh session, or in another project.
 
 ## The fence
 
@@ -30,8 +32,9 @@ Cover it with a test that runs the command against an empty database.
 
 ## What happens when it runs
 
-- **Run and Edit first are not live until your turn has finished**, because the prompt is not final until then.
+- **Use here, Run and Edit first are not live until your turn has finished**, because the prompt is not final until then.
+- **Use here puts the prompt in this card's composer, unsent.** The user sends it when they choose, after compacting or clearing first if they mean to; a draft already in the composer keeps its text. `project=` has no effect on it.
 - **Run opens a new session and sends the prompt at once.** **Edit first** opens one with the prompt in its composer for the user to change and send. Neither touches the session you are in, and nothing the new session does reaches you.
-- **Every way out joins the lines of a paragraph.** Run, Edit first and Copy each rejoin a paragraph that was hard-wrapped by mistake, and keep blank lines, list items and the inside of nested code fences exactly as written. That is a repair, not permission: write each paragraph on one line.
+- **Every way out joins the lines of a paragraph.** Use here, Run, Edit first and Copy each rejoin a paragraph that was hard-wrapped by mistake, and keep blank lines, list items and the inside of nested code fences exactly as written. That is a repair, not permission: write each paragraph on one line.
 
 Outside a Session card, and in a copy of the transcript as Markdown, a `tugprompt` fence reads as an ordinary `text` fence, so an offer costs nothing where it cannot be run.

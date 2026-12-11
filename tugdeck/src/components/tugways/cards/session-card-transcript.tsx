@@ -1389,8 +1389,9 @@ const StreamedTextGate: React.FC<StreamedTextGateProps> = ({
  * The same callback is what makes a runnable offer in the prose live: each
  * pass hands the block to {@link useRunOffers}, keyed under `runScope` (the
  * message), with `commandsFinal` saying whether the turn has finished.
- * A prompt offer is made live the same way, its Run and Edit first waiting on
- * the same `commandsFinal`. A statement of arcs in the prose is made live the
+ * A prompt offer is made live the same way, its controls waiting on the same
+ * `commandsFinal`, and its Use here writing into `session`'s composer. A
+ * statement of arcs in the prose is made live the
  * same way, its rows read
  * against the cycles of the project the annotation resolves against, and
  * `sessionId` is the card's session, whose own queued arcs a restated fence
@@ -1403,10 +1404,11 @@ const AssistantTextBody: React.FC<{
   runScope: string;
   commandsFinal: boolean;
   sessionId: string;
-}> = ({ streamingStore, streamingPath, annotation, runScope, commandsFinal, sessionId }) => {
+  session: CodeSessionStore;
+}> = ({ streamingStore, streamingPath, annotation, runScope, commandsFinal, sessionId, session }) => {
   const { onAnnotated: portalsAnnotated, portals } = useAnnotationPortals(annotation);
   const offersAnnotated = useRunOffers(runScope, commandsFinal);
-  const promptsAnnotated = usePromptOffers(commandsFinal);
+  const promptsAnnotated = usePromptOffers(commandsFinal, session);
   const arcsAnnotated = useArcStatements(annotation?.commitRoot ?? null, sessionId);
   const onAnnotated = React.useCallback(
     (container: HTMLElement): void => {
@@ -1768,6 +1770,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
             runScope={message.messageKey}
             commandsFinal={committed}
             sessionId={session.tugSessionId}
+            session={session}
           />
         </StreamedTextGate>,
       );

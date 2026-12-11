@@ -19,9 +19,10 @@
  * markdown renderer keeps only an info string's first word.
  *
  * Every way out of the frame sends the prompt through {@link reflowPrompt}:
- * Copy here, and Run and Edit first once a surface adopts the frame. A frame
- * as built can only be copied; its Run and Edit first are built disabled and
- * hidden by CSS until a surface that can start a session adopts it with
+ * Copy here, and Use here, Run and Edit first once a surface adopts the
+ * frame. A frame as built can only be copied; its other controls are built
+ * disabled and hidden by CSS until a surface that has a composer and can
+ * start a session adopts it with
  * {@link syncPromptOfferFrame}, and reads a press with
  * {@link promptOfferPress}.
  *
@@ -65,6 +66,14 @@ export const PROMPT_OFFER_RUN_CLASS = "tugx-md-prompt-run";
  *  in its composer, unsent. */
 export const PROMPT_OFFER_EDIT_CLASS = "tugx-md-prompt-edit";
 
+/** The class of the Use here control: put the prompt in the composer of the
+ *  card the offer is in, unsent — the prompt for this session to take next,
+ *  as after a compaction. */
+export const PROMPT_OFFER_HERE_CLASS = "tugx-md-prompt-here";
+
+/** Every control that waits for a surface to adopt the frame. */
+const ADOPTED_CONTROL_CLASSES = [PROMPT_OFFER_HERE_CLASS, PROMPT_OFFER_EDIT_CLASS, PROMPT_OFFER_RUN_CLASS] as const;
+
 /** Lucide `Play` icon (24×24 viewBox) — Run. */
 const RUN_ICON: ReadonlyArray<IconChild> = [
   { tag: "polygon", attrs: { points: "6 3 20 12 6 21 6 3" } },
@@ -77,6 +86,14 @@ const EDIT_ICON: ReadonlyArray<IconChild> = [
     tag: "path",
     attrs: { d: "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" },
   },
+];
+
+/** Lucide `ArrowDownToLine` icon (24×24 viewBox) — Use here: down into the
+ *  composer below. */
+const HERE_ICON: ReadonlyArray<IconChild> = [
+  { tag: "path", attrs: { d: "M12 17V3" } },
+  { tag: "path", attrs: { d: "m6 11 6 6 6-6" } },
+  { tag: "path", attrs: { d: "M19 21H5" } },
 ];
 
 /** Build a control that waits for a surface to adopt the frame. */
@@ -152,6 +169,7 @@ export function buildPromptOfferFrame(pre: HTMLElement, codeEl: HTMLElement): HT
 
   const actions = document.createElement("span");
   actions.className = "tugx-md-chrome-actions tugx-md-prompt-actions";
+  actions.appendChild(buildOfferButton(PROMPT_OFFER_HERE_CLASS, "Use here: put in this session's prompt", HERE_ICON));
   actions.appendChild(buildOfferButton(PROMPT_OFFER_EDIT_CLASS, "Edit first in a new session", EDIT_ICON));
   actions.appendChild(buildCopyButton(() => reflowPrompt(fenceText(codeEl)), "Copy prompt"));
   actions.appendChild(buildOfferButton(PROMPT_OFFER_RUN_CLASS, "Run in a new session", RUN_ICON));
@@ -189,37 +207,44 @@ export function promptOfferProject(frame: HTMLElement): string | null {
 }
 
 /**
- * Adopt a frame: show Run and Edit first, and enable them when `canRun`,
+ * Adopt a frame: show Use here, Run and Edit first, and enable them when `canRun`,
  * which is whether the prompt is final (its turn has finished, so the text
  * can no longer change under the press). Idempotent; writes nothing that is
  * already so.
  */
 export function syncPromptOfferFrame(frame: HTMLElement, canRun: boolean): void {
   if (frame.dataset.runnable === undefined) frame.dataset.runnable = "";
-  for (const cls of [PROMPT_OFFER_RUN_CLASS, PROMPT_OFFER_EDIT_CLASS]) {
+  for (const cls of ADOPTED_CONTROL_CLASSES) {
     const button = frame.querySelector<HTMLButtonElement>(`.${cls}`);
     if (button !== null && button.disabled === canRun) button.disabled = !canRun;
   }
 }
 
-/** What a press on a prompt offer's Run or Edit first asks for. */
+/**
+ * Which control was pressed: `run` sends the prompt as a new session's first
+ * turn, `edit` leaves it in a new session's composer, unsent, and `here`
+ * puts it in the composer of the card the offer is in, unsent.
+ */
+export type PromptOfferAction = "run" | "edit" | "here";
+
+/** What a press on a prompt offer's Use here, Run or Edit first asks for. */
 export interface PromptOfferPress {
   /** The prompt, reflowed. */
   prompt: string;
-  /** The project the fence names, or `null` for the card's own. */
+  /** The project the fence names, or `null` for the card's own. A `here`
+   *  press stays in the card's own session whatever the fence names. */
   project: string | null;
-  /** Leave the prompt in the new card's composer, unsent: Edit first. */
-  seed: boolean;
+  action: PromptOfferAction;
 }
 
 /**
  * The press a click on `target` makes, or `null` when it is not on an
- * enabled Run or Edit first of a frame inside `container`, or the prompt is
- * empty.
+ * enabled Use here, Run or Edit first of a frame inside `container`, or the
+ * prompt is empty.
  */
 export function promptOfferPress(target: EventTarget | null, container: HTMLElement): PromptOfferPress | null {
   if (!(target instanceof Element)) return null;
-  const button = target.closest<HTMLButtonElement>(`.${PROMPT_OFFER_RUN_CLASS}, .${PROMPT_OFFER_EDIT_CLASS}`);
+  const button = target.closest<HTMLButtonElement>(ADOPTED_CONTROL_CLASSES.map((cls) => `.${cls}`).join(", "));
   if (button === null || button.disabled || !container.contains(button)) return null;
   const frame = button.closest<HTMLElement>(`.${PROMPT_OFFER_CLASS}`);
   if (frame === null) return null;
@@ -228,6 +253,10 @@ export function promptOfferPress(target: EventTarget | null, container: HTMLElem
   return {
     prompt,
     project: promptOfferProject(frame),
-    seed: button.classList.contains(PROMPT_OFFER_EDIT_CLASS),
+    action: button.classList.contains(PROMPT_OFFER_HERE_CLASS)
+      ? "here"
+      : button.classList.contains(PROMPT_OFFER_EDIT_CLASS)
+        ? "edit"
+        : "run",
   };
 }

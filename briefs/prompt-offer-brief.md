@@ -53,7 +53,7 @@ Like Play on a `tugrun` offer, Run and Edit first stay off until the turn has fi
 
 ## Non-goals {#non-goals}
 
-- **Sending to an existing session.** A "Send to…" button that picks a live session was raised and left out of this arc. It needs a picker and has to decide what happens when the target session is in the middle of a turn. It can be its own piece later.
+- **Sending to an existing session.** A "Send to…" button that picks a live session was raised and left out of this arc. It needs a picker and has to decide what happens when the target session is in the middle of a turn. It can be its own piece later. *Amended after the join:* the card's own session is the exception. The first real request for a prompt was for the same session to take after a compaction, and the model correctly declined to make it an offer whose only actions open a new card. **Use here** now puts the prompt in the composer of the card the offer is in, unsent, which needs no picker and sends nothing mid-turn, and `tugplug/prompt-offers.md` names that case as an offer.
 - **Fixing the composer's paste.** The composer handles plain-text paste correctly. The bad line breaks come from the source ([F01]), so changing paste would hide the cause and make every other paste worse.
 - **A prompt editor inside the frame.** Editing happens in a real composer, through Edit first. The frame is read-only.
 

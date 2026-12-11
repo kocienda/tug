@@ -16,6 +16,10 @@
  *      third card, spawned in the originating card's project, with the prompt
  *      in its composer and nothing sent.
  *   4. **The originating card is left alone.** Its composer holds nothing.
+ *   5. **Use here puts the prompt in this card.** A press on the first
+ *      offer's Use here writes its prompt, reflowed, into the originating
+ *      card's composer, unsent, though the fence names another project, and
+ *      opens no card.
  *
  * @covers tugdeck/src/components/tugways/cards/use-prompt-offers.ts
  * @covers tugdeck/src/lib/markdown/enhance-prompt-offer.ts
@@ -46,6 +50,7 @@ const RUN_OFFER = `${CARD} .tugx-md-prompt[data-project]`;
 const EDIT_OFFER = `${CARD} .tugx-md-prompt:not([data-project])`;
 const RUN = `${RUN_OFFER} .tugx-md-prompt-run`;
 const EDIT = `${EDIT_OFFER} .tugx-md-prompt-edit`;
+const HERE = `${RUN_OFFER} .tugx-md-prompt-here`;
 const COMPOSER = '[data-slot="tug-text-editor"] .cm-content';
 const USER_ROW = '[data-testid="session-card-transcript-user-body"]';
 
@@ -242,6 +247,30 @@ describe.skipIf(!SHOULD_RUN)("AT0948: a prompt offer opens a new session with it
         );
         expect(here.indexOf(RUN_PROMPT)).toBe(-1);
         expect(here.indexOf(EDIT_PROMPT)).toBe(-1);
+
+        // --- Use here: the first offer's prompt lands in this card's composer,
+        // unsent, though its fence names another project; no card opens. ---
+        const before = await cardIds();
+        const userRowsBefore = await app.body("A").evalJS<number>(
+          `document.querySelectorAll(${JSON.stringify(`${CARD} ${USER_ROW}`)}).length`,
+        );
+        await app.body("A").click(HERE);
+        await app.body("A").waitForCondition<boolean>(
+          `(document.querySelector(${JSON.stringify(`${CARD} ${COMPOSER}`)})?.textContent ?? "").indexOf(${JSON.stringify(RUN_PROMPT)}) !== -1`,
+          { timeoutMs: 8000 },
+        );
+        const usedHere = await app.body("A").evalJS<{ atoms: number; rows: number }>(
+          `(function(){
+            var cm = document.querySelector(${JSON.stringify(`${CARD} ${COMPOSER}`)});
+            return {
+              atoms: cm ? cm.querySelectorAll('[data-atom-type]').length : -1,
+              rows: document.querySelectorAll(${JSON.stringify(`${CARD} ${USER_ROW}`)}).length,
+            };
+          })()`,
+        );
+        expect(usedHere.atoms, "Use here writes the prompt as plain text").toBe(0);
+        expect(usedHere.rows, "Use here sends nothing").toBe(userRowsBefore);
+        expect((await cardIds()).length, "Use here opens no card").toBe(before.length);
       } catch (err) {
         const tail = app.tailLog(200);
         if (tail !== "") process.stderr.write(`\n[at0948] log tail:\n${tail}\n`);

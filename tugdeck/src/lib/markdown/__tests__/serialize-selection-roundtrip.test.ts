@@ -570,41 +570,47 @@ describe("a prompt offer — the frame", () => {
     container.remove();
   });
 
-  test("as built, Run and Edit first wait disabled for a surface to adopt the frame; Copy is live", () => {
+  test("as built, Use here, Run and Edit first wait disabled for a surface to adopt the frame; Copy is live", () => {
     const container = render(PROMPT);
     const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
     if (frame === null) throw new Error("no frame");
     expect(frame.dataset.runnable).toBeUndefined();
+    expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-here")?.disabled).toBe(true);
     expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-run")?.disabled).toBe(true);
     expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-edit")?.disabled).toBe(true);
     expect(frame.querySelector<HTMLButtonElement>(".tugx-md-chrome-copy")?.disabled).toBe(false);
     container.remove();
   });
 
-  test("adopted, Run and Edit first enable only once the prompt is final, and a press reads the prompt", () => {
+  test("adopted, the controls enable only once the prompt is final, and a press reads the prompt", () => {
     const container = render(PROMPT);
     const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
     if (frame === null) throw new Error("no frame");
     const run = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-run");
     const edit = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-edit");
-    if (run === null || edit === null) throw new Error("no controls");
+    const here = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-here");
+    if (run === null || edit === null || here === null) throw new Error("no controls");
 
     syncPromptOfferFrame(frame, false);
     expect(frame.dataset.runnable).toBe("");
     expect(run.disabled).toBe(true);
+    expect(here.disabled).toBe(true);
     // A disabled control presses nothing.
     expect(promptOfferPress(run, container)).toBeNull();
+    expect(promptOfferPress(here, container)).toBeNull();
 
     syncPromptOfferFrame(frame, true);
     expect(run.disabled).toBe(false);
     expect(edit.disabled).toBe(false);
+    expect(here.disabled).toBe(false);
     const text = "Read `notes/rail.txt` and fix the fold rail.\n\n- run the tests\n- report";
     expect(promptOfferPress(run.querySelector("svg") ?? run, container)).toEqual({
       prompt: text,
       project: "/work/eucit",
-      seed: false,
+      action: "run",
     });
-    expect(promptOfferPress(edit, container)).toEqual({ prompt: text, project: "/work/eucit", seed: true });
+    expect(promptOfferPress(edit, container)).toEqual({ prompt: text, project: "/work/eucit", action: "edit" });
+    expect(promptOfferPress(here, container)).toEqual({ prompt: text, project: "/work/eucit", action: "here" });
     // Anything else in the frame is not a press.
     expect(promptOfferPress(frame.querySelector(".tugx-md-prompt-body p"), container)).toBeNull();
     container.remove();
