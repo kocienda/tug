@@ -116,6 +116,7 @@ import "../components/tugways/tug-list-view.css";
 import "../components/tugways/arc-lifecycle-block.css";
 import "../components/tugways/arc-lifecycle-line.css";
 import "../components/tugways/tug-arc-atom.css";
+import "../components/tugways/arc-lane-seal.css";
 import "../components/tugways/cycle-surface/cycle-surface.css";
 import "../components/tugways/cycle-surface/cycle-sketch.css";
 import "../components/tugways/tug-empty-line.css";

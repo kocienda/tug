@@ -87,6 +87,7 @@ import {
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { ArcSigil } from "@/components/tugways/arc-sigil";
+import { ArcLaneSeal } from "@/components/tugways/arc-lane-seal";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -266,7 +267,10 @@ export function CycleArcLine({
           ) : atoms.session !== undefined ? (
             <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
           ) : atoms.arc !== undefined ? (
-            <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+            <span className="tug-cycle-arc-name-run">
+              <ArcLaneSeal n={entry.n} />
+              <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+            </span>
           ) : null}
           <CycleArcMark entry={entry} />
         </span>
@@ -371,7 +375,10 @@ export function CycleArcOpen({
             {shade ? null : atoms.session !== undefined ? (
               <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
             ) : atoms.arc !== undefined ? (
-              <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+              <span className="tug-cycle-arc-name-run">
+                <ArcLaneSeal n={entry.n} />
+                <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+              </span>
             ) : null}
             {hasLive ? (
               <div className="tug-cycle-arc-steps" data-slot="cycle-surface-body">

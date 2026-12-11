@@ -215,6 +215,16 @@
   font-size: var(--tug-font-size-sm);
 }
 
+/* An arc's name on its row, led by its lane seal: one run, so a stacked head
+   keeps the name and its seal on one line. The seal opens the run, so it
+   takes no gap before it. */
+.tug-cycle-arc-name-run {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  --tugx-arc-lane-seal-gap: 0;
+}
+
 .tug-cycle-arc-work {
   display: flex;
   flex-direction: column;

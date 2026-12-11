@@ -61,6 +61,8 @@
   display: flex;
   flex: 0 1 auto;
   min-inline-size: 0;
+  /* The lane seal opens the run, so it takes no gap before it. */
+  --tugx-arc-lane-seal-gap: 0;
 }
 
 .session-identity-row-standing-arc > .tug-session-identity-arc {

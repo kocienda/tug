@@ -89,6 +89,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { EyeOff } from "lucide-react";
 
 import { ArcSigil } from "@/components/tugways/arc-sigil";
+import { ArcLaneSealOf } from "@/components/tugways/arc-lane-seal";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { SessionPhaseDot } from "@/components/tugways/session-phase-dot";
 import {
@@ -239,7 +240,7 @@ export interface SessionIdentityViewProps
    * than through an adapter: `review` is the fact's own `string | null`, and
    * {@link arcMarkerTitle} builds the hover sentence for both branches.
    */
-  arc?: { name: string; review?: string | null } | false;
+  arc?: { name: string; review?: string | null; ownerId?: string } | false;
   /**
    * Rendered IN PLACE OF the name run — the masthead's inline name field,
    * while its card is in rename mode. The title box stays, so the field takes
@@ -304,13 +305,17 @@ function SessionArcMarker({
   if (arc === null) return null;
   // The session lookup and the sentence are this component's; the run itself is
   // shared, so the sigil is spelled once for every surface that names an arc.
+  // The lane seal leads it when the arc is an entry on a cycle.
   return (
-    <ArcSigil
-      name={arc.name}
-      slot="session-identity-arc"
-      title={arcMarkerTitle(arc)}
-      ariaLabel={`On arc ${arc.name}`}
-    />
+    <>
+      <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId} />
+      <ArcSigil
+        name={arc.name}
+        slot="session-identity-arc"
+        title={arcMarkerTitle(arc)}
+        ariaLabel={`On arc ${arc.name}`}
+      />
+    </>
   );
 }
 
@@ -508,12 +513,15 @@ export const SessionIdentityView = React.forwardRef<
             opt-out is `arc={false}`, for a surface whose row already names
             the arc as its own subject. */}
         {isMissing || arc === false ? null : arc !== undefined ? (
-          <ArcSigil
-            name={arc.name}
-            slot="session-identity-arc"
-            title={arcMarkerTitle(arc)}
-            ariaLabel={`On arc ${arc.name}`}
-          />
+          <>
+            <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId ?? null} />
+            <ArcSigil
+              name={arc.name}
+              slot="session-identity-arc"
+              title={arcMarkerTitle(arc)}
+              ariaLabel={`On arc ${arc.name}`}
+            />
+          </>
         ) : (
           <SessionArcMarker sessionId={identity.id} />
         )}

@@ -1,0 +1,99 @@
+/* @tug-pairings {
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                                        | Surface                                           | Role       | Context                                     |
+ * |----------------------------------------------------------------|---------------------------------------------------|------------|---------------------------------------------|
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-arc-lane-seal[data-hue] (border-color), in a session identity run |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-arc-lane-seal[data-hue] (border-color), on a cycle surface's arc row |
+ *
+ * The ring is the lane's colour and only frames the number; the number is
+ * what the seal says, in the host run's ink, so it reads at the host's
+ * contrast. Past eight entries the colours repeat and the number is what
+ * keeps two same-coloured lanes apart.
+ */
+
+/* arc-lane-seal.css — an arc's lane number in a ring of its lane's colour.
+
+   The seal sets its own size and no colour for its number. A host that wants
+   it smaller or larger sets `--tugx-arc-lane-seal-size` on its own class.
+
+   Laws: [L06] colour keyed on `data-hue` in CSS; [L16] pairings declared;
+   [L19] component authoring guide; [L20] owns `--tugx-arc-lane-seal-*`. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  align-self: center;
+  inline-size: var(--tugx-arc-lane-seal-size, 18px);
+  block-size: var(--tugx-arc-lane-seal-size, 18px);
+  margin-inline: var(--tugx-arc-lane-seal-gap, 0.4em) 0.2em;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--tugx-arc-lane-seal-font-size, 10px);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  user-select: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="1"] {
+  border-color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="2"] {
+  border-color: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="3"] {
+  border-color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="4"] {
+  border-color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="5"] {
+  border-color: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="6"] {
+  border-color: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="7"] {
+  border-color: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-arc-lane-seal[data-hue="8"] {
+  border-color: var(--tug7-element-chart-fill-normal-series8-rest);
+}

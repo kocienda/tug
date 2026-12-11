@@ -71,6 +71,7 @@ import {
   type PaneTitleBarItem,
 } from "@/lib/pane-title-bar-items-store";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
+import { useArcLaneForCard } from "@/lib/arc-lane";
 import {
   refuseCardModalHold,
   useCardModalHold,
@@ -1000,6 +1001,10 @@ function CardTitleBarBody({
   // While the hold stands the whole cluster reads disabled and the rollup does
   // not unfurl; the bar itself is untouched, so the pane can still be dragged.
   const modalHeld = useCardModalHold(activeCardId ?? null);
+  // The lane of the arc the card in front is bound to, when that arc is an
+  // entry on a cycle. The bar only carries it as attributes; `tug-pane.css`
+  // draws the stripe from them ([L06]), and a card on no arc carries nothing.
+  const arcLane = useArcLaneForCard(sidebar ? null : activeCardId);
   // Sorted so the SHARED verbs anchor the trailing end of the card's own run,
   // in one order on every kind of card. See `SHARED_VERB_RANK`.
   const titleBarButtonItems = useMemo(
@@ -1580,6 +1585,7 @@ function CardTitleBarBody({
       data-masthead={masthead !== null ? "true" : undefined}
       data-role={sidebar ? "sidebar" : undefined}
       {...(modalHeld ? { "data-modal-hold": "" } : {})}
+      {...(arcLane !== null ? { "data-arc-lane": arcLane.hue, "data-arc-lane-n": arcLane.n } : {})}
       onPointerDown={handleTitleBarPointerDown}
       data-testid="tug-pane-title-bar"
       // The title bar is an ACTIVATION/DRAG gesture surface, never a

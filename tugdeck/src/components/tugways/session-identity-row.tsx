@@ -183,6 +183,7 @@ import {
   type TugSessionRowProps,
 } from "@/components/tugways/tug-session-row";
 import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
+import { ArcLaneSealOf } from "@/components/tugways/arc-lane-seal";
 import { truncateForDisplay } from "@/lib/session-picker-format";
 import {
   COMPACTING_BEAT_TEXT,
@@ -1426,6 +1427,7 @@ export function SessionIdentityRow({
   const standing = !standingLine ? undefined : arcFact !== null ? (
     <>
       <span className="session-identity-row-standing-arc">
+        <ArcLaneSealOf name={arcFact.name} ownerId={arcFact.ownerId} />
         <ArcSigil
           name={arcFact.name}
           nameContent={renderFilterHighlight(arcFact.name, highlight)}

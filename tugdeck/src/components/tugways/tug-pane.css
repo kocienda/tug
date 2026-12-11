@@ -15,6 +15,22 @@
  *   --tug7-element-card-control-normal-muted-hover         | --tug7-surface-card-control-normal-muted-hover             | control       | .tug-pane:not([data-focused="true"]) .tug-pane-title-bar-controls .tug-button:hover (color)
  *   --tug7-element-selection-text-normal-plain-rest        | --tug7-surface-selection-primary-normal-plain-rest         | content       | ::highlight(card-selection) (color)
  *   --tug7-element-global-text-normal-muted-rest           | --tug7-surface-global-primary-normal-default-rest          | informational | .tug-pane-loading (color)
+ *   --tug7-element-chart-fill-normal-series1-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series2-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series3-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series4-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series5-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series6-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series7-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series8-rest          | --tug7-surface-card-primary-normal-titlebar-active         | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series1-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series2-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series3-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series4-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series5-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series6-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series7-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
+ *   --tug7-element-chart-fill-normal-series8-rest          | --tug7-surface-card-primary-normal-titlebar-inactive       | decorative    | .tug-pane-title-bar[data-arc-lane] (lane stripe)
  * } */
 
 /**
@@ -32,6 +48,7 @@
  * | --tugx-pane-control-off-fg-hover                 | --tug7-surface-card-control-normal-muted-hover   | control      | .tug-pane:not([data-focused="true"]) .tug-pane-title-bar-controls .tug-button:hover (color) |
  * | --tug7-element-selection-text-normal-plain-rest  | --tug7-surface-selection-primary-normal-plain-rest | content      | ::highlight(card-selection) (color)  |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .tug-pane-loading (color)             |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-titlebar-active, -inactive | decorative | .tug-pane-title-bar[data-arc-lane] (lane stripe, inset box-shadow) |
  * | --tugx-pane-scrim-bg                             | (card surface)                                    | overlay       | .tug-pane-scrim (background-color)    |
  * | --tugx-rail-readout-fg                           | --tugx-rail-readout-bg                            | informational | .tug-rail-readout (color)             |
  * | --tugx-rail-readout-limit-fg                     | --tugx-rail-readout-bg                            | informational | .tug-rail-readout[data-limit] (color) |
@@ -1192,6 +1209,56 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
 
 .tug-pane:not([data-focused="true"]) .tug-pane-title-bar:not([data-role="sidebar"]) {
   --tugx-chrome-lid-rule-width: 0px;
+}
+
+/* The arc lane stripe — the lane colour of the arc the card in front is bound
+   to, when that arc is an entry on a cycle, down the bar's leading edge. The
+   bar carries the lane as `data-arc-lane` (the series hue, 1–8) and the stripe
+   is a second INSET box-shadow beside the lid's Key rule, for the rule's own
+   reason: it paints inside the bar's box, so the bar's background, title ink,
+   controls and height are exactly as they were, and nothing on it moves.
+
+   It wears in focused and unfocused panes alike — which arc a pane is on does
+   not change with focus — so the recede rule above, which zeroes only the lid
+   rule's width, leaves it standing. A rail carries no lane, so the selector
+   keeps the rail's own grammar out of it. Appearance only ([L06]). */
+/* @tug-renders-on: --tugx-pane-title-bar-bg-active */
+.tug-pane-title-bar:not([data-role="sidebar"])[data-arc-lane] {
+  box-shadow:
+    inset 0 var(--tugx-chrome-lid-rule-width, 0px) 0 0 var(--tugx-chrome-lid-rule-color, transparent),
+    inset var(--tugx-pane-lane-stripe-width, 4px) 0 0 0 var(--tugx-pane-lane-stripe-color, transparent);
+}
+
+.tug-pane-title-bar[data-arc-lane="1"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.tug-pane-title-bar[data-arc-lane="2"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.tug-pane-title-bar[data-arc-lane="3"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.tug-pane-title-bar[data-arc-lane="4"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.tug-pane-title-bar[data-arc-lane="5"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.tug-pane-title-bar[data-arc-lane="6"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.tug-pane-title-bar[data-arc-lane="7"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.tug-pane-title-bar[data-arc-lane="8"] {
+  --tugx-pane-lane-stripe-color: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
 .tug-pane-title-bar[data-role="sidebar"]:active {
