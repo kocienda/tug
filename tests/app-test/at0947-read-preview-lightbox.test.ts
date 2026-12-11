@@ -85,6 +85,9 @@ async function mountReads(app: Harness, pngPath: string, pdfPath: string): Promi
     ["tc-png", pngPath, 1],
     ["tc-pdf", pdfPath, 2],
   ];
+  // Six more Reads of the picture after those two, so the transcript holds
+  // more assets than the pager shows dots.
+  for (let i = 0; i < EXTRA_READS; i += 1) reads.push([`tc-more-${i}`, pngPath, 3 + i]);
   for (const [id, file, seq] of reads) {
     await ingest({
       type: "tool_use",
@@ -120,11 +123,29 @@ async function mountReads(app: Harness, pngPath: string, pdfPath: string): Promi
   );
 }
 
+/**
+ * Click a Read's thumbnail. The transcript holds more Reads than the short
+ * card shows, so the thumbnail is brought into view first: a native click
+ * lands where the element is on screen.
+ */
+async function clickThumb(app: Harness, toolUseId: string): Promise<void> {
+  await app.body("A").evalJS<void>(
+    `document.querySelector(${JSON.stringify(thumbOf(toolUseId))}).scrollIntoView({ block: "center" })`,
+  );
+  await app.body("A").nativeClickAtElement(thumbOf(toolUseId));
+}
+
 interface LightboxReading {
   kind: string | null;
   copy: boolean;
   pager: boolean;
   active: number;
+  /** Dots the pager draws (not `display: none`). */
+  visibleDots: number;
+  /** Whether the pager's box overlaps the first right-hand footer button's. */
+  pagerOverlaps: boolean;
+  /** Every footer icon button is at least as wide as it is tall. */
+  buttonsWhole: boolean;
   pdf: boolean;
   buttons: string[];
 }
@@ -142,6 +163,19 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
            pager: box.querySelector(".tug-preview-lightbox__dot") !== null,
            active: Array.from(box.querySelectorAll(".tug-preview-lightbox__dot"))
              .findIndex(function (d) { return d.hasAttribute("data-active"); }),
+           visibleDots: Array.from(box.querySelectorAll(".tug-preview-lightbox__dot"))
+             .filter(function (d) { return getComputedStyle(d).display !== "none"; }).length,
+           pagerOverlaps: (function () {
+             var p = box.querySelector('[data-slot="tug-preview-lightbox__pager"]');
+             var b = box.querySelector(".tug-preview-lightbox__footer-end button");
+             if (p === null || b === null) return false;
+             return p.getBoundingClientRect().right > b.getBoundingClientRect().left;
+           })(),
+           buttonsWhole: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer-end button"))
+             .every(function (b) {
+               var r = b.getBoundingClientRect();
+               return r.width + 0.5 >= r.height;
+             }),
            pdf: box.querySelector('[data-slot="tug-preview-lightbox__pdf"]') !== null,
            buttons: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer button"))
              .map(function (b) {
@@ -161,6 +195,9 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
 /** The footer's buttons, in order, each named by its slot (Done by its text). */
 const FOOTER = ["open", "open-in-app", "reveal", "copy", "Done"];
 
+/** Reads past the first two, so the pager has more items than it shows. */
+const EXTRA_READS = 6;
+
 describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
   test(
     "an image and a PDF each open with the same five footer buttons",
@@ -179,7 +216,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         // The replay raised the restore gate over the card; a native press
         // made before it is down lands on the gate's modal.
         await restoreSettled(app, "A");
-        await app.body("A").nativeClickAtElement(thumbOf("tc-png"));
+        await clickThumb(app, "tc-png");
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(LIGHTBOX)}) !== null`,
           { timeoutMs: 10_000 },
@@ -195,8 +232,11 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         note(`at0947 image: ${JSON.stringify(image)}`);
         expect(image.kind, "the image area shows an image").toBe("image");
         expect(image.copy, "an image offers Copy").toBe(true);
-        expect(image.pager, "the transcript's two assets are paged").toBe(true);
+        expect(image.pager, "the transcript's assets are paged").toBe(true);
         expect(image.active, "it opens on the image that was clicked").toBe(0);
+        expect(image.visibleDots, "the pager shows five of the eight").toBe(5);
+        expect(image.pagerOverlaps, "the pager stays clear of the buttons").toBe(false);
+        expect(image.buttonsWhole, "the footer's buttons keep their size").toBe(true);
         expect(image.buttons, "the five, and no Delete").toEqual(FOOTER);
 
         // The host's answer names the app, which on any Mac is one that
@@ -234,7 +274,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         );
 
         // The PDF.
-        await app.body("A").nativeClickAtElement(thumbOf("tc-pdf"));
+        await clickThumb(app, "tc-pdf");
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="tug-preview-lightbox__pdf"]`)}) !== null`,
           { timeoutMs: 15_000 },

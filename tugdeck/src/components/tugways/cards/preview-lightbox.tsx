@@ -433,6 +433,23 @@ const REVEAL_ORDER = 4;
 const COPY_ORDER = 5;
 const DONE_ORDER = 6;
 
+/** The most pager dots shown at once; a longer list shows a window of them. */
+export const PAGER_WINDOW = 5;
+
+/**
+ * The dots the pager shows for item `index` of `count`: at most
+ * {@link PAGER_WINDOW}, centred on the current item where the list allows,
+ * held against either end where it does not. `first` and `last` are
+ * inclusive item indices.
+ */
+export function pagerWindow(index: number, count: number): { first: number; last: number } {
+  const first = Math.max(
+    0,
+    Math.min(index - Math.floor(PAGER_WINDOW / 2), count - PAGER_WINDOW),
+  );
+  return { first, last: Math.min(count, first + PAGER_WINDOW) - 1 };
+}
+
 export interface PreviewLightboxProps {
   /** The items, read through `useSyncExternalStore` ([L02]). */
   source: PreviewLightboxItemSource;
@@ -605,20 +622,12 @@ export function PreviewLightbox({
     pagerSyncItems();
   }, [count, pagerSyncItems]);
 
-  // A transcript can hold dozens of assets, more dots than the footer has
-  // room for, so the dots sit in a fixed-width track that keeps the current
-  // one centred and fades the edges it clips. Written to the DOM directly
-  // ([L06]): where the track scrolls is appearance.
-  const trackRef = React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(() => {
-    const track = trackRef.current;
-    if (track === null) return;
-    const overflows = track.scrollWidth > track.clientWidth + 1;
-    track.toggleAttribute("data-overflows", overflows);
-    const dot = dotRefs.current[index];
-    if (!overflows || dot === null || dot === undefined) return;
-    track.scrollLeft = dot.offsetLeft - (track.clientWidth - dot.offsetWidth) / 2;
-  }, [index, count]);
+  // A transcript can hold dozens of assets, so the pager shows a window of at
+  // most PAGER_WINDOW dots around the current one. Every dot stays mounted —
+  // the roving group counts them all — and the ones outside the window are
+  // hidden. A dot at the window's end with more beyond it is drawn small, so
+  // the reader can tell the list goes on.
+  const { first: windowStart, last: windowEnd } = pagerWindow(index, count);
 
   // The image area is the sheet's aspect-lock region: its `aspect-ratio`,
   // set from the image's natural size on load or a PDF's first page once its
@@ -750,7 +759,6 @@ export function PreviewLightbox({
               role="tablist"
               aria-label="Item"
             >
-              <div ref={trackRef} className="tug-preview-lightbox__track">
               {items.map((it, i) => (
                 <button
                   key={it.key.length > 0 ? `id-${it.key}` : `pos-${i}`}
@@ -760,6 +768,12 @@ export function PreviewLightbox({
                   type="button"
                   className="tug-preview-lightbox__dot"
                   data-active={i === index ? "" : undefined}
+                  data-off={i < windowStart || i > windowEnd ? "" : undefined}
+                  data-more={
+                    (i === windowStart && i > 0) || (i === windowEnd && i < count - 1)
+                      ? ""
+                      : undefined
+                  }
                   role="tab"
                   aria-selected={i === index ? "true" : "false"}
                   aria-label={it.title}
@@ -769,7 +783,6 @@ export function PreviewLightbox({
                   }}
                 />
               ))}
-              </div>
             </div>
           ) : (
             <div

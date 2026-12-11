@@ -174,34 +174,20 @@
   border-radius: var(--tugx-preview-lightbox-pager-radius, 999px);
 }
 
-/**
- * The dots' track: at most about a dozen dots wide. A longer list (a
- * transcript's every asset) scrolls inside it, the current dot kept centred
- * by the component, and `[data-overflows]` fades the clipped edges so the
- * reader can see there is more on either side. The container keeps the ring;
- * the track only clips.
- */
-.tug-preview-lightbox__track {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--tug-space-sm);
-  max-width: var(--tugx-preview-lightbox-track-max, 208px);
-  overflow: hidden;
+/* The pager shows at most five dots, the window around the current item
+   (`preview-lightbox.tsx`); the rest stay mounted for the roving group and
+   take no room. A window-end dot with more items beyond it is drawn small. */
+.tug-preview-lightbox__dot[data-off] {
+  display: none;
 }
 
-.tug-preview-lightbox__track[data-overflows] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 16px,
-    #000 calc(100% - 16px),
-    transparent
-  );
+.tug-preview-lightbox__dot[data-more] {
+  transform: scale(0.625);
 }
 
-.tug-preview-lightbox__track > .tug-preview-lightbox__dot {
-  flex: 0 0 auto;
+/* The footer's buttons keep their own size whatever the pager takes. */
+.tug-preview-lightbox__footer-side > * {
+  flex: none;
 }
 
 /* Ring the dot SET, not each dot: suppress the per-item cursor ring so only

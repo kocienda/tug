@@ -16,6 +16,7 @@ import {
   itemImageUrl,
   itemPath,
   lightboxVerbs,
+  pagerWindow,
   type PreviewLightboxItem,
 } from "../preview-lightbox";
 import {
@@ -44,6 +45,24 @@ const pathItem: PreviewLightboxItem = {
   title: "shot.png",
   source: { kind: "image-path", path: "/tmp/shot.png" },
 };
+
+describe("pagerWindow — at most five dots", () => {
+  test("a short list shows every dot", () => {
+    expect(pagerWindow(0, 2)).toEqual({ first: 0, last: 1 });
+    expect(pagerWindow(4, 5)).toEqual({ first: 0, last: 4 });
+  });
+
+  test("a long list shows five, centred on the current item", () => {
+    expect(pagerWindow(10, 30)).toEqual({ first: 8, last: 12 });
+  });
+
+  test("near either end the window holds against it", () => {
+    expect(pagerWindow(0, 30)).toEqual({ first: 0, last: 4 });
+    expect(pagerWindow(1, 30)).toEqual({ first: 0, last: 4 });
+    expect(pagerWindow(29, 30)).toEqual({ first: 25, last: 29 });
+    expect(pagerWindow(28, 30)).toEqual({ first: 25, last: 29 });
+  });
+});
 
 describe("lightboxVerbs — what each verb can do", () => {
   test("a lone image from bytes can be copied, and has no file to open", () => {
