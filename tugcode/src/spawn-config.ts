@@ -212,6 +212,7 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
   "graphics.md",
   "diagrams.md",
   "run-offers.md",
+  "prompt-offers.md",
   "arc-statements.md",
 ];
 

@@ -1,0 +1,82 @@
+/* enhance-prompt-offer.css — the frame a `tugprompt` fence wears.
+
+   The frame is the tool-block card every fence is, with the accent rail a
+   runnable offer wears, since a prompt offer is also a thing to act on
+   rather than code to read. A strip across its top names it a prompt, shows
+   the project it runs in, and carries its controls; under the strip the
+   prompt is drawn as prose, in the message's own face and wrapping to the
+   card, never clipped. The fence itself is hidden inside the frame.
+
+   Run and Edit first show only on a frame a surface has adopted
+   (`data-runnable`); anywhere else the prompt can be copied and nothing
+   more, so the frame draws no control that could never act.
+
+   Laws: [L06] appearance via DOM and CSS, not React state. The frame's
+   colours are the block family's and the run offer's rail, so it declares
+   no pairing of its own. */
+
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.tugx-md-block .tugx-md-prompt {
+  background: var(--tugx-block-chrome-bg);
+  color: var(--tugx-block-text-color);
+  border: 1px solid var(--tugx-block-border);
+  border-left: var(--tugx-md-run-rail-width) solid var(--tugx-md-run-rail-color);
+  border-radius: var(--tugx-block-radius);
+  margin: var(--tugx-md-fenced-code-margin) 0;
+  overflow: clip;
+}
+
+.tugx-md-block .tugx-md-prompt-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-xs) var(--tug-space-sm) 0 var(--tug-space-lg);
+  font-family: var(--tugx-block-strip-font);
+  font-size: var(--tugx-block-strip-size);
+  user-select: none;
+}
+
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.tugx-md-block .tugx-md-prompt-name {
+  color: var(--tugx-md-run-sigil-color);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.tugx-md-block .tugx-md-prompt-project {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The cluster rides the strip's far end with no divider before it. */
+.tugx-md-block .tugx-md-prompt-actions {
+  margin-left: auto;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.tugx-md-block .tugx-md-prompt:not([data-runnable]) :is(.tugx-md-prompt-run, .tugx-md-prompt-edit) {
+  display: none;
+}
+
+/* Run is the frame's main control, so its glyph wears the rail's accent. */
+/* @tug-renders-on: --tugx-block-chrome-bg */
+.tugx-md-block .tugx-md-prompt-run svg {
+  color: var(--tugx-md-run-sigil-color);
+}
+
+/* The prompt reads as a message does: prose, wrapped to the card. */
+.tugx-md-block .tugx-md-prompt-body {
+  padding: var(--tug-space-xs) var(--tug-space-md) var(--tug-space-sm) var(--tug-space-lg);
+  overflow-wrap: anywhere;
+}
+
+.tugx-md-block .tugx-md-prompt-body > :first-child {
+  margin-top: 0;
+}
+
+.tugx-md-block .tugx-md-prompt-body > :last-child {
+  margin-bottom: 0;
+}

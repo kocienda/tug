@@ -37,6 +37,7 @@ import { renderIncremental } from "../render-incremental";
 import { enhanceFencedCode } from "../enhance-fenced-code";
 import { isRunOfferLang, markdownFenceLang } from "../enhance-run-offer";
 import { syncArcStatementFrame } from "../enhance-arc-statement";
+import { promptOfferPress, promptOfferProject, promptOfferText, syncPromptOfferFrame } from "../enhance-prompt-offer";
 import type { ArcRowReading } from "@/lib/arc-statement";
 import {
   selectionToTranscriptMarkdown,
@@ -523,6 +524,126 @@ describe("a statement of arcs — the frame", () => {
 describe("a statement of arcs — the copy", () => {
   test("copy as Markdown writes the spec as a json fence, and not its rows", () => {
     expect(copyAll(render("The run:\n\n" + STATEMENT))).toBe("The run:\n\n```json\n" + STATEMENT_SPEC + "\n```");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A prompt offer — a `tugprompt` fence
+// ---------------------------------------------------------------------------
+
+const PROMPT_BODY = "Read `notes/rail.txt` and fix\nthe fold rail.\n\n- run the\n  tests\n- report";
+const PROMPT = "```tugprompt project=/work/eucit\n" + PROMPT_BODY + "\n```";
+
+describe("a prompt offer — the frame", () => {
+  test("a `tugprompt` fence is drawn as prose under a strip, its fence kept hidden inside", () => {
+    const container = render(PROMPT);
+    const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
+    expect(frame).not.toBeNull();
+    expect(container.querySelector(".tugx-md-fenced-code")).toBeNull();
+    const pre = frame?.querySelector<HTMLElement>(":scope > pre");
+    expect(pre?.hidden).toBe(true);
+    expect(pre?.querySelector("code.language-tugprompt")?.textContent).toBe(PROMPT_BODY + "\n");
+    // The prose is the reflowed prompt, rendered as markdown.
+    const body = frame?.querySelector<HTMLElement>(".tugx-md-prompt-body");
+    expect(body?.querySelector("p")?.textContent).toBe("Read notes/rail.txt and fix the fold rail.");
+    expect(body?.querySelector("p > code")?.textContent).toBe("notes/rail.txt");
+    expect([...(body?.querySelectorAll("li") ?? [])].map((li) => li.textContent)).toEqual(["run the tests", "report"]);
+    container.remove();
+  });
+
+  test("the strip names the project, and the frame reads it and the reflowed text back", () => {
+    const container = render(PROMPT);
+    const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
+    if (frame === null) throw new Error("no frame");
+    expect(frame.querySelector(".tugx-md-prompt-project > code")?.textContent).toBe("/work/eucit");
+    expect(promptOfferProject(frame)).toBe("/work/eucit");
+    expect(promptOfferText(frame)).toBe("Read `notes/rail.txt` and fix the fold rail.\n\n- run the tests\n- report");
+    container.remove();
+  });
+
+  test("a prompt that names no project draws no chip and reads none", () => {
+    const container = render("```tugprompt\nRun the tests.\n```");
+    const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
+    if (frame === null) throw new Error("no frame");
+    expect(frame.querySelector(".tugx-md-prompt-project")).toBeNull();
+    expect(promptOfferProject(frame)).toBeNull();
+    container.remove();
+  });
+
+  test("as built, Run and Edit first wait disabled for a surface to adopt the frame; Copy is live", () => {
+    const container = render(PROMPT);
+    const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
+    if (frame === null) throw new Error("no frame");
+    expect(frame.dataset.runnable).toBeUndefined();
+    expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-run")?.disabled).toBe(true);
+    expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-edit")?.disabled).toBe(true);
+    expect(frame.querySelector<HTMLButtonElement>(".tugx-md-chrome-copy")?.disabled).toBe(false);
+    container.remove();
+  });
+
+  test("adopted, Run and Edit first enable only once the prompt is final, and a press reads the prompt", () => {
+    const container = render(PROMPT);
+    const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
+    if (frame === null) throw new Error("no frame");
+    const run = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-run");
+    const edit = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-edit");
+    if (run === null || edit === null) throw new Error("no controls");
+
+    syncPromptOfferFrame(frame, false);
+    expect(frame.dataset.runnable).toBe("");
+    expect(run.disabled).toBe(true);
+    // A disabled control presses nothing.
+    expect(promptOfferPress(run, container)).toBeNull();
+
+    syncPromptOfferFrame(frame, true);
+    expect(run.disabled).toBe(false);
+    expect(edit.disabled).toBe(false);
+    const text = "Read `notes/rail.txt` and fix the fold rail.\n\n- run the tests\n- report";
+    expect(promptOfferPress(run.querySelector("svg") ?? run, container)).toEqual({
+      prompt: text,
+      project: "/work/eucit",
+      seed: false,
+    });
+    expect(promptOfferPress(edit, container)).toEqual({ prompt: text, project: "/work/eucit", seed: true });
+    // Anything else in the frame is not a press.
+    expect(promptOfferPress(frame.querySelector(".tugx-md-prompt-body p"), container)).toBeNull();
+    container.remove();
+  });
+
+  test("code the prompt quotes stays as written and gets no chrome of its own", () => {
+    const container = render("````tugprompt\nRun:\n\n```bash\nbun test\n```\n````");
+    const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
+    expect(frame?.querySelector(".tugx-md-prompt-body pre > code")?.textContent).toBe("bun test\n");
+    expect(container.querySelector(".tugx-md-fenced-code")).toBeNull();
+    container.remove();
+  });
+
+  test("a second enhance pass over the same block builds nothing more", () => {
+    const container = render(PROMPT);
+    const before = container.innerHTML;
+    enhanceFencedCode(container);
+    expect(container.innerHTML).toBe(before);
+    container.remove();
+  });
+});
+
+describe("a prompt offer — the copy", () => {
+  test("copy as Markdown writes the fence as text, and not its prose or strip", () => {
+    expect(copyAll(render("Give it this:\n\n" + PROMPT))).toBe("Give it this:\n\n```text\n" + PROMPT_BODY + "\n```");
+  });
+
+  test("a selection inside the prompt's prose copies what was selected", () => {
+    const container = render(PROMPT);
+    const body = container.querySelector<HTMLElement>(".tugx-md-prompt-body");
+    if (body === null) throw new Error("no body");
+    const start = findText(body, "fix the fold");
+    const end = findText(body, "fold rail");
+    const range = document.createRange();
+    range.setStart(start.node, start.at);
+    range.setEnd(end.node, end.at + "fold rail".length);
+    const md = selectionToTranscriptMarkdown(select(range), container);
+    container.remove();
+    expect(md).toBe("fix the fold rail");
   });
 });
 

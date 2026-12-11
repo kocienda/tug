@@ -31,6 +31,7 @@
 
 import { buildCopyButton, buildIcon, type IconChild } from "./enhance-block-chrome";
 import { ARC_STATEMENT_JSON_LANG, ARC_STATEMENT_LANG, isArcStatementLang } from "./enhance-arc-statement";
+import { PROMPT_OFFER_LANG } from "./block-transformers/tugprompt";
 import { ansiToHtml } from "@/lib/ansi/ansi-to-html";
 import { applyCarriageReturns } from "@/lib/ansi/carriage-return";
 import {
@@ -55,13 +56,18 @@ export function isRunOfferLang(lang: string | null): boolean {
   return lang !== null && lang.toLowerCase() === RUN_OFFER_LANG;
 }
 
+/** The language a prompt offer is written out under. */
+const PROMPT_OFFER_TEXT_LANG = "text";
+
 /**
  * The language a fence is written out under in Markdown: a `tugrun` offer as
- * `bash`, a `tugarcs` statement as `json`, any other as itself.
+ * `bash`, a `tugarcs` statement as `json`, a `tugprompt` offer as `text`,
+ * any other as itself.
  */
 export function markdownFenceLang(lang: string | null): string | null {
   if (isRunOfferLang(lang)) return RUN_OFFER_SHELL_LANG;
   if (isArcStatementLang(lang)) return ARC_STATEMENT_JSON_LANG;
+  if (lang !== null && lang.toLowerCase() === PROMPT_OFFER_LANG) return PROMPT_OFFER_TEXT_LANG;
   return lang;
 }
 
@@ -69,16 +75,18 @@ export function markdownFenceLang(lang: string | null): string | null {
 const WRITTEN_OUT_LANGS: Readonly<Record<string, string>> = {
   [RUN_OFFER_LANG]: RUN_OFFER_SHELL_LANG,
   [ARC_STATEMENT_LANG]: ARC_STATEMENT_JSON_LANG,
+  [PROMPT_OFFER_LANG]: PROMPT_OFFER_TEXT_LANG,
 };
 
-/** A fence's opening line whose language is `tugrun` or `tugarcs`: indent,
- *  fence, language, rest. */
-const RUN_FENCE_OPENER = /^( {0,3})(`{3,}|~{3,})[ \t]*(tugrun|tugarcs)(?=[ \t]|$)(.*)$/gim;
+/** A fence's opening line whose language is `tugrun`, `tugarcs` or
+ *  `tugprompt`: indent, fence, language, rest. */
+const RUN_FENCE_OPENER = /^( {0,3})(`{3,}|~{3,})[ \t]*(tugrun|tugarcs|tugprompt)(?=[ \t]|$)(.*)$/gim;
 
 /**
- * Markdown source with every `tugrun` fence opened as a `bash` one and every
- * `tugarcs` fence as a `json` one, as a copy or a share writes it out, so the
- * text reads normally to somebody who has never heard of Tug. Only an opening
+ * Markdown source with every `tugrun` fence opened as a `bash` one, every
+ * `tugarcs` fence as a `json` one and every `tugprompt` fence as a `text`
+ * one, as a copy or a share writes it out, so the text reads normally to
+ * somebody who has never heard of Tug. Only an opening
  * line can carry a language, so a closing fence or a fence's body is never
  * touched.
  */

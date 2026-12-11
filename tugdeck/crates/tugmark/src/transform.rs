@@ -1,6 +1,6 @@
 //! Ports of the page's default block transformers
-//! (`tugdeck/src/lib/markdown/block-transformers/math.ts` and
-//! `tugchart.ts`).
+//! (`tugdeck/src/lib/markdown/block-transformers/math.ts`, `tugchart.ts` and
+//! `tugprompt.ts`).
 //!
 //! Each promotes a sanitized `<pre><code class="language-X">` fence to a
 //! placeholder the page's enhancers typeset, and its output is byte-identical
@@ -160,8 +160,116 @@ pub fn build_chart_placeholder_html(source: &str, lang: &str) -> String {
     )
 }
 
+/// The fence language that declares a prompt offer.
+const PROMPT_OFFER_LANG: &str = "tugprompt";
+
+/// One `key=value` attribute of an info string at byte `i`, by the page's
+/// `/([A-Za-z][\w-]*)=(?:"([^"]*)"|'([^']*)'|(\S+))/` matched there: the
+/// key, the value, and the byte just past the match.
+fn info_attr_at(info: &str, i: usize) -> Option<(&str, &str, usize)> {
+    let bytes = info.as_bytes();
+    if !bytes.get(i)?.is_ascii_alphabetic() {
+        return None;
+    }
+    let mut k = i + 1;
+    while k < bytes.len()
+        && (bytes[k].is_ascii_alphanumeric() || bytes[k] == b'_' || bytes[k] == b'-')
+    {
+        k += 1;
+    }
+    if bytes.get(k) != Some(&b'=') {
+        return None;
+    }
+    let key = &info[i..k];
+    let v = k + 1;
+    for quote in ['"', '\''] {
+        if let Some(rest) = info[v..].strip_prefix(quote) {
+            if let Some(close) = rest.find(quote) {
+                let start = v + 1;
+                return Some((key, &info[start..start + close], start + close + 1));
+            }
+        }
+    }
+    let rest = &info[v..];
+    let len = rest.find(is_js_space).unwrap_or(rest.len());
+    (len > 0).then_some((key, &rest[..len], v + len))
+}
+
+/// `parsePromptFenceInfo(info).project`: the absolute path the last
+/// `project=` attribute of a `tugprompt` fence's info string names, its
+/// trailing slashes dropped (the root kept), or `None` when it names none
+/// or one that is not absolute.
+pub fn parse_prompt_fence_project(info: &str) -> Option<String> {
+    let mut project = None;
+    let mut i = 0;
+    while i < info.len() {
+        if !info.is_char_boundary(i) {
+            i += 1;
+            continue;
+        }
+        match info_attr_at(info, i) {
+            Some((key, value, end)) => {
+                if key.eq_ignore_ascii_case("project") {
+                    let value = value.trim_matches(is_js_space);
+                    project = value.starts_with('/').then(|| {
+                        let trimmed = value.trim_end_matches('/');
+                        if trimmed.is_empty() {
+                            "/".to_string()
+                        } else {
+                            trimmed.to_string()
+                        }
+                    });
+                }
+                i = end;
+            }
+            None => i += 1,
+        }
+    }
+    project
+}
+
+/// `promptBlockProject`: the project a `tugprompt` block's opening line
+/// names, read from the block's own source.
+pub fn prompt_block_project(source: &str) -> Option<String> {
+    let first = source.split('\n').next().unwrap_or("");
+    let spaces = first.bytes().take_while(|b| *b == b' ').count();
+    if spaces > 3 {
+        return None;
+    }
+    let (ch, n) = fence_run(first)?;
+    let info = &first[spaces + n * ch.len_utf8()..];
+    parse_prompt_fence_project(info)
+}
+
+/// Escape a value for a double-quoted attribute.
+fn escape_attr(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// `tugpromptTransformer`: stamp a `tugprompt` fence's project on its
+/// `<code>` as `data-tug-project`. The block stays a `code` block.
+pub fn stamp_prompt_project(html: &mut String, source: &str) {
+    let Some((lang, open_len)) = match_fence_open(html) else {
+        return;
+    };
+    if !lang.eq_ignore_ascii_case(PROMPT_OFFER_LANG) {
+        return;
+    }
+    let Some(project) = prompt_block_project(source) else {
+        return;
+    };
+    let opener = format!(
+        "<pre><code class=\"language-{lang}\" data-tug-project=\"{}\">",
+        escape_attr(&project)
+    );
+    *html = format!("{opener}{}", &html[open_len..]);
+}
+
 /// `DEFAULT_BLOCK_TRANSFORMERS` over one block with `isComplete = true`:
-/// math, then tugchart. Each matches only a `code` block and
+/// math, then tugchart, then tugprompt. Each matches only a `code` block and
 /// no two match the same fence, so one block in gives one block out.
 /// `source` is the block's own slice of the text, which decides whether a
 /// chart fence is closed.
@@ -177,6 +285,8 @@ pub fn apply_default_transformers(kind: &mut String, html: &mut String, source: 
             *kind = "tug-chart".to_string();
             *html = build_chart_placeholder_html(&spec, &lang);
         }
+    } else {
+        stamp_prompt_project(html, source);
     }
 }
 
@@ -320,5 +430,54 @@ mod tests {
         apply_default_transformers(&mut kind, &mut out, "```tugchart\n{}\n");
         assert_eq!(kind, "code");
         assert_eq!(out, html);
+    }
+
+    // Expected values below are the ones `tugprompt-transformer.test.ts`
+    // asserts.
+
+    #[test]
+    fn prompt_fence_project_is_read_as_the_page_reads_it() {
+        let p = parse_prompt_fence_project;
+        assert_eq!(p(""), None);
+        assert_eq!(p("tugprompt"), None);
+        assert_eq!(p("tugprompt project=/work/eucit"), Some("/work/eucit".into()));
+        assert_eq!(p("tugprompt project=\"/work/my app\""), Some("/work/my app".into()));
+        assert_eq!(p("tugprompt project='/work/my app'"), Some("/work/my app".into()));
+        assert_eq!(p("tugprompt project=/work/eucit/"), Some("/work/eucit".into()));
+        assert_eq!(p("tugprompt project=/"), Some("/".into()));
+        assert_eq!(p("tugprompt project=eucit"), None);
+        assert_eq!(p("tugprompt title=x PROJECT=/a other=y"), Some("/a".into()));
+        assert_eq!(p("tugprompt project=\"/unclosed"), None);
+        assert_eq!(p("tugprompt project=/a\r"), Some("/a".into()));
+    }
+
+    #[test]
+    fn prompt_project_is_stamped_on_the_code() {
+        let html = "<pre><code class=\"language-tugprompt\">Do &lt;it&gt;.\n</code></pre>\n";
+        let mut kind = "code".to_string();
+        let mut out = html.to_string();
+        apply_default_transformers(&mut kind, &mut out, "```tugprompt project=\"/w/a \\\"b\\\"\"\nDo <it>.\n```\n");
+        assert_eq!(kind, "code");
+        let mut out2 = html.to_string();
+        apply_default_transformers(&mut kind, &mut out2, "```tugprompt project=/w/a&b\nDo <it>.\n```\n");
+        assert_eq!(
+            out2,
+            "<pre><code class=\"language-tugprompt\" data-tug-project=\"/w/a&amp;b\">Do &lt;it&gt;.\n</code></pre>\n"
+        );
+
+        // No project, another language, or a fence indented past three: untouched.
+        for source in [
+            "```tugprompt\nDo <it>.\n```\n",
+            "```tugprompt project=rel\nDo <it>.\n```\n",
+            "    ```tugprompt project=/a\n",
+        ] {
+            let mut out = html.to_string();
+            apply_default_transformers(&mut kind, &mut out, source);
+            assert_eq!(out, html);
+        }
+        let json = "<pre><code class=\"language-json\">a\n</code></pre>\n";
+        let mut out = json.to_string();
+        apply_default_transformers(&mut kind, &mut out, "```json project=/a\na\n```\n");
+        assert_eq!(out, json);
     }
 }

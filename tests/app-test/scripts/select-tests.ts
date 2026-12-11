@@ -670,7 +670,14 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // `enhance-arc-statement.ts` and its sheet, which `enhanceFencedCode`
     // builds in the same post-`innerHTML` pass as the run offer's frame. The
     // declarers drive that pass already, so the reach is unchanged.
-    "tugdeck/src/lib/markdown/": 26,
+    // Raised in place to 29 for the `tugprompt` fence: its frame,
+    // `enhance-prompt-offer.ts` and its sheet, which `enhanceFencedCode`
+    // builds in the same pass beside the run offer's and the arc statement's,
+    // and `block-transformers/tugprompt.ts`, which runs in
+    // `applyBlockTransformers` beside `math.ts` and `tugchart.ts`. Every
+    // reconcile `at0225` drives runs both passes, so the reach is unchanged.
+    // Raised in place, which trips the refinance rule until it is committed.
+    "tugdeck/src/lib/markdown/": 29,
 
     // `tugdeck/styles/themes/` was here at 7 and is gone: the directory grew to
     // ten themes, and its one declaration — `at0109`'s, since deleted — booted under the base

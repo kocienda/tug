@@ -66,6 +66,19 @@ describe("a fence written out as Markdown", () => {
     expect(markdownFenceLang("ts")).toBe("ts");
   });
 
+  test("a selection writes a tugprompt fence as text", () => {
+    expect(markdownFenceLang("tugprompt")).toBe("text");
+    expect(markdownFenceLang("TugPrompt")).toBe("text");
+  });
+
+  test("a whole turn's copy opens a tugprompt fence as text, keeping its project and its body", () => {
+    const source = ["Give it this:", "", "```tugprompt project=/work/eucit", "Read the brief and", "fix the rail.", "```"].join("\n");
+    expect(rewriteRunFences(source)).toBe(
+      ["Give it this:", "", "```text project=/work/eucit", "Read the brief and", "fix the rail.", "```"].join("\n"),
+    );
+    expect(rewriteRunFences("```tugpromptx\nx\n```")).toBe("```tugpromptx\nx\n```");
+  });
+
   test("a whole turn's copy opens a tugarcs fence as json, leaving its body", () => {
     const source = [
       "The run:",

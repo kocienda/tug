@@ -46,8 +46,8 @@ Like Play on a `tugrun` offer, Run and Edit first stay off until the turn has fi
 
 ## Open Questions {#open-questions}
 
-- **How Run delivers the first prompt.** It could ride the `spawn_session` frame, or be sent through the new card's composer once the spawn is acknowledged. Reading `session-lifecycle.ts` and the composer's send path settles this, and it does not change anything the user sees.
-- **Where the new card goes.** A new card could open beside the card the offer is in, or wherever new Session cards open today. The default is wherever new Session cards open today, unless that path turns out to make it awkward.
+- **How Run delivers the first prompt.** *Settled in implementation:* neither the `spawn_session` frame nor the composer. Run and Edit first go through the deck's existing `run-command-in-new-session` action, which already opens a card for a first turn: it stashes an opening command against the new card id, and the card's own services send it once the session can submit (`opening-command-runner.ts`), or, with `seed`, park it on the composer's command-draft slot. A prompt rides that path as an opening marked `prompt`: Run sends its text as written, with no command atom and no catalog wait, and Edit first seeds it as plain text. The spawn frame stays free of prompts, which the wheel's rotations own.
+- **Where the new card goes.** *Settled in implementation:* wherever that action opens a card today, placed by the deck's opening rule from the card the offer is in, and flashed.
 
 ---
 

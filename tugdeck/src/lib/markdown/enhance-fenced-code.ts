@@ -51,6 +51,7 @@ import {
   RUN_OFFER_SHELL_LANG,
 } from "./enhance-run-offer";
 import { ARC_STATEMENT_CLASS, buildArcStatementFrame, isArcStatementLang } from "./enhance-arc-statement";
+import { buildPromptOfferFrame, isPromptOfferLang, PROMPT_OFFER_CLASS } from "./enhance-prompt-offer";
 import { highlightFragmentToHtml } from "@/lib/language-registry";
 import { trackEnhancement } from "./pending-enhancements";
 
@@ -102,8 +103,14 @@ export function enhanceFencedCode(container: HTMLElement, options?: FenceHighlig
   const preEls = container.querySelectorAll("pre");
   for (const pre of preEls) {
     // Already enhanced — skip. An enhanced `<pre>` sits inside its frame:
-    // the fence wrapper, a runnable offer's, or a statement of arcs'.
-    if (pre.closest(`.tugx-md-fenced-code, .${RUN_OFFER_CLASS}, .${ARC_STATEMENT_CLASS}`) !== null) continue;
+    // the fence wrapper, a runnable offer's, a statement of arcs', or a
+    // prompt offer's, whose prose may quote code of its own that stays as
+    // the prompt wrote it.
+    if (
+      pre.closest(`.tugx-md-fenced-code, .${RUN_OFFER_CLASS}, .${ARC_STATEMENT_CLASS}, .${PROMPT_OFFER_CLASS}`) !== null
+    ) {
+      continue;
+    }
 
     const codeEl = pre.querySelector(":scope > code") as HTMLElement | null;
     const lang = codeEl !== null ? readLanguage(codeEl) : null;
@@ -127,6 +134,12 @@ export function enhanceFencedCode(container: HTMLElement, options?: FenceHighlig
     if (codeEl !== null && isRunOfferLang(lang)) {
       buildRunOfferFrame(pre, codeEl);
       highlightFence(codeEl, RUN_OFFER_SHELL_LANG, options);
+      continue;
+    }
+
+    // A prompt offer wears its own frame and is drawn as prose.
+    if (codeEl !== null && isPromptOfferLang(lang)) {
+      buildPromptOfferFrame(pre, codeEl);
       continue;
     }
 

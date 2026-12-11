@@ -1868,6 +1868,18 @@ export class CodeSessionStore extends Subscribable {
   }
 
   /**
+   * Park a plain prompt on the same slot {@link insertCommandDraft} uses,
+   * for the prompt entry to seed as the user's draft, unsent: a prompt
+   * offer's Edit first. An empty `name` is what says the slot holds a prompt
+   * rather than a command, so the entry seeds `text` as written, with no
+   * command atom before it.
+   */
+  insertPromptDraft(text: string): void {
+    if (this._disposed) return;
+    this.dispatch({ type: "insert_command_draft", name: "", args: text, submit: false });
+  }
+
+  /**
    * Clear `pendingCommandInsert` once the prompt entry has seeded the
    * editor. Idempotent — a call while the slot is already `null` is a
    * state-ref-stable no-op and produces no listener notification.

@@ -40,4 +40,21 @@ describe("parseBodyIntent fresh opening command", () => {
       args: "x",
     });
   });
+
+  test("carries a plain prompt, whose name is empty, and its seed", () => {
+    const intent = parseBodyIntent(
+      JSON.parse(JSON.stringify(fresh({ name: "", args: "Fix the rail.", prompt: true, seed: true }))),
+    );
+    expect(intent?.kind === "fresh" ? intent.openingCommand : null).toEqual({
+      name: "",
+      args: "Fix the rail.",
+      seed: true,
+      prompt: true,
+    });
+  });
+
+  test("drops an empty-named opening that is not a prompt", () => {
+    const intent = parseBodyIntent(fresh({ name: "", args: "x" }));
+    expect(intent?.kind === "fresh" ? intent.openingCommand : null).toBeUndefined();
+  });
 });

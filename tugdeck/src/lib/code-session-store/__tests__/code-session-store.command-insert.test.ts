@@ -55,6 +55,16 @@ describe("CodeSessionStore — pendingCommandInsert slot", () => {
     });
   });
 
+  it("insertPromptDraft parks a plain prompt as an empty name and the whole text, unsent", () => {
+    const store = constructStore();
+    store.insertPromptDraft("Fix the rail.\n\n- run the tests");
+    expect(store.getSnapshot().pendingCommandInsert).toEqual({
+      name: "",
+      args: "Fix the rail.\n\n- run the tests",
+      submit: false,
+    });
+  });
+
   it("runCommandDraft parks the same slot asking for a send", () => {
     const store = constructStore();
     store.runCommandDraft("arc", "brief-handoff @briefs/a-brief.md");

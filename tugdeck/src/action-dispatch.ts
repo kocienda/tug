@@ -1336,13 +1336,18 @@ function wireActionDispatch(
   // card id and the card's own composer runs it once the binding lands. The
   // opening prompt on `session_command` belongs to the wheel's rotations and
   // stays absent on everything the deck originates ([B07]).
+  //
+  // A prompt offer opens its card through here too: `prompt` in place of
+  // `name` is a plain prompt, sent as the card's first turn as written, or,
+  // with `seed`, left in its composer unsent (Edit first).
   registerAction(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, (payload) => {
-    const name = payload.name;
-    if (typeof name !== "string" || name === "") {
+    const prompt = typeof payload.prompt === "string" && payload.prompt.trim() !== "" ? payload.prompt : null;
+    const name = prompt !== null ? "" : payload.name;
+    if (typeof name !== "string" || (prompt === null && name === "")) {
       console.warn("run-command-in-new-session: missing name", payload);
       return;
     }
-    const args = typeof payload.args === "string" ? payload.args : "";
+    const args = prompt ?? (typeof payload.args === "string" ? payload.args : "");
     // `seed: true` leaves the command in the new card's prompt, unsent, for
     // the user to send: a cycle's Start in the Cycles & Arcs card.
     const seed = payload.seed === true;
@@ -1404,6 +1409,7 @@ function wireActionDispatch(
       args,
       ...(model !== undefined ? { model } : {}),
       ...(seed ? { seed: true } : {}),
+      ...(prompt !== null ? { prompt: true } : {}),
     });
     fireFreshSpawn(cardId, crypto.randomUUID(), projectDir, connection, "restore-open");
   });

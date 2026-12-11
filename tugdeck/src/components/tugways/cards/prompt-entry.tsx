@@ -2284,13 +2284,20 @@ export const PromptEntry = React.forwardRef<
     // in the deps re-runs this on the exit, after the swap has put the prompt
     // back.
     if (disposition === "wait") return;
-    const seededArgs = atomizeCommandArgs(args, TUG_ATOM_CHAR);
-    writePromptDraft(
-      buildEditingStateFromDraftRestore(`${TUG_ATOM_CHAR} ${seededArgs.text}`, [
-        { kind: "atom", type: "command", label: name, value: name },
-        ...seededArgs.atoms,
-      ]),
-    );
+    // An empty name is a plain prompt (a prompt offer's Edit first): the
+    // text is the draft as written, with no command atom and no mention
+    // minted from it.
+    if (name === "") {
+      writePromptDraft(buildEditingStateFromDraftRestore(args, []));
+    } else {
+      const seededArgs = atomizeCommandArgs(args, TUG_ATOM_CHAR);
+      writePromptDraft(
+        buildEditingStateFromDraftRestore(`${TUG_ATOM_CHAR} ${seededArgs.text}`, [
+          { kind: "atom", type: "command", label: name, value: name },
+          ...seededArgs.atoms,
+        ]),
+      );
+    }
     if (disposition === "hold") {
       codeSessionStore.consumePendingCommandInsert();
       return;

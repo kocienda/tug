@@ -1038,6 +1038,151 @@
       "blocks": [
         {
           "depth": 0,
+          "endChar": 62,
+          "hash": "721fd8c9fa602d1e",
+          "html": "<p>A prompt offer that names its project carries it on its code:</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 0
+        },
+        {
+          "depth": 0,
+          "endChar": 155,
+          "hash": "2f980e38dfb0b87a",
+          "html": "<pre><code class=\"language-tugprompt\" data-tug-project=\"/work/eucit\">Read `briefs/fold-rail-brief.md` and fix\nthe fold rail.\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 63
+        },
+        {
+          "depth": 0,
+          "endChar": 211,
+          "hash": "30b436255265a699",
+          "html": "<p>A quoted project with a space and an ampersand in it:</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 157
+        },
+        {
+          "depth": 0,
+          "endChar": 265,
+          "hash": "ed55735c985f2a6d",
+          "html": "<pre><code class=\"language-tugprompt\" data-tug-project=\"/work/my app &amp; co\">Do &lt;it&gt;.\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 212
+        },
+        {
+          "depth": 0,
+          "endChar": 322,
+          "hash": "8b7a2254e8687faf",
+          "html": "<p>A prompt offer that names no project is left as it is:</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 267
+        },
+        {
+          "depth": 0,
+          "endChar": 354,
+          "hash": "998eab32eac1af8a",
+          "html": "<pre><code class=\"language-tugprompt\">Run the tests.\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 323
+        },
+        {
+          "depth": 0,
+          "endChar": 390,
+          "hash": "2b70ef26be924400",
+          "html": "<p>A relative project names nothing:</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 356
+        },
+        {
+          "depth": 0,
+          "endChar": 436,
+          "hash": "f55a5b330b284008",
+          "html": "<pre><code class=\"language-tugprompt\">Run the tests.\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 391
+        },
+        {
+          "depth": 0,
+          "endChar": 488,
+          "hash": "efa61f8ba1c5d6c6",
+          "html": "<p>Another language’s project attribute is not read:</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 438
+        },
+        {
+          "depth": 0,
+          "endChar": 535,
+          "hash": "f57a3dcd46057644",
+          "html": "<pre><code class=\"language-text\">Run the tests.\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 489
+        },
+        {
+          "depth": 0,
+          "endChar": 610,
+          "hash": "cb0b3c348f0f7009",
+          "html": "<p>An unclosed prompt at the end of the document still carries its project:</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 537
+        },
+        {
+          "depth": 0,
+          "endChar": 663,
+          "hash": "97237bb14c7986ec",
+          "html": "<pre><code class=\"language-tugprompt\" data-tug-project=\"/work/eucit\">Read the brief and\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 611
+        }
+      ],
+      "name": "constructs/prompts.md",
+      "prefixes": [
+        {
+          "blocks": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "end": 663
+        }
+      ],
+      "text": "A prompt offer that names its project carries it on its code:\n\n```tugprompt project=/work/eucit\nRead `briefs/fold-rail-brief.md` and fix\nthe fold rail.\n```\n\nA quoted project with a space and an ampersand in it:\n\n```tugprompt project=\"/work/my app & co\"\nDo <it>.\n```\n\nA prompt offer that names no project is left as it is:\n\n```tugprompt\nRun the tests.\n```\n\nA relative project names nothing:\n\n```tugprompt project=eucit\nRun the tests.\n```\n\nAnother language's project attribute is not read:\n\n```text project=/work/eucit\nRun the tests.\n```\n\nAn unclosed prompt at the end of the document still carries its project:\n\n```tugprompt project=/work/eucit\nRead the brief and\n"
+    },
+    {
+      "blocks": [
+        {
+          "depth": 0,
           "endChar": 48,
           "hash": "5fab286e371c59da",
           "html": "<table><thead><tr><th>h1</th><th>h2</th></tr></thead><tbody>\n<tr><td>a1</td><td>a2</td></tr>\n<tr><td>b1</td><td>b2</td></tr>\n</tbody></table>\n",

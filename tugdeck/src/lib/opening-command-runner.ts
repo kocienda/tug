@@ -68,6 +68,14 @@ export interface OpeningCommand {
    * Return, and to pick a model on if the deck's default is not the one.
    */
   seed?: boolean;
+  /**
+   * The opening is a plain prompt rather than a command: `args` is the whole
+   * of what is sent, as written, with no command atom before it and no
+   * mention minted from it, and `name` is empty. A prompt offer's Run sends
+   * one; its Edit first seeds one. A prompt names no command, so it waits on
+   * no catalog.
+   */
+  prompt?: boolean;
 }
 
 /**
@@ -124,11 +132,23 @@ export function runOpeningCommand(
     if (!session.replayEverCompleted || !session.canSubmit) return;
     // A seed parks the draft on the store's command slot, which the
     // composer takes whenever it mounts; it names the command as written,
-    // the way a clicked command does, so it waits on no catalog.
+    // the way a clicked command does, so it waits on no catalog. A prompt
+    // parks on the same slot as plain text.
     if (command.seed === true) {
       dispose();
       logSessionLifecycle("opening_command.seeded", { card_id: cardId, name: command.name });
-      codeSessionStore.insertCommandDraft(command.name, command.args);
+      if (command.prompt === true) codeSessionStore.insertPromptDraft(command.args);
+      else codeSessionStore.insertCommandDraft(command.name, command.args);
+      return;
+    }
+    if (command.prompt === true) {
+      dispose();
+      if (command.model !== undefined) {
+        sessionMetadataStore.applyModel(command.model);
+        codeSessionStore.setModel(command.model);
+      }
+      logSessionLifecycle("opening_command.sent", { card_id: cardId, name: "", prompt: true });
+      codeSessionStore.send(command.args, []);
       return;
     }
     const catalog = sessionMetadataStore.getSnapshot().slashCommands.map((c) => c.name);

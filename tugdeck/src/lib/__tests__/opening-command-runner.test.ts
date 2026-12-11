@@ -67,6 +67,7 @@ function fakeStore<S>(initial: S): {
 describe("runOpeningCommand", () => {
   let sent: Array<{ text: string; values: string[] }>;
   let seeded: Array<{ name: string; args: string }>;
+  let prompted: string[];
   let session: ReturnType<typeof fakeStore<{ replayEverCompleted: boolean; canSubmit: boolean }>>;
   let meta: ReturnType<typeof fakeStore<{ slashCommands: Array<{ name: string }> }>>;
   let code: CodeSessionStore;
@@ -74,6 +75,7 @@ describe("runOpeningCommand", () => {
   beforeEach(() => {
     sent = [];
     seeded = [];
+    prompted = [];
     session = fakeStore<{ replayEverCompleted: boolean; canSubmit: boolean }>({
       replayEverCompleted: false,
       canSubmit: false,
@@ -84,11 +86,44 @@ describe("runOpeningCommand", () => {
       send: (text: string, atoms: Array<{ value: string }>) =>
         sent.push({ text, values: atoms.map((a) => a.value) }),
       insertCommandDraft: (name: string, args: string) => seeded.push({ name, args }),
+      insertPromptDraft: (text: string) => prompted.push(text),
     } as unknown as CodeSessionStore;
   });
   afterEach(() => {
     sent = [];
     _setCatalogWaitMsForTest(CATALOG_WAIT_MS);
+  });
+
+  test("a prompt is sent as written, with no atoms, as soon as the card can submit, waiting on no catalog", () => {
+    const text = "Read `notes/a.txt` and @fix it.\n\n- one\n- two";
+    const dispose = runOpeningCommand(
+      "c1",
+      { name: "", args: text, prompt: true },
+      code,
+      meta.store as unknown as SessionMetadataStore,
+    );
+    expect(sent).toEqual([]);
+    session.set({ replayEverCompleted: true, canSubmit: true });
+    expect(sent).toEqual([{ text, values: [] }]);
+    expect(seeded).toEqual([]);
+    session.set({ canSubmit: true });
+    expect(sent.length).toBe(1);
+    expect(session.listeners()).toBe(0);
+    dispose();
+  });
+
+  test("a seeded prompt is left in the composer as plain text and sends nothing", () => {
+    const dispose = runOpeningCommand(
+      "c1",
+      { name: "", args: "Fix the rail.", prompt: true, seed: true },
+      code,
+      meta.store as unknown as SessionMetadataStore,
+    );
+    session.set({ replayEverCompleted: true, canSubmit: true });
+    expect(prompted).toEqual(["Fix the rail."]);
+    expect(seeded).toEqual([]);
+    expect(sent).toEqual([]);
+    dispose();
   });
 
   test("waits for the replay, the submit gate and the catalog, then sends once", () => {

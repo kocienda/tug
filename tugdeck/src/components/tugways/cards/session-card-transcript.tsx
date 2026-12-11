@@ -201,6 +201,7 @@ import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { useAnnotationPortals } from "@/components/tugways/annotation-portals";
 import { RunOfferShellContext, useRunOffers } from "./use-run-offers";
 import { useArcStatements } from "./use-arc-statements";
+import { usePromptOffers } from "./use-prompt-offers";
 import { TugQuietLine } from "@/components/tugways/tug-quiet-line";
 import { SessionCompactionEntry } from "@/components/tugways/cards/session-compaction-entry";
 import { SessionUsageLimitNotice } from "@/components/tugways/cards/session-usage-limit-notice";
@@ -1388,7 +1389,9 @@ const StreamedTextGate: React.FC<StreamedTextGateProps> = ({
  * The same callback is what makes a runnable offer in the prose live: each
  * pass hands the block to {@link useRunOffers}, keyed under `runScope` (the
  * message), with `commandsFinal` saying whether the turn has finished.
- * A statement of arcs in the prose is made live the same way, its rows read
+ * A prompt offer is made live the same way, its Run and Edit first waiting on
+ * the same `commandsFinal`. A statement of arcs in the prose is made live the
+ * same way, its rows read
  * against the cycles of the project the annotation resolves against, and
  * `sessionId` is the card's session, whose own queued arcs a restated fence
  * releases when it is judged for a brief another arc already carries.
@@ -1403,14 +1406,16 @@ const AssistantTextBody: React.FC<{
 }> = ({ streamingStore, streamingPath, annotation, runScope, commandsFinal, sessionId }) => {
   const { onAnnotated: portalsAnnotated, portals } = useAnnotationPortals(annotation);
   const offersAnnotated = useRunOffers(runScope, commandsFinal);
+  const promptsAnnotated = usePromptOffers(commandsFinal);
   const arcsAnnotated = useArcStatements(annotation?.commitRoot ?? null, sessionId);
   const onAnnotated = React.useCallback(
     (container: HTMLElement): void => {
       portalsAnnotated(container);
       offersAnnotated(container);
+      promptsAnnotated(container);
       arcsAnnotated(container);
     },
-    [portalsAnnotated, offersAnnotated, arcsAnnotated],
+    [portalsAnnotated, offersAnnotated, promptsAnnotated, arcsAnnotated],
   );
   return (
     <>

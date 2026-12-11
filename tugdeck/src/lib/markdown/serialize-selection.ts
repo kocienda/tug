@@ -145,13 +145,28 @@ function isBlockBoundary(el: Element): boolean {
 
 /** The enhancers' chrome — a label, a button, a statement's rows — whose
  *  text is never prose. A statement of arcs is written out by its hidden
- *  fence, so its rows' text would be the run said twice. */
+ *  fence, so its rows' text would be the run said twice. A prompt offer's
+ *  strip is chrome too; its prose is not always, see {@link inPromptProseSaidByFence}. */
 function inChrome(el: Element | null): boolean {
   return el !== null && (
     el.closest(".tugx-md-chrome-header") !== null
-    || el.closest(".tugx-md-run-result, .tugx-md-arcs-rows") !== null
+    || el.closest(".tugx-md-run-result, .tugx-md-arcs-rows, .tugx-md-prompt-strip") !== null
     || el.closest(".footnote-definition-label") !== null
   );
+}
+
+/**
+ * Whether `el` is in a prompt offer's prose and the range also holds that
+ * offer's hidden fence, which writes the prompt out itself, so the prose
+ * would be the prompt said twice. A range that holds only prose (a sentence
+ * dragged across inside the prompt) reaches no fence, and its text is the
+ * selection.
+ */
+function inPromptProseSaidByFence(el: Element | null, range: Range): boolean {
+  const body = el?.closest(".tugx-md-prompt-body") ?? null;
+  if (body === null) return false;
+  const fence = body.parentElement?.querySelector(":scope > pre") ?? null;
+  return fence !== null && range.intersectsNode(fence);
 }
 
 /**
@@ -547,7 +562,7 @@ function collectRuns(range: Range): Run[] {
     // Chrome the enhancers drew around a block — a fence's language label, a
     // table's row count, a footnote's number — is the wrapper's, not the
     // prose's. A range spanning the block contains it all the same.
-    if (inChrome(textNode.parentElement)) continue;
+    if (inChrome(textNode.parentElement) || inPromptProseSaidByFence(textNode.parentElement, range)) continue;
 
     // A footnote reference's number is a link to its definition; the
     // markdown for it is `[^label]`, once per reference.

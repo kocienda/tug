@@ -113,9 +113,11 @@ export { mathTransformer } from "./math";
 export { tugchartTransformer } from "./tugchart";
 export { diffTransformer } from "./diff";
 export { largeJsonTransformer } from "./large-json";
+export { tugpromptTransformer } from "./tugprompt";
 
 import { mathTransformer } from "./math";
 import { tugchartTransformer } from "./tugchart";
+import { tugpromptTransformer } from "./tugprompt";
 
 /**
  * The default transformer list applied by the shared markdown
@@ -126,10 +128,12 @@ import { tugchartTransformer } from "./tugchart";
  * Order is significant in principle — `applyBlockTransformers` flat-
  * maps in array order — but the populated transformers' input
  * predicates (lang === "math" / "latex" / "tex" for math; lang ===
- * "tugchart" for charts) don't overlap. Adding a new transformer here
+ * "tugchart" for charts; lang === "tugprompt" for a prompt offer's
+ * project) don't overlap. Adding a new transformer here
  * lights it up across the whole markdown pipeline.
  */
 export const DEFAULT_BLOCK_TRANSFORMERS: ReadonlyArray<BlockTransformer> = [
   mathTransformer,
   tugchartTransformer,
+  tugpromptTransformer,
 ];
