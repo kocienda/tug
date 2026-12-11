@@ -626,9 +626,11 @@ export function PreviewLightbox({
   // A transcript can hold dozens of assets, so the pager shows a window of at
   // most PAGER_WINDOW dots around the current one. Every dot stays mounted —
   // the roving group counts them all — and the ones outside the window are
-  // hidden. A dot at the window's end with more beyond it is drawn small, so
-  // the reader can tell the list goes on.
+  // hidden. Once the list is longer than the window, a count either side says
+  // how many items lie before and after it: the window slides with the
+  // current dot, so without the counts a step would look like no change.
   const { first: windowStart, last: windowEnd } = pagerWindow(index, count);
+  const windowed = count > PAGER_WINDOW;
 
   // The image area is the sheet's aspect-lock region: its `aspect-ratio`,
   // set from the image's natural size on load or a PDF's first page once its
@@ -699,6 +701,16 @@ export function PreviewLightbox({
               role="tablist"
               aria-label="Item"
             >
+              {windowed ? (
+                <span
+                  className="tug-preview-lightbox__count"
+                  data-side="before"
+                  data-slot="tug-preview-lightbox__count-before"
+                  aria-hidden="true"
+                >
+                  {windowStart > 0 ? windowStart : ""}
+                </span>
+              ) : null}
               {items.map((it, i) => (
                 <button
                   key={it.key.length > 0 ? `id-${it.key}` : `pos-${i}`}
@@ -709,11 +721,6 @@ export function PreviewLightbox({
                   className="tug-preview-lightbox__dot"
                   data-active={i === index ? "" : undefined}
                   data-off={i < windowStart || i > windowEnd ? "" : undefined}
-                  data-more={
-                    (i === windowStart && i > 0) || (i === windowEnd && i < count - 1)
-                      ? ""
-                      : undefined
-                  }
                   role="tab"
                   aria-selected={i === index ? "true" : "false"}
                   aria-label={it.title}
@@ -723,6 +730,16 @@ export function PreviewLightbox({
                   }}
                 />
               ))}
+              {windowed ? (
+                <span
+                  className="tug-preview-lightbox__count"
+                  data-side="after"
+                  data-slot="tug-preview-lightbox__count-after"
+                  aria-hidden="true"
+                >
+                  {windowEnd < count - 1 ? count - 1 - windowEnd : ""}
+                </span>
+              ) : null}
             </div>
           ) : null}
         </div>

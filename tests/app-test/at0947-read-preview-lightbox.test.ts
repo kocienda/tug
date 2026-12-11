@@ -18,6 +18,9 @@
  *    generic words to the app the host says opens a PNG;
  *  - **Right Arrow walks to the next asset**: the PDF Read later in the
  *    transcript, on the PDF surface;
+ *  - **the counts follow the window**: past five assets the pager shows five
+ *    dots with how many lie before and after them, and a step that slides
+ *    the window changes those counts;
  *  - **Escape dismisses it**;
  *  - **the PDF opens on the PDF surface**: clicked itself, the lightbox opens
  *    on it, the image area is the PDF kind and holds the PDF view, and the
@@ -142,6 +145,9 @@ interface LightboxReading {
   active: number;
   /** Dots the pager draws (not `display: none`). */
   visibleDots: number;
+  /** The counts either side of the dots, as drawn ("" for none). */
+  before: string | null;
+  after: string | null;
   /** The pager sits in the top bar, wholly above the image area. */
   pagerOnTop: boolean;
   /** No two footer buttons overlap. */
@@ -167,6 +173,14 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
              .findIndex(function (d) { return d.hasAttribute("data-active"); }),
            visibleDots: Array.from(box.querySelectorAll(".tug-preview-lightbox__dot"))
              .filter(function (d) { return getComputedStyle(d).display !== "none"; }).length,
+           before: (function () {
+             var c = box.querySelector('[data-slot="tug-preview-lightbox__count-before"]');
+             return c === null ? null : (c.textContent || "").trim();
+           })(),
+           after: (function () {
+             var c = box.querySelector('[data-slot="tug-preview-lightbox__count-after"]');
+             return c === null ? null : (c.textContent || "").trim();
+           })(),
            pagerOnTop: (function () {
              var p = box.querySelector('[data-slot="tug-preview-lightbox__pager"]');
              var a = box.querySelector('[data-slot="tug-preview-lightbox__image-area"]');
@@ -246,6 +260,8 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         expect(image.pager, "the transcript's assets are paged").toBe(true);
         expect(image.active, "it opens on the image that was clicked").toBe(0);
         expect(image.visibleDots, "the pager shows five of the eight").toBe(5);
+        expect(image.before, "nothing lies before the first").toBe("");
+        expect(image.after, "three lie past the five shown").toBe("3");
         expect(image.pagerOnTop, "the pager is in the top bar, above the image").toBe(true);
         expect(image.footerClear, "no footer button overlaps another").toBe(true);
         expect(image.buttonsWhole, "the footer's buttons keep their size").toBe(true);
@@ -278,6 +294,24 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         note(`at0947 walked: ${JSON.stringify(walked)}`);
         expect(walked.kind, "Right Arrow reaches the PDF").toBe("pdf");
         expect(walked.active, "the PDF is current").toBe(1);
+
+        // Two steps on, the window slides past the first item, and the
+        // counts say so: one before the dots, two after.
+        await app.nativeKey("ArrowRight");
+        await app.nativeKey("ArrowRight");
+        await app.body("A").waitForCondition<boolean>(
+          `(function () {
+            var c = document.querySelector('[data-slot="tug-preview-lightbox__count-before"]');
+            return c !== null && (c.textContent || "").trim() === "1";
+          })()`,
+          { timeoutMs: 10_000 },
+        );
+        const slid = await readLightbox(app);
+        note(`at0947 slid: ${JSON.stringify(slid)}`);
+        expect(slid.active, "the fourth item is current").toBe(3);
+        expect(slid.before, "one item lies before the window").toBe("1");
+        expect(slid.after, "two lie after it").toBe("2");
+        expect(slid.visibleDots, "still five dots").toBe(5);
 
         await app.nativeKey("Escape");
         await app.body("A").waitForCondition<boolean>(

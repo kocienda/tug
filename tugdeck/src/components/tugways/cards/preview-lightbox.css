@@ -173,13 +173,28 @@
 
 /* The pager shows at most five dots, the window around the current item
    (`preview-lightbox.tsx`); the rest stay mounted for the roving group and
-   take no room. A window-end dot with more items beyond it is drawn small. */
+   take no room. */
 .tug-preview-lightbox__dot[data-off] {
   display: none;
 }
 
-.tug-preview-lightbox__dot[data-more] {
-  transform: scale(0.625);
+/* Either side of a windowed pager, how many items lie beyond the dots. Each
+   count keeps a fixed width, empty or not, so the dots never move as the
+   numbers change; they sit toward the dots, in the dots' own muted ink. */
+.tug-preview-lightbox__count {
+  min-width: 3ch;
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  opacity: 0.6;
+}
+
+.tug-preview-lightbox__count[data-side="before"] {
+  text-align: right;
+}
+
+.tug-preview-lightbox__count[data-side="after"] {
+  text-align: left;
 }
 
 /* The footer's buttons keep their own size whatever the pager takes. */
