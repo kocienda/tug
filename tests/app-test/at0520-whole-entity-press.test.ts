@@ -69,6 +69,7 @@ import { execSync } from "node:child_process";
 import { basename, resolve } from "node:path";
 
 import { launchTugApp, note, type App } from "./_harness";
+import { restoreSettled } from "./overlay-fixture";
 import {
   mkTempTugbank,
   rmTempTugbank,
@@ -194,6 +195,9 @@ async function openBoundCard(app: App): Promise<void> {
   await ingest(asstText("m0", "Ready."));
   await ingest(turnDone("m0"));
   await ingest(replayComplete());
+  // The replay's reveal raises the restore gate, and a right-click made
+  // before it comes down lands under the modal and opens no menu.
+  await restoreSettled(app, "W");
 }
 
 /** A sha in transcript prose, confirmed by the git feed into a pill. */

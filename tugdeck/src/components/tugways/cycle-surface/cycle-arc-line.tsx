@@ -373,7 +373,11 @@ export function CycleArcOpen({
               shade's line names them, then the arc's steps. */}
           <div className="tug-cycle-arc-work">
             {shade ? null : atoms.session !== undefined ? (
-              <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
+              <CycleSessionArcLockup
+                session={atoms.session}
+                pressable
+                {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})}
+              />
             ) : atoms.arc !== undefined ? (
               <span className="tug-cycle-arc-name-run">
                 <ArcLaneSeal n={entry.n} />

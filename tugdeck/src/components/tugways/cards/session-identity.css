@@ -348,6 +348,18 @@ body {
   border-color: color-mix(in oklab, currentcolor 45%, transparent);
 }
 
+/* A line that presses is a link to its session: the pointer says so, and the
+   session's name underlines under it. Nothing else on the line changes, so a
+   line that does not press reads exactly as it did. */
+.tug-session-identity[data-tier="line"][data-interactive="true"] {
+  cursor: pointer;
+}
+
+.tug-session-identity[data-tier="line"][data-interactive="true"]:hover .tug-session-identity-title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 /* ── The unresolvable citation ─────────────────────────────────────────
    The atom keeps its SHAPE — a reader still needs to know what kind of
    thing is named — arcs its border and mutes its ink, so it reads as

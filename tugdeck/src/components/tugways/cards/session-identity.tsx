@@ -194,9 +194,17 @@ export interface SessionIdentityViewProps
   highlight?: string;
   /**
    * The caller's intent for a click on a chip — raise the session's card, or
-   * open it. Omitted (or `missing`) leaves the atom inert.
+   * open it. Omitted (or `missing`) leaves the atom inert. A line takes it
+   * only with {@link linkLine}.
    */
   onOpen?: () => void;
+  /**
+   * A line tier that presses: `onOpen` makes the whole line a link to its
+   * session, and its name underlines under the pointer. Off by default, so a
+   * session mentioned in prose keeps the whole-entity press of the text it
+   * stands in.
+   */
+  linkLine?: boolean;
   /**
    * The card this chip is MOUNTED IN, for the menu's go-to item. Only a chip
    * that is a card's own chrome needs to say — a pane's title bar renders
@@ -390,6 +398,7 @@ export const SessionIdentityView = React.forwardRef<
     dot = true,
     highlight = "",
     onOpen,
+    linkLine = false,
     hostCardId,
     tooltip = true,
     arc,
@@ -404,8 +413,10 @@ export const SessionIdentityView = React.forwardRef<
   const isMissing = isChip && missing;
   const isElsewhere = isChip && !isMissing && elsewhere;
   // Inert when the citation resolves to nothing, and when the caller has no
-  // intent to offer. Both are the same rendering: no cursor, no handler.
-  const interactive = isChip && !isMissing && onOpen !== undefined;
+  // intent to offer. Both are the same rendering: no cursor, no handler. A
+  // line tier presses only when its caller asks for a link (`linkLine`): a
+  // mention in prose is handed `onOpen` too, and its press is the text's.
+  const interactive = (isChip || linkLine) && !isMissing && onOpen !== undefined;
   const title = sessionTitleParts(identity);
   // The register states the dot's PAINTED diameter; the indicator is sized by
   // its glyph box, which paints a fraction of itself. One conversion, here, so

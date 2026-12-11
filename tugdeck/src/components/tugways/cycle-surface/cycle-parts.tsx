@@ -25,6 +25,7 @@ import type {
   CycleReadSource,
   CycleReadVersion,
 } from "@/components/tugways/cycle-surface/cycle-read";
+import { useCardIdForSession } from "@/lib/card-session-binding-store";
 import { useSessionIdentity } from "@/lib/session-identity";
 
 /** What a user answers a proposal with: a want of its own, or keep following. */
@@ -66,17 +67,36 @@ export function CycleSessionChip({ session }: { session: string }): React.ReactE
 /**
  * A running arc's session and its arc as one lockup, the way a Session
  * card's masthead names its own session: the session's live dot and name,
- * then `^` and the arc. It is bare type, not an atom, and does not press: it
- * stands in the arc's line, which does.
+ * then `^` and the arc. It is bare type, not an atom.
+ *
+ * With `pressable`, and while a card holds the session, a press raises that
+ * card through the host's `onOpenSession`: the lockup is the link from the
+ * arc to the panel running it. Where it stands inside the arc's line, which
+ * is itself the press that opens the line, it is not pressable.
  */
-export function CycleSessionArcLockup({ session, arc }: { session: string; arc?: string }): React.ReactElement {
+export function CycleSessionArcLockup({
+  session,
+  arc,
+  pressable = false,
+}: {
+  session: string;
+  arc?: string;
+  pressable?: boolean;
+}): React.ReactElement {
   const identity = useSessionIdentity(session);
+  const { onOpenSession } = React.useContext(CycleHostPartsContext);
+  // Subscribed, so the link appears when the session's card opens and goes
+  // away when it closes.
+  const cardId = useCardIdForSession(session);
+  const onOpen =
+    pressable && onOpenSession !== undefined && cardId !== null ? () => onOpenSession(session) : undefined;
   return (
     <SessionIdentityView
       className="tug-cycle-arc-lockup"
       identity={identity}
       tier="line"
       arc={arc !== undefined ? { name: arc } : false}
+      {...(onOpen !== undefined ? { onOpen, linkLine: true } : {})}
     />
   );
 }
