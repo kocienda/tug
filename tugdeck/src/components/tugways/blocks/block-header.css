@@ -129,6 +129,7 @@ body {
 .tool-call-header-dot,
 .tool-call-header-leading,
 .tool-call-header-name,
+.tool-call-header-accessory,
 .tool-call-header-summary,
 .tool-call-header-timing,
 .tool-call-header-actions {
@@ -274,7 +275,8 @@ body {
  * controls cluster each read as `… │ section` with equal breathing room on
  * both sides of the rule. Each section owns ONLY its own LEFT rule (never a
  * right pipe), so a run of sections composes without doubling:
- * detail │ summary │ timing │ controls, any subset of the middle two. The
+ * detail │ accessory │ summary │ timing │ controls, any subset of the
+ * middle three. The
  * symmetric `sep-gap` is built from two halves: the parent flex row-gap plus
  * a `sep-gap − row-gap` left margin sum to a full `sep-gap` from the
  * preceding content to the rule, and `padding-left: sep-gap` matches it from
@@ -282,6 +284,7 @@ body {
  * same left rule, the divider between any two adjacent sections is a SINGLE
  * line with `sep-gap` on each side by construction — no adjacency special
  * cases. */
+.tool-call-header-accessory,
 .tool-call-header-summary,
 .tool-call-header-timing,
 .tool-call-header-actions {

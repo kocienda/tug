@@ -11,8 +11,9 @@
  *     `title` tooltip. When `input.offset` / `input.limit` set, an
  *     inline line-range badge surfaces the window the model asked for.
  *     A path the deck can display — an image or a PDF — puts a
- *     `FilePreviewThumbnail` after the ref, and the header centres its
- *     row on it; a click opens the file in the deck's preview lightbox
+ *     `FilePreviewThumbnail` as the header's accessory, the first of
+ *     the right-hand sections, and the header centres its row on it;
+ *     a click opens the file in the deck's preview lightbox
  *     (`preview-lightbox.tsx`) as its one item, marked openable so the
  *     lightbox offers Open. An errored read shows no thumbnail, and the
  *     thumbnail fetches nothing until the read has finished, since the file
@@ -275,23 +276,20 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
         data-slot="read-tool-block-path"
       />
     ) : undefined;
-  const identity =
+  // The thumbnail is the header's accessory, the first of its right-hand
+  // sections, so the file ref keeps the detail column to itself.
+  const thumbnail =
     ref !== undefined && previewKind !== null && filePath !== undefined ? (
-      <span className="read-tool-block-identity">
-        {ref}
-        <FilePreviewThumbnail
-          path={filePath}
-          kind={previewKind}
-          ready={status !== "streaming"}
-          version={toolUseId}
-          onActivate={() =>
-            openLightbox({ items: [readLightboxItem(filePath, previewKind, toolUseId)] })
-          }
-        />
-      </span>
-    ) : (
-      ref
-    );
+      <FilePreviewThumbnail
+        path={filePath}
+        kind={previewKind}
+        ready={status !== "streaming"}
+        version={toolUseId}
+        onActivate={() =>
+          openLightbox({ items: [readLightboxItem(filePath, previewKind, toolUseId)] })
+        }
+      />
+    ) : undefined;
   // Errored reads carry the failure message in `textOutput` (e.g.
   // "ENOENT: no such file"). When errored, prefer the chrome's error
   // band — don't double-render through the body.
@@ -327,7 +325,8 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
       <BlockChrome
         rootSlot="read-tool-block"
         toolName={toolName}
-        identity={identity}
+        identity={ref}
+        headerAccessory={thumbnail}
         resultSummary={resultSummary}
         status={status}
         phase={phase}

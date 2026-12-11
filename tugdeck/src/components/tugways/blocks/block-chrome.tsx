@@ -230,6 +230,12 @@ export interface BlockChromeProps {
    */
   identity?: React.ReactNode;
   /**
+   * The header's accessory: the block's own picture of its subject (a Read's
+   * preview thumbnail), the first section right of the detail, left of the
+   * summary and timing. Visible in both states.
+   */
+  headerAccessory?: React.ReactNode;
+  /**
    * Command-shaped args rendered on their own wrapping row. For bash
    * commands, grep patterns, cron expressions. Omit for chip-identity
    * tools. A long command (or any text target) clamps to
@@ -366,6 +372,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
   copyText,
   headerActions,
   headerActionsTrailing,
+  headerAccessory,
   forceExpanded = false,
   className,
 }) => {
@@ -541,6 +548,7 @@ export const BlockChrome: React.FC<BlockChromeProps> = ({
         toolName={toolName}
         ariaName={ariaName}
         leading={leading}
+        accessory={headerAccessory}
         target={target}
         summary={resultSummary}
         caution={caution}

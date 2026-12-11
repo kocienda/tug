@@ -229,6 +229,12 @@ export interface BlockHeaderProps {
    */
   leading?: React.ReactNode;
   /**
+   * A block's own picture of its subject (a Read's preview thumbnail), as
+   * the FIRST trailing pipe-section: left of the summary, the timing and
+   * the controls. Visible in both states.
+   */
+  accessory?: React.ReactNode;
+  /**
    * The call's target — a path atom-chip (file tools) or the command text
    * (command tools). Chips size themselves; command text wraps to more
    * rows when long. Wrappers pass `command ?? identity`.
@@ -325,6 +331,7 @@ export const BlockHeader = React.forwardRef<
     toolName,
     ariaName,
     leading,
+    accessory,
     target,
     summary,
     caution,
@@ -383,6 +390,14 @@ export const BlockHeader = React.forwardRef<
     summary === undefined ? [] : Array.isArray(summary) ? summary : [summary];
   const trailingNode = (
     <>
+      {accessory !== undefined && accessory !== null ? (
+        <span
+          className="tool-call-header-accessory tug-line-box"
+          data-slot="tool-call-header-accessory"
+        >
+          {accessory}
+        </span>
+      ) : null}
       {summaries.map((entry, i) => (
         <span
           // Summaries are a fixed, order-stable list per block kind (never
