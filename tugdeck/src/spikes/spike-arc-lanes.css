@@ -1,0 +1,333 @@
+/**
+ * spike-arc-lanes.css — the bench, the miniature panels, and the three marks
+ * a panel can wear for its arc.
+ *
+ * A lane's colour is a chart series hue, the same eight the cycle map gives
+ * its sketches, set by `data-lane` on whatever stands for the lane. The mark
+ * in force is `data-mark` on the bench; the lane that is lit is `data-lit`,
+ * written by the pointer handlers ([L06]). Nothing here moves, so nothing
+ * here is timed.
+ *
+ * Tokens only ([L15]); no gallery vocabulary ([L16]).
+ */
+
+/* ── A lane's colour ─────────────────────────────────────────────────────── */
+
+.sp-lanes {
+  --sp-lanes-hue: var(--tug7-element-global-text-normal-subtle-rest);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.sp-lanes [data-lane="1"] {
+  --sp-lanes-hue: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.sp-lanes [data-lane="2"] {
+  --sp-lanes-hue: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.sp-lanes [data-lane="3"] {
+  --sp-lanes-hue: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.sp-lanes [data-lane="4"] {
+  --sp-lanes-hue: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.sp-lanes [data-lane="5"] {
+  --sp-lanes-hue: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+/* ── The bench ───────────────────────────────────────────────────────────── */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lanes-caption {
+  margin: 0;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lanes-bench {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.sp-lanes-cycle,
+.sp-lanes-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.sp-lanes-cycle {
+  flex: 0 0 340px;
+}
+
+.sp-lanes-deck {
+  flex: 1 1 420px;
+  min-inline-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lanes-cycle > figcaption,
+.sp-lanes-deck > figcaption {
+  margin-block-end: 4px;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* ── The seal: the arc's ordinal, ringed in its colour ───────────────────── */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-lanes-seal {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 2px solid var(--sp-lanes-hue);
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  user-select: none;
+}
+
+/* ── An arc's row on the cycle ───────────────────────────────────────────── */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-lanes-arc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  cursor: default;
+}
+
+.sp-lanes-arc-name {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-lanes-arc-standing {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sp-lanes-chips {
+  flex: 1 0 auto;
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* A panel, named on its arc's row by the letter its own title bar wears. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-lanes-chip,
+.sp-lanes-pane-chip {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 4px;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  user-select: none;
+}
+
+.sp-lanes-chip {
+  border-color: var(--sp-lanes-hue);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-lanes-none {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+/* ── A miniature panel ───────────────────────────────────────────────────── */
+
+.sp-lanes-panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.sp-lanes-pane {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  cursor: default;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-titlebar-inactive */
+.sp-lanes-pane-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 28px;
+  padding: 4px 8px;
+  border-inline-start: 4px solid transparent;
+  background: var(--tug7-surface-card-primary-normal-titlebar-inactive);
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-lanes-pane-title {
+  flex: 0 0 auto;
+  font-weight: var(--tug-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.sp-lanes-pane-arc {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.sp-lanes-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-block-size: 64px;
+  padding: 8px;
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lanes-pane-kind {
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+.sp-lanes-pane-standing {
+  display: inline-flex;
+  align-items: center;
+  margin-block-start: auto;
+}
+
+/* ── The marks ───────────────────────────────────────────────────────────── */
+
+/* Today: the arc's name in plain ink, no seal, no colour. */
+.sp-lanes[data-mark="today"] .sp-lanes-pane .sp-lanes-seal {
+  display: none;
+}
+
+/* Stripe: the lane's colour down the title bar's leading edge. */
+.sp-lanes[data-mark="stripe"] .sp-lanes-pane:not([data-lane="0"]) > .sp-lanes-pane-bar {
+  border-inline-start-color: var(--sp-lanes-hue);
+}
+
+/* Tint: the colour washed over the whole title bar, and on its lower edge. */
+.sp-lanes[data-mark="tint"] .sp-lanes-pane:not([data-lane="0"]) > .sp-lanes-pane-bar {
+  background: color-mix(
+    in srgb,
+    var(--sp-lanes-hue) 26%,
+    var(--tug7-surface-card-primary-normal-titlebar-inactive)
+  );
+  box-shadow: inset 0 -2px 0 var(--sp-lanes-hue);
+}
+
+/* ── Lighting a lane ─────────────────────────────────────────────────────── */
+
+/* Everything that stands for a lane, when another lane is lit, steps back. */
+.sp-lanes[data-lit] .sp-lanes-pane,
+.sp-lanes[data-lit] .sp-lanes-arc,
+.sp-lanes[data-lit] .sp-lanes-group {
+  opacity: 0.35;
+}
+
+.sp-lanes[data-lit="1"] [data-lane="1"],
+.sp-lanes[data-lit="2"] [data-lane="2"],
+.sp-lanes[data-lit="3"] [data-lane="3"],
+.sp-lanes[data-lit="4"] [data-lane="4"],
+.sp-lanes[data-lit="5"] [data-lane="5"] {
+  opacity: 1;
+}
+
+.sp-lanes[data-lit="1"] .sp-lanes-pane[data-lane="1"],
+.sp-lanes[data-lit="2"] .sp-lanes-pane[data-lane="2"],
+.sp-lanes[data-lit="3"] .sp-lanes-pane[data-lane="3"],
+.sp-lanes[data-lit="4"] .sp-lanes-pane[data-lane="4"],
+.sp-lanes[data-lit="5"] .sp-lanes-pane[data-lane="5"] {
+  outline-color: var(--sp-lanes-hue);
+}
+
+/* A lane held lit says so on its arc's row. */
+.sp-lanes[data-held="1"] .sp-lanes-arc[data-lane="1"],
+.sp-lanes[data-held="2"] .sp-lanes-arc[data-lane="2"],
+.sp-lanes[data-held="3"] .sp-lanes-arc[data-lane="3"],
+.sp-lanes[data-held="4"] .sp-lanes-arc[data-lane="4"],
+.sp-lanes[data-held="5"] .sp-lanes-arc[data-lane="5"] {
+  box-shadow: inset 3px 0 0 var(--sp-lanes-hue);
+}
+
+/* ── The deck, grouped by lane ───────────────────────────────────────────── */
+
+.sp-lanes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-inline-size: 560px;
+}
+
+.sp-lanes-group {
+  display: flex;
+  flex-direction: column;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--sp-lanes-hue);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lanes-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lanes-group-none,
+.sp-lanes-row-why {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
