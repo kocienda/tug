@@ -605,6 +605,21 @@ export function PreviewLightbox({
     pagerSyncItems();
   }, [count, pagerSyncItems]);
 
+  // A transcript can hold dozens of assets, more dots than the footer has
+  // room for, so the dots sit in a fixed-width track that keeps the current
+  // one centred and fades the edges it clips. Written to the DOM directly
+  // ([L06]): where the track scrolls is appearance.
+  const trackRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (track === null) return;
+    const overflows = track.scrollWidth > track.clientWidth + 1;
+    track.toggleAttribute("data-overflows", overflows);
+    const dot = dotRefs.current[index];
+    if (!overflows || dot === null || dot === undefined) return;
+    track.scrollLeft = dot.offsetLeft - (track.clientWidth - dot.offsetWidth) / 2;
+  }, [index, count]);
+
   // The image area is the sheet's aspect-lock region: its `aspect-ratio`,
   // set from the image's natural size on load or a PDF's first page once its
   // document resolves, drives the panel's content height. Written to the DOM
@@ -735,6 +750,7 @@ export function PreviewLightbox({
               role="tablist"
               aria-label="Item"
             >
+              <div ref={trackRef} className="tug-preview-lightbox__track">
               {items.map((it, i) => (
                 <button
                   key={it.key.length > 0 ? `id-${it.key}` : `pos-${i}`}
@@ -753,6 +769,7 @@ export function PreviewLightbox({
                   }}
                 />
               ))}
+              </div>
             </div>
           ) : (
             <div

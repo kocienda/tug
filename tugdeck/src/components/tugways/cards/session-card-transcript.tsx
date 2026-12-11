@@ -132,6 +132,10 @@ import { SessionContextAttachments } from "@/components/tugways/cards/session-co
 import { splitLeadingContext } from "@/lib/pending-context-store";
 import { labFlags } from "@/lib/lab-flags";
 import { AttachmentPreview } from "@/components/tugways/cards/attachment-preview";
+import {
+  TranscriptPreviewsContext,
+  transcriptPreviewSource,
+} from "@/components/tugways/cards/transcript-previews";
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import { formatModelLabel } from "@/lib/model-label";
 import { SessionZ1C } from "@/components/tugways/cards/session-card-z1c";
@@ -658,6 +662,10 @@ const UserMessageCell = React.memo(function UserMessageCell({
     [atoms],
   );
   const bytesStore = codeSessionStore.getAtomBytesStore();
+  // The transcript's asset walk, when this row is in a live transcript: a
+  // tile opens the lightbox on every asset in the conversation, not only
+  // this message's own.
+  const transcriptPreviews = React.useContext(TranscriptPreviewsContext);
   // User-row timestamp is the submit time, not the turn's end time —
   // the user's row "posts" the moment they hit submit, regardless of
   // whether the assistant has replied yet. `submitAt` rides the
@@ -762,6 +770,7 @@ const UserMessageCell = React.memo(function UserMessageCell({
                 address={address}
                 atoms={imageAtoms}
                 bytesStore={bytesStore}
+                transcriptPreviews={transcriptPreviews}
                 data-testid="session-card-transcript-attachment-strip"
               />
             </>
@@ -2581,6 +2590,12 @@ export const SessionTranscriptHost = forwardRef<
       shareTurnsStore === undefined ? null : { store: shareTurnsStore, codeSessionStore },
     [shareTurnsStore, codeSessionStore],
   );
+  // Every asset the transcript can preview, in order — what a thumbnail's
+  // lightbox walks. One source for the card's life ([L02]).
+  const transcriptPreviews = useMemo(
+    () => transcriptPreviewSource(codeSessionStore),
+    [codeSessionStore],
+  );
   const streamingStore = codeSessionStore.streamingDocument;
 
   // [DT10] transcript-replay paint gate. While the card's lifecycle
@@ -3658,6 +3673,7 @@ export const SessionTranscriptHost = forwardRef<
             <ReportContext.Provider value={codeSessionStore.reports}>
             <FindTargetRegistryContext.Provider value={findTargets}>
             <RunOfferShellContext.Provider value={shellSessionStore}>
+            <TranscriptPreviewsContext.Provider value={transcriptPreviews}>
             <TugListView
               ref={listViewRef}
               dataSource={dataSource}
@@ -3723,6 +3739,7 @@ export const SessionTranscriptHost = forwardRef<
               // click that brings a background session card forward.
               interactive={false}
             />
+            </TranscriptPreviewsContext.Provider>
             </RunOfferShellContext.Provider>
             </FindTargetRegistryContext.Provider>
             </ReportContext.Provider>

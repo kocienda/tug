@@ -149,6 +149,15 @@ export interface AttachmentPreviewProps {
   density?: AttachmentPreviewDensity;
   /** Forwarded to the strip root element. */
   className?: string;
+  /**
+   * The asset list of the transcript this strip sits in. When set, a tile
+   * opens the lightbox on the transcript's whole list at its own image, so
+   * the arrows walk to the assets before and after it in the conversation
+   * rather than only across this strip. Omitted on the composer and on a
+   * queued send, whose images are not in the transcript yet, and ignored
+   * when {@link deletable}: a Delete has to know which strip it edits.
+   */
+  transcriptPreviews?: PreviewLightboxItemSource | null;
   /** Forwarded to the strip root element (for test anchoring). */
   "data-testid"?: string;
   /**
@@ -480,6 +489,7 @@ export const AttachmentPreview = React.forwardRef<
     focusPolicy,
     onActivateFile,
     measureRowOverflow = false,
+    transcriptPreviews = null,
   },
   ref,
 ) {
@@ -546,6 +556,16 @@ export const AttachmentPreview = React.forwardRef<
         return;
       }
       const images = atoms.filter((a) => a.type === "image");
+      // In the transcript the walk is the whole conversation's, when this
+      // image is in it; otherwise it is this strip's.
+      if (transcriptPreviews !== null && !deletable) {
+        const key = atom.id ?? "";
+        const at = key === "" ? -1 : transcriptPreviews.getItems().findIndex((i) => i.key === key);
+        if (at >= 0) {
+          openLightbox({ items: transcriptPreviews, startIndex: at, density });
+          return;
+        }
+      }
       openLightbox({
         items: attachmentLightboxSource(atoms, bytesStore),
         startIndex: Math.max(images.indexOf(atom), 0),
@@ -558,7 +578,7 @@ export const AttachmentPreview = React.forwardRef<
           : undefined,
       });
     },
-    [openLightbox, atoms, bytesStore, deletable, density, dispatchRemove],
+    [openLightbox, atoms, bytesStore, deletable, density, dispatchRemove, transcriptPreviews],
   );
 
   // A transcript image chip is an annotation, and its click reaches the

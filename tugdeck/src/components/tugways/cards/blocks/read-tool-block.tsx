@@ -83,15 +83,16 @@ import {
 } from "@/components/tugways/body-kinds/file-block";
 
 import {
-  basename,
   FilePreviewThumbnail,
   previewKindOf,
   type PreviewKind,
 } from "../file-preview-sheet";
+import { usePreviewLightbox } from "../preview-lightbox";
 import {
-  usePreviewLightbox,
-  type PreviewLightboxItem,
-} from "../preview-lightbox";
+  readLightboxItem,
+  TranscriptPreviewsContext,
+  transcriptPreviewStart,
+} from "../transcript-previews";
 import { BlockChrome } from "../../blocks/block-chrome";
 import { TugAtomRef } from "../../tug-atom-ref";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
@@ -217,28 +218,9 @@ export function readPreviewKind(
   return previewKindOf(input.file_path);
 }
 
-/**
- * The one lightbox item a Read's thumbnail opens: the file by its path, an
- * image or a PDF by its kind, so the lightbox's Open makes it a card of its
- * own. An image carries the thumbnail's `version`, so
- * the lightbox shows the same picture the thumbnail does.
- */
-export function readLightboxItem(
-  path: string,
-  kind: PreviewKind,
-  version?: string,
-): PreviewLightboxItem {
-  return {
-    key: path,
-    title: basename(path),
-    source:
-      kind === "pdf"
-        ? { kind: "pdf-path", path }
-        : version !== undefined
-          ? { kind: "image-path", path, version }
-          : { kind: "image-path", path },
-  };
-}
+// The item a Read's thumbnail opens lives beside the transcript's asset list,
+// which builds the same item for every Read it walks.
+export { readLightboxItem };
 
 // ---------------------------------------------------------------------------
 // Component
@@ -266,6 +248,7 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
   const filePath = readInput.file_path;
   const previewKind = readPreviewKind(readInput, status);
   const { openLightbox, renderSheet } = usePreviewLightbox();
+  const transcriptPreviews = React.useContext(TranscriptPreviewsContext);
   // Identity: the inline file ref. The trailing result summary (line count)
   // is computed below as `resultSummary`.
   const ref =
@@ -284,9 +267,18 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
         kind={previewKind}
         ready={status !== "streaming"}
         version={toolUseId}
-        onActivate={() =>
-          openLightbox({ items: [readLightboxItem(filePath, previewKind, toolUseId)] })
-        }
+        onActivate={() => {
+          // In a live transcript the lightbox walks every asset in it, opened
+          // on this one; anywhere else, or before this Read is in the list,
+          // it shows this file alone.
+          const walk =
+            transcriptPreviews !== null
+              ? transcriptPreviewStart(transcriptPreviews, toolUseId)
+              : null;
+          openLightbox(
+            walk ?? { items: [readLightboxItem(filePath, previewKind, toolUseId)] },
+          );
+        }}
       />
     ) : undefined;
   // Errored reads carry the failure message in `textOutput` (e.g.

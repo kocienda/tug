@@ -4,23 +4,29 @@
  *
  * A Read of an image or a PDF carries a thumbnail in its header, and a click
  * on it opens the file in the same lightbox the attachment strip opens: one
- * item, by its path. Every item has Open in Tug, Open in Default App, Show in
- * Finder and Copy, icon buttons in the footer before Done.
+ * item per asset in the transcript, opened on the one clicked, so the arrows
+ * walk to the assets before and after it. Every item has Open in Tug, Open in
+ * Default App, Show in Finder and Copy, icon buttons in the footer before Done.
  *
  * Asserts, on a replayed transcript holding a completed Read of a `.png` and
  * one of a `.pdf`, both real files on disk:
  *  - **the image opens painted**: the lightbox's image has loaded from the
  *    path, and the footer offers Open in Tug, Open in Default App, Show in
- *    Finder, Copy and Done, all live, with no pager and no Delete;
+ *    Finder, Copy and Done, all live, with no Delete, and a pager over the
+ *    transcript's two assets with the image current;
  *  - **the host names the app**: Open in Default App's label turns from the
  *    generic words to the app the host says opens a PNG;
+ *  - **Right Arrow walks to the next asset**: the PDF Read later in the
+ *    transcript, on the PDF surface;
  *  - **Escape dismisses it**;
- *  - **the PDF opens on the PDF surface**: the image area is the PDF kind and
- *    holds the PDF view, and the footer offers the same five, all live.
+ *  - **the PDF opens on the PDF surface**: clicked itself, the lightbox opens
+ *    on it, the image area is the PDF kind and holds the PDF view, and the
+ *    footer offers the same five, all live.
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/components/tugways/cards/blocks/read-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/cards/transcript-previews.ts
  * @covers tugdeck/src/components/tugways/cards/preview-lightbox.tsx
  * @covers tugdeck/src/components/tugways/cards/preview-lightbox.css
  * @covers tugdeck/src/components/tugways/cards/file-preview-sheet.tsx
@@ -118,6 +124,7 @@ interface LightboxReading {
   kind: string | null;
   copy: boolean;
   pager: boolean;
+  active: number;
   pdf: boolean;
   buttons: string[];
 }
@@ -133,6 +140,8 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
            kind: area === null ? null : area.getAttribute("data-kind"),
            copy: box.querySelector('[data-slot="tug-preview-lightbox__copy"]') !== null,
            pager: box.querySelector(".tug-preview-lightbox__dot") !== null,
+           active: Array.from(box.querySelectorAll(".tug-preview-lightbox__dot"))
+             .findIndex(function (d) { return d.hasAttribute("data-active"); }),
            pdf: box.querySelector('[data-slot="tug-preview-lightbox__pdf"]') !== null,
            buttons: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer button"))
              .map(function (b) {
@@ -186,7 +195,8 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         note(`at0947 image: ${JSON.stringify(image)}`);
         expect(image.kind, "the image area shows an image").toBe("image");
         expect(image.copy, "an image offers Copy").toBe(true);
-        expect(image.pager, "one item has no pager").toBe(false);
+        expect(image.pager, "the transcript's two assets are paged").toBe(true);
+        expect(image.active, "it opens on the image that was clicked").toBe(0);
         expect(image.buttons, "the five, and no Delete").toEqual(FOOTER);
 
         // The host's answer names the app, which on any Mac is one that
@@ -206,6 +216,17 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
           ),
         );
 
+        // The arrows walk the transcript: the next asset is the PDF Read.
+        await app.nativeKey("ArrowRight");
+        await app.body("A").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="tug-preview-lightbox__pdf"]`)}) !== null`,
+          { timeoutMs: 15_000 },
+        );
+        const walked = await readLightbox(app);
+        note(`at0947 walked: ${JSON.stringify(walked)}`);
+        expect(walked.kind, "Right Arrow reaches the PDF").toBe("pdf");
+        expect(walked.active, "the PDF is current").toBe(1);
+
         await app.nativeKey("Escape");
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(LIGHTBOX)}) === null`,
@@ -221,6 +242,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         const pdf = await readLightbox(app);
         note(`at0947 pdf: ${JSON.stringify(pdf)}`);
         expect(pdf.kind, "the image area shows a PDF").toBe("pdf");
+        expect(pdf.active, "it opens on the PDF that was clicked").toBe(1);
         expect(pdf.pdf, "the PDF view is mounted").toBe(true);
         expect(pdf.copy, "a PDF offers Copy").toBe(true);
         expect(pdf.buttons, "the five").toEqual(FOOTER);
