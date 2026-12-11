@@ -1069,6 +1069,14 @@ impl AgentSupervisor {
             }
         }
 
+        // The session's `/compact-then` prompt, held or handed back: a card
+        // opened or reloaded mid-compaction draws the held row, and one opened
+        // after a failure gets the prompt back into its composer.
+        if let Some(payload) = self.compact_then_replay(tug_session_id.as_str()) {
+            self.session_sideband
+                .publish(tug_session_id.as_str(), &payload);
+        }
+
         // Eager spawn: transition Idle→Spawning and launch the tugcode
         // subprocess now, before the ack goes out. Resume failures
         // surface within ~1s of card open (claude exits fast on a

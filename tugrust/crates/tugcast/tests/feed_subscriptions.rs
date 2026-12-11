@@ -383,6 +383,22 @@ fn count(census: &HashMap<u8, usize>, feed: FeedId) -> usize {
     *census.get(&feed.as_byte()).unwrap_or(&0)
 }
 
+/// The census once everything a `subscribe_feeds` just sent caused is on the
+/// wire. The server handles control frames in order on the one task that
+/// writes this socket, and re-delivers a newly added feed's retained value
+/// in-line while handling the subscribe, so a `feed_stats` reply sent after
+/// it arrives after every frame it re-delivered. The count is then exact,
+/// with no clock in it.
+async fn census_after_subscribe(ws: &mut TestWs) -> HashMap<u8, usize> {
+    ws.send_control_payload(serde_json::json!({ "action": "feed_stats" }))
+        .await;
+    let (_, census) = ws
+        .await_control_type("feed_stats", WIRE_TIMEOUT)
+        .await
+        .expect("feed_stats response");
+    census
+}
+
 /// Spawn a tugcast over a throwaway repo and connect one client to it.
 async fn one_client(repo: &TempDir) -> (TestTugcast, TestWs) {
     let temp_bank = NamedTempFile::new().expect("temp bank file");
@@ -402,9 +418,11 @@ async fn a_late_subscription_re_delivers_the_retained_value() {
     let repo = make_repo();
     let (_tc, mut ws) = one_client(&repo).await;
 
-    // Let the connect-time snapshot delivery land, so what follows is
-    // measured as a delta rather than against nothing.
-    let before = ws.census_over(SETTLE).await;
+    // Let the server finish waking — the connect-time snapshot delivery and
+    // any first value a producer puts out on its own clock — so what follows
+    // is measured as a delta rather than against nothing. Waited for as
+    // silence, not as a fixed window a loaded machine can overrun.
+    let before = ws.census_until_quiet(QUIET, QUIET_BUDGET).await;
     assert!(
         count(&before, FeedId::JOTS) >= 1,
         "the connect-time pass must have delivered JOTS, or there is no \
@@ -418,7 +436,7 @@ async fn a_late_subscription_re_delivers_the_retained_value() {
         "feeds": [FeedId::DEFAULTS.as_byte()],
     }))
     .await;
-    let excluded = ws.census_over(SETTLE).await;
+    let excluded = census_after_subscribe(&mut ws).await;
     assert_eq!(
         count(&excluded, FeedId::JOTS),
         count(&before, FeedId::JOTS),
@@ -434,7 +452,7 @@ async fn a_late_subscription_re_delivers_the_retained_value() {
         "feeds": [FeedId::DEFAULTS.as_byte(), FeedId::JOTS.as_byte()],
     }))
     .await;
-    let added = ws.census_over(SETTLE).await;
+    let added = census_after_subscribe(&mut ws).await;
     assert_eq!(
         count(&added, FeedId::JOTS),
         count(&excluded, FeedId::JOTS) + 1,
@@ -451,7 +469,7 @@ async fn re_subscribing_an_already_subscribed_feed_re_delivers_nothing() {
     let repo = make_repo();
     let (_tc, mut ws) = one_client(&repo).await;
 
-    ws.census_over(SETTLE).await;
+    ws.census_until_quiet(QUIET, QUIET_BUDGET).await;
 
     ws.send_control_payload(serde_json::json!({
         "action": "subscribe_feeds",
@@ -463,7 +481,7 @@ async fn re_subscribing_an_already_subscribed_feed_re_delivers_nothing() {
         "feeds": [FeedId::DEFAULTS.as_byte(), FeedId::JOTS.as_byte()],
     }))
     .await;
-    let once = ws.census_over(SETTLE).await;
+    let once = census_after_subscribe(&mut ws).await;
     let delivered = count(&once, FeedId::JOTS);
 
     // The identical set again: nothing is newly added.
@@ -472,7 +490,7 @@ async fn re_subscribing_an_already_subscribed_feed_re_delivers_nothing() {
         "feeds": [FeedId::DEFAULTS.as_byte(), FeedId::JOTS.as_byte()],
     }))
     .await;
-    let twice = ws.census_over(SETTLE).await;
+    let twice = census_after_subscribe(&mut ws).await;
 
     assert_eq!(
         count(&twice, FeedId::JOTS),

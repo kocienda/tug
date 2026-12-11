@@ -15,6 +15,7 @@
 
 import { describe, test, expect, mock, afterEach } from "bun:test";
 import {
+  parseCompactFloor,
   putCardState,
   putLayout,
   readDeckState,
@@ -748,5 +749,20 @@ describe("default project directory", () => {
       kind: "string",
       value: "",
     });
+  });
+});
+
+describe("parseCompactFloor", () => {
+  test("reads a stored family", () => {
+    expect(parseCompactFloor({ kind: "string", value: "haiku" })).toBe("haiku");
+    expect(parseCompactFloor({ kind: "string", value: "opus" })).toBe("opus");
+  });
+
+  test("falls back to sonnet for absent, empty or non-string values", () => {
+    expect(parseCompactFloor(undefined)).toBe("sonnet");
+    expect(parseCompactFloor({ kind: "string", value: "" })).toBe("sonnet");
+    expect(parseCompactFloor({ kind: "string", value: "   " })).toBe("sonnet");
+    expect(parseCompactFloor({ kind: "bool", value: true })).toBe("sonnet");
+    expect(parseCompactFloor({ kind: "i64", value: 3 })).toBe("sonnet");
   });
 });

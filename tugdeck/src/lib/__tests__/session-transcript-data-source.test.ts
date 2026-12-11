@@ -152,6 +152,7 @@ function snapshotWith(args: {
   transcript?: ReadonlyArray<TurnEntry>;
   activeTurn?: ActiveTurnSnapshot | null;
   queuedSends?: ReadonlyArray<QueuedSend>;
+  heldPrompt?: CodeSessionSnapshot["heldPrompt"];
 }): CodeSessionSnapshot {
   return {
     phase: "idle",
@@ -175,6 +176,7 @@ function snapshotWith(args: {
     lastRewindResult: null,
     activeTurn: args.activeTurn ?? null,
     pendingDraftRestore: null,
+    heldPrompt: args.heldPrompt ?? null,
     pendingCommandInsert: null,
     pendingJotInsert: null,
     pendingAtomInsert: null,
@@ -665,6 +667,36 @@ describe("rowAt produces a descriptor consumers can narrow on", () => {
     const row = ds.rowAt(0);
     expect(row.kind).toBe("ghost");
     expect(row.queued?.text).toBe("later");
+  });
+
+  test("held: a held /compact-then prompt is the last row, after the active turn", () => {
+    const heldPrompt = { text: "and then fix it", atoms: [], queuedAt: 60 };
+    const snap = snapshotWith({
+      transcript: [normalTurn("t1", "hi", "yo")],
+      activeTurn: activeTurn({ turnKey: "C", isWake: false, withText: "/compact", submitAt: 50 }),
+      heldPrompt,
+    });
+    const ds = new SessionTranscriptDataSource(storeWith(snap));
+    const last = ds.numberOfItems() - 1;
+    expect(ds.kindForIndex(last)).toBe("held");
+    const row = ds.rowAt(last);
+    expect(row.kind).toBe("held");
+    expect(row.held).toBe(heldPrompt);
+    expect(ds.idForIndex(last)).toBe("compact-then-held");
+    // Not a committed turn's row: no turn depth and no persistent id.
+    expect(ds.turnDepthFromEnd(last)).toBeUndefined();
+    expect(ds.persistentIdForIndex(last)).toBeNull();
+  });
+
+  test("held: with no held prompt there is no held row", () => {
+    const snap = snapshotWith({
+      transcript: [normalTurn("t1", "hi", "yo")],
+      activeTurn: activeTurn({ turnKey: "C", isWake: false, withText: "/compact", submitAt: 50 }),
+    });
+    const ds = new SessionTranscriptDataSource(storeWith(snap));
+    for (let i = 0; i < ds.numberOfItems(); i++) {
+      expect(ds.kindForIndex(i)).not.toBe("held");
+    }
   });
 
   test("liveForIndex names the in-flight assistant row, wherever later rows push it", () => {

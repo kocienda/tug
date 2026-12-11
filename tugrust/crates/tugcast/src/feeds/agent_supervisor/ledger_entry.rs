@@ -506,6 +506,15 @@ pub struct LedgerEntry {
     /// a compaction the harness's own autocompact drove reaches the wheel
     /// ([B09]). A replayed boundary is history and is not counted.
     pub compact_boundaries: u32,
+    /// What the last live turn left in the prompt cache — when it ended,
+    /// which family ran it, and the lifetime its writes bought — read by a
+    /// `/compact-then` to decide which model compacts.
+    ///
+    /// In memory, like [`Self::context_window_tokens`]: the merger writes it
+    /// at each live `cost_update` and a live `compact_boundary` retires it,
+    /// because the cached prefix it described is gone. A replayed frame
+    /// never writes it. A missing reading reads cold.
+    pub last_turn_cache: Option<crate::compact_then::CacheReading>,
     /// The session ids the most recent `request_replay` carried, oldest
     /// first, or `None` when it carried no lineage ([B02]).
     ///
@@ -550,6 +559,7 @@ impl LedgerEntry {
             deck_model: None,
             context_window_tokens: None,
             compact_boundaries: 0,
+            last_turn_cache: None,
             replayed_lineage: None,
             spawn_state: SpawnState::Idle,
             ever_live_here: false,

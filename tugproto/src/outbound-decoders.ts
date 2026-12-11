@@ -28,6 +28,7 @@
  */
 
 import { arr, bool, type Decoder, DecodeError, decode, lit, num, obj, opt, str, union } from "./decode";
+import type { ContentBlock } from "./inbound";
 import type { OutboundMessage, OutboundTag } from "./outbound";
 
 /** The envelope fields every outbound frame carries and no consumer reads. */
@@ -287,6 +288,14 @@ export interface TugNotice {
    * no turn, and from an older tugcast.
    */
   submission_id?: string;
+  /**
+   * The content blocks of the user turn a notice with origin `user` opens,
+   * so a prompt tugcast sends on the user's behalf (`/compact-then`'s held
+   * prompt, from `tugrust/crates/tugcast/src/compact_then.rs`) draws with its
+   * atoms and images rather than as its text alone. Absent on every other
+   * notice.
+   */
+  content?: ContentBlock[];
 }
 
 /** A clean replay of an arc onto its moved base. */
@@ -349,6 +358,7 @@ const tugNotice = obj({
   timestamp: opt(num),
   facts: opt(baseMotionNoticeFacts),
   submission_id: opt(str),
+  content: opt(arr(contentBlock)),
 });
 
 // ---------------------------------------------------------------------------

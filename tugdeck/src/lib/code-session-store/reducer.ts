@@ -49,6 +49,8 @@ import type {
   UnknownEventEvent,
   AssistantTextEvent,
   CancelQueuedSendActionEvent,
+  HeldPromptChangedActionEvent,
+  RestoreHeldPromptActionEvent,
   InsertCommandDraftActionEvent,
   InsertJotActionEvent,
   InsertAtomDraftActionEvent,
@@ -849,6 +851,19 @@ export interface CodeSessionState {
   pendingDraftRestore: {
     text: string;
     atoms: ReadonlyArray<AtomSegment>;
+  } | null;
+
+  /**
+   * The `/compact-then` prompt tugcast holds while its compaction runs, set
+   * and cleared by `held_prompt_changed` from the card's reading of
+   * `compactThenStore`. Drawn after the active turn as a queued row; never a
+   * `queuedSends` entry, which the reducer would dispatch itself. Mirrored
+   * onto the snapshot by reference.
+   */
+  heldPrompt: {
+    text: string;
+    atoms: ReadonlyArray<AtomSegment>;
+    queuedAt: number;
   } | null;
 
   /**
@@ -2172,6 +2187,7 @@ export function createInitialState(
     knownTurnIds: [],
     lastReconciledTurnId: null,
     pendingDraftRestore: null,
+    heldPrompt: null,
     pendingCommandInsert: null,
     pendingJotInsert: null,
     pendingAtomInsert: null,
@@ -2243,6 +2259,15 @@ export function createInitialState(
  * what puts it on the wire.
  */
 const WHEEL_NOTICE_ORIGIN = "wheel";
+
+/**
+ * The notice origin of a turn tugcast sends as the user's own: the `/compact`
+ * and the held prompt of `/compact-then`, whose sender is
+ * `tugrust/crates/tugcast/src/feeds/agent_supervisor/compact_then.rs`. The
+ * turn is the user's, so it opens as a typed send would, never as the
+ * wheel's and never as an anonymous subsystem's note.
+ */
+const USER_NOTICE_ORIGIN = "user";
 
 /**
  * Who wrote a submission: the sender the event names, else the user.
@@ -3075,6 +3100,34 @@ function handleCancelQueuedSend(
       ),
       pendingDraftRestore: { text: target.text, atoms: target.atoms },
     },
+    effects: [],
+  };
+}
+
+/**
+ * Set or clear the held `/compact-then` prompt. Clearing an already clear
+ * slot returns the same state, so the card's effect can dispatch it freely.
+ */
+function handleHeldPromptChanged(
+  state: CodeSessionState,
+  event: HeldPromptChangedActionEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  if (event.held === null && state.heldPrompt === null) {
+    return { state, effects: [] };
+  }
+  return { state: { ...state, heldPrompt: event.held }, effects: [] };
+}
+
+/**
+ * Offer a returned `/compact-then` prompt back to the composer, through the
+ * slot an un-sent queued send's words take ({@link handleCancelQueuedSend}).
+ */
+function handleRestoreHeldPrompt(
+  state: CodeSessionState,
+  event: RestoreHeldPromptActionEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  return {
+    state: { ...state, pendingDraftRestore: { text: event.text, atoms: event.atoms } },
     effects: [],
   };
 }
@@ -8242,6 +8295,28 @@ function handleTurnOpeningNotice(
   if (text.length === 0) {
     return { state, effects: [] };
   }
+  if (event.origin === USER_NOTICE_ORIGIN) {
+    // The user's own prompt, sent by tugcast on their behalf. The atoms the
+    // engine synthesized from its content draw it as typed; a notice with
+    // none (the bare `/compact`) earns the command atom a typed `/compact`
+    // would, which is what the compaction run's watch reads. The
+    // `send-frame` effect is dropped: tugcast already dispatched it.
+    const atoms = event.atoms !== undefined && event.atoms.length > 0 ? event.atoms : null;
+    const minted = atoms === null ? mintLeadingCommandAtom(text, [], TUG_ATOM_CHAR) : null;
+    const opened = handleSend(state, {
+      type: "send",
+      origin: "user",
+      text: atoms !== null ? text : (minted?.text ?? text),
+      atoms: atoms ?? minted?.atoms ?? [],
+      content: event.content ?? [{ type: "text", text }],
+      turnKey: event.turnKey,
+      ...(event.submissionId !== undefined ? { turnId: event.submissionId } : {}),
+    } as SendActionEvent);
+    return {
+      state: opened.state,
+      effects: opened.effects.filter((e) => e.kind !== "send-frame"),
+    };
+  }
   if (event.origin === WHEEL_NOTICE_ORIGIN) {
     // The wheel composed this prompt, so a leading `/command` in it was
     // *invoked*, not written about, and earns the command atom the composer
@@ -10366,6 +10441,10 @@ function reduceEvent(
       return handleConsumeFileInsert(state);
     case "cancel_queued_send":
       return handleCancelQueuedSend(state, event);
+    case "held_prompt_changed":
+      return handleHeldPromptChanged(state, event);
+    case "restore_held_prompt":
+      return handleRestoreHeldPrompt(state, event);
     case "cost_update":
       return handleCostUpdate(state, event);
     case "api_retry":

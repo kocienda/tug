@@ -233,6 +233,14 @@ export const LOCAL_SLASH_COMMANDS = [
     description: "Compact the conversation in place to free up context",
     takesArgs: true,
   },
+  // `/compact-then <prompt>` — compact (on the cheapest capable model), then
+  // send the prompt as the user's own next turn. tugcast holds the prompt and
+  // runs the sequence, so a reload or a closed card cannot lose it.
+  {
+    name: "compact-then",
+    description: "Compact, then send the prompt that follows as your next message",
+    takesArgs: true,
+  },
   // Neither route has a typeable name. A slash command is a one-shot verb that
   // returns you where you were; a route is a mode you stay in, and the two do
   // not belong in one namespace. `/prompt` could not work at all — in the
@@ -500,6 +508,26 @@ export function buildCommandSubmission(
   return {
     text: TUG_ATOM_CHAR + (tailText === "" ? "" : ` ${tailText}`),
     atoms: [commandAtom, ...tailAtoms],
+  };
+}
+
+/**
+ * The prompt that follows a leading command in a draft — `/compact-then`'s
+ * prompt — as an editor substrate: the text after the command with the
+ * surrounding whitespace trimmed, and the atoms the user typed after it, in
+ * document order. The command's own atom and its placeholder are dropped.
+ * Built on {@link buildCommandSubmission}, so the slicing is the one every
+ * command send already uses.
+ */
+export function promptAfterCommand(
+  name: string,
+  args: string,
+  draft?: SlashCommandDraft,
+): CommandSubmission {
+  const submission = buildCommandSubmission(name, args, draft);
+  return {
+    text: submission.text.slice(TUG_ATOM_CHAR.length).replace(/^ /, ""),
+    atoms: submission.atoms.slice(1),
   };
 }
 

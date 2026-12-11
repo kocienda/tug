@@ -289,6 +289,15 @@ describe("decoders the catalog has not captured", () => {
       "$.facts.rounds",
     );
   });
+
+  test("tug_notice: a user notice's content decodes and is kept", () => {
+    const content = [{ type: "text", text: "and then fix the parser" }];
+    const notice = { tug_session_id: "tug", type: "tug_notice", origin: "user", text: "fix", content, submission_id: "s1" };
+    const decoded = decodeOutbound("tug_notice", notice);
+    expect(isDecodeError(decoded)).toBe(false);
+    expect((decoded as { content?: unknown }).content).toEqual(content);
+    expect(failPath("tug_notice", { ...notice, content: "text" })).toBe("$.content");
+  });
 });
 
 describe("telemetry and display", () => {

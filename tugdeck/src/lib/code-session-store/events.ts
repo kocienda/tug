@@ -488,6 +488,30 @@ export interface ConsumeDraftRestoreActionEvent {
 }
 
 /**
+ * Internal action injected by `CodeSessionStore.setHeldPrompt`. Not a wire
+ * event. Sets or clears `heldPrompt`, the `/compact-then` prompt tugcast holds
+ * while the compaction runs, which the transcript draws as a queued row. It
+ * never touches `queuedSends`: a queued send would be dispatched by the
+ * reducer at the compaction's end, a second send of a prompt tugcast sends.
+ */
+export interface HeldPromptChangedActionEvent {
+  type: "held_prompt_changed";
+  held: { text: string; atoms: ReadonlyArray<AtomSegment>; queuedAt: number } | null;
+}
+
+/**
+ * Internal action injected by `CodeSessionStore.restoreHeldPrompt`. Not a
+ * wire event. Offers a prompt back to the composer through
+ * `pendingDraftRestore`, as an un-sent queued send is: the `/compact-then`
+ * prompt tugcast returned unsent.
+ */
+export interface RestoreHeldPromptActionEvent {
+  type: "restore_held_prompt";
+  text: string;
+  atoms: ReadonlyArray<AtomSegment>;
+}
+
+/**
  * Internal action injected by `CodeSessionStore.insertCommandDraft`. Not
  * a wire event. Parks a `{ name, args }` on `pendingCommandInsert` when a
  * known slash command is clicked in the transcript; the prompt entry
@@ -1318,6 +1342,16 @@ export interface TugNoticeEvent {
    * latch names the turn by. Absent on a standalone notice.
    */
   submissionId?: string;
+  /**
+   * A user notice's synthesized atoms, one per `U+FFFC` in `text`, built
+   * from its `content` in the engine. Absent on every other notice.
+   */
+  atoms?: AtomSegment[];
+  /**
+   * The content blocks a user notice's turn carried on the wire (tugcast's
+   * `/compact-then` held prompt). Absent on every other notice.
+   */
+  content?: ContentBlock[];
   [key: string]: unknown;
 }
 
@@ -1721,6 +1755,8 @@ export type CodeSessionEvent =
   | SetModelActionEvent
   | SetEffortActionEvent
   | ConsumeDraftRestoreActionEvent
+  | HeldPromptChangedActionEvent
+  | RestoreHeldPromptActionEvent
   | InsertCommandDraftActionEvent
   | ConsumeCommandInsertActionEvent
   | InsertJotActionEvent

@@ -853,10 +853,18 @@
    row carries a per-row ✕ that un-sends that one queued message. The
    dimming lands on the icon/header/body, NOT the controls — opacity on
    the whole row would scrim the ✕ too (a child can't exceed its parent's
-   opacity), and the un-send button stays full-strength and live. */
+   opacity), and the un-send button stays full-strength and live.
+
+   The held row — the `/compact-then` prompt tugcast sends after its
+   compaction — is the same "not yet sent" prompt, so it shares these rules
+   by selector. It has no controls: the compaction cover's Cancel is its
+   one way out. */
 .session-card-transcript-ghost-row .tug-transcript-entry__icon,
 .session-card-transcript-ghost-row .tug-transcript-entry__header,
-.session-card-transcript-ghost-row .tug-transcript-entry__body {
+.session-card-transcript-ghost-row .tug-transcript-entry__body,
+.session-card-transcript-held-row .tug-transcript-entry__icon,
+.session-card-transcript-held-row .tug-transcript-entry__header,
+.session-card-transcript-held-row .tug-transcript-entry__body {
   opacity: 0.5;
 }
 

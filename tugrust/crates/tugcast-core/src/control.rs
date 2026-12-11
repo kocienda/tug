@@ -77,6 +77,9 @@ control_actions! {
     AutoResumeCancel => "auto_resume_cancel",
     AutoResumeArm => "auto_resume_arm",
     AutoResumeNow => "auto_resume_now",
+    // Supervisor: compact, then send the prompt that was waiting.
+    CompactThen => "compact_then",
+    CompactThenDismiss => "compact_then_dismiss",
 
     // Supervisor: arc and sketch records.
     SearchArcs => "search_arcs",

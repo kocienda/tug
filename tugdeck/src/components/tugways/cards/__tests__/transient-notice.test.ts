@@ -42,6 +42,7 @@ function baseSnap(
     jobs: [],
     goal: null,
     pendingDraftRestore: null,
+    heldPrompt: null,
     pendingCommandInsert: null,
     pendingJotInsert: null,
     pendingAtomInsert: null,

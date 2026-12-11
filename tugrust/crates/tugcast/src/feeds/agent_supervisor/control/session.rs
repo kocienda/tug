@@ -315,6 +315,10 @@ impl AgentSupervisor {
             // about to be dropped; we only care that any Arc-clone holder
             // observes `Closed` on its next lock acquire.
             entry.spawn_state = SpawnState::Closed;
+            // The compaction a held `/compact-then` prompt waits on ends with
+            // this session's claude; the prompt goes back to the card, and
+            // the held map outlives this entry, so a reopened card gets it.
+            self.return_held_on_session_end(tug_session_id.as_str());
             // Take the refcount ownership: release it below iff this entry
             // adopted one. A rebind entry closed before it ever spawned holds
             // none — releasing then would decrement another card's refcount for

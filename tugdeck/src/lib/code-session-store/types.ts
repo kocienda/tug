@@ -1248,6 +1248,18 @@ export interface CodeSessionSnapshot {
   } | null;
 
   /**
+   * The `/compact-then` prompt tugcast holds while its compaction runs,
+   * drawn after the active turn as a queued row with no controls. The
+   * reducer's reference, passed through so identity is stable across
+   * snapshot rebuilds. `null` when nothing is held.
+   */
+  heldPrompt: {
+    text: string;
+    atoms: ReadonlyArray<AtomSegment>;
+    queuedAt: number;
+  } | null;
+
+  /**
    * A click on a known slash command in the transcript parks it here for
    * the prompt entry to seed as a ready-to-run command draft. `name` is
    * the bare command name (no leading slash — the value an editor command

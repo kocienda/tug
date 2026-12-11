@@ -2,12 +2,13 @@
  * session-compaction-run.tsx — the `/compact` run on a session card, whoever
  * sent the command.
  *
- * A `/compact` reaches a session two ways. The user types it, and the card's
- * local command handler dispatches the submission itself. Or the **wheel**
- * sends it — an arc compacting a seated stage between its own prompts — and it
- * arrives as a `tug_notice` tugcast has already put on the wire, opening its
- * turn inside `codeSessionStore` without passing the composer or the command
- * handler at all.
+ * A `/compact` reaches a session three ways. The user types it, and the card's
+ * local command handler dispatches the submission itself. Or tugcast sends
+ * it: the **wheel**, an arc compacting a seated stage between its own
+ * prompts, or `/compact-then`, which tugcast compacts for and then sends the
+ * user's held prompt. Either of those arrives as a `tug_notice` tugcast has
+ * already put on the wire, opening its turn inside `codeSessionStore` without
+ * passing the composer or the command handler at all.
  *
  * The run is the same run either way: the same opaque minutes with nothing
  * streaming, the same two honest ways out (it finishes, or the user cancels
@@ -16,10 +17,13 @@
  *
  *  - {@link useCompactionRun} returns `beginCompactionRun` for the typed path,
  *    which calls it and then sends the `/compact` substrate.
- *  - The same hook watches for a wheel-sent `/compact` and opens the run off
- *    the turn itself. Until it did, an arc compacting mid-stage left the card
+ *  - The same hook watches for any `/compact` turn and opens the run off the
+ *    turn itself, so a tugcast-sent one gets the cover, the hold and Cancel a
+ *    typed one does. Until it did, an arc compacting mid-stage left the card
  *    looking like an ordinary busy turn — no sheet, no hold, every door open,
- *    and nothing on screen saying what the minutes ahead belonged to.
+ *    and nothing on screen saying what the minutes ahead belonged to. A typed
+ *    `/compact` has already opened its run, and a second open for the same
+ *    card or turn is refused, so the watch reaching it too changes nothing.
  *
  * What "the run" is made of: the pane-modal {@link CompactionProgressSheet},
  * the modal hold the RUN puts on the card for its own length ([L31] — every
@@ -67,16 +71,16 @@ import {
 type ActiveTurn = NonNullable<CodeSessionSnapshot["activeTurn"]>;
 
 /**
- * True when the in-flight turn is a `/compact` the **wheel** sent, rather than
- * one the user typed.
+ * True when the in-flight turn is a `/compact`, whoever sent it: typed, sent
+ * by the wheel, or sent by tugcast for `/compact-then`.
  *
  * Read off the leading command atom rather than the text: the notice handler
- * mints that atom from the prompt tugcast handed it, so the atom is what the
- * wheel's transcript row already stands on, and this predicate stands on the
- * same thing instead of re-parsing a slash command.
+ * mints that atom from the prompt tugcast handed it and the composer mints it
+ * for a typed one, so the atom is what the transcript row already stands on,
+ * and this predicate stands on the same thing instead of re-parsing a slash
+ * command.
  */
-function activeTurnIsWheelCompact(activeTurn: ActiveTurn): boolean {
-  if (activeTurn.origin !== "wheel") return false;
+function activeTurnIsCompact(activeTurn: ActiveTurn): boolean {
   const first = activeTurn.messages.find((m) => m.kind === "user_message");
   if (first === undefined || first.kind !== "user_message") return false;
   const leading = first.attachments[0];
@@ -252,13 +256,18 @@ export function useCompactionRun(host: CompactionRunHost): (turnKey: string) => 
     settle();
   }, [cardId, codeSessionStore, bulletinRef]);
 
-  // The wheel's `/compact` never passes the command handler, so the turn is
-  // what is watched — one place to look, and the predicate reads the same
-  // command atom the wheel's own transcript row does.
+  // A tugcast-sent `/compact` (the wheel's, or `/compact-then`'s) never passes
+  // the command handler, so the turn is what is watched — one place to look,
+  // and the predicate reads the same command atom the transcript row does.
+  // A replay opens each historical turn in passing, and a typed `/compact`
+  // replays with its command atom, so nothing is opened while one runs: a
+  // compaction still live when the replay ends is the active turn then.
   useEffect(() => {
     const check = (): void => {
-      const active = codeSessionStore.getSnapshot().activeTurn;
-      if (active === null || !activeTurnIsWheelCompact(active)) return;
+      const snap = codeSessionStore.getSnapshot();
+      if (snap.phase === "replaying") return;
+      const active = snap.activeTurn;
+      if (active === null || !activeTurnIsCompact(active)) return;
       beginCompactionRun(active.turnKey);
     };
     check();

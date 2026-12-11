@@ -12,6 +12,7 @@ import {
   buildCommandSubmission,
   buildSlashCommandLine,
   matchLocalSlashCommand,
+  promptAfterCommand,
   redirectSlashCommandLine,
   redirectSlashSubmission,
   slashCommandName,
@@ -570,5 +571,52 @@ describe("buildCommandSubmission", () => {
     expect(buildCommandSubmission("compact", "prepare the plan", draft).text).toBe(
       `${TUG_ATOM_CHAR} prepare the plan`,
     );
+  });
+});
+
+describe("/compact-then", () => {
+  test("matches as its own command, and /compact still matches compact", () => {
+    expect(matchLocalSlashCommand("/compact-then fix the bug")).toEqual({
+      name: "compact-then",
+      args: "fix the bug",
+    });
+    expect(matchLocalSlashCommand("/compact")?.name).toBe("compact");
+    expect(matchLocalSlashCommand("/compact focus on tests")?.name).toBe("compact");
+  });
+
+  test("buildCommandSubmission keeps a file atom after the command", () => {
+    const draft = mkSubstrate([
+      { type: "command", value: "compact-then" },
+      " fix ",
+      { type: "file", value: "src/app.ts" },
+    ]);
+    const built = buildCommandSubmission("compact-then", "fix src/app.ts", draft);
+    expect(built.text).toBe(`${TUG_ATOM_CHAR} fix ${TUG_ATOM_CHAR}`);
+    expect(built.atoms.map((a) => a.value)).toEqual(["compact-then", "src/app.ts"]);
+  });
+
+  test("promptAfterCommand is the prompt alone, chips kept in order", () => {
+    const draft = mkSubstrate([
+      { type: "command", value: "compact-then" },
+      "  fix ",
+      { type: "file", value: "src/app.ts" },
+      " then ",
+      { type: "file", value: "src/b.ts" },
+      "  ",
+    ]);
+    const prompt = promptAfterCommand("compact-then", "…", draft);
+    expect(prompt.text).toBe(`fix ${TUG_ATOM_CHAR} then ${TUG_ATOM_CHAR}`);
+    expect(prompt.atoms.map((a) => a.value)).toEqual(["src/app.ts", "src/b.ts"]);
+  });
+
+  test("promptAfterCommand over a typed line with no chips, and over nothing", () => {
+    expect(promptAfterCommand("compact-then", "x", mkSubstrate(["/compact-then Reply DONE."]))).toEqual({
+      text: "Reply DONE.",
+      atoms: [],
+    });
+    expect(promptAfterCommand("compact-then", "", mkSubstrate(["/compact-then   "]))).toEqual({
+      text: "",
+      atoms: [],
+    });
   });
 });

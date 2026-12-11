@@ -1086,6 +1086,36 @@ export function encodeRequestInflight(tugSessionId: string): Frame {
 }
 
 /**
+ * Build a `compact_then` CONTROL frame: compact this session, then send
+ * `content` as the user's next turn. tugcast holds the prompt, chooses the
+ * compactor from its cache reading, `model` (the card's live model) and
+ * `floor` (the lightest family it may compact on), and publishes the held
+ * prompt's state on `SESSION_SIDEBAND`.
+ */
+export function encodeCompactThen(
+  tugSessionId: string,
+  content: ReadonlyArray<unknown>,
+  model: string | null,
+  floor: string,
+): Frame {
+  return controlFrame("compact_then", {
+    tug_session_id: tugSessionId,
+    content,
+    model,
+    floor,
+  });
+}
+
+/**
+ * Build a `compact_then_dismiss` CONTROL frame: the card has put a returned
+ * `/compact-then` prompt back in its composer, so tugcast may drop the entry
+ * it kept for it. A no-op on a held entry or none.
+ */
+export function encodeCompactThenDismiss(tugSessionId: string): Frame {
+  return controlFrame("compact_then_dismiss", { tug_session_id: tugSessionId });
+}
+
+/**
  * Build a `record_turn_telemetry` CONTROL frame.
  *
  * Tugdeck → tugcast: the reducer dispatches this from

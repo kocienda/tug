@@ -887,6 +887,24 @@ export class SessionEngine {
           };
         }
         if (frame.type === "tug_notice") {
+          // A user notice carrying content is a prompt tugcast sends on the
+          // user's behalf (`/compact-then`'s held prompt); it is synthesized
+          // as `follow_on_started`'s content is, so its atoms and images
+          // draw as the user typed them.
+          if (frame.origin === "user" && Array.isArray(frame.content)) {
+            const synth = synthesizeUserMessageFromBlocks(frame.content, this._replayBytes, { bakeImage: NO_BAKE });
+            this.carryReplayBytes(synth.atoms);
+            return {
+              ...frame,
+              text: synth.text,
+              atoms: synth.atoms,
+              content: frame.content,
+              turnKey: mintTurnKey(),
+              ...(typeof frame.submission_id === "string"
+                ? { submissionId: frame.submission_id }
+                : {}),
+            };
+          }
           return {
             ...frame,
             turnKey: mintTurnKey(),

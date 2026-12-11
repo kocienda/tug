@@ -20,7 +20,10 @@
  *      line differs. There is no OK because there is nothing to batch: a deck
  *      default respawns nothing, so each move writes at once, like every other
  *      control on this panel.
- *   4. **Arc Models** — the model families Run in New Session offers a
+ *   4. **Compaction** — the lightest model family `/compact-then` compacts
+ *      on when the conversation's cache has gone cold, one choice per family
+ *      the live catalog serves, stored as a family name.
+ *   5. **Arc Models** — the model families Run in New Session offers a
  *      per-model row for, one toggle per family the live catalog serves,
  *      each named by that family's newest model. Stored as families, so the
  *      menu rolls forward to a family's next version with nothing touched
@@ -66,7 +69,13 @@ import {
 } from "@/lib/ai-config";
 import { createNumberFormatter } from "@/lib/tug-format";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
-import { ARC_FAMILIES_KEY, DEFAULT_ARC_FAMILIES, MODEL_DEFAULT_DOMAIN } from "@/lib/model";
+import {
+  ARC_FAMILIES_KEY,
+  COMPACT_FLOOR_KEY,
+  DEFAULT_ARC_FAMILIES,
+  DEFAULT_COMPACT_FLOOR,
+  MODEL_DEFAULT_DOMAIN,
+} from "@/lib/model";
 import { arcFamilyChoices, parseArcFamilies, writeArcFamilies } from "@/lib/new-session-models";
 import {
   AUTO_RESUME_BATTERY_FLOOR_KEY,
@@ -79,8 +88,10 @@ import {
   parseAutoResumeEnabled,
   parseBatteryFloor,
   parseHasBattery,
+  parseCompactFloor,
   parseKeepAwake,
   putAutoResumeEnabled,
+  putCompactFloor,
   putBatteryFloor,
   putKeepAwake,
 } from "@/settings-api";
@@ -222,6 +233,18 @@ export function SettingsSessionCardBody() {
     ]);
   };
 
+  // ---- Compaction: the lightest family /compact-then compacts on ----
+  //
+  // The choices are the catalog's families, never a hardcoded list; the
+  // stored value is a family name, so it rolls forward with each release.
+  const compactFloorId = useId();
+  const compactFloor = useTugbankValue(
+    MODEL_DEFAULT_DOMAIN,
+    COMPACT_FLOOR_KEY,
+    parseCompactFloor,
+    DEFAULT_COMPACT_FLOOR,
+  );
+
   // Stable senders for the controls; the chain dispatches land on the
   // responder scope registered below.
   const fontPopupId = useId();
@@ -289,6 +312,7 @@ export function SettingsSessionCardBody() {
         editorStore.set({ numpadEnterAction: v as "submit" | "newline" }),
       [batteryFloorId]: (v: string) =>
         putBatteryFloor(parseBatteryFloor({ kind: "string", value: v })),
+      [compactFloorId]: (v: string) => putCompactFloor(v),
     },
     setValueStringArray: {
       [arcFamiliesId]: (v: string[]) => setArcFamilies(v),
@@ -508,6 +532,31 @@ export function SettingsSessionCardBody() {
               focusGroup={aiFocusGroup}
             />
           </div>
+        </TugSettingsGroup>
+
+        <TugSettingsGroup
+          label="Compaction"
+          className="settings-session-card-group"
+          data-testid="settings-compaction-group"
+        >
+          {/* A family, not a version: the floor rolls forward with each
+              release, and tugcast compacts on the current model whenever the
+              cache is warm or the current model is already this light. */}
+          {arcChoices.length > 0 ? (
+            <TugChoiceGroup
+              size="sm"
+              senderId={compactFloorId}
+              value={compactFloor}
+              aria-label="Compaction floor"
+              items={arcChoices.map((c) => ({ value: c.family, label: c.title }))}
+              data-testid="settings-compact-floor"
+            />
+          ) : null}
+          <TugLabel size="sm" emphasis="calm">
+            {arcChoices.length > 0
+              ? "The lightest model /compact-then compacts on when the conversation's cache has gone cold. Lighter models keep less of the conversation."
+              : "The model list becomes available after the first request to Claude."}
+          </TugLabel>
         </TugSettingsGroup>
 
         <TugSettingsGroup

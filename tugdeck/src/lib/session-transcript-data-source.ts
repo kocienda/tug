@@ -23,6 +23,8 @@
  *               Message has streamed.
  *   - `ghost` — one per `queuedSends` entry, painted at the foot for the
  *               retractable queued-send overlay.
+ *   - `held`  — the `/compact-then` prompt tugcast holds while its
+ *               compaction runs, after the queued sends; no controls.
  *
  *   For today's single-user turns (one head `user_message`, then assistant
  *   content) the walk yields the identical `[user, assistant]` pair — the
@@ -38,6 +40,7 @@
  *                        (only when present), with a guaranteed trailing
  *                        `assistant` row.
  *   ghost rows           one per `queuedSends` entry, at the tail.
+ *   held row             the held `/compact-then` prompt, when there is one.
  *
  *   The last two are pending submissions, so committed `shell` rows at the
  *   transcript's tail merge INTO that block by timestamp rather than sitting
@@ -152,6 +155,7 @@ export type SessionTranscriptCellKind =
   | "user"
   | "assistant"
   | "ghost"
+  | "held"
   | "shell"
   | "refs";
 
@@ -222,6 +226,8 @@ export interface SessionRowDescriptor {
   isLastAssistantOfTurn?: boolean;
   /** Set for a `ghost` row only — the queued send it paints. */
   queued?: QueuedSend;
+  /** Set for a `held` row only — the held `/compact-then` prompt it paints. */
+  held?: NonNullable<CodeSessionSnapshot["heldPrompt"]>;
   /**
    * Set on a `shell` row: whether this row's `arc stopped` receipt has been
    * answered by a later row (Spec S04). `false` on every other shell row and
@@ -688,13 +694,19 @@ function withdrawAnsweredOffers(
 }
 
 /**
+ * The held `/compact-then` row's id and turn key. A session holds at most
+ * one such prompt, so one constant names its row.
+ */
+const HELD_ROW_ID = "compact-then-held";
+
+/**
  * The pending (not-yet-committed) submissions, in submission order: the
  * in-flight turn first, then one entry per queued send. Each carries the
  * wall-clock the user posted it, which is what a trailing committed shell
  * row sorts against in {@link composeRowLayout}.
  */
 interface PendingItem {
-  kind: "active" | "ghost";
+  kind: "active" | "ghost" | "held";
   /** `queuedSends` index for a ghost; `-1` for the in-flight turn. */
   queuedIndex: number;
   submitAt: number;
@@ -768,6 +780,11 @@ function composeRowLayout(
       submitAt: snap.queuedSends[q].queuedAt,
     });
   }
+  // The held `/compact-then` prompt goes out after the compaction, so it
+  // draws after everything else the user has waiting.
+  if (snap.heldPrompt !== null) {
+    pending.push({ kind: "held", queuedIndex: -1, submitAt: snap.heldPrompt.queuedAt });
+  }
   if (pending.length === 0) {
     return {
       totalRows: committed.slots.length,
@@ -810,6 +827,21 @@ function composeRowLayout(
     if (item.kind === "active") {
       activeStartRow = cutRow + tail.length;
       pushTurnSlots(tail, walkTurnGroups(active!.messages, true), -1, true);
+      continue;
+    }
+    if (item.kind === "held") {
+      tail.push({
+        cellKind: "held",
+        turnIndex: -1,
+        active: false,
+        queuedIndex: -1,
+        assistantRunOrdinal: -1,
+        userRowOrdinal: -1,
+        isLastAssistantOfTurn: false,
+        shellRowOrdinal: 0,
+        refsRowOrdinal: 0,
+        arcStopSuperseded: false,
+      });
       continue;
     }
     if (ghostStartRow === -1) ghostStartRow = cutRow + tail.length;
@@ -1019,7 +1051,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
   } | null = null;
 
   /**
-   * The list version: the six snapshot fields any method here reads,
+   * The list version: the seven snapshot fields any method here reads,
    * held as one object that is replaced only when one of them moves.
    * See {@link getVersion}.
    */
@@ -1027,6 +1059,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     transcript: CodeSessionSnapshot["transcript"];
     activeTurn: CodeSessionSnapshot["activeTurn"];
     queuedSends: CodeSessionSnapshot["queuedSends"];
+    heldPrompt: CodeSessionSnapshot["heldPrompt"];
     jobs: CodeSessionSnapshot["jobs"];
     sessionInitTokens: CodeSessionSnapshot["sessionInitTokens"];
     replayWindow: CodeSessionSnapshot["replayWindow"];
@@ -1152,7 +1185,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     const slot = layout.slots[rowIndex];
     // Only a committed-turn row has a turn depth (an in-flight or ghost
     // row has `turnIndex === -1`).
-    if (slot === undefined || slot.active || slot.cellKind === "ghost") {
+    if (slot === undefined || slot.active || slot.cellKind === "ghost" || slot.cellKind === "held") {
       return undefined;
     }
     return n - slot.turnIndex;
@@ -1190,7 +1223,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     if (n === 0) return 0;
     const layout = this.layout(snap);
     const slot = layout.slots[index];
-    if (slot !== undefined && !slot.active && slot.cellKind !== "ghost") {
+    if (slot !== undefined && !slot.active && slot.cellKind !== "ghost" && slot.cellKind !== "held") {
       return slot.turnIndex;
     }
     // In-flight / ghost rows belong to the next (not-yet-committed) turn.
@@ -1279,6 +1312,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     if (slot.cellKind === "ghost") {
       return `${snap.queuedSends[slot.queuedIndex].turnKey}-ghost`;
     }
+    if (slot.cellKind === "held") return HELD_ROW_ID;
 
     const turnKey = slot.active
       ? snap.activeTurn!.turnKey
@@ -1312,7 +1346,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     const snap = this._codeSessionStore.getSnapshot();
     const layout = this.layout(snap);
     const slot = layout.slots[index];
-    if (slot === undefined || slot.active || slot.cellKind === "ghost") return null;
+    if (slot === undefined || slot.active || slot.cellKind === "ghost" || slot.cellKind === "held") return null;
     const msgId = snap.transcript[slot.turnIndex].msgId;
     if (msgId.length === 0) return null;
     return `${msgId}#${index - layout.turnStartRow[slot.turnIndex]}`;
@@ -1365,6 +1399,11 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
     if (slot.cellKind === "ghost") {
       const queued = snap.queuedSends[slot.queuedIndex];
       return { kind: "ghost", queued, turnKey: queued.turnKey };
+    }
+
+    // Held `/compact-then` prompt row.
+    if (slot.cellKind === "held") {
+      return { kind: "held", held: snap.heldPrompt!, turnKey: HELD_ROW_ID };
     }
 
     const group = slot.group!;
@@ -1456,9 +1495,9 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
 
   /**
    * The list's version: an object that is `Object.is`-stable while the
-   * six snapshot fields the rows are built from are — `transcript`,
-   * `activeTurn`, `queuedSends`, `jobs`, `sessionInitTokens` and
-   * `replayWindow` — and replaced when any of them moves. A publish
+   * seven snapshot fields the rows are built from are — `transcript`,
+   * `activeTurn`, `queuedSends`, `heldPrompt`, `jobs`, `sessionInitTokens`
+   * and `replayWindow` — and replaced when any of them moves. A publish
    * that changes only fields the list does not draw (a pending dialog,
    * the phase, the cost total) leaves it alone, so the list does not
    * re-render for it.
@@ -1471,6 +1510,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
       v.transcript === s.transcript &&
       v.activeTurn === s.activeTurn &&
       v.queuedSends === s.queuedSends &&
+      v.heldPrompt === s.heldPrompt &&
       v.jobs === s.jobs &&
       v.sessionInitTokens === s.sessionInitTokens &&
       v.replayWindow === s.replayWindow
@@ -1481,6 +1521,7 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
       transcript: s.transcript,
       activeTurn: s.activeTurn,
       queuedSends: s.queuedSends,
+      heldPrompt: s.heldPrompt,
       jobs: s.jobs,
       sessionInitTokens: s.sessionInitTokens,
       replayWindow: s.replayWindow,
@@ -1544,6 +1585,7 @@ export function sameTranscriptRowData(
     a.messageEnd === b.messageEnd &&
     a.isLastAssistantOfTurn === b.isLastAssistantOfTurn &&
     a.queued === b.queued &&
+    a.held === b.held &&
     a.perTurnTokens === b.perTurnTokens &&
     a.agentTokens === b.agentTokens &&
     // The exception that proves this function's rule. Every field above is

@@ -32,7 +32,7 @@ import {
   type FeedIdValue,
 } from "@/protocol";
 import type { EditorView } from "@codemirror/view";
-import type { PermissionMode, ReplayWindow } from "@tugproto/inbound";
+import type { ContentBlock, PermissionMode, ReplayWindow } from "@tugproto/inbound";
 import type { TugConnection } from "@/connection";
 import type { ConnectionLifecycle } from "@/lib/connection-lifecycle";
 import { PropertyStore } from "@/lib/property-store";
@@ -927,6 +927,7 @@ export class CodeSessionStore extends Subscribable {
       // fires exactly once per CASE A interrupt — not on every
       // snapshot rebuild that touches an unrelated field.
       pendingDraftRestore: this.state.pendingDraftRestore,
+      heldPrompt: this.state.heldPrompt,
       // Same identity-stability contract: the reducer parks a fresh
       // object only on `insert_command_draft` and clears it to null on
       // `consume_command_insert`, so passing the reference through
@@ -1781,6 +1782,60 @@ export class CodeSessionStore extends Subscribable {
   consumePendingDraftRestore(): void {
     if (this._disposed) return;
     this.dispatch({ type: "consume_draft_restore" });
+  }
+
+  /**
+   * Set or clear the `/compact-then` prompt tugcast holds while its
+   * compaction runs, which the transcript draws as a queued row. The
+   * content is synthesized here, in the impure wrapper, so its images get
+   * their bytes in this card's store; `null` clears the row.
+   */
+  setHeldPrompt(content: ContentBlock[] | null, queuedAt: number): void {
+    if (this._disposed) return;
+    if (content === null) {
+      this.dispatch({ type: "held_prompt_changed", held: null });
+      return;
+    }
+    const synth = synthesizeUserMessageFromBlocks(content, this.atomBytesStore);
+    this.dispatch({ type: "held_prompt_changed", held: { text: synth.text, atoms: synth.atoms, queuedAt } });
+  }
+
+  /**
+   * Offer a `/compact-then` prompt tugcast returned unsent back to the
+   * composer, through the same slot an un-sent queued send's words take.
+   */
+  restoreHeldPrompt(content: ContentBlock[]): void {
+    if (this._disposed) return;
+    const synth = synthesizeUserMessageFromBlocks(content, this.atomBytesStore);
+    this.dispatch({ type: "restore_held_prompt", text: synth.text, atoms: synth.atoms });
+  }
+
+  /**
+   * Put a draft the card refused back in the composer, as it was typed —
+   * `/compact-then` and its atoms included. The composer clears a local
+   * command's draft as soon as it is dispatched, so a refusal that did not
+   * restore it would lose what the user typed. `atoms` are in document
+   * order, paired with the text's `U+FFFC` placeholders.
+   */
+  restoreDraft(text: string, atoms: ReadonlyArray<AtomSegment>): void {
+    if (this._disposed) return;
+    this.dispatch({ type: "restore_held_prompt", text, atoms: [...atoms] });
+  }
+
+  /**
+   * The wire content a prompt would carry if it were sent from this card:
+   * the same `buildWirePayload` walk, with the same atom verdicts, that
+   * {@link send} runs. For a prompt another process sends on the card's
+   * behalf — `/compact-then`'s, which tugcast sends after the compaction —
+   * so the verdict callbacks stay in the store.
+   */
+  wireContentFor(text: string, atoms: AtomSegment[]): ContentBlock[] {
+    return buildWirePayload(text, atoms, this.atomBytesStore, {
+      sessionVerdict: sessionAtomVerdict,
+      arcVerdict: (atom) => arcAtomVerdict(atom, this.projectKey),
+      sketchVerdict: (atom) => sketchAtomVerdict(atom, this.projectKey),
+      cycleVerdict: (atom) => cycleAtomVerdict(atom, this.projectKey),
+    }).content;
   }
 
   /**

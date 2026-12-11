@@ -606,7 +606,7 @@ function rowSegments(
   streamingStore: PropertyStore,
   expansion: ToolBlockExpansionState,
 ): RowSegment[] {
-  if (descriptor.kind === "ghost") return [];
+  if (descriptor.kind === "ghost" || descriptor.kind === "held") return [];
   if (descriptor.kind === "shell") {
     return shellSegments(descriptor, expansion);
   }

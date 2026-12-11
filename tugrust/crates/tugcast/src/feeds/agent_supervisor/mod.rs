@@ -68,6 +68,8 @@ pub type ClientId = u64;
 mod arc_block;
 mod auto_resume;
 mod bounded_queue;
+mod compact_then;
+pub(crate) use compact_then::{HeldPrompts, HeldReturn};
 mod control;
 #[cfg(test)]
 use control::{BindArcPayload, parse_bind_arc_payload};
@@ -574,6 +576,11 @@ pub struct AgentSupervisor {
     /// The live pages. The orphan sweep reads it to spare a card whose page
     /// is live or departed within the settle window.
     pub(crate) pages: Arc<crate::pages::PageRegistry>,
+    /// The prompt each session holds while a `/compact-then` compacts, or the
+    /// one it handed back unsent, by tug session id. In memory: it outlives a
+    /// session's ledger entry, so a card reopened after the session ended
+    /// still gets its prompt back, and dies with tugcast.
+    pub(crate) compact_then: HeldPrompts,
 }
 
 /// The supervisor's collaborators that live outside it, handed in at
@@ -1814,8 +1821,15 @@ enum ContextWindowUpdate {
 /// read here: it counts the compacted transcript rather than the resident
 /// window, and turning one into the other would need an estimate of the
 /// session's base — a second measurement of the same thing.
+#[cfg(test)]
 fn context_window_update(payload: &[u8]) -> Option<ContextWindowUpdate> {
     let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    context_window_update_of(&value)
+}
+
+/// [`context_window_update`] over a frame already parsed, which is how the
+/// merger reads it: one parse serves this reading and the cache reading.
+fn context_window_update_of(value: &serde_json::Value) -> Option<ContextWindowUpdate> {
     // The frame's own `type`, never a substring of its bytes. The merger's
     // other gates are needles because they run in front of a parse nobody
     // else is paying for; this one runs in front of the reading below, which
@@ -1825,7 +1839,7 @@ fn context_window_update(payload: &[u8]) -> Option<ContextWindowUpdate> {
     if value.get("type").and_then(|ty| ty.as_str()) == Some("compact_boundary") {
         return Some(ContextWindowUpdate::Retired);
     }
-    parse_context_window(&value).map(ContextWindowUpdate::Measured)
+    parse_context_window(value).map(ContextWindowUpdate::Measured)
 }
 
 fn parse_context_window(value: &serde_json::Value) -> Option<i64> {
@@ -2370,6 +2384,7 @@ impl AgentSupervisor {
             auto_resume_tx,
             wheel,
             pages,
+            compact_then: HeldPrompts::default(),
         };
         (sup, merger_register_rx)
     }
@@ -2569,6 +2584,9 @@ impl AgentSupervisor {
             | A::ResolveArcs => self.handle_arc_control(action, payload).await,
             A::AutoResumeCancel | A::AutoResumeArm | A::AutoResumeNow => {
                 self.handle_auto_resume_control(action, payload)
+            }
+            A::CompactThen | A::CompactThenDismiss => {
+                self.handle_compact_then_control(action, payload).await
             }
             A::SearchArcs
             | A::ResolveSketches
@@ -5188,7 +5206,17 @@ impl AgentSupervisor {
                     // write — and a `compact_boundary` retires it, because a
                     // compaction leaves the held number measuring a context
                     // that is gone.
-                    if let Some(update) = context_window_update(&frame.payload) {
+                    //
+                    // The same parse feeds the cache reading a `/compact-then`
+                    // chooses its model by: a live `cost_update` writes it and
+                    // a live boundary retires it.
+                    let parsed: Option<serde_json::Value> =
+                        serde_json::from_slice(&frame.payload).ok();
+                    let update = parsed.as_ref().and_then(context_window_update_of);
+                    let cost = parsed.as_ref().filter(|value| {
+                        value.get("type").and_then(|ty| ty.as_str()) == Some("cost_update")
+                    });
+                    if update.is_some() || cost.is_some() {
                         let entry_arc = {
                             let ledger = self.ledger.lock().await;
                             ledger.get(&id).cloned()
@@ -5196,20 +5224,32 @@ impl AgentSupervisor {
                         if let Some(entry_arc) = entry_arc {
                             let mut entry = entry_arc.lock().await;
                             match update {
-                                ContextWindowUpdate::Measured(window) => {
+                                Some(ContextWindowUpdate::Measured(window)) => {
                                     entry.context_window_tokens = Some(window)
                                 }
                                 // A replayed boundary is history: it says a
                                 // compaction happened once, not that this
                                 // session's context just came down. Guarded
                                 // for the same reason the turn edge above is.
-                                ContextWindowUpdate::Retired => {
+                                Some(ContextWindowUpdate::Retired) => {
                                     if entry.replay_brackets_open == 0 {
                                         entry.context_window_tokens = None;
                                         entry.compact_boundaries =
                                             entry.compact_boundaries.saturating_add(1);
+                                        entry.last_turn_cache = None;
                                     }
                                 }
+                                None => {}
+                            }
+                            if let Some(value) = cost
+                                && entry.replay_brackets_open == 0
+                            {
+                                entry.last_turn_cache =
+                                    crate::compact_then::cache_reading_from_cost_update(
+                                        value,
+                                        entry.last_turn_cache.as_ref(),
+                                        Instant::now(),
+                                    );
                             }
                         }
                     }
@@ -5329,6 +5369,18 @@ impl AgentSupervisor {
                                         session: id.to_string(),
                                     },
                                 );
+                                // And for a `/compact-then`: the turn that
+                                // ended may be the compaction its prompt is
+                                // waiting on. Spawned, so the merger never
+                                // waits on the dispatcher the settle sends
+                                // through.
+                                if self.compact_then.lock().contains_key(id.as_str()) {
+                                    let sup = Arc::clone(&self);
+                                    let session = id.to_string();
+                                    tokio::spawn(async move {
+                                        sup.settle_compact_then(&session).await;
+                                    });
+                                }
                                 // And for the arc statement follower: the
                                 // answer that ended is read for the run of
                                 // arcs it states.
@@ -5879,6 +5931,7 @@ impl AgentSupervisor {
         let panic_entry = entry_arc.clone();
         let panic_state_tx = state_tx.clone();
         let panic_recorder = self.sessions_recorder.clone();
+        let held_return = self.held_return();
         tokio::spawn(async move {
             let bridge = run_session_bridge(
                 tug_session_id_owned,
@@ -5896,6 +5949,7 @@ impl AgentSupervisor {
                 cancel_for_bridge,
                 DEFAULT_RETRY_DELAY,
                 AuthProbe::Claude,
+                Some(held_return.clone()),
             );
             // The handle to this task is dropped, so an unwind out of the
             // bridge would end the session in silence. The relay — where a
@@ -5914,6 +5968,7 @@ impl AgentSupervisor {
                     &panic,
                 )
                 .await;
+                held_return.session_ended(panic_session_id.as_str());
             }
         });
     }
@@ -9156,6 +9211,79 @@ mod tests {
         assert!(
             activity_rx.try_recv().is_err(),
             "the merger publishes no ACTIVITY frame"
+        );
+
+        cancel.cancel();
+        let _ = merger_handle.await;
+    }
+
+    /// The cache reading a `/compact-then` chooses its model by: a live
+    /// `cost_update` writes it, a replayed one does not, and a live
+    /// `compact_boundary` retires it.
+    #[tokio::test]
+    async fn the_merger_keeps_the_last_turns_cache_reading() {
+        let ((sup, _state_rx, _meta_rx, _control_rx), register_rx) =
+            make_supervisor_with_spawner(stall_spawner_factory());
+        let sup = Arc::new(sup);
+        let cancel = CancellationToken::new();
+        let merger_handle = tokio::spawn(Arc::clone(&sup).merger_task(register_rx, cancel.clone()));
+        let id = TugSessionId::new("sess-cache");
+        insert_ledger_entry(&sup, &id).await;
+        let entry_arc = sup.ledger.lock().await.get(&id).cloned().unwrap();
+        let mut forwarded = sup.code_output.subscribe();
+        let (tx, rx) = mpsc::channel::<Frame>(8);
+        sup.merger_register_tx.send((id.clone(), rx)).await.unwrap();
+
+        // The merger handles a session's frames in order and writes the
+        // reading after forwarding, so a frame is settled once the next one
+        // has been forwarded.
+        let mut marks = 0;
+        let mut send_settled = |payload: &'static [u8]| {
+            marks += 1;
+            let mark = format!(r#"{{"tug_session_id":"sess-cache","type":"mark","n":{marks}}}"#);
+            let tx = tx.clone();
+            async move {
+                tx.send(Frame::new(FeedId::CODE_OUTPUT, payload.to_vec())).await.unwrap();
+                tx.send(Frame::new(FeedId::CODE_OUTPUT, mark.clone().into_bytes()))
+                    .await
+                    .unwrap();
+                mark
+            }
+        };
+        async fn wait_forwarded(rx: &mut broadcast::Receiver<Frame>, mark: &str) {
+            loop {
+                let frame = rx.recv().await.unwrap();
+                if frame.payload == mark.as_bytes() {
+                    return;
+                }
+            }
+        }
+
+        let cost: &'static [u8] = br#"{"tug_session_id":"sess-cache","type":"cost_update","usage":{},"modelUsage":{"claude-opus-5-5":{"costUSD":0.4,"cacheCreationEphemeral1hInputTokens":900}}}"#;
+        let mark = send_settled(cost).await;
+        wait_forwarded(&mut forwarded, &mark).await;
+        {
+            let entry = entry_arc.lock().await;
+            let reading = entry.last_turn_cache.as_ref().expect("a live cost_update writes it");
+            assert_eq!(reading.family, Some(crate::compact_then::Family::Opus));
+            assert_eq!(reading.lifetime, Some(Duration::from_secs(3600)));
+        }
+
+        let boundary: &'static [u8] =
+            br#"{"tug_session_id":"sess-cache","type":"compact_boundary","trigger":"manual"}"#;
+        let mark = send_settled(boundary).await;
+        wait_forwarded(&mut forwarded, &mark).await;
+        assert!(
+            entry_arc.lock().await.last_turn_cache.is_none(),
+            "a live compaction retires it"
+        );
+
+        entry_arc.lock().await.replay_brackets_open = 1;
+        let mark = send_settled(cost).await;
+        wait_forwarded(&mut forwarded, &mark).await;
+        assert!(
+            entry_arc.lock().await.last_turn_cache.is_none(),
+            "a replayed cost_update is history and writes nothing"
         );
 
         cancel.cancel();
@@ -15383,6 +15511,7 @@ mod bridge_panic_tests {
             // inherited: the respawn auth gate shells out to the real `claude`,
             // so a machine without one ends the bridge before the retry spawns.
             AuthProbe::Fixed(AuthState::LoggedIn(AccountInfo::default())),
+            None,
         )
         .await;
 
@@ -15644,6 +15773,7 @@ mod replay_bracket_close_tests {
             CancellationToken::new(),
             Duration::from_millis(1),
             AuthProbe::Fixed(AuthState::LoggedIn(AccountInfo::default())),
+            None,
         )
         .await;
 
@@ -15772,6 +15902,7 @@ mod replay_bracket_close_tests {
             // so the second pass is a real respawn and the probe really runs —
             // which is why this is the one crash test CI could fail.
             AuthProbe::Fixed(AuthState::LoggedIn(AccountInfo::default())),
+            None,
         )
         .await;
 

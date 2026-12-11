@@ -19,7 +19,13 @@ import type { CardStateBag, RegionScrollSnapshot } from "./layout-tree";
 import type { TugbankClient, TaggedValue } from "./lib/tugbank-client";
 import { tugDevLogStore } from "./lib/tug-dev-log-store/tug-dev-log-store";
 import { PERMISSION_MODE_DOMAIN } from "./lib/permission-mode";
-import { MODEL_DOMAIN, PLAN_REVIEW_LAST_DOMAIN } from "./lib/model-domains";
+import {
+  COMPACT_FLOOR_KEY,
+  DEFAULT_COMPACT_FLOOR,
+  MODEL_DEFAULT_DOMAIN,
+  MODEL_DOMAIN,
+  PLAN_REVIEW_LAST_DOMAIN,
+} from "./lib/model-domains";
 import { TEXT_CARD_DOMAIN } from "./lib/text-card-settings";
 import { IMAGE_CARD_DOMAIN } from "./lib/image-card-settings";
 import { PDF_CARD_DOMAIN } from "./lib/pdf-card-settings";
@@ -585,6 +591,29 @@ export function putDockBounce(event: SessionNotifyEvent, bounce: DockBounce): vo
 /** Persist whether `event` also posts a macOS notification. */
 export function putNotifyBanner(event: SessionNotifyEvent, on: boolean): void {
   putAppDefault(SESSION_NOTIFY_DOMAIN, SESSION_NOTIFY_BANNER_KEYS[event], { kind: "bool", value: on });
+}
+
+// ── The compaction floor ───────────────────────────────────────────────────
+
+/**
+ * The stored compaction floor: a non-empty family name, else
+ * {@link DEFAULT_COMPACT_FLOOR}. tugcast ranks the family itself and treats
+ * one it does not know as no floor, so nothing else is checked here.
+ */
+export function parseCompactFloor(entry: TaggedValue | undefined): string {
+  if (entry?.kind !== "string" || typeof entry.value !== "string") return DEFAULT_COMPACT_FLOOR;
+  const family = entry.value.trim();
+  return family === "" ? DEFAULT_COMPACT_FLOOR : family;
+}
+
+/** Read the compaction floor at the moment of a `/compact-then` ([L07]). */
+export function readCompactFloor(): string {
+  return parseCompactFloor(getTugbankClient()?.get(MODEL_DEFAULT_DOMAIN, COMPACT_FLOOR_KEY));
+}
+
+/** Persist the compaction floor, a family name. */
+export function putCompactFloor(family: string): void {
+  putAppDefault(MODEL_DEFAULT_DOMAIN, COMPACT_FLOOR_KEY, { kind: "string", value: family });
 }
 
 // ── Auto-resume after a usage limit ────────────────────────────────────────

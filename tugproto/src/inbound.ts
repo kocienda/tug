@@ -146,6 +146,21 @@ export interface ModelChange {
 }
 
 /**
+ * Switch the live model for a while without making it the user's choice.
+ *
+ * A string sends `set_model <model>` to the running claude and records it as
+ * an override; `null` clears the override and sends `set_model` naming the
+ * model the user last chose. Unlike {@link ModelChange}, it never touches the
+ * recorded choice, so a respawn mid-override starts claude on the user's model,
+ * never on the override's: the override lives only in the process it was sent
+ * to. tugcast uses it to compact on a cheaper model and switch back.
+ */
+export interface ModelOverride {
+  type: "model_override";
+  model: string | null;
+}
+
+/**
  * Set the reasoning-effort level ([#step-4]). claude has no live effort control
  * subtype, so tugcode applies it by respawning with `--effort` + `--resume`.
  */
@@ -512,6 +527,7 @@ export type InboundMessage =
   | Interrupt
   | PermissionModeMessage
   | ModelChange
+  | ModelOverride
   | EffortChange
   | AddDirectory
   | RemoveDirectory
@@ -543,6 +559,7 @@ export const INBOUND_VERBS = [
   "interrupt",
   "permission_mode",
   "model_change",
+  "model_override",
   "effort_change",
   "add_directory",
   "remove_directory",

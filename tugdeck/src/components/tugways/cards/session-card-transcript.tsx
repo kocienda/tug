@@ -906,6 +906,71 @@ const GhostRowCell = React.memo(function GhostRowCell({
 }, transcriptCellPropsEqual);
 
 // ---------------------------------------------------------------------------
+// `HeldPromptCell` — the `/compact-then` prompt tugcast holds while its
+// compaction runs.
+//
+// Drawn like a ghost row — the same user entry, atoms and image strip, the
+// same de-emphasis by selector in `session-card.css` ([L06]) — because it is
+// the same thing to the user: a prompt they wrote that has not gone out yet.
+// It has no ✕: the prompt is tugcast's to send, and the compaction cover's
+// Cancel is the one way out, which hands it back to the composer. It never
+// becomes the in-flight row in place: when tugcast sends the prompt the held
+// row unmounts and the turn's own rows mount.
+// ---------------------------------------------------------------------------
+
+interface HeldPromptCellProps
+  extends TugListViewCellProps<SessionTranscriptDataSource> {
+  /** Resolved row descriptor — see {@link UserMessageCellProps.row}. */
+  row: SessionRowDescriptor;
+  codeSessionStore: CodeSessionStore;
+}
+
+const HeldPromptCell = React.memo(function HeldPromptCell({
+  row,
+  codeSessionStore,
+}: HeldPromptCellProps) {
+  const held = row.held;
+  const rawText = held?.text ?? "";
+  const { blocks: contextBlocks, rest: text } = splitLeadingContext(rawText);
+  const atoms = held?.atoms ?? EMPTY_ATOMS;
+  const imageAtoms = React.useMemo(
+    () => atoms.filter((a) => a.type === "image"),
+    [atoms],
+  );
+  const bytesStore = codeSessionStore.getAtomBytesStore();
+  // The adapter only emits a `held` kind alongside its payload; this guard is
+  // defensive against an out-of-range read.
+  if (held === undefined) return null;
+  return (
+    <div
+      className="session-card-transcript-held-row"
+      data-slot="session-transcript-held-row"
+    >
+      <TugTranscriptEntry
+        participant="user"
+        identifier={USER_IDENTIFIER}
+        timestamp="After compaction"
+        body={
+          <>
+            <SessionContextAttachments blocks={contextBlocks} />
+            <AtomMarkdownBody
+              className="session-card-transcript-user-markdown"
+              data-testid="session-card-transcript-user-body"
+              text={text}
+              atoms={atoms}
+            />
+            <AttachmentPreview
+              atoms={imageAtoms}
+              bytesStore={bytesStore}
+            />
+          </>
+        }
+      />
+    </div>
+  );
+}, transcriptCellPropsEqual);
+
+// ---------------------------------------------------------------------------
 // `ShellTurnCell` — the `$`-route exchange row ([P06]). One row per
 // `shell`-origin turn, its sole `shell_exchange` Message rendered as
 // non-context ink ([P11]) inside a `participant="shell"` transcript entry.
@@ -2773,6 +2838,22 @@ export const SessionTranscriptHost = forwardRef<
     },
     [codeSessionStore],
   );
+  // Stable for the card's lifetime for the same reason as `ghostRenderer`.
+  const heldRenderer = useCallback<
+    TugListViewCellRenderer<SessionTranscriptDataSource>
+  >(
+    (p) => {
+      const row = p.dataSource.rowAt(p.index);
+      return (
+        <HeldPromptCell
+          {...p}
+          row={row}
+          codeSessionStore={codeSessionStore}
+        />
+      );
+    },
+    [codeSessionStore],
+  );
   const shellRenderer = useCallback<
     TugListViewCellRenderer<SessionTranscriptDataSource>
   >(
@@ -2819,10 +2900,11 @@ export const SessionTranscriptHost = forwardRef<
       "user": userRenderer,
       "assistant": assistantRenderer,
       "ghost": ghostRenderer,
+      "held": heldRenderer,
       "shell": shellRenderer,
       "refs": refsRenderer,
     }),
-    [userRenderer, assistantRenderer, ghostRenderer, shellRenderer, refsRenderer],
+    [userRenderer, assistantRenderer, ghostRenderer, heldRenderer, shellRenderer, refsRenderer],
   );
 
 

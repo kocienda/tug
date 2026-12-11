@@ -47,6 +47,18 @@ export const ARC_FAMILIES_KEY = "arc-families";
 export const DEFAULT_ARC_FAMILIES: readonly string[] = ["opus", "fable"];
 
 /**
+ * tugbank key, under {@link MODEL_DEFAULT_DOMAIN}, for the **compaction
+ * floor**: the lightest model family `/compact-then` compacts on when the
+ * conversation's cache has gone cold. A family name (`sonnet`), never a
+ * version, so it rolls forward with each release. Unset reads as
+ * {@link DEFAULT_COMPACT_FLOOR}.
+ */
+export const COMPACT_FLOOR_KEY = "compact-floor";
+
+/** The compaction floor when nothing has been chosen. */
+export const DEFAULT_COMPACT_FLOOR = "sonnet";
+
+/**
  * tugbank domain for the plan each card last reviewed, keyed by card id.
  *
  * Bare `/arc-review` resolves through this first: the gesture's moment is a

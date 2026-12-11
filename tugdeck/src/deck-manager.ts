@@ -152,6 +152,7 @@ import {
 import { RateLimitBulletinBridge } from "./components/chrome/rate-limit-bulletin-bridge";
 import { RateLimitStore } from "./lib/rate-limit-store";
 import { autoResumeStore } from "./lib/auto-resume-store";
+import { compactThenStore } from "./lib/compact-then-store";
 import { UsageStore } from "./lib/usage-store";
 import { UsageContext } from "./lib/usage-context";
 import { ResponderChainProvider } from "./components/tugways/responder-chain-provider";
@@ -2444,6 +2445,9 @@ export class DeckManager implements IDeckManagerStore {
     // Each session's auto-resume after a usage limit, read by the offer in
     // the usage-limit notice and the arc stop receipt ([B10]).
     autoResumeStore.attach(connection);
+    // Each session's `/compact-then` prompt, held through its compaction or
+    // handed back unsent, read by the Session card it belongs to.
+    compactThenStore.attach(connection);
     this.usageStore = new UsageStore(connection);
     this.testMode = options?.testMode === true;
     this.persistence = new LayoutPersistence({

@@ -10,6 +10,7 @@ mod changes_writer;
 mod chart_report;
 mod cli;
 mod client_fault;
+mod compact_then;
 mod control;
 mod dead_branch;
 mod defaults;

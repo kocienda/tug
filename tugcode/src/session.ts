@@ -521,6 +521,17 @@ export class SessionManager {
    */
   private currentModel: string | null = null;
   /**
+   * A model switched to for a while without being the user's choice (a
+   * compaction run on a cheaper model), or null when none is in force.
+   *
+   * Kept apart from {@link currentModel} on purpose: {@link liveSpawnConfig}
+   * reads only `currentModel`, so a respawn while an override is in force
+   * starts claude on the user's model. The override lives in the process it
+   * was sent to, and {@link killAndCleanup} drops it with that process. Moved
+   * only by {@link handleModelOverride}.
+   */
+  private modelOverride: string | null = null;
+  /**
    * The name of the arc this session's claude runs under, or null when it
    * runs under none.
    *
@@ -1218,6 +1229,9 @@ export class SessionManager {
     // Whatever spawns next carries `currentEffort`, so an effort respawn
     // still owed from a mid-turn change is paid by this teardown.
     this.effortRespawnPending = false;
+    // An override lived in the process being torn down; whatever spawns next
+    // starts on `currentModel`, so there is nothing left to undo.
+    this.modelOverride = null;
     // A deliberate teardown cancels every timer armed for this process — the
     // cancel-escalation, the result watchdog, the resume handshake gate, and
     // the activity-flush heartbeat (a respawn re-arms it when its stdout
@@ -4487,6 +4501,37 @@ export class SessionManager {
     }
     const stdin = this.claudeProcess.stdin;
     sendControlRequest(stdin, generateRequestId(), { subtype: "set_model", model });
+  }
+
+  /**
+   * Switch the live model without recording it as the user's choice.
+   *
+   * A selector sends `set_model` naming it and records it as the override; a
+   * null clears the override and sends `set_model` naming the recorded model
+   * (`default` when none is recorded), and does nothing when no override is in
+   * force. {@link currentModel} is never written, so every respawn still
+   * starts on the user's model. With no live process only the field moves.
+   */
+  handleModelOverride(model: string | null): void {
+    if (model === null) {
+      if (this.modelOverride === null) return;
+      this.modelOverride = null;
+      if (!this.claudeProcess) return;
+      sendControlRequest(this.claudeProcess.stdin, generateRequestId(), {
+        subtype: "set_model",
+        model: this.currentModel ?? "default",
+      });
+      return;
+    }
+    this.modelOverride = model;
+    if (!this.claudeProcess) {
+      console.log("No active claude process for model override");
+      return;
+    }
+    sendControlRequest(this.claudeProcess.stdin, generateRequestId(), {
+      subtype: "set_model",
+      model,
+    });
   }
 
   /**

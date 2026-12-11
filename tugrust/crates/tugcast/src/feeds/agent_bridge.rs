@@ -735,6 +735,10 @@ pub async fn run_session_bridge(
     // Production passes `AuthProbe::Claude`; a test passes the verdict it means
     // rather than inheriting the build machine's.
     auth_probe: AuthProbe,
+    // Hands a `/compact-then` prompt back when the child goes away: a crash
+    // mid-compaction sends no turn end, so the merger's edge never fires.
+    // `None` in harnesses with no supervisor behind them.
+    held_return: Option<crate::feeds::agent_supervisor::HeldReturn>,
 ) {
     // `tug_session_id` is also the session id we pass to tugcode via
     // `--session-id` — the single identifier for this session.
@@ -1040,6 +1044,13 @@ pub async fn run_session_bridge(
             entry.open_runs.clear();
         })
         .await;
+        // A prompt held over a compaction this child was running will never
+        // see the turn end it waits on, so it goes back to the card now. Every
+        // errored ending below runs after a child went away here, so this one
+        // edge covers them all.
+        if let Some(held_return) = held_return.as_ref() {
+            held_return.session_ended(&session_id_str);
+        }
 
         match outcome {
             RelayOutcome::Cancelled => {
@@ -7635,6 +7646,7 @@ mod tests {
             AuthProbe::Fixed(crate::feeds::claude_auth::AuthState::LoggedIn(
                 crate::feeds::claude_auth::AccountInfo::default(),
             )),
+            None,
         ));
 
         wait_for_file(&ready).await;

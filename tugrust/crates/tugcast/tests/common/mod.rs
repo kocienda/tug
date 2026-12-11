@@ -1281,6 +1281,49 @@ impl TestWs {
         census
     }
 
+    /// Buffer whatever the socket offers until the wire has been silent for
+    /// `quiet`, or until `budget` is spent, then return the per-feed census of
+    /// everything this client has buffered since it connected.
+    ///
+    /// The buffering twin of [`Self::quiesce`], for the one span a test cannot
+    /// order with a control round trip: a server still waking up, whose
+    /// producers put their first values on the wire on their own clock. A
+    /// fixed window loses a frame that a loaded machine delays past it; this
+    /// waits for the silence instead, however long the frame took.
+    pub async fn census_until_quiet(
+        &mut self,
+        quiet: Duration,
+        budget: Duration,
+    ) -> HashMap<u8, usize> {
+        let deadline = Instant::now() + budget;
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            match tokio::time::timeout(quiet.min(remaining), self.stream.next()).await {
+                Ok(Some(Ok(Message::Binary(bytes)))) => {
+                    let Ok((frame, _)) = Frame::decode(&bytes) else {
+                        continue;
+                    };
+                    let payload = serde_json::from_slice::<serde_json::Value>(&frame.payload)
+                        .unwrap_or(serde_json::Value::Null);
+                    self.buffer.push(DecodedFrame {
+                        feed_id: frame.feed_id,
+                        payload,
+                    });
+                }
+                Ok(Some(Ok(_))) => continue,
+                Ok(Some(Err(_))) | Ok(None) | Err(_) => break,
+            }
+        }
+        let mut census: HashMap<u8, usize> = HashMap::new();
+        for f in &self.buffer {
+            *census.entry(f.feed_id.as_byte()).or_insert(0) += 1;
+        }
+        census
+    }
+
     /// Read and discard until the wire has been silent for `quiet`, or until
     /// `budget` is spent. Answers whether the silence was reached.
     ///

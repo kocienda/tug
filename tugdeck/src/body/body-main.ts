@@ -148,6 +148,7 @@ import {
 import { bodyCrossingToPage } from "../host/declarations/geometry";
 import { UsageStore } from "../lib/usage-store";
 import { autoResumeStore } from "../lib/auto-resume-store";
+import { compactThenStore } from "../lib/compact-then-store";
 import { beginResizeEpisode, type ResizeEpisodeHandle } from "../lib/resize-episode";
 import { landRecorder } from "../lib/land-frame-record";
 import { CARD_FOLD_ATTR } from "../lib/folded-body";
@@ -1043,6 +1044,10 @@ async function bindBody(bind: BodyBind): Promise<void> {
   // turn's notice or the arc's stop receipt, so this page reads each
   // session's auto-resume off its own connection's sideband ([B10]).
   autoResumeStore.attach(connection);
+  // The Session card draws its held `/compact-then` prompt and takes a
+  // returned one back from this page, so the page reads each session's
+  // entry off its own connection's sideband too.
+  compactThenStore.attach(connection);
   if (isTestMode) {
     const surface = await import("../test-surface");
     surface.attachBodyTestSurface(deck, { usageStore });

@@ -123,6 +123,13 @@ fn post_sanitize(tag: &str, attrs: &[(String, String)], attr: Option<&str>) -> b
         ("span", None) => class_has(attrs, "tug-syn-"),
         ("span", Some("class")) => true,
         ("code", Some("data-tug-highlighted")) => true,
+        // `stamp_prompt_project` names a `tugprompt` fence's project on its
+        // `<code>`, and on no other block.
+        ("code", Some("data-tug-project")) => attrs.iter().any(|(n, v)| {
+            n == "class"
+                && v.split_ascii_whitespace()
+                    .any(|t| t.eq_ignore_ascii_case("language-tugprompt"))
+        }),
         ("div", Some("data-tugx-math" | "data-tugx-math-pending")) => {
             class_has(attrs, "tugx-katex")
         }

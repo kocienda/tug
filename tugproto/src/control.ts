@@ -46,6 +46,10 @@ export const CONTROL_ACTIONS = [
   "auto_resume_arm",
   "auto_resume_now",
 
+  // Supervisor: compact, then send the prompt that was waiting.
+  "compact_then",
+  "compact_then_dismiss",
+
   // Supervisor: arc and sketch records.
   "search_arcs",
   "resolve_sketches",

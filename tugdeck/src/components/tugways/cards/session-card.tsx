@@ -142,6 +142,7 @@ import { useSessionCardServices } from "./use-session-card-services";
 import {
   buildCommandSubmission,
   type LocalCommandName,
+  promptAfterCommand,
   type SlashCommandDraft,
 } from "@/lib/slash-commands";
 import { useUsageStore } from "@/lib/usage-context";
@@ -335,7 +336,10 @@ import { useMenuStatePublication } from "./use-menu-state-publication";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { requestLogout } from "@/lib/logout-store";
 import { recordSwitch } from "@/lib/motion-guard/record-switch";
-import { encodeSetSessionPrivate } from "@/protocol";
+import { encodeCompactThen, encodeSetSessionPrivate } from "@/protocol";
+import { readCompactFloor } from "@/settings-api";
+import { DEFAULT_ROUTE } from "@/lib/route-constants";
+import { TUG_ATOM_CHAR } from "@/lib/tug-atom-char";
 import {
   privateRefusalDetail,
   sessionPrivateStore,
@@ -347,6 +351,7 @@ import {
 } from "../tug-pane-bulletin";
 import { lastAssistantCopyText } from "@/lib/turn-entry-markdown";
 import { compactionOutcome, compactionProgressStore } from "@/lib/compaction-progress-store";
+import { compactThenReturnLine, compactThenStore, type CompactThenEntry } from "@/lib/compact-then-store";
 import { useCompactionRun } from "./session-compaction-run";
 import { MODAL_REST_LINE } from "./modal-rest-line";
 import "./session-card.css";
@@ -4049,6 +4054,34 @@ export function SessionCardBody({
     }
   }, [derivedCompactionOutcome, compactionProgress, codeSessionStore, cardId]);
 
+  // This session's `/compact-then` prompt, as tugcast last published it
+  // ([L02]). A held one is drawn after the active turn as a queued row; a
+  // returned one goes back in the composer once, with a bulletin saying why,
+  // and tugcast is told it may drop it. The store keeps an entry's object
+  // until it changes, so the restore keys on that object and a re-render
+  // never restores twice.
+  const compactThen = useSyncExternalStore(
+    compactThenStore.subscribe,
+    useCallback(
+      () => (boundSessionId === null ? null : compactThenStore.get(boundSessionId)),
+      [boundSessionId],
+    ),
+  );
+  const restoredCompactThenRef = useRef<CompactThenEntry | null>(null);
+  useEffect(() => {
+    if (compactThen !== null && compactThen.state === "held") {
+      codeSessionStore.setHeldPrompt(compactThen.content, compactThen.queuedAt);
+    } else {
+      codeSessionStore.setHeldPrompt(null, 0);
+    }
+    if (compactThen === null || compactThen.state !== "returned" || boundSessionId === null) return;
+    if (restoredCompactThenRef.current === compactThen) return;
+    restoredCompactThenRef.current = compactThen;
+    codeSessionStore.restoreHeldPrompt(compactThen.content);
+    paneBulletinRef.current?.caution(compactThenReturnLine(compactThen.reason));
+    compactThenStore.dismiss(boundSessionId);
+  }, [compactThen, boundSessionId, codeSessionStore]);
+
   // The card's `/compact` run, whoever sends the command: the hold the run puts
   // on the card, the derivation that raises and lowers the cover as the run and
   // the fold change, the watcher that settles it, and — for a `/compact` the
@@ -4667,6 +4700,85 @@ export function SessionCardBody({
           snap.queuedSends.some((q) => q.turnKey === turnKey);
         if (shown) beginCompactionRun(turnKey);
       });
+    },
+    // `/compact-then <prompt>` — compact, then send the prompt as the user's
+    // own next turn ([B01]). tugcast holds the prompt and runs the whole
+    // sequence ([B02]): it picks the compactor, sends `/compact` with
+    // instructions shaped by the prompt, restores the model, and sends the
+    // prompt — so this handler only checks, builds the prompt's wire content,
+    // records it in history ([P10]) and issues one request. The held row, the
+    // cover and a returned prompt are drawn from what tugcast publishes.
+    //
+    // The composer cleared the draft when it dispatched this command, so every
+    // refusal here puts the whole draft back, as typed ([B08]). Reads live
+    // ([L07]).
+    "compact-then": (args, draft) => {
+      const notify = paneBulletinRef.current;
+      const refuse = (line: string): void => {
+        notify?.caution(line);
+        if (draft !== undefined) {
+          codeSessionStore.restoreDraft(
+            draft.text,
+            [...draft.atoms].sort((a, b) => a.position - b.position).map((a) => a.segment),
+          );
+        } else {
+          codeSessionStore.restoreDraft(`/compact-then ${args}`.trimEnd(), []);
+        }
+      };
+      if (!codeSessionStore.getSnapshot().canSubmit) {
+        refuse("Can't compact while a turn is in flight");
+        return;
+      }
+      const tooOld = claudeTooOldTurnRefusal(claudeVersionStore.getSnapshot().installed);
+      if (tooOld !== null) {
+        refuse(tooOld);
+        return;
+      }
+      const binding = cardSessionBindingStore.getBinding(cardId);
+      const connection = getConnection();
+      if (binding === undefined || connection === null) {
+        refuse("Can't compact without a session");
+        return;
+      }
+      if (compactThenStore.get(binding.tugSessionId) !== null) {
+        refuse("A prompt is already waiting on a compaction");
+        return;
+      }
+      const prompt = promptAfterCommand("compact-then", args, draft);
+      if (prompt.text.trim() === "" && prompt.atoms.length === 0) {
+        refuse("Nothing to send after compacting — use /compact");
+        return;
+      }
+      const content = codeSessionStore.wireContentFor(prompt.text, prompt.atoms);
+      // The prompt alone, chips kept, so ↑ recalls what will be sent rather
+      // than the command line the composer already recorded.
+      const positions: number[] = [];
+      for (let i = 0; i < prompt.text.length; i++) {
+        if (prompt.text[i] === TUG_ATOM_CHAR) positions.push(i);
+      }
+      const sessionId = codeSessionStore.getSnapshot().tugSessionId;
+      historyStore.push({
+        id: `${sessionId}-${Date.now()}-compact-then`,
+        sessionId,
+        projectPath: "",
+        route: DEFAULT_ROUTE,
+        text: prompt.text,
+        atoms: prompt.atoms.map((atom, i) => ({
+          position: positions[i] ?? prompt.text.length,
+          type: atom.type,
+          label: atom.label,
+          value: atom.value,
+          id: atom.id,
+        })),
+        timestamp: Date.now(),
+      });
+      const frame = encodeCompactThen(
+        binding.tugSessionId,
+        content,
+        sessionMetadataStore.getSnapshot().model,
+        readCompactFloor(),
+      );
+      connection.send(frame.feedId, frame.payload);
     },
     // Export the committed transcript ([#step-13c]). The content (both
     // Markdown + JSON Lines renderings) is built client-side from the

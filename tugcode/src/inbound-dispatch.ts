@@ -88,6 +88,8 @@ export const INBOUND_HANDLERS: InboundHandlers = {
     sessionManager?.handlePermissionMode(msg),
   model_change: (msg, { sessionManager }) =>
     sessionManager?.handleModelChange(msg.model),
+  model_override: (msg, { sessionManager }) =>
+    sessionManager?.handleModelOverride(msg.model),
 
   // Reasoning-effort change ([#step-4]) — respawn-with-resume (no live control
   // verb in 2.1.158, [R07]). Fire-and-forget: awaiting would block the IPC loop
