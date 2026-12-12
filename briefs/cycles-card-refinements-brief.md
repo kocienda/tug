@@ -41,6 +41,18 @@ Paths are under `tugdeck/src/` unless they say otherwise, as of `ecad0d2a1`.
 
 **[F07] What is open on the card is held and saved in one record.** `ArcsOpen` (`components/arcs/arcs-open.ts`) holds the outer sections flipped from their start, every nested accordion's open set, and the hidden maps. It is kept through component state preservation, and the fitted height is saved beside the rail's shares. The outer sections are drawn in projection order: cycles, Arcs, Shelved, Completed, Dropped. **(verified)**
 
+**[F08] The host already shows a resized card's page only through its moving frame, and the frame waits for the page to go quiet.** Every rail fit that changes the card's height is a *solving crossing*: `planCards` (`lib/card-plan.ts`) gives the resized card a `crossing` at its landing size and marks the plan `solves`. `BodyBeatsRunner.run` (`tugapp/Sources/BodyBeatsRunner.swift`) then holds the container at its first rect and tells the page `bodyCrossing` `begin` with `solve`. `crossingReady` sets the web view to the landing size once, top-left pinned in the flipped `BodyContainerView`, which clips to its bounds (`masksToBounds`), so the container's bounds track shows the page only as far as the frame has reached. The plan starts when the page says `crossingSolved` (`body/crossing-solve.ts`), which it says on the first frame with no `ResizeObserver` delivery and no React commit, or at the host's 600 ms guard. Recorded on the built card, frame by frame in both pages (`tests/app-test/at0915-cycles-card-press-frames.test.ts`, `--tug-timing` 1, ms from the press):
+
+| Press | Section moves in the card's page | Page resized | Frame moves |
+|---|---|---|---|
+| Tile opens a line (grow) | at once, in one frame | 65 | 165 → 352 |
+| Same tile closes it (shrink) | at once, in one frame | 44 | 161 → 328 |
+| Name line folds the cycle | 24 → 191 (accordion keyframes) | 74 | 275 → 442 |
+| Name line unfolds it | 19 → 202 | 69 | 285 → 452 |
+| Tile opens a line, no room | at once | none | none; reveal scroll 49 → 149 |
+
+In every case the frame moved in one run with no stall and a last step under 2.1 px, so the judder is not inside the frame's tween. It is two motions in sequence. The card's content changes at the press, inside the old frame, and the frame follows 100 to 190 ms later. A header press shows it whole: the frame starts only after the section's own animation, about 170 ms, ends, because each animated frame delivers `ResizeObserver` entries and the solve waits for a frame without one. On a shrink the page takes its smaller landing size at 44 ms, so for the 120 ms before the frame moves everything below the landing height is gone while the frame still stands over it. **(verified)** by reading and by the recording.
+
 ---
 
 ## Decisions {#decisions}
@@ -55,7 +67,7 @@ Paths are under `tugdeck/src/` unless they say otherwise, as of `ecad0d2a1`.
 
 **[B03] A press on the card is set up, then moved once, then landed.** Every cost is paid before the first frame: the React commit of the new open set, the section's layout at its end state, and the card page's resize. Then one tween in the shell moves the card's frame and its neighbours, and nothing lands inside it. This replaces the two out-of-phase motions of [F04]. It is the user's standing rule for motion: pay the work up front, and never judder or pause mid-motion for work that could have been planned.
 
-**[B04] When the rail moves the frame, the frame is the motion and the section does not animate its height.** Opening: the section stands open at its full height, under the frame's edge, before the move, and the frame's bottom edge travels down to reveal it. Closing: the frame travels up to cover the section, and the section collapses when the move lands, under cover. The chevron still turns, on the same duration and easing as the frame.
+**[B04] When the rail moves the frame, the frame is the motion and the section does not animate its height.** Opening: the section stands open at its full height, under the frame's edge, before the move, and the frame's bottom edge travels down to reveal it. Closing: the frame travels up to cover the section, and the section collapses when the move lands, under cover. The chevron still turns, on the same duration and easing as the frame. *Resolved in building: the card is a whole card, so the host shows its move as a picture of the card split at one row, and a picture cannot turn a chevron; the chevron turns at the press, so the picture and the page agree on it at the land. How the section is revealed and covered is the split, below.*
 
 **[B05] When the frame does not move, the section's own animation is the one motion.** This is the case when the card has no room to grow, stands alone on its rail, or is loose. The accordion animates as it does elsewhere in the app.
 
@@ -73,11 +85,19 @@ Paths are under `tugdeck/src/` unless they say otherwise, as of `ecad0d2a1`.
 
 **[B11] Reordering has a keyboard door and a menu door, not only a drag.** Each cycle's options menu gains Move Up and Move Down, and the card's keyboard cursor moves a section with the same chords the Cards card uses for its rows. A drag is never the only way to do something.
 
+*Resolved in building: the Cards card has no chords for its rows, so there was none to share. The chord is ⌥↑ / ⌥↓ on the card's accordion, read by the accordion itself while the cursor is on a header that moves, and bound in no registry: ⌃⌘↑/↓ is Move Card in Slot, a menu chord that would move the card itself, and ⌥⌘ arrows move the keyboard between cards, while a bare ⌥ arrow means nothing on a header. Arcs has no options menu, so it moves by drag or by the chord; the menu's rows are the pointer's door, since a header's controls are not keyboard stops. A move by menu or chord slides the sections with the drop's own settle.*
+
 ---
 
 ## Open Questions {#open-questions}
 
-- **How a body page is clipped to its frame while the frame tweens.** [B04] needs the section to stand at full height under the frame's edge before the move. The card is drawn in its own web page placed over the frame ([F04]: the shell resizes that page). Whether the page can be made its end height first and shown only through the moving frame, or must instead keep its height and translate its content, was not read. The arc reads it before building on it, and the answer decides the mechanism of [B04], not the rule.
+None open. How a body page is clipped to its frame while the frame tweens was read, and is [F08]. The answer: the page can be made its end height first and shown only through the moving frame, and the host already does that. It decides the mechanism of [B04] as follows.
+
+*Revised in building.* The bullets first written here planned a crossing without `solve` for an opening and the `keepsPage` path for a closing. Reading `BodyBeatsRunner.run` further showed both are wrong for this card: every placed card is *whole* (its page draws its pane's chrome), and a whole card that changes size takes its new size only under a cover, a snapshot of its last frame, split at a row the page names (`readCrossingAnchor` in `lib/crossing-band.ts`). The head above the row hangs from the card's top and the tail below it rides the moving edge (`rideSplit`), and a whole card kept to the land with no cover would show its bottom chrome standing still while the frame moved. So the mechanism is the cover's split, and what the card controls is what the picture shows and where it splits:
+
+- **The hold.** When the fit moves the frame, the one section the press changed is held as it stood before the press, in the press's frame: a section's own accordion animation paused at its start, a line drawn new held at no height, or a copy of a line the press removed standing where it stood. The card asks in the same frame. The host takes its picture of the pre-press card and tells the page `begin`; the card sets the section at its end under the picture, and a needed scroll with it.
+- **The split.** The card marks the held section (`data-crossing-split-after`, or `data-crossing-split-before` on the row below a removed line) and the page names that row as the split. Opening, the rows below the section ride the edge down and the page between reveals it; closing, they ride the edge up over it. When the card shows everything in both forms, what lies below the row is the same distance from the bottom in both, so the land changes nothing. A press that changes several sections draws them at once and splits at the scroller's bottom, as before.
+- **Verdict.** The `at0915-cycles-card-press-frames` recording, taken again: for every press that moves the frame, one run, no stall inside it over a frame and a half, no snap at the land, and the section in the card's page taking its end in one frame, under the picture, rather than animating. The section's change in the page now comes before the frame's first move, by the solve's quiet frame, and is not seen, because the picture stands over it.
 
 ---
 

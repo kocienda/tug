@@ -19,7 +19,7 @@
  *
  * What only the rendered card can say, and so what is asserted here:
  *
- *   1. While the arc is open the cycle's menu offers only the map: no Drop
+ *   1. While the arc is open the cycle's menu offers the map and the moves: no Drop
  *      All and no Shelve, so a cycle is not closed over running work.
  *      Its line stacks the running arc's name over its track, so the name
  *      has the line's whole width.
@@ -209,7 +209,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
         const atGlance = await header();
         note("at0919 at a glance", JSON.stringify(atGlance));
         expect(atGlance.states, "the map shows the first entry running and the second ready").toEqual(["running", "ready"]);
-        expect(await offered(), "a cycle with an arc running offers only the map").toEqual(["map", "close-arcs"]);
+        expect(await offered(), "a cycle with an arc running offers the map and the moves, nothing that closes it").toEqual(["map", "close-arcs", "move-up", "move-down"]);
         expect(atGlance.close, "so no Drop All").toEqual([]);
         expect(atGlance.foot, "and no row at its foot").toBe(false);
         const head = await rail.evalJS<{
@@ -261,7 +261,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
         const landed = await header();
         note("at0919 landed", JSON.stringify(landed));
         expect(landed.states, "one entry landed, one never started").toEqual(["joined", "ready"]);
-        expect(await offered(), "the menu offers Shelve and Drop All after the map").toEqual(["map", "close-arcs", "shelve", "drop-all"]);
+        expect(await offered(), "the menu offers Shelve and Drop All after the map and the moves").toEqual(["map", "close-arcs", "move-up", "move-down", "shelve", "drop-all"]);
         expect(landed.confirming, "and no confirm is up").toBe(false);
         expect(landed.landed, "the cycle's line counts what landed").toBe("1/2");
 

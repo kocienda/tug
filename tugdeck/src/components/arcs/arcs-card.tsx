@@ -108,6 +108,7 @@
 import {
   RAIL_CARD_CLASS,
   RAIL_CARD_CONTENT_CLASS,
+  RAIL_CARD_LIST_WRAP_CLASS,
 } from "@/components/tugways/cards/rail-card-shell";
 import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
 import "./arcs-card.css";
@@ -150,14 +151,18 @@ import {
   ARCS_OUTER,
   ARCS_ROWS,
   ARCS_SECTION,
+  arrangeSections,
   closedSet,
   cycleArcsSet,
   cycleSection,
   outerOpen,
   parseArcsOpen,
+  sectionMoves,
+  movedSection,
   setOf,
   toggledOf,
   withMapsHidden,
+  withOrder,
   withOuterOpen,
   withSet,
   type ArcsOpen,
@@ -199,9 +204,25 @@ import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { useResponder } from "@/components/tugways/use-responder";
 import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
 import { useRailFit, type RailFitPort } from "@/components/tugways/use-rail-fit";
+import { flipReorder, useBlockReorder, type BlockReorderHandle } from "@/components/tugways/block-reorder";
+import { BlockDropCaret } from "@/components/tugways/block-drop-caret";
 
 /** The card's focus group — every stop it offers lives here. */
 const ARCS_FOCUS_GROUP = "arcs-card";
+
+/**
+ * The sections the card carries, and where a press arms a carry: a movable
+ * section's own header (not a nested accordion's), with its trigger button
+ * counting as the header's surface. A press below the threshold is still the
+ * header's toggle.
+ */
+const ARCS_MOVE_SELECTOR = ".arcs-accordion > .tug-accordion-item[data-section-moves]";
+/** Every outer section, movable or not: what a move by menu or chord slides. */
+const ARCS_OUTER_ITEMS = ".arcs-accordion > .tug-accordion-item";
+const ARCS_MOVE_HANDLE: BlockReorderHandle = {
+  selector: `${ARCS_MOVE_SELECTOR} > .tug-accordion-header`,
+  surface: ".tug-accordion-trigger",
+};
 
 /** Where the card keeps what is open, in its preserved component state. */
 const ARCS_OPEN_KEY = "arcs-open";
@@ -436,7 +457,7 @@ function ArcsCycle({
 /** What the card changes about what is open, and how it fits itself to each change. */
 interface ArcsOpenPort {
   open: ArcsOpen;
-  /** The outer sections drawn now, in order. */
+  /** The outer sections drawn now, in order: the movable ones in the user's order, then the foot. */
   sections: readonly string[];
   /** The outer accordion's open sections. */
   outer: readonly string[];
@@ -446,6 +467,14 @@ interface ArcsOpenPort {
   applySet(sender: string, next: readonly string[], subject: HTMLElement | null): void;
   /** The maps of `ids` put away or shown. */
   applyMaps(ids: readonly string[], hidden: boolean, subject: HTMLElement | null): void;
+  /** The movable sections drawn now set down in `visible`'s order: a drop. */
+  reorder(visible: readonly string[]): void;
+  /**
+   * Move `section` one place up or down among the movable sections, sliding
+   * them into place: Move Up, Move Down and ⌥↑/↓. `false` when it does not
+   * move (the foot, or already at that end).
+   */
+  move(section: string, direction: "up" | "down"): boolean;
 }
 
 /** The section `value` of the accordion that dispatches as `sender`, inside `root`. */
@@ -460,11 +489,14 @@ function itemOf(root: HTMLElement | null, sender: string, value: string | undefi
  * Every accordion's open set on the card, read back from what the card saved
  * and saved again at every save the card makes, and the presses that change
  * them. Each change fits the card in the press's frame through `fit`.
+ * `projected` are the sections drawn, in projection order; the port's are in the
+ * order the user set the movable ones down.
  */
-function useArcsOpen(sections: readonly string[], fit: RailFitPort, rootRef: React.RefObject<HTMLElement | null>): ArcsOpenPort {
+function useArcsOpen(projected: readonly string[], fit: RailFitPort, rootRef: React.RefObject<HTMLElement | null>): ArcsOpenPort {
   const saved = useSavedComponentState<unknown>(ARCS_OPEN_KEY);
   const [open, setOpen] = useState<ArcsOpen>(() => (saved === undefined ? ARCS_OPEN_REST : parseArcsOpen(saved)));
   useComponentStatePreservation<ArcsOpen>({ componentStatePreservationKey: ARCS_OPEN_KEY, captureState: () => open });
+  const sections = useMemo(() => arrangeSections(open, projected), [open, projected]);
   // The latest of each, for presses that land between renders.
   const openRef = useRef(open);
   openRef.current = open;
@@ -496,9 +528,15 @@ function useArcsOpen(sections: readonly string[], fit: RailFitPort, rootRef: Rea
       const was = setOf(openRef.current, sender);
       commit(withSet(openRef.current, sender, next));
       // A section the press opened is drawn by the time the fit reads, and is
-      // what it brings into view; otherwise the element pressed.
+      // what it brings into view; one it closed is named as it stands now,
+      // before the press is drawn; otherwise the element pressed.
       const opened = next.find((v) => !was.includes(v));
-      fit.press(opened === undefined ? subject : () => itemOf(rootRef.current, sender, opened) ?? subject);
+      const closed = was.find((v) => !next.includes(v));
+      fit.press(
+        opened !== undefined
+          ? () => itemOf(rootRef.current, sender, opened) ?? subject
+          : (itemOf(rootRef.current, sender, closed) ?? subject),
+      );
     },
     [commit, fit, rootRef],
   );
@@ -509,8 +547,27 @@ function useArcsOpen(sections: readonly string[], fit: RailFitPort, rootRef: Rea
     },
     [commit, fit],
   );
+  // A drop changes no height, so it fits nothing: the carry's own settle is
+  // the motion, and the card's frame stands still.
+  const reorder = useCallback(
+    (visible: readonly string[]): void => commit(withOrder(openRef.current, visible)),
+    [commit],
+  );
+  // A move from a menu row or a chord: the same write as a drop, and the
+  // same settle, so the sections slide rather than jump. Like a drop it
+  // changes no height and fits nothing.
+  const move = useCallback(
+    (section: string, direction: "up" | "down"): boolean => {
+      const next = movedSection(sectionsRef.current.filter(sectionMoves), section, direction);
+      if (next === null) return false;
+      const els = Array.from(rootRef.current?.querySelectorAll<HTMLElement>(ARCS_OUTER_ITEMS) ?? []);
+      flipReorder(els, () => reorder(next));
+      return true;
+    },
+    [reorder, rootRef],
+  );
   const outer = useMemo(() => outerOpen(open, sections), [open, sections]);
-  return { open, sections, outer, apply, applySet, applyMaps };
+  return { open, sections, outer, apply, applySet, applyMaps, reorder, move };
 }
 
 /** The element a press from the card's menu names as its fit's subject. */
@@ -645,19 +702,27 @@ function SectionTitle({ slot, title, count }: { slot: string; title: string; cou
 }
 
 /**
- * The card's open cycles: one section each, at the head of the card's
- * accordion.
+ * The head of the card's accordion: one section for each open cycle, and the
+ * Arcs section, in the order the user set them down (`order`, which holds
+ * only these). Each is carried by its header (`onMovePointerDown`).
  */
-function ArcsCycles({
+function ArcsHead({
   cycles,
   dirs,
   rows,
   port,
+  order,
+  loose,
+  onMovePointerDown,
 }: {
   cycles: readonly CycleRead[];
   dirs: ReadonlyMap<string, string>;
   rows: CycleEntryRows;
   port: ArcsOpenPort;
+  order: readonly string[];
+  /** The Arcs section, drawn where `order` names it. */
+  loose: React.ReactNode;
+  onMovePointerDown: (section: string, event: React.PointerEvent<HTMLDivElement>) => void;
 }): React.ReactElement {
   // Start opens a new Session card on the cycle's project with the ready
   // entry's arc command in its prompt, unsent, on the deck's default model:
@@ -691,10 +756,13 @@ function ArcsCycles({
     [rows],
   );
 
+  const bySection = useMemo(() => new Map(cycles.map((read) => [cycleSection(read.id), read])), [cycles]);
   return (
     <>
-      {cycles.map((read) => {
-        const section = cycleSection(read.id);
+      {order.map((section) => {
+        if (section === ARCS_SECTION.arcs) return <React.Fragment key={section}>{loose}</React.Fragment>;
+        const read = bySection.get(section);
+        if (read === undefined) return null;
         const arcsSender = cycleArcsSet(read.id);
         const hold: CycleRailHold = {
           section,
@@ -705,6 +773,11 @@ function ArcsCycles({
           mapHidden: port.open.mapsHidden.includes(read.id),
           onMapHidden: (hidden, subject) => port.applyMaps([read.id], hidden, subject),
           focusGroup: ARCS_FOCUS_GROUP,
+          onPointerDown: (event) => onMovePointerDown(section, event),
+          onMove: (direction) => {
+            port.move(section, direction);
+          },
+          canMove: { up: order.indexOf(section) > 0, down: order.indexOf(section) < order.length - 1 },
         };
         return (
           <ArcsCycle
@@ -741,7 +814,15 @@ function ArcsCycles({
  * The Arcs section: the arcs no cycle names, then the waiting paperwork, as
  * an accordion of rows. Drawn only while it holds a row.
  */
-function ArcsLoose({ items, port }: { items: readonly ArcsCardItem[]; port: ArcsOpenPort }): React.ReactElement {
+function ArcsLoose({
+  items,
+  port,
+  onMovePointerDown,
+}: {
+  items: readonly ArcsCardItem[];
+  port: ArcsOpenPort;
+  onMovePointerDown: (section: string, event: React.PointerEvent<HTMLDivElement>) => void;
+}): React.ReactElement {
   const open = setOf(port.open, ARCS_ROWS);
   return (
     <TugAccordionItem
@@ -749,6 +830,8 @@ function ArcsLoose({ items, port }: { items: readonly ArcsCardItem[]; port: Arcs
       className="arcs-section-item"
       data-slot="arcs-loose"
       data-section="arcs"
+      data-section-moves=""
+      onPointerDown={(event) => onMovePointerDown(ARCS_SECTION.arcs, event)}
       trigger={<SectionTitle slot="arcs" title="Arcs" count={items.length} />}
     >
       <TugAccordion
@@ -1093,6 +1176,22 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   const contentRef = useRef<HTMLDivElement | null>(null);
   useAnnotationClicks(contentRef, {});
 
+  // The open cycles and Arcs are carried by their headers and set down in any
+  // order among themselves; the drop is one write of the saved order, which
+  // the card draws from at once. The foot never moves.
+  const caretRef = useRef<HTMLDivElement | null>(null);
+  const listWrapRef = useRef<HTMLDivElement | null>(null);
+  const movable = useMemo(() => port.sections.filter(sectionMoves), [port.sections]);
+  const { onRowPointerDown: onMovePointerDown } = useBlockReorder({
+    containerRef: listWrapRef,
+    caretRef,
+    getVisibleOrder: () => [...movable],
+    commit: port.reorder,
+    selector: ARCS_MOVE_SELECTOR,
+    kindAttr: "data-accordion-item-value",
+    handle: ARCS_MOVE_HANDLE,
+  });
+
   // The opening key view lands on the card's accordion, never on emptiness:
   // `useSeedKeyView` re-arms while the key is null, so the first section to
   // arrive takes the cursor ([P02]).
@@ -1146,44 +1245,54 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
             data-card-content=""
             ref={contentRef}
           >
-            <TugAccordion
-              type="multiple"
-              value={[...port.outer]}
-              senderId={ARCS_OUTER}
-              variant="plain"
-              density="compact"
-              chevron="leading"
-              contentInset="none"
-              stickyHeaders
-              focusGroup={ARCS_FOCUS_GROUP}
-              className="arcs-accordion"
-              data-slot="arcs-accordion"
-              data-accordion-sender={ARCS_OUTER}
-            >
-              {projection.cycles.length > 0 ? (
-                <ArcsCycles cycles={projection.cycles} dirs={projection.dirs} rows={projection.rows} port={port} />
-              ) : null}
-              {listed ? <ArcsLoose items={items} port={port} /> : null}
-              {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} open={port.outer.includes(ARCS_SECTION.shelved)} /> : null}
-              {projection.completed.length > 0 ? (
-                <ArcsClosed
-                  slot="completed"
-                  title="Completed"
-                  cycles={projection.completed}
-                  more={projection.closedMore}
+            {/* The reorder's container: the caret is placed within it. */}
+            <div className={`${RAIL_CARD_LIST_WRAP_CLASS} arcs-list-wrap`} ref={listWrapRef}>
+              <BlockDropCaret ref={caretRef} />
+              <TugAccordion
+                type="multiple"
+                value={[...port.outer]}
+                senderId={ARCS_OUTER}
+                variant="plain"
+                density="compact"
+                chevron="leading"
+                contentInset="none"
+                stickyHeaders
+                focusGroup={ARCS_FOCUS_GROUP}
+                onMoveSection={port.move}
+                className="arcs-accordion"
+                data-slot="arcs-accordion"
+                data-accordion-sender={ARCS_OUTER}
+              >
+                <ArcsHead
+                  cycles={projection.cycles}
+                  dirs={projection.dirs}
+                  rows={projection.rows}
                   port={port}
+                  order={movable}
+                  loose={listed ? <ArcsLoose items={items} port={port} onMovePointerDown={onMovePointerDown} /> : null}
+                  onMovePointerDown={onMovePointerDown}
                 />
-              ) : null}
-              {projection.dropped.length > 0 ? (
-                <ArcsClosed
-                  slot="dropped"
-                  title="Dropped"
-                  cycles={projection.dropped}
-                  more={projection.closedMore}
-                  port={port}
-                />
-              ) : null}
-            </TugAccordion>
+                {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} open={port.outer.includes(ARCS_SECTION.shelved)} /> : null}
+                {projection.completed.length > 0 ? (
+                  <ArcsClosed
+                    slot="completed"
+                    title="Completed"
+                    cycles={projection.completed}
+                    more={projection.closedMore}
+                    port={port}
+                  />
+                ) : null}
+                {projection.dropped.length > 0 ? (
+                  <ArcsClosed
+                    slot="dropped"
+                    title="Dropped"
+                    cycles={projection.dropped}
+                    more={projection.closedMore}
+                    port={port}
+                  />
+                ) : null}
+              </TugAccordion>
+            </div>
           </div>
         </ArcVerbsHost>
       </div>

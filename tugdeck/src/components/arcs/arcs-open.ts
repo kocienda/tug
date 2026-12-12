@@ -15,6 +15,15 @@
  * was, and one the user closed stays closed while it is away and when it
  * returns. Which maps are put away is held beside the open sets.
  *
+ * The open cycles and Arcs can be put in any order among themselves; Shelved,
+ * Completed and Dropped stay at the foot in that order. The order is held
+ * here too (`order`), as the keys the user set down, so it is saved with what
+ * is open. A cycle the order does not name (new, or newly visible) stands at
+ * the top in projection order, so new work is seen first; Arcs, unnamed,
+ * stands after the named ones, where it starts. A named cycle that closes or
+ * is shelved leaves the drawn order but keeps its place in `order`, so it
+ * comes back where it was.
+ *
  * Pure: no React, no DOM, no store.
  *
  * @module components/arcs/arcs-open
@@ -51,16 +60,70 @@ export interface ArcsOpen {
   readonly sets: Readonly<Record<string, readonly string[]>>;
   /** The cycles whose map is put away. */
   readonly mapsHidden: readonly string[];
+  /** The movable sections in the order the user set them down, absent ones included. */
+  readonly order: readonly string[];
 }
 
 /** The card as it first stands: every cycle and Arcs open, the foot closed, every map shown. */
-export const ARCS_OPEN_REST: ArcsOpen = { flipped: [], sets: {}, mapsHidden: [] };
+export const ARCS_OPEN_REST: ArcsOpen = { flipped: [], sets: {}, mapsHidden: [], order: [] };
 
 const NONE: readonly string[] = [];
 
 /** Whether an outer section starts open: a cycle and Arcs do, the foot sections do not. */
 export const sectionStartsOpen = (section: string): boolean =>
   section.startsWith("cycle:") || section === ARCS_SECTION.arcs;
+
+/** Whether an outer section can be moved: a cycle or Arcs. The foot cannot. */
+export const sectionMoves = (section: string): boolean =>
+  section.startsWith("cycle:") || section === ARCS_SECTION.arcs;
+
+/**
+ * The outer sections as drawn: `sections` (in projection order) arranged by
+ * the saved order. Unnamed cycles first, in projection order; then the named
+ * sections in the saved order; then Arcs if unnamed; then the foot.
+ */
+export function arrangeSections(open: ArcsOpen, sections: readonly string[]): string[] {
+  const moving = sections.filter(sectionMoves);
+  const named = open.order.filter((s) => moving.includes(s));
+  const unnamed = moving.filter((s) => !open.order.includes(s));
+  return [
+    ...unnamed.filter((s) => s !== ARCS_SECTION.arcs),
+    ...named,
+    ...unnamed.filter((s) => s === ARCS_SECTION.arcs),
+    ...sections.filter((s) => !sectionMoves(s)),
+  ];
+}
+
+/**
+ * `open` with the movable sections drawn now set down as `visible`. A section
+ * the saved order names that is not drawn keeps its place: it follows the
+ * section it followed before, or leads if it led.
+ */
+export function withOrder(open: ArcsOpen, visible: readonly string[]): ArcsOpen {
+  const order = [...visible];
+  let prev: string | null = null;
+  for (const key of open.order) {
+    if (!order.includes(key)) order.splice(prev === null ? 0 : order.indexOf(prev) + 1, 0, key);
+    prev = key;
+  }
+  return { ...open, order };
+}
+
+/**
+ * The movable sections in `moving` (drawn order) with `section` moved one
+ * place up or down: the order a Move Up, Move Down or ⌥↑/↓ sets down. `null`
+ * when the section is not movable here or already stands at that end.
+ */
+export function movedSection(moving: readonly string[], section: string, direction: "up" | "down"): string[] | null {
+  const from = moving.indexOf(section);
+  if (from < 0) return null;
+  const to = direction === "up" ? from - 1 : from + 1;
+  if (to < 0 || to >= moving.length) return null;
+  const next = [...moving];
+  next[from] = moving[to];
+  next[to] = section;
+  return next;
+}
 
 /** The outer accordion's open sections, among `sections` (the ones drawn), in their order. */
 export function outerOpen(open: ArcsOpen, sections: readonly string[]): string[] {
@@ -118,5 +181,6 @@ export function parseArcsOpen(raw: unknown): ArcsOpen {
     flipped: isStrings(r.flipped) ? r.flipped : [],
     sets,
     mapsHidden: isStrings(r.mapsHidden) ? r.mapsHidden : [],
+    order: isStrings(r.order) ? r.order : [],
   };
 }

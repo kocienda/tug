@@ -243,6 +243,94 @@ export interface UseBlockReorderOptions {
    * `place()`'s, never a raw focus write ([L22]).
    */
   landKeyboard?: (kind: string) => void;
+  /**
+   * Where a press arms, when not on the whole block. Absent, the whole block
+   * but its controls is the handle. Pass a stable object (a module constant).
+   */
+  handle?: BlockReorderHandle;
+}
+
+/**
+ * Where on a block a press may arm a carry, when that is less than the whole
+ * block: an accordion section is carried by its header, and a press in its
+ * body is the body's.
+ */
+export interface BlockReorderHandle {
+  /**
+   * The press must land in an element matching this whose nearest block (by
+   * {@link UseBlockReorderOptions.selector}) is the block the press was wired
+   * on. Write it so a nested block's handle does not match, as a
+   * child-combinator selector does (`[data-x] > .header`).
+   */
+  readonly selector: string;
+  /**
+   * A control that is the handle's own surface rather than a control of its
+   * own: an accordion's trigger button, which toggles on a click and carries
+   * on a drag. A press on any other control is still that control's.
+   */
+  readonly surface?: string;
+}
+
+/**
+ * Whether a press on `target`, wired on the block element `block`, arms a
+ * carry: never on a control, and, when a `handle` is named, only inside the
+ * block's own handle, where the handle's `surface` control is the handle's.
+ */
+export function pressArmsCarry(
+  target: EventTarget | null,
+  block: Element,
+  selector: string,
+  handle: BlockReorderHandle | undefined,
+): boolean {
+  if (!(target instanceof Element)) return handle === undefined;
+  if (handle !== undefined) {
+    const handleEl = target.closest(handle.selector);
+    if (handleEl === null || handleEl.closest(selector) !== block) return false;
+  }
+  const control = target.closest(CONTROL_SELECTOR);
+  return control === null || (handle?.surface !== undefined && control.matches(handle.surface));
+}
+
+/**
+ * Play a settle over `moves` and drop the animations when it is done.
+ * `fill: "none"` because every one of these ends at the element's own resting
+ * transform — there is nothing to hold, and a filled animation left behind
+ * would quietly override the next inline write ([L23]).
+ */
+function playSettle(moves: ReadonlyArray<{ el: HTMLElement; from: string }>): void {
+  if (moves.length === 0) return;
+  const settle = group({ duration: SETTLE_MS, easing: "ease" });
+  const anims = moves.map(({ el, from }) =>
+    settle.animate(el, { transform: [from, "none"] }, { fill: "none" }),
+  );
+  void settle.finished
+    .then(() => {
+      for (const anim of anims) anim.raw.cancel();
+    })
+    .catch(() => {
+      /* superseded or cancelled — nothing left to release */
+    });
+}
+
+/**
+ * Commit an order change made without a carry (a menu row, a chord) and
+ * settle `els` from where they stood into their committed slots, with the
+ * same FLIP and the same settle a drop plays: measure, `flushSync(commit)`,
+ * measure, play each element from its old offset. The blocks slide rather
+ * than jump, so a move by keyboard reads as the drop does.
+ */
+export function flipReorder(els: readonly HTMLElement[], commit: () => void): void {
+  const first = new Map<HTMLElement, number>();
+  for (const el of els) first.set(el, layoutRectOf(el).top);
+  flushSync(commit);
+  const moves: { el: HTMLElement; from: string }[] = [];
+  for (const el of els) {
+    if (!el.isConnected) continue;
+    const last = layoutRectOf(el).top;
+    const dy = (first.get(el) ?? last) - last;
+    if (dy !== 0) moves.push({ el, from: `translateY(${dy}px)` });
+  }
+  playSettle(moves);
 }
 
 export interface UseBlockReorder {
@@ -265,6 +353,7 @@ export function useBlockReorder({
   nativeDragSource = false,
   landKeyboard,
   dropTargets,
+  handle,
 }: UseBlockReorderOptions): UseBlockReorder {
   // Latest-ref mirrors so the stable callback reads current inputs ([L07]).
   const getVisibleOrderRef = React.useRef(getVisibleOrder);
@@ -505,27 +594,6 @@ export function useBlockReorder({
         if (landed) landKeyboardRef.current?.(kind);
       };
 
-      // Play a settle over `moves` and drop the animations when it is done.
-      // `fill: "none"` because every one of these ends at the element's own
-      // resting transform — there is nothing to hold, and a filled animation
-      // left behind would quietly override the next inline write ([L23]).
-      const playSettle = (
-        moves: ReadonlyArray<{ el: HTMLElement; from: string }>,
-      ): void => {
-        if (moves.length === 0) return;
-        const settle = group({ duration: SETTLE_MS, easing: "ease" });
-        const anims = moves.map(({ el, from }) =>
-          settle.animate(el, { transform: [from, "none"] }, { fill: "none" }),
-        );
-        void settle.finished
-          .then(() => {
-            for (const anim of anims) anim.raw.cancel();
-          })
-          .catch(() => {
-            /* superseded or cancelled — nothing left to release */
-          });
-      };
-
       // Ease every carried block from where it is back to none — an abort, or
       // a drop whose index never changed (no commit either way).
       const settleBack = (landed: boolean): void => {
@@ -664,9 +732,7 @@ export function useBlockReorder({
       if (draggingRef.current) return;
       if (event.button !== 0) return;
       const target = event.target;
-      if (target instanceof Element && target.closest(CONTROL_SELECTOR) !== null) {
-        return;
-      }
+      if (!pressArmsCarry(target, event.currentTarget as Element, selector, handle)) return;
       // Claim the press. The enclosing list reads `defaultPrevented` as "this
       // gesture has not decided what it is yet" and holds its selection until
       // the click, so a carry never selects the row it is carrying. Skipped on
@@ -732,7 +798,7 @@ export function useBlockReorder({
       window.addEventListener("pointerup", disarm);
       window.addEventListener("dragstart", onDragStart, true);
     },
-    [beginDrag, nativeDragSource],
+    [beginDrag, nativeDragSource, handle, selector],
   );
 
   return { onRowPointerDown };

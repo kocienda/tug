@@ -52,6 +52,7 @@ import { watchDeckPopulated } from "./lib/deck-populated";
 import { bodyCardsStore } from "./lib/body-cards-store";
 import { isBodyKind } from "./lib/body-handoff";
 import { installDeckSeatingsReporter } from "./lib/deck-seatings-reporter";
+import { installDeckProjectsReporter } from "./lib/deck-projects-reporter";
 import { attachSessionLedgerStore } from "./lib/session-ledger-store";
 import { attachSessionStateChangesStore } from "./lib/session-state-changes-store";
 import { attachDigestStore } from "./lib/digest-store";
@@ -643,6 +644,12 @@ async function loadTestSurface(
   // above; the reporter subscribes to `cardSessionBindingStore` and handles
   // reconnects itself.
   installDeckSeatingsReporter(connection);
+
+  // The project report: tugcast learns every project the saved workspaces
+  // name, active and parked, and holds each for reading only, so the Cycles &
+  // Arcs card shows every workspace's cycles from launch without visiting it.
+  // Same timing rule as the seating report; reconnects are handled inside.
+  installDeckProjectsReporter(connection);
 
   // Wire the menuState host push: the aggregator subscribes to the
   // deck store and posts the menu-relevant projection to the Swift

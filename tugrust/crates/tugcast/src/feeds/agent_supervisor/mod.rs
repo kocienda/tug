@@ -2616,7 +2616,7 @@ impl AgentSupervisor {
             | A::ChangesetDiscard
             | A::ChangesetDeleteDocuments
             | A::ChangesetReplay => self.handle_changeset_control(action, payload).await,
-            A::DeckSeatings | A::DeckLog => {
+            A::DeckSeatings | A::DeckLog | A::DeckProjects => {
                 self.handle_deck_control(action, payload, client_id).await
             }
             A::TrashSession | A::RenameSession | A::SetSessionPrivate | A::AttendSession => {

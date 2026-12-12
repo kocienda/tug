@@ -8,19 +8,24 @@ import { describe, expect, test } from "bun:test";
 import {
   ARCS_OPEN_REST,
   ARCS_SECTION,
+  arrangeSections,
+  movedSection,
   cycleSection,
   outerOpen,
   parseArcsOpen,
+  sectionMoves,
   sectionStartsOpen,
   setOf,
   toggledOf,
   withMapsHidden,
+  withOrder,
   withOuterOpen,
   withSet,
 } from "../arcs-open";
 
 const a = cycleSection("a");
 const b = cycleSection("b");
+const c = cycleSection("c");
 const { arcs, shelved, completed } = ARCS_SECTION;
 
 describe("the outer accordion", () => {
@@ -72,7 +77,8 @@ describe("the nested accordions", () => {
 describe("a relaunch", () => {
   test("what was saved reads back whole", () => {
     const saved = withMapsHidden(withSet(withOuterOpen(ARCS_OPEN_REST, [a, shelved], [shelved]), "x", ["e1"]), ["a"], true);
-    expect(parseArcsOpen(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+    const ordered = withOrder(saved, [arcs, b, a]);
+    expect(parseArcsOpen(JSON.parse(JSON.stringify(ordered)))).toEqual(ordered);
   });
 
   test("anything not of the saved shape is dropped, part by part", () => {
@@ -81,6 +87,71 @@ describe("a relaunch", () => {
       flipped: [],
       sets: { y: ["e2"] },
       mapsHidden: [],
+      order: [],
     });
+  });
+});
+
+describe("the order", () => {
+  const projected = [a, b, c, arcs, shelved, completed];
+
+  test("only the cycles and Arcs move; the foot stays", () => {
+    expect(sectionMoves(a)).toBe(true);
+    expect(sectionMoves(arcs)).toBe(true);
+    expect(sectionMoves(shelved)).toBe(false);
+    expect(sectionMoves(completed)).toBe(false);
+  });
+
+  test("with no order saved, the card stands in projection order", () => {
+    expect(arrangeSections(ARCS_OPEN_REST, projected)).toEqual(projected);
+  });
+
+  test("a drop sets the movable sections down, and the foot stays at the foot in its order", () => {
+    const open = withOrder(ARCS_OPEN_REST, [arcs, c, a, b]);
+    expect(arrangeSections(open, projected)).toEqual([arcs, c, a, b, shelved, completed]);
+  });
+
+  test("a cycle the order does not name stands at the top, in projection order", () => {
+    const open = withOrder(ARCS_OPEN_REST, [arcs, b]);
+    expect(arrangeSections(open, [a, b, c, arcs])).toEqual([a, c, arcs, b]);
+  });
+
+  test("Arcs unnamed stands after the named sections, where it starts", () => {
+    const open = withOrder(ARCS_OPEN_REST, [b, a]);
+    expect(arrangeSections(open, [a, b, arcs, completed])).toEqual([b, a, arcs, completed]);
+  });
+
+  test("a named cycle that leaves drops out of the drawn order and comes back to its place", () => {
+    const open = withOrder(ARCS_OPEN_REST, [c, a, b]);
+    expect(arrangeSections(open, [a, c, shelved])).toEqual([c, a, shelved]);
+    expect(arrangeSections(open, [a, b, c, shelved])).toEqual([c, a, b, shelved]);
+  });
+
+  test("a drop made while a named cycle is away keeps the absent cycle's place", () => {
+    // b followed a; b is away. A drop of [a, c] keeps b after a.
+    const open = withOrder(ARCS_OPEN_REST, [c, a, b]);
+    const away = withOrder(open, [a, c]);
+    expect(away.order).toEqual([a, b, c]);
+    // b followed c; a drop of [a, c] keeps b after c.
+    const awayB = withOrder(withOrder(ARCS_OPEN_REST, [c, b, a]), [a, c]);
+    expect(awayB.order).toEqual([a, c, b]);
+    expect(arrangeSections(awayB, [a, b, c])).toEqual([a, c, b]);
+  });
+
+  test("an absent cycle that led keeps leading", () => {
+    const open = withOrder(withOrder(ARCS_OPEN_REST, [b, a, c]), [c, a]);
+    expect(open.order).toEqual([b, c, a]);
+  });
+
+  test("an order that is not a list of strings reads back as none", () => {
+    expect(parseArcsOpen({ order: [1, "a"] }).order).toEqual([]);
+  });
+
+  test("Move Up and Move Down swap a section with its neighbour, and stop at the ends", () => {
+    expect(movedSection([a, b, arcs], b, "up")).toEqual([b, a, arcs]);
+    expect(movedSection([a, b, arcs], b, "down")).toEqual([a, arcs, b]);
+    expect(movedSection([a, b, arcs], a, "up")).toBeNull();
+    expect(movedSection([a, b, arcs], arcs, "down")).toBeNull();
+    expect(movedSection([a, b, arcs], shelved, "up"), "the foot does not move").toBeNull();
   });
 });

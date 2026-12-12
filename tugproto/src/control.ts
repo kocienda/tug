@@ -92,6 +92,7 @@ export const CONTROL_ACTIONS = [
   // Supervisor: deck placement.
   "deck_seatings",
   "deck_log",
+  "deck_projects",
 
   // Supervisor: session rows.
   "trash_session",

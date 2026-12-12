@@ -268,11 +268,13 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         expect(glance.foot, "with no confirm up there is no row at the foot").toBe(0);
         expect(glance.cells, "a cycle is no row of the list of loose arcs").toBe(0);
 
-        // ── The `…` menu offers the map, Shelve and Drop All ───────────────
+        // ── The `…` menu offers the map, the moves, Shelve and Drop All ────
         await openCycleOptions(card, SURFACE);
-        expect(await cycleOptions(card), "the menu offers the map, then Shelve and Drop All").toEqual([
+        expect(await cycleOptions(card), "the menu offers the map, then Move Up and Move Down, then Shelve and Drop All").toEqual([
           { id: "map", label: "Hide Map" },
           { id: "close-arcs", label: "Close All Arcs" },
+          { id: "move-up", label: "Move Up" },
+          { id: "move-down", label: "Move Down" },
           { id: "shelve", label: "Shelve" },
           { id: "drop-all", label: "Drop All…" },
         ]);

@@ -36,34 +36,28 @@ export function railFitAsk(height: number, chrome: number, rest: number): number
   return Math.abs(member - rest) <= 0.5 ? null : member;
 }
 
-/** Where a rail member's top edge holds, as the shell publishes it (`RailRoom`). */
-export interface RailFitEdge {
-  /** The member's height at rest. */
-  rest: number;
-  /** The most it can stand at with its top edge where it rests. */
-  below: number;
-  /** Whether it is the rail's last member, whose every ask moves its top. */
-  last: boolean;
+/**
+ * Whether a fit moves the card's frame: the member stands at `now` and the
+ * fit takes it to `member`. When it does, the frame is the press's one
+ * motion and the section does not animate; when it does not — the card has
+ * no room to grow, or already stands at the height — the section's own
+ * animation is. Whichever edge the shell moves, top or bottom, it is the same
+ * single motion.
+ */
+export function railFitMoves(now: number, member: number): boolean {
+  return Math.abs(member - now) > 0.5;
 }
 
 /**
- * How far above its rest the member's top edge stands at `member`: the shell
- * pays a growth from the members below first and only then from above, and
- * pays a last member's every change at its top.
+ * Whether the press's section change is held for the crossing's cover: drawn
+ * at its start until the host has taken its picture of the card, then set at
+ * its end under that picture, which the frame's move reveals as one motion.
+ * Only when the frame moves, and only for one section: the picture splits at
+ * one row, so a press that changes several sections (an Option-press) draws
+ * them at once instead, and the frame follows.
  */
-function topRise(member: number, edge: RailFitEdge): number {
-  return edge.last ? member - edge.rest : Math.max(0, member - edge.below);
-}
-
-/**
- * Whether moving the member from `now` to `member` moves its top edge, the
- * edge every header in the card hangs from. A move that does not is the
- * card's bottom edge alone, which rides the section's own animation; a move
- * that does would shift the pressed header, so it waits for the section to
- * finish.
- */
-export function railFitMovesTop(now: number, member: number, edge: RailFitEdge): boolean {
-  return Math.abs(topRise(member, edge) - topRise(now, edge)) > 0.5;
+export function railFitHolds(moves: boolean, sectionsInMotion: number): boolean {
+  return moves && sectionsInMotion === 1;
 }
 
 /** What the scroll rule reads, in the scroller's content px. */

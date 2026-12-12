@@ -54,6 +54,37 @@ export const CROSSING_SCROLLER_ATTR = "data-crossing-scroller";
 export const CROSSING_SCROLLER_CENTER = "center";
 
 /**
+ * Marks the one section inside the scroller whose change a card drew under
+ * the crossing's cover: the picture splits at its bottom instead of the
+ * scroller's, so the head is everything down to the section and the rest of
+ * the scroller rides the moving edge with the bottom chrome. A card sets it
+ * only while it holds a section for its crossing (`useRailFit`).
+ */
+export const CROSSING_SPLIT_AFTER_ATTR = "data-crossing-split-after";
+
+/**
+ * Marks the row a removed section stood above, when it was held under the
+ * crossing's cover: the picture splits at this row's top, where the section
+ * ended in the picture.
+ */
+export const CROSSING_SPLIT_BEFORE_ATTR = "data-crossing-split-before";
+
+/**
+ * Where a held section's bottom splits the picture, in the page's CSS px, or
+ * null when it cannot: the scroller must show everything it holds in the
+ * solved form, so what lies below the section is the same distance from the
+ * bottom in both forms, and the bottom must fall inside the scroller's box.
+ */
+export function splitAfterTop(
+  sectionBottom: number,
+  box: { readonly top: number; readonly bottom: number },
+  showsEverything: boolean,
+): number | null {
+  if (!showsEverything) return null;
+  return sectionBottom > box.top && sectionBottom < box.bottom ? sectionBottom : null;
+}
+
+/**
  * Marks chrome inside the scroller that pins to its top while its entry
  * scrolls past (`position: sticky`). A snapshot cannot carry a pin: its
  * pinned row is pixels that ride away with the rest, where the live page
@@ -147,7 +178,14 @@ export function readCrossingAnchor(
     return { splitTop: rect.bottom, follows: false, viewport, center: { top: rect.top, ground: groundOf(scroller) } };
   }
   const follows = scroller.closest(`[${STILL_ANCHOR_ATTR}="bottom"]`) !== null;
-  if (!follows) return { splitTop: scroller.getBoundingClientRect().bottom, follows, viewport, center: null };
+  if (!follows) {
+    const box = scroller.getBoundingClientRect();
+    const held = scroller.querySelector<HTMLElement>(`[${CROSSING_SPLIT_AFTER_ATTR}]`);
+    const below = held === null ? scroller.querySelector<HTMLElement>(`[${CROSSING_SPLIT_BEFORE_ATTR}]`) : null;
+    const edge = held?.getBoundingClientRect().bottom ?? below?.getBoundingClientRect().top ?? null;
+    const after = edge === null ? null : splitAfterTop(edge, box, scroller.scrollHeight <= scroller.clientHeight + 1);
+    return { splitTop: after ?? box.bottom, follows, viewport, center: null };
+  }
   const top = scroller.getBoundingClientRect().top;
   let splitTop = top;
   // A pin is stuck when it sits at the scroller's top rather than at its

@@ -259,6 +259,14 @@ export interface TugAccordionSharedProps
    * `skip` is reachable only in accessibility mode.
    */
   focusPolicy?: FocusPolicy;
+  /**
+   * Move the section under the keyboard cursor one place up or down, on ⌥↑ /
+   * ⌥↓. The host owns the order: it answers `true` when it moved the section
+   * (the cursor then follows it to its new place) and `false` when that
+   * section does not move there. Only with {@link focusGroup}. Absent, the
+   * keys do nothing here.
+   */
+  onMoveSection?: (value: string, direction: "up" | "down") => boolean;
 }
 
 /** TugAccordion props — discriminated union of single/multiple modes plus shared props. */
@@ -290,6 +298,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
       focusGroup,
       focusOrder = 0,
       focusPolicy,
+      onMoveSection,
       ...rest
     } = props;
 
@@ -527,6 +536,38 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
         pendingDescendRef.current = value;
         completeDescend(value);
       },
+      // ⌥↑ / ⌥↓: move the cursor's section, when the host orders them.
+      ...(onMoveSection !== undefined
+        ? {
+            onKey: (event: KeyboardEvent, element: Element | null): boolean => {
+              if (!event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return false;
+              if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return false;
+              const value = valueOf(element);
+              if (value === "") return false;
+              // The key is the accordion's whether or not the section moved:
+              // at an end it stays put, and nothing else reads ⌥↑ here.
+              // The cursor's destination is set before the host commits,
+              // since a host may draw the new order synchronously.
+              pendingCursorRef.current = value;
+              if (!onMoveSection(value, event.key === "ArrowUp" ? "up" : "down")) {
+                pendingCursorRef.current = null;
+              }
+              return true;
+            },
+          }
+        : {}),
+    });
+
+    // A section moved by ⌥↑/↓ keeps the cursor: once the host has drawn the
+    // new order, the cursor goes to the section's new place.
+    const pendingCursorRef = useRef<string | null>(null);
+    useLayoutEffect(() => {
+      const pending = pendingCursorRef.current;
+      if (pending === null) return;
+      const index = enabledTriggers().findIndex((el) => valueOf(el) === pending);
+      if (index < 0) return;
+      pendingCursorRef.current = null;
+      setCursor(index);
     });
 
     // Complete a pending descend once the expanded content (and its focusables)
@@ -710,6 +751,12 @@ export interface TugAccordionItemProps {
    * @default false
    */
   empty?: boolean;
+  /**
+   * A press anywhere on the item, bubbled from its header or content: how
+   * a host makes the section carryable (`useBlockReorder`'s arm, with a
+   * header handle). It never replaces the header's own press.
+   */
+  onPointerDown?: React.PointerEventHandler<HTMLDivElement>;
 }
 
 export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionItemProps>(

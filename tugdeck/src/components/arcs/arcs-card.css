@@ -28,6 +28,15 @@
   min-width: 0;
 }
 
+/* A section being carried by its header: lifted over its siblings, whose
+   sticky headers would otherwise paint over it, and faded so the caret's gap
+   reads through it. */
+.arcs-accordion > .tug-accordion-item[data-dragging="true"] {
+  position: relative;
+  z-index: 3;
+  opacity: 0.6;
+}
+
 /* A header's name for a reader, where its line is drawn beside the trigger
    rather than in it: the trigger holds the chevron and these words. */
 .arcs-sr {

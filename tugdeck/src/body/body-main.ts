@@ -157,6 +157,7 @@ import { drawnSignature, movedParts, saysStale, staleAfter, staleClass, type Sta
 import { paneChrome } from "../bus/declarations/pane";
 import { flushOwedReflows, reflowOwed } from "../lib/owed-reflow";
 import { readCrossingAnchor, readCrossingBand } from "../lib/crossing-band";
+import { noteBodyCrossing } from "../lib/body-crossing-signal";
 import { deckTrace } from "../deck-trace";
 import { createBodyLand } from "./body-land";
 import { loadMakerTooling, registerCardKinds } from "../card-kinds";
@@ -1280,6 +1281,9 @@ async function bindBody(bind: BodyBind): Promise<void> {
   });
   onHostMessage(bodyCrossingToPage, (next) => {
     if (next.phase === "land") bodyLand.land();
+    // A card holding a change for its crossing's cover hears it first, so
+    // what it draws is in place before the page pins its scrollers.
+    noteBodyCrossing(next.phase);
     cancelSolve?.();
     cancelSolve = null;
     crossing?.end();

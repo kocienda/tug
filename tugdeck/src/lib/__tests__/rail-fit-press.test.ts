@@ -9,7 +9,8 @@ import { describe, expect, test } from "bun:test";
 import {
   railFitAsk,
   railFitHeight,
-  railFitMovesTop,
+  railFitHolds,
+  railFitMoves,
   railFitPending,
   railFitScroll,
 } from "../rail-fit-press";
@@ -109,31 +110,33 @@ describe("a card that fits its content, case by case", () => {
   });
 });
 
-describe("railFitMovesTop", () => {
-  // A member resting at 300 whose neighbours below can give 200 before their floors.
-  const middle = { rest: 300, below: 500, last: false };
-
-  test("growing into what the members below can give moves the bottom edge alone", () => {
-    expect(railFitMovesTop(300, 480, middle)).toBe(false);
-    expect(railFitMovesTop(480, 500, middle)).toBe(false);
+describe("railFitMoves", () => {
+  test("a fit to another height moves the frame, growing or shrinking", () => {
+    expect(railFitMoves(300, 480)).toBe(true);
+    expect(railFitMoves(480, 300)).toBe(true);
   });
 
-  test("growing past it moves the top edge", () => {
-    expect(railFitMovesTop(300, 560, middle)).toBe(true);
-  });
-
-  test("shrinking from past it back under it moves the top edge back", () => {
-    expect(railFitMovesTop(560, 400, middle)).toBe(true);
-  });
-
-  test("shrinking below the rest gives height to the member below: the bottom edge alone", () => {
-    expect(railFitMovesTop(300, 200, middle)).toBe(false);
-  });
-
-  test("the last member's every change is paid at its top", () => {
-    const last = { rest: 300, below: 300, last: true };
-    expect(railFitMovesTop(300, 360, last)).toBe(true);
-    expect(railFitMovesTop(300, 240, last)).toBe(true);
-    expect(railFitMovesTop(300, 300, last)).toBe(false);
+  test("a fit to the height the card stands at moves nothing", () => {
+    expect(railFitMoves(300, 300)).toBe(false);
+    expect(railFitMoves(300, 300.4)).toBe(false);
   });
 });
+
+describe("railFitHolds", () => {
+  test("one section under a moving frame is held for the cover: the frame is the one motion", () => {
+    expect(railFitHolds(true, 1)).toBe(true);
+  });
+
+  test("with no move the section's own animation is the one motion, never held", () => {
+    expect(railFitHolds(false, 1)).toBe(false);
+  });
+
+  test("several sections in motion are drawn at once, since the picture splits at one row", () => {
+    expect(railFitHolds(true, 2)).toBe(false);
+  });
+
+  test("a press that animates nothing has nothing to hold", () => {
+    expect(railFitHolds(true, 0)).toBe(false);
+  });
+});
+

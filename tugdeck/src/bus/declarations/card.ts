@@ -432,7 +432,7 @@ export const cardRailRoom = defineSharedStore<RailRoom | null>({
   key: "card.railRoom",
   owner: "shell",
   scope: { card: true },
-  codec: nullable(obj({ rest: num, room: num, now: num, asked: bool, below: num, last: bool })),
+  codec: nullable(obj({ rest: num, room: num, now: num, asked: bool })),
   initial: null,
 });
 

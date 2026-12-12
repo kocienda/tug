@@ -123,6 +123,7 @@ control_actions! {
     // Supervisor: deck placement.
     DeckSeatings => "deck_seatings",
     DeckLog => "deck_log",
+    DeckProjects => "deck_projects",
 
     // Supervisor: session rows.
     TrashSession => "trash_session",

@@ -1,6 +1,7 @@
 //! The deck family of CONTROL actions: `deck_seatings`, the deck's report of
-//! which sessions its open cards are seated on, and `deck_log`, its warnings
-//! mirrored into `tugcast.log`.
+//! which sessions its open cards are seated on, `deck_projects`, the projects
+//! its saved workspaces name, and `deck_log`, its warnings mirrored into
+//! `tugcast.log`.
 
 use super::super::*;
 use tugcast_core::ControlAction;
@@ -37,6 +38,29 @@ fn parse_deck_seatings_payload(
     Ok(pairs)
 }
 
+/// A `deck_projects` CONTROL request: the full set of project directories the
+/// deck's saved workspaces name, active and parked alike. Each must be an
+/// absolute path that passes the same guard the `/api/fs` handlers use; one
+/// that does not is left out rather than refusing the report, so a single bad
+/// path cannot keep every other project off the card. An empty list is a
+/// valid report — "no project is named".
+fn parse_deck_projects_payload(payload: &[u8]) -> Result<Vec<PathBuf>, ControlError> {
+    let value: serde_json::Value =
+        serde_json::from_slice(payload).map_err(|_| ControlError::Malformed)?;
+    let dirs = value
+        .get("project_dirs")
+        .and_then(|v| v.as_array())
+        .ok_or(ControlError::Malformed)?;
+    let mut out = Vec::with_capacity(dirs.len());
+    for dir in dirs {
+        let dir = dir.as_str().ok_or(ControlError::Malformed)?;
+        if let Ok(path) = crate::fs_read::guard_absolute_path(dir) {
+            out.push(path);
+        }
+    }
+    Ok(out)
+}
+
 impl AgentSupervisor {
     /// The deck family's share of [`AgentSupervisor::handle_control`]: the
     /// same arms, the same replies, reached through one delegating arm there.
@@ -57,6 +81,30 @@ impl AgentSupervisor {
                     Ok(pairs) => {
                         if crate::feeds::deck_seatings::set_deck_seatings(client_id, pairs) {
                             self.registry.changeset_all_bump().notify_one();
+                        }
+                        Ok(())
+                    }
+                    Err(e) => return ControlOutcome::Error(e),
+                }
+            }
+            ControlAction::DeckProjects => {
+                // Full-replacement statement of every project the deck's saved
+                // workspaces name. Not keyed by client: the holds are the
+                // registry's, so a reload's reconnect restates the same set and
+                // changes nothing, rather than tearing every project down and
+                // walking it again. Each project is held for reading only, so the
+                // account-global changeset feed carries it with no session bound.
+                match parse_deck_projects_payload(payload) {
+                    Ok(dirs) => {
+                        let change = self
+                            .registry
+                            .reconcile_read_holds(&dirs, self.cancel.clone());
+                        if !change.acquired.is_empty() || !change.released.is_empty() {
+                            tracing::info!(
+                                acquired = ?change.acquired,
+                                released = ?change.released,
+                                "deck_projects: read holds reconciled",
+                            );
                         }
                         Ok(())
                     }
@@ -108,6 +156,29 @@ impl AgentSupervisor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_projects_report_reads_absolute_dirs_and_skips_the_rest() {
+        let dirs = parse_deck_projects_payload(
+            br#"{"project_dirs":["/tmp/one","relative/two","/tmp/../tmp/three"]}"#,
+        )
+        .unwrap();
+        assert_eq!(dirs, vec![PathBuf::from("/tmp/one")]);
+        assert_eq!(
+            parse_deck_projects_payload(br#"{"project_dirs":[]}"#).unwrap(),
+            Vec::<PathBuf>::new()
+        );
+        for bad in [
+            &br#"{}"#[..],
+            br#"{"project_dirs":"/tmp"}"#,
+            br#"{"project_dirs":[7]}"#,
+        ] {
+            assert!(matches!(
+                parse_deck_projects_payload(bad),
+                Err(ControlError::Malformed)
+            ));
+        }
+    }
 
     #[test]
     fn a_seating_report_reads_card_and_session_pairs() {

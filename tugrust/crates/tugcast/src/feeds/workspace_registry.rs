@@ -14,10 +14,10 @@
 //! Multi-workspace registry: W1 bootstrap path, W2 per-session `get_or_create` + `release`.
 
 use parking_lot::Mutex;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, Weak};
 
 use thiserror::Error;
 use tokio::sync::{broadcast, mpsc, watch};
@@ -59,7 +59,7 @@ pub enum WorkspaceError {
 
 /// Canonical workspace identifier — wraps an `Arc<str>` so clones are cheap
 /// and the same canonical path hashes/compares equal across instances.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, PartialOrd, Ord)]
 pub struct WorkspaceKey(Arc<str>);
 
 impl WorkspaceKey {
@@ -96,6 +96,15 @@ impl AsRef<str> for WorkspaceKey {
     fn as_ref(&self) -> &str {
         &self.0
     }
+}
+
+/// What one [`WorkspaceRegistry::reconcile_read_holds`] did: the canonical
+/// keys it took a read hold on and the ones it released, each in key order.
+/// Both empty when the statement matched the holds already standing.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct ReadHoldChange {
+    pub acquired: Vec<String>,
+    pub released: Vec<String>,
 }
 
 /// Owner of one workspace's feed bundle.
@@ -332,6 +341,24 @@ pub struct WorkspaceRegistry {
     /// set of spawned tasks. `WorkspaceEntry::new` is synchronous and
     /// never `.await`s while holding the lock.
     inner: Mutex<HashMap<WorkspaceKey, Arc<WorkspaceEntry>>>,
+    /// The projects held **for reading only**, keyed by canonical key, with the
+    /// entry the hold was taken on. A read hold is the third kind beside a
+    /// session's and a browse hold: it is one reference on the entry like the
+    /// others, it puts the project in [`Self::project_dirs`] like a session's,
+    /// and it binds no session and starts no Claude process. The shell states
+    /// the whole set of projects its saved workspaces name, and
+    /// [`Self::reconcile_read_holds`] takes or releases one hold per project so
+    /// that this map matches the statement.
+    ///
+    /// The entry is kept, weakly, because a key alone does not say which
+    /// entry holds the reference: a sweep can remove the entry a read hold
+    /// was taken on, and a session can then open the same directory under a
+    /// fresh entry with that key. Releasing by key would then take the
+    /// session's reference, so a hold is released, or kept, only while the
+    /// entry under its key is the one it was taken on.
+    ///
+    /// Lock order: this lock is taken before `inner`, never after it.
+    read_holds: Mutex<HashMap<WorkspaceKey, Weak<WorkspaceEntry>>>,
     /// Shared FILETREE-response lane. Cloned into each
     /// `WorkspaceEntry::new` call so every workspace's `FileTreeFeed`
     /// publishes responses to one place. The router subscribes once
@@ -386,6 +413,7 @@ impl WorkspaceRegistry {
     ) -> Self {
         Self {
             inner: Mutex::new(HashMap::new()),
+            read_holds: Mutex::new(HashMap::new()),
             ft_response_tx,
             changeset_all_bump,
             gh_response_tx,
@@ -515,11 +543,7 @@ impl WorkspaceRegistry {
         }
 
         // 2. Canonicalize.
-        let canonical: String = PathResolver::new(project_dir.to_path_buf())
-            .watch_path()
-            .to_string_lossy()
-            .into_owned();
-        let workspace_key = WorkspaceKey(Arc::from(canonical));
+        let workspace_key = Self::canonical_key(project_dir);
 
         // 3. Held-mutex check-or-construct.
         let mut map = self.inner.lock();
@@ -615,13 +639,109 @@ impl WorkspaceRegistry {
     /// `arc/dev-atoms.md#step-pre-4` and the routing fix that
     /// unblocks Step 4's manual smoke.
     pub fn find_entry_by_path(&self, project_dir: &Path) -> Option<Arc<WorkspaceEntry>> {
+        let key = Self::canonical_key(project_dir);
+        let map = self.inner.lock();
+        map.get(&key).map(Arc::clone)
+    }
+
+    /// The canonical key a path is registered under — the one spelling
+    /// `acquire` and every lookup agree on.
+    fn canonical_key(project_dir: &Path) -> WorkspaceKey {
         let canonical: String = PathResolver::new(project_dir.to_path_buf())
             .watch_path()
             .to_string_lossy()
             .into_owned();
-        let key = WorkspaceKey(Arc::from(canonical));
-        let map = self.inner.lock();
-        map.get(&key).map(Arc::clone)
+        WorkspaceKey(Arc::from(canonical))
+    }
+
+    /// Make the read holds match `project_dirs`, the shell's statement of every
+    /// project its saved workspaces name.
+    ///
+    /// A project in the set and not yet read-held is acquired as a project
+    /// (listed in [`Self::project_dirs`], so the account-global changeset feed
+    /// carries it), and a read-held project left out of the set has its one
+    /// read hold released. The entry itself goes only when its last hold goes,
+    /// so a session's hold on the same project is never ended or demoted by
+    /// anything this does. Sending the same set twice changes nothing.
+    ///
+    /// Paths are matched by canonical key, so two spellings of one directory
+    /// are one hold. A path that is not a directory is skipped and logged, and
+    /// will be tried again on the next statement that names it. A read hold
+    /// whose entry was swept away (its directory deleted) is forgotten and,
+    /// if the set still names it and the directory is back, taken again.
+    pub fn reconcile_read_holds(
+        &self,
+        project_dirs: &[PathBuf],
+        cancel: CancellationToken,
+    ) -> ReadHoldChange {
+        let wanted: BTreeMap<WorkspaceKey, &Path> = project_dirs
+            .iter()
+            .map(|p| (Self::canonical_key(p), p.as_path()))
+            .collect();
+
+        let mut holds = self.read_holds.lock();
+        let mut change = ReadHoldChange::default();
+
+        // A hold whose entry a sweep removed is no longer a reference on
+        // anything — even when a later entry stands under the same key, which
+        // is someone else's — so forget it, and the wanted pass below can take
+        // it again.
+        {
+            let map = self.inner.lock();
+            holds.retain(|key, held| map.get(key).is_some_and(|entry| Self::is_held(entry, held)));
+        }
+
+        let unwanted: Vec<WorkspaceKey> = holds
+            .keys()
+            .filter(|key| !wanted.contains_key(*key))
+            .cloned()
+            .collect();
+        for key in unwanted {
+            let Some(held) = holds.remove(&key) else { continue };
+            // A concurrent sweep may have removed the entry since the retain
+            // above, or a session reopened it under a fresh one; either way
+            // this hold's reference is already gone, and nothing is released.
+            let _ = self.release_where(&key, |entry| Self::is_held(entry, &held));
+            change.released.push(key.as_ref().to_string());
+        }
+
+        for (key, path) in wanted {
+            if holds.contains_key(&key) {
+                continue;
+            }
+            match self.acquire(path, cancel.clone(), false) {
+                Ok(entry) => {
+                    holds.insert(key.clone(), Arc::downgrade(&entry));
+                    change.acquired.push(key.as_ref().to_string());
+                }
+                Err(err) => {
+                    tracing::warn!(
+                        path = %path.display(),
+                        error = %err,
+                        "read hold: project directory not held",
+                    );
+                }
+            }
+        }
+        change
+    }
+
+    /// Whether `entry` is the entry the read hold `held` was taken on.
+    fn is_held(entry: &Arc<WorkspaceEntry>, held: &Weak<WorkspaceEntry>) -> bool {
+        std::ptr::eq(Arc::as_ptr(entry), held.as_ptr())
+    }
+
+    /// The canonical keys of every project held for reading, sorted.
+    #[cfg(test)]
+    pub fn read_held(&self) -> Vec<String> {
+        let mut keys: Vec<String> = self
+            .read_holds
+            .lock()
+            .keys()
+            .map(|k| k.as_ref().to_string())
+            .collect();
+        keys.sort();
+        keys
     }
 
     /// Route a single `FileTreeQuery` to the workspace whose canonical
@@ -725,10 +845,23 @@ impl WorkspaceRegistry {
 
     #[allow(dead_code)]
     pub fn release(&self, key: &WorkspaceKey) -> Result<(), WorkspaceError> {
+        self.release_where(key, |_| true)
+    }
+
+    /// [`Self::release`], when the entry under `key` passes `is_ours`; an
+    /// entry that does not is left exactly as it is, and the answer is `Ok`.
+    fn release_where(
+        &self,
+        key: &WorkspaceKey,
+        is_ours: impl FnOnce(&Arc<WorkspaceEntry>) -> bool,
+    ) -> Result<(), WorkspaceError> {
         let mut map = self.inner.lock();
         let Some(entry) = map.get(key) else {
             return Err(WorkspaceError::UnknownKey(key.as_ref().to_string()));
         };
+        if !is_ours(entry) {
+            return Ok(());
+        }
         // `fetch_sub` returns the *previous* value. `prev == 1` means the
         // new count is 0 — time to tear down.
         let prev = entry.ref_count.fetch_sub(1, Ordering::Relaxed);
@@ -1285,6 +1418,201 @@ mod tests {
     }
 
     // ---- Refcount + release ----
+
+    #[tokio::test]
+    async fn a_read_hold_lists_the_project_and_binds_nothing() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let a = TempDir::new().unwrap();
+        let b = TempDir::new().unwrap();
+
+        let change = registry.reconcile_read_holds(
+            &[a.path().to_path_buf(), b.path().to_path_buf()],
+            cancel.clone(),
+        );
+        let mut expected = vec![key_of(a.path()), key_of(b.path())];
+        expected.sort();
+        assert_eq!(change.acquired, expected);
+        assert!(change.released.is_empty());
+        assert_eq!(registry.read_held(), expected);
+
+        let mut listed: Vec<String> = registry
+            .project_dirs()
+            .into_iter()
+            .map(|(_, k)| k)
+            .collect();
+        listed.sort();
+        assert_eq!(listed, expected, "a read hold is listed in project_dirs");
+        let entry = registry.find_entry_by_path(a.path()).unwrap();
+        assert_eq!(entry.ref_count.load(Ordering::Relaxed), 1);
+        assert!(!entry.browse_only.load(Ordering::Relaxed));
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn the_same_statement_twice_changes_nothing() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let a = TempDir::new().unwrap();
+        let set = vec![a.path().to_path_buf()];
+
+        registry.reconcile_read_holds(&set, cancel.clone());
+        let again = registry.reconcile_read_holds(&set, cancel.clone());
+        assert_eq!(again, ReadHoldChange::default());
+        let entry = registry.find_entry_by_path(a.path()).unwrap();
+        assert_eq!(
+            entry.ref_count.load(Ordering::Relaxed),
+            1,
+            "a repeated statement takes no second hold"
+        );
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn a_project_left_out_is_released_and_torn_down() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let a = TempDir::new().unwrap();
+        let b = TempDir::new().unwrap();
+
+        registry.reconcile_read_holds(
+            &[a.path().to_path_buf(), b.path().to_path_buf()],
+            cancel.clone(),
+        );
+        let entry_b = registry.find_entry_by_path(b.path()).unwrap();
+        let change = registry.reconcile_read_holds(&[a.path().to_path_buf()], cancel.clone());
+        assert!(change.acquired.is_empty());
+        assert_eq!(change.released, vec![key_of(b.path())]);
+        assert!(registry.find_entry_by_path(b.path()).is_none());
+        assert!(entry_b.cancel.is_cancelled());
+        assert_eq!(registry.read_held(), vec![key_of(a.path())]);
+
+        let emptied = registry.reconcile_read_holds(&[], cancel.clone());
+        assert_eq!(emptied.released, vec![key_of(a.path())]);
+        assert!(registry.project_dirs().is_empty());
+        assert!(registry.read_held().is_empty());
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn a_read_hold_never_ends_a_sessions_hold() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let a = TempDir::new().unwrap();
+
+        let session = registry.get_or_create(a.path(), cancel.clone()).unwrap();
+        registry.reconcile_read_holds(&[a.path().to_path_buf()], cancel.clone());
+        assert_eq!(session.ref_count.load(Ordering::Relaxed), 2);
+        assert_eq!(registry.project_dirs().len(), 1, "one entry, two holds");
+
+        // The shell drops the project: the session's hold stands.
+        registry.reconcile_read_holds(&[], cancel.clone());
+        assert_eq!(session.ref_count.load(Ordering::Relaxed), 1);
+        assert!(!session.cancel.is_cancelled());
+        assert_eq!(registry.project_dirs().len(), 1);
+
+        // Read-held again, then the session closes: the read hold stands.
+        registry.reconcile_read_holds(&[a.path().to_path_buf()], cancel.clone());
+        registry.release(&session.workspace_key).unwrap();
+        assert_eq!(session.ref_count.load(Ordering::Relaxed), 1);
+        assert!(!session.cancel.is_cancelled());
+        assert_eq!(registry.project_dirs().len(), 1);
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn a_read_hold_lists_a_browsed_directory() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let a = TempDir::new().unwrap();
+
+        let browsed = registry
+            .acquire_for_browse(a.path(), cancel.clone())
+            .unwrap();
+        assert!(registry.project_dirs().is_empty());
+        registry.reconcile_read_holds(&[a.path().to_path_buf()], cancel.clone());
+        assert!(!browsed.browse_only.load(Ordering::Relaxed));
+        assert_eq!(registry.project_dirs().len(), 1);
+        assert_eq!(browsed.ref_count.load(Ordering::Relaxed), 2);
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn a_missing_directory_is_skipped_and_taken_when_it_appears() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let root = TempDir::new().unwrap();
+        let later = root.path().join("later");
+
+        let change = registry.reconcile_read_holds(std::slice::from_ref(&later), cancel.clone());
+        assert_eq!(change, ReadHoldChange::default());
+        assert!(registry.read_held().is_empty());
+
+        std::fs::create_dir(&later).unwrap();
+        let change = registry.reconcile_read_holds(std::slice::from_ref(&later), cancel.clone());
+        assert_eq!(change.acquired, vec![key_of(&later)]);
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn a_swept_read_hold_is_forgotten_and_retaken() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let a = TempDir::new().unwrap();
+        let set = vec![a.path().to_path_buf()];
+
+        registry.reconcile_read_holds(&set, cancel.clone());
+        registry.sweep_missing(&[key_of(a.path())]);
+        assert!(registry.project_dirs().is_empty());
+
+        let change = registry.reconcile_read_holds(&set, cancel.clone());
+        assert_eq!(change.acquired, vec![key_of(a.path())]);
+        assert!(change.released.is_empty());
+        assert_eq!(registry.project_dirs().len(), 1);
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    #[tokio::test]
+    async fn a_swept_read_hold_never_releases_a_later_sessions_entry() {
+        let registry = WorkspaceRegistry::new_for_test();
+        let cancel = CancellationToken::new();
+        let a = TempDir::new().unwrap();
+        let set = vec![a.path().to_path_buf()];
+
+        // Read-held, swept, then a session opens the same directory under a
+        // fresh entry with the same key.
+        registry.reconcile_read_holds(&set, cancel.clone());
+        registry.sweep_missing(&[key_of(a.path())]);
+        let session = registry.get_or_create(a.path(), cancel.clone()).unwrap();
+        assert_eq!(session.ref_count.load(Ordering::Relaxed), 1);
+
+        // The shell drops the project: the stale hold is forgotten and the
+        // session's entry keeps its one reference.
+        let change = registry.reconcile_read_holds(&[], cancel.clone());
+        assert!(change.released.is_empty());
+        assert_eq!(session.ref_count.load(Ordering::Relaxed), 1);
+        assert!(!session.cancel.is_cancelled());
+        assert_eq!(registry.project_dirs().len(), 1);
+
+        // Named again, the project is read-held on the session's entry.
+        let change = registry.reconcile_read_holds(&set, cancel.clone());
+        assert_eq!(change.acquired, vec![key_of(a.path())]);
+        assert_eq!(session.ref_count.load(Ordering::Relaxed), 2);
+
+        drain_and_drop(registry, cancel).await;
+    }
+
+    /// The canonical spelling the registry keys a temp dir under.
+    fn key_of(path: &Path) -> String {
+        WorkspaceRegistry::canonical_key(path).as_ref().to_string()
+    }
 
     #[tokio::test]
     async fn test_get_or_create_bumps_existing_refcount() {

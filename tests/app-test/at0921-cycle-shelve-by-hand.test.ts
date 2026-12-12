@@ -209,9 +209,11 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         expect(open.cycles.sort(), "the card draws both cycles").toEqual([cycleId, otherId].sort());
         expect(open.states, "one entry is ready and one waits on it").toEqual(["ready", "waiting"]);
         await openCycleOptions(rail, surface);
-        expect((await cycleOptions(rail)).map((o) => o.label), "the menu offers the map, then Shelve, then Drop All…").toEqual([
+        expect((await cycleOptions(rail)).map((o) => o.label), "the menu offers the map, the moves, then Shelve, then Drop All…").toEqual([
           "Hide Map",
           "Close All Arcs",
+          "Move Up",
+          "Move Down",
           "Shelve",
           "Drop All…",
         ]);

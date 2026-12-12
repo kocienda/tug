@@ -110,6 +110,18 @@ export interface CycleRailHold {
   onMapHidden(hidden: boolean, subject: HTMLElement | null): void;
   /** The focus group the cycle's arc accordion joins. */
   focusGroup?: string;
+  /**
+   * A press on the section, for the card's reorder: it arms a carry when it
+   * lands on the section's header. Absent, the section does not move.
+   */
+  onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void;
+  /**
+   * Move Up and Move Down, from the cycle's `…` menu: the card moves the
+   * section one place. Absent, the menu has no move rows.
+   */
+  onMove?: (direction: "up" | "down") => void;
+  /** Whether the section can move each way now: a row that cannot is disabled. */
+  canMove?: { readonly up: boolean; readonly down: boolean };
 }
 
 /** What a cycle's body shows and what it does, apart from what is open. */
@@ -386,6 +398,13 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   const menuItems: TugPopupMenuEntry[] = [
     { id: "map", label: hold.mapHidden ? "Show Map" : "Hide Map" },
     { id: "close-arcs", label: "Close All Arcs", disabled: opened.length === 0 },
+    ...(hold.onMove !== undefined
+      ? [
+          { type: "separator" } as const,
+          { id: "move-up", label: "Move Up", disabled: hold.canMove?.up !== true },
+          { id: "move-down", label: "Move Down", disabled: hold.canMove?.down !== true },
+        ]
+      : []),
     ...(mayShelve || dropAll !== null ? [{ type: "separator" } as const] : []),
     ...(mayShelve ? [{ id: "shelve", label: "Shelve" }] : []),
     ...(dropAll !== null ? [{ id: "drop-all", label: "Drop All…" }] : []),
@@ -393,6 +412,8 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   const chooseOption = (id: string): void => {
     if (id === "map") hold.onMapHidden(!hold.mapHidden, itemRef.current);
     else if (id === "close-arcs") hold.onArcs([], itemRef.current);
+    else if (id === "move-up") hold.onMove?.("up");
+    else if (id === "move-down") hold.onMove?.("down");
     else if (id === "shelve") onShelve?.();
     else if (id === "drop-all") setConfirmUp(true);
   };
@@ -435,6 +456,9 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
       // Closed to its name line: the attribute the card's readers have
       // always read a folded cycle by.
       data-folded={!hold.open || undefined}
+      // A section the card can carry by its header.
+      data-section-moves={hold.onPointerDown !== undefined ? "" : undefined}
+      onPointerDown={hold.onPointerDown}
       fill="controls"
       trigger={
         <span className="tug-cycle-rail-kind" data-slot="cycle-rail-kind">

@@ -99,6 +99,13 @@ export interface ItemGroupKeyboardOptions {
   onDescend?: (element: Element | null, index: number) => void;
   /** Live commit as the cursor moves (only meaningful with `commit: "live"`). */
   onMove?: (element: Element | null, index: number) => void;
+  /**
+   * A key the walk, spatial, bindings and act stages declined, offered to the
+   * group while it is the key view, with the item under the cursor. Return
+   * `true` when handled. For a group's own local keys (an accordion moving
+   * the cursor's section with ⌥↑/↓); never ⌘ or ⌃, which are bindings.
+   */
+  onKey?: (event: KeyboardEvent, element: Element | null, index: number) => boolean;
 }
 
 export interface ItemGroupKeyboardResult {
@@ -170,6 +177,9 @@ export function useItemGroupKeyboard(
       onSelect: () => commit(cursor.cursorElement(), cursor.cursorIndex(), "select"),
       onAct: () => commit(cursor.cursorElement(), cursor.cursorIndex(), "act"),
       onDescend: () => o.onDescend?.(cursor.cursorElement(), cursor.cursorIndex()),
+      ...(o.onKey !== undefined
+        ? { onKey: (event: KeyboardEvent) => o.onKey?.(event, cursor.cursorElement(), cursor.cursorIndex()) ?? false }
+        : {}),
     };
   }, [cursor]);
 
