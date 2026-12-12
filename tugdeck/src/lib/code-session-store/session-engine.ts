@@ -1553,6 +1553,17 @@ export class SessionEngine {
           if (effect.msg.type === "user_message") {
             this._lastSentUserMessage = effect.msg;
           }
+          // A stop leaving for the session, beside the page's `stop asked`
+          // line for the door it came through (`stop-trace.ts`): a door
+          // call with no line here stopped nothing, and a line here with no
+          // door call is a stop the engine decided for itself.
+          if (effect.msg.type === "interrupt" || effect.msg.type === "stop_all_work") {
+            devLog.warn("stop-trace", "stop frame sent", {
+              tugSessionId: this.tugSessionId,
+              frame: effect.msg.type,
+              retract: effect.msg.type === "interrupt" && effect.msg.retract === true,
+            });
+          }
           this.host.send(FeedId.CODE_INPUT, encodeCodeInputPayload(effect.msg, this.tugSessionId));
           break;
         case "request-replay": {

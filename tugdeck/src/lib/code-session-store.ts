@@ -86,6 +86,7 @@ import {
 } from "./markdown/parse-cache";
 import { isRenderedRecord, mergeRenderedMessage } from "./ingest/rendered-merge";
 import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
+import { traceStop, type StopDoor } from "./stop-trace";
 import { installDevLogSink } from "./dev-log-port";
 import { pathResolutionStore } from "./annotator/path-resolution";
 import type {
@@ -1496,7 +1497,19 @@ export class CodeSessionStore extends Subscribable {
    */
   interrupt(reason?: InterruptReason): void {
     if (this._disposed) return;
+    this.traceStopDoor("interrupt", reason);
     this.dispatch({ type: "interrupt_action", reason });
+  }
+
+  /** One `stop asked` line for a call through a stop door (`stop-trace.ts`). */
+  private traceStopDoor(door: StopDoor, reason?: string): void {
+    traceStop(door, {
+      tugSessionId: this.tugSessionId,
+      reason,
+      phase: this.state.phase,
+      canInterrupt: phaseCanInterrupt(this.state.phase),
+      interruptInFlight: this.state.interruptInFlight,
+    });
   }
 
   /**
@@ -1511,6 +1524,7 @@ export class CodeSessionStore extends Subscribable {
    */
   forceStop(): void {
     if (this._disposed) return;
+    this.traceStopDoor("forceStop");
     this.dispatch({ type: "force_stop" });
   }
 
@@ -2108,6 +2122,7 @@ export class CodeSessionStore extends Subscribable {
     // read no queued send and interrupt the turn instead. A stop this session
     // already failed to answer escalates to Force Stop on both doors — the Z5
     // button and Escape ([F04]).
+    this.traceStopDoor("popInteractive");
     this.dispatch({ type: "pop_interactive" });
   }
 
