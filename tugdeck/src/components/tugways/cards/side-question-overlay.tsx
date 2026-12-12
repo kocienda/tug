@@ -184,7 +184,6 @@ function SideQuestionExchangeRow({
               emphasis="ghost"
               role="action"
               size="2xs"
-              data-tug-focus="refuse"
               // The glyph rides the button's own icon slot, not the label
               // content — the slot is what aligns it with the COPY button
               // beside it (an icon dropped into `children` lays out as inline

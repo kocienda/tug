@@ -79,6 +79,7 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleWaits } from "@/components/tugways/cycle-surface/cycle-waits";
 import { TugPopover, TugPopoverAnchor, TugPopoverContent } from "@/components/tugways/tug-popover";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
@@ -115,8 +116,7 @@ export function CycleSketchSeal({
   const dot = cycleSealDot(read, seen, sketch);
   return (
     <TugTooltip content={sketch.want !== "" ? sketch.want : `Sketch ${sketch.letter}`}>
-      <button
-        type="button"
+      <TugPressable
         className="tug-cycle-sketch-seal"
         data-slot="cycle-sketch-seal"
         data-letter={sketch.letter}
@@ -128,7 +128,7 @@ export function CycleSketchSeal({
       >
         <CycleSeal letter={sketch.letter} hue={read.hues.get(sketch.letter)} />
         {dot !== undefined ? <span className="tug-cycle-sketch-dot" data-kind={dot} aria-hidden="true" /> : null}
-      </button>
+      </TugPressable>
     </TugTooltip>
   );
 }
@@ -171,14 +171,13 @@ function Related({
     </>
   );
   return onSketch !== undefined ? (
-    <button
-      type="button"
+    <TugPressable
       className="tug-cycle-surface-related-press"
       data-slot="cycle-sketch-related"
       onClick={() => onSketch(sketch.letter)}
     >
       {inner}
-    </button>
+    </TugPressable>
   ) : (
     <span className="tug-cycle-surface-line" data-slot="cycle-sketch-related">
       {inner}

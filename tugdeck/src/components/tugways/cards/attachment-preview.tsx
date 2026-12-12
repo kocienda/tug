@@ -62,6 +62,7 @@
 import "./attachment-preview.css";
 
 import * as React from "react";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { AlertTriangle, File as FileIcon, ImageOff, X } from "lucide-react";
 
@@ -849,17 +850,15 @@ function AttachmentPreviewTile({
             />
           )}
           {deletable && (src !== undefined || tile.broken || isFile) && (
-            // Compose-phase delete. A component-owned overlay affordance (not a
-            // TugButton) pinned to the thumbnail's own top-right corner, so it
+            // Compose-phase delete. A bare press (no button face of its own)
+            // pinned to the thumbnail's own top-right corner, so it
             // stays flush regardless of cell/caption width. It is an [L11]
             // control — the click dispatches `REMOVE_ATTACHMENT` through the
-            // chain — and `data-tug-focus="refuse"` keeps focus on the editor.
+            // chain — and the press's focus refusal keeps focus on the editor.
             // `stopPropagation` keeps the X from also opening the sheet.
-            <button
-              type="button"
+            <TugPressable
               data-slot="tug-attachment-preview__delete"
               className="tug-attachment-preview__delete"
-              data-tug-focus="refuse"
               aria-label={`Remove ${tile.value}`}
               onClick={(e) => {
                 e.stopPropagation();
@@ -867,7 +866,7 @@ function AttachmentPreviewTile({
               }}
             >
               <X size={12} strokeWidth={2.5} aria-hidden="true" />
-            </button>
+            </TugPressable>
           )}
         </span>
         <span

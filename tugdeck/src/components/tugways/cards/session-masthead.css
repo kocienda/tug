@@ -229,13 +229,8 @@
   align-items: center;
   padding: 2px 4px;
   margin: -2px -4px;
-  border: none;
   border-radius: var(--tug-radius-sm, 4px);
   background-color: transparent;
-  /* The instrument draws in `currentColor`, and a `<button>` does not inherit
-     its host's — without this the tape would paint in the UA's button ink. */
-  color: inherit;
-  cursor: pointer;
   transition: background-color 0.1s ease;
 }
 
@@ -472,14 +467,6 @@
 .session-masthead-telemetry-directory {
   /* A folder is a link that opens it in the Finder: link ink, an underline on
      hover, and none of a button's chrome. */
-  appearance: none;
-  background: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
   color: var(--tug7-element-global-text-normal-link-rest);
   max-inline-size: 100%;
   overflow: hidden;

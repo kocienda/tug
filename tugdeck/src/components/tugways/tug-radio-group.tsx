@@ -461,7 +461,6 @@ export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProp
         ref={ref}
         role="radio"
         aria-checked={isChecked}
-        value={value}
         data-slot="tug-radio-item"
         data-radio-value={value}
         data-state={isChecked ? "checked" : "unchecked"}

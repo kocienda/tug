@@ -660,9 +660,6 @@ export function TextCardContent({ cardId }: { cardId: string }) {
     if (ok) noteRecentDocument(newPath);
     return ok;
   }, [store]);
-  const saveAs = useCallback(() => {
-    void runSaveAsPanel();
-  }, [runSaveAsPanel]);
 
   // Reveal the bound file in the Finder (path click) — opens Finder with
   // the file itself selected inside its folder, not merely the folder.
@@ -1794,7 +1791,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
                 {isPathPickerAvailable() ? (
                   <TugPushButton
                     data-testid="text-card-missing-save-as"
-                    onClick={saveAs}
+                    action={TUG_ACTIONS.SAVE_AS}
                   >
                     Save As…
                   </TugPushButton>

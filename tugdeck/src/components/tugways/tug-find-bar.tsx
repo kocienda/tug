@@ -517,7 +517,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                   size="sm"
                   emphasis="ghost"
                   role="action"
-                  onClick={() => closeRef.current()}
+                  action={TUG_ACTIONS.CANCEL_DIALOG}
                   aria-label="Close find bar"
                   icon={<X size={16} strokeWidth={2.5} />}
                 />
@@ -548,7 +548,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                   // Return gesture's twin), this outlined one is "previous".
                   emphasis="outlined"
                   role="action"
-                  onClick={() => session.previous()}
+                  action={TUG_ACTIONS.FIND_PREVIOUS}
                   aria-label="Find previous"
                   icon={<ChevronUp size={16} strokeWidth={2.5} />}
                   focusGroup={focusGroup}
@@ -569,7 +569,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                   // caret leaves for the composer, whose submit is Return's home
                   // there.
                   data-tug-entry-default=""
-                  onClick={() => session.next()}
+                  action={TUG_ACTIONS.FIND_NEXT}
                   aria-label="Find next"
                   icon={<ChevronDown size={16} strokeWidth={2.5} />}
                   focusGroup={focusGroup}
@@ -589,7 +589,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                       size="sm"
                       emphasis="outlined"
                       role="action"
-                      onClick={() => session.replaceNext()}
+                      action={TUG_ACTIONS.FIND_REPLACE_NEXT}
                       disabled={!hasReplaceable}
                       data-testid="find-replace-next"
                       focusGroup={focusGroup}
@@ -606,7 +606,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                       size="sm"
                       emphasis="outlined"
                       role="action"
-                      onClick={() => session.replaceAll()}
+                      action={TUG_ACTIONS.FIND_REPLACE_ALL}
                       disabled={!hasReplaceable}
                       data-testid="find-replace-all"
                       focusGroup={focusGroup}

@@ -251,6 +251,7 @@ import type { ShellSessionStore } from "@/lib/shell-session-store";
 import type { RefsSessionStore } from "@/lib/refs-session-store";
 import { PendingContextStore } from "@/lib/pending-context-store";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import type { CodeSessionStore, Message } from "@/lib/code-session-store";
 import { logSessionLifecycle } from "@/lib/session-lifecycle-log";
 import { openPathInOS } from "@/lib/os-open";
@@ -1162,8 +1163,8 @@ const ShellTurnCell = React.memo(function ShellTurnCell({
           <>
             {timestamp !== undefined && timestamp !== "" ? timestamp : null}
             {timestamp !== undefined && timestamp !== "" ? " • " : null}
-            <button
-              type="button"
+            <TugPressable
+              look="link"
               className="session-card-transcript-shell-cwd"
               title={`Show in Finder: ${message.cwd}`}
               aria-label={`Open ${message.cwd} in Finder`}
@@ -1178,7 +1179,7 @@ const ShellTurnCell = React.memo(function ShellTurnCell({
               onClick={() => openPathInOS(message.cwd, "folder")}
             >
               {message.cwd}
-            </button>
+            </TugPressable>
           </>
           )
         }

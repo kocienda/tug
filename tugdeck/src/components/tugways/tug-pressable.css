@@ -1,0 +1,25 @@
+/**
+ * tug-pressable.css — the bare press's reset.
+ *
+ * Every rule sits inside `:where()`, so it carries no specificity and the
+ * composing site's own class always wins: the site keeps the layout, the
+ * ink and the hover it had, and only stops repeating the reset. The focus
+ * ring is the library's (`focus-ring.css`), painted on keyboard focus; a site
+ * must not suppress it.
+ */
+
+:where(.tug-pressable) {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:where(.tug-pressable[data-look="link"]) {
+  text-align: start;
+  vertical-align: baseline;
+}

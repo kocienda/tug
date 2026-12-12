@@ -89,11 +89,11 @@ import "./tug-icon-button.css";
 
 import React from "react";
 import { cn } from "@/lib/utils";
-import { TugButton } from "./internal/tug-button";
+import { TugButton, tugButtonActionEvent } from "./internal/tug-button";
 import type { TugButtonEmphasis, TugButtonRole, TugButtonRounded } from "./internal/tug-button";
 import type { TugSize } from "./tug-vocabulary";
 import type { FocusPolicy } from "./focus-manager";
-import type { ActionEvent, TugAction } from "./responder-chain";
+import type { TugAction } from "./responder-chain";
 import { useControlDispatch } from "./use-control-dispatch";
 
 /* ---------------------------------------------------------------------------
@@ -269,8 +269,7 @@ export const TugIconButton = React.forwardRef<HTMLButtonElement, TugIconButtonPr
     // be-button cases (rare, but the alternative would be a crash).
     function handleClick(e?: React.MouseEvent<HTMLButtonElement>) {
       if (action !== undefined) {
-        const event: ActionEvent = { action, value, sender: senderId, phase: "discrete" };
-        controlDispatch(event);
+        controlDispatch(tugButtonActionEvent(action, value, senderId));
         return;
       }
       onClick?.(e);

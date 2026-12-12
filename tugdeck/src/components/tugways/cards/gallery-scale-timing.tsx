@@ -184,7 +184,7 @@ export function GalleryScaleTiming() {
             </TugButton>
           </div>
           <div className="cg-st-preview-row">
-            <TugPushButton size="md" loading>Loading</TugPushButton>
+            <TugPushButton size="md" activity="loading">Loading</TugPushButton>
           </div>
 
           {/* ---- Petals Spinner ---- */}

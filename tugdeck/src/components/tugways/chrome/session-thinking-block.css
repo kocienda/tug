@@ -88,8 +88,6 @@
   /* Collapse animation */
   --tugx-thinking-collapse-duration: var(--tug-motion-duration-moderate);
   --tugx-thinking-collapse-easing:   var(--tug-motion-easing-standard);
-
-  --tugx-thinking-focus-ring: var(--tug7-element-global-text-normal-link-rest);
 }
 
 .session-thinking-block {
@@ -152,19 +150,10 @@
   align-items: center;
   gap: var(--tugx-block-strip-gap);
   padding: var(--tugx-block-strip-padding);
-  background: transparent;
-  border: 0;
   color: var(--tugx-block-text-color);
-  font-family: inherit;
   font-size: var(--tugx-thinking-label-size);
   font-weight: var(--tugx-thinking-label-weight);
   text-align: left;
-  cursor: pointer;
-}
-
-.session-thinking-block-toggle:focus-visible {
-  outline: 2px solid var(--tugx-thinking-focus-ring);
-  outline-offset: -2px;
 }
 
 /* Trailing affordance cluster — the shared Copy + fold cue, at the tool

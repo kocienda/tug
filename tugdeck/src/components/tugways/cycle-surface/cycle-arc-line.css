@@ -53,17 +53,12 @@
   gap: var(--tug-space-sm);
   inline-size: calc(100% + 2 * var(--tugx-cycle-arc-line-bleed));
   min-width: 0;
-  margin: 0;
   margin-inline: calc(-1 * var(--tugx-cycle-arc-line-bleed));
   padding: var(--tug-space-xs) var(--tugx-cycle-arc-line-bleed);
-  border: 0;
   border-radius: var(--tug-radius-sm, 4px);
-  background: none;
   color: var(--tug7-element-global-text-normal-default-rest);
-  font: inherit;
   font-size: var(--tug-font-size-sm);
   text-align: start;
-  cursor: pointer;
 }
 
 .tug-cycle-arc-line:hover {

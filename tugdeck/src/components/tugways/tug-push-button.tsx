@@ -24,7 +24,7 @@ import type { TugButtonProps } from "./internal/tug-button";
 // Re-export types that app code needs
 export type { TugButtonConfirmation, TugButtonEmphasis, TugButtonLayout, TugButtonRole, TugButtonSize } from "./internal/tug-button";
 
-export interface TugPushButtonProps extends TugButtonProps {
+export interface TugPushButtonProps extends Omit<TugButtonProps, "unstyled"> {
   /**
    * Makes the button a toggle and says whether it is on. `true` and `false`
    * both render `aria-pressed`, so assistive technology announces a toggle in

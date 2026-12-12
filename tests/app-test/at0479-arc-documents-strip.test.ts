@@ -70,6 +70,7 @@ import {
   type ArcScratchRepo,
 } from "./arc-fixture";
 import { kindBody } from "./_harness/card-reach";
+import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -213,6 +214,9 @@ describe.skipIf(!SHOULD_RUN)("AT0479: the arc's documents on the shade", () => {
         });
 
         // ── Raise the changes shade ────────────────────────────────────────
+        // A resume stands the restore gate, whose overlay claims the window
+        // until the replay settles; a native press before then reaches no card.
+        await restoreSettled(app, "A");
         await app.body("A").nativeClickAtElement(PROMPT_INPUT);
         await app.nativeType("/commit");
         await settle();

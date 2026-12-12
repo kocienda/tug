@@ -2617,8 +2617,8 @@ function OverviewComposer({
           {composerCardId !== null && (
             <TugDictationButton
               composerId={composerCardId}
-              cardId={composerCardId}
               target={overviewInsertTarget()}
+              owner="overview-composer"
               size="sm"
               focusGroup={OVERVIEW_FOCUS_GROUP}
               focusOrder={1}

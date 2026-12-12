@@ -43,7 +43,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import type { TugAction } from "./action-vocabulary";
 import { useControlDispatch } from "./use-control-dispatch";
-import { TugButton, tugButtonEmphasisClass } from "./internal/tug-button";
+import { TugButton, tugButtonActionEvent, tugButtonEmphasisClass } from "./internal/tug-button";
 import type { TugButtonEmphasis, TugButtonRole } from "./internal/tug-button";
 
 /* ---------------------------------------------------------------------------
@@ -152,7 +152,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
       size = "md",
       action,
       value,
-      senderId,
+      senderId: senderIdProp,
       disabled = false,
       focusGroup,
       focusOrder = 0,
@@ -163,6 +163,9 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
   ) {
     const classes = cn("tug-slot", `tug-slot-size-${size}`, className);
     const { dispatch } = useControlDispatch();
+    // Every press names its sender: the caller's id, else a stable one.
+    const fallbackSenderId = React.useId();
+    const senderId = senderIdProp ?? fallbackSenderId;
 
     if (action === undefined) {
       return (
@@ -200,7 +203,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
         focusOrder={focusOrder}
         onClick={(event) => {
           event?.stopPropagation();
-          dispatch({ action, value, sender: senderId, phase: "discrete" });
+          dispatch(tugButtonActionEvent(action, value, senderId));
         }}
         data-slot="tug-slot"
         className={classes}

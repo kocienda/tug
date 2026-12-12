@@ -43,8 +43,7 @@
 import "./session-wheel-turn.css";
 
 import React from "react";
-
-import { ChevronRight } from "lucide-react";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
@@ -264,12 +263,10 @@ function ActRow({ turn }: { turn: WheelTurn }): React.ReactElement {
  * glance, not the row's state: it lives on the DOM [L06], and a row that
  * remounts starts open again.
  */
-function toggleCites(event: React.MouseEvent<HTMLButtonElement>): void {
-  const button = event.currentTarget;
-  const value = button.closest("dt")?.nextElementSibling;
+function toggleCites(expanded: boolean, event: React.MouseEvent<HTMLButtonElement>): void {
+  const value = event.currentTarget.closest("dt")?.nextElementSibling;
   if (!(value instanceof HTMLElement)) return;
-  const folded = value.toggleAttribute("data-folded");
-  button.setAttribute("aria-expanded", folded ? "false" : "true");
+  value.toggleAttribute("data-folded", !expanded);
 }
 
 /** One labelled fact. The citations' label is also their fold. */
@@ -279,16 +276,16 @@ function FactRow({ fact, root }: { fact: WheelFact; root: string | null }): Reac
     <>
       <dt className="session-wheel-turn-label">
         {cites ? (
-          <button
-            type="button"
+          <TugFoldHeader
             className="session-wheel-turn-fold"
-            aria-expanded="true"
-            data-tug-focus="refuse"
-            onClick={toggleCites}
+            defaultExpanded
+            chevron="trailing"
+            chevronSize={11}
+            chevronClassName="session-wheel-turn-chevron"
+            onToggle={toggleCites}
           >
             {fact.label}
-            <ChevronRight className="session-wheel-turn-chevron" size={11} aria-hidden />
-          </button>
+          </TugFoldHeader>
         ) : (
           fact.label
         )}

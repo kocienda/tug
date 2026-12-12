@@ -36,7 +36,7 @@
 import { Mic } from "lucide-react";
 
 import { isDictationAvailable } from "@/lib/dictation-bridge";
-import { dictationStore, useDictationFace } from "@/lib/dictation-store";
+import { useDictationFace } from "@/lib/dictation-store";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -49,19 +49,24 @@ import "./tug-dictation-button.css";
 
 export interface TugDictationButtonProps {
   /**
-   * Who is asking, as the store keys claims. Both composers pass their card
-   * id, which is also what the modal-hold release is keyed on — a composer
-   * with no card id renders no mic at all, because neither arbitration nor
-   * release could name it.
+   * Who is asking, as the store keys claims: the face reads this composer's
+   * phase. Every host passes its card id, and a composer with no card id
+   * renders no mic at all, because the store could not name its claim.
    */
   composerId: string;
-  /** The card the claim belongs to, for the modal-hold release (Table T03). */
-  cardId: string;
   /**
    * The surface dictation writes into: a composer, or a Text card's editor.
    * Only its `dictation` handle is read.
    */
   target: Pick<PromptInsertTarget, "dictation">;
+  /**
+   * The responder that owns the toggle: the node whose `toggle-dictation`
+   * handler the chord reaches. The press dispatches the same command there,
+   * so the mic, the chord and the menu item are one door each onto one
+   * handler ([L11], [L30]). Named rather than inferred, because a host may
+   * seat the mic under a responder of its own (a Text card's status strip).
+   */
+  owner: string;
   /**
    * `lg` in the Session entry, `sm` in the Overview — their Submit sizes —
    * and `sm` in a Text card's status strip too, beside its popups.
@@ -88,8 +93,8 @@ const PHASE_TOOLTIP: Readonly<Record<string, string>> = {
 
 export function TugDictationButton({
   composerId,
-  cardId,
   target,
+  owner,
   size,
   disabled,
   focusGroup,
@@ -139,11 +144,13 @@ export function TugDictationButton({
         // is still showing, and a press during it is ignored ([B03]).
         aria-pressed={live || finishing}
         // Not `disabled`: a refused mic must still be pressable ([L31], [P07]).
-        aria-disabled={refused || undefined}
+        refused={refused}
         disabled={disabled}
-        onClick={() => {
-          dictationStore.toggle(composerId, cardId, handle);
-        }}
+        // The press is the chord's command, sent to the responder that owns
+        // it; the handler there runs the store's toggle with this mic's
+        // composer and handle.
+        action={TUG_ACTIONS.TOGGLE_DICTATION}
+        target={owner}
         icon={<Mic size={size === "lg" ? 16 : size === "sm" ? 14 : 13} strokeWidth={2.5} />}
         // `busy` for every live-ish phase — starting, preparing, live and
         // finishing — because the button says "the system is listening, getting

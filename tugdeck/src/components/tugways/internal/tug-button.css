@@ -1553,7 +1553,7 @@ body {
 /*
  * The tell a button wears while the action it fired is still in flight —
  * see `TugButtonActivity` in tug-button.tsx for the vocabulary and for why
- * this is a separate claim from `loading` (which blanks the button and
+ * `busy` is a separate claim from `loading` (which blanks the button and
  * overlays a spinner: out of service, not working).
  *
  * The **glyph swap**, below. With an `activityIcon` the slot holds both
@@ -1577,11 +1577,11 @@ body {
   display: none;
 }
 
-.tug-button[data-tug-activity] .tug-button-rest-icon {
+.tug-button[data-tug-activity="busy"] .tug-button-rest-icon {
   display: none;
 }
 
-.tug-button[data-tug-activity] .tug-button-activity-icon {
+.tug-button[data-tug-activity="busy"] .tug-button-activity-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;

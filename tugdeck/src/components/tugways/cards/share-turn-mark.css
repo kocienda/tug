@@ -20,11 +20,9 @@
   justify-content: center;
   width: 1.125rem;
   height: 1.125rem;
-  padding: 0;
   border: 1.5px solid var(--tug7-surface-toggle-primary-normal-off-rest);
   border-radius: 0.25rem;
   background-color: transparent;
-  cursor: pointer;
   transition: background-color 80ms ease, border-color 80ms ease;
 }
 

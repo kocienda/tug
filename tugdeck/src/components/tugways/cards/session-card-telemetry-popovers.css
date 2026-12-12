@@ -63,15 +63,6 @@
    brightens both the text and the underline. */
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .session-popover-row-turn {
-  appearance: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  vertical-align: baseline;
-  cursor: pointer;
   text-decoration: underline;
   text-decoration-color: var(--tug7-element-global-text-normal-muted-rest);
   text-underline-offset: 2px;
@@ -80,14 +71,9 @@
     text-decoration-color 80ms ease;
 }
 
-.session-popover-row-turn:hover,
-.session-popover-row-turn:focus-visible {
+.session-popover-row-turn:hover {
   color: var(--tug7-element-global-text-normal-default-rest);
   text-decoration-color: currentColor;
-}
-
-.session-popover-row-turn:focus-visible {
-  outline: none;
 }
 
 /* The preview TugLabel — match the popup's mono row rhythm rather

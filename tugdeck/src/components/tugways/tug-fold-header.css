@@ -1,0 +1,18 @@
+/**
+ * tug-fold-header.css — the fold press's chevron.
+ *
+ * The header draws the closed glyph and turns it a quarter while its own
+ * `aria-expanded` reads true, so the chevron follows the fold in both of the
+ * header's modes and turns rather than jumps. The row's layout, ink and
+ * hover are the site's.
+ */
+
+/* @tug-pairings: none — layout and motion only; the site owns the ink */
+
+.tug-fold-header-chevron > svg {
+  transition: transform calc(120ms * var(--tug-timing, 1)) ease;
+}
+
+.tug-fold-header[aria-expanded="true"] .tug-fold-header-chevron > svg {
+  transform: rotate(90deg);
+}

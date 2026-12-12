@@ -273,8 +273,6 @@
   border-radius: var(--tugx-cycle-map-tile-radius, 8px);
   background: var(--tugx-block-chrome-bg);
   color: var(--tugx-block-text-color);
-  font: inherit;
-  cursor: pointer;
 }
 
 .tug-cycle-map-tile-number {
@@ -447,10 +445,11 @@
   border-radius: 50%;
   background: var(--tugx-block-chrome-bg);
   color: var(--tugx-block-text-color);
-  font: inherit;
   font-size: var(--tugx-cycle-map-seal-size, var(--tug-font-size-sm));
   font-weight: var(--tug-font-weight-semibold);
-  cursor: pointer;
+  /* The padding the seal has always worn — a button's own — stated, since
+     the bare press's reset zeroes it and the letter sits by it. */
+  padding: 2px 6px 3px;
 }
 
 /* A seal that wears its want's colour, on its edge. */

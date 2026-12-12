@@ -15,7 +15,6 @@
  */
 
 import React from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
@@ -27,6 +26,7 @@ import type {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { useCardIdForSession } from "@/lib/card-session-binding-store";
 import { useSessionIdentity } from "@/lib/session-identity";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 /** What a user answers a proposal with: a want of its own, or keep following. */
 export type CycleProposalAnswer = "own" | "follows";
@@ -126,11 +126,16 @@ export function CycleVersionRow({
 }): React.ReactElement {
   return (
     <div className="tug-cycle-surface-related" data-open={open || undefined}>
-      <button type="button" className="tug-cycle-surface-related-press" aria-expanded={open} onClick={onToggle}>
+      <TugFoldHeader
+        className="tug-cycle-surface-related-press"
+        expanded={open}
+        chevron="trailing"
+        chevronSize={12}
+        onClick={onToggle}
+      >
         <span className="tug-cycle-surface-eyebrow">{`Version ${n}`}</span>
         <span className="tug-cycle-surface-related-want">{version.want}</span>
-        {open ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
-      </button>
+      </TugFoldHeader>
       <span className="tug-cycle-surface-line">
         {version.source !== undefined ? (
           <>

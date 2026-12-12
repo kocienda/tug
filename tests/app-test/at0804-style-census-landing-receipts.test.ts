@@ -38,6 +38,7 @@ import { resolve } from "node:path";
 
 import { launchTugApp, type App } from "./_harness";
 import { censusRead, expectCensus, type CensusEntry, type CensusReading } from "./_harness/style-census";
+import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 60_000;
@@ -165,6 +166,9 @@ describe.skipIf(!SHOULD_RUN)("at0804 — style census: landing receipts", () => 
 
         // The no-git notice, raised in the Changes shade the way at0443 does.
         await body.waitForCondition<boolean>(exists(EDITOR), { timeoutMs: 10_000 });
+        // The card was bound in resume mode, which stands the restore gate; its
+        // overlay takes native presses until the replay settles.
+        await restoreSettled(app, "S");
         await body.nativeClickAtElement(EDITOR);
         await app.nativeKey("c", ["ctrl", "cmd"]);
         await body.waitForCondition<boolean>(exists('[data-slot="session-changes-view"]'), { timeoutMs: 10_000 });

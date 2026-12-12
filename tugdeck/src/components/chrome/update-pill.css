@@ -91,16 +91,14 @@
   min-width: 0;
 }
 
-/* The two hit targets. Both are bare — everything visible around them is the
- * pill's — so all either owns is its box, its cursor and its focus ring. `color:
- * inherit` is what makes the icons and the text read as one object rather than
- * as controls dropped onto a coloured strip. */
+/* The two hit targets. Both are bare presses — everything visible around them
+ * is the pill's — so all either owns is its box, its cursor and its focus ring.
+ * The press's inherited ink is what makes the icons and the text read as one
+ * object rather than as controls dropped onto a coloured strip. */
 .tugx-update-pill-open,
 .tugx-update-pill-hide {
-  all: unset;
   display: inline-flex;
   align-items: center;
-  color: inherit;
   cursor: default;
   pointer-events: auto;
   border-radius: var(--tug-radius-xs);

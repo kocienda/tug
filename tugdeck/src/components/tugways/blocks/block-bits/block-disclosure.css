@@ -11,22 +11,19 @@
  */
 
 /**
- * tool-block-disclosure.css — the native `<details>` expand affordance
- * shared by tool-block wrappers.
+ * tool-block-disclosure.css — the fold-header expand affordance shared
+ * by tool-block wrappers.
  *
- * Three load-bearing pieces:
- *  1. Suppress the browser's default disclosure triangle —
- *     `list-style: none` (standards) + `::-webkit-details-marker`
- *     (Safari). Without both, a stray native marker leaks alongside
- *     our chevron.
- *  2. Lay the summary out as an inline-flex row carrying the lucide
- *     `ChevronRight` + the label text.
- *  3. Rotate the chevron 90° on `[open]` via a CSS attribute selector
- *     + transform transition — no React state needed.
+ * Two load-bearing pieces:
+ *  1. Lay the summary out as an inline-flex row carrying the fold
+ *     header's chevron + the label text. The header turns its own
+ *     chevron off its `aria-expanded`.
+ *  2. Hide the body while the header reads `aria-expanded="false"` —
+ *     no React state needed.
  *
  * Tuglaw cross-check:
- *  - [L06] no React state for appearance — `[open]` is a native
- *    DOM attribute; CSS keys off it for the rotation.
+ *  - [L06] no React state for appearance — `aria-expanded` is a DOM
+ *    attribute; CSS keys off it for the body.
  *  - [L19] file pair, module docstring, `data-slot=
  *    "tool-block-disclosure"` + nested slot annotations.
  *  - [L20] no `--tugx-block-disclosure-*` tokens; the summary
@@ -44,9 +41,8 @@
 }
 
 /* ============================================================================
-   `<summary>` — the chevron + label row. Suppress the default native
-   marker; lay out as inline-flex; carry the standard active-tone
-   color so the affordance reads as interactive.
+   The summary — the chevron + label row. Lay out as inline-flex; carry
+   the standard active-tone color so the affordance reads as interactive.
    ========================================================================= */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
@@ -54,29 +50,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--tug-space-2xs);
-  cursor: pointer;
   font-size: var(--tug-font-size-sm);
   color: var(--tug7-element-tone-text-normal-active-rest);
   user-select: none;
-  list-style: none;
-}
-
-.tool-block-disclosure-summary::-webkit-details-marker {
-  display: none;
-}
-
-/* ============================================================================
-   Chevron — fixed-size at the start of the summary row; rotates 90°
-   on open via the parent `[open]` attribute selector.
-   ========================================================================= */
-
-.tool-block-disclosure-chevron {
-  flex: 0 0 auto;
-  transition: transform 150ms ease;
-}
-
-.tool-block-disclosure[open] .tool-block-disclosure-chevron {
-  transform: rotate(90deg);
 }
 
 /* ============================================================================
@@ -89,10 +65,15 @@
 }
 
 /* ============================================================================
-   Body — appears when `<details>` is open. Small gap from the summary
-   so the revealed content doesn't sit flush against the chevron row.
+   Body — shown while the header is open, with a small gap from the
+   summary so the revealed content doesn't sit flush against the chevron
+   row.
    ========================================================================= */
 
-.tool-block-disclosure[open] .tool-block-disclosure-body {
+.tool-block-disclosure-summary[aria-expanded="false"] + .tool-block-disclosure-body {
+  display: none;
+}
+
+.tool-block-disclosure-summary[aria-expanded="true"] + .tool-block-disclosure-body {
   margin-top: var(--tug-space-2xs);
 }

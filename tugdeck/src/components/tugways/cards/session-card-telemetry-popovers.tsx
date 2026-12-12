@@ -183,6 +183,7 @@ import { useMotionHold, useOffscreenPause } from "@/lib/motion-guard";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 
 // ---------------------------------------------------------------------------
 // Cross-popover callback contract
@@ -316,16 +317,15 @@ function TurnNumberButton({
     );
   }
   return (
-    <button
-      type="button"
+    <TugPressable
+      look="link"
       className="session-popover-row-turn"
       data-slot="session-popover-row-turn"
-      data-tug-focus="refuse"
       aria-label={`Scroll the transcript to entry ${addressText}`}
       onClick={() => onScrollToRow(rowIndex)}
     >
       {addressText}
-    </button>
+    </TugPressable>
   );
 }
 

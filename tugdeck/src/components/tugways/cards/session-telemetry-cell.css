@@ -48,12 +48,6 @@
    there would be a border-box number and would quietly spend 12px of every
    cell's endcap wings. */
 .session-telemetry-status-cell {
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  border: 0;
-  font: inherit;
-  color: inherit;
   text-align: inherit;
 
   display: inline-flex;

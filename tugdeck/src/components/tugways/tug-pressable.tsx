@@ -1,0 +1,86 @@
+/**
+ * `TugPressable` — the bare press.
+ *
+ * A button with none of a button's paint: the reset every hand-rolled press
+ * used to repeat (`appearance`, padding, border, background, font and ink
+ * inherited, a pointer), the library's focus ring, and the click-time focus
+ * refusal every library button carries. The composing site draws the face —
+ * a hit target that paints its own, or a run of text that reads as a link —
+ * and owns its hover. Nothing about the press itself differs from a raw
+ * `<button>`: `onClick`, `type`, `tabIndex`, `aria-*` and a site's own
+ * `data-slot` pass through as written.
+ *
+ * Two looks:
+ *  - `bare` (default) — a hit target that draws its own face; the reset and
+ *    nothing more.
+ *  - `link` — a press set in running text: the reset, aligned to the start
+ *    and sitting on the line's baseline.
+ *
+ * The reset is written at zero specificity, so the site's own class always
+ * wins over it and a site keeps exactly the layout it had.
+ *
+ * Laws:
+ *  - [L06] appearance via the `data-look` attribute and CSS, never React
+ *    state.
+ *  - [L19] component authoring guide — file pair, module docstring,
+ *    exported props interface, `data-slot="tug-pressable"` on the root
+ *    unless the site names its own.
+ *  - [L20] component-token sovereignty — owns no token family and composes
+ *    no other component's tokens.
+ *
+ * Built on the internal `TugButton` with its paint dropped (`unstyled`), so
+ * the press keeps everything the base owns: chain dispatch when given an
+ * `action`, focus refusal, `disabled` and `refused`.
+ *
+ * @module components/tugways/tug-pressable
+ */
+
+import "./tug-pressable.css";
+
+import React from "react";
+
+import { cn } from "@/lib/utils";
+import { TugButton, type TugButtonProps } from "./internal/tug-button";
+
+/** How a press sits in its surroundings — see the module docstring. */
+export type TugPressableLook = "bare" | "link";
+
+export interface TugPressableProps
+  extends Omit<TugButtonProps, "unstyled" | "emphasis" | "size" | "rounded" | "minWidth" | "onClick"> {
+  /**
+   * The press's look: `bare` for a hit target that draws its own face, `link`
+   * for a press set in running text.
+   * @default "bare"
+   */
+  look?: TugPressableLook;
+  /**
+   * The press, with its event — the shape a raw `<button>`'s `onClick` has,
+   * so a site reading `shiftKey` or `currentTarget` moves over unchanged.
+   */
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}
+
+export const TugPressable = React.forwardRef<HTMLButtonElement, TugPressableProps>(
+  function TugPressable({ look = "bare", className, onClick, ...rest }, ref) {
+    return (
+      <TugButton
+        ref={ref}
+        unstyled
+        type="button"
+        data-slot="tug-pressable"
+        data-look={look}
+        {...rest}
+        className={cn("tug-pressable", className)}
+        onClick={
+          onClick === undefined
+            ? undefined
+            : (event) => {
+                // The base calls `onClick` from the native click alone, so the
+                // event is always there; its type is optional for `asChild`.
+                if (event !== undefined) onClick(event);
+              }
+        }
+      />
+    );
+  },
+);

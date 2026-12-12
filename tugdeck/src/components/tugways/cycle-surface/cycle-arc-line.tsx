@@ -64,6 +64,7 @@ import "./cycle-surface.css";
 import "./cycle-arc-line.css";
 
 import React from "react";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { ArcLifecycleLine } from "@/components/arcs/arc-lifecycle-line";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
@@ -225,17 +226,21 @@ export function CycleArcLine({
       // yet its own. An arc with no name to ask by waits on nothing.
       data-awaiting={(open && entry.state !== "running" && arcName !== undefined && record === undefined) || undefined}
     >
-      <button
-        type="button"
+      <TugFoldHeader
         className="tug-cycle-arc-line"
         data-slot="cycle-arc-line"
-        aria-expanded={open}
+        // A focus stop: a click places the key view here, as it always did.
+        stealsFocusOnClick
+        expanded={open}
+        // The line's face is the whole of what it draws; the open reading
+        // below it is the fold's sign.
+        chevron="none"
         data-tug-focusable={focus !== undefined ? stopId : undefined}
         aria-label={named}
         onClick={(event) => onPress(entry.key, event.shiftKey)}
       >
         <CycleArcLineFace entry={entry} read={read} host={host} seen={seen} chosen={picked} />
-      </button>
+      </TugFoldHeader>
       {open ? (
         <CycleArcOpen
           entry={entry}

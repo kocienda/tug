@@ -14,6 +14,8 @@
  *    `aria-expanded`, and whether the leading icon is present.
  *  - Role matrix — every role (active, accent, agent, caution, danger,
  *    data, success) at compact density with leading icon.
+ *  - Fold headers — `TugFoldHeader` held by its owner and held on the DOM,
+ *    with its chevron leading and trailing.
  *  - Disabled showcase — confirms clicks are blocked when `disabled`.
  *
  * @module components/tugways/cards/gallery-tug-cue
@@ -23,6 +25,7 @@ import React, { useId, useState } from "react";
 import { ChevronsUpDown, ChevronsDown, ChevronsUp, Copy } from "lucide-react";
 
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { Cue } from "@/components/tugways/body-kinds/cue";
 import type { CueDensity, CueRole } from "@/components/tugways/body-kinds/cue";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
@@ -120,6 +123,7 @@ function HostPreview({
 export function GalleryTugCue() {
   const [debug, setDebug] = useState<readonly DebugEntry[]>([]);
   const [hostExpanded, setHostExpanded] = useState(false);
+  const [foldOpen, setFoldOpen] = useState(false);
   const [hostRole, setHostRole] = useState<CueRole>("active");
   const [hostDensity, setHostDensity] = useState<CueDensity>("compact");
   const [hostDisabled, setHostDisabled] = useState(false);
@@ -380,6 +384,29 @@ export function GalleryTugCue() {
               </div>
             );
           })()}
+        </div>
+
+        <TugSeparator />
+
+        {/* ---- Fold headers ---- */}
+        <div className="cg-section">
+          <TugLabel className="cg-section-title">Fold headers — held by the owner and on the DOM</TugLabel>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "8px" }}>
+            <TugFoldHeader
+              expanded={foldOpen}
+              onToggle={(next) => setFoldOpen(next)}
+              style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+            >
+              <TugLabel>{foldOpen ? "Held by its owner — open" : "Held by its owner — closed"}</TugLabel>
+            </TugFoldHeader>
+            <TugFoldHeader
+              defaultExpanded
+              chevron="trailing"
+              style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+            >
+              <TugLabel>Held on the DOM, chevron trailing</TugLabel>
+            </TugFoldHeader>
+          </div>
         </div>
 
         <TugSeparator />

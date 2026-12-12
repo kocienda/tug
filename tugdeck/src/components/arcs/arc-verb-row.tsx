@@ -221,7 +221,7 @@ function VerbButton({
         emphasis={lead ? "outlined" : "ghost"}
         role={verb.kind === "discard" ? "danger" : "action"}
         icon={ICON_FOR[verb.kind]}
-        aria-disabled={refused || pending ? true : undefined}
+        refused={refused || pending}
         aria-label={verb.label}
         onClick={(event) => {
           // A row underneath may be a door ([D142]); this press is its own

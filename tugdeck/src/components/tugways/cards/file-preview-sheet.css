@@ -34,13 +34,11 @@
   flex: none;
   width: var(--tugx-file-preview-thumb-size);
   height: var(--tugx-file-preview-thumb-size);
-  padding: 0;
   border-radius: var(--tug-radius-sm);
   border: 1px solid var(--tugx-block-hairline);
   background: var(--tugx-block-well-bg);
   color: var(--tugx-block-text-color-muted);
   overflow: hidden;
-  cursor: pointer;
 }
 
 .tug-file-preview-thumbnail > img {

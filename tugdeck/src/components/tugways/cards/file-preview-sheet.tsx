@@ -30,6 +30,7 @@
 import "./file-preview-sheet.css";
 
 import React from "react";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { FileText } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
@@ -131,8 +132,7 @@ export function FilePreviewThumbnail({
     [],
   );
   return (
-    <button
-      type="button"
+    <TugPressable
       tabIndex={-1}
       className="tug-file-preview-thumbnail"
       data-slot="tug-file-preview-thumbnail"
@@ -157,6 +157,6 @@ export function FilePreviewThumbnail({
           aria-hidden="true"
         />
       )}
-    </button>
+    </TugPressable>
   );
 }

@@ -399,7 +399,6 @@ export function SessionPlacard({
             icon={<X />}
             className="tug-placard-close"
             data-placard-close=""
-            data-tug-focus="refuse"
             tabIndex={-1}
             aria-label={closeLabel}
             title={closeLabel}

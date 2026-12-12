@@ -39,6 +39,7 @@
 import "./session-telemetry-cell.css";
 
 import React from "react";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 
 import { useFocusable } from "@/components/tugways/use-focusable";
 import type { FocusPolicy } from "@/components/tugways/focus-manager";
@@ -165,8 +166,7 @@ export function SessionTelemetryCell({
     register: registered,
   });
   return (
-    <button
-      type="button"
+    <TugPressable
       data-slot="tug-status-cell"
       className="session-telemetry-status-cell session-telemetry-status-anchor"
       data-priority={priority}
@@ -176,7 +176,6 @@ export function SessionTelemetryCell({
       // on click; the engine drives DOM focus here during the cycle
       // walk (a `<button>` is programmatically focusable at -1). [L06]
       tabIndex={-1}
-      data-tug-focus="refuse"
       // A status cell is a pure activation trigger — clicking it must not pull
       // card focus to the editor (the pane-focus-controller's activate →
       // apply-focus path). Without this, a click while focus-cycling would
@@ -195,6 +194,6 @@ export function SessionTelemetryCell({
       >
         {children}
       </span>
-    </button>
+    </TugPressable>
   );
 }

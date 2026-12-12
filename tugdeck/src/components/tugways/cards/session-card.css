@@ -747,13 +747,7 @@
    the click, which opens the directory in Finder. `nowrap` keeps the
    path on the timestamp's line rather than breaking mid-path. */
 .session-card-transcript .session-card-transcript-shell-cwd {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  color: inherit;
   white-space: nowrap;
-  cursor: pointer;
   text-decoration: none;
   text-underline-offset: 0.15em;
 }

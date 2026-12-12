@@ -98,6 +98,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { TugPressable } from "@/components/tugways/tug-pressable";
+
 import { useConnectionPillShown } from "@/lib/connection-pill-store";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useUpdateState, type UpdateStage } from "@/lib/update-store";
@@ -208,8 +210,7 @@ export function UpdatePill(): ReactElement | null {
     <div className="tugx-update-pill-anchor" data-slot="update-pill">
       {/* The overlay takes the pointer inside the pill and nowhere beside it (`overlay/overlay-claim.ts`). */}
       <div ref={attachPill} className="tugx-update-pill" data-stage={state.stage} data-overlay-claim="">
-        <button
-          type="button"
+        <TugPressable
           className="tugx-update-pill-open"
           data-testid="update-pill"
           data-stage={state.stage}
@@ -220,9 +221,8 @@ export function UpdatePill(): ReactElement | null {
           <span className="tugx-update-pill-text">
             {pillLabel(state.version)}
           </span>
-        </button>
-        <button
-          type="button"
+        </TugPressable>
+        <TugPressable
           className="tugx-update-pill-hide"
           data-testid="update-pill-hide"
           aria-label="Hide the update notice"
@@ -230,7 +230,7 @@ export function UpdatePill(): ReactElement | null {
           onClick={() => setHidden(true)}
         >
           <X size={12} aria-hidden />
-        </button>
+        </TugPressable>
       </div>
     </div>,
     overlayRoot,

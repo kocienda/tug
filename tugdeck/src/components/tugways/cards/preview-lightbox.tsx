@@ -67,6 +67,7 @@
 import "./preview-lightbox.css";
 
 import * as React from "react";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { AppWindow, FolderOpenDot, SquareArrowOutUpRight } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
@@ -712,12 +713,11 @@ export function PreviewLightbox({
                 </span>
               ) : null}
               {items.map((it, i) => (
-                <button
+                <TugPressable
                   key={it.key.length > 0 ? `id-${it.key}` : `pos-${i}`}
                   ref={(el) => {
                     dotRefs.current[i] = el;
                   }}
-                  type="button"
                   className="tug-preview-lightbox__dot"
                   data-active={i === index ? "" : undefined}
                   data-off={i < windowStart || i > windowEnd ? "" : undefined}

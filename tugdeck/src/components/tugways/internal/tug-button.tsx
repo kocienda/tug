@@ -18,6 +18,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cn } from "@/lib/utils";
 import { useResponderChain } from "../responder-chain-provider";
 import type { TugAction } from "../action-vocabulary";
+import type { ActionEvent } from "../responder-chain";
 import { useTugBoxDisabled } from "./tug-box-context";
 import { useControlDispatch } from "../use-control-dispatch";
 import { useMotionHold } from "@/lib/motion-guard";
@@ -95,6 +96,22 @@ export function tugButtonEmphasisClass(
 }
 
 /**
+ * The event a button sends when pressed in chain-action mode.
+ *
+ * Every button that reports a press through the responder chain — the base
+ * button behind `TugPushButton` and `TugPopupButton`, and `TugIconButton` —
+ * builds its event here, so all of them report the same shape: the action,
+ * its optional payload as `value`, and the pressing button as `sender`.
+ */
+export function tugButtonActionEvent(
+  action: TugAction,
+  value: unknown,
+  sender: string,
+): ActionEvent {
+  return { action, value, sender, phase: "discrete" };
+}
+
+/**
  * Set of recognized semantic role values. Used at runtime to disambiguate
  * TugButton's semantic `role` prop from an ARIA role attribute that
  * arrives via Radix `asChild` composition (e.g. `RadioGroupPrimitive.Item`
@@ -144,28 +161,30 @@ export type TugButtonRounded = "none" | "sm" | "md" | "lg" | "full";
  * This is the button-level answer to a shape that kept getting hand-rolled
  * per call site: a control that has already been pressed, whose work has not
  * come back yet, and which must say so without pretending to be disabled.
- * `loading` is the neighboring concept and a different claim — it blanks the
- * content and overlays a spinner, which reads as "this button is out of
- * service." An activity keeps the glyph and lets it move.
+ * It is the button's one busy prop, and it makes one of two claims:
  *
- * `busy` is the one name, and it is the null motion: the attribute is on and
- * nothing moves in place. The tell is a swapped-in
- * {@link TugButtonProps.activityIcon} — a progress glyph replacing the rest
- * glyph, the wave everywhere today — so the motion belongs to that glyph and
- * every in-flight button in the deck wears the same one.
+ * - `busy` — working. The button stays pressable and keeps its content; the
+ *   attribute is on and nothing moves in place. The tell is a swapped-in
+ *   {@link TugButtonProps.activityIcon} — a progress glyph replacing the rest
+ *   glyph, the wave everywhere today — so the motion belongs to that glyph
+ *   and every in-flight button in the deck wears the same one.
+ * - `loading` — out of service. The content blanks under a spinner overlay
+ *   and the button takes no press and is no Return target until it returns.
  *
- * The attribute, not the prop, is the contract ([L06]). A surface that must
- * not re-render to show a transient — the prompt entry's shell arbitration,
- * which parks a submit for a few hundred milliseconds and would otherwise
- * repaint the composer mid-keystroke — writes `data-tug-activity` onto the
- * button element directly and gets the same appearance. Passing `activity`
- * is the ordinary path; writing the attribute is the escape hatch for state
- * that has no business in React.
+ * For `busy` the attribute, not the prop, is the contract ([L06]). A surface
+ * that must not re-render to show a transient — the prompt entry's shell
+ * arbitration, which parks a submit for a few hundred milliseconds and would
+ * otherwise repaint the composer mid-keystroke — writes
+ * `data-tug-activity="busy"` onto the button element directly and gets the
+ * same appearance. Passing `activity` is the ordinary path; writing the
+ * attribute is the escape hatch for state that has no business in React.
+ * `loading` mounts its spinner and blocks the press in React, so it is
+ * reached only through the prop.
  *
  * Adding a motion is: a name here, a rule keyed on it in `tug-button.css`,
  * and the keyframes beside the rule.
  */
-export type TugButtonActivity = "busy";
+export type TugButtonActivity = "busy" | "loading";
 
 /**
  * TugButton confirmation configuration.
@@ -204,10 +223,12 @@ export type TugButtonMinWidth = "action" | "compact-action";
  * can merge arbitrary props (data-state, aria-expanded, onPointerDown, ref,
  * etc.) onto the underlying DOM button element. We omit:
  *   - 'role': TugButton redefines it as TugButtonRole (not the HTML aria role)
+ *   - 'value': TugButton redefines it as the chain payload, so a value meant for
+ *     the dispatched event never lands on the DOM as the native attribute
  *   - 'onClick': TugButton redefines it to accept an optional MouseEvent (for asChild compatibility)
  *   - 'children': TugButton redefines it as React.ReactNode (same type but explicit)
  */
-export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onClick' | 'children'> {
+export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onClick' | 'children' | 'value'> {
   /**
    * Button rendering subtype.
    * @selector .tug-button-icon-sm | .tug-button-icon-md | .tug-button-icon-lg
@@ -288,16 +309,35 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
   target?: string;
 
   /**
+   * Payload for {@link action}, shipped as the dispatched event's `value`.
+   * Ignored in direct-action (`onClick`) mode.
+   */
+  value?: unknown;
+
+  /**
+   * Stable sender id carried as the dispatched event's `sender`, so a
+   * handler can tell apart siblings that dispatch the same action.
+   * Defaults to a `useId()` value; pass one only where a handler or a test
+   * needs a known id.
+   */
+  senderId?: string;
+
+  /**
    * Disable the button.
    * @selector :disabled
    * @default false
    */
   disabled?: boolean;
   /**
-   * Show spinner overlay and disable interaction.
-   * @selector .tug-button-loading
+   * Draw the button refused while it stays pressable. The button wears
+   * `aria-disabled="true"` — the disabled look, and assistive technology
+   * hears it as unavailable — but unlike `disabled` a press still reaches
+   * `onClick`, so the surface can say why it refused. A chain-disabled
+   * button wears the same attribute without this prop.
+   * @selector [aria-disabled="true"]
+   * @default false
    */
-  loading?: boolean;
+  refused?: boolean;
   /** Button label content (required for text and icon-text subtypes) */
   children?: React.ReactNode;
 
@@ -305,10 +345,11 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
   icon?: React.ReactNode;
 
   /**
-   * Motion the button wears while the action it fires is in flight. See
-   * {@link TugButtonActivity} for the vocabulary and for the contract a
-   * surface uses to drive the attribute by hand.
-   * @selector [data-tug-activity="busy"]
+   * Motion the button wears while the action it fires is in flight: `busy`
+   * while it works and stays pressable, `loading` while it is out of service
+   * under a spinner. See {@link TugButtonActivity} for the vocabulary and for
+   * the contract a surface uses to drive the attribute by hand.
+   * @selector [data-tug-activity="busy"] | [data-tug-activity="loading"] | .tug-button-loading
    */
   activity?: TugButtonActivity;
 
@@ -492,6 +533,17 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    * {@link TugPopupMenu} sets it too.
    */
   menuTrigger?: boolean;
+  /**
+   * Drop the base button's own paint: no `.tug-button`, size, emphasis or
+   * radius classes, so the composing component's stylesheet draws the
+   * element whole. Everything else the base owns stays — chain dispatch and
+   * its sender, focus refusal, focus-engine registration, `disabled` and
+   * `refused`, activity. For a library component whose look is not a
+   * button's (the dialog button's settings row); never for app code, which
+   * is why the public buttons do not expose it.
+   * @default false
+   */
+  unstyled?: boolean;
 }
 
 // ---- Border-radius ----
@@ -555,8 +607,10 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   onClick,
   action,
   target,
+  value,
+  senderId: senderIdProp,
   disabled = false,
-  loading = false,
+  refused = false,
   children,
   icon,
   activity,
@@ -577,13 +631,16 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   neverDefaultButton = false,
   stealsFocusOnClick = false,
   menuTrigger = false,
+  unstyled = false,
   onKeyDown: onKeyDownProp,
   ...rest
 }: TugButtonProps, ref) {
   // The petals spin while the button loads and the activity glyph runs
   // under an activity (`tug-button.css`); the motion registry hears both
   // ([D7]).
-  useMotionHold(loading || activity !== undefined);
+  useMotionHold(activity !== undefined);
+  // `loading` is the out-of-service activity: spinner overlay, no press.
+  const loading = activity === "loading";
   // `role` is overloaded. For 99% of call sites it's a semantic theming
   // value from [D02]'s emphasis × role matrix (`action`, `data`, etc.)
   // and maps into a classname like `tug-button-ghost-action`. But when
@@ -658,6 +715,10 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   const parentId = useContext(ResponderParentContext);
   // Targeted dispatch to parent responder — same hook all controls use.
   const { dispatch: controlDispatch } = useControlDispatch();
+  // The sender every dispatched event names: the caller's id, else a stable
+  // per-instance one, so handlers can always disambiguate by sender.
+  const fallbackSenderId = React.useId();
+  const senderId = senderIdProp ?? fallbackSenderId;
 
   // useSyncExternalStore() called unconditionally on every render. [L02]
   // When the chain is inactive (no manager, or no action prop), use the
@@ -1056,10 +1117,11 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
     if (chainActive && chainCanHandle) {
       // Chain-action mode: targeted dispatch. [D01]
       // Explicit `target` prop overrides the default parent dispatch.
+      const event = tugButtonActionEvent(action, value, senderId);
       if (target !== undefined) {
-        manager!.sendToTarget(target, { action, phase: "discrete" });
+        manager!.sendToTarget(target, event);
       } else {
-        controlDispatch({ action, phase: "discrete" });
+        controlDispatch(event);
       }
     } else {
       onClick?.(e);
@@ -1075,15 +1137,16 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
     }
   };
 
-  // aria-disabled for chain-action disabled state.
-  // Use aria-disabled (not HTML disabled) so the button stays in the tab order.
-  const ariaDisabled = isChainDisabled ? "true" : undefined;
+  // aria-disabled for chain-action disabled state, and for a caller's
+  // refused-but-pressable state. Use aria-disabled (not HTML disabled) so the
+  // button stays in the tab order.
+  const ariaDisabled = isChainDisabled || refused ? "true" : undefined;
 
   // CSS class composition — compound emphasis-role class [D02]
   const emphasisRoleClass = tugButtonEmphasisClass(emphasis, role);
   const sizeClass = `tug-button-size-${size}`;
   const twoLine = layout !== "single";
-  const buttonClassName = cn(
+  const buttonClassName = unstyled ? className : cn(
     // Base tug-button class
     "tug-button",
     // Size class
@@ -1277,18 +1340,21 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
     <Comp
       ref={setRefs}
       data-slot="tug-button"
-      data-tug-focus={stealsFocusOnClick ? undefined : "refuse"}
-      data-role={role}
-      data-min-width={minWidth}
-      disabled={effectiveDisabled}
-      role={htmlRole}
+      data-role={unstyled ? undefined : role}
+      data-min-width={unstyled ? undefined : minWidth}
       aria-label={ariaLabel}
       data-tug-activity={activity}
-      aria-busy={loading || activity !== undefined ? "true" : undefined}
-      aria-disabled={ariaDisabled}
+      aria-busy={activity !== undefined ? "true" : undefined}
       className={buttonClassName}
-      data-rounded={resolvedRounded}
+      data-rounded={unstyled ? undefined : resolvedRounded}
       {...rest}
+      // The button's invariants are written after the spread, so a caller's
+      // stray attribute cannot override them: focus refusal is
+      // `stealsFocusOnClick`, unavailability is `disabled` or `refused`.
+      data-tug-focus={stealsFocusOnClick ? undefined : "refuse"}
+      role={htmlRole}
+      disabled={effectiveDisabled}
+      aria-disabled={ariaDisabled}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >

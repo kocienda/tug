@@ -94,6 +94,8 @@ import "../components/tugways/tug-meta-run.css";
 import "../components/tugways/tug-section-label.css";
 import "../components/tugways/tug-key-value-row.css";
 import "../components/tugways/tug-disclosure.css";
+import "../components/tugways/tug-pressable.css";
+import "../components/tugways/tug-fold-header.css";
 import "../components/tugways/cards/commit-masthead.css";
 import "../components/chrome/card-slot-badge.css";
 import "../components/tugways/tug-slot.css";

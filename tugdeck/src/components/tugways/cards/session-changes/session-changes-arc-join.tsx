@@ -312,7 +312,7 @@ function BlockerDialog({
                 emphasis="primary"
                 role="action"
                 disabled={resolve.phase === "resolving"}
-                loading={resolve.phase === "resolving"}
+                activity={resolve.phase === "resolving" ? "loading" : undefined}
                 onClick={() => actions.resolveBase(entry)}
                 data-slot="session-changes-arc-join-resolve-base"
               >

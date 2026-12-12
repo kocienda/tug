@@ -212,8 +212,8 @@ export function TextCardStatusBar({
           <div className="text-card-status-group text-card-status-group--dictation">
             <TugDictationButton
               composerId={dictation.id}
-              cardId={dictation.id}
               target={dictation.target}
+              owner={previewTarget}
               size="sm"
               disabled={previewing}
               focusGroup={focusGroup}

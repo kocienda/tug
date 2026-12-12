@@ -65,6 +65,7 @@
 import "./session-thinking-block.css";
 
 import React from "react";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
@@ -324,12 +325,12 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
           So note now reads and acts like every other block (Copy present, fold
           on the right) while keeping its label/preview identity. */}
       <div className="session-thinking-block-header">
-        <button
-          type="button"
+        <TugFoldHeader
           className="session-thinking-block-toggle"
-          data-tug-focus="refuse"
-          aria-expanded={collapsed ? "false" : "true"}
-          aria-controls="session-thinking-block-body"
+          expanded={!collapsed}
+          controls="session-thinking-block-body"
+          // The fold's cue is the shared `TugBlockFoldCue` on the right.
+          chevron="none"
           onClick={handleToggle}
         >
           {/* The label is this variant's identity — the note analog of a
@@ -347,7 +348,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
             data-tugx-findable=""
             data-tugx-find-hidden={collapsed ? undefined : "true"}
           />
-        </button>
+        </TugFoldHeader>
         <span className="session-thinking-block-actions">
           <BlockCopyButton
             subtype="icon"

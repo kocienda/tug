@@ -165,18 +165,10 @@ function ClusterRow({
       data-expanded={expanded ? "true" : "false"}
     >
       <ArcFoldRow
-        hit
-        wrapperProps={{
-          role: "button",
-          tabIndex: 0,
-          "aria-expanded": expanded,
-          "aria-label": `${expanded ? "Hide" : "Show"} the files under ${cluster.dir === "" ? "the repository root" : cluster.dir}`,
-          onClick: onToggle,
-          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            onToggle();
-          },
+        fold={{
+          expanded,
+          label: `${expanded ? "Hide" : "Show"} the files under ${cluster.dir === "" ? "the repository root" : cluster.dir}`,
+          onToggle,
         }}
         leading={
           <ArcFoldCell tone="muted">
@@ -330,24 +322,16 @@ export function SessionChangesArcBrief({
                 header folds its own. Its pop-out is the unscoped range: what
                 this row is about is everything below it. */}
             <ArcFoldRow
-              hit={hasFiles}
-              wrapperProps={
+              fold={
                 hasFiles
                   ? {
-                      role: "button",
-                      tabIndex: 0,
-                      "aria-expanded": filesOpen,
-                      "aria-label": `${filesOpen ? "Hide" : "Show"} the changed files`,
-                      "data-slot": "session-changes-arc-totals",
-                      onClick: () => setFilesOpen((v) => !v),
-                      onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-                        if (event.key !== "Enter" && event.key !== " ") return;
-                        event.preventDefault();
-                        setFilesOpen((v) => !v);
-                      },
+                      expanded: filesOpen,
+                      label: `${filesOpen ? "Hide" : "Show"} the changed files`,
+                      onToggle: () => setFilesOpen((v) => !v),
                     }
-                  : { "data-slot": "session-changes-arc-totals" }
+                  : undefined
               }
+              wrapperProps={{ "data-slot": "session-changes-arc-totals" }}
               leading={<ArcFoldCell />}
               trailing={
                 hasFiles ? (
@@ -402,17 +386,10 @@ export function SessionChangesArcBrief({
             data-expanded={roundsOpen ? "true" : "false"}
           >
             <ArcFoldRow
-              hit
-              wrapperProps={{
-                role: "button",
-                tabIndex: 0,
-                "aria-expanded": roundsOpen,
-                onClick: () => setRoundsOpen((v) => !v),
-                onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  setRoundsOpen((v) => !v);
-                },
+              fold={{
+                expanded: roundsOpen,
+                label: `${roundsOpen ? "Hide" : "Show"} the rounds`,
+                onToggle: () => setRoundsOpen((v) => !v),
               }}
               leading={
                 <ArcFoldCell tone="muted">
@@ -469,17 +446,10 @@ export function SessionChangesArcBrief({
               data-expanded={bodyOpen ? "true" : "false"}
             >
               <ArcFoldRow
-                hit
-                wrapperProps={{
-                  role: "button",
-                  tabIndex: 0,
-                  "aria-expanded": bodyOpen,
-                  onClick: () => setBodyOpen((v) => !v),
-                  onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-                    if (event.key !== "Enter" && event.key !== " ") return;
-                    event.preventDefault();
-                    setBodyOpen((v) => !v);
-                  },
+                fold={{
+                  expanded: bodyOpen,
+                  label: `${bodyOpen ? "Hide" : "Show"} the full message`,
+                  onToggle: () => setBodyOpen((v) => !v),
                 }}
                 leading={
                   <ArcFoldCell tone="muted">

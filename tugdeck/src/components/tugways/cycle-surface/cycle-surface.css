@@ -139,13 +139,7 @@
   align-items: center;
   gap: var(--tug-space-sm);
   max-inline-size: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 .tug-cycle-surface-related-want {

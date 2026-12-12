@@ -14,10 +14,13 @@
  * holds a glyph or an ordinal, so the content column starts where a
  * `TugStatusMark` would put it.
  *
- * The row is **presentational**, exactly as `TugListRow` is: a row that is a
- * gesture's target carries `role` / `tabIndex` / `onClick` / `onKeyDown` on
- * its own wrapper, and says `hit` here only to earn the pointer and the
- * hover wash.
+ * The row is **presentational**, exactly as `TugListRow` is, save for one
+ * gesture it owns: a row that folds what follows it passes `fold`, and the
+ * row draws a `TugFoldHeader` stretched over itself — a real button, the
+ * row's first stop in the Tab order, named by `fold.label` — with the
+ * trailing cluster's own controls lifted above it so they keep their
+ * presses. A row that is some other gesture's target says `hit` to earn the
+ * pointer and the hover wash, and carries its gesture on `wrapperProps`.
  *
  * Laws: [L02] every value arrives as a prop from the caller's store read, and
  * nothing here subscribes; [L06] tone and hover paint through `data-*` and
@@ -33,6 +36,7 @@ import "./session-changes-arc-fold.css";
 
 import React from "react";
 
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 
 /** The tone arms `ArcFoldCell` paints, matching the fold's two readings. */
@@ -66,6 +70,16 @@ export type ArcFoldRowWrapperProps = React.ComponentPropsWithoutRef<"div"> & {
   [key: `data-${string}`]: string | undefined;
 };
 
+/** The fold a row opens and closes, drawn as the row's own press. */
+export interface ArcFoldRowFold {
+  /** Whether the fold below the row is open. */
+  expanded: boolean;
+  /** The press's accessible name — what a press does, given the fold's state. */
+  label: string;
+  /** Open or close the fold. */
+  onToggle: () => void;
+}
+
 export interface ArcFoldRowProps {
   /** The leading cell — an {@link ArcFoldCell}, or nothing. */
   leading?: React.ReactNode;
@@ -85,6 +99,11 @@ export interface ArcFoldRowProps {
    * owns no activation, so a pressable row carries its own here.
    */
   wrapperProps?: ArcFoldRowWrapperProps | undefined;
+  /**
+   * The fold this row opens and closes. The row draws the press itself and
+   * earns the pointer and the hover wash with it.
+   */
+  fold?: ArcFoldRowFold | undefined;
 }
 
 /**
@@ -96,10 +115,12 @@ export function ArcFoldRow({
   children,
   hit = false,
   wrapperProps,
+  fold,
 }: ArcFoldRowProps): React.ReactElement {
   const { className: wrapperClassName, ...rest } = wrapperProps ?? {};
   const classes = ["arc-fold-row"];
-  if (hit) classes.push("arc-fold-row-hit");
+  if (hit || fold !== undefined) classes.push("arc-fold-row-hit");
+  if (fold !== undefined) classes.push("arc-fold-row-folds");
   if (wrapperClassName !== undefined) classes.push(wrapperClassName);
   return (
     <div className={classes.join(" ")} {...rest}>
@@ -114,7 +135,19 @@ export function ArcFoldRow({
           ) : undefined
         }
       >
-        <span className="arc-fold-line">{children}</span>
+        <span className="arc-fold-line">
+          {fold !== undefined ? (
+            <TugFoldHeader
+              className="arc-fold-press"
+              data-slot="arc-fold-press"
+              expanded={fold.expanded}
+              aria-label={fold.label}
+              chevron="none"
+              onToggle={fold.onToggle}
+            />
+          ) : null}
+          {children}
+        </span>
       </TugListRow>
     </div>
   );

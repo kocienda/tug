@@ -28,6 +28,7 @@
 import "./share-turn-mark.css";
 
 import React from "react";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { Check } from "lucide-react";
 
 import { currentGesture } from "@/gesture-interpreter";
@@ -151,8 +152,7 @@ function ShareTurnMark({ entryKey, turnKey, context }: ShareTurnMarkProps): Reac
     }
   }, [store, codeSessionStore, entryKey]);
   return (
-    <button
-      type="button"
+    <TugPressable
       role="checkbox"
       className="share-turn-mark"
       data-slot="share-turn-mark"
@@ -162,13 +162,13 @@ function ShareTurnMark({ entryKey, turnKey, context }: ShareTurnMarkProps): Reac
       data-checked={checked ? "true" : "false"}
       aria-checked={checked}
       aria-label="Share this entry"
-      // The keyboard stays where it is — the share bar's controls — so
-      // Escape still leaves the mode after a run of clicks.
-      data-tug-focus="refuse"
+      // The press refuses focus, so the keyboard stays where it is — the
+      // share bar's controls — and Escape still leaves the mode after a run
+      // of clicks.
       onPointerDown={onPointerDown}
       onClick={onClick}
     >
       <Check className="share-turn-mark__check" aria-hidden="true" />
-    </button>
+    </TugPressable>
   );
 }

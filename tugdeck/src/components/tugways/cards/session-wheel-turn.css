@@ -207,7 +207,6 @@
 /* ---- Citations: the label is the fold ------------------------------------- */
 
 .session-wheel-turn-fold {
-  all: unset;
   display: inline-flex;
   align-items: baseline;
   column-gap: 0.4em;
@@ -223,12 +222,6 @@
 .session-wheel-turn-chevron {
   align-self: center;
   color: var(--tug7-element-global-text-normal-subtle-rest);
-  transform: rotate(90deg);
-  transition: transform 120ms ease;
-}
-
-.session-wheel-turn-fold[aria-expanded="false"] .session-wheel-turn-chevron {
-  transform: none;
 }
 
 .session-wheel-turn-value[data-folded] > .session-wheel-turn-paths {

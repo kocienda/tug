@@ -4466,8 +4466,8 @@ export const PromptEntry = React.forwardRef<
             {composerCardId !== null && (
               <TugDictationButton
                 composerId={composerCardId}
-                cardId={composerCardId}
                 target={insertTarget}
+                owner={id}
                 size="lg"
                 focusGroup={submitFocusGroup}
                 focusOrder={dictateFocusOrder}
@@ -4640,7 +4640,9 @@ export const PromptEntry = React.forwardRef<
           }
           data-drafting={landingDrafting ? "" : undefined}
           aria-pressed={landingDrafting || undefined}
-          onClick={handleCommitAutoMessage}
+          // ⌃⌘M's command, handled by this entry: the handler is inert
+          // mid-draft and otherwise runs the same Replace-guarded request.
+          action={TUG_ACTIONS.COMMIT_AUTO_MESSAGE}
           aria-label="Auto-message"
           focusGroup={submitFocusGroup}
           focusOrder={commitOrder(1)}

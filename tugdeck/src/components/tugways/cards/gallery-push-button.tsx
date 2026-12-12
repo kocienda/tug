@@ -326,7 +326,7 @@ export function GalleryPushButton() {
             role={previewRole}
             size={previewSize}
             disabled={previewDisabled}
-            loading={previewLoading}
+            activity={previewLoading ? "loading" : undefined}
           >
             Push
           </TugPushButton>
@@ -336,7 +336,7 @@ export function GalleryPushButton() {
             role={previewRole}
             size={previewSize}
             disabled={previewDisabled}
-            loading={previewLoading}
+            activity={previewLoading ? "loading" : undefined}
             icon={<Star size={14} />}
             aria-label="Icon button"
           />
@@ -346,7 +346,7 @@ export function GalleryPushButton() {
             role={previewRole}
             size={previewSize}
             disabled={previewDisabled}
-            loading={previewLoading}
+            activity={previewLoading ? "loading" : undefined}
             icon={<Star size={14} />}
           >
             Icon + Text
@@ -614,13 +614,13 @@ export function GalleryPushButton() {
       <div className="cg-section">
         <TugLabel className="cg-section-title">TugPushButton — Loading States</TugLabel>
         <div className="cg-variant-row">
-          <TugPushButton emphasis="filled" role="action" size="md" loading>
+          <TugPushButton emphasis="filled" role="action" size="md" activity="loading">
             Filled
           </TugPushButton>
-          <TugPushButton emphasis="outlined" role="action" size="md" loading>
+          <TugPushButton emphasis="outlined" role="action" size="md" activity="loading">
             Outlined
           </TugPushButton>
-          <TugPushButton emphasis="ghost" role="action" size="md" loading>
+          <TugPushButton emphasis="ghost" role="action" size="md" activity="loading">
             Ghost
           </TugPushButton>
           <TugPushButton
@@ -630,7 +630,7 @@ export function GalleryPushButton() {
             size="md"
             icon={<Star size={14} />}
             aria-label="Loading icon"
-            loading
+            activity="loading"
           />
           <TugPushButton
             subtype="icon-text"
@@ -638,11 +638,11 @@ export function GalleryPushButton() {
             role="action"
             size="md"
             icon={<Star size={14} />}
-            loading
+            activity="loading"
           >
             Icon+Text
           </TugPushButton>
-          <TugPushButton emphasis="filled" role="accent" size="md" loading>
+          <TugPushButton emphasis="filled" role="accent" size="md" activity="loading">
             Accent
           </TugPushButton>
         </div>

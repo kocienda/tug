@@ -67,6 +67,7 @@
 import "./cycle-map.css";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { Check, Play, X } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
@@ -497,14 +498,15 @@ function CycleMapPlane({
           const stop = stopOf(key);
           return (
             <TugTooltip key={box.n} content={sketch?.want ?? `Sketch ${letter}`}>
-              <button
-                type="button"
+              <TugPressable
                 className="tug-cycle-map-seal"
                 data-key={key}
                 data-chosen={chosen.has(key) || undefined}
                 data-hue={seriesOf(sketch?.hue)}
                 data-carried={again || undefined}
                 data-tug-focusable={stop?.id}
+                // A focus stop: a click places the key view here, as it always did.
+                stealsFocusOnClick
                 aria-label={`Sketch ${letter}`}
                 style={place}
                 onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
@@ -514,7 +516,7 @@ function CycleMapPlane({
                 {sketch?.dot !== undefined && !again ? (
                   <span className="tug-cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />
                 ) : null}
-              </button>
+              </TugPressable>
             </TugTooltip>
           );
         }
@@ -524,14 +526,14 @@ function CycleMapPlane({
         const stop = stopOf(key);
         return (
           <TugTooltip key={box.n} content={tile.label}>
-            <button
-              type="button"
+            <TugPressable
               className="tug-cycle-map-tile"
               data-key={key}
               data-state={tile.state}
               data-chosen={chosen.has(key) || undefined}
               data-elsewhere={tile.elsewhere === true || undefined}
               data-tug-focusable={stop?.id}
+              stealsFocusOnClick
               aria-label={`${tile.n}, ${tile.label}`}
               style={place}
               onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
@@ -553,7 +555,7 @@ function CycleMapPlane({
               {tile.dot !== undefined ? (
                 <span className="tug-cycle-map-dot" data-kind={tile.dot} aria-hidden="true" />
               ) : null}
-            </button>
+            </TugPressable>
           </TugTooltip>
         );
       })}

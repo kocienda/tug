@@ -33,6 +33,7 @@ import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import {
   retryConnection,
@@ -107,14 +108,13 @@ export function ConnectionPill(): ReactElement | null {
           <span className="tugx-connection-pill-text">{connectionPillSentence(snapshot)}</span>
         </TugTooltip>
         {offersTry ? (
-          <button
-            type="button"
+          <TugPressable
             className="tugx-connection-pill-try"
             data-testid="connection-pill-try"
             onClick={retryConnection}
           >
             Try Now
-          </button>
+          </TugPressable>
         ) : null}
       </div>
     </div>,

@@ -187,7 +187,6 @@ const RuleCell: TugListViewCellRenderer<FilteredTugListViewDataSource> =
             emphasis="ghost"
             size="sm"
             aria-label={`Delete ${rule.raw}`}
-            data-tug-focus="refuse"
             onClick={(event) => {
               if (event === undefined) return;
               event.stopPropagation();
@@ -632,7 +631,6 @@ function RecentlyDeniedPanel({
                     key={bucket}
                     emphasis="ghost"
                     size="sm"
-                    data-tug-focus="refuse"
                     onClick={(event) => {
                       if (event === undefined) return;
                       event.stopPropagation();

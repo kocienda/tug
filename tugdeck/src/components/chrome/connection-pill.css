@@ -98,14 +98,12 @@
 /* Try Now: the update pill's bare-button idiom, the pill's own ink as its
    wash, so it reads as part of the pill rather than a control dropped on it. */
 .tugx-connection-pill-try {
-  all: unset;
   display: inline-flex;
   align-items: center;
   height: 20px;
   padding-inline: var(--tug-space-xs);
   margin-inline-start: var(--tug-space-2xs);
   border-radius: var(--tug-radius-xs);
-  color: inherit;
   cursor: default;
   font-weight: var(--tug-font-weight-semibold);
   background-color: color-mix(in srgb, currentColor 12%, transparent);

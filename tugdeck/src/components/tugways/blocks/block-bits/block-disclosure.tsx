@@ -1,16 +1,15 @@
 /**
- * `BlockDisclosure` — the native `<details>` + rotating
- * `ChevronRight` + accent-colored label expand affordance used by
- * tool-block wrappers that want to surface "earlier history" /
- * "hidden args" / "full output" without spending React state.
+ * `BlockDisclosure` — the fold header + accent-colored label expand
+ * affordance used by tool-block wrappers that want to surface "earlier
+ * history" / "hidden args" / "full output" without spending React state.
  *
- * The implementation is deliberately HTML-native: a `<details>`
- * element with a `<summary>` row carrying the chevron icon + label.
- * The chevron rotates 90° via CSS keyed on the `[open]` attribute,
- * so the open/close transition stays presentational ([L06] clean —
- * no `useState`, no `useReducer`, no observer). Browser back / forward,
- * cold-boot reload, and accessibility tree readers all get the
- * standard `<details>` semantics for free.
+ * The summary row is a `TugFoldHeader` holding its state on the DOM: a
+ * press flips the header's own `aria-expanded`, the header turns its
+ * chevron off that attribute, and this stylesheet hides the body off it
+ * too, so the open/close stays presentational ([L06] clean — no
+ * `useState`, no `useReducer`, no observer). The header is a real button,
+ * so the keyboard and the accessibility tree read it as one, and it names
+ * the body it folds with `aria-controls`.
  *
  * Composition:
  *
@@ -24,9 +23,8 @@
  * lives in the DOM, never in React state.
  *
  * Laws:
- *  - [L06] no React state for appearance — `[open]` lives on the
- *    `<details>` element; CSS rotates the chevron via the attribute
- *    selector.
+ *  - [L06] no React state for appearance — `aria-expanded` lives on the
+ *    header; CSS turns the chevron and hides the body off it.
  *  - [L19] file pair (`.tsx` + `.css`), exported props interface,
  *    `data-slot="tool-block-disclosure"`.
  *  - [L20] no `--tugx-block-disclosure-*` tokens — typography
@@ -40,7 +38,7 @@
 import "./block-disclosure.css";
 
 import React from "react";
-import { ChevronRight } from "lucide-react";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 
 import { cn } from "@/lib/utils";
 
@@ -55,8 +53,8 @@ export interface BlockDisclosureProps {
   /** Disclosure body — what the user reveals on expand. */
   children?: React.ReactNode;
   /**
-   * Initial open state for the underlying `<details>` element. Pass
-   * `true` to render expanded by default. This is an uncontrolled
+   * Initial open state of the fold. Pass `true` to render expanded by
+   * default. This is an uncontrolled
    * default, not a controlled prop — once mounted, the open state
    * lives in the DOM.
    * @default false
@@ -71,28 +69,31 @@ export const BlockDisclosure: React.FC<BlockDisclosureProps> = ({
   children,
   defaultOpen = false,
   className,
-}) => (
-  <details
-    className={cn("tool-block-disclosure", className)}
-    data-slot="tool-block-disclosure"
-    {...(defaultOpen ? { open: true } : {})}
-  >
-    <summary
-      className="tool-block-disclosure-summary"
-      data-slot="tool-block-disclosure-summary"
-    >
-      <ChevronRight
-        size={14}
-        className="tool-block-disclosure-chevron"
-        aria-hidden="true"
-      />
-      <span className="tool-block-disclosure-summary-text">{summary}</span>
-    </summary>
+}) => {
+  const bodyId = React.useId();
+  return (
     <div
-      className="tool-block-disclosure-body"
-      data-slot="tool-block-disclosure-body"
+      className={cn("tool-block-disclosure", className)}
+      data-slot="tool-block-disclosure"
     >
-      {children}
+      <TugFoldHeader
+        className="tool-block-disclosure-summary"
+        data-slot="tool-block-disclosure-summary"
+        defaultExpanded={defaultOpen}
+        controls={bodyId}
+        chevron="leading"
+        chevronSize={14}
+        chevronClassName="tool-block-disclosure-chevron"
+      >
+        <span className="tool-block-disclosure-summary-text">{summary}</span>
+      </TugFoldHeader>
+      <div
+        id={bodyId}
+        className="tool-block-disclosure-body"
+        data-slot="tool-block-disclosure-body"
+      >
+        {children}
+      </div>
     </div>
-  </details>
-);
+  );
+};

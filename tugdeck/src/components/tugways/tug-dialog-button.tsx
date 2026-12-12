@@ -48,7 +48,14 @@
  *    other component's tokens.
  *  - [L24] state zoning — no React state inside the primitive.
  *  - [L11] a press dispatches `action` (with `value` and `senderId`) to the
- *    parent responder through the chain; there is no click callback.
+ *    parent responder through the chain; there is no click callback. The
+ *    event is the one every button sends (`tugButtonActionEvent`).
+ *
+ * Built on the internal `TugButton` with its paint dropped (`unstyled`):
+ * this stylesheet draws the row, and the base supplies the click-time focus
+ * refusal every library button has, so pressing a choice never takes the
+ * key view from the dialog's field. The button stays a native Tab stop, as
+ * it always was.
  *
  * Decisions:
  *  - [D13] inline (not modal) prompts; this primitive composes inside
@@ -67,6 +74,7 @@ import { CircleCheckBig } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TugAction } from "./action-vocabulary";
 import { useControlDispatch } from "./use-control-dispatch";
+import { TugButton, tugButtonActionEvent } from "./internal/tug-button";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -237,7 +245,7 @@ export const TugDialogButton = React.forwardRef<
     disabled = false,
     action,
     value,
-    senderId,
+    senderId: senderIdProp,
     "aria-label": ariaLabel,
     className,
     ...rest
@@ -253,9 +261,14 @@ export const TugDialogButton = React.forwardRef<
     description !== undefined && description !== null && description !== false;
 
   const { dispatch } = useControlDispatch();
+  const fallbackSenderId = React.useId();
+  const senderId = senderIdProp ?? fallbackSenderId;
+  // The press dispatches unconditionally, as it always has: the dialog's
+  // responder owns the action, and a dialog button never asks the chain
+  // whether to draw itself enabled.
   const handleClick = (): void => {
     if (disabled || action === undefined) return;
-    dispatch({ action, value, sender: senderId, phase: "discrete" });
+    dispatch(tugButtonActionEvent(action, value, senderId));
   };
 
   // ARIA semantics differ by mode:
@@ -275,8 +288,9 @@ export const TugDialogButton = React.forwardRef<
     mode === "choice" ? Boolean(selected) : undefined;
 
   return (
-    <button
+    <TugButton
       ref={ref}
+      unstyled
       data-slot="tug-dialog-button"
       className={cn("tug-dialog-button", className)}
       {...rest}
@@ -285,10 +299,13 @@ export const TugDialogButton = React.forwardRef<
       data-role={resolvedRole}
       data-selected={mode === "choice" ? (selected ? "true" : "false") : undefined}
       data-selection-style={resolvedSelectionStyle ?? undefined}
-      role={ariaRole}
+      // An ARIA role passes through the base to the DOM; with none, the base
+      // takes the colour domain as its theming role and leaves the element a
+      // native button. `data-role` above carries the domain either way.
+      role={ariaRole ?? resolvedRole}
       aria-checked={ariaChecked}
       aria-label={resolvedAriaLabel}
-      aria-disabled={disabled ? "true" : undefined}
+      refused={disabled}
       disabled={disabled}
       onClick={handleClick}
     >
@@ -327,7 +344,7 @@ export const TugDialogButton = React.forwardRef<
           </span>
         ) : null}
       </span>
-    </button>
+    </TugButton>
   );
 });
 

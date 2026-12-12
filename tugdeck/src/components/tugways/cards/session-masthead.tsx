@@ -81,6 +81,7 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import {
@@ -502,16 +503,16 @@ function TelemetryFolderLink({
   lineRef?: React.Ref<HTMLButtonElement>;
 }): React.ReactElement {
   return (
-    <button
+    <TugPressable
       ref={lineRef}
-      type="button"
+      look="link"
       className="session-masthead-telemetry-directory"
       data-path={path}
       title={note === undefined ? path : `${path}\n${note}`}
       onClick={() => openPathInOS(path, "folder")}
     >
       {displayPath(path, home)}
-    </button>
+    </TugPressable>
   );
 }
 
@@ -968,16 +969,14 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           renderTape={(tape) => (
             <TugPopover>
               <TugPopoverTrigger>
-                <button
-                  type="button"
+                <TugPressable
                   className="session-masthead-spark-trigger"
                   tabIndex={-1}
-                  data-tug-focus="refuse"
                   data-no-activate=""
                   aria-label="Session beat detail"
                 >
                   {tape}
-                </button>
+                </TugPressable>
               </TugPopoverTrigger>
               <TugPopoverContent side="bottom" align="end" sideOffset={8} arrow>
                 <SessionActivityCard session={sessionId} />
