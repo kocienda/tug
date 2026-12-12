@@ -80,6 +80,7 @@ import { reserveUntitledNumber } from "@/lib/untitled-naming";
 import { noteRecentDocument } from "@/lib/recent-documents";
 import { openPathInOS } from "@/lib/os-open";
 import { useTugSheet } from "@/components/tugways/tug-sheet";
+import { useAppEnvironment, useCardEnvironment } from "../use-environment";
 import { useFileSaveSheets } from "./text-card-save-sheets";
 import type { CompareSheetChoice } from "./text-card-save-sheets";
 import { buildTwoTextDiffPayload } from "@/lib/diff/two-text-diff";
@@ -1091,33 +1092,43 @@ export function TextCardContent({ cardId }: { cardId: string }) {
 
   // ---- Store lifecycle + final flush ----
 
-  useLayoutEffect(() => {
-    const flushOnHide = () => {
+  // The card going away flushes, and the user looking at the card again
+  // rechecks the disk. Both arrive through the environment hooks: a page
+  // being unloaded is the card's destruction, and "looking again" is the
+  // app coming forward (an external editor was the thing in front of it)
+  // or this card becoming the active one. The delegates are read through a
+  // ref, so these objects may be rebuilt every render.
+  useCardEnvironment({
+    cardDidActivate: () => {
+      void store.recheckOnActivation();
+    },
+    cardWillBeginDestruction: () => {
       void store.flush({ keepalive: true });
-    };
+    },
+  });
+  useAppEnvironment({
+    applicationDidBecomeActive: () => {
+      void store.recheckOnActivation();
+    },
+  });
+
+  useLayoutEffect(() => {
     // `visibilitychange` fires on BOTH hide and show; flush on hide, but
     // recheck disk ONLY when becoming visible — an unguarded
     // recheck would issue a disk read on every hide too.
+    //
+    // This one stays a raw listener: document visibility is the engine's
+    // own fact, and it covers a minimized or fully occluded window, which
+    // neither the app's hide nor the host's page visibility carries.
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         void store.recheckOnActivation();
       } else {
-        flushOnHide();
+        void store.flush({ keepalive: true });
       }
     };
-    // The window coming forward is the other half of "the user is looking
-    // at this again". `visibilitychange` does not fire for a window that
-    // was merely behind another app's, which is exactly the case where an
-    // external editor was the thing in front of it.
-    const onWindowFocus = () => {
-      void store.recheckOnActivation();
-    };
-    window.addEventListener("pagehide", flushOnHide);
-    window.addEventListener("focus", onWindowFocus);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.removeEventListener("pagehide", flushOnHide);
-      window.removeEventListener("focus", onWindowFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       void store.flush({ keepalive: true });
       store.dispose();

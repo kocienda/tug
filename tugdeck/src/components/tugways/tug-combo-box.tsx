@@ -25,7 +25,10 @@
  *   - Enter accepts the highlighted item AND closes; Tab accepts, and a
  *     `descendable` item (a directory) stays open on its children so the user
  *     can keep navigating;
- *   - Escape closes the list (and only the list — it stops there);
+ *   - Escape closes the list (and only the list — it stops there), and so
+ *     does the library's shared dismissal contract (`useTransientDismissal`):
+ *     its card deactivating, moving or folding, the app resigning, and a
+ *     chain dispatch from anywhere but this field;
  *   - Enter with the list closed dispatches `submit` (the consumer's commit).
  *
  * The field reports through the responder chain, to its parent responder
@@ -67,6 +70,7 @@ import { ChevronDown } from "lucide-react";
 import { TugInput } from "./tug-input";
 import { TUG_ACTIONS } from "./action-vocabulary";
 import { useControlDispatch } from "./use-control-dispatch";
+import { useTransientDismissal } from "./use-environment";
 import { useFocusable, useFocusManager } from "./use-focusable";
 import { ATTACHED_LIST_ATTRIBUTE, TAB_CONSUME_ATTRIBUTE } from "./focus-manager";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
@@ -500,6 +504,17 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
       armedRef.current = false;
       reqSeqRef.current += 1; // drop any in-flight fetch's open
     }, []);
+
+    // The list closes on the shared dismissal contract: its card
+    // deactivating, moving or folding, the app resigning, and a chain
+    // dispatch from anywhere but this field. The field's own reports (each
+    // keystroke's `setValue`, a commit, a submit) carry its sender and are
+    // its own business, so they leave the list standing.
+    useTransientDismissal({
+      open,
+      close: closeMenu,
+      ignoreDispatch: (event) => event.sender === sender,
+    });
 
     // The field has come to rest on `next` — report it in the same shape the
     // close normalizer produces, so a consumer that stores the value stores

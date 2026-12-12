@@ -49,8 +49,9 @@
  *   by calling `preventDefault` on its `pointerdown` — which is what left a
  *   menu over a Cards card row undismissable.
  *
- * - Dispatch-observer dismissal: the menu subscribes to the responder
- *   chain's observeDispatch while open. Any action flowing through the
+ * - Contract dismissal: the menu takes part in `useTransientDismissal`
+ *   while open, so its card deactivating, moving or folding, the app
+ *   resigning, and any action flowing through the
  *   chain (keyboard shortcut, button click, programmatic dispatch)
  *   while the menu is open — other than the menu's own item
  *   activation — dismisses the menu. Uses blinkingRef to skip
@@ -124,7 +125,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { playMenuItemBlink } from "./tug-menu-item-blink";
-import { useRequiredResponderChain } from "./responder-chain-provider";
+import { useTransientDismissal } from "./use-environment";
 import { useControlDispatch } from "./use-control-dispatch";
 import { useFocusTrap } from "./use-focus-trap";
 import { isCancelChordEvent } from "./keymap-registry";
@@ -361,7 +362,6 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   { open, x, y, items, onClose, referent = null, className, ...rest },
   ref,
 ) {
-  const manager = useRequiredResponderChain();
   // Targeted dispatch to the parent responder — the consumer that
   // wrapped this menu in its `<ResponderScope>`. Mirrors
   // `PdfContextMenu`'s use of the same hook for the same reason.
@@ -584,31 +584,19 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
     }, TYPEAHEAD_BUFFER_TIMEOUT_MS);
   }, [setHighlightedItem]);
 
-  // Dismiss on unrelated responder-chain traffic.
-  //
-  // The menu registers a dispatch observer with the responder chain:
-  // every action flowing through the chain (via dispatch,
-  // sendToFirstResponderForContinuation, or sendToTarget) fires this callback. If
-  // the menu is the one dispatching (an item activation in flight —
-  // blinkingRef is true), we skip the close so the menu can finish
-  // its own animation. Otherwise, the dispatch is external (⌘A,
-  // ⌘Backtick, a button click somewhere else, etc.) and the menu
-  // dismisses.
-  //
-  // This is the generalized version of "close on external shortcut"
-  // and uses the responder chain as the single signal, per [L11].
-  // Keyboard shortcuts, clicks, and programmatic dispatches all
-  // funnel through the same observer.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const unsubscribe = manager.observeDispatch(() => {
-      if (blinkingRef.current) return;
-      const menu = menuRef.current;
-      if (menu) menu.style.display = "none";
-      onCloseRef.current();
-    });
-    return unsubscribe;
-  }, [open, manager]);
+  // Dismiss on the shared contract: the card deactivating, moving or folding,
+  // the app resigning, and unrelated responder-chain traffic. Every action
+  // flowing through the chain (via dispatch,
+  // sendToFirstResponderForContinuation, or sendToTarget) is heard; if the
+  // menu is the one dispatching (an item activation in flight — blinkingRef
+  // is true), the contract skips it so the menu can finish its own
+  // animation. Otherwise the dispatch is external (⌘A, ⌘Backtick, a button
+  // click somewhere else, etc.) and the menu dismisses, per [L11].
+  useTransientDismissal({
+    open,
+    close: requestClose,
+    ignoreDispatch: () => blinkingRef.current,
+  });
 
   // Referent dismissal: close as soon as the thing this menu is about
   // leaves the visible area of its scroller [B02]. Registered in a layout

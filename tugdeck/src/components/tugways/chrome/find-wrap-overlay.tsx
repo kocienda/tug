@@ -21,6 +21,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { layoutRectOf } from "@/lib/page-zoom-store";
 import { animate } from "@/components/tugways/tug-animator";
+import { isTugMotionEnabled } from "@/lib/scale-timing";
 import type { FindSession } from "@/lib/find-session";
 import "./find-wrap-overlay.css";
 
@@ -67,10 +68,9 @@ function showWrapGraphic(
   }
   root.appendChild(panel);
 
-  const reduced =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) {
+  // The app's motion setting, not the system's media query: Reduce Motion
+  // is one of its inputs, and the app's own switch is the other.
+  if (!isTugMotionEnabled()) {
     // No scale/fade choreography — a plain brief presence honours [L14].
     window.setTimeout(() => panel.remove(), SHOW_MS);
     return;

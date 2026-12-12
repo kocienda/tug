@@ -26,28 +26,29 @@
  * trigger — a chord, or a gesture on a surface the trigger sits in — passes
  * the optional `open` / `onOpenChange` pair. The prop then holds the truth
  * and every internal transition reports outward. Both modes run through one
- * `setOpen`, so the focus trap, the observeDispatch subscription, the
+ * `setOpen`, so the focus trap, the dismissal contract, the
  * sub-menu reset, and the blink-then-close selection path are the same code
  * either way; a caller that omits `open` gets exactly the behavior it has
  * always had.
  *
- * ## Chain-reactive dismissal via observeDispatch
+ * ## Dismissal through the shared contract
  *
- * While the menu is open, TugPopupMenu subscribes to
- * `manager.observeDispatch` (matching the `tug-editor-context-menu`
- * precedent). Any action flowing through the responder chain — a keyboard
+ * While the menu is open, TugPopupMenu takes part in
+ * `useTransientDismissal` (as `tug-editor-context-menu` does): its card
+ * deactivating, moving or folding, the app resigning, and any action
+ * flowing through the responder chain — a keyboard
  * shortcut from the keybinding map, a button click elsewhere, a
  * programmatic dispatch — dismisses the menu. The only dispatches that do
  * NOT dismiss are the menu's own item activations, which are guarded by
  * `blinkingRef`: during the blink-animate-then-onSelect window,
- * blinkingRef is true and the observer callback skips its close. This
+ * blinkingRef is true and the contract skips that dispatch. This
  * generalizes "close on external shortcut" through a single signal, per
  * [L11].
  *
  * When rendered outside a ResponderChainProvider (standalone previews,
- * unit tests that don't mount a provider), `useResponderChain()` returns
- * null and the subscription is skipped — the menu still renders and
- * opens/closes normally, it just doesn't get the chain-reactive dismiss.
+ * unit tests that don't mount a provider), there is no chain to hear and
+ * no card to follow — the menu still renders and
+ * opens and closes normally through Radix.
  *
  * ## Sub-menu open state is locally controlled
  *
@@ -69,12 +70,12 @@
 
 import "../tug-menu.css";
 
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { afterGesture } from "@/lib/gesture-scope";
 import { Check, ChevronRight } from "lucide-react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { animate } from "@/components/tugways/tug-animator";
-import { useResponderChain } from "@/components/tugways/responder-chain-provider";
+import { useTransientDismissal } from "@/components/tugways/use-environment";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useOpenMenuClaim } from "@/components/tugways/use-open-menu-claim";
 import { TugSheetStackingContext } from "@/components/tugways/tug-sheet-stacking-context";
@@ -366,35 +367,25 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     [setOpen],
   );
 
-  // Chain manager — null when rendered outside a ResponderChainProvider
-  // (standalone previews, unit tests that don't mount a provider). In
-  // that case the observeDispatch subscription effect below is a no-op
-  // and the menu still opens/closes normally via Radix; it just does
-  // not get the chain-reactive dismiss.
-  const manager = useResponderChain();
-
-  // Subscribe to observeDispatch while the menu is open. Any action
-  // flowing through the chain dismisses the menu, with one exception:
-  // the menu's own item activation sets blinkingRef=true for the
-  // duration of the blink-animate-then-onSelect window, and the
-  // observer skips its close so the menu can finish its animation.
-  // Matches the tug-editor-context-menu precedent. Uses
-  // useLayoutEffect per [L03] so the subscription is in place before
-  // any paint that could deliver a pointer or key event through the
-  // chain. [L11]
-  useLayoutEffect(() => {
-    if (!open || !manager) return;
-    return manager.observeDispatch(() => {
-      if (blinkingRef.current) return;
-      // The close is an event, not a store snapshot, so it cannot be read
-      // through the door's `useSyncExternalStore`. A clicked item's dispatch
-      // runs in the click's task, and a close committed there lands in the
-      // first frame of whatever motion that dispatch launched; `afterGesture`
-      // moves it into the gesture scope's release, and runs it inline when no
-      // gesture is pending (a keyboard-driven dispatch).
-      afterGesture(() => setOpen(false));
-    });
-  }, [open, manager, setOpen]);
+  // While the menu is open it closes on the shared dismissal contract: its
+  // card deactivating, moving or folding, the app resigning, and any action
+  // flowing through the chain, with one exception: the menu's own item
+  // activation sets blinkingRef=true for the duration of the
+  // blink-animate-then-onSelect window, and the contract skips that dispatch
+  // so the menu can finish its animation. Matches the
+  // tug-editor-context-menu precedent. [L11]
+  //
+  // The close is an event, not a store snapshot, so it cannot be read
+  // through the door's `useSyncExternalStore`. A clicked item's dispatch
+  // runs in the click's task, and a close committed there lands in the
+  // first frame of whatever motion that dispatch launched; `afterGesture`
+  // moves it into the gesture scope's release, and runs it inline when no
+  // gesture is pending (a keyboard-driven dispatch).
+  useTransientDismissal({
+    open,
+    close: () => afterGesture(() => setOpen(false)),
+    ignoreDispatch: () => blinkingRef.current,
+  });
 
   function handleItemSelect(id: string, event: Event) {
     // Prevent Radix from immediately closing the menu.

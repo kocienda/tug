@@ -39,6 +39,7 @@ import type { TugTone } from "./tug-vocabulary";
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
+import { useMeasure } from "./use-measure";
 
 /* ---------------------------------------------------------------------------
  * TugPopupListFrame
@@ -199,19 +200,15 @@ export const TugPopupListScroller = React.forwardRef<
 
   // And through a later resize — a window resize re-clamps the frame
   // without a render. The one wait is on the thing that moves.
-  useLayoutEffect(() => {
-    if (!stickToBottom) return undefined;
-    const el = innerRef.current;
-    if (el === null || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => {
+  useMeasure(
+    innerRef,
+    (el) => {
       if (!pinnedRef.current) return;
       el.scrollTop = el.scrollHeight;
-    });
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-    };
-  }, [stickToBottom]);
+    },
+    [],
+    { enabled: stickToBottom, initial: false },
+  );
 
   const handleScroll = (ev: React.UIEvent<HTMLDivElement>): void => {
     if (stickToBottom) {

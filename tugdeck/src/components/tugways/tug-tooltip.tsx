@@ -18,10 +18,11 @@
  * the whole time the tooltip is showing. There is nothing to trap, descend
  * into, or restore — the surface is display-only.
  *
- * ## Chain-reactive dismissal via observeDispatch
+ * ## Dismissal through the shared contract
  *
- * While the tooltip is open, TugTooltip subscribes to
- * `manager.observeDispatch`. Any action flowing through the responder
+ * While the tooltip is open, TugTooltip takes part in
+ * `useTransientDismissal`: its card deactivating, moving or folding, the
+ * app resigning, and any action flowing through the responder
  * chain — a keyboard shortcut, a button click elsewhere, a programmatic
  * dispatch — dismisses the tooltip. Rationale: a click that triggers
  * unrelated app activity is a strong signal the user is no longer
@@ -31,8 +32,8 @@
  * Tooltips never self-dispatch (they are display-only), so no blinkRef
  * guard is needed. When rendered outside a ResponderChainProvider
  * (standalone previews, unit tests that don't mount a provider),
- * `useResponderChain()` returns null and the subscription is silently
- * skipped — Radix's own hover/focus dismissal keeps working unchanged.
+ * the chain is not heard, and
+ * Radix's own hover/focus dismissal keeps working unchanged.
  *
  * ## One bubble on screen, ever
  *
@@ -84,7 +85,7 @@ import {
   releaseSoleTooltip,
   type TooltipClaim,
 } from "@/lib/open-tooltip-registry";
-import { useResponderChain } from "@/components/tugways/responder-chain-provider";
+import { useTransientDismissal } from "@/components/tugways/use-environment";
 import { composeRefs, refOfElement } from "@/components/tugways/compose-refs";
 import { nativeTooltipDelayMs, tooltipsOff, useTooltipDelay } from "@/lib/tooltip-delay";
 import { postToHost } from "@/host/channel";
@@ -428,28 +429,12 @@ export function TugTooltip({
     if (closesHeardRef.current === heard) handleOpenChange(false);
   }
 
-  // Chain-reactive dismissal via observeDispatch. [L11]
-  //
-  // Manager is null when rendered outside a ResponderChainProvider
-  // (standalone previews, unit tests without a provider); the effect
-  // then short-circuits and Radix's own hover/focus dismissal keeps
-  // working unchanged. Tooltips never self-dispatch, so no blink guard
-  // is needed — any action flowing through the chain dismisses.
-  //
-  // Uses useLayoutEffect per [L03] so the subscription is in place
-  // before any paint that could deliver a dispatch.
-  const manager = useResponderChain();
-  React.useLayoutEffect(() => {
-    if (!effectiveOpen || !manager) return;
-    return manager.observeDispatch(() => {
-      dismissBubble();
-    });
-    // handleOpenChange is a fresh closure each render but its behavior
-    // is stable for a given (isControlled, controlledOnOpenChange, truncated)
-    // tuple; re-subscribing on every render would churn the effect,
-    // so we intentionally narrow deps to the gating values.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- narrowed to the gating values, per the note above
-  }, [effectiveOpen, manager]);
+  // The shared dismissal contract: the card deactivating, moving or folding,
+  // the app resigning, and any action flowing through the chain. Tooltips
+  // never self-dispatch, so no blink guard is needed — any action dismisses.
+  // Outside a ResponderChainProvider the chain is not heard and Radix's own
+  // hover/focus dismissal keeps working unchanged. [L11]
+  useTransientDismissal({ open: effectiveOpen, close: dismissBubble });
 
   // Input-gesture dismissal. [L06]
   //

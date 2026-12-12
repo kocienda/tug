@@ -12,7 +12,7 @@ Cards are constructed by a content factory the deck owns. The factory returns Re
 
 The delegate model is the channel through which the deck announces those framework-driven moments to observers and to content code that needs to react. A delegate is a single object with optional methods, supplied to a registration hook; missing methods are no-ops. This mirrors the Apple-style delegate pattern. The framework fires every moment unconditionally; consumers opt in to the moments they care about by implementing the matching method.
 
-This document is strictly about the deck-level `TugCardDelegate` event pipe. The preservation-layer callbacks (`onCardActivated`, `onSave`, `onRestore`) are a separate protocol that rides atop this pipe and lives in [state-preservation.md](state-preservation.md), not here. The route-scoped sibling pipe — one `RouteLifecycle` per prompt entry, surfacing route changes rather than card moments — is [route-lifecycle.md](route-lifecycle.md).
+This document is strictly about the deck-level `TugCardDelegate` event pipe. The preservation-layer callbacks (`onCardActivated`, `onSave`, `onRestore`) are a separate protocol that rides atop this pipe and lives in [state-preservation.md](state-preservation.md), not here.
 
 ---
 
@@ -44,6 +44,24 @@ When the active card transitions A → B, the will/did pairs interleave across t
 All five phases are synchronous at the lifecycle layer. Subscribers that need pre-mutation state (read A's `getFocusedCardId()` while it is still the active card) must observe in the will-phase; subscribers that need post-mutation state observe in the did-phase. The interleave matters: A's `cardDidDeactivate` runs *after* B has already become the active card, not before. Source: `activateCard` in [`card-lifecycle.ts`](../tugdeck/src/lib/card-lifecycle.ts).
 
 Same-card re-activation is silent on all four channels — no will/did fires, the store re-confirms z-order and the responder chain is reconciled if it has drifted.
+
+### What a body page receives
+
+Each card's content runs in its own body page, and the body has a `CardLifecycle` of its own, fed by the host rather than by the shell's `activateCard`. It receives the **did-phase moments only**: `cardDidFinishConstruction` when the body mounts its card (`body/body-main.ts`), and `cardDidActivate`, `cardDidDeactivate`, `cardDidMove` and `cardDidResize` when the host's report of the card changes (`body/body-card-deck.ts`). The will-phase moments, the cross-card interleave above and `cardWillBeginDestruction` are raised in the shell alone, and no frame carries them across. A body observer of a `will*` channel never fires, so code inside a card subscribes to the did-phase; going away inside a body is the page being unloaded, which the library's `useCardEnvironment` delivers as `cardWillBeginDestruction` from `pagehide`.
+
+Components in `components/tugways/` hear their card, the app and their page through the hooks in `use-environment.ts` rather than by subscribing here: `useCardActive`, `useCardEnvironment`, `useCardFolded`, `useAppEnvironment`, `usePageVisibility`, and `useTransientDismissal` for a surface that closes on its card's and the app's moments. They deliver synchronously, not through the drain queue below.
+
+### Arrival, travel and landing
+
+Three more channels mark when a card's frame is still, for a caller that must wait for motion to end before it acts (a reveal, a sheet presenting). They are marks with a wait rather than will/did pairs, and they are not `TugCardDelegate` methods.
+
+| Channel | Marked by | Cleared and fired by | Wait |
+|---|---|---|---|
+| Arrive | `notifyCardWillArrive`, inside the commit that adds the card | `notifyCardDidArrive`, when the settle's arrive beat ends | `onceCardDidArrive(cardId, cb)`; `observeCardDidArrive` sees every arrival |
+| Travel | `notifyCardWillTravel`, when a settle carries a moved frame | the same drain as arrival | `onceCardDidTravel(cardId, cb)` |
+| Land | `notifyCardWillLand`, by the pane at a drop's release | `notifyCardDidLand`, when the pane's landing ends | read through `onceCardDidTravel` |
+
+Every wait fires at once when its card is not marked. Most cards never are (a card activated by a click, one restored at launch, one in a host with no canvas), and a caller that subscribed in those cases would wait forever. `onceCardDidTravel` waits for the later of the settle and the landing, because a dropped frame is carried by both. Each mark is cleared before its fire, so a callback that re-enters for the same card is answered at once. These channels live in the shell's lifecycle; a body has no canvas and never marks them.
 
 ---
 
@@ -204,7 +222,6 @@ Historical / secondary planning — kept for context, not authoritative.
 
 ## Cross-Links
 
-- [route-lifecycle.md](route-lifecycle.md) — The route-scoped sibling pipe. `RouteLifecycle` surfaces one moment — a prompt-entry route change — as a synchronous `(prev, next)` will/did pair, with no `MessageChannel` drain. Per-prompt-entry scope rather than deck-level; finer-grained than this pipe, and modeled on the same observer-vs-delegate split.
 - [turn-lifecycle.md](turn-lifecycle.md) — The Dev-session sibling. The assistant-turn state machine projected purely into `submitButtonMode` / `canSubmit`, read through `useSyncExternalStore` rather than a delegate drain; controls that change a turn's settings subscribe to it and decline while a turn is live ([L28]) rather than reaching into the running turn.
 - [state-preservation.md](state-preservation.md) — The preservation-layer protocol that rides atop this pipe. `onCardActivated`, `onSave`, `onRestore` are not delegate methods; they are preservation callbacks. When `cardDidActivate` fires, the preservation layer dispatches `onCardActivated` on the corresponding card's preservation record; when `cardWillDeactivate` fires, the preservation layer captures the bag.
 - [card-state-model.md](card-state-model.md) — The per-axis contract for selection, focus, scroll, and form-control values across the transitions this pipe surfaces.

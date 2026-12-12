@@ -10,7 +10,7 @@
 
 A Session card runs a conversation as a sequence of *turns*: the user submits, the assistant streams a reply (possibly pausing for a permission prompt or a tool call), the turn completes, the card returns to idle. That progression is a single state machine — `CodeSessionStore`'s `phase` — but many surfaces need to *react* to where it is. The Z5 submit button poses as a blue arrow or a red stop; the status indicator pulses; the Mode / Model / Effort chips light or dim; the Permission Mode menu enables or greys. If each surface read the raw phase and re-decided "is a turn live?" for itself, the decisions would drift — one surface would think the turn is over while another still holds it, and a setting changed in that gap would race the turn.
 
-The turn lifecycle resolves this the way the card and route lifecycles do: the machine is a **source** that publishes its state as one derived projection, and every surface is a **delegate** that subscribes to that projection and supplies its own response. It is the Dev-session sibling of the deck's `CardLifecycle` ([lifecycle-delegates.md](lifecycle-delegates.md)) and the prompt entry's `RouteLifecycle` ([route-lifecycle.md](route-lifecycle.md)) — same source→delegate shape, different scope: one machine per bound Dev session, projected purely, read everywhere. This is the executable form of [L28].
+The turn lifecycle resolves this the way the card lifecycle does: the machine is a **source** that publishes its state as one derived projection, and every surface is a **delegate** that subscribes to that projection and supplies its own response. It is the Dev-session sibling of the deck's `CardLifecycle` ([lifecycle-delegates.md](lifecycle-delegates.md)) — same source→delegate shape, different scope: one machine per bound Dev session, projected purely, read everywhere. This is the executable form of [L28].
 
 ---
 
@@ -69,7 +69,7 @@ The one exemption is **mount-restore**. A card's persisted / default mode is re-
 
 ## Boundary: the shell route's submit button is not this lifecycle
 
-On the `$` shell route the Z5 submit button is route-aware (`routeAwareSubmitButtonMode`, [route-lifecycle.md](route-lifecycle.md)): it poses `stop` while a shell exchange reaps its process group and `submit` otherwise, driven by `shellSessionStore`, **disjoint from the Claude turn lifecycle** ([D111]). The turn lifecycle in this document governs the `❯` code route. The Z4B Mode / Model / Effort chips do not mount on the shell route at all (Table T01), so their turn-lock is a code-route concern; a control that is inapplicable to a route unmounts rather than disabling.
+On the `$` shell route the Z5 submit button is route-aware (`routeAwareSubmitButtonMode`): it poses `stop` while a shell exchange reaps its process group and `submit` otherwise, driven by `shellSessionStore`, **disjoint from the Claude turn lifecycle** ([D111]). The turn lifecycle in this document governs the `❯` code route. The Z4B Mode / Model / Effort chips do not mount on the shell route at all (Table T01), so their turn-lock is a code-route concern; a control that is inapplicable to a route unmounts rather than disabling.
 
 ---
 
@@ -107,6 +107,5 @@ Regression coverage.
 ## Cross-Links
 
 - [lifecycle-delegates.md](lifecycle-delegates.md) — the deck-level `TugCardDelegate` pipe this lifecycle is modeled on. Same source→delegate split; that one is deck-scoped and surfaces six card moments through a `MessageChannel` drain, this one is Dev-session-scoped and surfaces turn state as a pure `useSyncExternalStore` projection.
-- [route-lifecycle.md](route-lifecycle.md) — the per-prompt-entry route pipe. Its `routeAwareSubmitButtonMode` governs the `$` shell route's submit button, disjoint from this turn lifecycle; the two share the Z5 button by route.
 - [tuglaws.md](tuglaws.md) — [L28] (a control acts on a lifecycle by subscribing to its published state, never by reaching into it — this document is its executable form), [L02] (the projection enters React through `useSyncExternalStore`), [L07] (handlers read `canSubmit` live).
 - [design-decisions.md](design-decisions.md) — [D01] (the Z5 submit gate — `canSubmit` as the conjunction of phase and transport health), [D13] (the Z4B chrome chips that gate on it).

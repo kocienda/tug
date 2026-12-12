@@ -18,6 +18,7 @@
  */
 
 import React from "react";
+import { useMeasure } from "../use-measure";
 
 /** Resolve an element's line-height to pixels, approximating `normal`. */
 export function resolveLineHeightPx(el: HTMLElement): number {
@@ -40,11 +41,9 @@ export function useClampOverflow(
 ): boolean {
   const [overflows, setOverflows] = React.useState(false);
 
-  React.useLayoutEffect(() => {
-    const el = ref.current;
-    if (el === null) return;
-
-    const measure = (): void => {
+  useMeasure(
+    ref,
+    (el) => {
       // Resolve the cap from the content's own line-height. The clamp
       // wrapper inherits a surface default that may differ from the real
       // content (e.g. a `<code>` child with its own line-height), so prefer
@@ -56,13 +55,9 @@ export function useClampOverflow(
       // not flicker the reveal control in and out across re-measures.
       const next = capPx > 0 && el.scrollHeight > capPx + 1;
       setOverflows((prev) => (prev === next ? prev : next));
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref, lines]);
+    },
+    [lines],
+  );
 
   return overflows;
 }

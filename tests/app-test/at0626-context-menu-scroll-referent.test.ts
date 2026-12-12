@@ -63,6 +63,7 @@ import { join } from "node:path";
 
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape, SESSION_CARD_SIZE_SHORT } from "./_harness/shapes";
+import { restoreSettled } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -317,6 +318,12 @@ describe.skipIf(!SHOULD_RUN)(
           );
 
           await app.body("A").evalJS<boolean>(INSTALL_SCROLL_COUNTER);
+
+          // A native press goes through the window, and the card binds as a
+          // resume, whose replay raises the restore gate over it: until the
+          // card's restore is over and the gate is down, the right-click lands
+          // on the gate's modal and no menu opens.
+          await restoreSettled(app, "A");
 
           // --- case 1: a small scroll leaves the menu alone ----------------
 

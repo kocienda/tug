@@ -102,16 +102,17 @@
  * animations or tests start seeing double-resolve warnings, check
  * Radix's release notes first.
  *
- * ## External dismissal via observeDispatch
+ * ## External dismissal through the shared contract
  *
  * While the popover is open (i.e. `TugPopoverContent` is mounted), the
- * content subscribes to `manager.observeDispatch`. Any chain action
+ * content takes part in `useTransientDismissal`: its card deactivating,
+ * moving or folding, the app resigning, and any chain action
  * whose sender is not this popover closes the popover via the
  * context `close` callback. This matches the `tug-popup-menu` /
  * `tug-editor-context-menu` precedents for chain-reactive dismissal.
  *
  * Rendered outside a `ResponderChainProvider`, `useOptionalResponder`
- * no-ops, the `observeDispatch` subscription is skipped, and the
+ * no-ops, the chain is not heard, and the
  * popover still works as a plain Radix popover — but consumers that
  * rely on chain-dispatched dismissal (e.g. `TugConfirmPopover`
  * resolving its promise on Escape) will silently degrade. Standalone
@@ -167,8 +168,8 @@ import React from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { cn } from "@/lib/utils";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
-import { useCardLifecycle } from "@/lib/card-lifecycle";
 import { useResponderChain } from "./responder-chain-provider";
+import { useTransientDismissal } from "./use-environment";
 import { useOptionalResponder } from "./use-responder";
 import { TugSheetStackingContext } from "./tug-sheet-stacking-context";
 import { TUG_ACTIONS } from "./action-vocabulary";
@@ -393,24 +394,6 @@ export const TugPopover = React.forwardRef<TugPopoverHandle, TugPopoverProps>(
       }),
       [close],
     );
-
-    // Card-lifecycle dismissal. A popover is a transient surface; when
-    // the user switches cards, a popover left open on the outgoing
-    // card must not linger as a floating overlay across the incoming
-    // card (Radix renders content in a portal, so it does not unmount
-    // with the deactivating card's subtree). `observeCardWillDeactivate
-    // (null, …)` fires for ANY card transition — and since only one
-    // card is active at a time, an open popover necessarily belongs to
-    // the card that is deactivating. `useCardLifecycle` returns `null`
-    // outside a provider (standalone previews, unit tests); the effect
-    // no-ops cleanly there.
-    const cardLifecycle = useCardLifecycle();
-    React.useEffect(() => {
-      if (cardLifecycle === null) return;
-      return cardLifecycle.observeCardWillDeactivate(null, () => {
-        if (openRef.current) close();
-      });
-    }, [cardLifecycle, close]);
 
     // Radix-level dismissal (Escape via DismissableLayer, click-outside
     // via DismissableLayer, explicit TugPopoverClose activation). In
@@ -872,10 +855,9 @@ function TugPopoverContentShell({
   FocusModeScope: React.FC<{ children: React.ReactNode }>;
 }) {
   const ctx = React.useContext(TugPopoverInternalContext);
-  const manager = useResponderChain();
   const responderId = React.useId();
 
-  // Local ref to the shell's root div. Used by observeDispatch to
+  // Local ref to the shell's root div. Used by the chain dismissal to
   // check whether the currently focused element is inside the
   // popover before dismissing — dispatches originating from form
   // controls inside the popover should not dismiss their own
@@ -997,32 +979,25 @@ function TugPopoverContentShell({
   // Revisit if a concrete use case surfaces where this trade-off
   // goes the wrong way.
   //
-  // Subscribe via useLayoutEffect so the subscription is in place
-  // before any paint that could deliver an event through the chain.
-  // [L03]
-  React.useLayoutEffect(() => {
-    if (!manager || !ctx) return;
-    // Caller opted out of chain-triggered dismissal — the popover stays
-    // open across nested dispatches. Click-outside + Escape still close
-    // it via Radix's own handlers.
-    if (!ctx.dismissOnChainActivity) return;
-    const selfSenderId = ctx.senderId;
-    return manager.observeDispatch((event) => {
-      if (event.sender === selfSenderId) return;
+  // The chain is one of the moments the shared dismissal contract closes on
+  // (`useTransientDismissal`), beside the card deactivating, moving or
+  // folding and the app resigning. A caller that opted out of chain
+  // dismissal keeps the rest: click-outside and Escape still close through
+  // Radix, and the card and app moments still close through the contract.
+  useTransientDismissal({
+    open: ctx !== null,
+    close: handleClose,
+    dismissOnChainActivity: ctx?.dismissOnChainActivity ?? false,
+    ignoreDispatch: (event) => {
+      if (event.sender === ctx?.senderId) return true;
       const contentEl = contentElRef.current;
       if (contentEl && typeof document !== "undefined") {
         const activeEl = document.activeElement;
-        if (
-          activeEl &&
-          activeEl !== document.body &&
-          contentEl.contains(activeEl)
-        ) {
-          return;
-        }
+        if (activeEl && activeEl !== document.body && contentEl.contains(activeEl)) return true;
       }
-      ctx.close();
-    });
-  }, [manager, ctx]);
+      return false;
+    },
+  });
 
   return (
     <div

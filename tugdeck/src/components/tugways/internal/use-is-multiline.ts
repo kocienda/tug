@@ -14,6 +14,7 @@
  */
 
 import React from "react";
+import { useMeasure } from "../use-measure";
 
 import { resolveLineHeightPx } from "./use-clamp-overflow";
 
@@ -23,23 +24,17 @@ export function useIsMultiline(
 ): boolean {
   const [multiline, setMultiline] = React.useState(false);
 
-  React.useLayoutEffect(() => {
-    const el = ref.current;
-    if (el === null) return;
-
-    const measure = (): void => {
+  useMeasure(
+    ref,
+    (el) => {
       const lineHeight = resolveLineHeightPx(el);
       // 1.5× absorbs sub-pixel rounding on a single line while still
       // tripping cleanly once a second line is present.
       const next = lineHeight > 0 && el.scrollHeight > lineHeight * 1.5;
       setMultiline((prev) => (prev === next ? prev : next));
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
+    },
+    [],
+  );
 
   return multiline;
 }
