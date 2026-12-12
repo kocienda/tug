@@ -69,7 +69,7 @@ const EFFORT_THUMB = `${EFFORT_TRACK} .tug-slider-thumb`;
 /** The mode channel is still a segmented group. */
 const MODE_ROW = `${SHEET} [data-testid="ai-config-mode"]`;
 const SEGMENT = (row: string, value: string): string =>
-  `${row} [data-choice-value="${value}"]`;
+  `${row} [data-segment-value="${value}"]`;
 const OK = `${SHEET} [data-slot="ai-config-ok"]`;
 const CANCEL = `${SHEET} [data-slot="ai-config-cancel"]`;
 

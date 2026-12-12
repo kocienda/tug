@@ -63,7 +63,7 @@ import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import {
   TugPopupMenu,
   type TugPopupMenuEntry,
-} from "@/components/tugways/internal/tug-popup-menu";
+} from "@/components/tugways/tug-popup-menu";
 import { TugListRow, TugListRowTitle } from "@/components/tugways/tug-list-row";
 import type { KeyViewBehavior } from "@/components/tugways/focus-manager";
 import type {

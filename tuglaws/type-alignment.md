@@ -109,8 +109,8 @@ The primitive has **two sanctioned forms**, and the second is not a loophole:
 1. **The class**, wherever this project writes the markup.
 2. **A CSS rule that sets `--tugx-line-box` and re-declares the stanza**, at a
    site whose markup belongs to a foreign component. `.tool-call-header
-   .tug-option-group` is such a site: it is a descendant selector against
-   `TugOptionGroup`'s own class, and the header cannot reach inside another
+   .tug-segmented-control` is such a site: it is a descendant selector against
+   `TugSegmentedControl`'s own class, and the header cannot reach inside another
    component's slot to add a class ([L20]). An exemption-free rule here would be
    unsatisfiable, so the guard accepts the declared-token form and refuses the
    silent re-derivation.

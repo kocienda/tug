@@ -156,7 +156,6 @@ import { TugBadge } from "../tug-badge";
 import { group } from "../tug-animator";
 import { TugBox } from "../tug-box";
 import { TugPushButton } from "../tug-push-button";
-import { TugActionTooltip } from "../tug-action-tooltip";
 import { TugTooltip } from "../tug-tooltip";
 import { TugInlineAlert } from "../tug-inline-alert";
 import { AlertTriangle, FolderMinus, FolderPlus, GitBranch, Unplug } from "lucide-react";
@@ -5688,7 +5687,7 @@ export function SessionCardBody({
   const projectStatusContent =
     projectDir !== null ? (
       <>
-        {/* A plain TugTooltip, not a TugActionTooltip: revealing the folder is
+        {/* A plain TugTooltip with no `action`: revealing the folder is
           `openPathInOS`, not a registry command, so there is no chord to read
           and nothing for an action tooltip to add. The chip face is
           ellipsized, so the hover is where the full path lives. */}
@@ -6377,7 +6376,7 @@ export function SessionCardBody({
                     // changes sheet without leaving the mode.
                     <>
                       {projectStatusContent}
-                      <TugActionTooltip
+                      <TugTooltip
                         action={TUG_ACTIONS.TOGGLE_CHANGES_VIEW}
                         content={
                           commitFileCount === 0 && commitClaimableCount > 0
@@ -6417,7 +6416,7 @@ export function SessionCardBody({
                               ? "1 file"
                               : `${commitFileCount} files`}
                         </TugPushButton>
-                      </TugActionTooltip>
+                      </TugTooltip>
                     </>
                   ) : (
                     // Static Code chip set ([P01]/[P10]): the Claude Code identity

@@ -138,8 +138,8 @@ async function clickIn(body: BodyApp, selector: string): Promise<void> {
 const LAYOUT = "r33-layout";
 const MINI = '.layouts-plan-layer[data-plan-layer="committed"] .layout-mini';
 const BLOCKS = '[data-plan-layer="committed"] .layout-mini-block';
-const FIT = '[data-testid="layout-card-layout"] [data-choice-value="fit"]';
-const FLOW = '[data-testid="layout-card-layout"] [data-choice-value="flow"]';
+const FIT = '[data-testid="layout-card-layout"] [data-segment-value="fit"]';
+const FLOW = '[data-testid="layout-card-layout"] [data-segment-value="flow"]';
 const GRIP = '[data-testid="layout-card-window-grip"]';
 
 /** Six Hello cards in a six-up flow strip longer than its band, so the miniature draws a window. */

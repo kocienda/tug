@@ -13,7 +13,7 @@
  * responder node and handles `cut` / `copy` / `paste` / `selectAll`
  * / `undo` / `redo` via the shared `useTextInputResponder` hook —
  * the same hook TugInput uses. It also dispatches
- * a `setValue` action with `phase: "discrete"` on every commit path
+ * a `setValue` action with `phase: "commit"` on every commit path
  * (blur, Enter, arrow key). Outside a provider, the input still
  * renders correctly with its full imperative editing cycle — the
  * chain dispatches become no-ops and the custom context menu is
@@ -27,7 +27,7 @@
  * inside `TugSlider`, the slider passes its own `senderId` down so
  * both the slider drag and the value-input edits dispatch under the
  * same sender — the parent handler receives both and can branch on
- * `event.phase` (`"change"` for live scrub, `"discrete"` for the
+ * `event.phase` (`"change"` for live scrub, `"commit"` for the
  * text field commit).
  *
  * Right-click opens a `TugEditorContextMenu` anchored at the cursor
@@ -54,7 +54,7 @@ import { useControlDispatch } from "./use-control-dispatch";
 import { useFocusable } from "./use-focusable";
 import type { FocusPolicy } from "./focus-manager";
 import { useTextInputResponder } from "./use-text-input-responder";
-import { TUG_ACTIONS } from "./action-vocabulary";
+import { textEntryEvent } from "./internal/text-entry-dispatch";
 import { useComponentStatePreservation } from "./use-component-state-preservation";
 
 // ---- Props ----
@@ -107,7 +107,7 @@ export interface TugValueInputProps
    * numeric value is captured into
    * `bag.components[componentStatePreservationKey]` at every save
    * trigger. On restore the component re-dispatches `setValue` (phase
-   * `discrete`) so the parent (which owns `value`) updates.
+   * `commit`) so the parent (which owns `value`) updates.
    * Controlled-only — no internal mirror.
    *
    * Note: when nested inside a `TugSlider` that already opts in via
@@ -426,12 +426,9 @@ export const TugValueInput = React.forwardRef<HTMLInputElement, TugValueInputPro
     const effectiveSenderId = senderId ?? fallbackSenderId;
     const dispatchCommit = useCallback(
       (committed: number) => {
-        controlDispatch({
-          action: TUG_ACTIONS.SET_VALUE,
-          value: committed,
-          sender: effectiveSenderId,
-          phase: "discrete",
-        });
+        // The resting value is a text-entry `commit`; the typed text is an
+        // edit, not yet a number, so no `change` goes out.
+        controlDispatch(textEntryEvent("commit", effectiveSenderId, committed));
       },
       [controlDispatch, effectiveSenderId],
     );

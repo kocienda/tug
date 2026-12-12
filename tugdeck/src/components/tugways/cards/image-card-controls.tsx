@@ -25,7 +25,7 @@ import {
   TugSettingsStack,
   TugSettingsSwitches,
 } from "../tug-settings-group";
-import { TugChoiceGroup } from "../tug-choice-group";
+import { TugSegmentedControl } from "../tug-segmented-control";
 import { TugSwitch } from "../tug-switch";
 import { useResponderForm } from "../use-responder-form";
 import {
@@ -76,7 +76,7 @@ export function ImageCardControls({ settings, onChange }: ImageCardControlsProps
       >
         <TugSettingsGroup label="Scaling">
           <TugSettingsRow>
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={settings.scaling}
               senderId={scalingId}
               size="sm"
@@ -92,7 +92,7 @@ export function ImageCardControls({ settings, onChange }: ImageCardControlsProps
 
         <TugSettingsGroup label="Background">
           <TugSettingsRow description="What shows through a transparent image.">
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={settings.background}
               senderId={backgroundId}
               size="sm"

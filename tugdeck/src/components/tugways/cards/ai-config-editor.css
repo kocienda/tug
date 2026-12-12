@@ -8,7 +8,7 @@
    and their own scope line.
 
    @tug-pairings: none for the controls — color comes from `TugListView`,
-   `TugSlider`, `TugChoiceGroup`, and `TugLabel` ([L20]); the readout, the scope
+   `TugSlider`, `TugSegmentedControl`, and `TugLabel` ([L20]); the readout, the scope
    line, and the channel notes are what this file colors.
    ----------------------------------------------------------------------------- */
 

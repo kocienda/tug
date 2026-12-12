@@ -55,7 +55,7 @@
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { dispatchCommand } from "@/command-dispatch";
 
@@ -81,7 +81,7 @@ export function SessionFoldControl({
       className="session-card-fold-control"
       data-slot="session-fold-control"
     >
-      <TugActionTooltip
+      <TugTooltip
         action={TUG_ACTIONS.TOGGLE_CARD_FOLD}
         content={label}
       >
@@ -105,7 +105,7 @@ export function SessionFoldControl({
           }
           onClick={() => dispatchCommand(TUG_ACTIONS.TOGGLE_CARD_FOLD)}
         />
-      </TugActionTooltip>
+      </TugTooltip>
     </div>
   );
 }

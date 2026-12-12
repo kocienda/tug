@@ -195,8 +195,8 @@ const RECORDER_INSTALL = `(function () {
   r.tick = function () {
     if (r.armSheet && document.querySelector(${JSON.stringify(SHEET)}) !== null) r.sheetSeen = true;
     if (r.armRoute) {
-      var prompt = document.querySelector('${ROUTE_GROUP} button[data-choice-value="prompt"]');
-      var resting = prompt !== null && prompt.getAttribute("data-state") === "active";
+      var prompt = document.querySelector('${ROUTE_GROUP} button[data-segment-value="prompt"]');
+      var resting = prompt !== null && prompt.getAttribute("data-state") === "on";
       if (resting) r.sawPrompt = true;
       else if (r.sawPrompt) r.routeLeft = true;
     }
@@ -432,7 +432,7 @@ describe.skipIf(!SHOULD_RUN)("AT0559: a standing offer on a folded card", () => 
         // the control that lands. The passive reveal goes through the one
         // path ([D152]), so the room it opens is the same one ⌃⌘C opens.
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('${ROUTE_GROUP} button[data-choice-value="changes"]')?.getAttribute("data-state") === "active"`,
+          `document.querySelector('${ROUTE_GROUP} button[data-segment-value="changes"]')?.getAttribute("data-state") === "on"`,
           { timeoutMs: 20000 },
         );
         expect(
@@ -450,7 +450,7 @@ describe.skipIf(!SHOULD_RUN)("AT0559: a standing offer on a folded card", () => 
         await app.body("A").evalJS<null>(`(window.__at0559.armRoute = true, window.__at0559.tick(), null)`);
         await app.dispatchControlAction("toggle-changes-view");
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('${ROUTE_GROUP} button[data-choice-value="prompt"]')?.getAttribute("data-state") === "active"`,
+          `document.querySelector('${ROUTE_GROUP} button[data-segment-value="prompt"]')?.getAttribute("data-state") === "on"`,
           { timeoutMs: 20000 },
         );
         // The ROUTE is what says the room was left, and it is what a second
@@ -460,7 +460,7 @@ describe.skipIf(!SHOULD_RUN)("AT0559: a standing offer on a folded card", () => 
         await settle(REVEAL_TAIL_MS);
         const spentWatch = await readRecording(app);
         const resting = await app.body("A").evalJS<boolean>(
-          `document.querySelector('${ROUTE_GROUP} button[data-choice-value="prompt"]')?.getAttribute("data-state") === "active"`,
+          `document.querySelector('${ROUTE_GROUP} button[data-segment-value="prompt"]')?.getAttribute("data-state") === "on"`,
         );
         expect(
           spentWatch.routeLeft || !resting,

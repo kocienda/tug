@@ -129,7 +129,7 @@ import {
   useFocusManager,
   useSeedKeyView,
 } from "@/components/tugways/use-focusable";
-import { renderIcon } from "@/components/tugways/tug-tab-bar";
+import { renderTabIcon } from "@/components/tugways/tug-tabs";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import { useChangesetAll } from "@/lib/changeset-all-store";
 import { getDeckView } from "@/lib/deck-store-registry";
@@ -286,7 +286,7 @@ const GROUP_GLYPHS: Readonly<Record<CardsGroup, React.ReactElement>> = {
 /** Any other card's glyph: its registration's icon, through the same resolver
  *  the tab bar uses, so a card looks the same in the Cards card as on its tab. */
 function registrationGlyph(identity: CardIdentity): React.ReactNode {
-  return renderIcon(identity.icon ?? undefined);
+  return renderTabIcon(identity.icon ?? undefined);
 }
 
 // ---------------------------------------------------------------------------
@@ -404,7 +404,7 @@ function OneLineRow({
             icon={<X size={12} />}
             size="xs"
             aria-label={closeLabel}
-            title={closeLabel}
+            tooltip={closeLabel}
             focusGroup={ROW_ACTION_FOCUS_GROUP}
             focusOrder={0}
             data-activate=""
@@ -830,7 +830,7 @@ function NewSpaceButton({ cardId }: { cardId: string }): React.ReactElement {
     <TugIconButton
       icon={<Plus />}
       aria-label="New Workspace"
-      title="New Workspace"
+      tooltip="New Workspace"
       onClick={(e) => {
         const el = e?.currentTarget;
         dispatch({
@@ -1715,7 +1715,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
   }, [focusManager, cardId]);
   const filterDelegate = useMemo(
     () => ({
-      filterFieldDidChangeQuery: cardsStore.setFilterQuery,
+      filterFieldDidChangeValue: cardsStore.setFilterQuery,
       onAdvance: advanceToList,
       ...filter.delegate,
     }),
@@ -1784,7 +1784,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
           attachment={filter}
           placeholder="Filter Workspaces"
           defaultValue={filterQuery}
-          query={filterQuery}
+          value={filterQuery}
           disabled={!hasItems}
           data-testid="cards-filter"
           focusGroup={CARDS_FOCUS_GROUP}

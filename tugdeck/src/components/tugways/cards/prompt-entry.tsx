@@ -117,12 +117,11 @@ import {
   waveCaretExtension,
 } from "@/components/tugways/tug-text-editor/wave-caret";
 import { AttachmentPreview } from "./attachment-preview";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugDictationButton } from "../tug-dictation-button";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { resolveSubmitButtonView } from "./prompt-entry-submit-button";
 import type { ShellSessionStore } from "@/lib/shell-session-store";
@@ -3791,7 +3790,7 @@ export const PromptEntry = React.forwardRef<
       ...(onFindReplace !== undefined
         ? { [TUG_ACTIONS.FIND_REPLACE]: () => onFindReplace() }
         : {}),
-      // The Z4A route group. `TugChoiceGroup` dispatches `selectValue` up to
+      // The Z4A route group. `TugSegmentedControl` dispatches `selectValue` up to
       // the parent responder ([L11]), and this entry is that parent — it owns
       // the document the route selects. Entering goes back out to the host,
       // which holds both landing controllers; leaving stays here, because
@@ -4406,11 +4405,11 @@ export const PromptEntry = React.forwardRef<
   // landing is active — it is how you leave one.
   const entryRouteChoice =
     landingMode !== undefined ? (
-      <TugChoiceGroup
+      <TugSegmentedControl
         className="tug-prompt-entry-route-group"
         // The unread dot, painted by CSS off this attribute rather than by a
         // second segment or a label swap ([L06]). It rides the group root
-        // because `TugChoiceItem` carries no per-segment attribute hook, and
+        // because `TugSegmentedControlItem` carries no per-segment attribute hook, and
         // the segment it belongs to is named in the selector.
         data-join-offer={changesHasOffer || undefined}
         items={[
@@ -4625,7 +4624,7 @@ export const PromptEntry = React.forwardRef<
           the same two acts from the keyboard. `commitOrder(0)` therefore goes
           unclaimed — Commit stays on `SESSION_CYCLE_ORDER_SUBMIT` at
           `commitOrder(2)`, which renumbering would move. */}
-      <TugActionTooltip
+      <TugTooltip
         action={TUG_ACTIONS.COMMIT_AUTO_MESSAGE}
         content={landingDrafting ? "Composing…" : landingWords.autoMessage}
       >
@@ -4667,7 +4666,7 @@ export const PromptEntry = React.forwardRef<
           data-testid="tug-prompt-entry-commit-auto"
           icon={<PencilSparkles size={16} strokeWidth={2} />}
         />
-      </TugActionTooltip>
+      </TugTooltip>
       <TugTooltip
         // The mode's own sentence when it has one — "Clear what blocks this
         // join first" beats a constant that names no cause, and a disabled

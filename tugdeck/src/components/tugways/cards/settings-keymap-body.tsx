@@ -935,7 +935,7 @@ export function SettingsKeymapBody(): React.ReactElement {
   const attachment = useAttachedFilter(() => listRef.current);
   const filterDelegate = useMemo<TugFilterFieldDelegate>(
     () => ({
-      filterFieldDidChangeQuery: (next) => {
+      filterFieldDidChangeValue: (next) => {
         setQuery(next);
         // Typing takes the list back from the probe. Last gesture wins, so
         // there is always exactly one thing narrowing the list and it is the

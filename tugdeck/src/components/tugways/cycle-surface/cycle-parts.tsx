@@ -131,7 +131,7 @@ export function CycleVersionRow({
         className="tug-cycle-surface-related-press"
         expanded={open}
         chevron="trailing"
-        chevronSize={12}
+        chevronSize="xs"
         onClick={onToggle}
       >
         <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">{`Version ${n}`}</TugLabel>

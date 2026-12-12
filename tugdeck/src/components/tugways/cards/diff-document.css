@@ -8,7 +8,7 @@
    Text-color-only (no background painting): the document surface and foreground
    come from the composing host (sheet / card / Text card); per-file hunks come
    from the composed DiffBlock; the accordion from TugAccordion; buttons and the
-   view toggle from TugPushButton / TugChoiceGroup. Only the status LETTERS tint
+   view toggle from TugPushButton / TugSegmentedControl. Only the status LETTERS tint
    via the tone *text* tokens above (they carry semantic meaning); the +/− counts
    render monochrome in the inherited foreground ([P27]) — so no
    @tug-renders-on ([L16]). */

@@ -226,7 +226,7 @@ const read = (app: App): Promise<ShadeReading> =>
          ),
          tileNames: Array.from(map?.querySelectorAll(".tug-cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
          gone: {
-           views: Array.from(body.querySelectorAll('[data-slot="tug-choice-group"]')).filter((el) => el.closest('[data-slot="cycle-shade-pager"]') === null).length,
+           views: Array.from(body.querySelectorAll('[data-slot="tug-segmented-control"]')).filter((el) => el.closest('[data-slot="cycle-shade-pager"]') === null).length,
            footer: count('[data-slot="cycle-surface-footer"]'),
            back: count('[data-slot="tug-cycle-only-bar"]'),
            sketchRows: count('[data-slot="cycle-surface-asset"][data-kind="sketch"]'),
@@ -407,11 +407,11 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         const pager = await app.body("A").evalJS<{ labels: string[]; current: string | null; heights: number[]; inFoot: boolean }>(
           `(() => {
              const pager = document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-shade-pager"]`)});
-             const segments = Array.from(pager?.querySelectorAll("[data-choice-value]") ?? []);
+             const segments = Array.from(pager?.querySelectorAll("[data-segment-value]") ?? []);
              const on = segments.find((el) => el.getAttribute("aria-checked") === "true");
              return {
                labels: segments.map((el) => (el.textContent ?? "").trim()),
-               current: on?.getAttribute("data-choice-value") ?? null,
+               current: on?.getAttribute("data-segment-value") ?? null,
                heights: segments.map((el) => Math.round(el.getBoundingClientRect().height)),
                inFoot: pager?.closest('[data-slot="cycle-shade-foot"]') != null,
              };

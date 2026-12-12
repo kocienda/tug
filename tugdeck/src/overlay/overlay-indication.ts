@@ -19,7 +19,7 @@
  * @module overlay/overlay-indication
  */
 
-import "../components/tugways/tug-tab-bar.css";
+import "../components/chrome/pane-tab-bar.css";
 import "../components/tugways/tug-pane.css";
 
 import type { OverlayIndication, OverlayReadout, OverlayRect, OverlayZone } from "../bus/declarations/overlay";

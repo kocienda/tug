@@ -95,7 +95,7 @@ function factor(app: App): Promise<number> {
 /** The Zoom row's selected segment, or "" with none. */
 function selected(app: App): Promise<string> {
   return app.body("L").evalJS<string>(
-    `document.querySelector('${ZOOM_GROUP} [data-choice-value][data-state="active"]')?.getAttribute("data-choice-value") ?? ""`,
+    `document.querySelector('${ZOOM_GROUP} [data-segment-value][data-state="on"]')?.getAttribute("data-segment-value") ?? ""`,
   );
 }
 
@@ -106,12 +106,12 @@ function noteText(app: App): Promise<string> {
 /** The Zoom row's segment labels, in order. */
 function labels(app: App): Promise<string[]> {
   return app.body("L").evalJS<string[]>(
-    `Array.from(document.querySelectorAll('${ZOOM_GROUP} [data-choice-value]')).map(function (el) { return el.textContent; })`,
+    `Array.from(document.querySelectorAll('${ZOOM_GROUP} [data-segment-value]')).map(function (el) { return el.textContent; })`,
   );
 }
 
 async function clickLevel(app: App, level: string): Promise<void> {
-  await app.body("L").click(`${ZOOM_GROUP} [data-choice-value="${level}"]`);
+  await app.body("L").click(`${ZOOM_GROUP} [data-segment-value="${level}"]`);
   await wait(SETTLE_MS);
 }
 
@@ -129,7 +129,7 @@ async function standUp(): Promise<App> {
   );
   await app.seedDeckState({ state: deckShape(), focusCardId: "A" });
   await app.body("L").waitForCondition<boolean>(
-    `document.querySelectorAll('${ZOOM_GROUP} [data-choice-value]').length > 0`,
+    `document.querySelectorAll('${ZOOM_GROUP} [data-segment-value]').length > 0`,
     { timeoutMs: 8_000 },
   );
   return app;

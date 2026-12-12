@@ -25,7 +25,7 @@ export const AFTER_LAND_MS = 900;
 export const IDLE_MS = 180 + 120;
 export const RAIL_WIDTH = 420;
 export const PANE_WIDTH = 420;
-export const KIND_TILES = '[data-testid="layout-card-kind"] [data-choice-value]';
+export const KIND_TILES = '[data-testid="layout-card-kind"] [data-segment-value]';
 /** The train: twelve events of twenty pixels, sixteen milliseconds apart. */
 export const DELTA_PX = 20;
 export const DELTA_COUNT = 12;

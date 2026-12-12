@@ -210,6 +210,15 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // exercises.
     "tugdeck/src/lib/code-session-store/reducer.ts": 21,
 
+    // The style census reader. Every census file reads its family's computed
+    // style through `censusRead`/`expectCensus` and compares it with its
+    // recorded baseline, so an edit here changes what every census holds, and
+    // each census names it because nothing narrower is what it exercises.
+    // Recorded at 21 when the four control-contract censuses (segmented
+    // controls, tab strips, the modal input field, the title-bar cluster)
+    // joined the seven before them.
+    "tests/app-test/_harness/style-census.ts": 21,
+
     // The navigator. Every surface that can hold the keyboard names it, so it is
     // the one path with structural coupling wide enough to outrun the budget.
     // It was 68 while the suite carried a test per widget for the same ring

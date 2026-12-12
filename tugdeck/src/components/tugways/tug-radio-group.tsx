@@ -1,8 +1,8 @@
 /**
  * TugRadioGroup — Mutually exclusive selection from a set of options.
  *
- * Hand-rolled single-select group (no Radix): the same shape as TugChoiceGroup /
- * TugOptionGroup, rendering each item as a TugButton (ghost emphasis, icon-text
+ * Hand-rolled single-select group (no Radix): the same shape as
+ * TugSegmentedControl, rendering each item as a TugButton (ghost emphasis, icon-text
  * subtype) hosting a radio circle indicator in the icon slot. Keyboard focus is
  * **app-owned**: the group is a single item-container stop in the engine
  * Tab walk (`useItemGroupKeyboard`) — Tab lands the ring on the group (never on a
@@ -33,7 +33,7 @@
  */
 
 import "./tug-radio-group.css";
-import type { TugSize } from "./tug-vocabulary";
+import type { TugCommit, TugEnterCommit, TugSize } from "./tug-vocabulary";
 
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,7 @@ import { TugButton } from "./internal/tug-button";
 import type { TugButtonSize } from "./internal/tug-button";
 import { useTugBoxDisabled } from "./internal/tug-box-context";
 import { TugGroupRole, buildRoleStyle } from "./internal/tug-group-utils";
+import { TugTooltip } from "./tug-tooltip";
 import { useControlDispatch } from "./use-control-dispatch";
 import { useItemGroupKeyboard } from "./use-item-group-keyboard";
 import { composeEventHandlers } from "./internal/compose-event-handlers";
@@ -198,14 +199,24 @@ export interface TugRadioGroupProps
    */
   columns?: number;
   /**
-   * Commit the ringed option on **Enter** as well as Space (the opt-out). Use
-   * only for a commit-advances primary group with no separate scope default to
-   * bubble Enter to — the question wizard's single-select options, where Return
-   * picks the current option and advances. Off by default: a radio group in a
-   * dialog (e.g. the permission scope group) keeps Enter bubbling to the dialog's
-   * default button.
+   * What **Enter** does on the ringed option. Absent (the default), Enter is
+   * not consumed and bubbles to the scope default: a radio group in a dialog
+   * (the permission scope group) keeps Enter for the dialog's default button.
+   * `"commit"` checks the ringed option as Space does — for a commit-advances
+   * primary group with no separate scope default, such as the question
+   * wizard's single-select options, where Return picks the current option and
+   * advances. `"act"` behaves as `"commit"` here, since checking an option is
+   * the whole of a radio group's act.
    */
-  commitOnEnter?: boolean;
+  commitOnEnter?: TugEnterCommit;
+  /**
+   * Keyboard commit timing. `deferred` (default): arrows move the cursor and
+   * Space checks it, so moving past options never changes the value. `live`:
+   * every arrow move checks the cursor option — only where changing the
+   * choice is cheap and side-effect-free.
+   * @default "deferred"
+   */
+  commit?: TugCommit;
 }
 
 /** Serialized shape of `TugRadioGroup`'s preserved state. */
@@ -238,7 +249,8 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
       focusOrder = 0,
       focusPolicy,
       columns = 1,
-      commitOnEnter = false,
+      commitOnEnter,
+      commit = "deferred",
       onKeyDown: callerOnKeyDown,
       ...rest
     },
@@ -319,7 +331,8 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
         order: focusOrder,
         policy: focusPolicy,
         register: focusGroup !== undefined,
-        commitOnEnter,
+        commit,
+        commitOnEnter: commitOnEnter !== undefined,
         collectItems: enabledItems,
         // The layout's column count, so a vertical arrow steps a row of tiles
         // rather than the next tile along.
@@ -330,12 +343,19 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
           const idx = enabled.findIndex((el) => valueOf(el) === effectiveValue);
           return idx >= 0 ? idx : 0;
         },
-        // Explicit commit: arrows move the cursor only (no live commit),
-        // Space commits the ringed item, and Enter is never consumed — it bubbles
-        // to the scope default (a dialog's ringed Allow). The default `deferred`
-        // commit timing carries that: no `onMove`, so the selection never follows
-        // the cursor.
+        // Deferred commit (the default): arrows move the cursor only, Space
+        // commits the ringed item, and Enter bubbles to the scope default (a
+        // dialog's ringed Allow) unless `commitOnEnter` claims it. `live` adds
+        // `onMove`, so the selection follows the cursor.
         onSelect: (element) => handleValueChange(valueOf(element)),
+        ...(commit === "live"
+          ? {
+              onMove: (element: Element | null) => {
+                const next = valueOf(element);
+                if (next !== "" && next !== effectiveValue) handleValueChange(next);
+              },
+            }
+          : {}),
       });
 
     // Re-sync the cursor's item range whenever the rendered items change.
@@ -434,10 +454,17 @@ export interface TugRadioItemProps {
    * @selector :disabled | [data-disabled]
    */
   disabled?: boolean;
+  /**
+   * Hover/focus tooltip content for this option. Omit for no tooltip. Rendered
+   * by the shared `TugTooltip`.
+   */
+  tooltip?: React.ReactNode;
+  /** Keyboard shortcut badge shown in this option's tooltip. Ignored without `tooltip`. */
+  tooltipShortcut?: string;
 }
 
 export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProps>(
-  function TugRadioItem({ value, children, description, disabled }, ref) {
+  function TugRadioItem({ value, children, description, disabled, tooltip, tooltipShortcut }, ref) {
     const { size, variant, disabled: groupDisabled, selectedValue, onSelect } =
       React.useContext(TugRadioGroupContext);
 
@@ -456,7 +483,7 @@ export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProp
     // group. TugButton already emits `data-tug-focus="refuse"`, so clicking an
     // item selects without stealing the key view. Click funnels through
     // `onSelect`; keyboard Space/Enter is carried by the engine's act dispatch.
-    return (
+    const item = (
       <TugButton
         ref={ref}
         role="radio"
@@ -492,6 +519,13 @@ export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProp
           children
         )}
       </TugButton>
+    );
+    return tooltip !== undefined ? (
+      <TugTooltip content={tooltip} shortcut={tooltipShortcut}>
+        {item}
+      </TugTooltip>
+    ) : (
+      item
     );
   },
 );

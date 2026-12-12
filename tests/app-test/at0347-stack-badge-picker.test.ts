@@ -56,7 +56,7 @@
  * @covers tugdeck/src/deck-store-selectors.ts
  * @covers tugdeck/src/lib/pane-title.ts
  * @covers tugdeck/src/lib/card-title-store.ts
- * @covers tugdeck/src/components/tugways/internal/tug-popup-menu.tsx
+ * @covers tugdeck/src/components/tugways/tug-popup-menu.tsx
  */
 
 import { describe, expect, test } from "bun:test";

@@ -19,7 +19,7 @@
  * first message: claude refuses a session with no retained submission
  * (`no_retained_turns`).
  *
- * Below the list an inline `TugChoiceGroup` picks the restore scope —
+ * Below the list an inline `TugSegmentedControl` picks the restore scope —
  * *Conversation* or *Code + conversation* (the code segment enables only when
  * the cut has a restorable checkpoint, reported by its lazy diff-stat). Cancel
  * / Rewind sit at the bottom, Rewind as the default (Enter), to the right of
@@ -49,9 +49,9 @@
  * alone; the store still truncates on the ack, so the rewind completes either
  * way. Nothing may read the sheet's close as an abort.
  *
- * Compositional — composes `TugSheet`, `TugListView`, `TugChoiceGroup`,
+ * Compositional — composes `TugSheet`, `TugListView`, `TugSegmentedControl`,
  * `TugPushButton`; composed children keep their own tokens ([L20]). The
- * `TugChoiceGroup` is a control: it emits `selectValue` through the responder
+ * `TugSegmentedControl` is a control: it emits `selectValue` through the responder
  * chain, captured by a `useResponderForm` binding here ([L11]).
  *
  * Laws: [L02] store reads via the store API, [L06] appearance via CSS,
@@ -85,9 +85,9 @@ import { TugListRow } from "@/components/tugways/tug-list-row";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import {
-  TugChoiceGroup,
-  type TugChoiceItem,
-} from "@/components/tugways/tug-choice-group";
+  TugSegmentedControl,
+  type TugSegmentedControlItem,
+} from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import {
   TugListView,
@@ -425,7 +425,7 @@ function RewindSheetBody({
   const effectiveScope: RewindScope =
     scope === "both" && codeRestorable ? "both" : "conversation";
 
-  const scopeItems: TugChoiceItem[] = [
+  const scopeItems: TugSegmentedControlItem[] = [
     { value: "conversation", label: "Conversation" },
     { value: "both", label: "Code + conversation", disabled: !codeRestorable },
   ];
@@ -538,7 +538,7 @@ function RewindSheetBody({
 
         <div className="rewind-scope-row">
           <TugLabel volume="proposal">Restore</TugLabel>
-          <TugChoiceGroup
+          <TugSegmentedControl
             items={scopeItems}
             value={effectiveScope}
             senderId={scopeGroupId}

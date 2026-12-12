@@ -280,7 +280,7 @@ function FactRow({ fact, root }: { fact: WheelFact; root: string | null }): Reac
             className="session-wheel-turn-fold"
             defaultExpanded
             chevron="trailing"
-            chevronSize={11}
+            chevronSize="2xs"
             chevronClassName="session-wheel-turn-chevron"
             onToggle={toggleCites}
           >

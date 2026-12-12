@@ -30,9 +30,10 @@
   align-items: center;
 }
 
-/* The mount. `inline-flex` rather than `display: contents` for the reason
-   `.tug-pane-title-bar-tooltip-anchor` beside it gives: a contents box has no
-   rect, and a popover trigger needs something to be positioned against. */
+/* The mount. `inline-flex` rather than `display: contents` for the reason a
+   control's tooltip anchor (`.tug-icon-button-tooltip-anchor`) gives: a
+   contents box has no rect, and a popover trigger needs something to be
+   positioned against. */
 .card-slot-badge {
   display: inline-flex;
   align-items: center;

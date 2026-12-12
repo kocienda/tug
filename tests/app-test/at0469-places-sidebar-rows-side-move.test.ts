@@ -69,7 +69,7 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the sideb
         ).toBeGreaterThan(cardBefore);
 
         await app.body("L").click(
-          `[data-testid="layout-card-sidebar-layout"] [data-choice-value="left"]`,
+          `[data-testid="layout-card-sidebar-layout"] [data-segment-value="left"]`,
         );
         await wait(AFTER_LAND_MS);
 
@@ -93,8 +93,8 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the sideb
         // And the row now reads the side it holds.
         const activeNow = await app.body("L").evalJS<string | null>(
           `(function () {
-            var el = document.querySelector('[data-testid="layout-card-sidebar-layout"] [data-choice-value][data-state="active"]');
-            return el === null ? null : el.getAttribute("data-choice-value");
+            var el = document.querySelector('[data-testid="layout-card-sidebar-layout"] [data-segment-value][data-state="on"]');
+            return el === null ? null : el.getAttribute("data-segment-value");
           })()`,
         );
         expect(activeNow, "the row reads the move").toBe("left");

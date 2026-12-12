@@ -179,7 +179,7 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the marks
         // deck made everything below it jump as cards moved.
         const rows = await app.body("L").evalJS<string[]>(
           `Array.prototype.map.call(
-            document.querySelectorAll('[data-testid="layout-card-section"] [data-slot="tug-choice-group"]'),
+            document.querySelectorAll('[data-testid="layout-card-section"] [data-slot="tug-segmented-control"]'),
             function (el) { return el.getAttribute("data-testid"); }
           )`,
         );

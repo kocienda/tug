@@ -60,10 +60,10 @@ import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugFilterField } from "@/components/tugways/tug-filter-field";
 import type { TugFilterFieldDelegate } from "@/components/tugways/tug-filter-field";
 import { TugLabel } from "@/components/tugways/tug-label";
-import { TugOptionGroup } from "@/components/tugways/tug-option-group";
-import type { TugOptionItem } from "@/components/tugways/tug-option-group";
-import { TugPopupMenu } from "@/components/tugways/internal/tug-popup-menu";
-import type { TugPopupMenuItem } from "@/components/tugways/internal/tug-popup-menu";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
+import type { TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
+import { TugPopupMenu } from "@/components/tugways/tug-popup-menu";
+import type { TugPopupMenuItem } from "@/components/tugways/tug-popup-menu";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 
@@ -198,9 +198,9 @@ export const LogInspector: React.FC = () => {
     // new "head" is in view.
   }, [snapshot.version, snapshot.newestFirst]);
 
-  // ── Level filter via TugOptionGroup ────────────────────────────────────
+  // ── Level filter via TugSegmentedControl ────────────────────────────────────
   // One multi-select option group with four items (one per level).
-  // TugOptionGroup dispatches `setValue` with the new `string[]` of
+  // TugSegmentedControl dispatches `setValue` with the new `string[]` of
   // active values through the responder chain — we bind it via
   // `useResponderForm` and route into `tugDevLogStore.setLevels(new Set(...))`.
   // The `string[]` ↔ `Set<TugDevLogLevel>` adapter narrows + validates
@@ -217,7 +217,7 @@ export const LogInspector: React.FC = () => {
 
   const { ResponderScope, responderRef } = useResponderForm({
     // `setValueStringArray` is the slot for `setValue` payloads of
-    // shape `string[]` — see `use-responder-form.tsx`. `TugOptionGroup`
+    // shape `string[]` — see `use-responder-form.tsx`. `TugSegmentedControl`
     // dispatches its new active set through this slot.
     setValueStringArray: { [levelGroupSenderId]: handleSetLevels },
   });
@@ -227,7 +227,7 @@ export const LogInspector: React.FC = () => {
     [snapshot.filters.levels],
   );
 
-  const levelItems = useMemo<TugOptionItem[]>(
+  const levelItems = useMemo<TugSegmentedControlItem[]>(
     () => TUG_DEV_LOG_LEVELS.map((level) => ({ value: level, label: level })),
     [],
   );
@@ -266,7 +266,7 @@ export const LogInspector: React.FC = () => {
   // query survives a tab switch without a keystroke re-render.
   const filterDelegate = useMemo<TugFilterFieldDelegate>(
     () => ({
-      filterFieldDidChangeQuery: (query) => {
+      filterFieldDidChangeValue: (query) => {
         tugDevLogStore.setText(query);
       },
     }),
@@ -428,7 +428,7 @@ export const LogInspector: React.FC = () => {
               size="sm"
               className="tug-devlog-order-toggle"
             />
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="xs"
               emphasis="default"
               role="action"

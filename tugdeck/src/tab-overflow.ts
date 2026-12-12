@@ -1,5 +1,5 @@
 /**
- * tab-overflow.ts -- Pure overflow computation for TugTabBar.
+ * tab-overflow.ts -- Pure overflow computation for PaneTabBar.
  *
  * This module contains no DOM, React, or ResizeObserver dependencies.
  * All logic is pure and deterministic given the input measurements.

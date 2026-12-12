@@ -78,7 +78,6 @@ import { FolderOpenDot, FolderPlus, Pencil, Share, Summary, X } from "lucide-rea
 
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPressable } from "@/components/tugways/tug-pressable";
@@ -1075,7 +1074,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           refused with the same bulletin. Like Rename it activates its card
           (no `data-no-activate`), because the command goes to the key card. */}
       {cardId !== undefined && (
-        <TugActionTooltip
+        <TugTooltip
           action={`${TUG_ACTIONS.RUN_SLASH_COMMAND}:share`}
           content="Share Turns…"
         >
@@ -1087,7 +1086,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
             aria-label="Share turns"
             onClick={() => dispatchCommand(`${TUG_ACTIONS.RUN_SLASH_COMMAND}:share`)}
           />
-        </TugActionTooltip>
+        </TugTooltip>
       )}
       {/* The SUMMARY follows Share Turns and Show in Finder comes last, which is the cluster's rule and
           not this card's preference: the rollup reads right to left as a fixed
@@ -1098,7 +1097,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           `SHARED_VERB_RANK` in `chrome/tug-pane.tsx`, which enforces the same
           order for the verbs a card publishes through the items store. */}
       <TugTooltip content="Show this session's summary">
-      <span className="tug-pane-title-bar-tooltip-anchor">
+      <span className="session-masthead-summary-anchor">
       <TugPopover ref={summaryRef} dismissOnChainActivity={false}>
         <TugPopoverTrigger>
           <TugIconButton
@@ -1211,7 +1210,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           guard is the command's own, so a press mid-turn is refused with the
           same bulletin the menu item's would get. */}
       {projectDir.length > 0 && (
-        <TugActionTooltip
+        <TugTooltip
           action={`${TUG_ACTIONS.RUN_SLASH_COMMAND}:add-dir`}
           content="Add Project Directory…"
         >
@@ -1223,7 +1222,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
             aria-label="Add project directory"
             onClick={() => dispatchCommand(`${TUG_ACTIONS.RUN_SLASH_COMMAND}:add-dir`)}
           />
-        </TugActionTooltip>
+        </TugTooltip>
       )}
       {/*
         Open the session's project directory in the Finder. The gesture used to

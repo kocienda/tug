@@ -34,7 +34,7 @@ import { ArrowUp } from "lucide-react";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSeparator } from "@/components/tugways/tug-separator";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import {
   breathKeyframes,
@@ -373,7 +373,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
               picker drives. The previews and knob cells below run `running`
               permanently and are deliberately outside it. */}
           <div data-bench="crossing">
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="sm"
               value={crossingState}
               senderId={crossingGroupId}
@@ -679,7 +679,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
             `phaseVisual` mapper; explicit `role` / `state` props override the
             mapper's return.
           </TugLabel>
-          <TugChoiceGroup
+          <TugSegmentedControl
             size="sm"
             value={phase}
             senderId={phaseGroupId}
@@ -709,14 +709,14 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
             ("Disconnected"); the active label centers within that width — no
             layout jitter when the phase flips.
           </TugLabel>
-          <TugChoiceGroup
+          <TugSegmentedControl
             size="sm"
             value={glyphPosition}
             senderId={glyphPositionGroupId}
             items={GLYPH_POSITION_ITEMS}
             aria-label="Glyph position"
           />
-          <TugChoiceGroup
+          <TugSegmentedControl
             size="sm"
             value={phase}
             senderId={layoutPhaseGroupId}

@@ -397,7 +397,7 @@ describe.skipIf(!SHOULD_RUN)("at0584 — Move to Workspace in the spine", () => 
             `(function () {
               var button = document.querySelector(${JSON.stringify(PAGE_PANE)})
                 .querySelector(${JSON.stringify(MOVE_BUTTON)});
-              var anchor = button.closest(".tug-pane-title-bar-tooltip-anchor");
+              var anchor = button.closest(".tug-popup-menu-tooltip-anchor");
               return anchor !== null && anchor.contains(button);
             })()`,
           ),

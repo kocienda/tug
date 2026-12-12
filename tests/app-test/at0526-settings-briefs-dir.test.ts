@@ -41,7 +41,7 @@ const NO_AX = { skipAccessibilityPreflight: true } as const;
 
 /** Another section's sidebar tab — focusing it settles the field without
  *  unmounting the panel the field lives in. */
-const BLUR_TARGET = '[data-testid="tug-tab-view-tab-textCard"]';
+const BLUR_TARGET = '[data-testid="tug-tab-view-list"] [data-tab-value="textCard"]';
 const FIELD_INPUT = '[data-testid="settings-briefs-dir-field"] input';
 
 /** A template, not a path: the placeholder is what makes it one. */

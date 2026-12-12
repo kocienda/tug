@@ -88,7 +88,7 @@ describe.skipIf(!SHOULD_RUN)("at0800 — style census: settings groups", () => {
         const reading: CensusReading = {};
         for (const section of SECTIONS) {
           if (section.tab !== "general") {
-            await settings.click(`[data-testid="tug-tab-view-tab-${section.tab}"]`);
+            await settings.click(`[data-testid="tug-tab-view-list"] [data-tab-value="${section.tab}"]`);
           }
           await settings.waitForCondition<boolean>(exists(section.root), { timeoutMs: 10_000 });
           Object.assign(

@@ -113,7 +113,6 @@ import { GalleryTugProgressIndicator } from "./gallery-tug-progress-indicator";
 import { GalleryArcLifecycle } from "./gallery-arc-lifecycle";
 import { GalleryMotionBench } from "./gallery-motion-bench";
 import { GalleryBlockHeader } from "./gallery-tool-call-header";
-import { GalleryTugActionTooltip } from "./gallery-tug-action-tooltip";
 import { GalleryTugAlertSheet } from "./gallery-tug-alert-sheet";
 import { GalleryTugAtomRef } from "./gallery-tug-atom-ref";
 import { GalleryTugCodeView } from "./gallery-tug-code-view";
@@ -566,7 +565,7 @@ const GALLERY_COMPLEX_SIZE: CardSizePolicy = {
  */
 /**
  * Category declarations for the [+] type picker. Each gallery card
- * registration passes one of these as its `category` field. `TugTabBar`
+ * registration passes one of these as its `category` field. `PaneTabBar`
  * sorts sections by label and items within each section by label, so
  * declaration order here has no effect on menu placement.
  */
@@ -1186,7 +1185,7 @@ export function registerGalleryCards(): void {
   registerCard({
     componentId: "gallery-tabbar",
     contentFactory: (_cardId) => <GalleryTabBar />,
-    defaultMeta: { title: "TugTabBar", icon: "PanelTop", closable: true },
+    defaultMeta: { title: "Tab strips", icon: "PanelTop", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -1245,7 +1244,7 @@ export function registerGalleryCards(): void {
   registerCard({
     componentId: "gallery-context-menu",
     contentFactory: (_cardId) => <GalleryContextMenu />,
-    defaultMeta: { title: "PdfContextMenu", icon: "MousePointer2", closable: true },
+    defaultMeta: { title: "TugContextMenu", icon: "MousePointer2", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -1328,7 +1327,7 @@ export function registerGalleryCards(): void {
   registerCard({
     componentId: "gallery-choice-group",
     contentFactory: (_cardId) => <GalleryChoiceGroup />,
-    defaultMeta: { title: "TugChoiceGroup", icon: "ToggleLeft", closable: true },
+    defaultMeta: { title: "TugSegmentedControl (single)", icon: "ToggleLeft", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -1338,7 +1337,7 @@ export function registerGalleryCards(): void {
   registerCard({
     componentId: "gallery-option-group",
     contentFactory: (_cardId) => <GalleryOptionGroup />,
-    defaultMeta: { title: "TugOptionGroup", icon: "ToggleLeft", closable: true },
+    defaultMeta: { title: "TugSegmentedControl (multiple)", icon: "ToggleLeft", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -1463,7 +1462,6 @@ export function registerGalleryCards(): void {
     complex?: boolean;
     render: () => React.ReactNode;
   }[] = [
-    { componentId: "gallery-tug-action-tooltip", title: "TugActionTooltip", icon: "MessageSquare", category: CATEGORIES.overlays, render: () => <GalleryTugActionTooltip /> },
     { componentId: "gallery-tug-alert-sheet", title: "TugAlertSheet", icon: "TriangleAlert", category: CATEGORIES.overlays, render: () => <GalleryTugAlertSheet /> },
     { componentId: "gallery-tug-atom-ref", title: "TugAtomRef", icon: "AtSign", category: CATEGORIES.dataViews, render: () => <GalleryTugAtomRef /> },
     { componentId: "gallery-tug-code-view", title: "TugCodeView", icon: "Code", category: CATEGORIES.textInput, complex: true, render: () => <GalleryTugCodeView /> },

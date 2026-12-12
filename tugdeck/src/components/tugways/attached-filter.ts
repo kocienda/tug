@@ -80,8 +80,8 @@ export interface AttachedFilterField {
  * — structurally the two attached-list members of `TugFilterFieldDelegate`.
  */
 export interface AttachedFilterDelegate {
-  attachedListMoveCursor(direction: "up" | "down"): boolean;
-  attachedListDidRelease(): void;
+  filterFieldMoveAttachedListCursor(direction: "up" | "down"): boolean;
+  filterFieldDidReleaseAttachedList(): void;
 }
 
 /** The pairing itself. Both ends are late-bound; read, never captured. */
@@ -124,9 +124,9 @@ export function createAttachedFilterBinding(
       };
     },
     delegate: {
-      attachedListMoveCursor: (direction) =>
+      filterFieldMoveAttachedListCursor: (direction) =>
         resolveList()?.attachedCursorMove(direction) ?? false,
-      attachedListDidRelease: () => {
+      filterFieldDidReleaseAttachedList: () => {
         resolveList()?.attachedCursorRelease();
       },
     },
@@ -141,7 +141,7 @@ export function createAttachedFilterBinding(
  * const filter = useAttachedFilter(() => listRef.current);
  * <TugFilterField
  *   attachment={filter}
- *   delegate={{ filterFieldDidChangeQuery: setQuery, ...filter.delegate }}
+ *   delegate={{ filterFieldDidChangeValue: setQuery, ...filter.delegate }}
  *   focusGroup={GROUP} focusOrder={1} … />
  * <TugListView ref={listRef} attachedFilter={filter} … />
  * ```

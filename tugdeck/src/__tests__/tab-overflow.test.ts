@@ -71,7 +71,7 @@ describe("ICON_ONLY_TAB_WIDTH", () => {
   /**
    * T10a: Assert the constant equals 30 to enforce the CSS dependency chain.
    *
-   * CSS dependency chain (tug-tab-bar.css):
+   * CSS dependency chain (tug-tabs.css, pane-tab-bar.css):
    *   - `.tug-tab` padding: var(--tug-space-md) = 8px each side
    *   - `.tug-tab-icon` width: var(--tug-icon-size-sm) = 14px
    *   Total:                      30px

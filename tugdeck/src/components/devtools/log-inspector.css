@@ -69,13 +69,13 @@ body {
   flex: 0 0 auto;
 }
 
-/* Level filter — `TugOptionGroup` lives inside the toolbar, where it
+/* Level filter — `TugSegmentedControl` lives inside the toolbar, where it
  * sits at the left of the action buttons. We equalize per-item widths
  * so the four labels ("debug" / "info" / "warn" / "error") read at
  * a steady rhythm regardless of their character counts. The min-width
  * is sized to fit "debug" (the widest label) with the group's xs
  * padding scale. Items wider than min still grow to fit. */
-.tug-devlog-levels .tug-option-group-item {
+.tug-devlog-levels .tug-segmented-control-item {
   min-width: 56px;
   justify-content: center;
 }

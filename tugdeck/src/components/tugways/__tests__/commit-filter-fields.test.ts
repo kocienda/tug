@@ -54,6 +54,15 @@ describe("commitFilterFields", () => {
     expect(matches("ffff99")).toBe(false);
   });
 
+  test("the hash matches literally, never as another sha's subsequence", () => {
+    // `ec07b49` is a run of this sha, so it finds it; `eeb4` is only a
+    // subsequence of it (e-e-…-b-4), which a fuzzy field would keep. A reader
+    // typing a sha they can see must not be shown a commit it does not name.
+    expect(matches("ec07b49")).toBe(true);
+    expect(matches("EEC07B49")).toBe(true);
+    expect(matchesIn(["hash"], "eeb4")).toBe(false);
+  });
+
   test("the subject and the body both match", () => {
     expect(matches("metadata toggle")).toBe(true);
     expect(matches("selection state")).toBe(true);

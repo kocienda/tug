@@ -1,5 +1,5 @@
 /* @tug-pairings: none — the card shell sets a text color for inherited
-   content only; the controls' own color comes from `TugChoiceGroup` and the
+   content only; the controls' own color comes from `TugSegmentedControl` and the
    miniature the plan composes ([L20]). */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */

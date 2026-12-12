@@ -30,7 +30,7 @@
  * Laws: [L02] persisted view-mode via `useSyncExternalStore` (the
  *       `useDiffViewMode` hook); [L06] appearance via CSS; [L11] the view
  *       toggle is a control that emits `selectValue` through the responder
- *       chain; [L20] composed children (DiffBlock, TugAccordion, TugChoiceGroup)
+ *       chain; [L20] composed children (DiffBlock, TugAccordion, TugSegmentedControl)
  *       keep their own tokens.
  *
  * @module components/tugways/cards/diff-document
@@ -44,9 +44,9 @@ import { AlignLeft, Columns2 } from "lucide-react";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import {
-  TugChoiceGroup,
-  type TugChoiceItem,
-} from "@/components/tugways/tug-choice-group";
+  TugSegmentedControl,
+  type TugSegmentedControlItem,
+} from "@/components/tugways/tug-segmented-control";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
 import { fileTip } from "@/components/tugways/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
@@ -242,8 +242,8 @@ function FileBody({
 // ---------------------------------------------------------------------------
 
 /** The two view-mode segments — module-level so the sliding indicator inside
- *  TugChoiceGroup doesn't re-attach on every render. */
-const VIEW_TOGGLE_ITEMS: TugChoiceItem[] = [
+ *  TugSegmentedControl doesn't re-attach on every render. */
+const VIEW_TOGGLE_ITEMS: TugSegmentedControlItem[] = [
   {
     value: "side-by-side",
     label: "Side by side",
@@ -363,7 +363,7 @@ export function DiffDocument({
             </span>
           </span>
           <span className="tug-diff-document-header-section">
-            <TugChoiceGroup
+            <TugSegmentedControl
               items={VIEW_TOGGLE_ITEMS}
               value={viewMode}
               senderId={viewToggleSenderId}

@@ -53,11 +53,10 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { TugListRow } from "@/components/tugways/tug-list-row";
-import { TugTabBar } from "@/components/tugways/tug-tab-bar";
+import { TugTabs, renderTabIcon, type TugTabsItem } from "@/components/tugways/tug-tabs";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
 import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import type { CardState } from "@/layout-tree";
 import {
   TugListView,
   type TugListViewCellProps,
@@ -117,17 +116,11 @@ const TABS: readonly TabSpec[] = [
   { id: "workspace", label: "Workspace", bucket: "additionalDirectories" },
 ];
 
-/**
- * The tabs as `TugTabBar` cards: a fixed, non-closable set (`closable: false`
- * → no per-tab ×; the bar is rendered `addable={false}` → no `[+]`). The
- * `componentId` is a non-registered sentinel — these are panel tabs, not deck
- * cards, so the bar falls back to its default tab icon.
- */
-const TAB_CARDS: readonly CardState[] = TABS.map((spec) => ({
-  id: spec.id,
-  componentId: "permission-rules-tab",
-  title: spec.label,
-  closable: false,
+/** The tabs as `TugTabs` items, each wearing the default tab icon. */
+const TAB_ITEMS: readonly TugTabsItem[] = TABS.map((spec) => ({
+  value: spec.id,
+  label: spec.label,
+  icon: renderTabIcon(undefined),
 }));
 
 /** One-line description under the tab strip, matching the terminal copy. */
@@ -665,10 +658,10 @@ interface PermissionRulesSheetBodyProps {
 }
 
 /**
- * The editor body: a `TugTabBar`, the active tab's panel, and a Done button.
+ * The editor body: a `TugTabs` strip, the active tab's panel, and a Done button.
  * Owns the store (one per open, loaded on mount) and the active tab.
  *
- * The tab bar is a fixed set ([TAB_CARDS], non-closable, `addable={false}`).
+ * The tab strip is a fixed set ([TAB_ITEMS]).
  * Per [L11] it emits `selectTab` through the chain; the body's
  * `useResponderForm` responder handles it and updates the active tab
  * (structural state — which panel mounts). The selected-tab highlight is the
@@ -687,7 +680,7 @@ function PermissionRulesSheetBody({
   const [tab, setTab] = useState<TabId>("allow");
   const active = TABS.find((t) => t.id === tab) ?? TABS[1];
 
-  // TugTabBar dispatches `selectTab` through the chain to this responder.
+  // TugTabs dispatches `selectTab` through the chain to this responder.
   const tabBarId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     selectTab: { [tabBarId]: (id: string) => setTab(id as TabId) },
@@ -718,12 +711,10 @@ function PermissionRulesSheetBody({
         className="permission-rules-sheet"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
-        <TugTabBar
-          stackId="permission-rules"
-          cards={TAB_CARDS}
-          activeCardId={tab}
+        <TugTabs
+          items={TAB_ITEMS}
+          value={tab}
           senderId={tabBarId}
-          addable={false}
           className="permission-rules-tabs"
           focusGroup={focusGroup}
           focusOrder={TABBAR_ORDER}

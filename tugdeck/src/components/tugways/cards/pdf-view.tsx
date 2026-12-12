@@ -106,9 +106,9 @@ import { usePageZoom } from "@/lib/page-zoom-store";
 import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
 import { Check } from "lucide-react";
 import {
-  PdfContextMenu,
-  type PdfContextMenuEntry,
-} from "./pdf-context-menu";
+  TugContextMenu,
+  type TugContextMenuEntry,
+} from "../tug-context-menu";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { commandShortcut, keymapRegistry } from "@/components/tugways/keymap-registry";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
@@ -707,7 +707,7 @@ export function PdfView({
   // one implementation rather than a parallel command path ([L11]). The
   // active mode and zoom are marked with the item's existing `icon` slot —
   // where a checkmark belongs, and where Preview puts it.
-  const menuItems: PdfContextMenuEntry<string>[] = [
+  const menuItems: TugContextMenuEntry<string>[] = [
     modeItem("continuous", "Continuous Scroll", pageMode),
     modeItem("single", "Single Page", pageMode),
     modeItem("two", "Two Pages", pageMode),
@@ -749,7 +749,7 @@ export function PdfView({
 
   return (
     <ResponderScope>
-      <PdfContextMenu items={menuItems}>
+      <TugContextMenu items={menuItems}>
         <div
           ref={(node) => {
             scrollerRef.current = node;
@@ -783,7 +783,7 @@ export function PdfView({
               : null}
           </div>
         </div>
-      </PdfContextMenu>
+      </TugContextMenu>
     </ResponderScope>
   );
 }
@@ -802,7 +802,7 @@ function modeItem(
   mode: PdfPageMode,
   label: string,
   active: PdfPageMode,
-): PdfContextMenuEntry<string> {
+): TugContextMenuEntry<string> {
   return {
     action: TUG_ACTIONS.SET_PAGE_MODE,
     value: mode,

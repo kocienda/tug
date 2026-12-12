@@ -401,7 +401,7 @@ export function SessionPlacard({
             data-placard-close=""
             tabIndex={-1}
             aria-label={closeLabel}
-            title={closeLabel}
+            tooltip={closeLabel}
             onClick={onClose}
           />
         ) : null}

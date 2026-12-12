@@ -47,7 +47,7 @@ const CHIP_CONTENT = `${CHIP} [data-slot="ai-chip-value"]`;
 const SHEET = '[data-slot="tug-sheet"]';
 const MODE_ROW = `${SHEET} [data-testid="ai-config-mode"]`;
 const MODE_SEGMENT = (value: string): string =>
-  `${MODE_ROW} [data-choice-value="${value}"]`;
+  `${MODE_ROW} [data-segment-value="${value}"]`;
 const AUTO_OPTION = MODE_SEGMENT("auto");
 // The sheet commits on OK, not on segment click — it is a transaction.
 const SHEET_OK = `${SHEET} [data-slot="ai-config-ok"]`;
@@ -156,10 +156,10 @@ describe.skipIf(!SHOULD_RUN)(
           // The row offers every mode, and exactly the current one is active.
           const sheetState = await app.body("A").evalJS<{ total: number; active: string[] }>(
             `(function(){
-              var segs = document.querySelectorAll(${JSON.stringify(`${MODE_ROW} [data-choice-value]`)});
+              var segs = document.querySelectorAll(${JSON.stringify(`${MODE_ROW} [data-segment-value]`)});
               var active = [];
               for (var i = 0; i < segs.length; i++) {
-                if (segs[i].getAttribute('data-state') === 'active') {
+                if (segs[i].getAttribute('data-state') === 'on') {
                   active.push(segs[i].textContent.trim());
                 }
               }
@@ -177,7 +177,7 @@ describe.skipIf(!SHOULD_RUN)(
           await app.body("A").waitForCondition<boolean>(
             `(function(){
               var s = document.querySelector(${JSON.stringify(AUTO_OPTION)});
-              return s !== null && s.getAttribute('data-state') === 'active';
+              return s !== null && s.getAttribute('data-state') === 'on';
             })()`,
             { timeoutMs: 4000 },
           );

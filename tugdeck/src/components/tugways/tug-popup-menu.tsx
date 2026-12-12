@@ -1,8 +1,25 @@
 /**
- * TugPopupMenu — Internal building block for popup menus.
+ * TugPopupMenu — a popup menu opened from a trigger the caller draws.
  *
- * Internal building block — app code should use TugPopupButton instead.
- * Composed by TugPopupButton (convenience wrapper) and TugTabBar (overflow/add menus).
+ * The primitive for every menu that drops from a control: an icon button, a
+ * badge, a tab bar's overflow, a title bar's `…`. `TugPopupButton` is its
+ * preset, which supplies the outlined chevron trigger and nothing else.
+ *
+ * ## Items dispatch, or report a private choice
+ *
+ * An item carrying an `action` is dispatched by the menu itself when it is
+ * picked: `{ action, value, sender: senderId, phase: "discrete" }` goes to
+ * the parent responder through `useControlDispatch().dispatchForContinuation`,
+ * and any continuation it returns runs at once [L11]. An item with no
+ * `action` is a choice private to the view that opened the menu, and is
+ * reported by `onSelect(id)` instead. Both run at the same moment of the
+ * pick (see `selectAtBlinkStart`), inside the window the blink guard holds,
+ * so the menu's own dispatch never dismisses it. Items inside a sub-menu
+ * dispatch the same way.
+ *
+ * `TugMenuItemContent` is the one renderer of an item's content — its check,
+ * icon, label, shortcut and hint — shared by this menu, the editor's context
+ * menu and `TugContextMenu`; each keeps its own item element and handlers.
  *
  * Wraps @radix-ui/react-dropdown-menu directly (no shadcn intermediary).
  * Callers pass a `trigger` ReactNode; TugPopupMenu wraps it in a Radix
@@ -68,9 +85,9 @@
  * **Law citations:** [L06] [L11] [L19]
  */
 
-import "../tug-menu.css";
+import "./tug-menu.css";
 
-import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { afterGesture } from "@/lib/gesture-scope";
 import { Check, ChevronRight } from "lucide-react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
@@ -81,7 +98,10 @@ import { useOpenMenuClaim } from "@/components/tugways/use-open-menu-claim";
 import { TugSheetStackingContext } from "@/components/tugways/tug-sheet-stacking-context";
 import { cn } from "@/lib/utils";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
-import { sequencePopupMenuActivation } from "./tug-popup-menu-activation";
+import type { TugAction } from "./action-vocabulary";
+import { useControlDispatch } from "./use-control-dispatch";
+import { sequencePopupMenuActivation } from "./internal/tug-popup-menu-activation";
+import { TugTooltip } from "./tug-tooltip";
 
 // ---- Types ----
 
@@ -107,8 +127,19 @@ export const TugPopupMenuTriggerContext =
 
 /** A single selectable item in a TugPopupMenu. */
 export interface TugPopupMenuItem {
-  /** Unique identifier for this item. Passed to onSelect when clicked. */
+  /**
+   * Unique identifier for this item. Passed to `onSelect` when an item with
+   * no `action` is picked.
+   */
   id: string;
+  /**
+   * The responder-chain action this item dispatches when picked, carrying
+   * `value` and the menu's `senderId` [L11]. Absent, the pick is a private
+   * choice reported by the menu's `onSelect`.
+   */
+  action?: TugAction;
+  /** Payload of the dispatched `action`. Ignored on an item with no `action`. */
+  value?: unknown;
   /** Display label for this item. */
   label: string;
   /** Optional icon node rendered before the label. */
@@ -185,12 +216,21 @@ export interface TugPopupMenuProps
   trigger: React.ReactNode;
   /** List of entries to display in the popup menu. Accepts items, separators, and labels. */
   items: TugPopupMenuEntry[];
-  /** Called with the selected item's id when an item is clicked. */
-  onSelect: (id: string) => void;
   /**
-   * Run {@link onSelect} as the confirmation blink starts instead of when it
-   * ends. Default `false`: the pick waits out the blink, then `onSelect` runs
-   * and the menu closes.
+   * Called with the picked item's id when the item carries no `action` — a
+   * choice private to the view that opened the menu. An item with an
+   * `action` is dispatched instead, and this is not called for it.
+   */
+  onSelect?: (id: string) => void;
+  /**
+   * Stable opaque sender id for the dispatches of items that carry an
+   * `action`. Auto-derived via `useId()` if omitted. [L11]
+   */
+  senderId?: string;
+  /**
+   * Run the pick (the item's dispatch, or {@link onSelect}) as the
+   * confirmation blink starts instead of when it ends. Default `false`: the
+   * pick waits out the blink, then runs, and the menu closes.
    *
    * Set it on a menu whose pick has a visible effect the user is waiting on —
    * the workspace row's theme menu applies its theme this way, so the theme
@@ -237,6 +277,86 @@ export interface TugPopupMenuProps
   onOpenChange?: (open: boolean) => void;
   /** data-testid for the menu content element. */
   "data-testid"?: string;
+  /**
+   * The phrase a `TugTooltip` shows over the trigger. With it set, the
+   * trigger stands inside a `.tug-popup-menu-tooltip-anchor` span the tooltip
+   * hangs from, so a disabled trigger — which takes no pointer events — still
+   * raises the tooltip that says why ([L31]).
+   */
+  tooltip?: React.ReactNode;
+  /** A chord chip for {@link tooltip}, written as the user types it. */
+  tooltipShortcut?: string;
+  /**
+   * The command whose bound chord {@link tooltip} shows, read from the keymap
+   * registry. Wins over {@link tooltipShortcut}.
+   */
+  tooltipAction?: string;
+}
+
+// ---- TugMenuItemContent ----
+
+/** Props for {@link TugMenuItemContent}. */
+export interface TugMenuItemContentProps {
+  /**
+   * Check state. Defined, the content reserves the leading check column and
+   * draws the mark when `true`; `undefined` draws no column.
+   */
+  selected?: boolean;
+  /** Icon drawn before the label. */
+  icon?: React.ReactNode;
+  /** The item's label. */
+  label: React.ReactNode;
+  /** A shortcut label drawn at the trailing edge; presentational and `aria-hidden`. */
+  shortcut?: string;
+  /**
+   * Secondary text after the label — a disabled item's reason ("Not on a
+   * shared sidebar"); drawn only while `disabled` is true.
+   */
+  description?: string;
+  /** Whether the item is disabled; gates {@link description}. */
+  disabled?: boolean;
+}
+
+/**
+ * The content of one menu item — its check, icon, label, shortcut and
+ * description spans, in that order. Every menu renders its items' content with this and
+ * keeps its own item element, since each element carries the menu's own
+ * behaviour (Radix selection, the editor menu's focus-keeping mouse-down).
+ * The shortcut is `aria-hidden`: the item's accessible name is its label.
+ *
+ * @no-element — renders a fragment of spans inside its caller's item.
+ */
+export function TugMenuItemContent({
+  selected,
+  icon,
+  label,
+  shortcut,
+  description,
+  disabled,
+}: TugMenuItemContentProps): React.ReactElement {
+  return (
+    <>
+      {selected !== undefined && (
+        <span className="tug-menu-item-check" aria-hidden="true">
+          {selected ? <Check /> : null}
+        </span>
+      )}
+      {icon !== undefined && (
+        <span className="tug-menu-item-icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <span className="tug-menu-item-label">{label}</span>
+      {shortcut !== undefined && (
+        <span className="tug-menu-item-shortcut" aria-hidden="true">
+          {shortcut}
+        </span>
+      )}
+      {disabled === true && description !== undefined && (
+        <span className="tug-menu-item-hint">{description}</span>
+      )}
+    </>
+  );
 }
 
 // ---- TugPopupMenu ----
@@ -268,6 +388,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     trigger,
     items,
     onSelect,
+    senderId,
     selectAtBlinkStart = false,
     align = "start",
     side,
@@ -276,12 +397,21 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     open: openProp,
     onOpenChange,
     "data-testid": dataTestId,
+    tooltip,
+    tooltipShortcut,
+    tooltipAction,
     className,
     ...rest
   },
   ref,
 ) {
   const overlayRoot = useCanvasOverlay();
+
+  // Chain dispatch for items that carry an `action` [L11]. Outside a
+  // provider the dispatch is a no-op.
+  const { dispatchForContinuation } = useControlDispatch();
+  const fallbackSenderId = useId();
+  const effectiveSenderId = senderId ?? fallbackSenderId;
 
   // Popup-in-sheet z-tier elevation per [D09]. When the menu's React
   // tree is rendered inside a `<TugSheetContent>`, the sheet provides
@@ -387,7 +517,24 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     ignoreDispatch: () => blinkingRef.current,
   });
 
-  function handleItemSelect(id: string, event: Event) {
+  // The pick itself: an item with an `action` is dispatched through the
+  // chain and its continuation run; one without is a private choice
+  // reported by `onSelect`. [P11]
+  function pick(item: TugPopupMenuItem): void {
+    if (item.action !== undefined) {
+      const { continuation } = dispatchForContinuation({
+        action: item.action,
+        value: item.value,
+        sender: effectiveSenderId,
+        phase: "discrete",
+      });
+      continuation?.();
+      return;
+    }
+    onSelect?.(item.id);
+  }
+
+  function handleItemSelect(item: TugPopupMenuItem, event: Event) {
     // Prevent Radix from immediately closing the menu.
     event.preventDefault();
 
@@ -429,8 +576,8 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     // state (setOpen(false)) rather than synthesizing a document-level
     // Escape keydown. blinkingRef stays true from here until the blink
     // settles, across the onSelect call in either timing, so that any chain
-    // dispatches issued by the handler (e.g., TugPopupButton's
-    // sendToFirstResponderForContinuation) are skipped by the
+    // dispatches issued by the pick (an item's own `action`, or what an
+    // `onSelect` handler sends) are skipped by the
     // observeDispatch subscription above and do not double-close the
     // menu. [D01]
     //
@@ -446,7 +593,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
       }).finished,
       {
         selectAtBlinkStart,
-        select: () => onSelect(id),
+        select: () => pick(item),
         finish: () => {
           blinkingRef.current = false;
           setOpen(false);
@@ -516,12 +663,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
               // ahead of Radix's pointer-grace heuristic.
               onPointerEnter={() => setOpenSubKey(subKey)}
             >
-              {entry.icon !== undefined && (
-                <span className="tug-menu-item-icon" aria-hidden="true">
-                  {entry.icon}
-                </span>
-              )}
-              <span className="tug-menu-item-label">{entry.label}</span>
+              <TugMenuItemContent icon={entry.icon} label={entry.label} />
               <span className="tug-menu-sub-chevron" aria-hidden="true">
                 <ChevronRight size={12} />
               </span>
@@ -544,7 +686,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
           className="tug-menu-item"
           data-item-id={item.id}
           disabled={item.disabled}
-          onSelect={(event) => handleItemSelect(item.id, event)}
+          onSelect={(event) => handleItemSelect(item, event)}
           // Hovering a plain root item dismisses any open sub-menu.
           // Nested items leave `openSubKey` alone — the cursor is
           // inside the sub-menu they belong to.
@@ -553,25 +695,14 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
             ? { role: "menuitemradio", "aria-checked": item.selected }
             : {})}
         >
-          {item.selected !== undefined && (
-            <span className="tug-menu-item-check" aria-hidden="true">
-              {item.selected ? <Check /> : null}
-            </span>
-          )}
-          {item.icon !== undefined && (
-            <span className="tug-menu-item-icon" aria-hidden="true">
-              {item.icon}
-            </span>
-          )}
-          <span className="tug-menu-item-label">{item.label}</span>
-          {item.shortcut !== undefined && (
-            <span className="tug-menu-item-shortcut" aria-hidden="true">
-              {item.shortcut}
-            </span>
-          )}
-          {item.disabled === true && item.hint !== undefined && (
-            <span className="tug-menu-item-hint">{item.hint}</span>
-          )}
+          <TugMenuItemContent
+            selected={item.selected}
+            icon={item.icon}
+            label={item.label}
+            shortcut={item.shortcut}
+            description={item.hint}
+            disabled={item.disabled}
+          />
         </DropdownMenuPrimitive.Item>
       );
     });
@@ -580,9 +711,15 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
   return (
     <TugPopupMenuTriggerContext.Provider value={openHandle}>
     <DropdownMenuPrimitive.Root open={open} onOpenChange={handleOpenChange}>
-      <DropdownMenuPrimitive.Trigger asChild>
-        {trigger}
-      </DropdownMenuPrimitive.Trigger>
+      {tooltip === undefined ? (
+        <DropdownMenuPrimitive.Trigger asChild>{trigger}</DropdownMenuPrimitive.Trigger>
+      ) : (
+        <TugTooltip content={tooltip} shortcut={tooltipShortcut} action={tooltipAction}>
+          <span className="tug-popup-menu-tooltip-anchor">
+            <DropdownMenuPrimitive.Trigger asChild>{trigger}</DropdownMenuPrimitive.Trigger>
+          </span>
+        </TugTooltip>
+      )}
       <DropdownMenuPrimitive.Portal container={overlayRoot}>
         <DropdownMenuPrimitive.Content
           ref={ref}

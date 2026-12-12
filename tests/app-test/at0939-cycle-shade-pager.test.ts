@@ -87,8 +87,8 @@ const LIST = `${SURFACE} [data-slot="cycle-surface-list"]`;
 const FOOT = `${SURFACE} [data-slot="cycle-shade-foot"]`;
 const NAME = `${SURFACE} [data-slot="cycle-surface-name"]`;
 const PAGER = `${FOOT} [data-slot="cycle-shade-pager"]`;
-const GROUP = `${PAGER} [data-slot="tug-choice-group"]`;
-const segment = (page: string): string => `${PAGER} [data-choice-value="${page}"]`;
+const GROUP = `${PAGER} [data-slot="tug-segmented-control"]`;
+const segment = (page: string): string => `${PAGER} [data-segment-value="${page}"]`;
 
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 let scratch: ArcScratchRepo | null = null;
@@ -151,7 +151,7 @@ interface PagerReading {
 const readPager = `(() => {
   const surface = document.querySelector(${JSON.stringify(SURFACE)});
   const pager = document.querySelector(${JSON.stringify(PAGER)});
-  const dots = Array.from(pager?.querySelectorAll("[data-choice-value]") ?? []);
+  const dots = Array.from(pager?.querySelectorAll("[data-segment-value]") ?? []);
   const name = document.querySelector(${JSON.stringify(NAME)});
   const foot = document.querySelector(${JSON.stringify(FOOT)});
   const buttons = Array.from(foot?.querySelectorAll("button") ?? []);
@@ -160,11 +160,11 @@ const readPager = `(() => {
   const last = buttons[buttons.length - 1] ?? null;
   return {
     page: surface?.getAttribute("data-page") ?? null,
-    dots: dots.map((d) => d.getAttribute("data-choice-value")),
+    dots: dots.map((d) => d.getAttribute("data-segment-value")),
     labels: dots.map((d) => (d.textContent ?? "").trim()),
     ink: dots[0] ? getComputedStyle(dots[0]).color : "",
     ground: getComputedStyle(document.querySelector(${JSON.stringify(SHADE)})).backgroundColor,
-    active: dots.filter((d) => d.getAttribute("aria-checked") === "true").map((d) => d.getAttribute("data-choice-value")),
+    active: dots.filter((d) => d.getAttribute("aria-checked") === "true").map((d) => d.getAttribute("data-segment-value")),
     offEdge: pager && name ? Math.round(Math.abs(pager.getBoundingClientRect().left - name.getBoundingClientRect().left) * 10) / 10 : -1,
     verbGap: gaps.length > 0 ? Math.round(Math.max(...gaps)) : 0,
     leadLast: last !== null && last.getAttribute("data-lead") === "true" && Math.abs(last.getBoundingClientRect().right - foot.getBoundingClientRect().right) <= 1,

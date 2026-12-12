@@ -38,7 +38,7 @@
  * the closed list. A consumer whose value is durable writes on the commit —
  * see {@link TugComboBoxProps.senderId}.
  *
- * A caller-supplied `accessory` slots a trailing control beside the field (the
+ * A caller-supplied `trailing` slots a control beside the field (the
  * "escape hatch" — e.g. a native folder picker button). Each item may carry a
  * `trailing` accessory (e.g. a per-row delete), whose clicks neither commit the
  * row nor blur the field.
@@ -68,7 +68,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
 import { TugInput } from "./tug-input";
-import { TUG_ACTIONS } from "./action-vocabulary";
+import { textEntryEvent } from "./internal/text-entry-dispatch";
 import { useControlDispatch } from "./use-control-dispatch";
 import { useTransientDismissal } from "./use-environment";
 import { useFocusable, useFocusManager } from "./use-focusable";
@@ -202,7 +202,7 @@ export interface TugComboBoxProps extends TugComboFieldProps {
    */
   asyncItems?: (query: string) => Promise<TugComboBoxItem[]>;
   /** Trailing "escape" control beside the field (e.g. a Browse button). */
-  accessory?: React.ReactNode;
+  trailing?: React.ReactNode;
   /** Leading control beside the field, rendered before the input (e.g. a Browse button). */
   leadingAccessory?: React.ReactNode;
   /**
@@ -233,7 +233,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
       seed,
       asyncItems,
       menuMode = false,
-      accessory,
+      trailing,
       leadingAccessory,
       normalizeOnClose,
       senderId,
@@ -265,18 +265,18 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
     const sender = senderId ?? fallbackSenderId;
     const onChange = useCallback(
       (next: string) => {
-        dispatch({ action: TUG_ACTIONS.SET_VALUE, value: next, sender, phase: "change" });
+        dispatch(textEntryEvent("change", sender, next));
       },
       [dispatch, sender],
     );
     const onSettle = useCallback(
       (next: string) => {
-        dispatch({ action: TUG_ACTIONS.SET_VALUE, value: next, sender, phase: "commit" });
+        dispatch(textEntryEvent("commit", sender, next));
       },
       [dispatch, sender],
     );
     const onSubmit = useCallback(() => {
-      dispatch({ action: TUG_ACTIONS.SUBMIT, sender, phase: "discrete" });
+      dispatch(textEntryEvent("submit", sender));
     }, [dispatch, sender]);
     // The highlighted row and the list's anchor are appearance: they live in a
     // ref and are written to the DOM ([L06]), so a hover or an arrow key moves
@@ -774,7 +774,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
             <ChevronDown aria-hidden="true" size={14} />
           </button>
         )}
-        {accessory}
+        {trailing}
         {listShown &&
           createPortal(
             <ul

@@ -56,7 +56,7 @@
  * — omits the item instead, which is a different thing: what is constant per
  * surface is the menu, and a permanently dead row is not information.
  *
- * `TugEditorContextMenu` rather than the Radix-backed `PdfContextMenu`, for the
+ * `TugEditorContextMenu` rather than the Radix-backed `TugContextMenu`, for the
  * reason `useCopyableText` uses it: its items write to the clipboard inside the
  * mousedown, and it moves no focus — a row is chrome, and a copy from it must
  * not take the key view away from the card the reader is working in.

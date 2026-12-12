@@ -25,7 +25,7 @@ import type { CardCloseDecision } from "@/lib/card-close-guard";
 import type { CardCloseAdvice } from "@/lib/card-close-advice";
 import type { ResizeEdge } from "@/lib/pane-chrome-projection";
 import type { SlotFacts } from "@/lib/slot-facts";
-import { TugTabBar } from "@/components/tugways/tug-tab-bar";
+import { PaneTabBar } from "@/components/chrome/pane-tab-bar";
 import {
   CardTitleBar,
   type CardTitleBarHandle,
@@ -181,7 +181,7 @@ export function PaneChrome({
 }: PaneChromeProps) {
   const resolvedAccessory: React.ReactNode | null =
     model.tabs.length > 1 && model.activeCardId !== undefined ? (
-      <TugTabBar
+      <PaneTabBar
         stackId={model.paneId}
         cards={model.tabs}
         activeCardId={model.activeCardId}

@@ -104,7 +104,7 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the drawi
         // side holds, in both layers, so a preview cannot make the side look
         // like a different kind of place.
         await app.body("L").click(
-          `[data-testid="layout-card-sidebar-jots"] [data-choice-value="right"]`,
+          `[data-testid="layout-card-sidebar-jots"] [data-segment-value="right"]`,
         );
         await wait(AFTER_LAND_MS);
         await cursorOnto(app, "layout-card-width", "wide");
@@ -172,7 +172,7 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the drawi
         // it that way. Rest on a segment for longer than any clock and read.
         await hover(
           app,
-          `[data-testid="layout-card-width"] [data-choice-value="wide"]`,
+          `[data-testid="layout-card-width"] [data-segment-value="wide"]`,
         );
         await wait(600);
         expect(

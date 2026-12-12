@@ -66,14 +66,14 @@ const APP_DOMAIN = "dev.tugapp.app";
 const PROJECT_DIR_KEY = "default-project-path";
 
 const SETTINGS_SECTION = '[data-testid="settings-card"] [data-testid^="settings-section-"]';
-const SECTION_TAB = (id: string): string => `[data-testid="tug-tab-view-tab-${id}"]`;
+const SECTION_TAB = (id: string): string => `[data-testid="tug-tab-view-list"] [data-tab-value="${id}"]`;
 const PROJECT_DIR_INPUT = '[data-testid="settings-default-project-dir-field"] input';
 const SOFT_TABS = '[data-testid="prompt-editor-option-soft-tabs"]';
 const KEYMAP_ROW_TITLE = ".settings-keymap-row-title";
 const KEYMAP_FILTER_INPUT = '[data-testid="settings-keymap-filter"] input';
 const ABOUT_VERSION = '[data-testid="about-card-version"]';
 const HELLO_TITLE = '[data-testid="hello-world-card-title"]';
-const DEVTOOLS_TAB = (id: string): string => `[data-testid="tug-tab-${id}"]`;
+const DEVTOOLS_TAB = (id: string): string => `[data-testid="devtools-card"] [data-tab-value="${id}"]`;
 const FIELD_ROWS = ".tug-devpanel-field-row";
 const LOG_MESSAGES = ".tug-devlog-row-message";
 const LOG_SOURCES = ".tug-devlog-row-source";

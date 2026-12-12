@@ -312,7 +312,7 @@ describe.skipIf(!SHOULD_RUN)("at0210: Text card masthead + editor options", () =
         // The reason is reachable. A disabled `.tug-button` takes
         // `pointer-events: none`, so the bubble hangs on the anchoring span —
         // hovering the button itself would tell the reader nothing.
-        const anchor = `document.querySelector(${JSON.stringify(REVEAL)}).closest('.tug-pane-title-bar-tooltip-anchor')`;
+        const anchor = `document.querySelector(${JSON.stringify(REVEAL)}).closest('.tug-icon-button-tooltip-anchor')`;
         expect(await body.evalJS<boolean>(`${anchor} !== null`)).toBe(true);
         await body.evalJS<null>(
           `(function () {

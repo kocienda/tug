@@ -158,7 +158,7 @@ export function markedSlots(layout: App | BodyApp): Promise<number[]> {
 /** The arrangement pressing this mark would set — always the one NOT in force.
  *  `layout` is the Layout card's page (`app.body("L")`). */
 export function placeOffers(layout: App | BodyApp, key: string): Promise<string | null> {
-  return layout.getElementAttribute(placeMark(key), "data-choice-value");
+  return layout.getElementAttribute(placeMark(key), "data-segment-value");
 }
 
 export async function setSlotMode(

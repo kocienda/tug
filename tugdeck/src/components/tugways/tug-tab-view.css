@@ -1,18 +1,3 @@
-/* @tug-pairings {
-  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content
-  --tug7-element-global-text-normal-default-rest | --tug7-surface-selection-primary-normal-quiet-rest | content
-  --tug7-element-global-text-normal-default-rest | --tug7-surface-tab-primary-normal-plain-hover | content
-} */
-
-/**
- * @tug-pairings
- * | Element                                          | Surface                                            | Role    | Context                                      |
- * |--------------------------------------------------|----------------------------------------------------|---------|----------------------------------------------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-sunken-rest   | content | .tug-tab-view-tab (color on the list band)   |
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-selection-primary-normal-quiet-rest | content | .tug-tab-view-tab[data-active="true"] (bg)   |
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-tab-primary-normal-plain-hover      | content | .tug-tab-view-tab:hover (background-color)   |
- */
-
 /* ----------------------------------------------------------------------------
    .tug-tab-view — vertical master/detail tab layout
    ----------------------------------------------------------------------------
@@ -31,94 +16,18 @@
   font-family: var(--tug-font-family-sans);
 }
 
-/* The master column. A step down from the pane surface (the same `sunken`
-   tone the theme skeleton guarantees contrast for on every theme), so the
-   sidebar reads as the fixed chrome and the detail as the page. It scrolls
-   only if the tab set outgrows the card — normally it holds still. */
+/* The master column: a vertical `TugTabs`, whose look — the sunken band, the
+   column of rows, each tab — is the tab strip's (`tug-tabs.css`). Here is only
+   how the tab view lays the column out: its width, its inset, and that it
+   scrolls only if the tab set outgrows the card — normally it holds still. */
 .tug-tab-view-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xs);
   flex: none;
   width: var(--tugx-tab-view-list-width, 190px);
   box-sizing: border-box;
   padding: var(--tug-space-lg) var(--tug-space-md);
   overflow-y: auto;
-  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
-  user-select: none;
 }
 
-/* One sidebar entry: icon + label, left-aligned, a soft rounded row. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
-.tug-tab-view-tab {
-  display: flex;
-  align-items: center;
-  gap: var(--tug-space-sm);
-  padding: var(--tug-space-sm) var(--tug-space-md);
-  border: none;
-  border-radius: var(--tug-radius-sm);
-  background-color: transparent;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: var(--tug-font-size-sm);
-  font-family: var(--tug-font-family-sans);
-  text-align: left;
-  cursor: default;
-  user-select: none;
-  transition:
-    background-color var(--tug-motion-duration-fast) var(--tug-motion-easing-standard);
-}
-
-/* The committed selection is the role-resolved quiet wash — the same ramp a
-   selected list row wears ([P03]), so "the chosen section" and "the chosen
-   row" are one mark across the app. A wash, not an accent slab: the label
-   keeps its own color and the icon its own weight. */
-.tug-tab-view-tab[data-active="true"] {
-  background-color: var(--tug7-surface-selection-primary-normal-quiet-rest);
-}
-
-.tug-tab-view-tab:not([data-active="true"]):not(:disabled):hover {
-  background-color: var(--tug7-surface-tab-primary-normal-plain-hover);
-}
-
-.tug-tab-view-tab:disabled {
-  opacity: 0.4;
-}
-
-.tug-tab-view-tab-icon {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.tug-tab-view-tab-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ----------------------------------------------------------------------------
-   Focus language — item-group treatment ([P01]/[P02]/[P08])
-   ----------------------------------------------------------------------------
-   The sidebar is ONE Tab stop, and the WHOLE of its keyboard mark is the ring
-   on the tab under the cursor. The list commits live, so the cursor always
-   rides the selected tab. The list itself shows nothing: it is the key view, so
-   the global leaf ring in `focus-ring.css` would stroke it, and a rectangle
-   around the whole sidebar just outside a rectangle around one row inside it is
-   one mark drawn twice. Suppress it — see `styles/focus-ring.css`.
-
-   `data-key-within` goes with it: never a descend target, same transient-stamp
-   note as tug-tab-bar.css.
-   ----------------------------------------------------------------------------- */
-
-.tug-tab-view-list:is([data-key-view-kbd], [data-key-within]) {
-  outline: none;
-}
-
-.tug-tab-view-tab[data-key-cursor] {
-  outline: none;
-  box-shadow: inset 0 0 0 var(--tugx-focus-ring-width) var(--tugx-focus-ring);
-}
 
 /* ----------------------------------------------------------------------------
    Detail

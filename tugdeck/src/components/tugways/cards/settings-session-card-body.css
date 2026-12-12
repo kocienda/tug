@@ -47,7 +47,7 @@
 
 /* Override the choice group's intrinsic `fit-content` so the grid cell
    stretches it to the (max-content) control-column width. */
-.settings-session-card-key-choice.tug-choice-group {
+.settings-session-card-key-choice.tug-segmented-control {
   width: auto;
   min-width: 0;
 }

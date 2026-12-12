@@ -82,7 +82,7 @@ import {
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 
 import { Cue } from "./cue";
-import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl, type TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
 import { useOuterScrollport } from "@/components/tugways/internal/outer-scrollport-context";
@@ -760,7 +760,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
     innerRef: rootRef,
     outerScrollportRef,
   });
-  // The view-toggle is a `TugChoiceGroup` (a `div[role=radiogroup]`),
+  // The view-toggle is a `TugSegmentedControl` (a `div[role=radiogroup]`),
   // not a single button — `viewToggleRef` points at the choice
   // group's root so the position-stable hook anchors against the
   // cluster as a whole. Activating any segment dispatches
@@ -797,8 +797,8 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
   // ---- View-toggle responder form -------------------------------------
   //
   // The view-toggle migrated from a `TugPushButton` (label-flipping
-  // `widthStabilize` shim) to a `TugChoiceGroup` (two visible
-  // segments — Side by side, Inline). TugChoiceGroup is a control
+  // `widthStabilize` shim) to a `TugSegmentedControl` (two visible
+  // segments — Side by side, Inline). TugSegmentedControl is a control
   // per [L11]: clicking a segment dispatches `selectValue` with the
   // segment's value and the configured `senderId`. DiffBlock is the
   // responder for `viewMode`, so it registers a `selectValue`
@@ -859,12 +859,12 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
   });
 
   // Choice items are module-level constants (immutable) so the
-  // observer-driven sliding indicator inside TugChoiceGroup doesn't
+  // observer-driven sliding indicator inside TugSegmentedControl doesn't
   // re-attach on every render. The labels match the user-facing
   // language; aria-label echoes the label (icon-only segments would
   // require aria-label, but ours carry visible text — the aria-label
   // here is for symmetry across the items array).
-  const viewToggleItems = React.useMemo<TugChoiceItem[]>(
+  const viewToggleItems = React.useMemo<TugSegmentedControlItem[]>(
     () => [
       {
         value: "side-by-side",
@@ -1114,7 +1114,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
   // library — the contract (position-stable click, ghost
   // typography, 2xs scale, focus-refuse, confirmation flash,
   // width-stabilize for Copy, follow-bottom release for fold) is
-  // encapsulated there. View-toggle is a `TugChoiceGroup`
+  // encapsulated there. View-toggle is a `TugSegmentedControl`
   // — both segments visible at all times via the ghost emphasis
   // bracket frame.
   const hunkCountWord = hunks.length === 1 ? "hunk" : "hunks";
@@ -1126,7 +1126,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
   // both compositions. Copy and the whole-block fold are owned by the
   // chrome header, so they render only in the standalone header below.
   const viewToggle = empty ? null : (
-    <TugChoiceGroup
+    <TugSegmentedControl
       ref={viewToggleRef}
       className="tugx-diff-view-toggle"
       data-slot={DATA_SLOT_VIEW_TOGGLE}
@@ -1220,7 +1220,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
                 role="muted"
                 align="start"
                 mono
-                icon={<TugDisclosure expanded={!isHunkCollapsed} />}
+                icon={<TugDisclosure open={!isHunkCollapsed} />}
                 aria-expanded={!isHunkCollapsed}
                 aria-label={isHunkCollapsed ? "Expand hunk" : "Collapse hunk"}
                 onClick={() => toggleHunk(hunkKey(index))}

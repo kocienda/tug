@@ -178,7 +178,7 @@ describe.skipIf(!SHOULD_RUN)("AT0560: a standing offer on an open card", () => {
         // landing mode come up together, and a toggle sent into the middle of
         // that is a race rather than a gesture.
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('${ROUTE_GROUP} button[data-choice-value="changes"]')?.getAttribute("data-state") === "active"`,
+          `document.querySelector('${ROUTE_GROUP} button[data-segment-value="changes"]')?.getAttribute("data-state") === "on"`,
           { timeoutMs: 30000 },
         );
         await app.body("A").waitForCondition<boolean>(
@@ -190,7 +190,7 @@ describe.skipIf(!SHOULD_RUN)("AT0560: a standing offer on an open card", () => {
         // outlives the leaving by however long its exit takes, and under the
         // harness's suppressed motion that is not a duration worth waiting on.
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('${ROUTE_GROUP} button[data-choice-value="prompt"]')?.getAttribute("data-state") === "active"`,
+          `document.querySelector('${ROUTE_GROUP} button[data-segment-value="prompt"]')?.getAttribute("data-state") === "on"`,
           { timeoutMs: 30000 },
         );
 

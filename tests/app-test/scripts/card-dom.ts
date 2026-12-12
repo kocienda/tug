@@ -63,7 +63,7 @@ export const CARD_SELECTORS = [
   "__tug.getCardStateBag(",
   "keyboardInCardHost(",
   "ROUTE_CHOICE",
-  '[data-slot="tug-choice-group"][aria-label="Route"]',
+  '[data-slot="tug-segmented-control"][aria-label="Route"]',
   ".cm-editor",
   ".cm-content",
   '[data-slot="tug-prompt-entry"]',
@@ -86,7 +86,7 @@ export const CHROME_SELECTORS = [
 ] as const;
 
 /** Selectors only a Session card's DOM holds, so a reach with no named card is the Session card's. */
-const SESSION_SELECTORS = ["ROUTE_CHOICE", '[data-slot="tug-choice-group"][aria-label="Route"]', '[data-slot="tug-prompt-entry"]'];
+const SESSION_SELECTORS = ["ROUTE_CHOICE", '[data-slot="tug-segmented-control"][aria-label="Route"]', '[data-slot="tug-prompt-entry"]'];
 
 /** A kind's root selector, as `body-grounding/_kinds.ts` lists it. */
 export interface KindRoot {

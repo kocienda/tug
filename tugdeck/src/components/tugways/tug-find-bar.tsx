@@ -58,7 +58,7 @@ import { TugEntryShell } from "@/components/tugways/tug-entry-shell";
 import { FindWrapOverlay } from "@/components/tugways/chrome/find-wrap-overlay";
 import { TugFindCluster } from "@/components/tugways/internal/tug-find-cluster";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import {
   TugTextEditor,
   type TugTextEditorDelegate,
@@ -506,7 +506,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
               // inherits it. [L11]
               data-tug-focus="refuse"
             >
-              <TugActionTooltip
+              <TugTooltip
                 // Escape's own command — the chord the tooltip shows for this
                 // button is the one that does the same thing without it.
                 action={TUG_ACTIONS.CANCEL_DIALOG}
@@ -521,7 +521,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                   aria-label="Close find bar"
                   icon={<X size={16} strokeWidth={2.5} />}
                 />
-              </TugActionTooltip>
+              </TugTooltip>
             </div>
           }
           toolbarTrailing={
@@ -536,7 +536,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                 focusGroup={focusGroup}
                 focusOrder={focusOrderBase + FIND_STOP_OPTIONS + toolbarStopShift}
               />
-              <TugActionTooltip
+              <TugTooltip
                 action={TUG_ACTIONS.FIND_PREVIOUS}
                 content="Go to the previous match"
               >
@@ -554,8 +554,8 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                   focusGroup={focusGroup}
                   focusOrder={focusOrderBase + FIND_STOP_PREVIOUS + toolbarStopShift}
                 />
-              </TugActionTooltip>
-              <TugActionTooltip
+              </TugTooltip>
+              <TugTooltip
                 action={TUG_ACTIONS.FIND_NEXT}
                 content="Go to the next match"
               >
@@ -575,13 +575,13 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                   focusGroup={focusGroup}
                   focusOrder={focusOrderBase + FIND_STOP_NEXT + toolbarStopShift}
                 />
-              </TugActionTooltip>
+              </TugTooltip>
               {replaceRowShown ? (
                 // Replace and Replace All end the toolbar, past every control the bar
                 // always has: they act on what the search found, so they
                 // follow the controls that find it.
                 <>
-                  <TugActionTooltip
+                  <TugTooltip
                     action={TUG_ACTIONS.FIND_REPLACE_NEXT}
                     content="Replace this match and go to the next"
                   >
@@ -597,8 +597,8 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                     >
                       Replace
                     </TugPushButton>
-                  </TugActionTooltip>
-                  <TugActionTooltip
+                  </TugTooltip>
+                  <TugTooltip
                     action={TUG_ACTIONS.FIND_REPLACE_ALL}
                     content="Replace every match"
                   >
@@ -614,7 +614,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
                     >
                       Replace All
                     </TugPushButton>
-                  </TugActionTooltip>
+                  </TugTooltip>
                 </>
               ) : null}
             </>

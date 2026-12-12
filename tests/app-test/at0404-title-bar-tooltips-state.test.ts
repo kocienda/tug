@@ -23,7 +23,7 @@
  * @covers tugdeck/src/components/chrome/tug-pane.tsx
  * @covers tugdeck/src/lib/pane-title-bar-items-store.ts
  * @covers tugdeck/src/components/tugways/tug-pane.css
- * @covers tugdeck/src/components/tugways/tug-action-tooltip.tsx
+ * @covers tugdeck/src/components/chrome/card-title-bar.tsx
  * @covers tugdeck/src/components/tugways/tug-tooltip.tsx
  * @covers tugdeck/src/components/tugways/tug-tooltip.css
  * @family at0404-title-bar-tooltips

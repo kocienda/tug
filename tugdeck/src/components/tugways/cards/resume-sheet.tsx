@@ -206,7 +206,7 @@ function ResumeSheetBody({
   // the field itself declined (an already-empty query).
   const filterDelegate = useMemo<TugFilterFieldDelegate>(
     () => ({
-      filterFieldDidChangeQuery: setFilterQuery,
+      filterFieldDidChangeValue: setFilterQuery,
       filterFieldDidRequestDismiss: () => {
         onClose();
       },

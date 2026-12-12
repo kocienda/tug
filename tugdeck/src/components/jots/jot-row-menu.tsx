@@ -52,7 +52,7 @@
  *    and folds the clipboard's origins into the jot's own. A jot is a slot the
  *    user keeps something in, so a paste onto one is a re-fill.
  *
- * `TugEditorContextMenu` rather than the Radix-backed `PdfContextMenu`, for the
+ * `TugEditorContextMenu` rather than the Radix-backed `TugContextMenu`, for the
  * reason every menu that writes the clipboard takes it: its items run inside
  * the mousedown and it moves no focus, so a copy from a row cannot take the key
  * view away from the list the reader is arrowing through.

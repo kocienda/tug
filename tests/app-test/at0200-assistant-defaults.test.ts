@@ -209,7 +209,7 @@ async function openSessionCardSection(app: App): Promise<void> {
     `document.querySelector('[data-testid="settings-card"]') !== null`,
     { timeoutMs: 8000 },
   );
-  await kindBody(app, "settings").click('[data-testid="tug-tab-view-tab-sessionCard"]');
+  await kindBody(app, "settings").click('[data-testid="tug-tab-view-list"] [data-tab-value="sessionCard"]');
   await kindBody(app, "settings").waitForCondition<boolean>(
     `document.querySelector(
       '[data-testid="settings-section-sessionCard"][data-state="open"]',

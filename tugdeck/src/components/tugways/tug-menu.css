@@ -240,7 +240,7 @@ body {
 }
 
 /* Popup-in-sheet z-tier elevation per [D09]. When TugPopupMenu /
-   PdfContextMenu are rendered inside a `<TugSheetContent>`, they read
+   TugContextMenu are rendered inside a `<TugSheetContent>`, they read
    `TugSheetStackingContext` and add `tug-menu-in-dialog` to the
    portaled content. The class wins over the base z-index because it
    appears later in the cascade for elements with the same specificity.
@@ -399,4 +399,17 @@ body {
   font-weight: var(--tug-font-weight-medium, 500);
   padding: var(--tug-space-xs) var(--tug-space-sm);
   user-select: none;
+}
+
+/* ============================================================================
+   Trigger tooltip anchor
+   ========================================================================= */
+
+/* The span a popup menu's tooltip hangs from when the menu carries one. It
+   needs a rect of its own — a `contents` box has none — and that rect must be
+   the trigger's: as an inline-flex box it shrink-wraps the one trigger inside
+   it, so the row measures the same with the span as without. */
+.tug-popup-menu-tooltip-anchor {
+  display: inline-flex;
+  align-items: center;
 }

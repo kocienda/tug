@@ -60,7 +60,7 @@
  * writes, off the same {@link atomSegmentFor} rule, so a commit copied from a
  * receipt header and a commit copied from a prose mention are the same bytes.
  *
- * `TugEditorContextMenu` rather than the Radix-backed `PdfContextMenu`, for the
+ * `TugEditorContextMenu` rather than the Radix-backed `TugContextMenu`, for the
  * reason {@link useSessionIdentityMenu} uses it: its items write to the
  * clipboard inside the mousedown, and it moves no focus — a History row is
  * chrome, and a copy from it must not take the key view away from the shade's

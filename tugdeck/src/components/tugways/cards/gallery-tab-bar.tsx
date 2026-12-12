@@ -1,12 +1,15 @@
 /**
- * GalleryTabBar — TugTabBar interactive demo for the Component Gallery.
+ * GalleryTabBar — the tab strips, for the Component Gallery.
  *
- * Renders an interactive TugTabBar with tab select/close/add, overflow
- * status display, and bulk-add/reset controls.
+ * An interactive PaneTabBar with tab select/close/add, overflow status
+ * display, and bulk-add/reset controls; a horizontal TugTabs over a fixed
+ * set; and a TugTabView with its vertical list.
  */
 
 import React, { useId, useState, useRef } from "react";
-import { TugTabBar } from "@/components/tugways/tug-tab-bar";
+import { PaneTabBar } from "@/components/chrome/pane-tab-bar";
+import { TugTabs, renderTabIcon, type TugTabsItem } from "@/components/tugways/tug-tabs";
+import { TugTabView, TugTabViewItem } from "@/components/tugways/tug-tab-view";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { getRegistration } from "@/card-registry";
@@ -14,11 +17,11 @@ import type { CardState } from "@/layout-tree";
 import { TugLabel } from "@/components/tugways/tug-label";
 
 // ---------------------------------------------------------------------------
-// TugTabBarDemo
+// PaneTabBarDemo
 // ---------------------------------------------------------------------------
 
 /**
- * Seed tabs used by the TugTabBar gallery demo.
+ * Seed tabs used by the PaneTabBar gallery demo.
  *
  * Six initial tabs give enough content to trigger collapse/overflow in a
  * reasonably sized card without requiring the user to add tabs manually.
@@ -34,19 +37,19 @@ const DEMO_INITIAL_TABS: readonly CardState[] = [
 ];
 
 /**
- * TugTabBarDemo -- standalone TugTabBar demo with overflow status display.
+ * PaneTabBarDemo -- standalone PaneTabBar demo with overflow status display.
  *
- * Renders a TugTabBar with enough initial tabs to demonstrate progressive
+ * Renders a PaneTabBar with enough initial tabs to demonstrate progressive
  * collapse. An "Add 5 tabs" button adds five tabs at once so overflow
  * is quickly reached. A status line below the bar shows the current overflow
  * stage ("none" | "collapsed" | "overflow") and the count of overflow tabs.
  *
  * The status line is driven by the `onOverflowChange` callback prop, which
- * TugTabBar calls whenever the structural-zone overflow state changes.
+ * PaneTabBar calls whenever the structural-zone overflow state changes.
  *
  * Tab select, close, and add are wired to local state for full interactivity.
  */
-export function TugTabBarDemo() {
+export function PaneTabBarDemo() {
   const [tabs, setTabs] = useState<CardState[]>(() => DEMO_INITIAL_TABS.map((t) => ({ ...t })));
   const [activeTabId, setActiveTabId] = useState<string>(DEMO_INITIAL_TABS[0].id);
   const [lastSelected, setLastSelected] = useState<string | null>(null);
@@ -54,7 +57,7 @@ export function TugTabBarDemo() {
   const [overflowCount, setOverflowCount] = useState<number>(0);
   const nextTabIndexRef = useRef(DEMO_INITIAL_TABS.length + 1);
 
-  // L11 migration via useResponderForm — TugTabBar dispatches selectTab
+  // L11 migration via useResponderForm — PaneTabBar dispatches selectTab
   // and closeTab through the chain. The gensym'd sender id is bound to
   // wrapper setters that drive the local demo state and the
   // last-selected status line.
@@ -77,7 +80,7 @@ export function TugTabBarDemo() {
     });
   };
 
-  // TugTabBar dispatches `addTab` through the chain with the chosen
+  // PaneTabBar dispatches `addTab` through the chain with the chosen
   // componentId as the payload. The demo uses that componentId to
   // build a real tab of that type — looking up the registration for
   // the title so the new tab reflects the user's pick. The sequential
@@ -144,7 +147,7 @@ export function TugTabBarDemo() {
       className="cg-tab-bar-demo"
       ref={responderRef as (el: HTMLDivElement | null) => void}
     >
-      <TugTabBar
+      <PaneTabBar
         stackId="gallery-demo-card"
         cards={tabs}
         activeCardId={activeTabId}
@@ -171,16 +174,88 @@ export function TugTabBarDemo() {
 }
 
 // ---------------------------------------------------------------------------
+// TugTabsDemo / TugTabViewDemo
+// ---------------------------------------------------------------------------
+
+const DEMO_FIXED_TABS: readonly TugTabsItem[] = [
+  { value: "one", label: "One", icon: renderTabIcon("Diamond") },
+  { value: "two", label: "Two", icon: renderTabIcon("Star") },
+  { value: "three", label: "Three", icon: renderTabIcon("Circle") },
+  { value: "four", label: "Disabled", icon: renderTabIcon(undefined), disabled: true },
+];
+
+/** A horizontal `TugTabs` over a fixed set, its selection in local state. */
+export function TugTabsDemo() {
+  const [value, setValue] = useState("one");
+  const senderId = useId();
+  const { ResponderScope, responderRef } = useResponderForm({
+    selectTab: { [senderId]: setValue },
+  });
+  return (
+    <ResponderScope>
+      <div ref={responderRef as (el: HTMLDivElement | null) => void}>
+        <TugTabs
+          items={DEMO_FIXED_TABS}
+          value={value}
+          senderId={senderId}
+          focusGroup="gallery-tugtabs-focus"
+          data-testid="gallery-tugtabs"
+        />
+        <TugLabel size="2xs" volume="calm">{`Selected: ${value}`}</TugLabel>
+      </div>
+    </ResponderScope>
+  );
+}
+
+/** A `TugTabView`: the vertical list and the selected panel. */
+export function TugTabViewDemo() {
+  const [value, setValue] = useState("general");
+  const senderId = useId();
+  const { ResponderScope, responderRef } = useResponderForm({
+    selectTab: { [senderId]: setValue },
+  });
+  return (
+    <ResponderScope>
+      <div
+        ref={responderRef as (el: HTMLDivElement | null) => void}
+        style={{ height: 220 }}
+        data-testid="gallery-tugtabview"
+      >
+        <TugTabView value={value} senderId={senderId} focusGroup="gallery-tugtabview-focus">
+          <TugTabViewItem value="general" label="General" icon={renderTabIcon("Settings")}>
+            <TugLabel size="sm">The General panel.</TugLabel>
+          </TugTabViewItem>
+          <TugTabViewItem value="appearance" label="Appearance" icon={renderTabIcon("Palette")}>
+            <TugLabel size="sm">The Appearance panel.</TugLabel>
+          </TugTabViewItem>
+          <TugTabViewItem value="advanced" label="Advanced" icon={renderTabIcon(undefined)} disabled>
+            <TugLabel size="sm">Never shown.</TugLabel>
+          </TugTabViewItem>
+        </TugTabView>
+      </div>
+    </ResponderScope>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // GalleryTabBar
 // ---------------------------------------------------------------------------
 
-/** GalleryTabBar — top-level gallery card entry point for TugTabBar. */
+/** GalleryTabBar — top-level gallery card entry point for the tab strips. */
 export function GalleryTabBar() {
   return (
     <div className="cg-content" data-testid="gallery-tabbar">
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="tabbar-demo-title">TugTabBar — Interactive Demo</TugLabel>
-        <TugTabBarDemo />
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="tabbar-demo-title">PaneTabBar — Interactive Demo</TugLabel>
+        <PaneTabBarDemo />
+      </div>
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugTabs — a fixed set</TugLabel>
+        <TugTabsDemo />
+      </div>
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugTabView — a vertical list</TugLabel>
+        <TugTabViewDemo />
       </div>
     </div>
   );

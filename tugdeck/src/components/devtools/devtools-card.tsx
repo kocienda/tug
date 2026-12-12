@@ -3,8 +3,8 @@
  *
  * The interim home for the Log and Telemetry inspectors after the rail card that
  * rework moved them off the rail. A single card hosting the two inspectors
- * behind an internal `TugTabBar` (the Settings-card idiom) — a fixed,
- * non-closable tab set, not a multi-card pane stack. Opened by Maker ▸ Show
+ * behind a `TugTabs` strip (the Settings-card idiom) — a fixed tab set, not
+ * a multi-card pane stack. Opened by Maker ▸ Show
  * DevTools (the `show-devtools` action), reachable only that way (`hidden` from the `[+]`
  * type picker).
  *
@@ -23,10 +23,9 @@ import React, { useContext, useId, useState } from "react";
 
 import { registerCard } from "@/card-registry";
 import { CONTENT_WIDTH_COMFY_PX } from "@/lib/layout-imposer";
-import { TugTabBar } from "@/components/tugways/tug-tab-bar";
+import { TugTabs, renderTabIcon, type TugTabsItem } from "@/components/tugways/tug-tabs";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { CardIdContext } from "@/lib/card-id-context";
-import type { CardState } from "@/layout-tree";
 import { useTrackFollowedCard } from "@/components/tugways/followed-card";
 import { LogInspector } from "./log-inspector";
 import { TelemetryInspector } from "./telemetry-inspector";
@@ -45,12 +44,10 @@ const TABS: readonly DevToolsTabSpec[] = [
   { id: "telemetry", label: "Telemetry", icon: "Activity" },
 ];
 
-const TAB_CARDS: readonly CardState[] = TABS.map((spec) => ({
-  id: spec.id,
-  componentId: "devtools-tab",
-  title: spec.label,
-  icon: spec.icon,
-  closable: false,
+const TAB_ITEMS: readonly TugTabsItem[] = TABS.map((spec) => ({
+  value: spec.id,
+  label: spec.label,
+  icon: renderTabIcon(spec.icon),
 }));
 
 /** The Telemetry tab — follows the last non-DevTools key card. */
@@ -72,12 +69,10 @@ export function DevToolsCardContent(): React.ReactElement {
     <ResponderScope>
       <div className="devtools-card" data-testid="devtools-card">
         <div className="devtools-card-tabs">
-          <TugTabBar
-            stackId="devtools"
-            cards={TAB_CARDS}
-            activeCardId={tab}
+          <TugTabs
+            items={TAB_ITEMS}
+            value={tab}
             senderId={tabBarId}
-            addable={false}
             ref={responderRef as (el: HTMLDivElement | null) => void}
           />
         </div>

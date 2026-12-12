@@ -110,7 +110,7 @@ export const LogRow: React.FC<LogRowProps> = ({ entry }) => {
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
             aria-label={expanded ? "Collapse data" : "Expand data"}
-            icon={<TugDisclosure expanded={expanded} size={12} />}
+            icon={<TugDisclosure open={expanded} size="xs" />}
           />
         ) : null}
       </div>

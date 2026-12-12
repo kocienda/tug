@@ -1,10 +1,11 @@
 /**
- * gallery-choice-group.tsx -- TugChoiceGroup demo tab for the Component Gallery.
+ * gallery-choice-group.tsx -- TugSegmentedControl (single selection) demo tab
+ * for the Component Gallery.
  *
- * Shows TugChoiceGroup in all sizes, roles, disabled states, with an
+ * Shows TugSegmentedControl in all sizes, roles, disabled states, with an
  * interactive sliding indicator demonstration, and animated vs. instant modes.
  *
- * NOT a tab bar — TugChoiceGroup is a value picker, not a view switcher.
+ * NOT a tab bar — TugSegmentedControl is a value picker, not a view switcher.
  * See design doc for the full distinction.
  *
  * Rules of Tugways compliance:
@@ -28,9 +29,9 @@ import {
   Moon,
   Monitor,
 } from "lucide-react";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { useSavedComponentState } from "@/components/tugways/use-component-state-preservation";
-import type { TugChoiceGroupRole } from "@/components/tugways/tug-choice-group";
+import type { TugSegmentedControlRole } from "@/components/tugways/tug-segmented-control";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -40,7 +41,7 @@ import { TugSeparator } from "@/components/tugways/tug-separator";
 // Constants
 // ---------------------------------------------------------------------------
 
-const ALL_ROLES: TugChoiceGroupRole[] = [
+const ALL_ROLES: TugSegmentedControlRole[] = [
   "option",
   "action",
   "agent",
@@ -183,7 +184,7 @@ export function GalleryChoiceGroup() {
             instead of being stretched by `.cg-section`'s column flex (a stretched
             1fr grid distributes fractional width and shifts on resize). */}
         <div>
-          <TugChoiceGroup
+          <TugSegmentedControl
             value={focusValue}
             senderId={focusId}
             aria-label="Focus language choice group"
@@ -206,7 +207,7 @@ export function GalleryChoiceGroup() {
         <div style={{ display: "flex", flexDirection: "row", gap: "32px", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>xs</div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="xs"
               value={xsValue}
               senderId={xsId}
@@ -220,7 +221,7 @@ export function GalleryChoiceGroup() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>sm</div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="sm"
               value={smValue}
               senderId={smId}
@@ -234,7 +235,7 @@ export function GalleryChoiceGroup() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>md</div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="md"
               value={mdValue}
               senderId={mdId}
@@ -250,7 +251,7 @@ export function GalleryChoiceGroup() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>lg</div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="lg"
               value={lgValue}
               senderId={lgId}
@@ -272,7 +273,7 @@ export function GalleryChoiceGroup() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Roles</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {/* accent (default — no role prop) */}
-          <TugChoiceGroup
+          <TugSegmentedControl
             value={accentValue}
             senderId={accentId}
             aria-label="accent (default)"
@@ -283,7 +284,7 @@ export function GalleryChoiceGroup() {
           />
           {/* explicit roles */}
           {ALL_ROLES.map((role) => (
-            <TugChoiceGroup
+            <TugSegmentedControl
               key={role}
               role={role}
               value={roleValues[role]}
@@ -308,7 +309,7 @@ export function GalleryChoiceGroup() {
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
               group disabled (selection visible)
             </div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               disabled
               value={disabledGroupValue}
               aria-label="Disabled group"
@@ -323,7 +324,7 @@ export function GalleryChoiceGroup() {
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
               individual segments disabled
             </div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={partialValue}
               senderId={partialId}
               aria-label="Partial disabled group"
@@ -347,7 +348,7 @@ export function GalleryChoiceGroup() {
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             Default behavior — indicator snaps instantly to the selected segment (no animation).
           </div>
-          <TugChoiceGroup
+          <TugSegmentedControl
             value={viewMode}
             senderId={viewInstantId}
             aria-label="View mode (instant)"
@@ -372,7 +373,7 @@ export function GalleryChoiceGroup() {
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             With <code>animated</code> — the indicator pill slides smoothly between segments.
           </div>
-          <TugChoiceGroup
+          <TugSegmentedControl
             animated
             value={animatedValue}
             senderId={viewAnimatedId}
@@ -401,7 +402,7 @@ export function GalleryChoiceGroup() {
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
               icon + label (left, default)
             </div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={iconLeftValue}
               senderId={iconLeftId}
               aria-label="Text formatting"
@@ -418,7 +419,7 @@ export function GalleryChoiceGroup() {
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
               icon + label (right)
             </div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={iconRightValue}
               senderId={iconRightId}
               aria-label="Text alignment"
@@ -435,7 +436,7 @@ export function GalleryChoiceGroup() {
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
               icon only
             </div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={iconOnlyValue}
               senderId={iconOnlyId}
               aria-label="Color theme"
@@ -493,7 +494,7 @@ export function GalleryChoiceGroup() {
                 alignItems: "center",
               }}
             >
-              <TugChoiceGroup
+              <TugSegmentedControl
                 size="2xs"
                 value={ghostViewValue}
                 senderId={ghostViewId}
@@ -515,7 +516,7 @@ export function GalleryChoiceGroup() {
                   },
                 ]}
               />
-              <TugChoiceGroup
+              <TugSegmentedControl
                 size="2xs"
                 emphasis="ghost"
                 value={ghostViewValue}
@@ -566,7 +567,7 @@ export function GalleryChoiceGroup() {
                 borderRadius: "6px",
               }}
             >
-              <TugChoiceGroup
+              <TugSegmentedControl
                 size="2xs"
                 emphasis="ghost"
                 value={ghostActionRowValue}
@@ -632,7 +633,7 @@ export function GalleryChoiceGroup() {
                 alignItems: "center",
               }}
             >
-              <TugChoiceGroup
+              <TugSegmentedControl
                 size="xs"
                 emphasis="ghost"
                 value={ghostSizeXsValue}
@@ -644,7 +645,7 @@ export function GalleryChoiceGroup() {
                   { value: "gamma", label: "Gamma" },
                 ]}
               />
-              <TugChoiceGroup
+              <TugSegmentedControl
                 size="sm"
                 emphasis="ghost"
                 value={ghostSizeSmValue}
@@ -656,7 +657,7 @@ export function GalleryChoiceGroup() {
                   { value: "gamma", label: "Gamma" },
                 ]}
               />
-              <TugChoiceGroup
+              <TugSegmentedControl
                 size="md"
                 emphasis="ghost"
                 value={ghostSizeMdValue}
@@ -685,7 +686,7 @@ export function GalleryChoiceGroup() {
               icon-only — ghost still drops the frame; the indicator pill
               alone carries the selection signal
             </div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="sm"
               emphasis="ghost"
               value={ghostIconOnlyValue}
@@ -711,7 +712,7 @@ export function GalleryChoiceGroup() {
             >
               disabled — indicator stays put; segments dim
             </div>
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="2xs"
               emphasis="ghost"
               disabled

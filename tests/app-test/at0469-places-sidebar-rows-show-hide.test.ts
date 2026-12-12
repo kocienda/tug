@@ -47,8 +47,8 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the sideb
         const activeOf = (id: string): Promise<string | null> =>
           app.body("L").evalJS<string | null>(
             `(function () {
-              var el = document.querySelector('[data-testid="${id}"] [data-choice-value][data-state="active"]');
-              return el === null ? null : el.getAttribute("data-choice-value");
+              var el = document.querySelector('[data-testid="${id}"] [data-segment-value][data-state="on"]');
+              return el === null ? null : el.getAttribute("data-segment-value");
             })()`,
           );
 
@@ -78,7 +78,7 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the sideb
 
         // ── Pressing a side on a hidden card's row shows it THERE. ──
         await app.body("L").click(
-          `[data-testid="layout-card-sidebar-jots"] [data-choice-value="left"]`,
+          `[data-testid="layout-card-sidebar-jots"] [data-segment-value="left"]`,
         );
         await wait(AFTER_LAND_MS);
         expect(
@@ -100,7 +100,7 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the sideb
 
         // ── Off hides it again, and everything retracts together. ──
         await app.body("L").click(
-          `[data-testid="layout-card-sidebar-jots"] [data-choice-value="off"]`,
+          `[data-testid="layout-card-sidebar-jots"] [data-segment-value="off"]`,
         );
         await wait(AFTER_LAND_MS);
         expect(await activeOf("layout-card-sidebar-jots")).toBe("off");

@@ -63,7 +63,11 @@
  * dispatches from our own confirm/cancel buttons carry our `senderId`
  * and are filtered out by the sender check. The same gating means the
  * subscription is a no-op when no `confirm()` Promise is pending, so
- * there is no need for a separate open-state gate on the effect.
+ * there is no need for a separate open-state gate on the effect. A
+ * question asked from inside an action's handler is not dismissed by
+ * that same dispatch: the observer runs after the handler, so a new
+ * question hears outside traffic only from the end of the task that
+ * asked it.
  *
  * **Double subscription with the underlying `TugPopover` is
  * intentional.** `TugPopoverContentShell` also subscribes to
@@ -270,6 +274,15 @@ export const TugConfirmPopover = React.forwardRef<
   // in flight.
   const resolverRef = React.useRef<((value: boolean) => void) | null>(null);
 
+  // Whether the question in flight hears outside chain traffic yet. A
+  // question is often asked from inside an action's handler (⌃⌘M's
+  // Auto-Message asks its Replace confirm there), and the chain tells its
+  // observers after the handler has run, so the dispatch that asked would
+  // otherwise read as outside traffic and answer the question no before it
+  // was drawn. The question starts deaf and hears from the end of the task
+  // that asked it.
+  const hearsDispatchRef = React.useRef(false);
+
   // The question in flight. Its anchor is structure — whether the anchored
   // popover exists — so it lives in state; its other fields override the
   // props while it is asked. Kept after a trigger-placed question resolves
@@ -370,6 +383,7 @@ export const TugConfirmPopover = React.forwardRef<
     return manager.observeDispatch((event) => {
       if (event.sender === senderId) return;
       if (resolverRef.current === null) return;
+      if (!hearsDispatchRef.current) return;
       handleResolution(false);
     });
   }, [manager, handleResolution, senderId]);
@@ -389,6 +403,10 @@ export const TugConfirmPopover = React.forwardRef<
       if (resolverRef.current !== null) handleResolution(false);
       return new Promise<boolean>((resolve) => {
         resolverRef.current = resolve;
+        hearsDispatchRef.current = false;
+        queueMicrotask(() => {
+          if (resolverRef.current === resolve) hearsDispatchRef.current = true;
+        });
         const next = request ?? {};
         setQuestion(next);
         if (next.anchor != null) {

@@ -229,14 +229,14 @@ describe.skipIf(!SHOULD_RUN)("at0454 — flow mode: its controls", () => {
         expect(
           await app.body("L").evalJS<string[]>(
             `Array.from(document.querySelectorAll(${JSON.stringify(LAYOUT_TILES)}))
-              .map(function (el) { return el.getAttribute("data-choice-value"); })`,
+              .map(function (el) { return el.getAttribute("data-segment-value"); })`,
           ),
           "flow first, the arrangement the row rests its reader on",
         ).toEqual(["flow", "fit"]);
         expect(await activeLayoutTile(app), "the control rests on fit").toBe("fit");
 
         // ── Clicking it moves the deck ──────────────────────────────────────
-        await app.body("L").click(`${LAYOUT_TILES}[data-choice-value="flow"]`);
+        await app.body("L").click(`${LAYOUT_TILES}[data-segment-value="flow"]`);
         await wait(AFTER_LAND_MS);
         expect(
           await app.evalJS<string | undefined>(
@@ -312,7 +312,7 @@ describe.skipIf(!SHOULD_RUN)("at0454 — flow mode: its controls", () => {
         await app.body("L").waitForCondition<boolean>(
           `(function () {
             var el = document.querySelector('${KIND_GROUP} [data-key-cursor]');
-            return el !== null && el.getAttribute("data-choice-value") === "six-up";
+            return el !== null && el.getAttribute("data-segment-value") === "six-up";
           })()`,
           { timeoutMs: 3_000 },
         );
@@ -338,7 +338,7 @@ describe.skipIf(!SHOULD_RUN)("at0454 — flow mode: its controls", () => {
               var el = document.querySelector(
                 '[data-testid="layout-card-layout"] [data-key-cursor]',
               );
-              return el === null ? null : el.getAttribute("data-choice-value");
+              return el === null ? null : el.getAttribute("data-segment-value");
             })()`,
           ),
           "the cursor parks on flow, which is what the deck holds",

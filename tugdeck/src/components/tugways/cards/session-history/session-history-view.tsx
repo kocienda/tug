@@ -42,7 +42,7 @@
  * state — the field and the list are in one component, so the module-store
  * adapter the Cards card sections need does not apply here.
  *
- * Beside it, a `TugOptionGroup` AIMS the filter: Hash / Message / Detail /
+ * Beside it, a `TugSegmentedControl` AIMS the filter: Hash / Message / Detail /
  * Files, all on by default, each independently switchable
  * ({@link useCommitFilterScope} holds the reader's standing choice deck-wide).
  * A word common in file paths otherwise swamps the one commit whose subject
@@ -82,8 +82,8 @@ import { BlockStrip } from "@/components/tugways/blocks/block-strip";
 import { TugFilterField } from "@/components/tugways/tug-filter-field";
 import type { TugFilterFieldDelegate } from "@/components/tugways/tug-filter-field";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
-import { TugOptionGroup } from "@/components/tugways/tug-option-group";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useCommitMetaFields } from "@/lib/commit-meta-fields";
 import { useCommitFilterScope } from "@/lib/commit-filter-scope";
@@ -163,7 +163,7 @@ export function SessionHistoryView({
   const hostTools = useHostTools();
 
   // Which metadata the rows carry — the reader's standing choice, persisted
-  // deck-wide through tugbank ([D07]). `TugOptionGroup` emits `setValue` with
+  // deck-wide through tugbank ([D07]). `TugSegmentedControl` emits `setValue` with
   // the new set through the responder chain ([L11]); nothing about it is
   // per-card, so the shade reads and writes the one deck default.
   const { fields: metaFields, setFields } = useCommitMetaFields();
@@ -218,7 +218,7 @@ export function SessionHistoryView({
   const cardId = useContext(CardIdContext);
   const filterDelegate = useMemo<TugFilterFieldDelegate>(
     () => ({
-      filterFieldDidChangeQuery: setFilterQuery,
+      filterFieldDidChangeValue: setFilterQuery,
       // ArrowDown leaves the field for the shade's one stop — Done, in the
       // footer below. The list is not a stop, so there is nothing between them.
       filterFieldDidRequestAdvance: () => {
@@ -392,9 +392,9 @@ export function SessionHistoryView({
                     with the row-metadata toggles: this one changes what the
                     list CONTAINS, so it belongs to the control it modifies and
                     within a glance of the query being typed. Focus-refusing
-                    (every `TugOptionGroup` item is), so aiming mid-query never
+                    (every `TugSegmentedControl` item is), so aiming mid-query never
                     takes the caret out of the field. */}
-                <TugOptionGroup
+                <TugSegmentedControl selection="multiple"
                   value={filterScope as string[]}
                   senderId={scopeSenderId}
                   size="xs"
@@ -402,10 +402,10 @@ export function SessionHistoryView({
                   aria-label="Filter targets"
                   data-testid="session-history-filter-scope"
                   items={[
-                    { value: "hash", label: "Hash", title: "Match the commit hash" },
-                    { value: "message", label: "Message", title: "Match the commit subject and message body" },
-                    { value: "detail", label: "Detail", title: "Match the author, committer, and date" },
-                    { value: "files", label: "Files", title: "Match the paths the commit changed" },
+                    { value: "hash", label: "Hash", tooltip: "Match the commit hash" },
+                    { value: "message", label: "Message", tooltip: "Match the commit subject and message body" },
+                    { value: "detail", label: "Detail", tooltip: "Match the author, committer, and date" },
+                    { value: "files", label: "Files", tooltip: "Match the paths the commit changed" },
                   ]}
                 />
               </>
@@ -434,7 +434,7 @@ export function SessionHistoryView({
           {/* The metadata toggles hold the footer's leading edge, opposite
               Done: what each row states about its commit is a reading choice,
               so it sits with the list it governs rather than in Settings. */}
-          <TugOptionGroup
+          <TugSegmentedControl selection="multiple"
             value={metaFields as string[]}
             senderId={metaSenderId}
             size="xs"

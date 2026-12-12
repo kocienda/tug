@@ -84,7 +84,7 @@ import { CycleSketchSide } from "@/components/tugways/cycle-surface/cycle-sketch
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
-import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/internal/tug-popup-menu";
+import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/tug-popup-menu";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";

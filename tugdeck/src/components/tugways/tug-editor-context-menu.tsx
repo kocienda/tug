@@ -25,7 +25,7 @@
  *   so a menu opened from a non-focused surface (e.g. a transcript
  *   cell while the editor remains first responder) still routes its
  *   actions to the correct owner. This matches the pattern used by
- *   `PdfContextMenu` (Radix-backed) and is the canonical "control
+ *   `TugContextMenu` (Radix-backed) and is the canonical "control
  *   dispatches to its parent responder" shape from
  *   `tuglaws/responder-chain.md`. Handlers may return a continuation
  *   callback for two-phase execution: the sync body runs inside the
@@ -97,13 +97,13 @@
  *     • Any other non-character key (Tab, function keys) → close the
  *       menu and let the event continue.
  *
- * - Visual identity: shared with PdfContextMenu via tug-menu.css
+ * - Visual identity: shared with TugContextMenu via tug-menu.css
  *   classes and tug-menu-item-blink.ts for the activation flash.
  *   Every menu in the suite looks and reacts identically [L20].
  *
  * When to use: over contentEditables, inputs, or any focus-sensitive
  * editing surface. For menus over buttons/rows/tree nodes, use the
- * Radix-backed PdfContextMenu instead.
+ * Radix-backed TugContextMenu instead.
  *
  * Laws: [L03] register event listeners in useLayoutEffect,
  *       [L06] appearance via CSS/DOM, never React state,
@@ -135,11 +135,12 @@ import { useOpenMenuClaim } from "@/components/tugways/use-open-menu-claim";
 import type { TugAction } from "./action-vocabulary";
 import { cn } from "@/lib/utils";
 import { composeRefs } from "./compose-refs";
+import { TugMenuItemContent } from "./tug-popup-menu";
 
 // ---- Typed entry shapes ----
 //
 // TugEditorContextMenu has its own entry types, distinct from
-// tug-context-menu's PdfContextMenuEntry, so the `action` field can
+// tug-context-menu's TugContextMenuEntry, so the `action` field can
 // be typed as `TugAction`. Typos in an item's action are compile
 // errors at the item definition site, not runtime `handled: false`
 // dead-ends. This is the L11-correct shape: a control emitting a
@@ -364,7 +365,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
 ) {
   // Targeted dispatch to the parent responder — the consumer that
   // wrapped this menu in its `<ResponderScope>`. Mirrors
-  // `PdfContextMenu`'s use of the same hook for the same reason.
+  // `TugContextMenu`'s use of the same hook for the same reason.
   const { dispatchForContinuation } = useControlDispatch();
   const overlayRoot = useCanvasOverlay();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -972,15 +973,11 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
               if (!disabled) setHighlightedItem(index);
             }}
           >
-            {item.icon !== undefined && (
-              <span className="tug-menu-item-icon" aria-hidden="true">
-                {item.icon}
-              </span>
-            )}
-            <span className="tug-menu-item-label">{item.label}</span>
-            {item.shortcut !== undefined && (
-              <span className="tug-menu-item-shortcut">{item.shortcut}</span>
-            )}
+            <TugMenuItemContent
+              icon={item.icon}
+              label={item.label}
+              shortcut={item.shortcut}
+            />
           </div>
         );
       })}

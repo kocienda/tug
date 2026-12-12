@@ -1,9 +1,6 @@
 {
   "T01": {
-    "tugdeck/src/components/chrome/card-title-bar.tsx": "opens internal/tug-popup-menu under its own icon triggers, which the public popup button's fixed outlined trigger cannot draw",
-    "tugdeck/src/components/devtools/log-inspector.tsx": "opens internal/tug-popup-menu with a callback onSelect, where the public popup button dispatches through the chain",
-    "tugdeck/src/components/cards/cards-space-header.tsx": "opens internal/tug-popup-menu, the menu the public popup button wraps",
-    "tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx": "opens internal/tug-popup-menu under its own `…` icon trigger, which the public popup button's fixed outlined trigger cannot draw",
+    "tugdeck/src/components/chrome/pane-tab-bar.tsx": "draws its overflow and add triggers as the ghost-option internal/tug-button, a look no public button draws without its own text treatment",
     "tugdeck/src/components/overview/overview-card.tsx": "shares the list-view window machinery (internal/list-view-page-navigation) with TugListView",
     "tugdeck/src/components/overview/overview-window.ts": "shares the list-view window machinery (internal/list-view-window) with TugListView",
     "tugdeck/src/components/overview/use-overview-window.ts": "shares the list-view window machinery (internal/list-view-window, list-view-keyed-ledger, list-view-height-persist) with TugListView",
@@ -14,7 +11,6 @@
     "tugdeck/src/components/tugways/focus-reveal.ts": "shares internal/scroller-context with the primitives",
     "tugdeck/src/components/tugways/use-inline-dialog-scope.ts": "shares internal/scroller-context with the primitives",
     "tugdeck/src/components/tugways/cards/session-changes/clamp.tsx": "measures with internal/use-clamp-overflow, shared with internal/use-is-multiline",
-    "tugdeck/src/components/tugways/cards/pdf-context-menu.tsx": "marks its dismissals with internal/synthetic-escape, shared with the dismissable primitives",
     "tugdeck/src/components/tugways/tug-text-editor/session-dot-layer.tsx": "draws internal/tug-progress-pulsing-dot, which no public primitive exposes",
     "tugdeck/src/components/tugways/cards/session-identity.tsx": "draws internal/tug-progress-pulsing-dot, which no public primitive exposes",
     "tugdeck/src/components/tugways/tug-text-editor/wave-caret.ts": "styles its caret with internal/tug-progress-wave.css, the wave the progress indicator draws",
@@ -23,18 +19,13 @@
     "tugdeck/src/overlay/overlay-surface-styles.ts": "imports the CSS closure of the placard's surface, which includes internal/ stylesheets, so the overlay's drawn copy is styled; it imports no component"
   },
   "T02": {
-    "tugdeck/src/components/tugways/tug-tab-bar.tsx": "reads card-title-store for its tab titles; separating the bar from the store is a redesign not yet decided",
     "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "binds text-card-store, editor-settings-store, editor-stats-store and deck-store-registry; separating the editor from its stores is a redesign not yet decided",
     "tugdeck/src/components/tugways/tug-text-editor.tsx": "binds session-name-store, atom-bytes-store and deck-store-registry for its atoms; separating the editor from its stores is a redesign not yet decided",
     "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work"
   },
   "V02": {
-    "tugdeck/src/components/tugways/tug-radio-group.tsx": "the boolean `commitOnEnter` converts to `TugEnterCommit` with the group contracts (control-contracts)",
-    "tugdeck/src/components/tugways/tug-choice-group.tsx": "`columns=\"equal\" | \"proportional\"` is a segment width; the groups' merge renames it (control-contracts)",
-    "tugdeck/src/components/tugways/tug-combo-box.tsx": "`accessory` becomes `trailing` with the text-entry contracts (control-contracts)",
     "tugdeck/src/components/tugways/tug-dialog-button.tsx": "`selectionStyle` becomes `selectedGlyph` with the button contract (button-action-contract)",
-    "tugdeck/src/components/tugways/tug-icon-button.tsx": "`title` as the tooltip becomes `tooltip` with the button contract (button-action-contract)",
     "tugdeck/src/components/tugways/tug-list-view.tsx": "`trailingContent` becomes `trailing` when the list view is split (list-view-split)",
     "tugdeck/src/components/tugways/tug-inline-alert.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
     "tugdeck/src/components/tugways/tug-inline-dialog.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
@@ -56,11 +47,10 @@
     "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "`TugTextCardEditorDelegate` is the editor's ref handle; renamed `TugTextCardEditorHandle` when the editors are split (text-editor-split)"
   },
   "D02": {
-    "tugdeck/src/components/tugways/tug-list-view.tsx": "`willDisplay`, `didEndDisplaying`, `onSelect`, `onActivate`, `estimatedHeightForKind` and `stripeParityForIndex` take the `listView…` prefix when the list view is split (list-view-split)",
-    "tugdeck/src/components/tugways/tug-filter-field.tsx": "`attachedListMoveCursor` and `attachedListDidRelease` take the `filterField…` prefix with the text-entry contracts (control-contracts)"
+    "tugdeck/src/components/tugways/tug-list-view.tsx": "`willDisplay`, `didEndDisplaying`, `onSelect`, `onActivate`, `estimatedHeightForKind` and `stripeParityForIndex` take the `listView…` prefix when the list view is split (list-view-split)"
   },
   "L11": {
-    "tugdeck/src/components/tugways/internal/tug-popup-menu.tsx": "the internal menu the public popup button wraps; the public primitive dispatches through the chain",
+    "tugdeck/src/components/tugways/tug-popup-menu.tsx": "a private choice reports by `onSelect` under the amended chain law; an item carrying an `action` dispatches through the chain",
     "tugdeck/src/components/tugways/tug-editor-context-menu.tsx": "the editor's own context menu closes back into the editor by callback; it converts with the editors",
     "tugdeck/src/components/tugways/tug-message-editor.tsx": "the editor surface reports change and submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions",
     "tugdeck/src/components/tugways/tug-text-editor.tsx": "the editor surface reports submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions",
@@ -69,7 +59,6 @@
   "G01": {
     "tugdeck/src/components/tugways/tug-rail-card-shell.tsx": "promoted from cards/rail-card-shell.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-tab-view.tsx": "promoted from cards/settings-tab-view.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-block-drop-caret.tsx": "promoted from block-drop-caret.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work",
@@ -79,7 +68,6 @@
   "C02": {
     "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-tab-view.tsx": "promoted from cards/settings-tab-view.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"

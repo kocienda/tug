@@ -45,7 +45,7 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 const RAIL_WIDTH = 420;
 const PANE_WIDTH = 420;
-const KIND_TILES = '[data-testid="layout-card-kind"] [data-choice-value]';
+const KIND_TILES = '[data-testid="layout-card-kind"] [data-segment-value]';
 
 const wait = (ms: number): Promise<void> =>
   new Promise<void>((r) => setTimeout(r, ms));

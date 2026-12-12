@@ -10,11 +10,11 @@
  * @tug-pairings
  * | Element                              | Surface                              | Role          | Context                                             |
  * |--------------------------------------|--------------------------------------|---------------|-----------------------------------------------------|
- * | --tugx-modal-input-fg                | --tugx-modal-input-bg                | content       | .tug-modal-input-dialog-input / -row (color)        |
+ * | --tugx-modal-input-fg                | --tugx-modal-input-bg                | content       | .tug-modal-input-dialog-field / -row (color)        |
  * | --tugx-modal-input-border            | --tugx-modal-input-bg                | informational | .tug-modal-input-dialog (border-color)              |
  * | --tugx-modal-input-border            | --tugx-modal-input-header-bg         | informational | .tug-modal-input-dialog-header (border-bottom)      |
  * | --tugx-modal-input-row-sel-fg        | --tugx-modal-input-row-sel-bg        | control       | .tug-modal-input-dialog-row[data-selected] (bg+fg)  |
- * | --tugx-modal-input-placeholder       | --tugx-modal-input-bg                | content       | .tug-modal-input-dialog-input::placeholder (color)  |
+ * | --tugx-modal-input-placeholder       | --tugx-modal-input-bg                | content       | .tug-modal-input-dialog-field .tug-input::placeholder |
  */
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ----
@@ -130,12 +130,22 @@ body {
   min-width: 0;
 }
 
-/* ---- Query field ---- */
+/* ---- Query field ----
+ *
+ * The row owns the query's type and colour; the field is a ghost `TugInput`,
+ * a bare line that takes both from here. */
 .tug-modal-input-dialog-field {
   display: flex;
   align-items: center;
   gap: var(--tug-space-md);
   padding: var(--tug-space-lg) var(--tug-space-xl);
+  /* @tug-renders-on: --tugx-modal-input-bg */
+  color: var(--tugx-modal-input-fg);
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--tug-font-size-xl);
+  font-weight: var(--tug-font-weight-regular);
+  letter-spacing: normal;
+  line-height: 1.2;
 }
 
 .tug-modal-input-dialog-field-icon {
@@ -146,70 +156,18 @@ body {
   color: var(--tugx-modal-input-icon);
 }
 
-/* The field is a TugInput — it carries the substrate clipboard responders,
-   without which ⌘V in the dialog routes to whatever surface sits behind it.
-   These rules strip TugInput's boxed chrome (fill, border, size-variant height
-   and padding) down to a bare search line on the dialog's own surface. Every
-   state TugInput paints is repeated in the selector list because each is
-   authored at a specificity this must beat: `.tug-input:focus` (0,2,0),
-   `.tug-input[data-key-view-kbd]` (0,2,0), and the hover rule's `:not()` chain
-   (0,5,0). */
-.tug-modal-input-dialog input.tug-modal-input-dialog-input,
-.tug-modal-input-dialog input.tug-modal-input-dialog-input:focus,
-.tug-modal-input-dialog input.tug-modal-input-dialog-input[data-key-view-kbd],
-.tug-modal-input-dialog
-  input.tug-modal-input-dialog-input:hover:not(:disabled):not(:read-only) {
+/* The field takes the rest of the row beside the icon. It is a TugInput —
+   it carries the substrate clipboard responders, without which ⌘V in the
+   dialog routes to whatever surface sits behind it. */
+.tug-modal-input-dialog-field > .tug-input {
   flex: 1;
   width: auto;
   min-width: 0;
-  height: auto;
-  padding: 0;
-  border: none;
-  outline: none;
-  /* @tug-renders-on: --tugx-modal-input-bg */
-  background-color: transparent;
-  background-image: none;
-  color: var(--tugx-modal-input-fg);
-  font-family: var(--tug-font-family-sans);
-  font-size: var(--tug-font-size-xl);
-  font-weight: var(--tug-font-weight-regular);
-  letter-spacing: normal;
-  line-height: 1.2;
 }
 
-.tug-modal-input-dialog input.tug-modal-input-dialog-input::placeholder {
+.tug-modal-input-dialog-field .tug-input::placeholder {
   /* @tug-renders-on: --tugx-modal-input-bg */
   color: var(--tugx-modal-input-placeholder);
-}
-
-/* The parked ring survives the chrome strip. The strip above flattens every
-   TugInput state — including `[data-key-view-kbd]` — to the bare search line,
-   which took the global leaf ring (`focus-ring.css`) and TugInput's own focus
-   wash down with the box chrome, so ⌥⇥ parked the field and painted nothing.
-   Restated here, after the strip and with a hover variant that outweighs the
-   strip's `:not()` chain, so the ring and wash win in every state the strip
-   names. */
-.tug-modal-input-dialog input.tug-modal-input-dialog-input[data-key-view-kbd],
-.tug-modal-input-dialog
-  input.tug-modal-input-dialog-input[data-key-view-kbd]:hover:not(:disabled):not(:read-only) {
-  outline: var(--tugx-focus-ring-width) solid var(--tugx-focus-ring);
-  outline-offset: var(--tugx-focus-ring-offset);
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--tugx-focus-wash) 12%, transparent),
-    color-mix(in srgb, var(--tugx-focus-wash) 12%, transparent)
-  );
-}
-
-/* A backgrounded window carries no focus affordance — the same stand-down the
-   global ring and TugInput's wash observe under `[data-app-active="false"]`. */
-[data-app-active="false"]
-  .tug-modal-input-dialog
-  input.tug-modal-input-dialog-input[data-key-view-kbd],
-[data-app-active="false"]
-  .tug-modal-input-dialog
-  input.tug-modal-input-dialog-input[data-key-view-kbd]:hover:not(:disabled):not(:read-only) {
-  outline: none;
-  background-image: none;
 }
 
 /* ---- Result list ---- */

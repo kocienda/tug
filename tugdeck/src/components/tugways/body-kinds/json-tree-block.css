@@ -245,12 +245,16 @@ body {
  * the button's intrinsic height never inflates the row — the tree
  * stays line-height-dense. The button itself is a `TugIconButton`
  * whose appearance tokens live in the TugButton stylesheets; only the
- * reveal transition and the at-rest hide live here. */
-.tugx-json-copy-path {
+ * reveal transition and the at-rest hide live here. It carries its
+ * tooltip, so the pin goes on the anchor span its tooltip hangs from. */
+.tug-icon-button-tooltip-anchor:has(> .tugx-json-copy-path) {
   position: absolute;
   right: var(--tug-space-2xs);
   top: 50%;
   transform: translateY(-50%);
+}
+
+.tugx-json-copy-path {
   flex: 0 0 auto;
   opacity: 0;
   transition: opacity var(--tug-motion-duration-fast, 120ms) ease;

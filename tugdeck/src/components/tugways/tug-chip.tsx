@@ -61,7 +61,7 @@ export const TugChip = React.forwardRef<HTMLSpanElement, TugChipProps>(
             className="tug-chip-remove"
             size="2xs"
             aria-label={removeLabel ?? "Remove"}
-            title="Remove"
+            tooltip="Remove"
             icon={<X size={11} strokeWidth={2} aria-hidden />}
             action={removeAction}
             value={value}

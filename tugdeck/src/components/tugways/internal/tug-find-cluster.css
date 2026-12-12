@@ -3,7 +3,7 @@
  * Text card's find bar).
  *
  * Owns only its own box ([L20]): the row that lays the Case/Word/Grep option
- * group beside the match-count chip. The composed `TugOptionGroup` and
+ * group beside the match-count chip. The composed `TugSegmentedControl` and
  * `TugStableOverlay` keep their own tokens.
  */
 
@@ -18,7 +18,7 @@
    Find cluster bumps them up — the buttons keep their sm metrics, only the
    glyphs grow. 16px, the same mark size the find bar's ✕ and ↑ / ↓ carry in
    their own sm boxes. */
-.tugx-find-cluster .tug-option-group .tug-group-item-icon svg {
+.tugx-find-cluster .tug-segmented-control .tug-group-item-icon svg {
   width: 16px;
   height: 16px;
 }

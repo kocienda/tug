@@ -1,5 +1,5 @@
 /**
- * PdfContextMenu — Right-click context menu wrapping @radix-ui/react-context-menu.
+ * TugContextMenu — Right-click context menu wrapping @radix-ui/react-context-menu.
  *
  * A compositional component: all visual identity is delegated to tug-menu.css [L20].
  * No component CSS file — uses the same `.tug-menu-*` classes and `--tugx-menu-*`
@@ -10,11 +10,14 @@
  * `action: TugAction` (optionally with a `value` payload). Activation plays
  * the shared double-blink WAAPI animation and then dispatches the action
  * through the responder chain via targeted `dispatchToForContinuation`,
- * matching the TugPopupButton precedent [L11].
+ * as `TugPopupMenu`'s dispatching items do [L11].
+ *
+ * Native `div` props (and `className`) land on the menu's content element,
+ * which carries `data-slot="tug-context-menu"`.
  *
  * ## Chain-reactive dismissal via observeDispatch
  *
- * While the menu is open, PdfContextMenu subscribes to
+ * While the menu is open, TugContextMenu subscribes to
  * `manager.observeDispatch`. Any action flowing through the chain — a
  * keyboard shortcut, a button click elsewhere, a programmatic dispatch —
  * dismisses the menu. The menu's own item activations are guarded by
@@ -62,18 +65,19 @@ import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useOpenMenuClaim } from "@/components/tugways/use-open-menu-claim";
 import type { TugAction } from "@/components/tugways/action-vocabulary";
 import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
+import { TugMenuItemContent } from "@/components/tugways/tug-popup-menu";
 
 // ---- Types ----
 
 /**
- * Payload types supported by the `value` field of a `PdfContextMenuItem`.
+ * Payload types supported by the `value` field of a `TugContextMenuItem`.
  *
  * Mirrors `TugPopupButtonPayload` — the same runtime-narrowable shapes
  * that `useResponderForm`'s binding slots expect. A single items array is
  * homogeneous: every item's `value` has the same type `V`, enforced at
- * compile time via the generic parameter on `PdfContextMenuItem<V>`.
+ * compile time via the generic parameter on `TugContextMenuItem<V>`.
  */
-export type PdfContextMenuItemPayload = boolean | number | string | string[];
+export type TugContextMenuItemPayload = boolean | number | string | string[];
 
 /**
  * A single action item in the context menu. Activating the item dispatches
@@ -89,7 +93,7 @@ export type PdfContextMenuItemPayload = boolean | number | string | string[];
  * `value` to annotate the items array explicitly. Semantic-action items
  * with no payload work with the default and do not require annotation.
  */
-export interface PdfContextMenuItem<V extends PdfContextMenuItemPayload = never> {
+export interface TugContextMenuItem<V extends TugContextMenuItemPayload = never> {
   /**
    * Entry type. Omit or set to "item" for action items.
    * @default "item"
@@ -117,28 +121,29 @@ export interface PdfContextMenuItem<V extends PdfContextMenuItemPayload = never>
 }
 
 /** A horizontal rule separating item groups. */
-export interface PdfContextMenuSeparator {
+export interface TugContextMenuSeparator {
   type: "separator";
 }
 
 /** A non-interactive section label. */
-export interface PdfContextMenuLabel {
+export interface TugContextMenuLabel {
   type: "label";
   /** Label text. */
   label: string;
 }
 
-/** Discriminated union of all entry types in a PdfContextMenu items array. */
-export type PdfContextMenuEntry<V extends PdfContextMenuItemPayload = never> =
-  | PdfContextMenuItem<V>
-  | PdfContextMenuSeparator
-  | PdfContextMenuLabel;
+/** Discriminated union of all entry types in a TugContextMenu items array. */
+export type TugContextMenuEntry<V extends TugContextMenuItemPayload = never> =
+  | TugContextMenuItem<V>
+  | TugContextMenuSeparator
+  | TugContextMenuLabel;
 
 // ---- Props ----
 
-export interface PdfContextMenuProps<V extends PdfContextMenuItemPayload = never> {
+export interface TugContextMenuProps<V extends TugContextMenuItemPayload = never>
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "onSelect" | "defaultValue"> {
   /** Menu entries — action items, separators, and section labels. */
-  items: PdfContextMenuEntry<V>[];
+  items: TugContextMenuEntry<V>[];
   /**
    * Stable opaque sender id for chain dispatches. Auto-derived via
    * `useId()` if omitted. Parent responders disambiguate multi-menu
@@ -166,10 +171,10 @@ function synthesizeEscapeDismiss(): void {
   document.dispatchEvent(event);
 }
 
-// ---- PdfContextMenu ----
+// ---- TugContextMenu ----
 
 /**
- * PdfContextMenu — right-click context menu with chain-native activation
+ * TugContextMenu — right-click context menu with chain-native activation
  * and chain-reactive dismissal.
  *
  * Items carry typed `action: TugAction` (+ optional payload); selection
@@ -178,11 +183,16 @@ function synthesizeEscapeDismiss(): void {
  * `observeDispatch` so external chain activity dismisses it (menu's own
  * activations are guarded by `blinkingRef`).
  */
-export function PdfContextMenu<V extends PdfContextMenuItemPayload = never>({
-  items,
-  senderId,
-  children,
-}: PdfContextMenuProps<V>) {
+function TugContextMenuImpl<V extends TugContextMenuItemPayload = never>(
+  {
+    items,
+    senderId,
+    children,
+    className,
+    ...rest
+  }: TugContextMenuProps<V>,
+  ref: React.ForwardedRef<HTMLDivElement>,
+): React.ReactElement {
   const overlayRoot = useCanvasOverlay();
 
   // Popup-in-sheet z-tier elevation per [D09]. When the menu's React
@@ -250,7 +260,7 @@ export function PdfContextMenu<V extends PdfContextMenuItemPayload = never>({
   }, [open, manager]);
 
   const handleItemSelect = useCallback(
-    (entry: PdfContextMenuItem<V>, event: Event) => {
+    (entry: TugContextMenuItem<V>, event: Event) => {
       // Prevent Radix from immediately closing the menu — we drive the
       // close ourselves after the blink animation completes.
       event.preventDefault();
@@ -308,8 +318,10 @@ export function PdfContextMenu<V extends PdfContextMenuItemPayload = never>({
       </ContextMenuPrimitive.Trigger>
       <ContextMenuPrimitive.Portal container={overlayRoot}>
         <ContextMenuPrimitive.Content
+          ref={ref}
           data-slot="tug-context-menu"
-          className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog")}
+          {...rest}
+          className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog", className)}
           onCloseAutoFocus={onCloseAutoFocus}
           // [P03] Suppress a user-originated Escape (the engine ladder owns it),
           // but let the engine's MARKED synthetic Escape through — it IS the close
@@ -348,15 +360,11 @@ export function PdfContextMenu<V extends PdfContextMenuItemPayload = never>({
                 disabled={entry.disabled}
                 onSelect={(event) => handleItemSelect(entry, event)}
               >
-                {entry.icon !== undefined && (
-                  <span className="tug-menu-item-icon" aria-hidden="true">
-                    {entry.icon}
-                  </span>
-                )}
-                <span className="tug-menu-item-label">{entry.label}</span>
-                {entry.shortcut !== undefined && (
-                  <span className="tug-menu-item-shortcut">{entry.shortcut}</span>
-                )}
+                <TugMenuItemContent
+                  icon={entry.icon}
+                  label={entry.label}
+                  shortcut={entry.shortcut}
+                />
               </ContextMenuPrimitive.Item>
             );
           })}
@@ -366,3 +374,13 @@ export function PdfContextMenu<V extends PdfContextMenuItemPayload = never>({
     </ContextMenuPrimitive.Root>
   );
 }
+
+/**
+ * The context menu. Its element is the menu's content; the ref and every
+ * native prop land there.
+ */
+export const TugContextMenu = React.forwardRef(TugContextMenuImpl) as <
+  V extends TugContextMenuItemPayload = never,
+>(
+  props: TugContextMenuProps<V> & { ref?: React.Ref<HTMLDivElement> },
+) => React.ReactElement;

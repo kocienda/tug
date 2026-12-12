@@ -37,7 +37,7 @@
  *
  * Control surface: every non-deferred prop in `tug-text-editor`'s public
  * API has a runtime control on this card. Layout / state / behavior
- * props ride on `TugChoiceGroup` (selectValue) and `TugSwitch`
+ * props ride on `TugSegmentedControl` (selectValue) and `TugSwitch`
  * (toggle); `maxRows` rides on `TugValueInput` (setValueNumber);
  * typography props ride on `TugPopupButton` (setValueString /
  * setValueNumber). A `TugPushButton` toolbar above the editor carries
@@ -72,8 +72,8 @@ import { TugTextEditor } from "@/components/tugways/tug-text-editor";
 import type { TugTextEditorDelegate, TugTextEditorFocusStyle } from "@/components/tugways/tug-text-editor";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
-import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
+import type { TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";
 import type { TugPopupButtonItem } from "@/components/tugways/tug-popup-button";
@@ -111,32 +111,32 @@ import type {
 // Constants
 // ---------------------------------------------------------------------------
 
-const FOCUS_STYLE_CHOICES: TugChoiceItem[] = [
+const FOCUS_STYLE_CHOICES: TugSegmentedControlItem[] = [
   { value: "background", label: "Background" },
   { value: "ring", label: "Ring" },
 ];
 
-const BORDERLESS_CHOICES: TugChoiceItem[] = [
+const BORDERLESS_CHOICES: TugSegmentedControlItem[] = [
   { value: "false", label: "Bordered" },
   { value: "true", label: "Borderless" },
 ];
 
-const RETURN_ACTION_CHOICES: TugChoiceItem[] = [
+const RETURN_ACTION_CHOICES: TugSegmentedControlItem[] = [
   { value: "newline", label: "Newline" },
   { value: "submit", label: "Submits" },
 ];
 
-const ENTER_ACTION_CHOICES: TugChoiceItem[] = [
+const ENTER_ACTION_CHOICES: TugSegmentedControlItem[] = [
   { value: "submit", label: "Submits" },
   { value: "newline", label: "Newline" },
 ];
 
-const GROW_DIRECTION_CHOICES: TugChoiceItem[] = [
+const GROW_DIRECTION_CHOICES: TugSegmentedControlItem[] = [
   { value: "down", label: "Down" },
   { value: "up", label: "Up" },
 ];
 
-const COMPLETION_DIRECTION_CHOICES: TugChoiceItem[] = [
+const COMPLETION_DIRECTION_CHOICES: TugSegmentedControlItem[] = [
   { value: "down", label: "Down" },
   { value: "up", label: "Up" },
 ];
@@ -442,7 +442,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
   // `tuglaws/state-preservation.md`):
   //
   //   - State driven by tug components that already accept
-  //     `componentStatePreservationKey` (TugSwitch, TugChoiceGroup,
+  //     `componentStatePreservationKey` (TugSwitch, TugSegmentedControl,
   //     TugValueInput) is preserved by threading a key through the
   //     prop. The framework captures `.checked` / `.value` into
   //     `bag.components` and replays it on cold-boot — the parent
@@ -832,7 +832,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
             </div>
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Grow direction</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={GROW_DIRECTION_CHOICES}
                 value={growDirection}
                 senderId={growId}
@@ -851,7 +851,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
           <div className="gallery-text-editor-row">
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Return action</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={RETURN_ACTION_CHOICES}
                 value={returnAction}
                 senderId={returnId}
@@ -861,7 +861,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
             </div>
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Numpad Enter</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={ENTER_ACTION_CHOICES}
                 value={enterAction}
                 senderId={enterId}
@@ -871,7 +871,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
             </div>
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Completion popup</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={COMPLETION_DIRECTION_CHOICES}
                 value={completionDirection}
                 senderId={completionDirId}
@@ -890,7 +890,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
           <div className="gallery-text-editor-row">
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Focus style</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={FOCUS_STYLE_CHOICES}
                 value={focusStyle}
                 senderId={focusId}
@@ -900,7 +900,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
             </div>
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Border</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={BORDERLESS_CHOICES}
                 value={borderless ? "true" : "false"}
                 senderId={borderlessId}

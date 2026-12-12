@@ -305,7 +305,7 @@ describe.skipIf(!SHOULD_RUN)("zz probe — layout miniature", () => {
         }
         for (let i = 0; i < 8; i += 1) {
           const on = await app.body("L").evalJS<boolean>(
-            `document.querySelector('[data-testid="layout-card-width"] [data-key-cursor][data-choice-value="wide"]') !== null`,
+            `document.querySelector('[data-testid="layout-card-width"] [data-key-cursor][data-segment-value="wide"]') !== null`,
           );
           if (on) break;
           await app.nativeKey("ArrowRight");

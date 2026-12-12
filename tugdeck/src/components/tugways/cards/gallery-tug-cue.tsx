@@ -343,7 +343,7 @@ export function GalleryTugCue() {
                     role="muted"
                     align="start"
                     mono
-                    icon={<TugDisclosure expanded={expanded} />}
+                    icon={<TugDisclosure open={expanded} />}
                     aria-expanded={expanded}
                     onClick={onMatrixActivate(id)}
                   >

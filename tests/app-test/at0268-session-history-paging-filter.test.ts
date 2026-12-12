@@ -31,7 +31,7 @@
  *
  * @covers tugdeck/src/lib/git-log-store.ts
  * @covers tugdeck/src/lib/commit-filter-scope.ts
- * @covers tugdeck/src/components/tugways/tug-option-group.css
+ * @covers tugdeck/src/components/tugways/tug-segmented-control.css
  * @covers tugdeck/src/components/tugways/cards/session-history/session-history-view.tsx
  * @covers tugdeck/src/components/tugways/cards/session-history/history-list.tsx
  * @covers tugdeck/src/components/tugways/filter-highlight.tsx
@@ -303,7 +303,7 @@ describe.skipIf(!SHOULD_RUN)(
             // target off must drop them — the option group is what makes the
             // filter a way of finding one commit instead of listing many.
             const SCOPE = `[data-testid="session-history-filter-scope"]`;
-            const FILES_OPTION = `${SCOPE} [data-option-value="files"]`;
+            const FILES_OPTION = `${SCOPE} [data-segment-value="files"]`;
             await card.click(FILES_OPTION);
             // No message in the walk's reach names the file, so with Files off
             // nothing accounts for the query at all.
@@ -350,7 +350,7 @@ describe.skipIf(!SHOULD_RUN)(
                 return {
                   title: baseline(hdr.querySelector(".tool-call-header-name")),
                   field: baseline(hdr.querySelector(".tug-filter-field-input")),
-                  target: baseline(hdr.querySelector('[data-option-value="message"]')),
+                  target: baseline(hdr.querySelector('[data-segment-value="message"]')),
                 };
               })()`,
             );

@@ -588,7 +588,7 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
           ? "Sorted by name — click to restore found order"
           : "Sorted as found — click to sort by name"
       }
-      title={sortByName ? "Sorted A–Z" : "Sorted as found"}
+      tooltip={sortByName ? "Sorted A–Z" : "Sorted as found"}
       onClick={handleSortToggle}
     />
   ) : null;

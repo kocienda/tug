@@ -129,11 +129,15 @@
   margin-top: 2px;
 }
 
-/* Per-exchange dismiss (cancel / remove). */
-.side-question-dismiss {
+/* Per-exchange dismiss (cancel / remove). The button carries its tooltip, so
+   the pin goes on the anchor span its tooltip hangs from. */
+.tug-icon-button-tooltip-anchor:has(> .side-question-dismiss) {
   position: absolute;
   top: var(--tug-space-xs);
   right: var(--tug-space-xs);
+}
+
+.side-question-dismiss {
   display: inline-flex;
   align-items: center;
   justify-content: center;

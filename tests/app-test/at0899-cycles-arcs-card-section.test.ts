@@ -239,7 +239,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
              sketchRows: all(${JSON.stringify(`${ASSETS}[data-kind="sketch"]`)}).length,
              // A line's tile is a map of one, standing alone; the cycle's map is not.
              maps: all(${JSON.stringify(`${CARD} .tug-cycle-map:not([data-standalone])`)}).length,
-             views: all(${JSON.stringify(`${SURFACE} [data-slot="tug-choice-group"]`)}).length,
+             views: all(${JSON.stringify(`${SURFACE} [data-slot="tug-segmented-control"]`)}).length,
              strips: all(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-strip"]`)}).length,
              foot: all(${JSON.stringify(FOOT)}).length,
              cells: all(${JSON.stringify(`${CARD} .tug-list-view-cell`)}).length,

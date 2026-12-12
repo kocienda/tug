@@ -24,12 +24,11 @@
  * `selectTab` binding) updates the selected value. The component is fully
  * controlled; it holds no selection state of its own.
  *
- * Keyboard ([P01]/[P02]/[P08]): the sidebar is a **single item-container
- * stop** in the engine's Tab walk when authored into a `focusGroup`. Tab
- * lands the container ring on the list with the cursor on the selected tab;
- * arrows move the cursor and **switch the panel live** (automatic
- * activation, the same contract as `TugTabBar`), so the cursor always rides
- * the selection.
+ * The sidebar is a vertical `TugTabs`, so its look, selection and keyboard
+ * are the tab strip's: authored into a `focusGroup` it is a single
+ * item-container stop, and arrows move the cursor and switch the panel live,
+ * so the cursor always rides the selection. Native `div` props land on the
+ * root.
  *
  * Laws: [L06] appearance via CSS and DOM attributes; [L11] controls emit
  * actions, responders handle them; [L16] pairings declared in the CSS; [L19]
@@ -38,17 +37,9 @@
 
 import "./tug-tab-view.css";
 
-import React, {
-  useCallback,
-  useContext,
-  useId,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import React, { useContext, useId } from "react";
 import { cn } from "@/lib/utils";
-import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
-import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { useItemGroupKeyboard } from "@/components/tugways/use-item-group-keyboard";
+import { TugTabs } from "@/components/tugways/tug-tabs";
 import type { FocusPolicy } from "@/components/tugways/focus-manager";
 
 // ---- Context ----
@@ -61,7 +52,7 @@ const TabViewValueContext = React.createContext<string>("");
 
 // ---- Props ----
 
-export interface TugTabViewProps {
+export interface TugTabViewProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
   /**
    * The selected item's value (controlled — there is no uncontrolled mode).
    * @selector [data-state="open"] on the matching panel,
@@ -74,8 +65,6 @@ export interface TugTabViewProps {
    * this id in their `selectTab` handler bindings. [L11]
    */
   senderId?: string;
-  /** Additional CSS class names. */
-  className?: string;
   /** TugTabViewItem children — one per section, in sidebar order. */
   children: React.ReactNode;
 
@@ -108,7 +97,7 @@ export interface TugTabViewItemProps {
   /**
    * Disables this item: its tab renders dimmed and unselectable, and the
    * keyboard cursor skips it.
-   * @selector [data-disabled] on the tab
+   * @selector [aria-disabled="true"] on the tab
    * @default false
    */
   disabled?: boolean;
@@ -156,137 +145,38 @@ export const TugTabView = React.forwardRef<HTMLDivElement, TugTabViewProps>(
       focusGroup,
       focusOrder = 0,
       focusPolicy,
+      ...rest
     }: TugTabViewProps,
     ref,
   ) {
     const specs = collectTabSpecs(children);
-
-    // Chain dispatch [L11]: every selection — click or cursor — goes through
-    // the chain to the parent responder. Outside a provider it is a no-op.
-    const { dispatch: controlDispatch } = useControlDispatch();
+    // The sender id is shared by the list's dispatch and the two regions'
+    // scroll keys, so it is settled here rather than inside `TugTabs`.
     const fallbackSenderId = useId();
     const effectiveSenderId = senderId ?? fallbackSenderId;
-    const dispatchSelectTab = useCallback(
-      (tabValue: string) => {
-        controlDispatch({
-          action: TUG_ACTIONS.SELECT_TAB,
-          value: tabValue,
-          sender: effectiveSenderId,
-          phase: "discrete",
-        });
-      },
-      [controlDispatch, effectiveSenderId],
-    );
-
-    // ---- Item-container keyboard ([P01], [P03]) — live commit ----
-    //
-    // One focusable id for the whole sidebar. The cursor traverses the
-    // enabled tabs; every arrow move selects ([P08] automatic activation), so
-    // the cursor rides the selection and never strands on an un-shown panel.
-    const focusEngineActive = focusGroup !== undefined;
-    const autoFocusId = useId();
-    const listRef = useRef<HTMLDivElement | null>(null);
-
-    const enabledTabs = useCallback((): HTMLElement[] => {
-      const list = listRef.current;
-      if (!list) return [];
-      return Array.from(
-        list.querySelectorAll<HTMLElement>("[data-tab-value]"),
-      ).filter((el) => !(el as HTMLButtonElement).disabled);
-    }, []);
-    const valueOf = (el: Element | null): string =>
-      el?.getAttribute("data-tab-value") ?? "";
-
-    const { attachRoot, onKeyDown, syncItems, setCursor } = useItemGroupKeyboard({
-      id: autoFocusId,
-      group: focusGroup ?? "",
-      order: focusOrder,
-      policy: focusPolicy,
-      register: focusEngineActive,
-      commit: "live",
-      collectItems: enabledTabs,
-      initialIndex: () => {
-        const i = enabledTabs().findIndex((el) => valueOf(el) === value);
-        return i >= 0 ? i : 0;
-      },
-      // Live ([P08]): every arrow move selects; Space/Enter re-affirm.
-      onMove: (element) => {
-        const v = valueOf(element);
-        if (v) dispatchSelectTab(v);
-      },
-      onSelect: (element) => {
-        const v = valueOf(element);
-        if (v) dispatchSelectTab(v);
-      },
-    });
-
-    // Keep the cursor's range current as the items or the selection change.
-    useLayoutEffect(() => {
-      if (focusEngineActive) syncItems();
-    }, [focusEngineActive, specs.length, value, syncItems]);
-
-    const setListRef = useCallback(
-      (el: HTMLDivElement | null) => {
-        listRef.current = el;
-        attachRoot(el);
-      },
-      [attachRoot],
-    );
-
-    // Click selects the tab and parks the cursor on it, so a following arrow
-    // continues from the clicked tab.
-    const handleTabClick = useCallback(
-      (tabValue: string) => {
-        const idx = enabledTabs().findIndex((el) => valueOf(el) === tabValue);
-        if (idx >= 0) setCursor(idx);
-        dispatchSelectTab(tabValue);
-      },
-      [enabledTabs, setCursor, dispatchSelectTab],
-    );
 
     return (
       <div
         ref={ref}
         className={cn("tug-tab-view", className)}
         data-slot="tug-tab-view"
+        {...rest}
       >
-        <div
-          ref={setListRef}
+        <TugTabs
           className="tug-tab-view-list"
+          orientation="vertical"
+          items={specs}
+          value={value}
+          senderId={effectiveSenderId}
+          focusGroup={focusGroup}
+          focusOrder={focusOrder}
+          focusPolicy={focusPolicy}
           // Both regions scroll independently, so both carry their own scroll
           // identity — keyed off the sender id so two tab views in one card
           // cannot collide.
           data-tug-scroll-key={`${effectiveSenderId}/tab-list`}
-          role="tablist"
-          aria-orientation="vertical"
           data-testid="tug-tab-view-list"
-          tabIndex={focusEngineActive ? 0 : undefined}
-          onKeyDown={focusEngineActive ? onKeyDown : undefined}
-        >
-          {specs.map((spec) => (
-            <button
-              key={spec.value}
-              type="button"
-              role="tab"
-              className="tug-tab-view-tab"
-              data-tab-value={spec.value}
-              data-active={spec.value === value ? "true" : undefined}
-              data-testid={`tug-tab-view-tab-${spec.value}`}
-              aria-selected={spec.value === value}
-              disabled={spec.disabled}
-              tabIndex={-1}
-              data-tug-focus="refuse"
-              onClick={() => handleTabClick(spec.value)}
-            >
-              {spec.icon !== undefined && (
-                <span className="tug-tab-view-tab-icon" aria-hidden="true">
-                  {spec.icon}
-                </span>
-              )}
-              <span className="tug-tab-view-tab-label">{spec.label}</span>
-            </button>
-          ))}
-        </div>
+        />
         <div
           className="tug-tab-view-detail"
           data-tug-scroll-key={`${effectiveSenderId}/tab-detail`}

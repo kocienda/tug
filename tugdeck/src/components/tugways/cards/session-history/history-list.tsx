@@ -76,7 +76,12 @@ import {
   scopedQuery,
   type CommitFilterScope,
 } from "@/lib/commit-filter-scope";
-import { filterHighlightRanges, filterQueryMatch } from "@/lib/text-match";
+import {
+  filterHighlightRanges,
+  filterQueryMatch,
+  literalFilterField,
+  type FilterField,
+} from "@/lib/text-match";
 import type { GitLogCommit } from "@/lib/git-log-store";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
@@ -100,15 +105,17 @@ function joinBadgeText(arcName: string): string {
  * worth reading.
  *
  * The hash is matched at its full 40 characters even though rows display
- * eight, so a sha pasted from anywhere finds its commit.
+ * eight, so a sha pasted from anywhere finds its commit, and it is matched
+ * literally: a sha is typed character for character, so a term passes only
+ * where it is a run of the sha, never a subsequence of another commit's.
  */
 export function commitFilterFields(
   commit: GitLogCommit,
   scope: readonly CommitFilterScope[] = DEFAULT_COMMIT_FILTER_SCOPE,
-): readonly (string | undefined)[] {
-  const fields: (string | undefined)[] = [];
+): readonly FilterField[] {
+  const fields: FilterField[] = [];
   if (scope.includes("hash")) {
-    fields.push(commit.sha);
+    fields.push(literalFilterField(commit.sha));
   }
   if (scope.includes("message")) {
     fields.push(commit.subject, commit.body);
@@ -195,12 +202,12 @@ function matchedContext(
   // whole query is in here, the marks on the row itself are the explanation —
   // but a subject the filter skipped explains nothing, however it reads.
   const arcName = arcNameFromTrailer(commit.tug_arc);
-  const visible = [
-    scope.includes("hash") ? shortSha : "",
-    scope.includes("message") ? commit.subject : "",
-    scope.includes("message") && arcName !== null ? joinBadgeText(arcName) : "",
-  ].join(" ");
-  if (filterQueryMatch(query, [visible])) return [];
+  const visible: FilterField[] = [
+    scope.includes("hash") ? literalFilterField(shortSha) : null,
+    scope.includes("message") ? commit.subject : null,
+    scope.includes("message") && arcName !== null ? joinBadgeText(arcName) : null,
+  ];
+  if (filterQueryMatch(query, visible)) return [];
   const hits: string[] = [];
   if (scope.includes("message")) {
     for (const line of (commit.body ?? "").split("\n")) {

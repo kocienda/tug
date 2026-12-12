@@ -123,7 +123,7 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the arran
         // still leaves the side its width; the marks over the field are the
         // slots' alone.
         await app.body("L").click(
-          `[data-testid="layout-card-sidebar-jots"] [data-choice-value="right"]`,
+          `[data-testid="layout-card-sidebar-jots"] [data-segment-value="right"]`,
         );
         await wait(AFTER_LAND_MS);
         const railMarks = await app.body("L").evalJS<number>(

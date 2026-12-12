@@ -1,0 +1,247 @@
+/* @tug-pairings {
+ *   --tug7-element-global-border-normal-default-rest | --tugx-tab-bar-bg | content
+ *   --tugx-tab-fg-rest | --tug7-surface-tab-primary-normal-plain-inactive | content
+ *   --tugx-tab-fg-active | --tugx-tab-bg-active | content
+ *   --tugx-tab-fg-hover | --tugx-tab-bg-hover | content
+ *   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content
+ *   --tug7-element-global-text-normal-default-rest | --tug7-surface-selection-primary-normal-quiet-rest | content
+ *   --tug7-element-global-text-normal-default-rest | --tug7-surface-tab-primary-normal-plain-hover | content
+ * } */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                            | Role    | Context                                                    |
+ * |------------------------------------------------|----------------------------------------------------|---------|------------------------------------------------------------|
+ * | --tug7-element-global-border-normal-default-rest | --tugx-tab-bar-bg                                | content | horizontal .tug-tabs (border-bottom)                       |
+ * | --tugx-tab-fg-rest                             | --tug7-surface-tab-primary-normal-plain-inactive   | content | horizontal .tug-tabs-tab (color)                           |
+ * | --tugx-tab-fg-active                           | --tugx-tab-bg-active                               | content | horizontal .tug-tabs-tab[data-active="true"] (color)       |
+ * | --tugx-tab-fg-hover                            | --tugx-tab-bg-hover                                | content | horizontal .tug-tabs-tab:not([data-active="true"]):hover   |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest   | content | vertical .tug-tabs-tab (color on the list band)            |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-selection-primary-normal-quiet-rest | content | vertical .tug-tabs-tab[data-active="true"] (bg)            |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-tab-primary-normal-plain-hover      | content | vertical .tug-tabs-tab:hover (background-color)            |
+ */
+
+/* ----------------------------------------------------------------------------
+   tug-tabs.css — the one tab look.
+   ----------------------------------------------------------------------------
+   `TugTabs` writes `.tug-tabs` with `data-orientation`, and the pane's tab bar
+   writes the same names beside its own. Every rule is keyed to one
+   orientation through `:where()`, which adds no weight, so each rule weighs
+   what the stylesheet it came from wrote and a host's override keeps winning
+   as before. The orientation is matched on `.tug-tabs` itself, never on a bare
+   `[data-orientation]`, which other primitives write too.
+   ----------------------------------------------------------------------------- */
+
+body {
+  --tugx-tab-bar-bg: var(--tug7-surface-tab-primary-normal-plain-inactive);
+  --tugx-tab-bg-hover: var(--tug7-surface-tab-primary-normal-plain-hover);
+  --tugx-tab-bg-active: var(--tug7-surface-tab-primary-normal-plain-active);
+  --tugx-tab-fg-rest: var(--tug7-element-tab-text-normal-plain-rest);
+  --tugx-tab-fg-hover: var(--tug7-element-tab-text-normal-plain-hover);
+  --tugx-tab-fg-active: var(--tug7-element-tab-text-normal-plain-active);
+  /* The active-tab underline uses the theme Accent color — the same accent fill
+     the pane bar's overflow badge and drag insert-indicator carry — so the
+     selected tab reads in the theme's accent rather than the action blue. One
+     hop to the base accent fill ([L17]). */
+  --tugx-tab-underline-active: var(--tug7-element-global-fill-normal-accent-rest);
+}
+
+/* ============================================================================
+   Horizontal strip
+   ============================================================================ */
+
+.tug-tabs:where([data-orientation="horizontal"]) {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  height: var(--tug-chrome-height);
+  background-color: var(--tugx-tab-bar-bg);
+  /* Publishes its own bar surface as the ground its focus wash lifts off — the
+     same self-publication `tug-segmented-control.css` documents. */
+  --tugx-ambient-surface: var(--tugx-tab-bar-bg);
+  border-bottom: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  /* Square corners — a strip sits flush under the chrome above it. */
+  border-radius: 0;
+  user-select: none;
+  /* The containing block for anything a host positions against the strip
+     (the pane bar's drag insertion indicator). */
+  position: relative;
+}
+
+/* @tug-renders-on: --tug7-surface-tab-primary-normal-plain-inactive */
+:where(.tug-tabs[data-orientation="horizontal"]) .tug-tabs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  padding: 0 var(--tug-space-md);
+  height: 100%;
+  min-width: 0;
+  max-width: 160px;
+  flex-shrink: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background-color: transparent;
+  color: var(--tugx-tab-fg-rest);
+  font-size: var(--tug-font-size-sm);
+  font-family: var(--tug-font-family-sans);
+  cursor: default;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  position: relative;
+  transition:
+    background-color var(--tug-motion-duration-fast) var(--tug-motion-easing-standard),
+    color var(--tug-motion-duration-fast) var(--tug-motion-easing-standard);
+}
+
+/* Active tab */
+:where(.tug-tabs[data-orientation="horizontal"]) .tug-tabs-tab[data-active="true"] {
+  background-color: var(--tugx-tab-bg-active);
+  color: var(--tugx-tab-fg-active);
+  box-shadow: inset 0 -2px 0 0 var(--tugx-tab-underline-active);
+}
+
+/* Inactive tab hover */
+:where(.tug-tabs[data-orientation="horizontal"]) .tug-tabs-tab:not([data-active="true"]):hover {
+  background-color: var(--tugx-tab-bg-hover);
+  color: var(--tugx-tab-fg-hover);
+}
+
+:where(.tug-tabs[data-orientation="horizontal"]) .tug-tabs-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--tug-icon-size-sm);
+  height: var(--tug-icon-size-sm);
+}
+
+:where(.tug-tabs[data-orientation="horizontal"]) .tug-tabs-tab-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   Vertical strip — a sidebar list of sections
+   ----------------------------------------------------------------------------
+   A step down from the pane surface (the `sunken` tone the theme skeleton
+   guarantees contrast for on every theme), so the list reads as fixed chrome.
+   Its width, padding and scrolling belong to the host that lays it out
+   (`TugTabView`'s master column).
+   ============================================================================ */
+
+.tug-tabs:where([data-orientation="vertical"]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+  user-select: none;
+}
+
+/* One sidebar entry: icon + label, left-aligned, a soft rounded row. The tab
+   is a `div`; the font and box properties it once took from a `<button>`'s
+   defaults are stated here, so it draws as it did. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+:where(.tug-tabs[data-orientation="vertical"]) .tug-tabs-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  border: none;
+  border-radius: var(--tug-radius-sm);
+  background-color: transparent;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-sm);
+  font-family: var(--tug-font-family-sans);
+  font-style: normal;
+  font-weight: normal;
+  line-height: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+  text-indent: 0;
+  text-shadow: none;
+  text-align: left;
+  cursor: default;
+  user-select: none;
+  transition:
+    background-color var(--tug-motion-duration-fast) var(--tug-motion-easing-standard);
+}
+
+/* The committed selection is the role-resolved quiet wash — the same ramp a
+   selected list row wears, so "the chosen section" and "the chosen row" are
+   one mark across the app. A wash, not an accent slab: the label keeps its
+   own color and the icon its own weight. */
+:where(.tug-tabs[data-orientation="vertical"]) .tug-tabs-tab[data-active="true"] {
+  background-color: var(--tug7-surface-selection-primary-normal-quiet-rest);
+}
+
+:where(.tug-tabs[data-orientation="vertical"]) .tug-tabs-tab:not([data-active="true"]):not([aria-disabled="true"]):hover {
+  background-color: var(--tug7-surface-tab-primary-normal-plain-hover);
+}
+
+:where(.tug-tabs[data-orientation="vertical"]) .tug-tabs-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+:where(.tug-tabs[data-orientation="vertical"]) .tug-tabs-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   Both orientations
+   ============================================================================ */
+
+/* A disabled tab draws dimmed and takes no press. */
+.tug-tabs-tab[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+/* ----------------------------------------------------------------------------
+   Focus language — item-group treatment
+   ----------------------------------------------------------------------------
+   The strip is ONE Tab stop, and the WHOLE of its keyboard mark is the ring on
+   the cursor tab. The strip commits live, so the cursor always rides the
+   selected tab. The strip itself shows nothing: it is the key view, so the
+   global leaf ring would stroke it, and a perimeter around the strip just
+   outside a ring on a tab inside it reads as one mark drawn twice. Suppress it
+   — see the fuller account in `styles/focus-ring.css`.
+
+   `data-key-within` goes with it: a strip is never a descend target, but the
+   engine can still transiently stamp the mark (same note in
+   `tug-segmented-control.css`). */
+.tug-tabs:is([data-key-view-kbd], [data-key-within]) {
+  outline: none;
+}
+
+/* A tab never wears the UA focus ring either. Its keyboard mark is the cursor
+   ring below, drawn flush inside the tab; WebKit's own ring sits outside it,
+   where a horizontal strip's `overflow: hidden` crops it to a stray sliver. */
+.tug-tabs-tab:focus {
+  outline: none;
+}
+
+/* Cursor tab ring — the item-group movement cursor. A horizontal strip clips
+   its content and its tabs fill its height, so an outline ring would be
+   clipped top and bottom; a flush **inset box-shadow** is never clipped and
+   hugs all four edges, so its bottom stroke sits on the tab's bottom edge.
+   Source order makes it win over the active tab's underline box-shadow (equal
+   weight), so on the active cursor tab the ring REPLACES the underline — one
+   frame, not ring plus stray underline. Role color comes from the focus axis
+   (`--tugx-focus-ring`). */
+.tug-tabs-tab[data-key-cursor] {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--tugx-focus-ring-width) var(--tugx-focus-ring);
+}

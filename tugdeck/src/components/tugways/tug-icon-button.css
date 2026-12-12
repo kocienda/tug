@@ -15,3 +15,12 @@
      without adding cascade pressure. Future icon-button-only adjustments
      (e.g. a different focus ring than text buttons) land here. */
 }
+
+/* The span a tooltip hangs from when the button carries one. It needs a rect
+   of its own — a `contents` box has none — and that rect must be the
+   button's: as an inline-flex box it shrink-wraps the one button inside it,
+   so the row measures the same with the span as without. */
+.tug-icon-button-tooltip-anchor {
+  display: inline-flex;
+  align-items: center;
+}

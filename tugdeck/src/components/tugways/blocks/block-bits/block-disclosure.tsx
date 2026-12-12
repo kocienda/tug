@@ -82,7 +82,7 @@ export const BlockDisclosure: React.FC<BlockDisclosureProps> = ({
         defaultExpanded={defaultOpen}
         controls={bodyId}
         chevron="leading"
-        chevronSize={14}
+        chevronSize="sm"
         chevronClassName="tool-block-disclosure-chevron"
       >
         <span className="tool-block-disclosure-summary-text">{summary}</span>

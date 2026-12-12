@@ -1143,8 +1143,10 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
 /* When a tab bar sits directly below, drop the title-bar divider so the title
    bar and tab bar read as one continuous chrome. The tab bar carries its own
    bottom divider against the content. Single-tab cards (no tab bar, content
-   directly below) keep the divider. */
-.tug-pane-title-bar:has(+ .tug-pane-body .tug-tab-bar) {
+   directly below) keep the divider. Any horizontal strip in the body counts —
+   the pane's own tab bar or a card's fixed tab set — and `:where()` keeps the
+   rule at its weight. */
+.tug-pane-title-bar:has(+ .tug-pane-body .tug-tabs:where([data-orientation="horizontal"])) {
   border-bottom-color: transparent;
 }
 
@@ -1426,27 +1428,6 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
   align-items: center;
   flex-shrink: 0;
   margin-left: var(--tug-space-xs);
-}
-
-/*
- * The box a title-bar control's tooltip hangs from.
- *
- * A tooltip needs an element it can measure and attach listeners to, and the
- * controls it names cannot BE that element: three of them are popup-menu
- * triggers already claimed by Radix's `asChild` slot, and the close box runs
- * its own pointer-capture protocol that a second pointer primitive breaks. So
- * the bubble anchors this span and the control sits inside it.
- *
- * `display: contents` would be the usual way to keep a wrapper out of the
- * layout, and it is exactly wrong here — a contents box has no rect, which is
- * the one thing a tooltip anchor must have. `inline-flex` gives it a rect that
- * is the control's own: as a flex item of the cluster it shrink-wraps the
- * single button inside it, so the row measures the same with the span as
- * without.
- */
-.tug-pane-title-bar-tooltip-anchor {
-  display: inline-flex;
-  align-items: center;
 }
 
 /* The folded card's pinned fold glyph (`card-fold-glyph.tsx`) — outside the

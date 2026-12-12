@@ -720,7 +720,7 @@ body {
   --tugx-shade-border: var(--tug7-element-global-border-normal-default-rest);
   --tugx-shade-handle: var(--tug7-element-global-border-normal-default-rest);
   /* The grabber highlights to the SELECTED-control fill (the same token a
-     selected TugOptionGroup item uses) — "this control is engaged". */
+     selected TugSegmentedControl item uses) — "this control is engaged". */
   --tugx-shade-handle-active: var(--tug7-surface-toggle-primary-normal-on-rest);
 }
 

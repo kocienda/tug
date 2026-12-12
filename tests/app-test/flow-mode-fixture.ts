@@ -47,8 +47,8 @@ export const PANE_WIDTH = 420;
  *  its near edge. */
 export const WIDE_PANE_WIDTH = 800;
 export const SLOTS = 5;
-export const KIND_TILES = '[data-testid="layout-card-kind"] [data-choice-value]';
-export const LAYOUT_TILES = '[data-testid="layout-card-layout"] [data-choice-value]';
+export const KIND_TILES = '[data-testid="layout-card-kind"] [data-segment-value]';
+export const LAYOUT_TILES = '[data-testid="layout-card-layout"] [data-segment-value]';
 export const KIND_GROUP = '[data-testid="layout-card-kind"]';
 /** The Layout card's id in {@link deckShape}. */
 export const LAYOUT_CARD_ID = "L";
@@ -279,9 +279,9 @@ export async function activeLayoutTile(app: App): Promise<string | null> {
   return (await cardPage(app, LAYOUT_CARD_ID)).evalJS<string | null>(
     `(function () {
       var el = document.querySelector(
-        '[data-testid="layout-card-layout"] [data-choice-value][data-state="active"]',
+        '[data-testid="layout-card-layout"] [data-segment-value][data-state="on"]',
       );
-      return el === null ? null : el.getAttribute("data-choice-value");
+      return el === null ? null : el.getAttribute("data-segment-value");
     })()`,
   );
 }

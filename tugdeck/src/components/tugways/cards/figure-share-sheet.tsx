@@ -40,7 +40,7 @@ import React, { useCallback, useContext, useId, useLayoutEffect, useRef, useStat
 import { TugPaneFrameContext } from "@/components/chrome/tug-pane";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
-import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl, type TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { useTugSheet } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
@@ -64,7 +64,7 @@ import type { ShareAction } from "@/lib/share-turns-store";
 import { ShareActionRow } from "./share-parts";
 
 /** The formats, named as the Share Turns shade names them. */
-const FORMAT_ITEMS: TugChoiceItem[] = [
+const FORMAT_ITEMS: TugSegmentedControlItem[] = [
   { value: "pdf", label: "PDF" },
   { value: "png", label: "Image" },
 ];
@@ -219,7 +219,7 @@ function FigureShareBody({ request, onDone }: FigureShareBodyProps): React.React
             <div className="figure-share-sheet__form" data-testid="figure-share-form">
               <span className="share-parts__label">Format</span>
               <span className="share-parts__control">
-                <TugChoiceGroup
+                <TugSegmentedControl
                   items={FORMAT_ITEMS}
                   value={format}
                   senderId={formatSenderId}

@@ -90,6 +90,8 @@ import { composeRefs, refOfElement } from "@/components/tugways/compose-refs";
 import { nativeTooltipDelayMs, tooltipsOff, useTooltipDelay } from "@/lib/tooltip-delay";
 import { postToHost } from "@/host/channel";
 import { tooltipDelayToHost } from "@/host/declarations/services";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { commandShortcut, keymapRegistry } from "@/components/tugways/keymap-registry";
 
 /* ---------------------------------------------------------------------------
  * TugTooltipProvider
@@ -161,6 +163,14 @@ export function TugTooltipProvider({
  * TugTooltip
  * ---------------------------------------------------------------------------*/
 
+/** The subscription a tooltip with no `action` takes: nothing to hear. */
+function subscribeNothing(): () => void {
+  return () => {};
+}
+function snapshotNothing(): number {
+  return 0;
+}
+
 /**
  * TugTooltip props. The tooltip renders no element of its own around its
  * trigger — the child is the Radix trigger via `asChild` — and its bubble is
@@ -183,6 +193,14 @@ export interface TugTooltipProps
    * @selector .tug-tooltip-shortcut
    */
   shortcut?: string;
+  /**
+   * The command whose bound chord the bubble shows — a `TUG_ACTIONS` member,
+   * or a parameterized command id (`"select-composer-route:prompt"`). The
+   * chord is read from the keymap registry and follows a rebind without a
+   * reload; a command holding no binding shows no chip. Wins over
+   * {@link shortcut} when both are passed.
+   */
+  action?: string;
   /**
    * What kind of thing the bubble is saying, which decides its measure and
    * flow. `label` is the default — a phrase, optionally with a chord chip,
@@ -307,7 +325,8 @@ function paneBoundaryOf(trigger: Element | null): Element | null {
  */
 export function TugTooltip({
   content,
-  shortcut,
+  shortcut: shortcutProp,
+  action,
   variant = "label",
   side = "top",
   align = "center",
@@ -323,6 +342,15 @@ export function TugTooltip({
   ...rest
 }: TugTooltipProps) {
   const overlayRoot = useCanvasOverlay();
+  // A tooltip that names a command re-renders when a binding changes, so a
+  // rebind reaches it without a reload [L02]. Called unconditionally: with no
+  // `action` the subscription is a no-op and the snapshot a constant.
+  useSyncExternalStore(
+    action !== undefined ? keymapRegistry.subscribe : subscribeNothing,
+    action !== undefined ? keymapRegistry.getSnapshot : snapshotNothing,
+    snapshotNothing,
+  );
+  const shortcut = action !== undefined ? commandShortcut(action) : shortcutProp;
   // Settings ▸ General ▸ Tooltip Delay. Under Never, no bubble opens.
   const delaySetting = useTooltipDelay();
 

@@ -590,7 +590,7 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
       data-collapsed={row.collapsed ? "true" : "false"}
       onClick={() => dataSource.requestToggleFile(row.path)}
     >
-      <TugDisclosure className="tugx-search-twist" expanded={!row.collapsed} size={12} />
+      <TugDisclosure className="tugx-search-twist" open={!row.collapsed} size="xs" />
       <MiddleEllipsisPath
         path={pathRelativeTo(row.path, dataSource.relativeTo)}
         fullPath={row.path}

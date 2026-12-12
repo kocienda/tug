@@ -7,9 +7,10 @@
  * These defaults are intentionally not configurable. Callers who need a
  * different trigger appearance use TugPopupMenu directly with their own trigger.
  *
- * Per [L11], TugPopupButton is a control: activating a menu item dispatches
- * the item's `action` (with its optional `value` as the payload) through
- * the responder chain. Menu items are typed against `TugAction`, so
+ * TugPopupButton is the popup menu's preset: it draws the outlined chevron
+ * trigger and hands its items to `TugPopupMenu` carrying their `action` and
+ * `value`, so activating an item dispatches it through the responder chain
+ * from the menu itself [L11]. Menu items are typed against `TugAction`, so
  * misspellings are compile errors, as they are in
  * `TugEditorContextMenu`. Value-picker use cases share a single
  * action across all items (typically `"set-value"`) and differ by the
@@ -18,31 +19,17 @@
  *
  * ## Known limitation: continuation ordering
  *
- * TugPopupButton dispatches via `manager.sendToTargetForContinuation` and
- * runs any returned continuation callback immediately after the dispatch
- * returns. This differs from the `TugEditorContextMenu` precedent in one
- * detail: the precedent dispatches **before** the blink animation so the
- * continuation can fire **after** the visual feedback completes (matching
- * the "button press, then result" UX). TugPopupButton dispatches **after**
- * the blink because it delegates blink timing to `TugPopupMenu`'s internal
- * animate-then-onSelect sequence, and TugPopupMenu fires its `onSelect`
- * callback only after the blink animation finishes.
- *
- * Net effect: in TugPopupButton, the dispatch + continuation both run
- * effectively at the moment the menu is about to close, not before the
- * blink. For the current value-picker use cases (font size, theme,
- * emphasis, role, tab add, etc.) this doesn't matter — handlers are
- * void-returning and don't use continuations at all. But if a future
- * consumer wants to defer a visible side effect past the blink flash,
- * that timing window doesn't exist here — the blink has already happened
- * by the time the handler runs.
- *
- * Fixing this would require restructuring `TugPopupMenu`'s internal
- * sequence to dispatch-then-blink, or having TugPopupButton bypass
- * TugPopupMenu's blink and manage its own animation. Both are
- * invasive. Flagged here so future consumers who do need the precedent's
- * exact timing know to use `TugPopupMenu` directly (and manage the
- * dispatch themselves) rather than TugPopupButton.
+ * The menu dispatches an item's action and runs any returned continuation
+ * at the moment of the pick, which is the end of the confirmation blink,
+ * just before the menu closes. This differs from the `TugEditorContextMenu`
+ * precedent in one detail: the precedent dispatches **before** the blink so
+ * the continuation can fire **after** the visual feedback completes (the
+ * "button press, then result" UX). Here dispatch and continuation run
+ * together after the blink. For the value pickers this serves (font size,
+ * theme, emphasis, role, tab add) it does not matter — their handlers
+ * return no continuation. A consumer that needs a side effect deferred past
+ * the blink has no such window here; the blink has already played when the
+ * handler runs.
  *
  * Styling delegated to TugButton (trigger appearance) and TugPopupMenu (dropdown).
  * The component owns a small CSS file only for the optional `topLabel` stack
@@ -91,14 +78,13 @@
 
 import "./tug-popup-button.css";
 
-import React, { useCallback, useId } from "react";
+import React from "react";
 import { ChevronDown } from "lucide-react";
 import { TugButton } from "./internal/tug-button";
 import type { TugButtonSize } from "./internal/tug-button";
-import { TugPopupMenu } from "./internal/tug-popup-menu";
-import type { TugPopupMenuItem } from "./internal/tug-popup-menu";
+import { TugPopupMenu } from "./tug-popup-menu";
+import type { TugPopupMenuItem } from "./tug-popup-menu";
 import type { TugAction } from "./action-vocabulary";
-import { useControlDispatch } from "./use-control-dispatch";
 import type { FocusPolicy } from "./focus-manager";
 import { cn } from "@/lib/utils";
 
@@ -272,13 +258,12 @@ export interface TugPopupButtonProps<V extends TugPopupButtonPayload = never>
  * Use TugPopupButton for configuration controls that need a standard
  * macOS-style popup button appearance (muted border, neutral color, chevron).
  * Use TugPopupMenu directly when the trigger needs custom appearance
- * (e.g., tab bar buttons, icon-only triggers), in which case dispatch
- * wiring is the caller's responsibility.
+ * (e.g., tab bar buttons, icon-only triggers); its items dispatch the same
+ * way when they carry an `action`.
  *
- * On item activation, TugPopupButton dispatches `{action, value, sender,
- * phase: "discrete"}` via targeted `dispatchToForContinuation`. If the handling
- * responder returns a continuation callback, it's invoked after the
- * dispatch returns (before the popup menu closes).
+ * On item activation the menu dispatches `{action, value, sender,
+ * phase: "discrete"}` to the parent responder with continuation support;
+ * a returned continuation runs at once, before the menu closes.
  */
 function TugPopupButtonImpl<V extends TugPopupButtonPayload = never>(
   {
@@ -297,41 +282,16 @@ function TugPopupButtonImpl<V extends TugPopupButtonPayload = never>(
   }: TugPopupButtonProps<V>,
   ref: React.ForwardedRef<HTMLButtonElement>,
 ): React.ReactElement {
-  // Chain dispatch [L11]: targeted dispatch to parent responder.
-  // Outside a provider the dispatch is a no-op.
-  const { dispatchForContinuation } = useControlDispatch();
-  const fallbackSenderId = useId();
-  const effectiveSenderId = senderId ?? fallbackSenderId;
-
-  // The internal TugPopupMenu takes items of shape `{id, label, icon,
-  // disabled}` and reports `onSelect(id)` after the blink animation.
-  // We adapt by using the item's array index (stringified) as the
-  // TugPopupMenu id, then look up the original item on callback so we
-  // can dispatch its action+value through the chain.
-  const internalItems: TugPopupMenuItem[] = items.map((item, index) => ({
+  // The menu's items carry each item's action and value, so the menu
+  // dispatches the pick itself [L11]; the id is the array index.
+  const menuItems: TugPopupMenuItem[] = items.map((item, index) => ({
     id: String(index),
+    action: item.action,
+    value: item.value,
     label: item.label,
     icon: item.icon,
     disabled: item.disabled,
   }));
-
-  const handleSelect = useCallback(
-    (id: string) => {
-      const index = Number.parseInt(id, 10);
-      if (Number.isNaN(index)) return;
-      const item = items[index];
-      if (!item) return;
-      // Targeted dispatch to parent responder with continuation support.
-      const { continuation } = dispatchForContinuation({
-        action: item.action,
-        value: item.value,
-        sender: effectiveSenderId,
-        phase: "discrete",
-      });
-      continuation?.();
-    },
-    [dispatchForContinuation, items, effectiveSenderId],
-  );
 
   const trigger = (
     <TugButton
@@ -357,8 +317,8 @@ function TugPopupButtonImpl<V extends TugPopupButtonPayload = never>(
   const menu = (
     <TugPopupMenu
       trigger={trigger}
-      items={internalItems}
-      onSelect={handleSelect}
+      items={menuItems}
+      senderId={senderId}
       data-testid={dataTestId}
     />
   );

@@ -1,12 +1,13 @@
 /**
- * gallery-option-group.tsx -- TugOptionGroup demo tab for the Component Gallery.
+ * gallery-option-group.tsx -- TugSegmentedControl (multiple selection) demo tab
+ * for the Component Gallery.
  *
- * Shows TugOptionGroup in all sizes, roles, disabled states, and inside a
- * disabled TugBox cascade. Each item toggles independently (multi-select).
+ * Shows `TugSegmentedControl selection="multiple"` in all sizes, roles,
+ * disabled states, and inside a disabled TugBox cascade. Each item toggles
+ * independently.
  *
- * NOT a choice group — TugOptionGroup allows zero or more items active
- * simultaneously, while TugChoiceGroup enforces exactly one selection.
- * See design doc for the full distinction.
+ * Multiple selection allows zero or more items on at once; single selection
+ * (`gallery-choice-group.tsx`) enforces exactly one.
  *
  * Rules of Tugways compliance:
  *   - No root.render() after initial mount [D40, D42]
@@ -27,8 +28,8 @@ import {
   LayoutGrid,
   Table,
 } from "lucide-react";
-import { TugOptionGroup } from "@/components/tugways/tug-option-group";
-import type { TugOptionGroupRole } from "@/components/tugways/tug-option-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
+import type { TugSegmentedControlRole } from "@/components/tugways/tug-segmented-control";
 import { TugBox } from "@/components/tugways/tug-box";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useSavedComponentState } from "@/components/tugways/use-component-state-preservation";
@@ -39,7 +40,7 @@ import { TugSeparator } from "@/components/tugways/tug-separator";
 // Constants
 // ---------------------------------------------------------------------------
 
-const ROLE_ENTRIES: Array<{ role: TugOptionGroupRole | undefined; label: string }> = [
+const ROLE_ENTRIES: Array<{ role: TugSegmentedControlRole | undefined; label: string }> = [
   { role: undefined,   label: "accent (default)" },
   { role: "action",    label: "action" },
   { role: "success",   label: "success" },
@@ -94,7 +95,7 @@ export function GalleryOptionGroup() {
   // Section 6: TugBox cascade
   const [cascadeValue, setCascadeValue] = useState<string[]>(["bold", "italic"]);
 
-  // Section 7: Ghost emphasis. Mirrors the variant on TugChoiceGroup;
+  // Section 7: Ghost emphasis. Mirrors the single-selection ghost variant;
   // designed for action-row composition next to ghost-style push
   // buttons.
   const [ghostFormatValue, setGhostFormatValue] = useState<string[]>(["bold"]);
@@ -104,11 +105,11 @@ export function GalleryOptionGroup() {
   const [ghostSizeMdValue, setGhostSizeMdValue] = useState<string[]>(["bold"]);
 
   // L11 migration via useResponderForm — see gallery-checkbox.tsx for the
-  // annotated reference. TugOptionGroup dispatches `setValue` with a
+  // annotated reference. TugSegmentedControl dispatches `setValue` with a
   // `string[]` payload, so the bindings go in the `setValueStringArray`
-  // slot. Gensym'd sender ids per option group.
+  // slot. Gensym'd sender ids per control.
   //
-  // TugOptionGroup also dispatches `focusNext`/`focusPrevious` on
+  // TugSegmentedControl also dispatches `focusNext`/`focusPrevious` on
   // arrow-key roving focus. This card doesn't handle those — they
   // flow through the chain unhandled, which is fine.
   const focusId = useId();
@@ -175,7 +176,7 @@ export function GalleryOptionGroup() {
             instead of being stretched by `.cg-section`'s column flex (a stretched
             1fr grid distributes fractional width and shifts on resize). */}
         <div>
-          <TugOptionGroup
+          <TugSegmentedControl selection="multiple"
             value={focusValue}
             senderId={focusId}
             aria-label="Focus language option group"
@@ -199,7 +200,7 @@ export function GalleryOptionGroup() {
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             Classic B/I/U toolbar — each item toggles independently.
           </div>
-          <TugOptionGroup
+          <TugSegmentedControl selection="multiple"
             value={formatValue}
             senderId={formatId}
             aria-label="Text formatting"
@@ -229,7 +230,7 @@ export function GalleryOptionGroup() {
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             Alignment toolbar — icon and label together.
           </div>
-          <TugOptionGroup
+          <TugSegmentedControl selection="multiple"
             value={alignValue}
             senderId={alignId}
             aria-label="Text alignment"
@@ -257,7 +258,7 @@ export function GalleryOptionGroup() {
         <div style={{ display: "flex", flexDirection: "row", gap: "32px", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>xs</div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="xs"
               value={xsValue}
               senderId={xsId}
@@ -271,7 +272,7 @@ export function GalleryOptionGroup() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>sm</div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="sm"
               value={smValue}
               senderId={smId}
@@ -285,7 +286,7 @@ export function GalleryOptionGroup() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>md</div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="md"
               value={mdValue}
               senderId={mdId}
@@ -299,7 +300,7 @@ export function GalleryOptionGroup() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>lg</div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="lg"
               value={lgValue}
               senderId={lgId}
@@ -325,7 +326,7 @@ export function GalleryOptionGroup() {
               <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", width: "120px", flexShrink: 0 }}>
                 {label}
               </div>
-              <TugOptionGroup
+              <TugSegmentedControl selection="multiple"
                 role={role}
                 value={roleValues[label]}
                 senderId={roleIds[label]}
@@ -351,7 +352,7 @@ export function GalleryOptionGroup() {
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
               group disabled (selected items still visible)
             </div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               disabled
               value={["bold", "italic"]}
               aria-label="Disabled option group"
@@ -366,7 +367,7 @@ export function GalleryOptionGroup() {
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
               individual items disabled
             </div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               value={partialValue}
               senderId={partialId}
               aria-label="Partial disabled option group"
@@ -387,10 +388,10 @@ export function GalleryOptionGroup() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBox Cascade</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
-            TugOptionGroup inside a disabled TugBox — all items inherit the disabled state.
+            TugSegmentedControl inside a disabled TugBox — all items inherit the disabled state.
           </div>
           <TugBox disabled label="Formatting Options" variant="bordered">
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               value={cascadeValue}
               senderId={cascadeId}
               aria-label="Cascaded disabled option group"
@@ -419,7 +420,7 @@ export function GalleryOptionGroup() {
           }}
         >
           Quiet variant mirroring{" "}
-          <code>TugChoiceGroup emphasis="ghost"</code>. Drops the framing
+          <code>TugSegmentedControl emphasis="ghost"</code>. Drops the framing
           pill, paints the on-state with{" "}
           <code>--tug7-surface-control-primary-ghost-action-hover</code>, and
           applies uppercase + 0.06em letter-spacing matching{" "}
@@ -447,7 +448,7 @@ export function GalleryOptionGroup() {
                 alignItems: "center",
               }}
             >
-              <TugOptionGroup
+              <TugSegmentedControl selection="multiple"
                 size="2xs"
                 value={ghostFormatValue}
                 senderId={ghostFormatId}
@@ -458,7 +459,7 @@ export function GalleryOptionGroup() {
                   { value: "underline", label: "Underline", icon: <Underline /> },
                 ]}
               />
-              <TugOptionGroup
+              <TugSegmentedControl selection="multiple"
                 size="2xs"
                 emphasis="ghost"
                 value={ghostFormatValue}
@@ -485,7 +486,7 @@ export function GalleryOptionGroup() {
             >
               icon-only — alignment toolbar at <code>size="2xs"</code>
             </div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="2xs"
               emphasis="ghost"
               value={ghostAlignValue}
@@ -520,7 +521,7 @@ export function GalleryOptionGroup() {
                 alignItems: "center",
               }}
             >
-              <TugOptionGroup
+              <TugSegmentedControl selection="multiple"
                 size="xs"
                 emphasis="ghost"
                 value={ghostSizeXsValue}
@@ -532,7 +533,7 @@ export function GalleryOptionGroup() {
                   { value: "underline", label: "Underline", icon: <Underline /> },
                 ]}
               />
-              <TugOptionGroup
+              <TugSegmentedControl selection="multiple"
                 size="sm"
                 emphasis="ghost"
                 value={ghostSizeSmValue}
@@ -544,7 +545,7 @@ export function GalleryOptionGroup() {
                   { value: "underline", label: "Underline", icon: <Underline /> },
                 ]}
               />
-              <TugOptionGroup
+              <TugSegmentedControl selection="multiple"
                 size="md"
                 emphasis="ghost"
                 value={ghostSizeMdValue}
@@ -570,7 +571,7 @@ export function GalleryOptionGroup() {
             >
               disabled — items dim; on-state items keep their rest fill
             </div>
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="2xs"
               emphasis="ghost"
               disabled

@@ -52,7 +52,6 @@ import {
 import { isSecondaryPress } from "@/lib/whole-entity-press";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import type { CardMastheadPayload } from "@/lib/card-title-store";
 import { SessionMasthead } from "@/components/tugways/cards/session-masthead";
@@ -76,7 +75,7 @@ import {
   refuseCardModalHold,
   useCardModalHold,
 } from "@/lib/card-modal-hold-store";
-import { TugPopupMenu } from "@/components/tugways/internal/tug-popup-menu";
+import { TugPopupMenu } from "@/components/tugways/tug-popup-menu";
 import {
   commandAction,
   commandEntry,
@@ -129,18 +128,15 @@ function TitleBarItemButton({
   const ItemIcon = iconNamed(item.icon);
   if (ItemIcon === null) return null;
   return (
-    <TugTooltip content={enabled ? label : (item.unavailableHint ?? label)}>
-      <span className="tug-pane-title-bar-tooltip-anchor">
-        <TugIconButton
-          size="sm"
-          icon={<ItemIcon />}
-          disabled={!enabled}
-          aria-label={label}
-          data-testid={`tug-pane-title-bar-item-${item.commandId}`}
-          onClick={() => invokeTitleBarItem(item, activeCardId)}
-        />
-      </span>
-    </TugTooltip>
+    <TugIconButton
+      size="sm"
+      icon={<ItemIcon />}
+      disabled={!enabled}
+      aria-label={label}
+      tooltip={enabled ? label : (item.unavailableHint ?? label)}
+      data-testid={`tug-pane-title-bar-item-${item.commandId}`}
+      onClick={() => invokeTitleBarItem(item, activeCardId)}
+    />
   );
 }
 
@@ -227,26 +223,23 @@ function CardVerbMenu({
   };
   return (
     <>
-      <TugTooltip content="More">
-        <span className="tug-pane-title-bar-tooltip-anchor">
-          <TugPopupMenu
-            trigger={
-              <TugIconButton
-                ref={anchorRef}
-                size="sm"
-                icon={<MoreHorizontal />}
-                aria-label="More"
-                disabled={disabled}
-                data-testid="tug-pane-title-bar-verb-menu-button"
-              />
-            }
-            align="end"
-            items={rows}
-            onSelect={onSelect}
-            data-testid="tug-pane-title-bar-verb-menu"
+      <TugPopupMenu
+        tooltip="More"
+        trigger={
+          <TugIconButton
+            ref={anchorRef}
+            size="sm"
+            icon={<MoreHorizontal />}
+            aria-label="More"
+            disabled={disabled}
+            data-testid="tug-pane-title-bar-verb-menu-button"
           />
-        </span>
-      </TugTooltip>
+        }
+        align="end"
+        items={rows}
+        onSelect={onSelect}
+        data-testid="tug-pane-title-bar-verb-menu"
+      />
       {confirmPopover}
     </>
   );
@@ -655,6 +648,8 @@ interface CardWidthMenuProps {
   onSetWidth: (preset: ContentWidth) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The phrase the menu's tooltip shows over its trigger. */
+  tooltip: string;
 }
 
 /**
@@ -667,10 +662,12 @@ const CardWidthMenu = memo(function CardWidthMenu({
   onSetWidth,
   open,
   onOpenChange,
+  tooltip,
 }: CardWidthMenuProps) {
   const fill = useContext(FillHeightContext);
   return (
     <TugPopupMenu
+      tooltip={tooltip}
       trigger={
         <TugIconButton
           size="sm"
@@ -780,45 +777,38 @@ const CardPlaceBadge = memo(function CardPlaceBadge({
   // one card cannot offer to show you another, so the phrasing below asks a
   // different question of it.
   const placeAlone = badgeCount < 2;
+  // The menu carries the tooltip, which hangs from the span the menu draws
+  // around its trigger: the menu takes the button inside it, the tooltip
+  // takes the span. Hover and the inner button's focus both reach the span
+  // (React's `onFocus` is `focusin`, which bubbles), and the pointerdown
+  // that opens the menu is the same one Radix closes the bubble on.
+  //
+  // The phrase says the COUNT and then the act, in that order, and the
+  // chord chip closes it. The badge is small and its glyph is
+  // schematic, so a reader hovering it is asking two questions at once
+  // — what am I looking at, and what happens if I press — and a
+  // tooltip that answered only the second left the first to be
+  // guessed from a numeral behind a stack of slices.
+  //
+  // The tooltip names an `action`, so the chip is read from the keymap
+  // registry and a rebind reaches the bubble rather than leaving an authored
+  // chord to go stale. ⌃⌘/ is a TOGGLE, which is why the same chord is
+  // named whether the place is stacked or split — it is the way back
+  // as much as the way in.
+  const badgeTooltip =
+    onArrangePlace !== undefined && placeArrangement !== undefined
+      ? placeSplit
+        ? placeAlone
+          ? `Band ${slotBadgeCharacter("split", badgeCount, badgeIndex)}, alone in this split ${placeArrangement.kind} — press to re-stack it`
+          : `Band ${slotBadgeCharacter("split", badgeCount, badgeIndex)} of ${badgeCount} — press to show a card, or re-stack this ${placeArrangement.kind}`
+        : placeAlone
+          ? `One card in this ${placeArrangement.kind} — press to split it`
+          : `${badgeCount} cards in this ${placeArrangement.kind} — press to show one, or split it`
+      : `${badgeCount} cards stacked here — press to show another`;
   return (
-    // The tooltip anchors a SPAN around the menu rather than the trigger
-    // button itself. Both `TugTooltip` and `TugPopupMenu` hand their
-    // child to a Radix `asChild` slot, and neither wrapper forwards the
-    // props or the ref that slot injects — so they cannot be nested
-    // directly. A span is a DOM element both can address: the menu takes
-    // the button inside it, the tooltip takes the span. Hover and the
-    // inner button's focus both reach the span (React's `onFocus` is
-    // `focusin`, which bubbles), and the pointerdown that opens the menu
-    // is the same one Radix closes the bubble on.
-    //
-    // The phrase says the COUNT and then the act, in that order, and the
-    // chord chip closes it. The badge is small and its glyph is
-    // schematic, so a reader hovering it is asking two questions at once
-    // — what am I looking at, and what happens if I press — and a
-    // tooltip that answered only the second left the first to be
-    // guessed from a numeral behind a stack of slices.
-    //
-    // `TugActionTooltip`, so the chip is read from the keymap registry
-    // and a rebind reaches the bubble rather than leaving an authored
-    // chord to go stale. ⌃⌘/ is a TOGGLE, which is why the same chord is
-    // named whether the place is stacked or split — it is the way back
-    // as much as the way in.
-    <TugActionTooltip
-      action={TUG_ACTIONS.TOGGLE_SLOT_SPLIT}
-      content={
-        onArrangePlace !== undefined && placeArrangement !== undefined
-          ? placeSplit
-            ? placeAlone
-              ? `Band ${slotBadgeCharacter("split", badgeCount, badgeIndex)}, alone in this split ${placeArrangement.kind} — press to re-stack it`
-              : `Band ${slotBadgeCharacter("split", badgeCount, badgeIndex)} of ${badgeCount} — press to show a card, or re-stack this ${placeArrangement.kind}`
-            : placeAlone
-              ? `One card in this ${placeArrangement.kind} — press to split it`
-              : `${badgeCount} cards in this ${placeArrangement.kind} — press to show one, or split it`
-          : `${badgeCount} cards stacked here — press to show another`
-      }
-    >
-      <span className="tug-pane-title-bar-tooltip-anchor">
         <TugPopupMenu
+          tooltip={badgeTooltip}
+          tooltipAction={TUG_ACTIONS.TOGGLE_SLOT_SPLIT}
           trigger={
             <TugIconButton
               size="sm"
@@ -908,8 +898,6 @@ const CardPlaceBadge = memo(function CardPlaceBadge({
           }}
           data-testid="tug-pane-title-bar-stack-menu"
         />
-      </span>
-    </TugActionTooltip>
   );
 }, (prev, next) => plainEqual(prev, next));
 
@@ -1822,7 +1810,7 @@ function CardTitleBarBody({
               folded, the glyph outside the rollup is the door, and a second
               copy of it behind a `⋯` would be one verb in two places. */}
           {cardFold && !folded && (
-            <TugActionTooltip action={TUG_ACTIONS.TOGGLE_CARD_FOLD} content="Fold">
+            <TugTooltip action={TUG_ACTIONS.TOGGLE_CARD_FOLD} content="Fold">
               <TugIconButton
                 size="sm"
                 icon={<ChevronsDownUp />}
@@ -1830,24 +1818,19 @@ function CardTitleBarBody({
                 data-testid="tug-pane-title-bar-fold-button"
                 onClick={() => dispatchCommand(TUG_ACTIONS.TOGGLE_CARD_FOLD)}
               />
-            </TugActionTooltip>
+            </TugTooltip>
           )}
           {onMoveToSpace !== undefined && (
-            <TugTooltip
-              content={
-                spaces.length > 1
-                  ? "Move this card to another workspace"
-                  : "Move this card to another workspace — there is only one"
-              }
-            >
-              {/* The phrase rides the anchoring span rather than the button,
-                  because a disabled button takes no pointer events and would
-                  never raise the tooltip that explains why it is disabled
-                  ([L31]). The composition the width control already uses
-                  provides the span, so the one-workspace case needs nothing
-                  added. */}
-              <span className="tug-pane-title-bar-tooltip-anchor">
+            // The menu carries the phrase on the span it draws around its
+            // trigger rather than on the button, because a disabled button
+            // takes no pointer events and would never raise the tooltip that
+            // explains why it is disabled ([L31]).
                 <TugPopupMenu
+                  tooltip={
+                    spaces.length > 1
+                      ? "Move this card to another workspace"
+                      : "Move this card to another workspace — there is only one"
+                  }
                   trigger={
                     <TugIconButton
                       size="sm"
@@ -1870,8 +1853,6 @@ function CardTitleBarBody({
                   onSelect={(id) => onMoveToSpace(id)}
                   data-testid="tug-pane-title-bar-move-space-menu"
                 />
-              </span>
-            </TugTooltip>
           )}
           {/* Card width. A dedicated, persistent trigger rather than a row in
               the `…` overflow above: width is reached often and carries state,
@@ -1890,7 +1871,7 @@ function CardTitleBarBody({
               cannot learn. It sits immediately before the close box, which is
               where it lands on every other pane. */}
           {onSetWidth !== undefined && (
-            // A plain bubble, not a `TugActionTooltip`: the width row is
+            // A plain bubble with no `action`: the width row is
             // ⌃⌘1/2/3, one chord per preset, and this trigger is none of them —
             // naming the current preset's chord would advertise the keystroke
             // that changes nothing. The menu's rows are where those chords
@@ -1898,22 +1879,17 @@ function CardTitleBarBody({
             // fact the closed control cannot show; at a custom width `widthPreset`
             // is null and the phrase says nothing rather than claiming the
             // nearest preset, the same rule the menu's check slot follows.
-            <TugTooltip
-              content={
+            <CardWidthMenu
+              widthPreset={widthPreset}
+              onSetWidth={onSetWidth}
+              open={widthMenuOpen}
+              onOpenChange={setWidthMenuOpen}
+              tooltip={
                 widthPreset === null || widthPreset === undefined
                   ? "Set this card's width"
                   : `Set this card's width — now ${CONTENT_WIDTH_LABELS[widthPreset]}`
               }
-            >
-              <span className="tug-pane-title-bar-tooltip-anchor">
-                <CardWidthMenu
-                  widthPreset={widthPreset}
-                  onSetWidth={onSetWidth}
-                  open={widthMenuOpen}
-                  onOpenChange={setWidthMenuOpen}
-                />
-              </span>
-            </TugTooltip>
+            />
           )}
           {/* LAST in the row, and the position is the design rather than an
               ordering preference.
@@ -1939,13 +1915,13 @@ function CardTitleBarBody({
               while the pane holds the posture, which is what makes a second
               press read as an exit instead of a no-op. */}
           {onToggleBullseye !== undefined && (
-            // `TugActionTooltip`, not a plain bubble: ⌃⌘B does exactly what this
+            // A tooltip with an `action`, not a plain bubble: ⌃⌘B does what this
             // button does, and the chip is read from the keymap registry so a
             // rebind reaches the tooltip rather than leaving an authored chord
             // behind to go stale. The phrase turns with the posture for the same
             // reason the `aria-label` does — a control that acts one way and
             // reads the other is the resting lie the label already avoids.
-            <TugActionTooltip
+            <TugTooltip
               action={TUG_ACTIONS.TOGGLE_BULLSEYE}
               content={
                 bullseye
@@ -1963,7 +1939,7 @@ function CardTitleBarBody({
                 data-testid="tug-pane-title-bar-bullseye-button"
                 onClick={onToggleBullseye}
               />
-            </TugActionTooltip>
+            </TugTooltip>
           )}
             </div>
             {/* The rollup's MARK — the row's one visible trace at rest, standing
@@ -2081,8 +2057,9 @@ function CardTitleBarBody({
           // Escape / Cmd-. cancel, each answered by the popover itself rather
           // than by the card behind it.
           <>
-            {/* The tooltip anchors the SPAN, never the button — the one
-                composition this control cannot take. The X does not run the
+            {/* The tooltip hangs from the span the button draws around itself
+                when it carries one, never the button — the one composition
+                this control cannot take. The X does not run the
                 ordinary click protocol: it captures the pointer on
                 `pointerdown` (preventing the default), decides on `pointerup`
                 by hit-testing its own rect, and is itself the anchor the
@@ -2100,13 +2077,10 @@ function CardTitleBarBody({
                 takes the whole stack and the twin is ⌥⌘W (Close All Tabs).
                 `CLOSE_PANE` is neither — it is the internal target action the
                 X dispatches, and it holds no binding to advertise. */}
-            <TugActionTooltip
-              action={isMultiTab ? TUG_ACTIONS.CLOSE_ALL : TUG_ACTIONS.CLOSE}
-              content={isMultiTab ? `Close all ${cardCount} tabs` : "Close this card"}
-            >
-              <span className="tug-pane-title-bar-tooltip-anchor">
                 <TugIconButton
                   ref={closeButtonRef}
+                  tooltip={isMultiTab ? `Close all ${cardCount} tabs` : "Close this card"}
+                  tooltipAction={isMultiTab ? TUG_ACTIONS.CLOSE_ALL : TUG_ACTIONS.CLOSE}
                   size="sm"
                   icon={<X />}
                   onPointerDown={handleClosePointerDown}
@@ -2121,8 +2095,6 @@ function CardTitleBarBody({
                   }
                   data-testid="tug-pane-close-button"
                 />
-              </span>
-            </TugActionTooltip>
             {closeConfirmPopover}
           </>
         )}

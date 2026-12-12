@@ -124,7 +124,7 @@ function SideQuestionExchangeRow({
         className="side-question-dismiss"
         size="2xs"
         aria-label="Dismiss this side question"
-        title={exchange.phase === "loading" ? "Cancel this side question" : "Dismiss"}
+        tooltip={exchange.phase === "loading" ? "Cancel this side question" : "Dismiss"}
         tabIndex={-1}
         onClick={() => onDismiss(exchange.id)}
         icon={<X size={12} strokeWidth={2} aria-hidden />}

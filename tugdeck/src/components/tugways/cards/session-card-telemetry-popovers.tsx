@@ -1275,7 +1275,7 @@ function ArcDisclose({
       aria-expanded={open}
       aria-label={label}
       onClick={onToggle}
-      icon={<TugDisclosure expanded={open} size={12} />}
+      icon={<TugDisclosure open={open} size="xs" />}
     />
   );
 }

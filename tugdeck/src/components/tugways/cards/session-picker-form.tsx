@@ -768,7 +768,7 @@ export function SessionProjectPickerForm({
   }, []);
   const filterDelegate = useMemo(
     () => ({
-      filterFieldDidChangeQuery: handleFilterQuery,
+      filterFieldDidChangeValue: handleFilterQuery,
       ...pickerFilter.delegate,
     }),
     [pickerFilter, handleFilterQuery],

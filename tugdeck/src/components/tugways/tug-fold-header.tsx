@@ -35,7 +35,7 @@ import "./tug-fold-header.css";
 import React from "react";
 
 import { cn } from "@/lib/utils";
-import { TugDisclosure } from "./tug-disclosure";
+import { TugDisclosure, type TugDisclosureSize } from "./tug-disclosure";
 import { TugPressable, type TugPressableProps } from "./tug-pressable";
 
 /** Where the header draws its chevron. */
@@ -57,8 +57,8 @@ export interface TugFoldHeaderProps extends Omit<TugPressableProps, "look" | "on
    * @default "leading"
    */
   chevron?: TugFoldHeaderChevron;
-  /** The chevron's size in px. */
-  chevronSize?: number;
+  /** The chevron's size name. */
+  chevronSize?: TugDisclosureSize;
   /** A class for the chevron, for a site that tints or aligns it. */
   chevronClassName?: string;
   /** Called on each press with the state the fold moves to. */
@@ -97,7 +97,7 @@ export const TugFoldHeader = React.forwardRef<HTMLButtonElement, TugFoldHeaderPr
     const mark =
       chevron === "none" ? null : (
         <TugDisclosure
-          expanded="owner"
+          open="owner"
           size={chevronSize}
           className={cn("tug-fold-header-chevron", chevronClassName)}
         />

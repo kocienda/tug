@@ -371,7 +371,7 @@ describe.skipIf(!SHOULD_RUN)("AT0445: a ready arc summons the shade", () => {
         // coupling ⌃⌘C rides. A shade raised without the mode is the
         // half-switched card, and it is what this pins the absence of.
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('${ROUTE_GROUP} button[data-choice-value="changes"]')?.getAttribute("data-state") === "active"`,
+          `document.querySelector('${ROUTE_GROUP} button[data-segment-value="changes"]')?.getAttribute("data-state") === "on"`,
           { timeoutMs: 20000 },
         );
         expect(
@@ -482,10 +482,10 @@ describe.skipIf(!SHOULD_RUN)("AT0445: a ready arc summons the shade", () => {
         );
         expect(
           await app.body("A").evalJS<string | null>(
-            `document.querySelector('${ROUTE_GROUP} button[data-choice-value="prompt"]')?.getAttribute("data-state") ?? null`,
+            `document.querySelector('${ROUTE_GROUP} button[data-segment-value="prompt"]')?.getAttribute("data-state") ?? null`,
           ),
           "and the card is back on the Prompt route, mode and shade together",
-        ).toBe("active");
+        ).toBe("on");
         expect(
           await offerDot(app),
           "and the segment picks the offer back up the moment the room closes",

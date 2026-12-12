@@ -2511,7 +2511,7 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tugx-pane-control-off-fg-rest", surface: "--tug7-surface-card-primary-normal-titlebar-inactive", role: "control" },
   { element: "--tugx-pane-control-off-fg-hover", surface: "--tug7-surface-card-control-normal-muted-hover", role: "control" },
 
-  // ---- tug-tab-bar.css ----
+  // ---- tug-tabs.css, pane-tab-bar.css ----
   { element: "--tug7-element-global-border-normal-default-rest", surface: "--tugx-tab-bar-bg", role: "content" },
   { element: "--tugx-tab-fg-rest", surface: "--tug7-surface-tab-primary-normal-plain-inactive", role: "content" },
   { element: "--tugx-tab-fg-active", surface: "--tugx-tab-bg-active", role: "content" },
@@ -2711,7 +2711,7 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tugx-bulletin-fg", surface: "--tugx-bulletin-bg", role: "content" },
   { element: "--tugx-bulletin-border", surface: "--tugx-bulletin-bg", role: "informational" },
 
-  // ---- tug-choice-group.css ----
+  // ---- tug-segmented-control.css ----
   { element: "--tug7-element-segment-text-normal-plain-rest", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "control" },
   { element: "--tug7-element-segment-text-normal-plain-hover", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "control" },
   { element: "--tug7-element-segment-text-normal-active-rest", surface: "--tugx-segment-on-color", role: "control" },
@@ -2768,9 +2768,6 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tugx-modal-input-border", surface: "--tugx-modal-input-header-bg", role: "informational" },
   { element: "--tugx-modal-input-row-sel-fg", surface: "--tugx-modal-input-row-sel-bg", role: "control" },
   { element: "--tugx-modal-input-placeholder", surface: "--tugx-modal-input-bg", role: "content" },
-
-  // ---- tug-option-group.css ----
-  { element: "--tug7-element-segment-text-normal-active-rest", surface: "--tugx-option-on-color", role: "control" },
 
   // ---- tug-pane-banner.css ----
   { element: "--tugx-pane-banner-strip-fg", surface: "--tugx-pane-banner-strip-bg", role: "content" },

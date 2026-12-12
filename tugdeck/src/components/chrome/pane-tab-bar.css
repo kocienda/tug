@@ -1,13 +1,15 @@
 
-/* ============================================================================
-   Component Token Definitions
-   ========================================================================= */
+/* ----------------------------------------------------------------------------
+   pane-tab-bar.css — what is the pane's own in its tab bar.
+   ----------------------------------------------------------------------------
+   The strip, the tab, its icon and label, hover, active and the keyboard
+   marks are the one tab look in `tugways/tug-tabs.css`, which the bar wears
+   through the `.tug-tabs*` names it writes beside its own. What stays here is
+   the pane's: the inactive-pane dim, overflow, the close and add buttons, the
+   drag ghost, the insertion indicator and the drop targets.
+   ----------------------------------------------------------------------------- */
 
 /* @tug-pairings {
- *   --tug7-element-global-border-normal-default-rest | --tugx-tab-bar-bg | content
- *   --tugx-tab-fg-rest | --tug7-surface-tab-primary-normal-plain-inactive | content
- *   --tugx-tab-fg-active | --tugx-tab-bg-active | content
- *   --tugx-tab-fg-hover | --tugx-tab-bg-hover | content
  *   --tugx-tab-close-fg-hover | --tugx-tab-close-bg-hover | content
  *   --tug7-element-global-text-normal-muted-rest | --tug7-surface-tab-primary-normal-plain-inactive | informational
  *   --tug7-element-control-text-ghost-option-active | --tug7-surface-control-primary-ghost-option-active | control
@@ -21,10 +23,6 @@
  * @tug-pairings
  * | Element                                          | Surface                                          | Role         | Context                              |
  * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tug7-element-global-border-normal-default-rest | --tugx-tab-bar-bg                                | content      | .tug-tab-bar (border-bottom)         |
- * | --tugx-tab-fg-rest                               | --tug7-surface-tab-primary-normal-plain-inactive | content      | .tug-tab (color)                     |
- * | --tugx-tab-fg-active                             | --tugx-tab-bg-active                             | content      | .tug-tab[data-active="true"] (color) |
- * | --tugx-tab-fg-hover                              | --tugx-tab-bg-hover                              | content      | .tug-tab:not([data-active="true"]):hover (color) |
  * | --tugx-tab-close-fg-hover                        | --tugx-tab-close-bg-hover                        | content      | .tug-tab-close:hover (color)         |
  * | --tug7-element-global-text-normal-muted-rest      | --tug7-surface-tab-primary-normal-plain-inactive | informational | .tug-tab-bar .tug-tab-add (color)    |
  * | --tug7-element-control-text-ghost-option-active   | --tug7-surface-control-primary-ghost-option-active | control    | .tug-tab-bar .tug-tab-add[data-state="open"] (color) |
@@ -34,21 +32,9 @@
  * | --tug7-element-global-fill-normal-accent-rest     | --tug7-surface-global-primary-normal-control-rest | content     | .tug-tab-bar[data-drop-target="true"] (border-bottom-color) |
  */
 
-
 body {
-  --tugx-tab-bar-bg: var(--tug7-surface-tab-primary-normal-plain-inactive);
-  --tugx-tab-bg-hover: var(--tug7-surface-tab-primary-normal-plain-hover);
-  --tugx-tab-bg-active: var(--tug7-surface-tab-primary-normal-plain-active);
-  --tugx-tab-fg-rest: var(--tug7-element-tab-text-normal-plain-rest);
-  --tugx-tab-fg-hover: var(--tug7-element-tab-text-normal-plain-hover);
-  --tugx-tab-fg-active: var(--tug7-element-tab-text-normal-plain-active);
   --tugx-tab-close-bg-hover: var(--tug7-surface-tab-close-normal-plain-hover);
   --tugx-tab-close-fg-hover: var(--tug7-element-tab-close-normal-plain-hover);
-  /* The active-tab underline uses the theme Accent color — the same accent fill
-     the overflow badge and the drag insert-indicator carry — so the selected tab
-     reads in the theme's accent rather than the action blue. One hop to the base
-     accent fill ([L17]). */
-  --tugx-tab-underline-active: var(--tug7-element-global-fill-normal-accent-rest);
   --tugx-tab-badge-bg: var(--tug7-element-global-fill-normal-accent-rest);
   --tugx-tab-insertIndicator: var(--tug7-element-global-fill-normal-accent-rest);
 }
@@ -60,9 +46,10 @@ body {
    backgrounded card (which tab is chosen must always read). The `data-focused`
    attribute is written on `.tug-pane` by deck-canvas via a store subscription
    (DOM, not React state — [L06]); redefining the active-tab aliases here lets
-   the existing `[data-active="true"]` rule dim with no new selector ([L17] one-hop
-   to base). */
-.tug-pane:not([data-focused="true"]) .tug-tab-bar {
+   the tab look's `[data-active="true"]` rule dim with no new selector ([L17]
+   one-hop to base). Every horizontal strip the pane holds dims with it — its
+   own tab bar and a sheet's or a card's fixed tab set alike. */
+.tug-pane:not([data-focused="true"]) .tug-tabs:where([data-orientation="horizontal"]) {
   --tugx-tab-bg-active: var(--tug7-surface-card-primary-normal-titlebar-inactive);
   --tugx-tab-fg-active: var(--tugx-tab-fg-rest);
   --tugx-tab-underline-active: color-mix(
@@ -72,124 +59,6 @@ body {
   );
 }
 
-/* ============================================================================
-   Tab Bar Container
-   ============================================================================ */
-
-.tug-tab-bar {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  flex-wrap: nowrap;
-  overflow-x: hidden;
-  overflow-y: hidden;
-  height: var(--tug-chrome-height);
-  background-color: var(--tugx-tab-bar-bg);
-  /* Publishes its own bar surface as the ground its focus wash lifts off — the
-     same self-publication `tug-choice-group.css` documents. */
-  --tugx-ambient-surface: var(--tugx-tab-bar-bg);
-  border-bottom: 1px solid var(--tug7-element-global-border-normal-default-rest);
-  /* Square corners — the bar sits flush under the title bar's bottom edge. A
-     radius here would round the top corners and reveal the pane background
-     behind them, reading as a gap below the title bar. */
-  border-radius: 0;
-  user-select: none;
-  /* Required so absolutely-positioned insertion indicator is positioned
-     relative to the tab bar. */
-  position: relative;
-}
-
-/* ============================================================================
-   Tab Buttons
-   ============================================================================ */
-
-/* @tug-renders-on: --tug7-surface-tab-primary-normal-plain-inactive */
-.tug-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--tug-space-xs);
-  padding: 0 var(--tug-space-md);
-  height: 100%;
-  min-width: 0;
-  max-width: 160px;
-  flex-shrink: 0;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background-color: transparent;
-  color: var(--tugx-tab-fg-rest);
-  font-size: var(--tug-font-size-sm);
-  font-family: var(--tug-font-family-sans);
-  cursor: default;
-  user-select: none;
-  white-space: nowrap;
-  overflow: hidden;
-  position: relative;
-  transition:
-    background-color var(--tug-motion-duration-fast) var(--tug-motion-easing-standard),
-    color var(--tug-motion-duration-fast) var(--tug-motion-easing-standard);
-}
-
-/* Active tab */
-.tug-tab[data-active="true"] {
-  background-color: var(--tugx-tab-bg-active);
-  color: var(--tugx-tab-fg-active);
-  box-shadow: inset 0 -2px 0 0 var(--tugx-tab-underline-active);
-}
-
-/* Inactive tab hover */
-.tug-tab:not([data-active="true"]):hover {
-  background-color: var(--tugx-tab-bg-hover);
-  color: var(--tugx-tab-fg-hover);
-}
-
-/* ============================================================================
-   Focus language — item-group treatment
-   ----------------------------------------------------------------------------
-   The tab bar is ONE Tab stop, and the WHOLE of its keyboard mark is the ring
-   on the cursor TAB. The bar commits live (automatic activation), so the
-   cursor always rides the active tab: the focused tab shows the cursor ring
-   (keyboard is here) over its background fill (selection). The ring hugs the
-   tab edges flush, so its bottom stroke lands exactly on the tab's bottom
-   edge — taking over from the selection underline as one cohesive treatment,
-   not two misaligned blue marks. The bar itself shows nothing: it is the key
-   view, so the global leaf ring would stroke it, and a perimeter around the bar
-   just outside the ring on a tab inside it reads as one mark drawn twice.
-   Suppress it — see the fuller account in `styles/focus-ring.css`.
-
-   `data-key-within` goes with it: the bar is never a descend target, but the
-   engine can still transiently stamp the mark (same note in
-   `tug-choice-group.css`). */
-.tug-tab-bar:is([data-key-view-kbd], [data-key-within]) {
-  outline: none;
-}
-
-/* A tab never wears the UA focus ring either. Its keyboard mark is the cursor
-   ring below, drawn flush inside the tab; WebKit's own ring sits outside it,
-   where the bar's `overflow: hidden` crops it to a stray sliver at the active
-   tab's edge. A click-selected tab set reads its active state from the bar's
-   underline, so a focused tab with no ring loses nothing. */
-.tug-tab:focus {
-  outline: none;
-}
-
-/* Cursor tab ring — the item-group movement cursor. The bar clips its
-   content (`overflow: hidden`, required by the tab collapse/overflow mechanism)
-   and the tabs fill the bar's full height, so a normal OUTLINE ring is clipped
-   top and bottom, and an *inset* outline (negative offset) floats a few px in
-   from the edges — leaving the tab's actual bottom edge bare and misaligned with
-   the flush selection underline. Use a flush **inset box-shadow** instead: it is
-   never clipped (drawn inside the box) and hugs all four edges, so the ring's
-   bottom stroke sits right on the tab's bottom edge. Source order makes this
-   box-shadow win over the active tab's underline box-shadow (equal specificity),
-   so on the focused (active + cursor) tab the flush ring REPLACES the underline
-   — one cohesive frame with a real bottom edge, not ring + stray underline. The
-   underline returns the moment keyboard focus leaves the bar. Role color comes
-   from the focus axis (`--tugx-focus-ring`); the ring is square to match the
-   bar's square corners. */
-.tug-tab[data-key-cursor] {
-  outline: none;
-  box-shadow: inset 0 0 0 var(--tugx-focus-ring-width) var(--tugx-focus-ring);
-}
 
 /* ============================================================================
    Tab Overflow States
@@ -211,30 +80,6 @@ body {
 /* Stage 2 hidden: tab is in the overflow dropdown, not rendered in the bar. */
 .tug-tab[data-overflow="hidden"] {
   display: none;
-}
-
-/* ============================================================================
-   Tab Icon
-   ============================================================================ */
-
-.tug-tab-icon {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  width: var(--tug-icon-size-sm);
-  height: var(--tug-icon-size-sm);
-}
-
-/* ============================================================================
-   Tab Title
-   ============================================================================ */
-
-.tug-tab-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ============================================================================
@@ -383,6 +228,25 @@ body {
   font-family: var(--tug-font-family-sans);
   color: var(--tug7-element-global-text-normal-default-rest);
   user-select: none;
+  white-space: nowrap;
+}
+
+/* The ghost carries a copy of its tab's icon and title, outside any strip, so
+   the tab look's icon and label rules do not reach them; it sizes them here as
+   the tab does. */
+.tug-tab-ghost .tug-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--tug-icon-size-sm);
+  height: var(--tug-icon-size-sm);
+}
+
+.tug-tab-ghost .tug-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

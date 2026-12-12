@@ -397,7 +397,7 @@ const JsonNode: React.FC<JsonNodeProps> = ({
         onClick={handleLineClick}
       >
         {container ? (
-          <TugDisclosure className="tugx-json-twist" expanded={expanded} size={12} />
+          <TugDisclosure className="tugx-json-twist" open={expanded} size="xs" />
         ) : (
           <span className="tugx-json-twist-spacer" aria-hidden="true" />
         )}
@@ -440,7 +440,7 @@ const JsonNode: React.FC<JsonNodeProps> = ({
             className="tugx-json-copy-path"
             icon={<Copy />}
             aria-label={`Copy path ${path}`}
-            title="Copy path"
+            tooltip="Copy path"
             onClick={() => onCopyPath(path)}
           />
         ) : null}
@@ -597,14 +597,14 @@ export const JsonTreeBlock: React.FC<JsonTreeBlockProps> = ({
         className="tugx-json-expand-all"
         icon={<UnfoldVertical />}
         aria-label="Expand all"
-        title="Expand all"
+        tooltip="Expand all"
         onClick={handleExpandAll}
       />
       <TugIconButton size="sm"
         className="tugx-json-collapse-all"
         icon={<FoldVertical />}
         aria-label="Collapse all"
-        title="Collapse all"
+        tooltip="Collapse all"
         onClick={handleCollapseAll}
       />
     </>

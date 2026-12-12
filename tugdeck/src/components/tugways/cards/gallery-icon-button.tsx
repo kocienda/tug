@@ -154,7 +154,7 @@ export function GalleryIconButton() {
                 <TugIconButton size="sm"
                   icon={<Trash2 size={14} aria-hidden="true" />}
                   aria-label={`Trash ${row.title}`}
-                  title={`Trash ${row.title}`}
+                  tooltip={`Trash ${row.title}`}
                   role="danger"
                   action={TRASH_MOCK_ROW}
                   value={{ rowId: row.id }}
@@ -187,7 +187,7 @@ export function GalleryIconButton() {
                 <TugIconButton size="sm"
                   icon={<Star size={14} aria-hidden="true" />}
                   aria-label={`Star ${row.title}`}
-                  title={`Star ${row.title}`}
+                  tooltip={`Star ${row.title}`}
                   onClick={() => setStarredId(row.id)}
                 />
               </div>

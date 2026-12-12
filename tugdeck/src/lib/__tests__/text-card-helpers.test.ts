@@ -20,7 +20,7 @@ import {
   languageIdForPath,
   languageLabelFor,
 } from "@/lib/language-registry";
-import { centerTruncate, TAB_TITLE_MAX } from "@/components/tugways/tug-tab-bar";
+import { centerTruncate, TAB_TITLE_MAX } from "@/components/chrome/pane-tab-bar";
 
 const json = (value: unknown): TaggedValue => ({ kind: "json", value } as TaggedValue);
 

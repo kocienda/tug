@@ -474,6 +474,31 @@ function filterTermScore(term: string, text: string): number | null {
 }
 
 /**
+ * A field matched literally: a term passes only where it appears in the text
+ * as one run of characters (case-insensitive), never as a scattered
+ * subsequence. For identifiers a reader types character for character, such
+ * as a commit sha, where a fuzzy hit names something the reader did not type.
+ */
+export interface LiteralFilterField {
+  readonly literal: string;
+}
+
+/** One field a row is filtered on: fuzzy text, literal text, or nothing. */
+export type FilterField = string | LiteralFilterField | null | undefined;
+
+/** Mark `text` to be matched literally ({@link LiteralFilterField}). */
+export function literalFilterField(text: string): LiteralFilterField {
+  return { literal: text };
+}
+
+/** Score `term` against one field, honouring a literal field's rule. */
+function filterFieldScore(term: string, field: string | LiteralFilterField): number | null {
+  if (typeof field === "string") return filterTermScore(term, field);
+  if (!field.literal.toLowerCase().includes(term.toLowerCase())) return null;
+  return scoreMatch(term, field.literal)?.score ?? 0;
+}
+
+/**
  * A row's match quality for `query`, or `null` when the row does not pass.
  *
  * EVERY whitespace-separated term must qualify against at least ONE of
@@ -496,7 +521,7 @@ function filterTermScore(term: string, text: string): number | null {
  */
 export function filterMatchScore(
   query: string,
-  fields: readonly (string | null | undefined)[],
+  fields: readonly FilterField[],
 ): number | null {
   const terms = filterTerms(query);
   if (terms.length === 0) return 0;
@@ -504,8 +529,9 @@ export function filterMatchScore(
   for (const term of terms) {
     let best: number | null = null;
     for (const field of fields) {
-      if (field === null || field === undefined || field.length === 0) continue;
-      const score = filterTermScore(term, field);
+      if (field === null || field === undefined) continue;
+      if ((typeof field === "string" ? field : field.literal).length === 0) continue;
+      const score = filterFieldScore(term, field);
       if (score !== null && (best === null || score > best)) best = score;
     }
     if (best === null) return null;
@@ -520,7 +546,7 @@ export function filterMatchScore(
  */
 export function filterQueryMatch(
   query: string,
-  fields: readonly (string | null | undefined)[],
+  fields: readonly FilterField[],
 ): boolean {
   return filterMatchScore(query, fields) !== null;
 }
@@ -541,7 +567,7 @@ export function filterQueryMatch(
 export function filterAndRank<T>(
   items: readonly T[],
   query: string,
-  fieldsOf: (item: T) => readonly (string | null | undefined)[],
+  fieldsOf: (item: T) => readonly FilterField[],
 ): readonly T[] {
   if (filterTerms(query).length === 0) return items;
   const scored: Array<{ item: T; score: number; index: number }> = [];

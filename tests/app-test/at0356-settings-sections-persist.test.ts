@@ -50,7 +50,7 @@ const SHOWING_SECTION_ID = `(() => {
 
 /** Expression: how many sidebar tabs the card renders. */
 const TAB_COUNT = `document.querySelectorAll(
-  ${JSON.stringify(`${SETTINGS_CARD} [data-testid^="tug-tab-view-tab-"]`)},
+  ${JSON.stringify(`${SETTINGS_CARD} [data-testid="tug-tab-view-list"] [data-tab-value]`)},
 ).length`;
 
 const SHOW_SETTINGS = `window.__tug.dispatchControlAction("show-card", { component: "settings" })`;
@@ -89,7 +89,7 @@ describe.skipIf(!SHOULD_RUN)("at0356: Settings remembers the selected section", 
 
       // ---- Select another section, by the gesture a reader makes: clicking
       //      its sidebar tab.
-      await kindBody(app, "settings").click('[data-testid="tug-tab-view-tab-textCard"]');
+      await kindBody(app, "settings").click('[data-testid="tug-tab-view-list"] [data-tab-value="textCard"]');
       await kindBody(app, "settings").waitForCondition<boolean>(
         `${SHOWING_SECTION_ID} === "textCard"`,
         { timeoutMs: 8000 },
@@ -156,7 +156,7 @@ describe.skipIf(!SHOULD_RUN)("at0356: Settings remembers the selected section", 
       expect(
         await kindBody(app, "settings").evalJS<string | null>(
           `document.querySelector(
-            '[data-testid="tug-tab-view-tab-textCard"]',
+            '[data-testid="tug-tab-view-list"] [data-tab-value="textCard"]',
           ).getAttribute("data-active")`,
         ),
       ).toBe("true");

@@ -1,7 +1,7 @@
 /* ============================================================================
    prompt-entry.css
    ============================================================================
-   Compound composition: TugTextEditor + TugChoiceGroup + TugPushButton,
+   Compound composition: TugTextEditor + TugSegmentedControl + TugPushButton,
    wrapped in a container with a thin toolbar row.
 
    Per [D11], PromptEntry reuses existing base-tier global / field / badge
@@ -106,8 +106,8 @@ body {
 
 /* Z4A route group — the composer's two routes, Prompt and Changes.
  *
- * The group is a `TugChoiceGroup` at `size="xs"` and keeps its appearance
- * from `tug-choice-group.css`. Both segments are always mounted (only the
+ * The group is a `TugSegmentedControl` at `size="xs"` and keeps its appearance
+ * from `tug-segmented-control.css`. Both segments are always mounted (only the
  * selected one changes), so the group's width is constant and the centred
  * Z4B cluster never shifts on a route switch. This rule only pins the
  * leading slot against the shell's flanking spacers. */
@@ -126,13 +126,13 @@ body {
  * It rides a pseudo-element so it costs the segment no layout: the group's
  * width is what keeps the centred Z4B cluster from shifting, and a dot that
  * took space would move it every time an arc went ready. Positioned against
- * the segment's own box, which `tug-choice-group.css` already makes a
+ * the segment's own box, which `tug-segmented-control.css` already makes a
  * containing block. */
-.tug-prompt-entry-route-group[data-join-offer] button[data-choice-value="changes"] {
+.tug-prompt-entry-route-group[data-join-offer] button[data-segment-value="changes"] {
   position: relative;
 }
 
-.tug-prompt-entry-route-group[data-join-offer] button[data-choice-value="changes"]::after {
+.tug-prompt-entry-route-group[data-join-offer] button[data-segment-value="changes"]::after {
   content: "";
   position: absolute;
   top: var(--tug-space-2xs);

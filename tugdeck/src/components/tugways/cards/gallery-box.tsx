@@ -16,7 +16,7 @@ import { TugSettingsGroup } from "@/components/tugways/tug-settings-group";
 import { TugCheckbox } from "@/components/tugways/tug-checkbox";
 import { TugSwitch } from "@/components/tugways/tug-switch";
 import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -243,7 +243,7 @@ export function GalleryBox() {
                 <TugRadioItem value="https">HTTPS</TugRadioItem>
                 <TugRadioItem value="ws">WebSocket</TugRadioItem>
               </TugRadioGroup>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 value={toggleSeg}
                 senderId={toggleSegId}
                 aria-label="View mode"

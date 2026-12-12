@@ -60,7 +60,7 @@ const AFTER_LAND_MS = 900;
 const PIXEL_TOL = 1;
 
 const GAP_TILE = (preset: string): string =>
-  `[data-testid="layout-card-gap"] [data-choice-value="${preset}"]`;
+  `[data-testid="layout-card-gap"] [data-segment-value="${preset}"]`;
 
 const wait = (ms: number): Promise<void> =>
   new Promise<void>((r) => setTimeout(r, ms));

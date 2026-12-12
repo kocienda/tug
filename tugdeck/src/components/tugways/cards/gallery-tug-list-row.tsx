@@ -359,7 +359,7 @@ export function GalleryTugListRow(): React.ReactElement {
                 <TugIconButton size="sm"
                   icon={<Trash2 size={14} aria-hidden="true" />}
                   aria-label={`Trash ${path}`}
-                  title={`Trash ${path}`}
+                  tooltip={`Trash ${path}`}
                   role="danger"
                   onClick={() => setRevealResult(`Trash ${path}`)}
                 />
@@ -397,7 +397,7 @@ export function GalleryTugListRow(): React.ReactElement {
                 <TugIconButton size="sm"
                   icon={<Trash2 size={14} aria-hidden="true" />}
                   aria-label={`Trash ${path}`}
-                  title={`Trash ${path}`}
+                  tooltip={`Trash ${path}`}
                   role="danger"
                   onClick={() => setRevealResult(`Trash ${path}`)}
                 />

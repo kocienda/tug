@@ -95,6 +95,7 @@ import type { TugSize } from "./tug-vocabulary";
 import type { FocusPolicy } from "./focus-manager";
 import type { TugAction } from "./responder-chain";
 import { useControlDispatch } from "./use-control-dispatch";
+import { TugTooltip } from "./tug-tooltip";
 
 /* ---------------------------------------------------------------------------
  * TugIconButtonProps
@@ -120,8 +121,20 @@ export interface TugIconButtonProps
   icon: React.ReactNode;
   /** Accessible label. Required for icon-only buttons. */
   "aria-label": string;
-  /** Optional native tooltip (mirrors `aria-label` in many cases). */
-  title?: string;
+  /**
+   * The phrase a `TugTooltip` shows over the button. With it set, the button
+   * stands inside a `.tug-icon-button-tooltip-anchor` span the tooltip hangs
+   * from, so a disabled button — which takes no pointer events — still
+   * raises the tooltip that says why ([L31]). There is no native `title`.
+   */
+  tooltip?: React.ReactNode;
+  /** A chord chip for {@link tooltip}, written as the user types it. */
+  tooltipShortcut?: string;
+  /**
+   * The command whose bound chord {@link tooltip} shows, read from the keymap
+   * registry. Wins over {@link tooltipShortcut}.
+   */
+  tooltipAction?: string;
   /**
    * Chain-action mode: the action dispatched on click, as a discrete
    * `ActionEvent`, via `useControlDispatch()`. Mutually exclusive with
@@ -220,7 +233,9 @@ export const TugIconButton = React.forwardRef<HTMLButtonElement, TugIconButtonPr
     {
       icon,
       "aria-label": ariaLabel,
-      title,
+      tooltip,
+      tooltipShortcut,
+      tooltipAction,
       action,
       value,
       onClick,
@@ -279,7 +294,7 @@ export const TugIconButton = React.forwardRef<HTMLButtonElement, TugIconButtonPr
     // `outlined` is the one earned addition for callsites that need a
     // bordered, margin-aligned edge.
 
-    return (
+    const button = (
       <TugButton
         ref={ref}
         data-slot={dataSlot ?? "tug-icon-button"}
@@ -292,13 +307,18 @@ export const TugIconButton = React.forwardRef<HTMLButtonElement, TugIconButtonPr
         size={size}
         icon={icon}
         aria-label={ariaLabel}
-        title={title}
         disabled={disabled}
         onClick={handleClick}
         focusGroup={focusGroup}
         focusOrder={focusOrder}
         focusPolicy={focusPolicy}
       />
+    );
+    if (tooltip === undefined) return button;
+    return (
+      <TugTooltip content={tooltip} shortcut={tooltipShortcut} action={tooltipAction}>
+        <span className="tug-icon-button-tooltip-anchor">{button}</span>
+      </TugTooltip>
     );
   },
 );

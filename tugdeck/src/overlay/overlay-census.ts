@@ -141,7 +141,7 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "A control's tooltip, in the page that draws the control.",
   },
   {
-    module: "components/tugways/cards/pdf-context-menu.tsx",
+    module: "components/tugways/tug-context-menu.tsx",
     page: "card",
     why: "A right-click menu, in the page the press landed in.",
   },
@@ -156,7 +156,7 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "A field's list, under the field, in the field's page.",
   },
   {
-    module: "components/tugways/internal/tug-popup-menu.tsx",
+    module: "components/tugways/tug-popup-menu.tsx",
     page: "card",
     why: "A popup button's menu, in the button's page.",
   },

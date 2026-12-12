@@ -2,7 +2,7 @@
  * CardDragCoordinator -- module-scope singleton managing tab drag gestures.
  *
  * Handles the full drag lifecycle: initiation (via startDrag called from
- * TugTabBar's onPointerDown handler), RAF-throttled pointer move tracking,
+ * PaneTabBar's onPointerDown handler), RAF-throttled pointer move tracking,
  * hit-testing, visual feedback (ghost tab, insertion indicator,
  * drop-target highlights), and drop commit to DeckManager.
  *
@@ -111,7 +111,7 @@ export interface TabDropCommit {
  *
  * Usage:
  *   1. Call `cardDragCoordinator.init(store)` once when DeckCanvas mounts.
- *   2. TugTabBar's onPointerDown handler calls `cardDragCoordinator.startDrag(...)`
+ *   2. PaneTabBar's onPointerDown handler calls `cardDragCoordinator.startDrag(...)`
  *      after the 5px threshold is exceeded and pointer capture is acquired.
  *
  * [D07] Singleton -- not a React component, not a hook.
@@ -227,7 +227,7 @@ class CardDragCoordinator {
   /**
    * Notify the coordinator that a tab pointerdown has fired and the
    * gesture *may* escalate to a drag past the 5px threshold. Called
-   * unconditionally from `tug-tab-bar.tsx#handleTabPointerDown` —
+   * unconditionally from `pane-tab-bar.tsx#handleTabPointerDown` —
    * even sub-threshold clicks fire it, since saves are cheap and the
    * symmetric "save-at-gesture-start" contract is what eliminates
    * the cross-pane drag focus race.
@@ -239,7 +239,7 @@ class CardDragCoordinator {
    * blur the focused element.
    *
    * Routed through this method (rather than calling
-   * `captureFocusForDragStart` directly from `TugTabBar`) so the
+   * `captureFocusForDragStart` directly from `PaneTabBar`) so the
    * tab-bar component stays decoupled from the deck store at the
    * import level — `cardDragCoordinator` is already its single
    * coordination dependency.
@@ -254,7 +254,7 @@ class CardDragCoordinator {
   }
 
   /**
-   * Start a tab drag. Called from TugTabBar's onPointerDown handler after
+   * Start a tab drag. Called from PaneTabBar's onPointerDown handler after
    * the 5px threshold has been exceeded and pointer capture should be applied.
    *
    * Guards against single-tab cards ([D06]).
@@ -962,15 +962,15 @@ class CardDragCoordinator {
 
 /**
  * Module-scope singleton instance of CardDragCoordinator.
- * [D07] -- accessible from TugTabBar's pointer event handlers without prop drilling.
+ * [D07] -- accessible from PaneTabBar's pointer event handlers without prop drilling.
  */
 export const cardDragCoordinator = new CardDragCoordinator();
 
-// ---- Threshold detection helper (exported for TugTabBar integration) ----
+// ---- Threshold detection helper (exported for PaneTabBar integration) ----
 
 /**
  * Returns true if the distance between two pointer positions exceeds the
- * drag threshold (5px). Used by TugTabBar's onPointerDown threshold detection.
+ * drag threshold (5px). Used by PaneTabBar's onPointerDown threshold detection.
  */
 export function exceedsDragThreshold(
   startX: number,

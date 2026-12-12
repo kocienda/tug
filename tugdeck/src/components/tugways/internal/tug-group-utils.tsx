@@ -2,7 +2,7 @@
  * tug-group-utils — Shared infrastructure for the tug-*-group family of components.
  *
  * Provides common types, constants, and helpers used across tug-radio-group,
- * tug-choice-group, and tug-option-group. Extracts duplicated ROLE_TOKEN_MAP,
+ * and tug-segmented-control. Extracts duplicated ROLE_TOKEN_MAP,
  * role type unions, role style injection, keyboard navigation, and icon+label
  * layout rendering so each component can focus on its own visual identity.
  *
@@ -111,7 +111,7 @@ export interface GroupItemContentProps {
 /**
  * Renders the icon + label layout for group item content.
  *
- * Used by tug-choice-group and tug-option-group. tug-radio-group uses TugButton's
+ * Used by tug-segmented-control. tug-radio-group uses TugButton's
  * own icon rendering instead.
  *
  * Layout rules:

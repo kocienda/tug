@@ -64,7 +64,7 @@ const RAIL_WIDTH = 412;
 const RAIL_MIN = 320;
 
 const WIDTH_TILE = (preset: string): string =>
-  `[data-testid="layout-card-width"] [data-choice-value="${preset}"]`;
+  `[data-testid="layout-card-width"] [data-segment-value="${preset}"]`;
 
 /** Four content panes filling four-up, plus the Layout card standing at its pin.
  *  Four, deliberately: at slim the chain wants a band of 2715px and at comfy

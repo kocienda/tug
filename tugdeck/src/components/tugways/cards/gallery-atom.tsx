@@ -26,8 +26,8 @@ import {
   formatAtomLabel,
 } from "@/lib/tug-atom-img";
 import type { AtomSegment, AtomLabelMode } from "@/lib/tug-atom-img";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
-import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
+import type { TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import "./gallery-atom.css";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -55,7 +55,7 @@ const LONG_LABEL_ATOMS: AtomSegment[] = [
   { kind: "atom", type: "link", label: "https://www.anthropic.com/research/very/long/path/to/resource", value: "https://www.anthropic.com/research/very/long/path/to/resource" },
 ];
 
-const LABEL_MODE_CHOICES: TugChoiceItem[] = [
+const LABEL_MODE_CHOICES: TugSegmentedControlItem[] = [
   { value: "filename", label: "Filename" },
   { value: "relative", label: "Relative" },
   { value: "absolute", label: "Absolute" },
@@ -315,7 +315,7 @@ export function GalleryAtom() {
       {/* ---- Label modes ---- */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Label Modes</TugLabel>
-        <TugChoiceGroup
+        <TugSegmentedControl
           items={LABEL_MODE_CHOICES}
           value={labelMode}
           senderId={labelModeId}

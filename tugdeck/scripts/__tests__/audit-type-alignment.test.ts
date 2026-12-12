@@ -259,14 +259,14 @@ describe("rule 2 — the line-box stanza, re-derived", () => {
   });
 
   test("does NOT fire on the sanctioned `block-size` form", () => {
-    // `.tool-call-header .tug-option-group` is a descendant selector against
+    // `.tool-call-header .tug-segmented-control` is a descendant selector against
     // a foreign component's own class, so it cannot be given `.tug-line-box`
     // ([L20]). It sets the token and re-declares the stanza instead — and it
     // uses `block-size`, so a `min-height`-only matcher would never have had
     // to honour the exemption it is supposed to have.
     expect(
       rules(`
-        .tool-call-header .tug-option-group {
+        .tool-call-header .tug-segmented-control {
           --tugx-line-box: var(--tugx-toolheader-line);
           display: inline-flex;
           align-items: center;

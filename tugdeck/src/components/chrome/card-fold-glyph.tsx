@@ -30,7 +30,7 @@ import { ChevronsUpDown } from "lucide-react";
 import { isEngineManagedCard } from "@/card-registry";
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useFocusManager } from "@/components/tugways/use-focusable";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
@@ -57,7 +57,7 @@ export function CardFoldGlyph({ cardId }: CardFoldGlyphProps): React.ReactElemen
         className="tug-pane-title-bar-fold-glyph"
         data-slot="tug-pane-title-bar-fold-glyph"
       >
-        <TugActionTooltip action={TUG_ACTIONS.TOGGLE_CARD_FOLD} content="Unfold">
+        <TugTooltip action={TUG_ACTIONS.TOGGLE_CARD_FOLD} content="Unfold">
           <TugPushButton
             subtype="icon"
             emphasis="ghost"
@@ -71,7 +71,7 @@ export function CardFoldGlyph({ cardId }: CardFoldGlyphProps): React.ReactElemen
             data-testid="tug-pane-title-bar-fold-glyph"
             onClick={() => dispatchCommand(TUG_ACTIONS.TOGGLE_CARD_FOLD)}
           />
-        </TugActionTooltip>
+        </TugTooltip>
       </span>
     </CardIdContext>
   );

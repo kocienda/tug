@@ -80,7 +80,7 @@ const MARKS: Readonly<Record<string, readonly string[]>> = {
     '[data-testid="settings-session-card',
     '[data-testid="settings-default-',
     '[data-testid="settings-briefs-',
-    '[data-testid="tug-tab-view-tab-',
+    '[data-testid="tug-tab-view-list',
   ],
   keyboard: [".keyboard-card", ".settings-keymap", '[data-testid="keymap-'],
   about: [".about-card", '[data-testid="about-card'],

@@ -1,6 +1,6 @@
 /* @tug-pairings: none — layout + inherited foreground only (no color-setting
    rules, so no @tug-renders-on [L16]). The panel surface comes from the
-   composed TugSheet; the tab strip from TugTabBar; rows from TugListRow;
+   composed TugSheet; the tab strip from TugTabs; rows from TugListRow;
    buttons from TugPushButton. Composed children keep their own tokens [L20]. */
 
 /* Layout (fixed tab strip → scrolling panel → fixed Done) and the strip→body

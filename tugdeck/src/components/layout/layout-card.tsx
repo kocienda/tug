@@ -57,7 +57,7 @@
  * The card draws the deck **once**: the plan at the top states the current
  * answers as a heading, and under that heading stands a scale picture of the
  * deck ({@link LayoutMiniature}). Every control below is a compact segmented group
- * (`TugChoiceGroup`) that writes the plan. The picture-per-option idiom this
+ * (`TugSegmentedControl`) that writes the plan. The picture-per-option idiom this
  * replaced spent a full deck drawing on every option and asked the eye to
  * diff them; here the options are words and numerals, and the *plan* is where
  * an option shows what it would do — standing the movement CURSOR on a segment
@@ -109,7 +109,7 @@
  * control emits `selectValue` through the responder chain, which this card
  * turns into `set-imposition` / `set-imposition-layout` / `set-content-width` /
  * `set-sidebar-side` / `set-slot-mode` dispatches (the last from the place
- * toggles under the strip); [L19] every control is a `TugChoiceGroup` and
+ * toggles under the strip); [L19] every control is a `TugSegmentedControl` and
  * every caption a `TugLabel`, composed rather than hand-rolled; [L30] every
  * user-invocable act goes through the command funnel. The card touches the
  * deck store directly in three narrow places that are not commands: the
@@ -217,9 +217,9 @@ import type { DeckState } from "@/layout-tree";
 import { CARDS_CARD_ID } from "@/lib/cards-card-id";
 import { LAYOUT_CARD_ID } from "@/lib/layout-card-id";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { TugSettingsGrid, TugSettingsRow } from "@/components/tugways/tug-settings-group";
-import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import type { TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { useResponder } from "@/components/tugways/use-responder";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -1033,13 +1033,13 @@ function PlanCaption({
  * tentative copy of it.
  */
 function previewIdOf(el: Element | null): string | null {
-  const segment = el?.closest("[data-choice-value]") ?? null;
+  const segment = el?.closest("[data-segment-value]") ?? null;
   if (segment === null) return null;
-  if (segment.getAttribute("data-state") === "active") return null;
+  if (segment.getAttribute("data-state") === "on") return null;
   const row = segment.closest("[data-preview-axis]");
   if (row === null) return null;
   return `${row.getAttribute("data-preview-axis")}:${segment.getAttribute(
-    "data-choice-value",
+    "data-segment-value",
   )}`;
 }
 
@@ -1388,7 +1388,7 @@ export function LayoutContent(
     if (root === null) return;
     const recompute = () => {
       const cursored = root.querySelector(
-        "[data-key-view-kbd] [data-key-cursor][data-choice-value]",
+        "[data-key-view-kbd] [data-key-cursor][data-segment-value]",
       );
       setPreview(cursored === null ? null : previewIdOf(cursored));
     };
@@ -1526,25 +1526,25 @@ export function LayoutContent(
 
   // ---- The rows: one compact segmented group per axis ----
 
-  const kindItems: TugChoiceItem[] = IMPOSITION_KINDS.map((k) => ({
+  const kindItems: TugSegmentedControlItem[] = IMPOSITION_KINDS.map((k) => ({
     value: k,
     label: String(slotCount(k)),
     "aria-label": KIND_LABELS[k],
     tooltip: KIND_LABELS[k],
   }));
 
-  const layoutItems: TugChoiceItem[] = LAYOUTS.map((mode) => ({
+  const layoutItems: TugSegmentedControlItem[] = LAYOUTS.map((mode) => ({
     value: mode,
     label: LAYOUT_LABELS[mode],
   }));
 
-  const widthItems: TugChoiceItem[] = CONTENT_WIDTH_PRESETS.map((preset) => ({
+  const widthItems: TugSegmentedControlItem[] = CONTENT_WIDTH_PRESETS.map((preset) => ({
     value: preset,
     label: CONTENT_WIDTH_LABELS[preset],
   }));
 
   // Airy stays a gap the deck honours; the row offers the three everyday ones.
-  const gapItems: TugChoiceItem[] = GAP_PRESETS.filter(
+  const gapItems: TugSegmentedControlItem[] = GAP_PRESETS.filter(
     (preset) => preset !== "airy",
   ).map((preset) => ({
     value: preset,
@@ -1556,7 +1556,7 @@ export function LayoutContent(
   // with ⌘+ / ⌘− shows as a fifth segment in its place, selected, so the row
   // always says where the deck stands (`pageZoomRowLevels`).
   const zoomRow = pageZoomRowLevels(zoom);
-  const zoomItems: TugChoiceItem[] = zoomRow.map((level) => ({
+  const zoomItems: TugSegmentedControlItem[] = zoomRow.map((level) => ({
     value: String(level),
     label: String(Math.round(level * 100)),
     "aria-label": `${Math.round(level * 100)} percent`,
@@ -1570,7 +1570,7 @@ export function LayoutContent(
   // placement as one question, because "where is it" and "is it there at all"
   // are the same axis with a zero. Tooltips state what is before what the
   // press would do.
-  const sidebarRowItems = (entry: SidebarEntry): TugChoiceItem[] => {
+  const sidebarRowItems = (entry: SidebarEntry): TugSegmentedControlItem[] => {
     const open = openSidebarIds.has(entry.componentId);
     const side = sidebarSide(imposition, entry.componentId);
     return [
@@ -1784,7 +1784,7 @@ export function LayoutContent(
             captionId={KIND_CAPTION_ID}
             label="Slots"
           >
-            <TugChoiceGroup
+            <TugSegmentedControl
               items={kindItems}
               value={kind}
               senderId={KIND_SENDER_ID}
@@ -1802,7 +1802,7 @@ export function LayoutContent(
               deck rather than arranging it, so it does not audition: no
               `data-preview-axis`. */}
           <TugSettingsRow size="md" captionId={ZOOM_CAPTION_ID} label="Zoom">
-            <TugChoiceGroup
+            <TugSegmentedControl
               items={zoomItems}
               value={zoomValue}
               senderId={ZOOM_SENDER_ID}
@@ -1822,7 +1822,7 @@ export function LayoutContent(
             captionId={LAYOUT_CAPTION_ID}
             label="Imposition"
           >
-            <TugChoiceGroup
+            <TugSegmentedControl
               items={layoutItems}
               value={layout}
               senderId={LAYOUT_SENDER_ID}
@@ -1842,7 +1842,7 @@ export function LayoutContent(
             captionId={WIDTH_CAPTION_ID}
             label="Width"
           >
-            <TugChoiceGroup
+            <TugSegmentedControl
               items={widthItems}
               value={contentWidth}
               senderId={WIDTH_SENDER_ID}
@@ -1861,7 +1861,7 @@ export function LayoutContent(
               nothing to audition — its effect is on the deck behind the card,
               where a press lands it. */}
           <TugSettingsRow size="md" captionId={GAP_CAPTION_ID} label="Gap">
-            <TugChoiceGroup
+            <TugSegmentedControl
               items={gapItems}
               value={gap}
               senderId={GAP_SENDER_ID}
@@ -1889,7 +1889,7 @@ export function LayoutContent(
                 subcaption={thisCard ? "(This Card)" : undefined}
                 subcaptionId={thisCard ? THIS_CARD_NOTE_ID : undefined}
               >
-                <TugChoiceGroup
+                <TugSegmentedControl
                   items={sidebarRowItems(entry)}
                   value={
                     open ? sidebarSide(imposition, entry.componentId) : "off"

@@ -59,9 +59,8 @@ Controls (buttons, checkboxes, switches, sliders, etc.) refuse focus on click vi
 | TugCheckbox | Refuses focus on click |
 | TugSwitch | Refuses focus on click |
 | TugSlider | Refuses focus on click |
-| TugChoiceGroup items | Refuses focus on click |
-| TugOptionGroup items | Refuses focus on click |
-| TugTabBar tabs | Refuses focus on click |
+| TugSegmentedControl items | Refuses focus on click |
+| TugTabs and PaneTabBar tabs | Refuses focus on click |
 | TugRadioGroup items | Refuses focus on click (via TugButton) |
 | TugInput, TugValueInput | **Accepts focus** — needs keyboard input |
 | TugPromptInput | **Accepts focus** — contentEditable |

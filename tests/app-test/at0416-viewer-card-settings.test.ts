@@ -440,10 +440,10 @@ describe.skipIf(!SHOULD_RUN)("at0416 — the viewer card's own settings", () => 
         // The dispatch returns before the Settings card's body has committed,
         // so its sidebar is waited for rather than assumed.
         await settings.waitForCondition<boolean>(
-          `document.querySelector('[data-testid="tug-tab-view-tab-viewerCard"]') !== null`,
+          `document.querySelector('[data-testid="tug-tab-view-list"] [data-tab-value="viewerCard"]') !== null`,
           { timeoutMs: 10_000 },
         );
-        await settings.click('[data-testid="tug-tab-view-tab-viewerCard"]');
+        await settings.click('[data-testid="tug-tab-view-list"] [data-tab-value="viewerCard"]');
         await settings.waitForCondition<boolean>(
           `document.querySelector('[data-testid="settings-viewer-card"]') !== null`,
           { timeoutMs: 10_000 },

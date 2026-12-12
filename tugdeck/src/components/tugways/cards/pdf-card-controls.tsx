@@ -24,7 +24,7 @@ import {
   TugSettingsStack,
   TugSettingsSwitches,
 } from "../tug-settings-group";
-import { TugChoiceGroup } from "../tug-choice-group";
+import { TugSegmentedControl } from "../tug-segmented-control";
 import { TugSwitch } from "../tug-switch";
 import { TugValueInput } from "../tug-value-input";
 import { useResponderForm } from "../use-responder-form";
@@ -77,7 +77,7 @@ export function PdfCardControls({ settings, onChange }: PdfCardControlsProps) {
       >
         <TugSettingsGroup label="Opens With">
           <TugSettingsRow>
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={settings.pageMode}
               senderId={pageModeId}
               size="sm"
@@ -90,7 +90,7 @@ export function PdfCardControls({ settings, onChange }: PdfCardControlsProps) {
             />
           </TugSettingsRow>
           <TugSettingsRow description="How a document opens. Zoom and mode you set while reading stay with the document.">
-            <TugChoiceGroup
+            <TugSegmentedControl
               value={settings.openingZoom}
               senderId={openingZoomId}
               size="sm"

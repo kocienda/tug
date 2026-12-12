@@ -44,8 +44,8 @@ export const AFTER_LAND_MS = 900;
 // ([D166]), so a three-card deck under five-up is a chain with two holes in it
 // and no surplus left for a rail to flex into. A filled chain is what the
 // arithmetic below describes, and what these claims are about.
-export const THREE_UP_TILE = '[data-testid="layout-card-kind"] [data-choice-value="three-up"]';
-export const KIND_TILES = '[data-testid="layout-card-kind"] [data-choice-value]';
+export const THREE_UP_TILE = '[data-testid="layout-card-kind"] [data-segment-value="three-up"]';
+export const KIND_TILES = '[data-testid="layout-card-kind"] [data-segment-value]';
 export const RAIL_FRAME = `.tug-pane[data-pane-id="pRail"]`;
 /** The Layout card's body, wherever its pane stands — the address that
  *  survives a hide/show cycle, which mints a new pane id. */

@@ -53,7 +53,7 @@ const NO_AX = { skipAccessibilityPreflight: true } as const;
  * General panel, and *focusing* it (no click) neither edits nor navigates
  * anything, so the panel under the field stays mounted while the write lands.
  */
-const BLUR_TARGET = '[data-testid="tug-tab-view-tab-textCard"]';
+const BLUR_TARGET = '[data-testid="tug-tab-view-list"] [data-tab-value="textCard"]';
 const FIELD_INPUT =
   '[data-testid="settings-default-project-dir-field"] input';
 

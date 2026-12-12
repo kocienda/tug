@@ -52,8 +52,8 @@
  * The rule has one exemption, and it is not a loophole: a rule that also
  * *sets* `--tugx-line-box` is the primitive's sanctioned CSS form, for a
  * site whose markup this project does not own. `.tool-call-header
- * .tug-option-group` is that site — a descendant selector against
- * `TugOptionGroup`'s own class, which cannot be given a class from here
+ * .tug-segmented-control` is that site — a descendant selector against
+ * `TugSegmentedControl`'s own class, which cannot be given a class from here
  * ([L20]) — so an exemption-free rule 2 would be unsatisfiable. It also uses
  * `block-size` rather than `min-height`, which is why the matcher reads all
  * three properties: a `min-height`-only test would miss the very rule the

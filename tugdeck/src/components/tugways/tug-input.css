@@ -160,6 +160,33 @@
 }
 
 /* ============================================================================
+   Ghost emphasis — the bare field
+   ========================================================================= */
+
+/* A ghost field is a bare text line on its container's surface: no fill, no
+   border, no size-variant height or padding, and the container's type and
+   colour. It keeps the leaf ring (`focus-ring.css`) and the keyboard-park wash
+   above, both of which already stand down under `[data-app-active="false"]`.
+   Each rule matches the specificity of the state it replaces and comes after
+   it, so no caller has to out-specify the field to draw it bare. */
+.tug-input[data-emphasis="ghost"],
+.tug-input[data-emphasis="ghost"]:focus,
+.tug-input[data-emphasis="ghost"]:disabled,
+.tug-input[data-emphasis="ghost"]:read-only:not(:disabled),
+.tug-input[data-emphasis="ghost"]:hover:not(:disabled):not(:read-only):not(:focus):not([data-key-view-kbd]) {
+  height: auto;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+
+/* ============================================================================
    Size Variants
    ========================================================================= */
 

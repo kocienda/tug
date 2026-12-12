@@ -261,7 +261,7 @@ function JotsToolbar({
   const store = getJotsStore();
   const delegate = useMemo(
     () => ({
-      filterFieldDidChangeQuery: onQueryChange,
+      filterFieldDidChangeValue: onQueryChange,
       ...filter.delegate,
     }),
     [onQueryChange, filter],
@@ -283,7 +283,7 @@ function JotsToolbar({
         icon={<Plus size={14} />}
         size="xs"
         aria-label="New jot"
-        title="New jot"
+        tooltip="New jot"
         data-testid="jots-add-button"
         focusGroup={JOTS_FOCUS_GROUP}
         focusOrder={JOTS_ADD_FOCUS_ORDER}
@@ -349,7 +349,7 @@ function JotDisplayRow({
               icon={<Copy size={12} />}
               size="xs"
               aria-label="Copy jot"
-              title="Copy jot"
+              tooltip="Copy jot"
               focusGroup={ROW_ACTION_FOCUS_GROUP}
               focusOrder={0}
               onClick={(e) => {
@@ -364,7 +364,7 @@ function JotDisplayRow({
               size="xs"
               role="danger"
               aria-label="Delete jot"
-              title="Delete jot"
+              tooltip="Delete jot"
               focusGroup={ROW_ACTION_FOCUS_GROUP}
               focusOrder={1}
               onClick={(e) => {
@@ -960,7 +960,7 @@ function JotEditorRow({
               icon={<Copy size={12} />}
               size="xs"
               aria-label="Copy jot"
-              title="Copy jot"
+              tooltip="Copy jot"
               onClick={(e) => {
                 e?.stopPropagation();
                 copyJotText(jot);
@@ -970,7 +970,7 @@ function JotEditorRow({
               icon={<X size={12} />}
               size="xs"
               aria-label="Close editor"
-              title="Close editor"
+              tooltip="Close editor"
               onClick={onClose}
             />
           </>

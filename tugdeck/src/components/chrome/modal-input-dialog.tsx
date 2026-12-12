@@ -475,7 +475,7 @@ export function ModalInputDialog({
         />
         <TugInput
           className="tug-modal-input-dialog-input"
-          borderless
+          emphasis="ghost"
           type="text"
           spellCheck={false}
           autoComplete="off"

@@ -26,7 +26,7 @@
  *  - **Effort** — a `TugSlider` **stepped track** (`showTicks` + `tickLabel`),
  *    because effort is ordinal. The track spans exactly the levels the current
  *    model offers, so an unreachable level is absent rather than greyed.
- *  - **Mode** — a compact `TugChoiceGroup`, the right control for a small flat
+ *  - **Mode** — a compact `TugSegmentedControl`, the right control for a small flat
  *    set of named alternatives.
  *
  * The editor is **value + onChange**, and it owns no state. The sheet drives it
@@ -46,7 +46,7 @@
  * knowing that effort reports a tick index ([L11]).
  *
  * Compositional component — composes `TugSettingsRow`, `TugListView`, `TugListRow`,
- * `TugSlider`, and `TugChoiceGroup`; composed children keep their own tokens
+ * `TugSlider`, and `TugSegmentedControl`; composed children keep their own tokens
  * [L20]. Layout lives in ai-config-editor.css [L06].
  *
  * @module components/tugways/cards/ai-config-editor
@@ -68,8 +68,8 @@ import {
   type TugListViewDelegate,
 } from "@/components/tugways/tug-list-view";
 import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
-import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
-import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
+import type { TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { useResponder } from "@/components/tugways/use-responder";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -335,7 +335,7 @@ export function AiConfigEditor({
 
   // ---- The mode channel's segments ----
 
-  const modeItems: TugChoiceItem[] = PERMISSION_MODE_MENU.map((mode) => ({
+  const modeItems: TugSegmentedControlItem[] = PERMISSION_MODE_MENU.map((mode) => ({
     value: mode,
     label: formatPermissionMode(mode),
   }));
@@ -449,13 +449,13 @@ export function AiConfigEditor({
           </TugSettingsRow>
 
           <TugSettingsRow layout="stacked" size="md" label="Mode">
-            <TugChoiceGroup
+            <TugSegmentedControl
               items={modeItems}
               value={value.mode}
               senderId={modeSenderId}
               size="sm"
               sidePadding="xs"
-              columns="proportional"
+              widths="proportional"
               commit="live"
               focusGroup={focusGroup}
               focusOrder={focusOrderBase + AI_CONFIG_ROW_OFFSET.mode}

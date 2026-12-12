@@ -1,7 +1,7 @@
 /**
  * TugButton — internal button infrastructure for tugways.
  *
- * Building block composed by TugPushButton, TugPopupButton, and TugTabBar.
+ * Building block composed by TugPushButton, TugIconButton, TugPopupButton, and PaneTabBar.
  * App code should use TugPushButton for standalone action buttons.
  *
  * Laws: [L06] appearance via CSS, [L15] token-driven states, [L16] pairings declared,
@@ -27,7 +27,7 @@ import { useFocusable, useFocusManager } from "../use-focusable";
 import type { FocusPolicy } from "../focus-manager";
 import { CardIdContext } from "@/lib/card-id-context";
 import { TugStableOverlay } from "./tug-stable-overlay";
-import { TugPopupMenuTriggerContext } from "./tug-popup-menu";
+import { TugPopupMenuTriggerContext } from "../tug-popup-menu";
 
 // ---- No-op constants for useSyncExternalStore when chain is inactive ----
 // Module-level stable references prevent React from seeing new function

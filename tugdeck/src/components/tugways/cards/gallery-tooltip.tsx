@@ -19,6 +19,7 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
+import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
 // Shared label style for section annotations
 const labelStyle: React.CSSProperties = {
@@ -98,6 +99,23 @@ export function GalleryTooltip() {
           </TugTooltip>
           <TugTooltip content="Paste" shortcut="⌘V">
             <TugPushButton>Paste</TugPushButton>
+          </TugTooltip>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- With an Action ---- */}
+      {/* `action` names a command; the chip is its bound chord, read from the
+          keymap registry, and a command with no binding shows none. */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With an Action</TugLabel>
+        <div style={rowStyle}>
+          <TugTooltip action={TUG_ACTIONS.FIND_PREVIOUS} content="Find the previous match">
+            <TugPushButton>Bound</TugPushButton>
+          </TugTooltip>
+          <TugTooltip action="gallery-unbound-command" content="This command has no chord">
+            <TugPushButton>Unbound</TugPushButton>
           </TugTooltip>
         </div>
       </div>

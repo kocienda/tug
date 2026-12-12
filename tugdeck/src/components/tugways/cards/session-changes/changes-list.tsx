@@ -71,7 +71,6 @@ import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badg
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { fileTip } from "@/components/tugways/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { TugStatusMark } from "@/components/tugways/tug-status-mark";
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
@@ -292,7 +291,7 @@ export function PopOutDiffButton({
   // The card the button stands in, which the diff's card opens beside.
   const hostCardId = useCardId();
   return (
-    <TugActionTooltip action={TUG_ACTIONS.OPEN_DIFF} content="Open this diff in a card">
+    <TugTooltip action={TUG_ACTIONS.OPEN_DIFF} content="Open this diff in a card">
       <TugPushButton
         subtype="icon"
         icon={<SquareArrowOutUpRight size={size === "xs" ? 14 : 12} />}
@@ -309,7 +308,7 @@ export function PopOutDiffButton({
           });
         }}
       />
-    </TugActionTooltip>
+    </TugTooltip>
   );
 }
 
@@ -1348,7 +1347,7 @@ export function ChangesList({
         // sits where the decision is made — after what it acts on.
         const claimAllButton =
           onClaimAll !== undefined && claimAllPaths.length >= 1 ? (
-            <TugActionTooltip
+            <TugTooltip
               action={TUG_ACTIONS.CLAIM_ALL_CHANGES}
               content={claimPending ? "Claiming…" : "Claim all files in this session"}
             >
@@ -1369,11 +1368,11 @@ export function ChangesList({
               >
                 Claim all
               </TugPushButton>
-            </TugActionTooltip>
+            </TugTooltip>
           ) : null;
         const disclaimAllButton =
           onDisclaimAll !== undefined && disclaimAllPaths.length >= 1 ? (
-            <TugActionTooltip
+            <TugTooltip
               action={TUG_ACTIONS.DISCLAIM_ALL_CHANGES}
               content={
                 disclaimPending
@@ -1398,7 +1397,7 @@ export function ChangesList({
               >
                 Disclaim all
               </TugPushButton>
-            </TugActionTooltip>
+            </TugTooltip>
           ) : null;
         return (
           <React.Fragment key={entry.id}>

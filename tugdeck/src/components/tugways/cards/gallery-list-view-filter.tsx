@@ -255,7 +255,7 @@ export function GalleryListViewFilter(): React.ReactElement {
   // filter token.
   const delegate = React.useMemo<TugFilterFieldDelegate>(
     () => ({
-      filterFieldDidChangeQuery: setQuery,
+      filterFieldDidChangeValue: setQuery,
     }),
     [],
   );

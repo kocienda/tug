@@ -60,7 +60,7 @@ export const operatorIconNode: LucideIconNode = [
 
 /**
  * Tug glyph registry, keyed by icon name. A consumer that resolves icons from
- * a string (the `icons[name]` lucide lookup in `tug-pane`, `tug-tab-bar`,
+ * a string (the `icons[name]` lucide lookup in `tug-pane`, `tug-tabs`,
  * `tug-sheet`, …) can consult this first and fall through to lucide.
  */
 export const TUG_ICON_NODES: Record<string, LucideIconNode> = {

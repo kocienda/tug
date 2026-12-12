@@ -65,7 +65,7 @@
  * that also dispatches `setValue` on commit. To keep the parent
  * responder's binding simple, TugSlider passes its own `effectiveSenderId`
  * down to the nested input. The parent sees two kinds of dispatches
- * from the same sender: drag phases from the slider and `"discrete"`
+ * from the same sender: drag phases from the slider and `"commit"`
  * commits from the text field. One binding handles both.
  *
  * ## Keyboard-vs-drag disambiguation

@@ -383,7 +383,7 @@ export interface CardRegistration {
    * the [+] popup, ordered by first-encountered appearance in the registry.
    * Unsectioned registrations fall through as top-level items.
    *
-   * This field is how type-picker grouping is declared — TugTabBar never
+   * This field is how type-picker grouping is declared — PaneTabBar never
    * hardcodes category IDs.
    */
   category?: { label: string; icon?: string };
@@ -413,7 +413,7 @@ export interface CardRegistration {
    * `getRegistration`). For cards that exist only as app-test fixtures or
    * narrow internal demos — they clutter the human-facing gallery menu but
    * must stay in the registry so tests can seed them. The menu builder in
-   * `tug-tab-bar` filters these out; everything else treats them normally.
+   * `pane-tab-bar` filters these out; everything else treats them normally.
    * @default false
    */
   hidden?: boolean;

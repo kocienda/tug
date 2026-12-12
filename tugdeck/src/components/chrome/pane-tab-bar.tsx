@@ -1,11 +1,18 @@
 /**
- * TugTabBar — presentational tab strip for multi-tab card hosts.
+ * PaneTabBar — the tab strip over a pane's stack of cards.
  *
- * Renders in the TugPane accessory slot when a card has more than one tab.
- * Purely presentational: no DeckManager coupling. Per [L11], TugTabBar is a
- * control, not a responder — it dispatches `selectTab` and `closeTab`
- * actions through the chain, where the enclosing TugPane's responder
- * handles them and updates the store.
+ * Renders in the TugPane accessory slot when a pane holds more than one card.
+ * A chrome feature: it reads the card title store and the card registry and
+ * drives the card drag coordinator. Per [L11] it is a control, not a
+ * responder — it dispatches `selectTab`, `closeTab` and `addTab` through the
+ * chain, where the enclosing pane's responder handles them.
+ *
+ * It is built on the tab primitive's look and selection code, not its
+ * markup: it writes the `.tug-tabs*` names beside its own, so it wears the
+ * one tab look in `tug-tabs.css`, and its selection and keyboard are
+ * `useTabSelection`. Its own markup stays, because its overflow measures and
+ * its drag clones its tabs by the pane names (`.tug-tab`,
+ * `data-testid="tug-tab-<id>"`, `data-overflow`).
  *
  * **Authoritative references:**
  * - [L06] Appearance changes go through CSS and DOM, never React state
@@ -18,10 +25,10 @@
  * - [D04] Replace overflow-x: auto with overflow-x: hidden
  */
 
-import "./tug-tab-bar.css";
+import "@/components/tugways/tug-tabs.css";
+import "./pane-tab-bar.css";
 import React, {
   useCallback,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -31,19 +38,18 @@ import { cn } from "@/lib/utils";
 import { layoutRectOf } from "@/lib/page-zoom-store";
 import { cardTitleStore } from "@/lib/card-title-store";
 import { cardTitleTextFor } from "@/lib/pane-title";
-import { iconNamed } from "@/components/tugways/tug-named-icon";
 import type { CardState } from "@/layout-tree";
 import { getAllRegistrations } from "@/card-registry";
-import { TugButton } from "./internal/tug-button";
-import { TugPopupMenu } from "./internal/tug-popup-menu";
-import type { TugPopupMenuEntry, TugPopupMenuItem } from "./internal/tug-popup-menu";
-import { TugTooltip } from "./tug-tooltip";
-import { useControlDispatch } from "./use-control-dispatch";
-import { useItemGroupKeyboard } from "./use-item-group-keyboard";
-import { composeEventHandlers } from "./internal/compose-event-handlers";
-import type { FocusPolicy } from "./focus-manager";
+import { TugButton } from "@/components/tugways/internal/tug-button";
+import { TugPopupMenu } from "@/components/tugways/tug-popup-menu";
+import type { TugPopupMenuEntry, TugPopupMenuItem } from "@/components/tugways/tug-popup-menu";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { renderTabIcon } from "@/components/tugways/tug-tabs";
+import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
+import { useTabSelection } from "@/components/tugways/use-tab-selection";
+import type { FocusPolicy } from "@/components/tugways/focus-manager";
 import { cardDragCoordinator, exceedsDragThreshold } from "@/card-drag-coordinator";
-import { TUG_ACTIONS } from "./action-vocabulary";
+import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import {
   computeOverflow,
   ICON_ONLY_TAB_WIDTH,
@@ -54,9 +60,9 @@ import {
 // ---- Types ----
 
 /**
- * Props for TugTabBar.
+ * Props for PaneTabBar.
  */
-export interface TugTabBarProps extends Omit<React.ComponentPropsWithoutRef<"div">, "role"> {
+export interface PaneTabBarProps extends Omit<React.ComponentPropsWithoutRef<"div">, "role"> {
   /** Unique stack / pane instance ID. Stamped as `data-pane-id` on the bar
    *  div so `CardDragCoordinator`'s hit-test cache can locate this bar at drag-start. */
   stackId: string;
@@ -82,7 +88,7 @@ export interface TugTabBarProps extends Omit<React.ComponentPropsWithoutRef<"div
   /**
    * Optional callback invoked whenever the overflow state changes.
    * Receives the current overflow stage and the count of overflow tabs.
-   * Intended for demo/diagnostic use (e.g., the gallery TugTabBar demo
+   * Intended for demo/diagnostic use (e.g., the gallery PaneTabBar demo
    * status line). Not required for production tab bar usage.
    */
   onOverflowChange?: (stage: "none" | "collapsed" | "overflow", overflowCount: number) => void;
@@ -114,24 +120,6 @@ export interface TugTabBarProps extends Omit<React.ComponentPropsWithoutRef<"div
    * `skip` is reachable only in accessibility mode.
    */
   focusPolicy?: FocusPolicy;
-}
-
-// ---- Helpers ----
-
-/**
- * Fallback icon name used when a registration does not specify an icon.
- * Ensures all tabs render an icon and can collapse to icon-only mode.
- */
-const DEFAULT_TAB_ICON = "Diamond";
-
-/** Render a lucide icon by name, or null if the name is absent or unrecognised.
- *  Shared with the Cards card, whose tool rows wear the same
- *  registration icon a tab does — one resolver, so the two never disagree. */
-export function renderIcon(iconName: string | undefined): React.ReactNode {
-  const name = iconName ?? DEFAULT_TAB_ICON;
-  const IconComponent = iconNamed(name) ?? iconNamed(DEFAULT_TAB_ICON);
-  if (!IconComponent) return null;
-  return React.createElement(IconComponent, { size: 12 });
 }
 
 // ---- useTabOverflow hook ----
@@ -391,7 +379,7 @@ function useTabOverflow(
 // ---- TabView ----
 
 /**
- * Props for TabView — a single tab rendered inside TugTabBar.
+ * Props for TabView — a single tab rendered inside PaneTabBar.
  *
  * Extracted into its own component only so each tab's TugTooltip has a
  * stable cloned-child path; TabView holds no React state of its own.
@@ -535,7 +523,7 @@ function TabView({
     <TugTooltip content={fullTitle} suppressOpen={suppressTabTooltip}>
       <div
         role="tab"
-        className="tug-tab"
+        className="tug-tab tug-tabs-tab"
         data-active={isActive ? "true" : undefined}
         data-testid={`tug-tab-${tab.id}`}
         aria-selected={isActive}
@@ -545,11 +533,11 @@ function TabView({
         data-tug-focus="refuse"
       >
         {iconNode !== null && (
-          <span className="tug-tab-icon" aria-hidden="true">
+          <span className="tug-tab-icon tug-tabs-tab-icon" aria-hidden="true">
             {iconNode}
           </span>
         )}
-        <span className="tug-tab-title">{displayTitle}</span>
+        <span className="tug-tab-title tug-tabs-tab-label">{displayTitle}</span>
         {tab.closable && (
           <button
             type="button"
@@ -567,10 +555,10 @@ function TabView({
   );
 }
 
-// ---- TugTabBar ----
+// ---- PaneTabBar ----
 
 /**
- * TugTabBar -- horizontal tab strip component.
+ * PaneTabBar -- the pane's horizontal tab strip.
  *
  * Renders each tab as a button with an optional icon and title.
  * The active tab has `data-active="true"` set for CSS targeting.
@@ -595,7 +583,7 @@ function TabView({
  * All interactive elements have `user-select: none` (enforced in CSS).
  * All appearance changes go through CSS `data-active` attribute, never React state. [L06]
  */
-export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(function TugTabBar(
+export const PaneTabBar = React.forwardRef<HTMLDivElement, PaneTabBarProps>(function PaneTabBar(
   {
     stackId,
     cards,
@@ -610,16 +598,55 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
     className,
     onKeyDown: callerOnKeyDown,
     ...rest
-  }: TugTabBarProps,
+  }: PaneTabBarProps,
   ref,
 ) {
-  // Chain dispatch [L11]: targeted dispatch of tab select/close/add
-  // actions to the parent responder. The enclosing card's responder
-  // handles them by matching `event.sender` against this tab bar's
-  // senderId. Outside a provider the dispatch is a no-op.
+  // Ref for the tab bar container, used by useTabOverflow. [D02]
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // Card id carried by a tab element (via its `data-testid`).
+  const cardIdOf = useCallback(
+    (el: Element | null): string =>
+      el?.getAttribute("data-testid")?.slice("tug-tab-".length) ?? "",
+    [],
+  );
+
+  // Visible (non-overflow) tab elements, in DOM order — the cursor's range.
+  const visibleTabEls = useCallback((): HTMLElement[] => {
+    const bar = barRef.current;
+    if (!bar) return [];
+    return Array.from(bar.querySelectorAll<HTMLElement>(".tug-tab")).filter(
+      (t) => t.getAttribute("data-overflow") !== "hidden",
+    );
+  }, []);
+
+  // ---- Selection and keyboard — live commit ----
+  //
+  // The bar is a single stop in the engine Tab walk; the cursor traverses the
+  // visible tabs under the arrows and commits live (the ARIA-tabs "automatic
+  // activation" pattern), so the cursor always rides the active tab. A press
+  // selects the tab and parks the cursor on it. The code is the one every tab
+  // strip shares. [L11]
+  const {
+    attachRoot,
+    onKeyDown,
+    syncItems,
+    selectFromPointer,
+    senderId: effectiveSenderId,
+  } = useTabSelection({
+    value: activeCardId,
+    senderId,
+    items: visibleTabEls,
+    valueOf: cardIdOf,
+    focusGroup,
+    focusOrder,
+    focusPolicy,
+  });
+
+  // Chain dispatch [L11]: close, add and the overflow menu's pick go to the
+  // parent responder under the same sender id as the selection. Outside a
+  // provider the dispatch is a no-op.
   const { dispatch: controlDispatch } = useControlDispatch();
-  const fallbackSenderId = useId();
-  const effectiveSenderId = senderId ?? fallbackSenderId;
   const dispatchSelectTab = useCallback(
     (cardId: string) => {
       controlDispatch({
@@ -653,18 +680,11 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
     },
     [controlDispatch, effectiveSenderId],
   );
-  // Ref for the tab bar container, used by useTabOverflow. [D02]
-  const barRef = useRef<HTMLDivElement>(null);
-
-  // Holds the engine focusable's root-ref callback (assigned after the keyboard
-  // hook below) so `setRefs` — defined before the hook — can forward to it.
-  const attachRootRef = useRef<((el: HTMLElement | null) => void) | null>(null);
-
   // Merge the forwarded ref with the internal barRef and the engine focusable
   // ref (so the bar root carries `data-tug-focusable` and wears the ring).
   const setRefs = (el: HTMLDivElement | null) => {
     (barRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
-    attachRootRef.current?.(el);
+    attachRoot(el);
     if (typeof ref === "function") {
       ref(el);
     } else if (ref) {
@@ -676,73 +696,10 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
   // attributes, returns structural-zone overflowTabs for dropdown rendering.
   const { overflowTabs } = useTabOverflow(barRef, cards, activeCardId, onOverflowChange);
 
-  // ---- Item-container keyboard — live commit ----
-  //
-  // The bar is a single stop in the engine Tab walk; the bar wears the
-  // behind-tint and a movement cursor traverses the visible tabs under the
-  // arrows. The tab bar is a **view switcher**, so it **commits live**
-  // (the ARIA-tabs "automatic activation" pattern): every arrow move switches the
-  // active view as the cursor lands, so the cursor always rides the active tab —
-  // you see the tab you move to, never a cursor stranded on an un-shown tab.
-  // Space/Enter re-affirm the current tab. One focusable id for the whole bar.
-  const autoFocusId = useId();
-
-  // Card id carried by a tab element (via its `data-testid`).
-  const cardIdOf = useCallback(
-    (el: Element | null): string =>
-      el?.getAttribute("data-testid")?.slice("tug-tab-".length) ?? "",
-    [],
-  );
-
-  // Visible (non-overflow) tab elements, in DOM order — the cursor's range.
-  const visibleTabEls = useCallback((): HTMLElement[] => {
-    const bar = barRef.current;
-    if (!bar) return [];
-    return Array.from(bar.querySelectorAll<HTMLElement>(".tug-tab")).filter(
-      (t) => t.getAttribute("data-overflow") !== "hidden",
-    );
-  }, []);
-
-  const { attachRoot, onKeyDown, syncItems, setCursor } = useItemGroupKeyboard({
-    id: autoFocusId,
-    group: focusGroup ?? "",
-    order: focusOrder,
-    policy: focusPolicy,
-    register: focusGroup !== undefined,
-    commit: "live",
-    collectItems: visibleTabEls,
-    initialIndex: () => {
-      const i = visibleTabEls().findIndex((el) => cardIdOf(el) === activeCardId);
-      return i >= 0 ? i : 0;
-    },
-    // Live: every arrow move switches the active view; Space/Enter
-    // re-affirm the current tab.
-    onMove: (element) => {
-      const id = cardIdOf(element);
-      if (id) dispatchSelectTab(id);
-    },
-    onSelect: (element) => {
-      const id = cardIdOf(element);
-      if (id) dispatchSelectTab(id);
-    },
-  });
-  attachRootRef.current = attachRoot;
-
   // Keep the cursor's range current as tabs and the active view change.
   useLayoutEffect(() => {
     syncItems();
   }, [cards.length, activeCardId, syncItems]);
-
-  // Click selects the tab and parks the cursor on it (so a following arrow
-  // continues from the clicked tab).
-  const handleSelectTab = useCallback(
-    (cardId: string) => {
-      const idx = visibleTabEls().findIndex((el) => cardIdOf(el) === cardId);
-      if (idx >= 0) setCursor(idx);
-      dispatchSelectTab(cardId);
-    },
-    [visibleTabEls, cardIdOf, setCursor, dispatchSelectTab],
-  );
 
   // Resolve effective families: default to ["standard"] when prop is omitted.
   const effectiveFamilies = acceptedFamilies ?? ["standard"];
@@ -765,7 +722,7 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
     // source file has no effect on menu placement. Registrations without
     // a category fall through at the end as top-level items, also sorted.
     //
-    // TugTabBar has no knowledge of which categories exist — grouping data
+    // PaneTabBar has no knowledge of which categories exist — grouping data
     // lives on the registration, not in this component.
     const sections = new Map<
       string,
@@ -777,7 +734,7 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
       const item: TugPopupMenuItem = {
         id: reg.componentId,
         label: reg.defaultMeta.title,
-        icon: renderIcon(reg.defaultMeta.icon),
+        icon: renderTabIcon(reg.defaultMeta.icon),
       };
       if (!reg.category) {
         ungrouped.push(item);
@@ -805,7 +762,7 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
       entries.push({
         type: "sub",
         label: section.label,
-        icon: renderIcon(section.iconName),
+        icon: renderTabIcon(section.iconName),
         items: section.items,
       });
     }
@@ -826,7 +783,7 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
     return {
       id: tab.id,
       label: centerTruncate(cardTitleTextFor(tab.id, tab.title), TAB_TITLE_MAX),
-      icon: renderIcon(iconName),
+      icon: renderTabIcon(iconName),
     };
   });
 
@@ -854,14 +811,20 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
   return (
     <div
       ref={setRefs}
-      className={cn("tug-tab-bar", className)}
+      className={cn("tug-tab-bar tug-tabs", className)}
       role="tablist"
-      data-slot="tug-tab-bar"
+      aria-orientation="horizontal"
+      data-orientation="horizontal"
+      data-slot="pane-tab-bar"
       data-testid="tug-tab-bar"
       data-pane-id={stackId}
       tabIndex={focusGroup !== undefined ? 0 : undefined}
       {...rest}
-      onKeyDown={composeEventHandlers(callerOnKeyDown, onKeyDown)}
+      onKeyDown={(event) => {
+        // The caller's handler first; a default it prevents stops the bar's.
+        callerOnKeyDown?.(event);
+        if (!event.defaultPrevented) onKeyDown(event);
+      }}
     >
       {cards.map((card) => {
         // A per-card icon override wins over the componentId's registry
@@ -869,7 +832,7 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
         // componentId give each tab a distinct icon.
         const iconName =
           card.icon ?? getAllRegistrations().get(card.componentId)?.defaultMeta.icon;
-        const iconNode = renderIcon(iconName);
+        const iconNode = renderTabIcon(iconName);
         return (
           <TabView
             key={card.id}
@@ -878,7 +841,7 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
             iconNode={iconNode}
             stackId={stackId}
             totalTabs={cards.length}
-            onSelect={handleSelectTab}
+            onSelect={selectFromPointer}
             onClose={dispatchCloseTab}
           />
         );

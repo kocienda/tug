@@ -22,7 +22,7 @@ export const shadePageKey = (cardId: string): string => `cycle-shade-page:${card
 
 /** The switch's segment for `page`, under the shade body `body` selects. */
 export const shadePageSegment = (body: string, page: ShadePage): string =>
-  `${body} [data-slot="cycle-shade-pager"] [data-choice-value="${page}"]`;
+  `${body} [data-slot="cycle-shade-pager"] [data-segment-value="${page}"]`;
 
 /** The shade body `body` selects, drawing `page`. */
 export const shadePageDrawn = (body: string, page: ShadePage): string =>

@@ -15,8 +15,8 @@
  * copy is static ({@link help-content}).
  *
  * Compositional — composes `TugSheet` (via the card's shared `showSheet`),
- * `TugSheetScaffold`, `TugTabBar` (a fixed, non-closable tab set, the
- * established in-sheet tab idiom from `permission-rules-editor`), `TugListRow`,
+ * `TugSheetScaffold`, `TugTabs` (a fixed tab set, the established in-sheet
+ * tab idiom from `permission-rules-editor`), `TugListRow`,
  * `TugPushButton`; composed children keep their own tokens ([L20]).
  *
  * Laws: [L02] store reads via `useSyncExternalStore`, [L06] appearance via CSS,
@@ -45,9 +45,8 @@ import { StaticListDataSource } from "@/components/tugways/static-list-data-sour
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
-import { TugTabBar } from "@/components/tugways/tug-tab-bar";
+import { TugTabs, renderTabIcon, type TugTabsItem } from "@/components/tugways/tug-tabs";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import type { CardState } from "@/layout-tree";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import {
   HELP_INTRO,
@@ -80,16 +79,11 @@ const TABS: readonly HelpTabSpec[] = [
   { id: "commands", label: "Commands" },
 ];
 
-/**
- * The tabs as `TugTabBar` cards: fixed and non-closable (`closable: false` → no
- * per-tab ×; the bar is `addable={false}` → no `[+]`). The `componentId` is a
- * non-registered sentinel — these are panel tabs, not deck cards.
- */
-const TAB_CARDS: readonly CardState[] = TABS.map((spec) => ({
-  id: spec.id,
-  componentId: "help-tab",
-  title: spec.label,
-  closable: false,
+/** The tabs as `TugTabs` items, each wearing the default tab icon. */
+const TAB_ITEMS: readonly TugTabsItem[] = TABS.map((spec) => ({
+  value: spec.id,
+  label: spec.label,
+  icon: renderTabIcon(undefined),
 }));
 
 // ---------------------------------------------------------------------------
@@ -176,7 +170,7 @@ function HelpSheetBody({
 
   const [tab, setTab] = useState<HelpTabId>("general");
 
-  // TugTabBar dispatches `selectTab` through the chain to this responder ([L11]).
+  // TugTabs dispatches `selectTab` through the chain to this responder ([L11]).
   const tabBarId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     selectTab: { [tabBarId]: (id: string) => setTab(id as HelpTabId) },
@@ -195,12 +189,10 @@ function HelpSheetBody({
         className="help-sheet"
         headerGap="lg"
         header={
-          <TugTabBar
-            stackId="help"
-            cards={TAB_CARDS}
-            activeCardId={tab}
+          <TugTabs
+            items={TAB_ITEMS}
+            value={tab}
             senderId={tabBarId}
-            addable={false}
             className="help-sheet-tabs"
             ref={responderRef as (el: HTMLDivElement | null) => void}
             focusGroup={focusGroup}

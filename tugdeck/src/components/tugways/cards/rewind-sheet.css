@@ -4,7 +4,7 @@
    composed TugSheet; the message list reuses the session picker's section +
    bordered host (`session-card-picker-section` /
    `session-card-picker-sessions-host`) and row visual; the scope picker from
-   TugChoiceGroup; the buttons from TugPushButton ([L20]). */
+   TugSegmentedControl; the buttons from TugPushButton ([L20]). */
 
 .rewind-sheet {
   display: flex;
@@ -13,7 +13,7 @@
 }
 
 /* The restore-scope row: a proposal-style label + the inline (sm)
-   TugChoiceGroup, centered as a group under the list. */
+   TugSegmentedControl, centered as a group under the list. */
 .rewind-scope-row {
   display: flex;
   align-items: center;

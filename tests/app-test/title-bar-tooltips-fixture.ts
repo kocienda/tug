@@ -99,10 +99,11 @@ const anchorExpr = (selector: string): string =>
     // Two anchor classes, because two components solve the same composition
     // problem in their own file: a control already claimed by a Radix
     // \`asChild\` slot cannot also be the tooltip's trigger, so each wraps a
-    // span the bubble can address. The cluster's is
-    // \`.tug-pane-title-bar-tooltip-anchor\`; the slot chip's is its own.
+    // span the bubble can address. A button or a menu that carries its
+    // tooltip draws one (\`.tug-icon-button-tooltip-anchor\`,
+    // \`.tug-popup-menu-tooltip-anchor\`); the slot chip's is its own.
     // A control that needs no wrapper — the target — is its own anchor.
-    return el.closest(".tug-pane-title-bar-tooltip-anchor")
+    return el.closest(".tug-icon-button-tooltip-anchor, .tug-popup-menu-tooltip-anchor")
       || el.closest(".card-slot-badge-anchor")
       || el;
   })()`;

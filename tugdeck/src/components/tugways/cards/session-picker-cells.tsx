@@ -300,7 +300,7 @@ function SessionResumeRow({
     <TugIconButton size="sm"
       icon={<Trash2 size={14} aria-hidden="true" />}
       aria-label={`Move session ${idShort} to Trash`}
-      title={`Move session ${idShort} to Trash`}
+      tooltip={`Move session ${idShort} to Trash`}
       role="danger"
       className="session-card-picker-session-trash"
       focusGroup={PICKER_ROW_TRASH_FOCUS_GROUP}
@@ -520,8 +520,8 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
       leading={
         <TugDisclosure
           className="session-card-picker-group-chevron"
-          expanded={expanded}
-          size={14}
+          open={expanded}
+          size="sm"
         />
       }
       trailing={
@@ -541,7 +541,7 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
             <TugIconButton size="sm"
               icon={<Trash2 size={14} aria-hidden="true" />}
               aria-label={`Remove ${group.name} from recent projects`}
-              title={`Remove ${group.name} from recent projects`}
+              tooltip={`Remove ${group.name} from recent projects`}
               role="danger"
               className="session-card-picker-group-remove"
               data-reveal={missing ? "always" : "engaged"}

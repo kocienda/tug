@@ -17,7 +17,7 @@
  *      and repeating it in prose tells the reader nothing they did not have.
  *
  *   2. The chord chip is READ, never authored. Bullseye and close both
- *      duplicate a keyboard shortcut, so both are `TugActionTooltip`s whose
+ *      duplicate a keyboard shortcut, so both are `TugTooltip`s with an `action`, whose
  *      chip comes from the keymap registry through `commandShortcut`. The
  *      proof that it is read is a REBIND: the test writes an override the way
  *      any other process would, through the defaults path, and the chip says
@@ -41,7 +41,7 @@
  * @covers tugdeck/src/components/chrome/tug-pane.tsx
  * @covers tugdeck/src/lib/pane-title-bar-items-store.ts
  * @covers tugdeck/src/components/tugways/tug-pane.css
- * @covers tugdeck/src/components/tugways/tug-action-tooltip.tsx
+ * @covers tugdeck/src/components/chrome/card-title-bar.tsx
  * @covers tugdeck/src/components/tugways/tug-tooltip.tsx
  * @covers tugdeck/src/components/tugways/tug-tooltip.css
  * @family at0404-title-bar-tooltips
@@ -238,7 +238,7 @@ describe.skipIf(!SHOULD_RUN)(
           // Rebind bullseye through the defaults path — the same route any
           // other process takes — and the bubble says the new chord on its
           // next hover. No reload: the override store notifies the registry
-          // and `TugActionTooltip` is subscribed to it.
+          // and a `TugTooltip` with an `action` is subscribed to it.
           await writeOverride(app, "toggle-bullseye", [
             {
               chord: { key: "KeyB", meta: true, alt: true },

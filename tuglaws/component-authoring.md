@@ -44,9 +44,10 @@ tugways/
   tug-push-button.tsx    ← primitive: app code uses this for standalone action buttons
   tug-checkbox.tsx       ← primitive
   tug-switch.tsx         ← primitive
+  tug-popup-menu.tsx     ← primitive: a menu dropped from a trigger the caller draws
   ...
   internal/
-    tug-button.tsx       ← building block: composed by TugPushButton, TugPopupButton, TugTabBar
+    tug-button.tsx       ← building block: composed by TugPushButton, TugIconButton, TugPopupButton
   cards/
     session-card.tsx     ← feature: binds stores, composes primitives
 ```
@@ -60,7 +61,7 @@ tugways/
 - Imported by relative path (`./internal/tug-button`), never from a barrel export
 - A primitive that wraps a building block re-exports the types app code needs (e.g., `TugButtonEmphasis`, `TugButtonRole`, `TugButtonSize`)
 
-**When to make a component a building block:** it provides infrastructure that several primitives compose (TugButton → TugPushButton, TugPopupButton, TugTabBar), and app code always has a more appropriate primitive to reach for. Most components are primitives; building blocks are the exception.
+**When to make a component a building block:** it provides infrastructure that several primitives compose (TugButton → TugPushButton, TugIconButton, TugPopupButton), and app code always has a more appropriate primitive to reach for. Most components are primitives; building blocks are the exception.
 
 ---
 
@@ -232,7 +233,7 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Commit timing | `commit?: TugCommit = "live" \| "deferred"`, default `deferred` | — |
 | Enter on the cursor item | `commitOnEnter?: TugEnterCommit = "commit" \| "act"`; absent, Enter bubbles to the scope default | `commitOnEnter` as a boolean |
 | Grid columns | `columns?: number`, how many items the layout puts on a row | `columns="equal" \| "proportional"` (a segment's width is `widths`) |
-| Item tooltip | `tooltip?: React.ReactNode` and `tooltipShortcut?: string` | `title` as a tooltip (`title` is a heading wherever a primitive takes it) |
+| Item tooltip | `tooltip?: React.ReactNode`, `tooltipShortcut?: string`, and `tooltipAction?: string` (the command whose bound chord the tooltip shows, read from the keymap registry) | `title` as a tooltip (`title` is a heading wherever a primitive takes it) |
 | Selection mark | `selectedGlyph?: TugSelectedGlyph = "check" \| "radio" \| "checkbox" \| "none"` | `selectionStyle` |
 | Trailing content | `trailing?: React.ReactNode`, the slot at a row's or surface's end | `actions`, `accessory`, `controls`, `trailingContent` |
 | Notice placement | `placement?: TugPlacement`, where a stack of transient notices anchors | `position` |
@@ -246,7 +247,7 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 
 | Takes `role` | Takes `tone` |
 |--------------|--------------|
-| `TugAlert`, `TugCheckbox`, `TugChoiceGroup`, `TugDialogButton`, `TugInlineDialog`, `TugOptionGroup`, `TugRadioGroup`, `TugSwitch`, `TugIconButton`, `TugPushButton`, `TugBadge`, `TugLabel` | `TugProgressIndicator`, `TugStepRow`, `TugArcGauge`, `TugLinearGauge`, `TugBanner`, `TugBulletin`, `TugPaneBanner`, `TugPaneBulletin`, `TugInlineAlert`, `TugPopupList`, `TugQuietLine` |
+| `TugAlert`, `TugCheckbox`, `TugDialogButton`, `TugInlineDialog`, `TugRadioGroup`, `TugSegmentedControl`, `TugSwitch`, `TugIconButton`, `TugPushButton`, `TugBadge`, `TugLabel` | `TugProgressIndicator`, `TugStepRow`, `TugArcGauge`, `TugLinearGauge`, `TugBanner`, `TugBulletin`, `TugPaneBanner`, `TugPaneBulletin`, `TugInlineAlert`, `TugPopupList`, `TugQuietLine` |
 
 The attribute follows the word: a `role` prop writes `data-role`, a `tone` prop writes `data-tone`, and the component's CSS selects on the one it writes. A prop that colours one part of a component spells the part and the word — `iconTone` (`TugInlineDialog`, `TugSheet`, `TugLabel`), `fillTone` (the gauges), `busyTone` (`TugStepRow`) — so no prop name ends in `Role`. A dialog's confirm button takes its role through an object, `confirm={{ role: "danger" }}`, on `TugAlert`, `TugAlertSheet` and `TugConfirmPopover` (and in `showAlert` options). A categorical palette — a gauge's per-segment data colours — is not semantic colour and keeps its own type.
 
@@ -257,7 +258,7 @@ Two words name the two directions an object can face, and each means one thing:
 - **A `…Handle`** is what a component **exposes** through `ref`: `TugSheetHandle`, `TugListViewHandle`, `TugFindBarHandle`. The consumer holds it and calls into the component. A ref type is never called a delegate.
 - **A `…Delegate`** is an object the consumer **supplies**, which the component calls at moments of its own: `TugCardDelegate`, `TugFilterFieldDelegate`, `TugListViewDelegate`. The component holds it and the consumer answers.
 
-A delegate's methods are named for the component and the moment, so a reader knows from the name alone who is speaking and when: `<noun>Will<Verb>` before the component acts (`cardWillActivate`) and `<noun>Did<Verb>` after (`cardDidActivate`, `filterFieldDidChangeQuery`). A question the component asks its delegate takes the noun and the thing asked (`listViewHeightForRow`). Never `onX` inside a delegate — that is a prop's spelling — and never a bare moment (`willDisplay`), which names no speaker.
+A delegate's methods are named for the component and the moment, so a reader knows from the name alone who is speaking and when: `<noun>Will<Verb>` before the component acts (`cardWillActivate`) and `<noun>Did<Verb>` after (`cardDidActivate`, `filterFieldDidChangeValue`). A question the component asks its delegate takes the noun and the thing asked (`listViewHeightForRow`). Never `onX` inside a delegate — that is a prop's spelling — and never a bare moment (`willDisplay`), which names no speaker.
 
 **When a delegate is the right shape.** Reach for one when a component holds one conversation with its consumer across several related moments — before and after, ask and answer — that callback props would spell as four or more. Fewer than four are props. A delegate is one object with one identity, so the component reads its current methods through a ref ([L07]) and never re-renders because the consumer passed a new object.
 
@@ -635,6 +636,10 @@ Rules:
 - **No — it is a private press.** It moves only the state of the view the button sits in, and no other door to it exists or should: a disclosure inside a row, a "Show more" in a list, a step button in a wizard's own footer, a dismiss on a notice the view drew. The button takes `onClick`, and the view handles it in place.
 
 A private press that grows a second door — the user wants a chord for it, or it appears in a menu — has become a command, and it moves to the chain in the same change that adds the door. A primitive's own internal presses follow the same test; a primitive never exposes a callback prop for a command, and its own private parts need not dispatch at all.
+
+### Text entry: three moments, one builder
+
+A text field that reports through the chain says one of three things, each built by `textEntryEvent` (`components/tugways/internal/text-entry-dispatch.ts`) so no two fields can say them differently: `set-value` at phase `change` as the value moves, `set-value` at phase `commit` when it comes to rest (blur, an accepted item, Enter), and `submit` at phase `discrete` when the user asks to act on it (Enter, sent before its `commit`, with the key consumed). `TugComboBox` always reports this way; `TugValueInput` sends the `commit` alone, because its typed text is not yet a number; `TugInput` reports only when given a `senderId`. The chain law decides whether a field opts in: a field whose value a menu item or a chord could also set is a command and takes a `senderId`, and a field whose value is private to its surface (a rename draft, a dialog's own query, a find field) keeps its native `onChange` and sends no chain traffic. `TugFilterField` reports by its delegate (`filterFieldDidChangeValue`, `filterFieldDidSubmit`), since a filter's text trims a list beside it and is never a command.
 
 ### Handling actions (responders)
 
@@ -1025,13 +1030,13 @@ When the target sits inside a sticky ancestor and the ancestor's pin regime flip
 
 **Companion: width-stable buttons.** A button whose label *flips* between two values inside the same control causes a layout change every flip — and since the button is itself a click target, the *next* click can land on a different button than the user aimed at. The `widthStabilize` prop on `TugPushButton` renders both labels inside a single CSS Grid cell (`grid-template-areas: "label"`) with both children at `grid-area: label`. The active label paints; the alternate keeps `visibility: hidden` (NOT `position: absolute` — that would remove it from layout and defeat the entire mechanism) but contributes to layout sizing. The button's intrinsic width becomes the max-content of both labels and is stable across flips.
 
-**Scoping.** `widthStabilize` is correct for controls that *flip their own label* — confirming flows where a button reads "Copy" at rest and "Copied" during the post-success flash, or any single control that signals state changes through label substitution. It is **not** the right primitive for *segment-style 2-way pickers* — when both options should be visible at all times so the user can read the alternative without toggling. For those, use `TugChoiceGroup`: both labels render as separate segments with a sliding indicator pill identifying the active selection. The DiffBlock view-toggle is a `TugChoiceGroup` for exactly this reason — a label-flipping button gives no visual signal that "SIDE BY SIDE" is a *toggle* until it is clicked and the layout changes.
+**Scoping.** `widthStabilize` is correct for controls that *flip their own label* — confirming flows where a button reads "Copy" at rest and "Copied" during the post-success flash, or any single control that signals state changes through label substitution. It is **not** the right primitive for *segment-style 2-way pickers* — when both options should be visible at all times so the user can read the alternative without toggling. For those, use `TugSegmentedControl`: both labels render as separate segments with a sliding indicator pill identifying the active selection. The DiffBlock view-toggle is a `TugSegmentedControl` for exactly this reason — a label-flipping button gives no visual signal that "SIDE BY SIDE" is a *toggle* until it is clicked and the layout changes.
 
 **Reference implementations:**
 - `use-position-stable-click.ts` — the hook.
 - `outer-scrollport-context.tsx` — the context that publishes the scrollport node to descendants. `TugListView` publishes its scroll container automatically.
 - `body-kinds/affordances/` — **the block affordance library**. `BlockCopyButton` and `TugBlockFoldCue` encapsulate the action-row contract (position-stable click via the outer scrollport context, ghost typography, 2xs scale, focus-refuse, width-stabilize for Copy→Copied, disengage-follow-bottom event for fold) so block kinds compose them rather than re-implementing. Block-specific concerns (which clipboard text to compose, when the button is disabled, what aria-label to use) pass as props.
-- `file-block.tsx`, `diff-block.tsx`, `terminal-block.tsx` — composed from the affordance library. Copy / Fold-cue come from `body-kinds/affordances/`; the view-toggle on DiffBlock is a `TugChoiceGroup` (both segments visible via the ghost emphasis bracket frame). Adding a new body kind that needs Copy / a fold cue: import from `./affordances`, supply the block-specific bits, done.
+- `file-block.tsx`, `diff-block.tsx`, `terminal-block.tsx` — composed from the affordance library. Copy / Fold-cue come from `body-kinds/affordances/`; the view-toggle on DiffBlock is a `TugSegmentedControl` (both segments visible via the ghost emphasis bracket frame). Adding a new body kind that needs Copy / a fold cue: import from `./affordances`, supply the block-specific bits, done.
 
 ### Emphasis × Role
 
@@ -1339,10 +1344,10 @@ Pair with the right tier token in CSS:
 |---------------------------|------------------------------------|---------------------------------------------------------|
 | Tooltip                   | `--tug-z-overlay-tooltip`          | `TugTooltip`                                            |
 | Popup                     | `--tug-z-overlay-popup`            | `TugPopover`, `tug-completion-menu`                     |
-| Menu                      | `--tug-z-overlay-menu`             | `PdfContextMenu`, `TugPopupMenu`                        |
+| Menu                      | `--tug-z-overlay-menu`             | `TugContextMenu`, `TugPopupMenu`                        |
 | Dialog                    | `--tug-z-overlay-dialog`           | `TugSheet`                                              |
 | Popup-in-dialog (elevated)| `--tug-z-overlay-popup-in-dialog`  | `TugPopover` opened from a control inside a sheet       |
-| Menu-in-dialog  (elevated)| `--tug-z-overlay-menu-in-dialog`   | `TugPopupMenu` / `PdfContextMenu` inside a sheet        |
+| Menu-in-dialog  (elevated)| `--tug-z-overlay-menu-in-dialog`   | `TugPopupMenu` / `TugContextMenu` inside a sheet        |
 
 **Pane focus controller skips clicks inside the canvas overlay tier.** The pane-focus-controller's document-level pointerdown listener checks `closest('[data-slot="tug-canvas-overlay-root"]')` and short-circuits when the click target lives inside the overlay tier — preventing pane-activation gestures from firing on popup-internal clicks. The canvas overlay root itself is identified by `data-slot="tug-canvas-overlay-root"`; it does NOT carry `data-tug-focus="refuse"`. The two attributes are deliberately distinct: `data-slot="tug-canvas-overlay-root"` is a structural marker (pane-focus-controller's "am I inside the overlay tier?" check), while `data-tug-focus="refuse"` is a button-class focus discipline (chain-promotion-skip + browser-focus-prevention bundled — see "Focus refusal for controls" above). Popups' own pointer interactions are owned by the popup primitives themselves; the overlay-tier short-circuit only governs the surrounding pane-activation behavior.
 
@@ -1353,13 +1358,13 @@ Every popup-class primitive plays one of four **roles** in the user's focus rela
 | Role                | Examples                                       | Open behavior                                | Close behavior                                  | Hook                          |
 |---------------------|------------------------------------------------|----------------------------------------------|-------------------------------------------------|-------------------------------|
 | **Companion**       | `CompletionOverlay` (file completion)          | Owner keeps DOM focus; popup never steals it | Owner keeps DOM focus                           | `useCompanionPopupBinding`    |
-| **Service**         | `TugPopupMenu`, `TugPopover`, `PdfContextMenu` | Popup grabs focus via Radix `FocusScope`     | Restore prior first-responder via `focusResponder` | `useServicePopupBinding`   |
+| **Service**         | `TugPopupMenu`, `TugPopover`, `TugContextMenu` | Popup grabs focus via Radix `FocusScope`     | Restore prior first-responder via `focusResponder` | `useServicePopupBinding`   |
 | **Modal-with-trap** | `TugSheet`, `TugAlert`                         | Trap focus inside; owning card body becomes `inert` | Restore focus to trigger; chain-native `cancelDialog`   | (existing `FocusScope` + chain-native dispatch) |
 | **Hover hint**      | `TugTooltip`                                   | n/a — tooltips don't take focus              | n/a                                             | n/a                           |
 
 Author guidance: the question above narrows to a role.
 
-- "The popup itself" → **service**. The user is now choosing an item in the menu / interacting with the popover. Use `useServicePopupBinding`. `TugPopupMenu`, `TugPopover`, `TugConfirmPopover`, `PdfContextMenu`, and (by composition) `TugPopupButton` all carry this internally — consumers don't pass `onCloseAutoFocus` overrides. Custom close behavior calls `manager.focusResponder(targetId)` from the menu-item handler before close.
+- "The popup itself" → **service**. The user is now choosing an item in the menu / interacting with the popover. Use `useServicePopupBinding`. `TugPopupMenu`, `TugPopover`, `TugConfirmPopover`, `TugContextMenu`, and (by composition) `TugPopupButton` all carry this internally — consumers don't pass `onCloseAutoFocus` overrides. Custom close behavior calls `manager.focusResponder(targetId)` from the menu-item handler before close.
 - "The same place as before" → **companion**. The user is still typing into the editor and the popup is a side-channel. Use `useCompanionPopupBinding({ ownerEl, onShouldDismiss })` at the consumer site. The hook fires `onShouldDismiss` exactly when DOM focus transitions out of the owner element's subtree (microtask-deferred to ride past in-subtree sibling transitions).
 - "Nowhere — the rest of the workspace is blocked" → **modal-with-trap**. A sheet is not "a service popup with a focus trap"; it is a workspace-blocking interaction the user explicitly entered. Sheets use Radix's `FocusScope` trap and the existing chain-native `cancelDialog` close path. Do NOT consume `useServicePopupBinding` from a modal-with-trap primitive — its restore-prior semantics are wrong here (a sheet's "Cancel" button should restore focus to the trigger, not to whatever was first responder before).
 - "No input — just a hint that goes away on hover-out" → **hover hint**. Tooltips share the canvas overlay tier for tier consistency only; they do not consume any binding.

@@ -476,14 +476,14 @@ const PlaceMark = memo(function PlaceMark({
       <TugIconButton
         icon={<PlaceGlyph mode={place.mode} />}
         aria-label={describePlace(place)}
-        title={describePlace(place)}
+        tooltip={describePlace(place)}
         size="xs"
         emphasis="ghost"
         senderId={place.senderId}
         action={TUG_ACTIONS.SELECT_VALUE}
         value={proposed}
         data-testid={`layout-card-place-${place.key}`}
-        data-choice-value={proposed}
+        data-segment-value={proposed}
         data-sender={place.senderId}
       />
     </span>
@@ -551,7 +551,7 @@ export function LayoutPlaceToggles({
   const commitAt = useCallback(
     (element: Element | null) => {
       const sender = element?.getAttribute("data-sender");
-      const value = element?.getAttribute("data-choice-value");
+      const value = element?.getAttribute("data-segment-value");
       if (sender === null || sender === undefined) return;
       if (value === null || value === undefined) return;
       dispatch({

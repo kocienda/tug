@@ -26,7 +26,7 @@
  * with the arc's state and the reader is told what is blocked rather than
  * left to notice an absence.
  *
- * `TugEditorContextMenu` rather than the Radix-backed `PdfContextMenu`, for the
+ * `TugEditorContextMenu` rather than the Radix-backed `TugContextMenu`, for the
  * same reason {@link useSessionIdentityMenu} takes it: it moves no focus, and a
  * shade row is chrome — opening a menu on one must not take the key view away
  * from the card the reader is working in.

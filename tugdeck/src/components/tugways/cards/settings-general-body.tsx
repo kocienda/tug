@@ -66,7 +66,7 @@ import {
   useState,
 } from "react";
 import { TugSettingsGroup, TugSettingsRow, TugSettingsStack } from "../tug-settings-group";
-import { TugChoiceGroup } from "../tug-choice-group";
+import { TugSegmentedControl } from "../tug-segmented-control";
 import { TugSwitch } from "../tug-switch";
 import { TugLabel } from "../tug-label";
 import { TugPushButton } from "../tug-push-button";
@@ -380,7 +380,7 @@ export function SettingsGeneralBody() {
             className="settings-general-field"
             data-testid="settings-masthead-paths-field"
           >
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="sm"
               senderId={mastheadPathsId}
               value={mastheadPaths}
@@ -403,7 +403,7 @@ export function SettingsGeneralBody() {
             className="settings-general-field"
             data-testid="settings-tooltip-delay-field"
           >
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="sm"
               senderId={tooltipDelayId}
               value={String(tooltipDelay)}
@@ -427,7 +427,7 @@ export function SettingsGeneralBody() {
               data-testid={`settings-notify-${event}-field`}
             >
               <div className="settings-general-notify-controls">
-                <TugChoiceGroup
+                <TugSegmentedControl
                   size="sm"
                   senderId={setting.bounceId}
                   value={setting.bounce}

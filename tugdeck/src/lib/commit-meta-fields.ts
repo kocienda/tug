@@ -3,7 +3,7 @@
  *
  * Readers disagree about this: some want the committer's name, some the date,
  * some the clock, and a long list is worth more subject width than any of them.
- * So it is a choice — a `TugOptionGroup` in the shade — persisted deck-wide
+ * So it is a choice — a `TugSegmentedControl` in the shade — persisted deck-wide
  * through tugbank defaults (`/api/defaults/dev.commit-meta/history-row`,
  * [D07], `feedback_no_localstorage`), not per card: the reading preference is
  * about the reader, not about one session.

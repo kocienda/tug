@@ -107,7 +107,7 @@ async function choose(page: BodyApp, value: string): Promise<void> {
   const point = JSON.parse(
     await page.evalJS<string>(
       `(function () {
-         var seg = document.querySelector(${JSON.stringify(`${FIELD} [data-choice-value="${value}"]`)});
+         var seg = document.querySelector(${JSON.stringify(`${FIELD} [data-segment-value="${value}"]`)});
          if (seg === null) return "null";
          var box = seg.getBoundingClientRect();
          return JSON.stringify({ x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) });
@@ -117,7 +117,7 @@ async function choose(page: BodyApp, value: string): Promise<void> {
   if (point === null) throw new Error(`[at0807] segment ${value} not found`);
   await page.nativeClick(point);
   await page.waitForCondition<boolean>(
-    `document.querySelector(${JSON.stringify(`${FIELD} [data-choice-value="${value}"]`)}).getAttribute("data-state") === "active"`,
+    `document.querySelector(${JSON.stringify(`${FIELD} [data-segment-value="${value}"]`)}).getAttribute("data-state") === "on"`,
     { timeoutMs: 5000 },
   );
 }
@@ -186,8 +186,8 @@ describe.skipIf(!SHOULD_RUN)(
         // has told the host the same.
         const active = await page.evalJS<{ value: string | null; label: string | null }>(
           `(function () {
-             var seg = document.querySelector('${FIELD} [data-state="active"]');
-             return { value: seg && seg.getAttribute("data-choice-value"), label: seg && seg.textContent.trim() };
+             var seg = document.querySelector('${FIELD} [data-state="on"]');
+             return { value: seg && seg.getAttribute("data-segment-value"), label: seg && seg.textContent.trim() };
            })()`,
         );
         expect(active, "an unset delay reads as 0.2s").toEqual({ value: "200", label: "0.2s" });

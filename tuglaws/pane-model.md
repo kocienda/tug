@@ -243,7 +243,7 @@ The content identity. A Card has a stable id, a `componentId` that names its con
 
 ## Tabs Are Not a Data Concept
 
-**A tab is a UI affordance that appears on a Pane when that Pane's `cardIds.length > 1`.** `TugTabBar` is presentational: it renders one tab per `cardId`, dispatches `selectTab` and `closeTab` actions, and disappears when the Pane has only one card. There is no "Tab" type, no `TabState`, no `tabId`. The identity the tab strip surfaces is the underlying Card's `id`.
+**A tab is a UI affordance that appears on a Pane when that Pane's `cardIds.length > 1`.** `PaneTabBar` (`components/chrome/pane-tab-bar.tsx`, drawn on the `TugTabs` look and selection code) is presentational: it renders one tab per `cardId`, dispatches `selectTab` and `closeTab` actions, and disappears when the Pane has only one card. There is no "Tab" type, no `TabState`, no `tabId`. The identity the tab strip surfaces is the underlying Card's `id`.
 
 This is why the vocabulary sweep that produced this document removed every `tabId` parameter name in favor of `cardId`: there is no tab identity separate from a card identity.
 
@@ -262,7 +262,7 @@ Each layer of the system uses a distinct prefix so a reader can identify what a 
 
 | Prefix | Meaning | Examples |
 |--------|---------|----------|
-| `TugPane*` | Components that render Pane-level chrome | `TugPane`, `TugPaneBanner`, `TugTabBar` |
+| `TugPane*` | Components that render Pane-level chrome | `TugPane`, `TugPaneBanner` |
 | `Card*` | Types and hooks for the Card content model (no `Tug` prefix) | `CardState`, `CardStateBag`, `CardHost`, `CardMeta`, `CardLifecycle`, `CardRegistration` |
 | `useCard*` | Hooks consumed inside Card content | `useCardData`, `useCardPersistence`, `useCardDirty` |
 
@@ -526,7 +526,7 @@ The bleed at issue is **interaction** bleed — a surface in one Pane blocking w
 | `tugdeck/src/components/chrome/tug-pane.tsx` | `TugPane` component: frame, chrome, drag, resize, title bar, width popup |
 | `tugdeck/src/components/chrome/card-host.tsx` | `CardHost` component: content-factory wrapper + per-card context bridge |
 | `tugdeck/src/components/tugways/tug-pane-banner.tsx` | Pane-scoped modal banner (error/status variants) |
-| `tugdeck/src/components/tugways/tug-tab-bar.tsx` | Presentational tab strip for multi-card Panes |
+| `tugdeck/src/components/chrome/pane-tab-bar.tsx` | Presentational tab strip for multi-card Panes (`PaneTabBar`) |
 | `tugdeck/src/components/tugways/hooks/use-card-data.ts` | `useCardData`, `CardDataProvider`, `CardDataContext` |
 | `tugdeck/src/components/tugways/use-card-state-preservation.tsx` | `useCardStatePreservation`, `CardStatePreservationContext`, `CardStatePreservationCallbacks` |
 | `tugdeck/src/card-registry.ts` | `registerCard`, `CardMeta`, `CardRegistration` — the per-form size policies (`sizePolicy`, `foldedSizePolicy`, and the unbound form's `unboundWidthPolicy` — WIDTH only, because the unbound height is the sheet's own report rather than a declaration — selected by `getStackSizePolicy(ids, { folded, unbound })`), `openingForm` (the sheet a card opens as, whose presence is what makes the card arrive hidden) and `arrivalQuiet` (what its content waits on before the reveal), and `greedRank` / `getGreedRank`, read by the WIDTH allocator alone |

@@ -2,7 +2,7 @@
  * CycleShadePager — the cycle shade's page switch: one named segment per
  * page, at the leading edge of the shade's foot.
  *
- * It is a `TugChoiceGroup`, so each page is a worded segment of full control
+ * It is a `TugSegmentedControl`, so each page is a worded segment of full control
  * height, in the theme's own paint, and the segment for the page picked is
  * the one the indicator stands on. The group is one stop in the shade's Tab
  * walk, and its arrows commit live, so each arrow turns the page; a press on
@@ -11,7 +11,7 @@
  * the shade which page was asked for.
  *
  * Laws: [L11] the choice arrives as `selectValue` through the chain;
- *       [L19] component authoring guide; [L20] composes `TugChoiceGroup`
+ *       [L19] component authoring guide; [L20] composes `TugSegmentedControl`
  *       and sets none of its tokens.
  *
  * @module components/tugways/cycle-surface/cycle-shade-pager
@@ -26,7 +26,7 @@ import {
   type CycleShadePageName,
 } from "@/components/tugways/cycle-surface/cycle-shade-pages";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
-import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl, type TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { useResponder } from "@/components/tugways/use-responder";
 
 export interface CycleShadePagerProps {
@@ -56,7 +56,7 @@ export function CycleShadePager({ pages, current, onPick, focus }: CycleShadePag
       },
     },
   });
-  const items = useMemo<TugChoiceItem[]>(() => pages.map((p) => ({ value: p.name, label: p.label })), [pages]);
+  const items = useMemo<TugSegmentedControlItem[]>(() => pages.map((p) => ({ value: p.name, label: p.label })), [pages]);
   return (
     <ResponderScope>
       <div
@@ -65,7 +65,7 @@ export function CycleShadePager({ pages, current, onPick, focus }: CycleShadePag
         data-slot="cycle-shade-pager"
         data-page={current}
       >
-        <TugChoiceGroup
+        <TugSegmentedControl
           items={items}
           value={current}
           senderId={senderId}

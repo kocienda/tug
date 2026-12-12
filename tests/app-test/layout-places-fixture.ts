@@ -201,7 +201,7 @@ export async function tabUntilKbd(app: App, selector: string): Promise<void> {
  * state decides rather than this test.
  */
 export async function cursorOnto(app: App, row: string, value: string): Promise<void> {
-  const target = `[data-testid="${row}"] [data-key-cursor][data-choice-value="${value}"]`;
+  const target = `[data-testid="${row}"] [data-key-cursor][data-segment-value="${value}"]`;
   const there = (): Promise<boolean> =>
     layoutPage(app).evalJS<boolean>(
       `document.querySelector(${JSON.stringify(target)}) !== null`,

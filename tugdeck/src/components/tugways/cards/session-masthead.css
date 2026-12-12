@@ -594,3 +594,12 @@
    CSS ellipsis instead — so the measurer finds nothing to elide and
    `data-truncated` is never written here. A wrapped two-line run is not a
    truncated one, and the attribute says so ([R04]). */
+
+/* The span the summary button's tooltip hangs from, around the popover that
+   claims the button as its trigger. A tooltip anchor needs a rect — a
+   `contents` box has none — and `inline-flex` makes that rect the button's
+   own, so the row measures the same with the span as without. */
+.session-masthead-summary-anchor {
+  display: inline-flex;
+  align-items: center;
+}

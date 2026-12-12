@@ -1,6 +1,6 @@
 /* ============================================================================
-   Shared group item content layout — used by tug-choice-group and
-   tug-option-group via renderGroupItemContent().
+   Shared group item content layout — used by tug-segmented-control
+   via renderGroupItemContent().
 
    These are base layout rules for the shared .tug-group-item-* classes.
    Component-specific styling (color, sizing) is owned by each component's

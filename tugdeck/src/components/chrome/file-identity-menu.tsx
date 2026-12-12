@@ -31,7 +31,7 @@
  * the session's own card. `Insert into Prompt` needs a composer, and a pane's
  * title bar has none. What is left is exactly the three acts above.
  *
- * `TugEditorContextMenu` rather than the Radix-backed `PdfContextMenu`, for the
+ * `TugEditorContextMenu` rather than the Radix-backed `TugContextMenu`, for the
  * reason {@link useCommitIdentityMenu} uses it: its items write to the
  * clipboard inside the mousedown, and it moves no focus — a masthead is chrome,
  * and a copy from it must not take the key view away from the card's editor.

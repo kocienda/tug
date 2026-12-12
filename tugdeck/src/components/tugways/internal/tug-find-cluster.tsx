@@ -18,7 +18,7 @@
  *    label, never a control — it emits no action, and it hides (never
  *    unmounts) when there is no query, so the cluster's width is steady.
  *
- *  - **Options** — a {@link TugOptionGroup} of three independent toggles
+ *  - **Options** — a {@link TugSegmentedControl} of three independent toggles
  *    (Case sensitive · Entire word · Grep). Per [L11] the group emits a
  *    `setValue` action carrying the new active `string[]`; this component
  *    owns the responder (a `useResponderForm` `setValueStringArray` slot)
@@ -29,7 +29,7 @@
  *    face over it.
  *
  * **Refuses focus-steal ([L11]).** The toggle buttons carry
- * `data-tug-focus="refuse"` (from `TugOptionGroup`) so a click never pulls
+ * `data-tug-focus="refuse"` (from `TugSegmentedControl`) so a click never pulls
  * first-responder off the host's editor mid-search; the count chip is inert
  * text with no tab stop of its own.
  *
@@ -47,7 +47,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { CaseSensitive, Regex, WholeWord } from "lucide-react";
 
 import { TugBadge } from "@/components/tugways/tug-badge";
-import { TugOptionGroup, type TugOptionItem } from "@/components/tugways/tug-option-group";
+import { TugSegmentedControl, type TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { TugStableOverlay } from "@/components/tugways/internal/tug-stable-overlay";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import type { FindSurface } from "@/lib/find-surface";
@@ -63,26 +63,26 @@ const OPTION_GREP = "grep";
  *  clearly at chip scale. */
 const OPTION_ICON_SIZE = 18;
 
-/** The fixed toggle set, ordered Case · Word · Grep. Each carries a native
+/** The fixed toggle set, ordered Case · Word · Grep. Each carries a
  *  tooltip so the icon-only glyphs are legible on hover (esp. the regex mark). */
-const OPTION_ITEMS: TugOptionItem[] = [
+const OPTION_ITEMS: TugSegmentedControlItem[] = [
   {
     value: OPTION_CASE,
     icon: <CaseSensitive size={OPTION_ICON_SIZE} />,
     "aria-label": "Match case",
-    title: "Match case",
+    tooltip: "Match case",
   },
   {
     value: OPTION_WORD,
     icon: <WholeWord size={OPTION_ICON_SIZE} />,
     "aria-label": "Match whole word",
-    title: "Match whole word",
+    tooltip: "Match whole word",
   },
   {
     value: OPTION_GREP,
     icon: <Regex size={OPTION_ICON_SIZE} />,
     "aria-label": "Use regular expression",
-    title: "Regular expression (grep)",
+    tooltip: "Regular expression (grep)",
   },
 ];
 
@@ -208,7 +208,7 @@ export const TugFindCluster = React.forwardRef<HTMLDivElement, TugFindClusterPro
             }
           />
         </TugBadge>
-        <TugOptionGroup
+        <TugSegmentedControl selection="multiple"
           size="sm"
           emphasis="default"
           role="action"

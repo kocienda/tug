@@ -12,13 +12,13 @@
  * Behavior flows through a {@link TugFilterFieldDelegate}, the house delegate
  * shape (`tuglaws/lifecycle-delegates.md`): one object, optional methods are
  * no-ops, the field fires each moment unconditionally.
- * `filterFieldDidChangeQuery` is REQUIRED — a filter field with no change
+ * `filterFieldDidChangeValue` is REQUIRED — a filter field with no change
  * consumer means nothing. Calls are synchronous; a keystroke filter has none
  * of the timing hazards the card-lifecycle drain queue exists to solve.
  *
  * Two sanctioned wirings, both in the tree today:
  *  - **React-state adapter** — the host holds the query in `useState` and its
- *    delegate's `filterFieldDidChangeQuery` calls the setter, which flows back
+ *    delegate's `filterFieldDidChangeValue` calls the setter, which flows back
  *    into the list's data source as an input (the session picker, `/resume`).
  *  - **Module-store adapter** — the field and the list are siblings that
  *    cannot see each other, so the delegate writes a module store the list
@@ -41,7 +41,7 @@
  * handler — no React state, no re-render per keystroke ([L06]). Reset the
  * field from outside by remounting it with a React `key` (the picker keys its
  * field on the project path). A host whose query lives in a store other
- * fields write too passes it as `query`: when it differs from the field's
+ * fields write too passes it as `value`: when it differs from the field's
  * text the field takes it, as a DOM write that notifies nobody, so the caret
  * of the field that typed it is never disturbed.
  *
@@ -93,12 +93,12 @@ import { useOptionalResponder } from "./use-responder";
 
 /**
  * What a {@link TugFilterField} tells its host. Only
- * `filterFieldDidChangeQuery` is required; every other moment is optional and
+ * `filterFieldDidChangeValue` is required; every other moment is optional and
  * a no-op when unimplemented.
  */
 export interface TugFilterFieldDelegate {
   /** REQUIRED. Every input change, and `""` on a clear. */
-  filterFieldDidChangeQuery(query: string): void;
+  filterFieldDidChangeValue(value: string): void;
   /** The ✕ or Escape-on-non-empty, AFTER the `""` change notification. */
   filterFieldDidClear?(): void;
   /**
@@ -106,11 +106,11 @@ export interface TugFilterFieldDelegate {
    * pane-scoped default button instead — a filter with no submit of its own
    * must not swallow the Return its surface's ringed default promises.
    */
-  filterFieldDidSubmit?(query: string): void;
+  filterFieldDidSubmit?(value: string): void;
   /**
    * ArrowDown — the host moves the key view onto its list, leaving the field.
    *
-   * Superseded by {@link attachedListMoveCursor} for any list with a row cursor
+   * Superseded by {@link filterFieldMoveAttachedListCursor} for any list with a row cursor
    * to drive, and consulted only when that is absent. One consumer remains:
    * the session-history view renders a `HistoryList`, a plain mapped list
    * with no cursor model and no per-row focus stops, so there is nothing to
@@ -135,14 +135,14 @@ export interface TugFilterFieldDelegate {
    * Commit stays the field's own ([Q01]) — this contract carries cursor
    * movement only, and what Return does at the cursored row is per-site.
    */
-  attachedListMoveCursor?(direction: "up" | "down"): boolean;
+  filterFieldMoveAttachedListCursor?(direction: "up" | "down"): boolean;
   /**
    * The caret has left the field, so the attached list's highlight is no longer
    * anybody's statement about anything — drop it. Paired with
-   * {@link attachedListMoveCursor}; a site spreading an
+   * {@link filterFieldMoveAttachedListCursor}; a site spreading an
    * `AttachedFilterBinding`'s `delegate` gets both.
    */
-  attachedListDidRelease?(): void;
+  filterFieldDidReleaseAttachedList?(): void;
   /** Escape while already empty — the host may yield focus up its ladder. */
   filterFieldDidRequestDismiss?(): void;
 }
@@ -166,13 +166,13 @@ export interface TugFilterFieldProps
   /** Initial text. The field is uncontrolled; reset it by `key` remount. */
   defaultValue?: string;
   /**
-   * The query as a store outside the field holds it, for a query several
+   * The value as a store outside the field holds it, for a query several
    * fields share. Whenever it differs from the field's text, the field's text
    * becomes it — written to the DOM in a layout effect, with no change
    * notification, since the store already holds it. The field that typed the
    * value already shows it, so for that field this is a no-op.
    */
-  query?: string;
+  value?: string;
   /**
    * Fill the row instead of taking the standard width
    * (`--tugx-filter-field-width`). For a field that IS its row — a sheet's
@@ -221,7 +221,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
     attachment,
     placeholder,
     defaultValue,
-    query,
+    value,
     fill = false,
     size = "md",
     disabled = false,
@@ -264,7 +264,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
     if (input === null) return;
     input.value = "";
     syncEmptyAttribute();
-    delegateRef.current.filterFieldDidChangeQuery("");
+    delegateRef.current.filterFieldDidChangeValue("");
     delegateRef.current.filterFieldDidClear?.();
     input.focus();
   }, [syncEmptyAttribute]);
@@ -300,7 +300,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
   const onChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>): void => {
       syncEmptyAttribute();
-      delegateRef.current.filterFieldDidChangeQuery(event.target.value);
+      delegateRef.current.filterFieldDidChangeValue(event.target.value);
     },
     [syncEmptyAttribute],
   );
@@ -321,7 +321,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
       if (input === null) return;
       input.value = next;
       syncEmptyAttribute();
-      delegateRef.current.filterFieldDidChangeQuery(next);
+      delegateRef.current.filterFieldDidChangeValue(next);
     },
     [syncEmptyAttribute],
   );
@@ -330,10 +330,10 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
   // effect, so the text and the list it trims change in the same frame.
   React.useLayoutEffect(() => {
     const input = inputRef.current;
-    if (query === undefined || input === null || input.value === query) return;
-    input.value = query;
+    if (value === undefined || input === null || input.value === value) return;
+    input.value = value;
     syncEmptyAttribute();
-  }, [query, syncEmptyAttribute]);
+  }, [value, syncEmptyAttribute]);
 
   React.useLayoutEffect(() => {
     if (attachment === undefined) return;
@@ -365,7 +365,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
   // goes, so does the highlight — otherwise a list left behind keeps marking a
   // row nothing is about to act on.
   const onBlur = React.useCallback((): void => {
-    delegateRef.current.attachedListDidRelease?.();
+    delegateRef.current.filterFieldDidReleaseAttachedList?.();
   }, []);
 
   const onMouseDown = React.useCallback((): void => {
@@ -426,7 +426,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
       // A `false` return means the list had nowhere to go, so the key falls
       // through to the caret.
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        const move = delegateRef.current.attachedListMoveCursor;
+        const move = delegateRef.current.filterFieldMoveAttachedListCursor;
         if (move !== undefined) {
           const moved = move(event.key === "ArrowDown" ? "down" : "up");
           if (moved) {
@@ -466,7 +466,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
       data-fill={fill ? "true" : undefined}
       // Declares the attached-list contract to the document arrow stages, which
       // test containment from the focused input.
-      {...(delegate.attachedListMoveCursor !== undefined
+      {...(delegate.filterFieldMoveAttachedListCursor !== undefined
         ? { [ATTACHED_LIST_ATTRIBUTE]: "" }
         : {})}
       data-testid={dataTestid}

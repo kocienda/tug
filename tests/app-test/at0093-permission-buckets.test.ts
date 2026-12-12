@@ -44,7 +44,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const SHEET = '[data-slot="tug-sheet"]';
-const tabSel = (id: string): string => `${SHEET} .tug-tab[data-testid="tug-tab-${id}"]`;
+const tabSel = (id: string): string => `${SHEET} [role="tab"][data-tab-value="${id}"]`;
 const ADD_SUBMIT = `${SHEET} [data-slot="permission-rules-add-submit"]`;
 
 let projectDir = "";

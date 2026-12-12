@@ -55,8 +55,7 @@ import {
   TugSettingsStack,
   TugSettingsSwitches,
 } from "../tug-settings-group";
-import { TugChoiceGroup } from "../tug-choice-group";
-import { TugOptionGroup } from "../tug-option-group";
+import { TugSegmentedControl } from "../tug-segmented-control";
 import { TugLabel } from "../tug-label";
 import { TugSlider } from "../tug-slider";
 import { TugSwitch } from "../tug-switch";
@@ -410,7 +409,7 @@ export function SettingsSessionCardBody() {
                 longest of the four choices, never the whole row. */}
             <div className="settings-session-card-key-grid">
               <span className="settings-session-card-key-label">Return key</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 className="settings-session-card-key-choice"
                 size="sm"
                 senderId={returnKeyId}
@@ -422,7 +421,7 @@ export function SettingsSessionCardBody() {
                 ]}
               />
               <span className="settings-session-card-key-label">Enter key</span>
-              <TugChoiceGroup
+              <TugSegmentedControl
                 className="settings-session-card-key-choice"
                 size="sm"
                 senderId={enterKeyId}
@@ -479,7 +478,7 @@ export function SettingsSessionCardBody() {
           </TugLabel>
           {hasBattery ? (
             <TugSettingsRow label="Stop keeping awake below" data-testid="settings-battery-floor">
-              <TugChoiceGroup
+              <TugSegmentedControl
                 size="sm"
                 senderId={batteryFloorId}
                 value={batteryFloor}
@@ -518,7 +517,7 @@ export function SettingsSessionCardBody() {
               release, and tugcast compacts on the current model whenever the
               cache is warm or the current model is already this light. */}
           {arcChoices.length > 0 ? (
-            <TugChoiceGroup
+            <TugSegmentedControl
               size="sm"
               senderId={compactFloorId}
               value={compactFloor}
@@ -541,7 +540,7 @@ export function SettingsSessionCardBody() {
           {/* Families, not versions: a checked family is offered at its
               newest version, so a release changes the menu and not this. */}
           {arcChoices.length > 0 ? (
-            <TugOptionGroup
+            <TugSegmentedControl selection="multiple"
               size="sm"
               senderId={arcFamiliesId}
               value={arcChoices

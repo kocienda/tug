@@ -45,10 +45,10 @@ const TEST_TIMEOUT_MS = 120_000;
 const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const SHEET = '[data-slot="tug-sheet"]';
-// Tabs render through TugTabBar: each tab is a `.tug-tab` with a
-// `data-testid="tug-tab-<id>"` and a `.tug-tab-title` label span.
-const TAB_TITLES = `${SHEET} .tug-tab .tug-tab-title`;
-const tabSel = (id: string): string => `${SHEET} .tug-tab[data-testid="tug-tab-${id}"]`;
+// Tabs render through TugTabs: each tab is a `[role="tab"]` with a
+// `data-tab-value="<id>"` and a `.tug-tabs-tab-label` label span.
+const TAB_TITLES = `${SHEET} [role="tab"] .tug-tabs-tab-label`;
+const tabSel = (id: string): string => `${SHEET} [role="tab"][data-tab-value="${id}"]`;
 const DESCRIPTION = `${SHEET} .permission-rules-description`;
 const ADD_INPUT = `${SHEET} .permission-rules-add-input`;
 const ADD_SUBMIT = `${SHEET} [data-slot="permission-rules-add-submit"]`;
@@ -163,7 +163,7 @@ describe.skipIf(!SHOULD_RUN)(
           // Default tab is Allow.
           expect(
             await body.evalJS<string | null>(
-              `(function(){var el=document.querySelector(${JSON.stringify(`${SHEET} .tug-tab[data-active="true"] .tug-tab-title`)});return el?el.textContent.trim():null;})()`,
+              `(function(){var el=document.querySelector(${JSON.stringify(`${SHEET} [role="tab"][data-active="true"] .tug-tabs-tab-label`)});return el?el.textContent.trim():null;})()`,
             ),
           ).toBe("Allow");
 

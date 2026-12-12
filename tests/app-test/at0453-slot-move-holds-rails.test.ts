@@ -56,7 +56,7 @@ const PANE_WIDTH = 420;
  */
 const SEEDED_OVERVIEW_WIDTH = Math.round(DEFAULT_OVERVIEW_WIDTH_PX * 0.6);
 
-const KIND_TILES = '[data-testid="layout-card-kind"] [data-choice-value]';
+const KIND_TILES = '[data-testid="layout-card-kind"] [data-segment-value]';
 
 const wait = (ms: number): Promise<void> =>
   new Promise<void>((r) => setTimeout(r, ms));

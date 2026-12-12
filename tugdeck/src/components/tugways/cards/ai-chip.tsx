@@ -27,7 +27,7 @@
  * Laws: [L02] every value enters through `useSyncExternalStore` on the
  *       metadata store; [L06] no React state for appearance — the copy menu's
  *       disclosure belongs to `useCopyableButton`'s popover; [L19]/[L20]
- *       composes `TugPushButton` and `TugActionTooltip`, each keeping its own
+ *       composes `TugPushButton` and `TugTooltip`, each keeping its own
  *       tokens.
  *
  * @module components/tugways/cards/ai-chip
@@ -39,7 +39,7 @@ import React from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
+import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCopyableButton } from "@/components/tugways/use-copyable-text";
 import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
@@ -139,7 +139,7 @@ export function AiChip({
 
   return (
     <>
-      <TugActionTooltip
+      <TugTooltip
         action={`${TUG_ACTIONS.RUN_SLASH_COMMAND}:ai`}
         content={tooltip}
       >
@@ -163,7 +163,7 @@ export function AiChip({
         >
           <span data-slot="ai-chip-value">{value}</span>
         </TugPushButton>
-      </TugActionTooltip>
+      </TugTooltip>
       {copy.contextMenu}
     </>
   );

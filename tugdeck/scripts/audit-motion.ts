@@ -1550,7 +1550,7 @@ export const LAYOUT_MOTION_CARVE_OUTS: ReadonlyMap<string, LayoutMotionCarveOut>
       },
     ],
     [
-      "tugdeck/src/components/tugways/tug-choice-group.css",
+      "tugdeck/src/components/tugways/tug-segmented-control.css",
       {
         properties: ["width"],
         ending:
@@ -1597,7 +1597,7 @@ export const LAYOUT_MOTION_CARVE_OUTS: ReadonlyMap<string, LayoutMotionCarveOut>
       },
     ],
     [
-      "tugdeck/src/components/tugways/tug-tab-bar.css",
+      "tugdeck/src/components/chrome/pane-tab-bar.css",
       {
         properties: ["left", "min-height"],
         ending:

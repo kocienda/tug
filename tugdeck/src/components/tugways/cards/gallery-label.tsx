@@ -274,8 +274,8 @@ export function GalleryLabel() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugDisclosure</TugLabel>
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-          <TugDisclosure expanded={false} size={12} />
-          <TugDisclosure expanded size={12} />
+          <TugDisclosure open={false} size="xs" />
+          <TugDisclosure open size="xs" />
         </div>
       </div>
 

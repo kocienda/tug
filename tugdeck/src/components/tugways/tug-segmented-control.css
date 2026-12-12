@@ -1,3 +1,19 @@
+/**
+ * TugSegmentedControl — one stylesheet for both selection modes.
+ *
+ * A rule both modes draw the same way is written once. A rule only one mode
+ * draws is keyed on the root's `data-selection` through `:where(…)`, which
+ * adds no specificity, so every selector weighs exactly what it weighed before
+ * the two modes shared a file and a host's compound override still wins as it
+ * did. The multiple-selection rules come first: the shared icon-only padding
+ * further down must keep beating their per-size padding, as it did when it
+ * followed them in a file of their own.
+ *
+ * Laws: [L06] appearance via CSS and DOM, [L15] token-driven control states,
+ *       [L16] every color rule declares its surface, [L20] component-scoped tokens
+ * Decisions: [D05] component token naming
+ */
+
 /* @tug-pairings {
   --tug7-element-segment-text-normal-plain-rest         | --tug7-surface-segment-primary-normal-plain-rest            | control
   --tug7-element-segment-text-normal-plain-hover        | --tug7-surface-segment-primary-normal-plain-rest            | control
@@ -5,26 +21,245 @@
   --tug7-element-segment-text-normal-plain-disabled     | --tug7-surface-segment-primary-normal-plain-rest            | informational
   --tug7-element-segment-border-normal-plain-rest       | --tug7-surface-segment-primary-normal-plain-rest            | informational
 } */
-
 /**
  * @tug-pairings
  * | Element                                             | Surface                                                     | Role          | Context                                                                |
  * |-----------------------------------------------------|-------------------------------------------------------------|---------------|------------------------------------------------------------------------|
- * | --tug7-element-segment-text-normal-plain-rest       | --tug7-surface-segment-primary-normal-plain-rest            | control       | .tug-choice-group-segment (color) — unselected                         |
- * | --tug7-element-segment-text-normal-plain-hover      | --tug7-surface-segment-primary-normal-plain-rest            | control       | .tug-choice-group-segment:hover (color) — unselected hover             |
- * | --tug7-element-segment-text-normal-active-rest      | --tugx-segment-on-color (injected, role-dependent)          | control       | .tug-choice-group-segment[data-state="active"] (color) — selected      |
- * | --tug7-element-segment-text-normal-plain-disabled   | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-choice-group-segment:disabled (color)                             |
- * | --tug7-element-segment-border-normal-plain-rest     | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-choice-group (border-color)                                       |
+ * | --tug7-element-segment-text-normal-plain-rest       | --tug7-surface-segment-primary-normal-plain-rest            | control       | .tug-segmented-control-item (color) — unselected / off                      |
+ * | --tug7-element-segment-text-normal-plain-hover      | --tug7-surface-segment-primary-normal-plain-rest            | control       | .tug-segmented-control-item:hover (color) — unselected hover, off item hover           |
+ * | --tug7-element-segment-text-normal-active-rest      | --tugx-segment-on-color (injected, role-dependent)          | control       | .tug-segmented-control-item[data-state="on"] (color) — selected / on   |
+ * | --tug7-element-segment-text-normal-plain-disabled   | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control-item:disabled (color)                             |
+ * | --tug7-element-segment-border-normal-plain-rest     | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control (border-color)                                       |
  */
-
 /* Segment base-tier tokens are defined per theme in styles/themes/*.css */
 
-
 /* ============================================================================
-   Root Container (.tug-choice-group)
+   MULTIPLE SELECTION
    ========================================================================= */
 
-.tug-choice-group {
+/* ============================================================================
+   Root Container (.tug-segmented-control)
+   ========================================================================= */
+.tug-segmented-control:where([data-selection="multiple"]) {
+  /* Grid with `grid-auto-columns: 1fr` gives every item the same width —
+   * equal to the widest item's max-content. As the single-selection
+   * root below; see it for the fr-resolution rationale. */
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: stretch;
+  /* A CONSTANT, controlled inter-item gap — a fixed CSS length that never shifts
+     on relayout and gives the OUTSIDE cursor ring ("ring + gap") room to
+     sit without smashing into the neighbor. As single selection. Ghost
+     zeroes it (inline labels). */
+  column-gap: 4px;
+  width: fit-content;
+  background-color: var(--tug7-surface-segment-primary-normal-plain-rest);
+  /* Publishes its own track as the surface its focus wash lifts off — the same
+     self-publication the single-selection root below documents. */
+  --tugx-ambient-surface: var(--tug7-surface-segment-primary-normal-plain-rest);
+  border: 1px solid var(--tug7-element-segment-border-normal-plain-rest);
+  padding: 2px;
+  user-select: none;
+  isolation: isolate;
+}
+
+/* ============================================================================
+   Item Button (.tug-segmented-control-item)
+   Color is set directly on the button — children inherit via color: inherit.
+   ========================================================================= */
+/* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
+:where(.tug-segmented-control[data-selection="multiple"]) .tug-segmented-control-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: var(--tug-font-weight-medium);
+  white-space: nowrap;
+  color: var(--tug7-element-segment-text-normal-plain-rest);
+  gap: 0.375rem;
+  transition: background-color 80ms ease, color 80ms ease;
+}
+
+/* Focus indication is the app-owned focus-ring primitive (focus-ring.css). */
+/* Item size padding + font.
+ *
+ * Each size sets a DEFAULT horizontal item padding; the `sidePadding` prop
+ * (`--tugx-segmented-control-side-padding`) OVERRIDES that default when set — so a
+ * caller can tighten (or loosen) a control's items independently of its
+ * `size`. A control that never sets `sidePadding` keeps its size default (the
+ * var is unset, so the `var(…, <base>)` fallback wins). */
+.tug-segmented-control-2xs:where([data-selection="multiple"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-md));  /* default 8px */
+  font-size: 0.625rem;  /* 10px — matches tug-button-2xs-font-size */
+  border-radius: calc(var(--tug-radius-sm) - 2px);
+}
+
+.tug-segmented-control-xs:where([data-selection="multiple"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-md));  /* default 8px */
+  font-size: var(--tug-font-size-2xs);  /* 11px */
+  border-radius: calc(var(--tug-radius-sm) - 2px);
+}
+
+.tug-segmented-control-sm:where([data-selection="multiple"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-lg));  /* default 12px */
+  font-size: var(--tug-font-size-xs);  /* 12px */
+  border-radius: calc(var(--tug-radius-md) - 3px);
+}
+
+.tug-segmented-control-md:where([data-selection="multiple"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-xl));  /* default 16px */
+  font-size: var(--tug-font-size-sm);  /* 13px */
+  border-radius: calc(var(--tug-radius-lg) - 3px);
+}
+
+.tug-segmented-control-lg:where([data-selection="multiple"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-2xl));  /* default 20px */
+  font-size: var(--tug-font-size-md);  /* 14px */
+  border-radius: calc(var(--tug-radius-xl) - 3px);
+}
+
+/* ---- Hover on off-state item ---- */
+/* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
+/* Pointer hover only. The keyboard movement cursor is the role-resolved RING on
+ * the cursor item (the global `[data-key-cursor]` rule in `focus-ring.css`),
+ * not a background wash: a ring survives atop the on-state fill where
+ * the former neutral tint could not. */
+:where(.tug-segmented-control[data-selection="multiple"]) .tug-segmented-control-item:hover:not(:disabled):not([aria-disabled="true"]):not([data-state="on"]) {
+  background-color: var(--tugx-key-cursor-surface);
+  color: var(--tug7-element-segment-text-normal-plain-hover);
+}
+
+/* ---- On state ---- */
+/* @tug-renders-on: --tugx-segment-on-color (injected, role-dependent) */
+:where(.tug-segmented-control[data-selection="multiple"]) .tug-segmented-control-item[data-state="on"] {
+  background-color: var(--tugx-segment-on-color);
+  color: var(--tug7-element-segment-text-normal-active-rest);
+}
+
+/* On + hover */
+:where(.tug-segmented-control[data-selection="multiple"]) .tug-segmented-control-item[data-state="on"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--tugx-segment-on-hover-color);
+}
+
+/* ============================================================================
+   Pipe dividers between adjacent off-state items
+   Modeled on macOS TextEdit: pipes appear only between two off-state neighbors.
+   When either neighbor is on, the gap + on-state background provide separation.
+   ========================================================================= */
+/* Pipe pseudo-element on every item after the first */
+:where(.tug-segmented-control[data-selection="multiple"]) .tug-segmented-control-item + .tug-segmented-control-item::before {
+  content: "";
+  position: absolute;
+  left: -2px; /* centered in the 2px gap */
+  top: 12.5%;
+  bottom: 12.5%;
+  width: 1px;
+  background-color: var(--tug7-element-segment-border-normal-plain-rest);
+  pointer-events: none;
+}
+
+/* ============================================================================
+   Emphasis: ghost
+   ============================================================================
+   Mirror of the single-selection ghost emphasis below. Drops the framing pill,
+   replaces the saturated on-state fill with a neutral matching
+   `--tug7-surface-control-primary-ghost-action-hover`, and applies the
+   uppercase + 0.06em letter-spacing typography that `tug-push-button.css`
+   uses. Pipe dividers retire. Role-driven coloring is intentionally
+   suppressed in this mode (semantic saturation defeats "quiet").
+
+   Composition: `emphasis="ghost"` is orthogonal to `size`. Use
+   `size="2xs" emphasis="ghost"` for action-row scale. See the
+   single-selection ghost section for the rationale; the contract is
+   identical (the only structural difference is that multiple-selection items
+   paint their own on-state bg directly rather than driving a sliding
+   indicator, so the ghost rules apply that paint to the items themselves).
+
+   @tug-pairings (ghost-emphasis only):
+   - --tug7-element-control-text-ghost-action-rest      | --tug7-surface-control-primary-ghost-action-rest  | control
+   - --tug7-element-control-text-ghost-action-hover     | --tug7-surface-control-primary-ghost-action-hover | control
+   ========================================================================= */
+/* Root — drop the framing pill so items read as inline labels. Switch
+ * from inline-grid to inline-flex for the same reason as the
+ * single-selection ghost variant: bracket pseudo-elements need natural character
+ * width, and ghost-mode items read as inline text. `gap: 0` clears the
+ * 2px default gap so the pipes (drawn between items via the existing
+ * `::before` pseudo, re-purposed below) sit cleanly on each item
+ * boundary. */
+.tug-segmented-control[data-emphasis="ghost"]:where([data-selection="multiple"]) {
+  display: inline-flex;
+  align-items: stretch;
+  background-color: transparent;
+  border: 0;
+  padding: 0;
+  gap: 0;
+}
+
+/* On state — quiet neutral fill matching ghost-button's hover surface.
+ * Text bumps to the ghost-action-hover color (the same shade a ghost
+ * button paints when engaged). */
+.tug-segmented-control[data-emphasis="ghost"]:where([data-selection="multiple"]) .tug-segmented-control-item[data-state="on"] {
+  background-color: var(--tug7-surface-control-primary-ghost-action-hover);
+  color: var(--tug7-element-control-text-ghost-action-hover);
+}
+
+/* Hover on an off-state item — preview the on treatment without flipping
+ * the state. Same surface/text pair as on, so the user reads "this is what
+ * toggling on feels like." */
+.tug-segmented-control[data-emphasis="ghost"]:where([data-selection="multiple"]) .tug-segmented-control-item:hover:not(:disabled):not([aria-disabled="true"]):not([data-state="on"]) {
+  background-color: var(--tugx-key-cursor-surface);
+  color: var(--tug7-element-segment-text-normal-plain-hover);
+}
+
+/* ---- Band-mounted: on the header's own baseline ----
+ *
+ * A `tool-call-header` aligns its row by giving every first-row item the SAME
+ * one-line box (`--tugx-toolheader-line`) and centering its content in it —
+ * "same line box at one type size" is what makes the row share a baseline
+ * (block-header.css). A multiple-selection control mounted in a band joins that contract
+ * instead of centering its own shorter pill in the row: the group takes the
+ * line box, its items stretch to fill it, and the labels drop to the same `xs`
+ * type the band's filter field wears — one step from the band title, which
+ * lands on the same device row (the half-ascent argument in
+ * tug-filter-field.css). */
+.tool-call-header .tug-segmented-control:where([data-selection="multiple"]) {
+  /* The line box is `.tug-line-box`'s (`tugdeck/styles/tug-line-box.css`),
+     taken in its second sanctioned form: this is a descendant selector
+     against `TugSegmentedControl`'s own class and the header cannot reach inside
+     a foreign component to add one ([L20]), so the rule SETS the token and
+     re-declares the box against it. The number still has one source.
+     `tuglaws/type-alignment.md` rule (ii). */
+  --tugx-line-box: var(--tugx-toolheader-line);
+  /* The line box is the group's OUTER box — border-box, because the group
+     carries a 1px border and 2px of padding around its items. On the default
+     content-box those 6px would land OUTSIDE the line box, standing the group
+     (and with it the whole actions cluster, which centers on its tallest
+     child) 3px taller than the row and dropping the field's text 3px below the
+     band title. The items then stretch to what is left, which is the pill
+     height this size wants anyway. */
+  box-sizing: border-box;
+  /* Expressed as `block-size`, not `min-height` — the group is a fixed-height
+     control, and guard rule 2's matcher accepts either. */
+  block-size: var(--tugx-line-box);
+}
+
+.tool-call-header .tug-segmented-control:where([data-selection="multiple"]) .tug-segmented-control-item {
+  font-size: var(--tug-font-size-xs);
+}
+
+/* ============================================================================
+   SINGLE SELECTION, AND WHAT BOTH MODES SHARE
+   ========================================================================= */
+
+/* ============================================================================
+   Root Container (.tug-segmented-control)
+   ========================================================================= */
+.tug-segmented-control:where([data-selection="single"]) {
   position: relative;
   /* Grid with `grid-auto-columns: 1fr` gives every segment the same width —
    * equal to the widest segment's max-content. In an auto-sized grid
@@ -58,43 +293,40 @@
 }
 
 /* Size variants — border-radius, height, font-size */
-
 /* 2xs matches `tug-button-2xs-height` (20px) and `tug-button-2xs-font-size`
- * (10px) so a 2xs ghost-emphasis choice group sits in an action row at the
+ * (10px) so a 2xs ghost-emphasis segmented control sits in an action row at the
  * same scale as adjacent `TugPushButton size="2xs"` affordances. The
  * fielded default-emphasis variant is also available at 2xs — same metrics,
  * different paint. */
-.tug-choice-group-2xs {
+.tug-segmented-control-2xs {
   border-radius: var(--tug-radius-sm);  /* 4px */
   min-height: 20px;
 }
 
-.tug-choice-group-xs {
+.tug-segmented-control-xs {
   border-radius: var(--tug-radius-sm);  /* 4px */
   min-height: 22px;
 }
 
-.tug-choice-group-sm {
+.tug-segmented-control-sm {
   border-radius: var(--tug-radius-md);  /* 6px — matching sm pill shape */
   min-height: 26px;
 }
 
-.tug-choice-group-md {
+.tug-segmented-control-md {
   border-radius: var(--tug-radius-lg);  /* 8px */
   min-height: 30px;
 }
 
-.tug-choice-group-lg {
+.tug-segmented-control-lg {
   border-radius: var(--tug-radius-xl);  /* 12px */
   min-height: 36px;
 }
 
-
 /* ============================================================================
-   Sliding Indicator (.tug-choice-group-indicator)
+   Sliding Indicator (.tug-segmented-control-indicator)
    ========================================================================= */
-
-.tug-choice-group-indicator {
+:where(.tug-segmented-control[data-selection="single"]) .tug-segmented-control-indicator {
   position: absolute;
   top: 2px;
   left: 0;
@@ -102,34 +334,34 @@
   background-color: var(--tugx-segment-on-color);
   pointer-events: none;
   /* GPU-accelerated — transform and width are set imperatively via ref [L06] */
-  /* No transition by default — snaps instantly. Use .tug-choice-group-animated to enable. */
+  /* No transition by default — snaps instantly. Use .tug-segmented-control-animated to enable. */
   transition: none;
   z-index: 0;
 }
 
 /* Animated variant — sliding indicator transitions between positions */
-.tug-choice-group-animated .tug-choice-group-indicator {
+.tug-segmented-control-animated:where([data-selection="single"]) .tug-segmented-control-indicator {
   transition: transform 160ms var(--tug-motion-easing-standard, ease),
               width 160ms var(--tug-motion-easing-standard, ease);
 }
 
-.tug-choice-group-2xs .tug-choice-group-indicator {
+.tug-segmented-control-2xs:where([data-selection="single"]) .tug-segmented-control-indicator {
   border-radius: calc(var(--tug-radius-sm) - 2px);  /* 2px */
 }
 
-.tug-choice-group-xs .tug-choice-group-indicator {
+.tug-segmented-control-xs:where([data-selection="single"]) .tug-segmented-control-indicator {
   border-radius: calc(var(--tug-radius-sm) - 2px);  /* 2px */
 }
 
-.tug-choice-group-sm .tug-choice-group-indicator {
+.tug-segmented-control-sm:where([data-selection="single"]) .tug-segmented-control-indicator {
   border-radius: calc(var(--tug-radius-md) - 3px);  /* 3px */
 }
 
-.tug-choice-group-md .tug-choice-group-indicator {
+.tug-segmented-control-md:where([data-selection="single"]) .tug-segmented-control-indicator {
   border-radius: calc(var(--tug-radius-lg) - 3px);  /* 5px */
 }
 
-.tug-choice-group-lg .tug-choice-group-indicator {
+.tug-segmented-control-lg:where([data-selection="single"]) .tug-segmented-control-indicator {
   border-radius: calc(var(--tug-radius-xl) - 3px);  /* 9px */
 }
 
@@ -138,14 +370,11 @@
    separate disabled-gray swap, which (stacked on the segment opacity and
    the still-bright frame) is what made the disabled state read as
    "hammered." */
-
-
 /* ============================================================================
-   Segment Button (.tug-choice-group-segment)
+   Segment Button (.tug-segmented-control-item)
    ========================================================================= */
-
 /* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
-.tug-choice-group-segment {
+:where(.tug-segmented-control[data-selection="single"]) .tug-segmented-control-item {
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -163,53 +392,50 @@
 }
 
 /* Focus indication is the app-owned focus-ring primitive (focus-ring.css). */
-
 /* Segment size padding + font.
  *
  * Each size sets a DEFAULT horizontal segment padding; the `sidePadding` prop
- * (`--tugx-choice-group-side-padding`) OVERRIDES that default when set — so a
+ * (`--tugx-segmented-control-side-padding`) OVERRIDES that default when set — so a
  * caller can tighten (or loosen) a control's segments independently of its
  * `size`. A control that never sets `sidePadding` keeps its size default (the
  * var is unset, so the `var(…, <base>)` fallback wins). */
-
-.tug-choice-group-2xs .tug-choice-group-segment {
-  padding: 0 var(--tugx-choice-group-side-padding, var(--tug-space-md));  /* default 8px */
+.tug-segmented-control-2xs:where([data-selection="single"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-md));  /* default 8px */
   font-size: 0.625rem;  /* 10px — matches tug-button-2xs-font-size */
   border-radius: calc(var(--tug-radius-sm) - 2px);
 }
 
-.tug-choice-group-xs .tug-choice-group-segment {
+.tug-segmented-control-xs:where([data-selection="single"]) .tug-segmented-control-item {
   /* Default lg-space horizontal (12px), not md (8px): xs segments were tight
      enough that the inset cursor ring read as smashing into the neighbor's
      fill, so the extra horizontal room lets the ring breathe at this size. A
      caller that needs a narrower control (e.g. a multi-item route group) can
      override via `sidePadding`, accepting a tighter ring inset. Vertical
      metrics (font, radius, height) are unchanged either way. */
-  padding: 0 var(--tugx-choice-group-side-padding, var(--tug-space-lg));  /* default 12px */
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-lg));  /* default 12px */
   font-size: var(--tug-font-size-2xs);  /* 11px */
   border-radius: calc(var(--tug-radius-sm) - 2px);
 }
 
-.tug-choice-group-sm .tug-choice-group-segment {
-  padding: 0 var(--tugx-choice-group-side-padding, var(--tug-space-lg));  /* default 12px */
+.tug-segmented-control-sm:where([data-selection="single"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-lg));  /* default 12px */
   font-size: var(--tug-font-size-xs);  /* 12px */
   border-radius: calc(var(--tug-radius-md) - 3px);
 }
 
-.tug-choice-group-md .tug-choice-group-segment {
-  padding: 0 var(--tugx-choice-group-side-padding, var(--tug-space-xl));  /* default 16px */
+.tug-segmented-control-md:where([data-selection="single"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-xl));  /* default 16px */
   font-size: var(--tug-font-size-sm);  /* 13px */
   border-radius: calc(var(--tug-radius-lg) - 3px);
 }
 
-.tug-choice-group-lg .tug-choice-group-segment {
-  padding: 0 var(--tugx-choice-group-side-padding, var(--tug-space-2xl));  /* default 20px */
+.tug-segmented-control-lg:where([data-selection="single"]) .tug-segmented-control-item {
+  padding: 0 var(--tugx-segmented-control-side-padding, var(--tug-space-2xl));  /* default 20px */
   font-size: var(--tug-font-size-md);  /* 14px */
   border-radius: calc(var(--tug-radius-xl) - 3px);
 }
 
 /* ---- Hover on unselected segment ---- */
-
 /* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
 /* Pointer hover only. The keyboard movement cursor is the role-resolved RING on
  * the cursor segment (the global `[data-key-cursor]` rule in `focus-ring.css`),
@@ -228,10 +454,11 @@
  * dark theme and toward dark on a light one, where a fixed white wash goes
  * invisible on the light half. The ink brightens with it, so both halves of the
  * hover move the same way and the figure never inverts against its ground.
- * `--tugx-choice-group-hover-surface` overrides it for a host wanting more. */
-.tug-choice-group-segment:hover:not(:disabled):not([aria-disabled="true"]):not([data-state="active"]) {
+ * `--tugx-segmented-control-hover-surface` overrides it for a host wanting more. */
+/* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
+:where(.tug-segmented-control[data-selection="single"]) .tug-segmented-control-item:hover:not(:disabled):not([aria-disabled="true"]):not([data-state="on"]) {
   background-color: var(
-    --tugx-choice-group-hover-surface,
+    --tugx-segmented-control-hover-surface,
     color-mix(in oklab, currentcolor 7%, transparent)
   );
   color: var(--tug7-element-segment-text-normal-plain-hover);
@@ -259,7 +486,7 @@
    captured as the restore-key-view and marked, then the on-open seed moves the
    key view away, leaving a stray mark behind.
    ========================================================================== */
-.tug-choice-group:is([data-key-view-kbd], [data-key-within]) {
+.tug-segmented-control:is([data-key-view-kbd], [data-key-within]) {
   outline: none;
 }
 
@@ -271,20 +498,19 @@
    family). The constant `column-gap` keeps this outside ring clear of neighbors.
    A thin gap (1px) rather than the leaf's 2px keeps the footprint tight for this
    dense control. */
-.tug-choice-group-segment[data-key-cursor] {
+.tug-segmented-control-item[data-key-cursor] {
   outline-offset: 1px;
 }
 
 /* ---- Active (selected) ---- */
-
 /* @tug-renders-on: --tugx-segment-on-color (injected, role-dependent) */
-.tug-choice-group-segment[data-state="active"] {
+:where(.tug-segmented-control[data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   color: var(--tug7-element-segment-text-normal-active-rest);
 }
 
 /* ---- Non-animated selection pill (CSS, no measurement) ----
  *
- * The animated variant slides a measured `.tug-choice-group-indicator`
+ * The animated variant slides a measured `.tug-segmented-control-indicator`
  * overlay; the non-animated variant (the default) paints the pill as the
  * active segment's own background. The segment box already coincides with
  * the indicator's box — the group's 2px padding insets the segment exactly
@@ -292,123 +518,111 @@
  * lands identically, while reading no layout geometry (no `offsetWidth`,
  * no per-instance forced reflow). Only present when the indicator element
  * is not rendered, so the two mechanisms never overlap. */
-.tug-choice-group:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"] {
+.tug-segmented-control:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   background-color: var(--tugx-segment-on-color);
 }
 
 /* Per-size pill radius — mirror the indicator radii. */
-.tug-choice-group-2xs:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"],
-.tug-choice-group-xs:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"] {
+.tug-segmented-control-2xs:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"],
+.tug-segmented-control-xs:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   border-radius: calc(var(--tug-radius-sm) - 2px);
 }
-.tug-choice-group-sm:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"] {
+
+.tug-segmented-control-sm:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   border-radius: calc(var(--tug-radius-md) - 3px);
 }
-.tug-choice-group-md:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"] {
+
+.tug-segmented-control-md:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   border-radius: calc(var(--tug-radius-lg) - 3px);
 }
-.tug-choice-group-lg:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"] {
+
+.tug-segmented-control-lg:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   border-radius: calc(var(--tug-radius-xl) - 3px);
 }
 
 /* Ghost emphasis: quiet neutral fill (matches the ghost indicator color),
  * no inset (the ghost root drops its padding). */
-.tug-choice-group[data-emphasis="ghost"]:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"],
-.tug-choice-group[data-emphasis="ghost"][data-disabled]:not(.tug-choice-group-animated)
-  .tug-choice-group-segment[data-state="active"] {
+.tug-segmented-control[data-emphasis="ghost"]:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"],
+.tug-segmented-control[data-emphasis="ghost"][data-disabled]:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   background-color: var(--tug7-surface-control-primary-ghost-action-hover);
 }
 
 /* ---- Disabled ---- */
-
 /* Group-level disable fades the WHOLE control — frame, indicator, and
    labels — as a single unit via one opacity on the root, so the framing
    pill recedes *with* its contents instead of staying bright around dimmed
    innards. One mechanism, no stacking: the per-segment fade below is scoped
    off when the group as a whole is disabled. [L15] */
-.tug-choice-group[data-disabled] {
+.tug-segmented-control[data-disabled] {
   opacity: var(--tugx-control-disabled-opacity);
 }
 
 /* not-allowed cursor on any disabled segment, both forms of disable. */
-.tug-choice-group-segment:disabled,
-.tug-choice-group-segment[aria-disabled="true"] {
+.tug-segmented-control-item:disabled,
+.tug-segmented-control-item[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
 /* A single disabled segment inside an otherwise-enabled group fades just
    that segment. Scoped to `:not([data-disabled])` on the root so it never
    stacks on top of the root fade above when the whole group is disabled. */
-.tug-choice-group:not([data-disabled]) .tug-choice-group-segment:disabled,
-.tug-choice-group:not([data-disabled]) .tug-choice-group-segment[aria-disabled="true"] {
+/* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
+.tug-segmented-control:not([data-disabled]) .tug-segmented-control-item:disabled,
+.tug-segmented-control:not([data-disabled]) .tug-segmented-control-item[aria-disabled="true"] {
   color: var(--tug7-element-segment-text-normal-plain-disabled);
   opacity: var(--tugx-control-disabled-opacity, 0.45);
 }
-
 
 /* ============================================================================
    Segment Content — labels and icons inherit color from the segment button.
    No component-specific child selectors needed.
    ========================================================================= */
-
-.tug-choice-group-segment .tug-group-item-label {
+.tug-segmented-control-item .tug-group-item-label {
   line-height: 1;
   pointer-events: none;
 }
 
-.tug-choice-group-segment .tug-group-item-icon {
+.tug-segmented-control-item .tug-group-item-icon {
   pointer-events: none;
 }
-
 
 /* ============================================================================
    Icon Sizing — per size variant (base layout is in tug-group-utils.css)
    ========================================================================= */
-
-
-.tug-choice-group-2xs .tug-group-item-icon svg {
+.tug-segmented-control-2xs .tug-group-item-icon svg {
   width: 10px;
   height: 10px;
 }
 
-.tug-choice-group-xs .tug-group-item-icon svg {
+.tug-segmented-control-xs .tug-group-item-icon svg {
   width: 12px;
   height: 12px;
 }
 
-.tug-choice-group-sm .tug-group-item-icon svg {
+.tug-segmented-control-sm .tug-group-item-icon svg {
   width: 14px;
   height: 14px;
 }
 
-.tug-choice-group-md .tug-group-item-icon svg {
+.tug-segmented-control-md .tug-group-item-icon svg {
   width: 16px;
   height: 16px;
 }
 
-.tug-choice-group-lg .tug-group-item-icon svg {
+.tug-segmented-control-lg .tug-group-item-icon svg {
   width: 18px;
   height: 18px;
 }
-
 
 /* ============================================================================
    Pipe dividers between adjacent unselected segments
    Pipe pseudo-element on every segment after the first. Hidden when either
    neighbor is active — the sliding indicator covers the seam in that case,
    so a divider there would read as a dark line on top of the tinted fill.
-   Mirrors the tug-option-group pipe pattern. The segments sit contiguously
+   Mirrors the multiple-selection pipe pattern above. The segments sit contiguously
    (no grid gap), so the pipe is painted at the segment's own left edge.
    ========================================================================= */
-
-.tug-choice-group-segment + .tug-choice-group-segment::before {
+:where(.tug-segmented-control[data-selection="single"]) .tug-segmented-control-item + .tug-segmented-control-item::before {
   content: "";
   position: absolute;
   left: 0;
@@ -423,49 +637,46 @@
    selection fill and the focus ring each own the seam, so a divider there would
    collide with the ring (or read as a dark line on the fill). The cursor ring
    hides the divider exactly as the selection does. */
-.tug-choice-group-segment[data-state="active"] + .tug-choice-group-segment::before,
-.tug-choice-group-segment + .tug-choice-group-segment[data-state="active"]::before,
+.tug-segmented-control-item[data-state="on"] + .tug-segmented-control-item::before,
+.tug-segmented-control-item + .tug-segmented-control-item[data-state="on"]::before,
 /* The cursor half is gated on KBF mode: `data-key-cursor` still marks POSITION
    in mode OFF, but it paints nothing there, and a seam hidden beside an
    invisible cursor is just a missing divider. The active-state half above needs
    no gate — a selection fill is not a keyboard mark. */
-html[data-kbf] .tug-choice-group-segment[data-key-cursor] + .tug-choice-group-segment::before,
-html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cursor]::before {
+html[data-kbf] .tug-segmented-control-item[data-key-cursor] + .tug-segmented-control-item::before,
+html[data-kbf] .tug-segmented-control-item + .tug-segmented-control-item[data-key-cursor]::before {
   background-color: transparent;
 }
 
-
 /* ============================================================================
-   Icon-only Segments (.tug-choice-group-segment-icon-only)
+   Icon-only Segments (.tug-segmented-control-item-icon-only)
    ========================================================================= */
-
 /* Icon-only segments get symmetric horizontal padding matching their vertical
    space, keeping the segment compact rather than bloated-square. */
-.tug-choice-group-2xs .tug-choice-group-segment-icon-only {
+.tug-segmented-control-2xs .tug-segmented-control-item-icon-only {
   padding: 0 var(--tug-space-xs);  /* 4px */
 }
 
-.tug-choice-group-xs .tug-choice-group-segment-icon-only {
+.tug-segmented-control-xs .tug-segmented-control-item-icon-only {
   padding: 0 var(--tug-space-xs);  /* 4px */
 }
 
-.tug-choice-group-sm .tug-choice-group-segment-icon-only {
+.tug-segmented-control-sm .tug-segmented-control-item-icon-only {
   padding: 0 var(--tug-space-sm);  /* 4px */
 }
 
-.tug-choice-group-md .tug-choice-group-segment-icon-only {
+.tug-segmented-control-md .tug-segmented-control-item-icon-only {
   padding: 0 var(--tug-space-md);  /* 6px */
 }
 
-.tug-choice-group-lg .tug-choice-group-segment-icon-only {
+.tug-segmented-control-lg .tug-segmented-control-item-icon-only {
   padding: 0 var(--tug-space-lg);  /* 8px */
 }
-
 
 /* ============================================================================
    Emphasis: ghost
    ============================================================================
-   A quieter variant of the choice group designed to sit alongside ghost-style
+   A quieter variant of the segmented control designed to sit alongside ghost-style
    push buttons (`TugPushButton emphasis="ghost"`) in dense action rows. The
    framing pill, saturated indicator, and pipe dividers all drop; what remains
    is a sliding pill at ghost-button hover weight and uppercase / letter-spaced
@@ -485,7 +696,6 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
    - --tug7-element-control-text-ghost-action-rest      | --tug7-surface-control-primary-ghost-action-rest  | control
    - --tug7-element-control-text-ghost-action-hover     | --tug7-surface-control-primary-ghost-action-hover | control
    ========================================================================= */
-
 /* Root — drop the framing pill so the segments read as inline labels rather
  * than a fielded control. The segments still own their own bg on hover /
  * active so the click-affordance and selected-state remain unambiguous.
@@ -497,7 +707,7 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
  * look; ghost-mode segments read as inline text and should be just wide
  * enough for their labels. The indicator pill positions via offsetLeft /
  * offsetWidth which works identically under flex. */
-.tug-choice-group[data-emphasis="ghost"] {
+.tug-segmented-control[data-emphasis="ghost"]:where([data-selection="single"]) {
   display: inline-flex;
   align-items: stretch;
   background-color: transparent;
@@ -508,7 +718,7 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
 }
 
 /* Opening bracket `[` — paints at the leading edge of the group so the
- * choice group reads as a distinct unit when adjacent to ghost-style push
+ * control reads as a distinct unit when adjacent to ghost-style push
  * buttons in an action row. Without it, "SIDE BY SIDE | INLINE" runs
  * into a neighboring "8 HUNKS" with no visible boundary.
  *
@@ -527,7 +737,8 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
  *  - Tight margin (0.15em) keeps the bracket close to its segment;
  *    bigger gaps make the frame feel "drawn around" the labels rather
  *    than "attached to" them. */
-.tug-choice-group[data-emphasis="ghost"]::before {
+/* @tug-renders-on: --tug7-surface-control-primary-ghost-action-rest */
+.tug-segmented-control[data-emphasis="ghost"]::before {
   content: "[";
   position: relative;
   z-index: 2;
@@ -542,7 +753,8 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
 }
 
 /* Closing bracket `]` — mirror of `::before` at the trailing edge. */
-.tug-choice-group[data-emphasis="ghost"]::after {
+/* @tug-renders-on: --tug7-surface-control-primary-ghost-action-rest */
+.tug-segmented-control[data-emphasis="ghost"]::after {
   content: "]";
   position: relative;
   z-index: 2;
@@ -559,16 +771,17 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
 /* Sliding indicator — quiet neutral. Same shape (a pill that slides between
  * segments), same animation behavior; only the fill color and the inset
  * change. Inset becomes zero because the root dropped its 2px padding. */
-.tug-choice-group[data-emphasis="ghost"] .tug-choice-group-indicator {
+.tug-segmented-control[data-emphasis="ghost"]:where([data-selection="single"]) .tug-segmented-control-indicator {
   background-color: var(--tug7-surface-control-primary-ghost-action-hover);
   top: 0;
   height: 100%;
 }
 
 /* Segments — typography first, then color. Uppercase + letter-spacing match
- * `tug-push-button.css` exactly so a ghost choice group adjacent to a
+ * `tug-push-button.css` exactly so a ghost segmented control adjacent to a
  * `TugPushButton` reads as part of the same family. */
-.tug-choice-group[data-emphasis="ghost"] .tug-choice-group-segment {
+/* @tug-renders-on: --tug7-surface-control-primary-ghost-action-rest */
+.tug-segmented-control[data-emphasis="ghost"] .tug-segmented-control-item {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--tug7-element-control-text-ghost-action-rest);
@@ -578,7 +791,8 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
  * color a ghost button paints when the user is engaged with it). The
  * indicator pill is doing most of the work; the text color shift is a
  * second-order signal. */
-.tug-choice-group[data-emphasis="ghost"] .tug-choice-group-segment[data-state="active"] {
+/* @tug-renders-on: --tug7-surface-control-primary-ghost-action-hover */
+.tug-segmented-control[data-emphasis="ghost"]:where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   color: var(--tug7-element-control-text-ghost-action-hover);
 }
 
@@ -586,9 +800,10 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
  * the same reason: one hover language, whatever the emphasis. Match the
  * default-emphasis hover exclusion list (don't fire on disabled / active
  * segments). */
-.tug-choice-group[data-emphasis="ghost"] .tug-choice-group-segment:hover:not(:disabled):not([aria-disabled="true"]):not([data-state="active"]) {
+/* @tug-renders-on: --tug7-surface-control-primary-ghost-action-rest */
+.tug-segmented-control[data-emphasis="ghost"]:where([data-selection="single"]) .tug-segmented-control-item:hover:not(:disabled):not([aria-disabled="true"]):not([data-state="on"]) {
   background-color: var(
-    --tugx-choice-group-hover-surface,
+    --tugx-segmented-control-hover-surface,
     color-mix(in oklab, currentcolor 7%, transparent)
   );
   color: var(--tug7-element-segment-text-normal-plain-hover);
@@ -601,7 +816,7 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
  * inactive-text color and uses opacity to recede alongside the
  * brackets. Paints above the sliding indicator (z-index: 2) so it
  * stays visible regardless of which segment is active. */
-.tug-choice-group[data-emphasis="ghost"] .tug-choice-group-segment + .tug-choice-group-segment::before {
+.tug-segmented-control[data-emphasis="ghost"] .tug-segmented-control-item + .tug-segmented-control-item::before {
   content: "";
   position: absolute;
   left: 0;
@@ -623,7 +838,7 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
    padding `var(…, <default>)` above, so the sliding indicator (sized off the
    segment's border box) covers it for free. [L06] — appearance keyed off a
    data attribute, not React state. */
-/* `columns="proportional"` — auto tracks instead of 1fr. An `auto` track
+/* `widths="proportional"` — auto tracks instead of 1fr. An `auto` track
    resolves to its own max-content and then absorbs an EQUAL share of the
    leftover width, so a long label keeps its own measure (and its padding stays
    clear of the dividers) while each short one gives up only a few pixels.
@@ -633,7 +848,7 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
    shrink-wrap to max-content and leave nothing to distribute. Proportional is
    therefore a full-width variant by construction. Unset → the equal-width,
    shrink-to-fit default above. */
-.tug-choice-group[data-columns="proportional"] {
+.tug-segmented-control[data-widths="proportional"] {
   display: grid;
   /* Both halves are needed: `width: fit-content` on the base rule shrink-wraps
      the group whatever its `display` is, so dropping it is what actually
@@ -642,8 +857,12 @@ html[data-kbf] .tug-choice-group-segment + .tug-choice-group-segment[data-key-cu
   grid-auto-columns: auto;
 }
 
-.tug-choice-group[data-side-padding="2xs"] { --tugx-choice-group-side-padding: var(--tug-space-2xs); }
-.tug-choice-group[data-side-padding="xs"] { --tugx-choice-group-side-padding: var(--tug-space-xs); }
-.tug-choice-group[data-side-padding="sm"] { --tugx-choice-group-side-padding: var(--tug-space-sm); }
-.tug-choice-group[data-side-padding="md"] { --tugx-choice-group-side-padding: var(--tug-space-md); }
-.tug-choice-group[data-side-padding="lg"] { --tugx-choice-group-side-padding: var(--tug-space-lg); }
+.tug-segmented-control[data-side-padding="2xs"] { --tugx-segmented-control-side-padding: var(--tug-space-2xs); }
+
+.tug-segmented-control[data-side-padding="xs"] { --tugx-segmented-control-side-padding: var(--tug-space-xs); }
+
+.tug-segmented-control[data-side-padding="sm"] { --tugx-segmented-control-side-padding: var(--tug-space-sm); }
+
+.tug-segmented-control[data-side-padding="md"] { --tugx-segmented-control-side-padding: var(--tug-space-md); }
+
+.tug-segmented-control[data-side-padding="lg"] { --tugx-segmented-control-side-padding: var(--tug-space-lg); }

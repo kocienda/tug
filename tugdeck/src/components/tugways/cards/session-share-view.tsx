@@ -69,7 +69,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { TugSheetHeader } from "@/components/tugways/tug-sheet-header";
 import { useFocusManager } from "@/components/tugways/use-focusable";
-import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
+import { TugSegmentedControl, type TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
 import { SHARE_ACTION_LABELS, ShareActionRow, StableLabel } from "./share-parts";
 import { useResponder } from "@/components/tugways/use-responder";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -86,13 +86,13 @@ import {
   type ShareToolMode,
 } from "@/lib/share-turns";
 
-const TOOL_MODE_ITEMS: TugChoiceItem[] = [
+const TOOL_MODE_ITEMS: TugSegmentedControlItem[] = [
   { value: "response", label: "Response only" },
   { value: "summaries", label: "Summaries" },
   { value: "full", label: "Full" },
 ];
 
-const FORMAT_ITEMS: TugChoiceItem[] = [
+const FORMAT_ITEMS: TugSegmentedControlItem[] = [
   { value: "pdf", label: "PDF" },
   { value: "png", label: "Image" },
   { value: "markdown", label: "Markdown" },
@@ -424,7 +424,7 @@ export function SessionShareView({
           <div className="session-share-view__form" ref={formRef} data-testid="session-share-form">
             <span className="share-parts__label session-share-view__label--lead">Include</span>
             <span className="share-parts__control">
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={TOOL_MODE_ITEMS}
                 value={snapshot.toolMode}
                 senderId={toolSenderId}
@@ -438,7 +438,7 @@ export function SessionShareView({
             </span>
             <span className="share-parts__label session-share-view__label--format">Format</span>
             <span className="share-parts__control session-share-view__control--format">
-              <TugChoiceGroup
+              <TugSegmentedControl
                 items={FORMAT_ITEMS}
                 value={snapshot.format}
                 senderId={formatSenderId}

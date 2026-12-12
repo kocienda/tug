@@ -56,7 +56,7 @@ export const BULLETIN = ".tug-pane-bulletin";
 
 /** The Format choice's segment for `value` (`pdf`, `png`, `markdown` or `rtf`). */
 export function formatChoice(value: "pdf" | "png" | "markdown" | "rtf"): string {
-  return `${CARD} [data-testid="session-share-format"] [data-choice-value="${value}"]`;
+  return `${CARD} [data-testid="session-share-format"] [data-segment-value="${value}"]`;
 }
 export const ENTRY_REGION = `${CARD} [data-slot="session-card-entry-region"]`;
 export const COMMIT_BUTTON = `${CARD} [data-testid="tug-prompt-entry-commit-button"]`;
@@ -172,7 +172,7 @@ export async function chooseFormat(app: App, value: "pdf" | "png" | "markdown" |
 
 /** The Include choice's segment for `value` (`response`, `summaries` or `full`). */
 export function includeChoice(value: "response" | "summaries" | "full"): string {
-  return `${CARD} [data-testid="session-share-tool-mode"] [data-choice-value="${value}"]`;
+  return `${CARD} [data-testid="session-share-tool-mode"] [data-segment-value="${value}"]`;
 }
 
 /** Choose the Share shade's Include `value` with a trusted click, and wait for the choice to take. */

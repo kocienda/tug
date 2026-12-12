@@ -3480,10 +3480,17 @@ function CompletionOverlay({
   // keymap is what closes the session AND consumes the key. Cancelling on the
   // dispatch would leave the keymap nothing to close, the key unconsumed,
   // and AppKit beeping for a key nobody answered.
+  //
+  // Open Command Picker is the other: its handler seeds the `/` that opens
+  // the slash-command session, and the chain tells its observers after the
+  // handler has run, so cancelling on it would close the popup the same
+  // dispatch had just opened.
   useTransientDismissal({
     open: true,
     close: () => cancelCompletion(view),
-    ignoreDispatch: (event) => event.action === TUG_ACTIONS.CANCEL_DIALOG,
+    ignoreDispatch: (event) =>
+      event.action === TUG_ACTIONS.CANCEL_DIALOG ||
+      event.action === TUG_ACTIONS.OPEN_COMMAND_PICKER,
   });
 
   useLayoutEffect(() => {
