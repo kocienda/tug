@@ -22,7 +22,7 @@
  * @module components/tugways/cards/data-visualization-sheet
  */
 
-import { SheetNotice } from "./sheet-header";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./data-visualization-sheet.css";
 
 import {
@@ -38,6 +38,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef } from "react";
+import { TugLabel } from "../tug-label";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
@@ -172,9 +173,9 @@ function DataVisualizationSheetBody({
     >
       <div className="data-visualization-sheet-body" data-testid="data-visualization-sheet">
         {notice !== null ? (
-          <SheetNotice layout="line" className="data-visualization-sheet-notice" role="status">
+          <TugStateLine as="p" role="status">
             {notice}
-          </SheetNotice>
+          </TugStateLine>
         ) : null}
         {projectDir !== null && rows !== null
           ? recipeSections(rows).map((section) => (
@@ -223,7 +224,9 @@ function RecipeRowView({
           <Icon className="data-visualization-sheet-icon" size={16} aria-hidden />
           <div className="data-visualization-sheet-name">{row.name}</div>
         </div>
-        {face.sampled ? <div className="data-visualization-sheet-sample-mark">Sample</div> : null}
+        {face.sampled ? (
+          <TugLabel size="2xs" volume="eyebrow" className="data-visualization-sheet-sample-mark">Sample</TugLabel>
+        ) : null}
       </div>
       <div className="data-visualization-sheet-text">
         <div className="data-visualization-sheet-tells">{row.tells}</div>

@@ -83,7 +83,8 @@ import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 
 import { MiddleEllipsisPath } from "../../blocks/middle-ellipsis-path";
-import { BlockBody, BlockFieldRow, BlockPre } from "../../blocks/block-bits";
+import { BlockBody, BlockPre } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -195,9 +196,9 @@ export const WebFetchToolBlock: React.FC<ToolBlockProps> = ({
     body = (
       <BlockBody>
         {hasPrompt ? (
-          <BlockFieldRow label="prompt" layout="stacked">
+          <TugKeyValueRow label="prompt" layout="stacked">
             <BlockPre>{fetchInput.prompt}</BlockPre>
-          </BlockFieldRow>
+          </TugKeyValueRow>
         ) : null}
         {hasMarkdown ? (
           <TugMarkdownBlock

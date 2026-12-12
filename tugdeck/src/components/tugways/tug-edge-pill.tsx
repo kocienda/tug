@@ -1,0 +1,158 @@
+/**
+ * `TugEdgePill` — a notice pinned to an edge of the window: one line, with
+ * an optional press that opens what it is about, a trailing action, and a
+ * dismiss.
+ *
+ * The anchor centres the pill on its container's top edge with auto margins
+ * over a `fit-content` box, never a transform (a transform would make the
+ * anchor a containing block for fixed descendants), and takes no pointer of
+ * its own: only the pill does. The pill is square where it meets the edge,
+ * 28px tall, with 12px medium text that ellipsizes rather than clips.
+ *
+ * Four tones:
+ *  - `neutral` (default) — a quiet raised surface; the glyph carries any
+ *    colour, so the pill reads as a status rather than an alarm;
+ *  - `success` — the same surface, the glyph in the success ink;
+ *  - `danger` — the same surface, the glyph and the edge in the danger ink;
+ *  - `accent` — the filled accent pair, for a notice that is an offer.
+ *
+ * The presses are library presses (`TugPressable`): the open press holds the
+ * glyph and the label, the action is a text press washed in the pill's own
+ * ink, and the dismiss is an `x` inside the pill's fill, so the notice stays
+ * one object. Where to portal the pill, and when it shows, is the host's.
+ *
+ * Laws:
+ *  - [L06] tone via `data-tone` and CSS, never React state.
+ *  - [L19] file pair, module docstring, exported props, `data-slot`.
+ *  - [L20] owns no token family; reads only shipping theme tokens.
+ *
+ * @module components/tugways/tug-edge-pill
+ */
+
+import "./tug-edge-pill.css";
+
+import { X } from "lucide-react";
+import React from "react";
+
+import { cn } from "@/lib/utils";
+import { TugPressable } from "./tug-pressable";
+import { TugTooltip } from "./tug-tooltip";
+
+/** What the pill's colour says — see the module docstring. */
+export type TugEdgePillTone = "neutral" | "success" | "danger" | "accent";
+
+/** A trailing text press, such as Try Now. */
+export interface TugEdgePillAction {
+  label: string;
+  onPress: () => void;
+  "data-testid"?: string;
+}
+
+export interface TugEdgePillProps
+  extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
+  /** @default "neutral" */
+  tone?: TugEdgePillTone;
+  /** A leading glyph, drawn in the tone's ink. */
+  icon?: React.ReactNode;
+  /** The one line. */
+  label: React.ReactNode;
+  /** A tooltip over the label, for what the line has no room to say. */
+  detail?: string;
+  /** When given, the glyph and the label are one press that calls it. */
+  onOpen?: () => void;
+  /** The open press's accessible name. */
+  openLabel?: string;
+  openTestId?: string;
+  /** A trailing text press. */
+  action?: TugEdgePillAction;
+  /** When given, an `x` at the pill's end calls it. */
+  onDismiss?: () => void;
+  /** @default "Dismiss" */
+  dismissLabel?: string;
+  dismissTestId?: string;
+  /** The anchor's `data-slot`. @default "tug-edge-pill-anchor" */
+  anchorSlot?: string;
+  /** Classes for the anchor. */
+  anchorClassName?: string;
+}
+
+export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
+  function TugEdgePill(
+    {
+      tone = "neutral",
+      icon,
+      label,
+      detail,
+      onOpen,
+      openLabel,
+      openTestId,
+      action,
+      onDismiss,
+      dismissLabel = "Dismiss",
+      dismissTestId,
+      anchorSlot = "tug-edge-pill-anchor",
+      anchorClassName,
+      className,
+      ...rest
+    },
+    ref,
+  ) {
+    const glyph =
+      icon === undefined ? null : (
+        <span className="tug-edge-pill-glyph" aria-hidden>
+          {icon}
+        </span>
+      );
+    const text = <span className="tug-edge-pill-label">{label}</span>;
+    const line = detail === undefined ? text : <TugTooltip content={detail}>{text}</TugTooltip>;
+    return (
+      <div className={cn("tug-edge-pill-anchor", anchorClassName)} data-slot={anchorSlot}>
+        <div
+          ref={ref}
+          data-slot="tug-edge-pill"
+          className={cn("tug-edge-pill", className)}
+          data-tone={tone}
+          data-trailing={action !== undefined || onDismiss !== undefined ? "" : undefined}
+          {...rest}
+        >
+          {onOpen === undefined ? (
+            <>
+              {glyph}
+              {line}
+            </>
+          ) : (
+            <TugPressable
+              className="tug-edge-pill-open"
+              data-testid={openTestId}
+              aria-label={openLabel}
+              onClick={onOpen}
+            >
+              {glyph}
+              {line}
+            </TugPressable>
+          )}
+          {action === undefined ? null : (
+            <TugPressable
+              className="tug-edge-pill-action"
+              data-testid={action["data-testid"]}
+              onClick={action.onPress}
+            >
+              {action.label}
+            </TugPressable>
+          )}
+          {onDismiss === undefined ? null : (
+            <TugPressable
+              className="tug-edge-pill-dismiss"
+              data-testid={dismissTestId}
+              aria-label={dismissLabel}
+              title={dismissLabel}
+              onClick={onDismiss}
+            >
+              <X size={12} aria-hidden />
+            </TugPressable>
+          )}
+        </div>
+      </div>
+    );
+  },
+);

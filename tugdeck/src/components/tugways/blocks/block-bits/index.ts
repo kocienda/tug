@@ -11,10 +11,6 @@
  *  - `BlockBody` — the padded vertical-flex container every
  *    wrapper's body region used to hand-roll as
  *    `.<wrapper>-body { flex column, gap xs, padding sm }`.
- *  - `BlockFieldRow` — the `<label>: <value>` row carrying the
- *    standard `TugLabel size="sm" emphasis="calm"` key + the
- *    baseline-aligned (or stacked) value. Inline by default;
- *    `layout="stacked"` for block-shaped values.
  *  - `BlockDisclosure` — the native `<details>` + rotating
  *    lucide `ChevronRight` + active-tone label expand affordance.
  *    Carries no React state; the `[open]` attribute drives the
@@ -26,19 +22,14 @@
  * Adding a new bit: create the component (or hook) in this
  * directory, follow the same "encapsulate the contract, expose
  * the variability" shape the affordance library uses, and
- * re-export below. The downstream wrappers compose them as needed.
+ * re-export below. The downstream wrappers compose them as needed. A
+ * body's `key: value` fields are the library's `TugKeyValueRow`.
  *
  * @module components/tugways/blocks/block-bits
  */
 
 export { BlockBody } from "./block-body";
 export type { BlockBodyProps } from "./block-body";
-
-export { BlockFieldRow } from "./block-field-row";
-export type {
-  BlockFieldRowLayout,
-  BlockFieldRowProps,
-} from "./block-field-row";
 
 export { BlockDisclosure } from "./block-disclosure";
 export type { BlockDisclosureProps } from "./block-disclosure";

@@ -263,6 +263,7 @@ const RewindMessageCell: TugListViewCellRenderer<RewindTurnDataSource> =
         <TugListRow
           title={title}
           titleMaxLines={3}
+          minHeight="two-line"
           description={subtitle}
           selected={isRewindPoint}
           disabled={blocked}
@@ -519,6 +520,9 @@ function RewindSheetBody({
                 cellRenderers={REWIND_CELL_RENDERERS}
                 scrollKey="rewind-turns"
                 rowLayout="flush"
+                frame="muted"
+                inset="none"
+                maxHeight="34rem"
                 className="session-card-picker-sessions-list session-card-picker-list-view"
                 focusGroup={focusGroup}
                 focusOrder={LIST_ORDER}

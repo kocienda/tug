@@ -140,7 +140,7 @@ export function GalleryTugLinearGauge(): React.ReactElement {
           1. Interactive sandbox
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Interactive sandbox</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Interactive sandbox</TugLabel>
         <div style={labelStyle}>
           Tune <code>value</code>, <code>min</code>, <code>max</code>,{" "}
           density, <code>fillTone</code>, and the caution / danger
@@ -287,7 +287,7 @@ export function GalleryTugLinearGauge(): React.ReactElement {
           2. Scale × threshold matrix
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Scale × threshold matrix
         </TugLabel>
         <div style={labelStyle}>
@@ -412,7 +412,7 @@ export function GalleryTugLinearGauge(): React.ReactElement {
           3. Use-case preview — dev-meter strip
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Use-case preview — dev-meter strip
         </TugLabel>
         <div style={labelStyle}>

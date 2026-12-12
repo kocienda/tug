@@ -42,6 +42,7 @@
 import "./session-cycle-shade.css";
 
 import React, { useCallback, useContext, useMemo } from "react";
+import { TugBadge } from "../tug-badge";
 
 import { ArcVerbsHost, CycleEntryVerbs } from "@/components/arcs/arc-row-verbs";
 import { cycleEntryRows } from "@/components/arcs/arcs-projection";
@@ -78,7 +79,9 @@ export function SessionShelvedCycle({ cycle }: { cycle: CycleWire }): React.Reac
     <div className="session-cycle-shelved" data-slot="session-cycle-shelved" data-cycle={cycle.id}>
       <div className="session-cycle-shelved-line">
         <span className="session-cycle-shelved-name" data-slot="session-cycle-shelved-name">{cycle.name}</span>
-        <span className="session-cycle-shelved-mark" data-slot="session-cycle-shelved-mark">Shelved</span>
+        <TugBadge emphasis="outlined" role="inherit" size="xs" className="session-cycle-shelved-mark" data-slot="session-cycle-shelved-mark">
+          Shelved
+        </TugBadge>
       </div>
       <div className="session-cycle-shelved-line">
         <span className="session-cycle-shelved-landed" data-slot="session-cycle-shelved-landed">

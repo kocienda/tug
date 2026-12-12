@@ -118,7 +118,7 @@ import {
   RAIL_CARD_LIST_WRAP_CLASS,
   TugRailCardToolbar,
 } from "@/components/tugways/tug-rail-card-shell";
-import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./jots-card.css";
 
 /** The card's focus group — every stop it offers lives here, so the Tab walk
@@ -1458,12 +1458,12 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
         {jots.length === 0 ? (
           // Empty label instead of the list — an empty `flex: 1` list would
           // grow and open a gap under the toolbar.
-          <TugEmptyLine className="jots-empty">None</TugEmptyLine>
+          <TugStateLine className="jots-empty">None</TugStateLine>
         ) : dataSource.numberOfItems() === 0 ? (
           // Distinct from "None": there ARE jots, the filter is hiding them.
-          <TugEmptyLine className="jots-empty" data-testid="jots-no-matches">
+          <TugStateLine className="jots-empty" data-testid="jots-no-matches">
             No matches
-          </TugEmptyLine>
+          </TugStateLine>
         ) : (
           <div
             className={`${RAIL_CARD_LIST_WRAP_CLASS} jots-list-wrap`}

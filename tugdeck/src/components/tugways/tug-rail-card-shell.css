@@ -3,7 +3,7 @@
    ----------------------------------------------------------------------------
    One scroller per card, at the top, holding one in-flow content column; a
    positioned wrap for the reorder caret; a toolbar for the card's filter
-   field (its `None` line is `TugEmptyLine`). Each card's own CSS keeps only what
+   field (its `None` line is `TugStateLine`). Each card's own CSS keeps only what
    is its own on top of these (the Cards root's face and its sideways clip,
    the Jots root's editor size). Appearance only ([L06]).
    ----------------------------------------------------------------------------- */

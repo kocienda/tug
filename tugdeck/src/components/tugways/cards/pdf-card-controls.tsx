@@ -10,7 +10,7 @@
  * say where it is now (see `pdf-card-settings.ts`).
  *
  * Laws: controls emit actions to this panel's responder ([L11]); layout is
- * the shared `card-view-controls.css` [L06]; composes real Tug components
+ * the settings rows [L06]; composes real Tug components
  * [use-tug-components].
  *
  * @module components/tugways/cards/pdf-card-controls
@@ -18,9 +18,13 @@
 
 import { useId } from "react";
 
-import { TugSettingsGroup } from "../tug-settings-group";
+import {
+  TugSettingsGroup,
+  TugSettingsRow,
+  TugSettingsStack,
+  TugSettingsSwitches,
+} from "../tug-settings-group";
 import { TugChoiceGroup } from "../tug-choice-group";
-import { TugLabel } from "../tug-label";
 import { TugSwitch } from "../tug-switch";
 import { TugValueInput } from "../tug-value-input";
 import { useResponderForm } from "../use-responder-form";
@@ -32,7 +36,6 @@ import {
   parsePdfPageMode,
   type PdfCardSettings,
 } from "@/lib/pdf-card-settings";
-import "./card-view-controls.css";
 
 export interface PdfCardControlsProps {
   settings: PdfCardSettings;
@@ -66,17 +69,14 @@ export function PdfCardControls({ settings, onChange }: PdfCardControlsProps) {
 
   return (
     <ResponderScope>
-      <div
+      <TugSettingsStack
         className="card-view-controls"
         data-slot="pdf-card-controls"
         data-testid="pdf-card-controls"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
-        <TugSettingsGroup
-          label="Opens With"
-          className="card-view-controls-group"
-        >
-          <div className="card-view-controls-row">
+        <TugSettingsGroup label="Opens With">
+          <TugSettingsRow>
             <TugChoiceGroup
               value={settings.pageMode}
               senderId={pageModeId}
@@ -88,8 +88,8 @@ export function PdfCardControls({ settings, onChange }: PdfCardControlsProps) {
                 { value: "two", label: "Two Pages" },
               ]}
             />
-          </div>
-          <div className="card-view-controls-row">
+          </TugSettingsRow>
+          <TugSettingsRow description="How a document opens. Zoom and mode you set while reading stay with the document.">
             <TugChoiceGroup
               value={settings.openingZoom}
               senderId={openingZoomId}
@@ -101,29 +101,24 @@ export function PdfCardControls({ settings, onChange }: PdfCardControlsProps) {
                 { value: "actual", label: "Actual Size" },
               ]}
             />
-          </div>
-          <TugLabel size="sm" className="card-view-controls-note">
-            How a document opens. Zoom and mode you set while reading stay with
-            the document.
-          </TugLabel>
+          </TugSettingsRow>
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Pages"
-          className="card-view-controls-group"
-        >
-          <div className="card-view-controls-row">
-            <TugLabel size="sm">Page gap</TugLabel>
-            <TugValueInput
-              value={settings.pageGap}
-              senderId={pageGapId}
-              min={PDF_PAGE_GAP_MIN}
-              max={PDF_PAGE_GAP_MAX}
-              step={2}
-              size="sm"
-            />
-          </div>
-          <div className="card-view-controls-switches">
+        <TugSettingsGroup label="Pages">
+          <TugSettingsRow label="Page gap">
+            {(captionId) => (
+              <TugValueInput
+                value={settings.pageGap}
+                senderId={pageGapId}
+                min={PDF_PAGE_GAP_MIN}
+                max={PDF_PAGE_GAP_MAX}
+                step={2}
+                size="sm"
+                aria-labelledby={captionId}
+              />
+            )}
+          </TugSettingsRow>
+          <TugSettingsSwitches>
             <TugSwitch
               label="Invert in dark themes"
               checked={settings.invertInDark}
@@ -131,9 +126,9 @@ export function PdfCardControls({ settings, onChange }: PdfCardControlsProps) {
               size="md"
               data-testid="pdf-option-invert"
             />
-          </div>
+          </TugSettingsSwitches>
         </TugSettingsGroup>
-      </div>
+      </TugSettingsStack>
     </ResponderScope>
   );
 }

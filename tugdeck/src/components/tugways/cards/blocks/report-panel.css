@@ -531,18 +531,12 @@ body {
   align-items: baseline;
   gap: var(--tug-space-sm);
   padding: var(--tug-space-2xs) 0;
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--tugx-report-subtle-color);
 }
 
 /* @tug-renders-on: --tugx-report-surface */
 .tug-report-panel-fold-count {
+  font-size: var(--tug-font-size-2xs);
   font-weight: var(--tug-font-weight-regular);
-  letter-spacing: 0;
-  text-transform: none;
   color: var(--tugx-report-muted-color);
 }
 

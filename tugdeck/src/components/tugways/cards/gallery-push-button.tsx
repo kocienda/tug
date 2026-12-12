@@ -224,7 +224,7 @@ export function GalleryPushButton() {
           button never moves the key view. This is the by-eye vetting surface
           for the keyboard-promoted state. */}
       <div className="cg-section" data-testid="button-focus-demo">
-        <TugLabel className="cg-section-title">Focus Language</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Focus Language</TugLabel>
         <TugLabel size="2xs" volume="calm">
           Tab to walk these. Each outlined button promotes to its filled role
           style + role ring on keyboard focus; the filled buttons keep their fill
@@ -256,7 +256,7 @@ export function GalleryPushButton() {
 
       {/* ---- Preview Controls ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Preview Controls</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Preview Controls</TugLabel>
         <TugBox variant="bordered" rounded="sm" style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
           <div className="cg-control-group">
             <TugLabel size="2xs" volume="calm">Emphasis</TugLabel>
@@ -319,7 +319,7 @@ export function GalleryPushButton() {
 
       {/* ---- Interactive Preview ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Interactive Preview</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Interactive Preview</TugLabel>
         <div className="cg-variant-row">
           <TugPushButton
             emphasis={previewEmphasis}
@@ -358,7 +358,7 @@ export function GalleryPushButton() {
 
       {/* ---- Trailing Icon ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Trailing Icon</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Trailing Icon</TugLabel>
         <div className="cg-variant-row">
           <TugPushButton
             emphasis="outlined"
@@ -401,7 +401,7 @@ export function GalleryPushButton() {
 
       {/* ---- Tinted emphasis ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Tinted emphasis (badge-parity chip style)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Tinted emphasis (badge-parity chip style)</TugLabel>
         <TugLabel size="2xs" volume="calm">
           A faint role-tinted wash behind role-colored text — the same look TugBadge uses. Reads as a quiet chip; supports the five semantic roles it shares with TugBadge (no `option`).
         </TugLabel>
@@ -470,7 +470,7 @@ export function GalleryPushButton() {
 
       {/* ---- Two-line layouts ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Two-line layouts (label-top / content-top)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Two-line layouts (label-top / content-top)</TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
             <TugLabel size="2xs" volume="calm">label-top — caption above value, with leading icon</TugLabel>
@@ -552,7 +552,7 @@ export function GalleryPushButton() {
 
       {/* ---- Rounded ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Border Radius (rounded prop)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Border Radius (rounded prop)</TugLabel>
         <div className="cg-variant-row">
           {ALL_ROUNDED.map((r) => (
             <TugPushButton
@@ -572,7 +572,7 @@ export function GalleryPushButton() {
 
       {/* ---- Disabled (static) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Disabled States</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Disabled States</TugLabel>
         <div className="cg-variant-row">
           <TugPushButton emphasis="filled" role="action" size="md" disabled>
             Filled
@@ -612,7 +612,7 @@ export function GalleryPushButton() {
 
       {/* ---- Loading (static) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Loading States</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Loading States</TugLabel>
         <div className="cg-variant-row">
           <TugPushButton emphasis="filled" role="action" size="md" activity="loading">
             Filled
@@ -652,7 +652,7 @@ export function GalleryPushButton() {
 
       {/* ---- Confirmation feedback ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Confirmation feedback</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Confirmation feedback</TugLabel>
         <TugLabel size="2xs" volume="calm">
           Click to enter the confirmed state — the icon/label swap for ~1.5s, then restore to rest. Appearance-zone state, driven by CSS, never React state ([L06]).
         </TugLabel>
@@ -691,7 +691,7 @@ export function GalleryPushButton() {
 
       {/* ---- Width-stabilized label ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Width-stabilized label</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Width-stabilized label</TugLabel>
         <TugLabel size="2xs" volume="calm">
           A view-toggle reserves the wider of its two labels, so clicking to flip the value never reflows its neighbour ([R01]).
         </TugLabel>
@@ -717,7 +717,7 @@ export function GalleryPushButton() {
 
       {/* ---- Full Matrix ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPushButton — Full Matrix (all subtypes × emphasis x role × sizes)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Full Matrix (all subtypes × emphasis x role × sizes)</TugLabel>
         <div className="cg-matrix">
           {ALL_SUBTYPES.map((subtype) => (
             <div key={subtype} className="cg-subtype-block">

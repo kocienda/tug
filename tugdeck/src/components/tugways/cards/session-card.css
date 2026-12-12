@@ -169,14 +169,6 @@
   display: flex;
   flex-direction: column;
 }
-.session-changes-view-empty,
-.session-history-view-empty {
-  margin: auto;
-  padding: var(--tug-space-xl);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: 13px;
-  text-align: center;
-}
 
 /* Prompt-entry region — sibling of the transcript column, ALWAYS pinned to
    the bottom (last flex child; the transcript column above is `flex: 1 1 0`
@@ -1275,23 +1267,19 @@
    reserved void; a section with many rows grows to the cap, then scrolls. The
    cap is the former fixed height, so the busy case is unchanged. */
 /* The picker boxes are pure sizing wrappers: the embedded TugListView draws its
-   own frame, rounded corners, row clipping, and focus ring from these tokens
-   (it is the scroll container, so it clips its own rows to the radius). No
+   own frame, rounded corners, row clipping, and focus ring (`frame="muted"`;
+   it is the scroll container, so it clips its own rows to the radius). No
    border / overflow / ring drawn here — the component owns all of it. */
-/* @tug-renders-on: surface.global.neutral.default */
 .session-card-picker-sessions-host {
   display: flex;
   flex-direction: column;
   /* The list is the one thing in the sheet that gives under limited height:
      the host shrinks ahead of the header, the filter, the trash row and the
      actions, which never do, down to a floor of three rows — a band, a New
-     session row and one session at the 3.5rem floor. Below that the sheet
-     stands past its frame rather than crush the list further. */
+     session row and one session, each at the rows' two-line floor. Below that
+     the sheet stands past its frame rather than crush the list further. */
   flex: 0 1 auto;
-  min-height: calc(3.25rem + 2 * 3.5rem);
-  --tugx-list-view-radius: var(--tug-radius-sm);
-  --tugx-list-view-frame-width: 1px;
-  --tugx-list-view-frame-color: var(--tug7-element-global-border-normal-muted-rest);
+  min-height: calc(3 * 3.5rem);
 }
 
 /* A list of fewer rows than the floor holds — a filter that kept one match, or
@@ -1301,33 +1289,11 @@
   min-height: 0;
 }
 
-/* Empty-state placeholder — content-sized now (the host no longer reserves a
-   fixed height), so an empty section collapses to a compact hint rather than a
-   tall blank panel. A small min-height keeps the single line of italic hint
-   from looking cramped. Centered text reads as a quiet hint. */
-.session-card-picker-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.75rem;
-  padding: var(--tug-space-md, 12px);
-  font-size: var(--tug-font-size-sm, 0.875rem);
-  font-style: italic;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  text-align: center;
-}
-
-/* The embedded Sessions TugListView — zero row gap so adjacent cells share
-   their borders. Content-height (the scroller grows with its rows) up to its
-   preferred cap, ~8 session rows and two bands; beyond it the list scrolls.
-   Its cap under limited height is the room left: it shrinks with the host. */
-.session-card-picker-list-view.tug-list-view {
-  --tugx-list-view-padding-block: 0;
-  --tugx-list-view-padding-inline: 0;
-  --tugx-list-view-row-gap: 0;
+/* The embedded Sessions TugListView stands at its rows up to its `maxHeight`;
+   under limited height its cap is the room left: it shrinks with the host. */
+.session-card-picker-list-view {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: 34rem;
 }
 
 /* Match-range highlight (the matcher attaches ranges when the typed input is a
@@ -1349,15 +1315,6 @@
   .session-card-picker-match {
   background: transparent;
   color: inherit;
-}
-
-/* Uniform session-row height. The `New session` row is single-line
-   while the resume rows carry a title + subtitle (two lines), so a min
-   height keeps every session row the same comfortable size — the short
-   row fills to it, centered. Tune by eye; it is a floor, never clips a
-   taller row. */
-.session-card-picker-sessions-list .tug-list-row {
-  --tugx-list-row-min-height: 3.5rem;
 }
 
 /* The `New session` row carries no leading icon, so its title starts at the
@@ -1384,9 +1341,7 @@
    reads as one row of facts and the path hangs beneath it. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .session-card-picker-sessions-list .session-card-picker-group.tug-list-row {
-  --tugx-list-row-min-height: 3.25rem;
   background: var(--tug7-surface-global-primary-normal-default-rest);
-  align-items: flex-start;
 }
 
 .session-card-picker-group.tug-list-row .tug-list-row-leading,

@@ -17,7 +17,7 @@
  * in the one word the ARC cell says. It offers no control that starts an arc
  * or binds one.
  *
- * Composes `ArcPopoverContent`, `TugEmptyLine` and `SessionCycleShade` as
+ * Composes `ArcPopoverContent`, `TugStateLine` and `SessionCycleShade` as
  * they are and adds no styling of its own.
  *
  * The verbs and the confirm Discard arms are hosted here. The confirm hangs
@@ -39,7 +39,7 @@ import React, { useCallback, useContext, useMemo, useRef } from "react";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
-import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
 import type { ArcShadeController } from "@/lib/arc-shade-controller";
 import { useArcForSession } from "@/lib/arc-session-index";
@@ -165,7 +165,7 @@ export function SessionArcShadeContent({
         // The session's cycle is shelved: its header alone, with Unshelve.
         <SessionShelvedCycle key={cycle.id} cycle={cycle} />
       ) : (
-        <TugEmptyLine data-slot="session-arc-shade-none">None</TugEmptyLine>
+        <TugStateLine data-slot="session-arc-shade-none">None</TugStateLine>
       )}
       {arcVerbs.confirm}
     </div>

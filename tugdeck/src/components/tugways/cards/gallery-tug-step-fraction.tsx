@@ -23,7 +23,7 @@ export function GalleryTugStepFraction() {
   return (
     <div className="cg-content" data-testid="gallery-tug-step-fraction">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Progress</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Progress</TugLabel>
         <div style={{ display: "flex", gap: "24px", alignItems: "center" }}>
           {FRACTIONS.map(([current, total]) => (
             <TugStepFraction key={`${current}/${total}`} current={current} total={total} />

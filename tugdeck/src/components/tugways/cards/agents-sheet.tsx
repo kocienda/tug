@@ -48,6 +48,7 @@ import type { SessionMetadataStore } from "@/lib/session-metadata-store";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import { useSessionFields } from "@/lib/code-session-store/hooks/use-session-fields";
 import type { Message } from "@/lib/code-session-store/types";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import {
   type AgentEntry,
   type RunningAgentEntry,
@@ -207,9 +208,9 @@ const RunningEmptyCell: TugListViewCellRenderer<AgentsDataSource> =
     dataSource,
   }: TugListViewCellProps<AgentsDataSource>): React.ReactElement {
     return (
-      <div className="agents-sheet-empty" role="status">
+      <TugStateLine role="status">
         {dataSource.rowAt(index).label}
-      </div>
+      </TugStateLine>
     );
   };
 
@@ -318,6 +319,7 @@ function AgentsSheetBody({
       }
     >
       <TugListView<AgentsDataSource>
+        scrollKey="agents-sheet"
         sizing="content"
         dataSource={dataSource}
         cellRenderers={AGENTS_CELL_RENDERERS}

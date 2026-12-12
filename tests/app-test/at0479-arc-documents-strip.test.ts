@@ -214,8 +214,9 @@ describe.skipIf(!SHOULD_RUN)("AT0479: the arc's documents on the shade", () => {
         });
 
         // ── Raise the changes shade ────────────────────────────────────────
-        // A resume stands the restore gate, whose overlay claims the window
-        // until the replay settles; a native press before then reaches no card.
+        // A resume raises the restore gate, whose overlay claims the window
+        // until the replay settles; a native press or key before then reaches
+        // no card or responder, and the slash command never runs.
         await restoreSettled(app, "A");
         await app.body("A").nativeClickAtElement(PROMPT_INPUT);
         await app.nativeType("/commit");

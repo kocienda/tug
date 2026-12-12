@@ -81,7 +81,8 @@ import { TugLink } from "@/components/tugways/tug-link";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
-import { BlockBody, BlockFieldRow } from "../../blocks/block-bits";
+import { BlockBody } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -301,14 +302,14 @@ export const WebSearchToolBlock: React.FC<ToolBlockProps> = ({
     body = (
       <BlockBody>
         {allowedDomains !== undefined ? (
-          <BlockFieldRow label="allowed_domains">
+          <TugKeyValueRow label="allowed_domains">
             <code>{allowedDomains.join(", ")}</code>
-          </BlockFieldRow>
+          </TugKeyValueRow>
         ) : null}
         {blockedDomains !== undefined ? (
-          <BlockFieldRow label="blocked_domains">
+          <TugKeyValueRow label="blocked_domains">
             <code>{blockedDomains.join(", ")}</code>
-          </BlockFieldRow>
+          </TugKeyValueRow>
         ) : null}
         {hasResults ? (
           <ol

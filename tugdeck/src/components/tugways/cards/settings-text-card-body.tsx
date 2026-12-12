@@ -13,17 +13,17 @@
  * pinned its own per-card values.
  *
  * Laws: store snapshot enters via `useSyncExternalStore` [L02]; layout
- * lives in settings-text-card-body.css [L06].
+ * is the settings stack's [L06].
  *
  * @module components/tugways/cards/settings-text-card-body
  */
 
 import React, { useEffect, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { TugSettingsStack } from "../tug-settings-group";
 import { TextCardControls } from "./text-card-controls";
 import { DefaultTextCardStore } from "@/lib/default-text-card-store";
 import type { TextCardSettings } from "@/lib/text-card-settings";
-import "./settings-text-card-body.css";
 
 export function SettingsTextCardBody() {
   const [defaultsStore] = useState(() => new DefaultTextCardStore());
@@ -38,12 +38,13 @@ export function SettingsTextCardBody() {
     defaultsStore.set(partial);
 
   return (
-    <div
+    <TugSettingsStack
+      legendRoom
       className="settings-text-card"
       data-slot="settings-text-card"
       data-testid="settings-text-card"
     >
       <TextCardControls settings={defaults} onChange={onChange} />
-    </div>
+    </TugSettingsStack>
   );
 }

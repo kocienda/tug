@@ -1,17 +1,185 @@
 /* ----------------------------------------------------------------------------
-   .tug-settings-group — a bordered settings group, legend on the border
+   .tug-settings-group — a bordered settings group, legend on the border,
+   and the rows inside it
    ----------------------------------------------------------------------------
-   The look is `TugBox`'s `group` variant (`tug-box.css`): the legend painted
-   on the border, the padding that clears it, and the left-packed column
-   body. The group adds only that it fills its column. Appearance only
-   ([L06]); it sets no colour and scopes no tokens of its own ([L20]).
+   The group's look is `TugBox`'s `group` variant (`tug-box.css`): the legend
+   painted on the border, the padding that clears it, and the left-packed
+   column body. The group adds that it fills its column and an inline layout.
+   The stack, row, grid and switch run lay out what a group holds, so no
+   settings panel restates them. Appearance only ([L06]); it sets no colour
+   and scopes no tokens of its own ([L20]).
    ----------------------------------------------------------------------------- */
 
-/* @tug-pairings: none — layout only; the section label and rows it groups own their colour */
+/* @tug-pairings: none — layout only; the captions and descriptions are TugLabels, which own their colour */
 
 /* `box-sizing: border-box` and `width: 100%` override `.tug-box`'s default
-   `width: fit-content` so each group fills its column. */
-.tug-settings-group {
+   `width: fit-content` so each group fills its column. The compound outranks
+   `.tug-box`, so the rule holds whichever stylesheet the bundle loads first. */
+.tug-box.tug-settings-group {
   width: 100%;
   box-sizing: border-box;
+}
+
+/* Inline: a group small enough to be one line stays one line, and wraps only
+   when the card is too narrow to hold it. The compound outranks the box's
+   own (0,2,0) body rule. */
+.tug-settings-group[data-layout="inline"] > .tug-box-body {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  column-gap: var(--tug-space-xl);
+}
+
+/* ---- Stack: the column of groups a panel is made of ---- */
+
+.tug-settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xl);
+}
+
+/* Room for the first group's legend, which overhangs above its border. */
+.tug-settings-stack[data-legend-room] {
+  padding-top: var(--tug-space-md);
+}
+
+/* ---- Row: a caption, its control, and a description ---- */
+
+.tug-settings-row[data-layout="inline"] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--tug-space-md);
+}
+
+.tug-settings-row[data-layout="inline"][data-size="md"] {
+  gap: var(--tug-space-lg);
+}
+
+/* A description takes a line of its own under an inline row. */
+.tug-settings-row[data-layout="inline"]:has(> .tug-settings-row-description) {
+  flex-wrap: wrap;
+}
+
+/* A stacked row takes the group's width (the group packs its children to the
+   start), so a control that fills its row has the measure to fill. */
+.tug-settings-row[data-layout="stacked"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: stretch;
+  gap: var(--tug-space-xs);
+}
+
+.tug-settings-row[data-layout="inline"] > .tug-settings-row-caption {
+  white-space: nowrap;
+}
+
+/* Descriptions are prose: clamped to a readable measure so a wide card never
+   stretches a sentence across its whole width, set at the `sm` leading their
+   `sm` size belongs to. They stand off the control by the group's own row
+   spacing, so a description reads as a note on the control above it. The
+   compound outranks the label's own rules whatever the load order. */
+.tug-settings-row > .tug-settings-row-description {
+  display: block;
+  flex-basis: 100%;
+  max-width: 60ch;
+  line-height: var(--tug-line-height-sm);
+  margin-top: var(--tug-space-md);
+}
+
+/* ---- Grid: rows whose captions share one column ---- */
+
+.tug-settings-grid {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  justify-content: start;
+  align-items: center;
+  column-gap: var(--tug-space-md);
+  row-gap: var(--tug-space-sm);
+}
+
+.tug-settings-grid[data-size="md"] {
+  column-gap: var(--tug-space-lg);
+}
+
+.tug-settings-grid[data-justify="center"] {
+  justify-content: center;
+}
+
+/* The control column takes the rest of the width. The group body packs its
+   children to the start, so the grid claims the width itself. */
+.tug-settings-grid[data-fill] {
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+}
+
+/* Each row gives its caption and its control to the shared columns. */
+.tug-settings-grid > .tug-settings-row {
+  display: contents;
+}
+
+.tug-settings-grid > .tug-settings-row > * {
+  grid-column: 2;
+  justify-self: start;
+  min-width: 0;
+}
+
+.tug-settings-grid[data-fill] > .tug-settings-row > * {
+  justify-self: stretch;
+}
+
+.tug-settings-grid > .tug-settings-row > .tug-settings-row-caption {
+  grid-column: 1;
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.tug-settings-grid[data-caption-align="end"] > .tug-settings-row > .tug-settings-row-caption {
+  justify-self: end;
+}
+
+/* A caption's second line sits on a grid row of its own, so the line above
+   stays centred on its control, drawn close under it so the two read as one
+   name. */
+.tug-settings-grid > .tug-settings-row > .tug-settings-row-subcaption {
+  margin-top: calc(-1 * var(--tug-space-xs));
+}
+
+.tug-settings-grid > .tug-settings-row > .tug-settings-row-description {
+  margin-top: 0;
+}
+
+/* ---- Switches: a run of switches ---- */
+
+.tug-settings-switches[data-layout="wrap"] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--tug-space-xl);
+  row-gap: var(--tug-space-md);
+}
+
+/* Up to three switches on one line, each an equal share of the group so a
+   long label never wraps; four or more in a strict three-column grid, so a
+   partial last line keeps its one-third tracks under the full lines above.
+   The group body packs its children to the start, so the run claims the
+   width the shares divide. */
+.tug-settings-switches[data-layout="columns"] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: var(--tug-space-xl);
+  align-items: center;
+  width: 100%;
+}
+
+.tug-settings-switches[data-layout="columns"]:has(> :nth-child(4)) {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: var(--tug-space-lg);
 }

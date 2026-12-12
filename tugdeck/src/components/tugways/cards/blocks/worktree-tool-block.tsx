@@ -69,7 +69,8 @@ import React from "react";
 
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
-import { BlockBody, BlockFieldRow } from "../../blocks/block-bits";
+import { BlockBody } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -229,9 +230,9 @@ export const WorktreeToolBlock: React.FC<ToolBlockProps> = ({
     } else {
       body = (
         <BlockBody>
-          <BlockFieldRow label={bodyField.label}>
+          <TugKeyValueRow label={bodyField.label}>
             <code>{bodyField.value}</code>
-          </BlockFieldRow>
+          </TugKeyValueRow>
         </BlockBody>
       );
     }

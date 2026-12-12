@@ -116,7 +116,7 @@ export function GalleryStatePreservation(): React.ReactElement {
   return (
     <div className="cg-content" data-testid="gallery-state-preservation">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugCheckbox — [A9] state preservation</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugCheckbox — [A9] state preservation</TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
             <PreservedCheckboxDemo />

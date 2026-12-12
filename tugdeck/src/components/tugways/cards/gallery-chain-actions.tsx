@@ -83,7 +83,7 @@ function ActionEventDemo() {
 
   return (
     <div className="cg-section" data-testid="action-event-demo">
-      <TugLabel className="cg-section-title">ActionEvent Dispatch</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">ActionEvent Dispatch</TugLabel>
       <TugLabel size="2xs" volume="calm">Click the button to dispatch directly to a local responder node via sendToTarget. The handler receives the full ActionEvent and displays its fields below.</TugLabel>
       <div className="cg-variant-row">
         <TugPushButton
@@ -150,7 +150,7 @@ function KeybindingDemo() {
   );
   return (
     <div className="cg-section" data-testid="keybinding-demo">
-      <TugLabel className="cg-section-title">Dynamic Keybinding</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Dynamic Keybinding</TugLabel>
       <TugLabel size="2xs" volume="calm">
         Focus this panel and press ⇧⌘Y — the binding is live via useKeybindings
         only while this panel&apos;s responder is in context.
@@ -208,7 +208,7 @@ function KeybindingDemoBinding() {
 function FocusWalkDemo() {
   return (
     <div className="cg-section" data-testid="focus-walk-demo">
-      <TugLabel className="cg-section-title">Focus Language</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Focus Language</TugLabel>
       <TugLabel size="2xs" volume="calm">
         Three buttons authored into one focus group. Tab walks the two
         `accept` stops (Gamma is `skip`); clicking a button never moves the key
@@ -262,7 +262,7 @@ export function GalleryChainActions() {
   return (
     <div className="cg-content" data-testid="gallery-chain-actions">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Chain-Action Buttons</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Chain-Action Buttons</TugLabel>
         <div className="cg-variant-row">
           <TugButton action="next-tab">
             Next Card

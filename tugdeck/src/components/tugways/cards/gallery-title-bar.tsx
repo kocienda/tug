@@ -68,7 +68,7 @@ export function GalleryTitleBar() {
       ref={responderRef as (el: HTMLDivElement | null) => void}
     >
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Title Bar Demo</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Title Bar Demo</TugLabel>
         <TugLabel size="2xs" volume="calm">CardTitleBar in isolation: the width popup and the close button.</TugLabel>
       </div>
 
@@ -76,7 +76,7 @@ export function GalleryTitleBar() {
 
       {/* ---- Interactive Controls ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Preview Controls</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Preview Controls</TugLabel>
         <TugBox variant="bordered" rounded="sm" style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
           <div className="cg-control-group">
             <TugLabel size="2xs" volume="calm">Icon</TugLabel>
@@ -104,7 +104,7 @@ export function GalleryTitleBar() {
 
       {/* ---- Live CardTitleBar Demo ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">CardTitleBar — Live Demo</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">CardTitleBar — Live Demo</TugLabel>
         <div
           style={{
             border: "1px solid var(--tugx-pane-border)",

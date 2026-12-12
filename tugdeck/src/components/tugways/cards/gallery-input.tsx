@@ -42,7 +42,7 @@ export function GalleryInput() {
 
       {/* ---- Size Variants ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Size Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Size Variants</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           {ALL_SIZES.map((size) => (
             <TugInput
@@ -59,7 +59,7 @@ export function GalleryInput() {
 
       {/* ---- Validation States ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Validation States</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Validation States</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           {ALL_VALIDATIONS.map((v) => (
             <TugInput
@@ -79,7 +79,7 @@ export function GalleryInput() {
       {/* Disabled inputs cannot be edited, but still carry componentStatePreservationKey
           so their defaultValue is preserved across restore for symmetry. */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           <TugInput disabled defaultValue="Disabled with value" componentStatePreservationKey="gallery-input/disabled/with-value" />
           <TugInput disabled placeholder="Disabled with placeholder" componentStatePreservationKey="gallery-input/disabled/placeholder" />
@@ -90,7 +90,7 @@ export function GalleryInput() {
 
       {/* ---- Read-only ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Read-only</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Read-only</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           <TugInput readOnly defaultValue="Read-only with value" componentStatePreservationKey="gallery-input/readonly/with-value" />
           <TugInput readOnly placeholder="Read-only with placeholder" componentStatePreservationKey="gallery-input/readonly/placeholder" />
@@ -101,7 +101,7 @@ export function GalleryInput() {
 
       {/* ---- Input Types ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Input Types</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Input Types</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           <TugInput type="text" placeholder="type=text" componentStatePreservationKey="gallery-input/type/text" />
           <TugInput type="password" placeholder="type=password" componentStatePreservationKey="gallery-input/type/password" />

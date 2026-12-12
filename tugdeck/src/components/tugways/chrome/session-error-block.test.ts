@@ -1,9 +1,9 @@
 /**
  * Dispatch-wiring tests for `SessionErrorBlock`.
  *
- * The wrapper is render-only — the visible behaviour (tone selection
- * via `data-tugx-error-tone`, the Retry / Copy action selection by
- * `recoverable`) is all CSS / template logic. The pinning concern at
+ * The wrapper is render-only — the visible behaviour (the alert's
+ * tone, the Retry / Copy action selection by `recoverable`) is all
+ * template logic. The pinning concern at
  * this layer is dispatch wiring: `KIND_RENDERERS.error` must point
  * at the real `SessionErrorBlock` so the routing test stays correct.
  *

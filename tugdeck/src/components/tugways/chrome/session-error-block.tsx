@@ -5,20 +5,20 @@
  * The wire `error` event carries `{ message: string, recoverable:
  * boolean }`. Two readings, two affordances:
  *
- *  - **`recoverable: true`** — render with a `caution`-toned banner +
- *    a Retry button. The user can re-issue the failed action without
+ *  - **`recoverable: true`** — a `caution`-toned alert + a Retry
+ *    button. The user can re-issue the failed action without
  *    leaving the conversation.
- *  - **`recoverable: false`** — render with a `danger`-toned banner +
- *    a Copy-error button. The error is final; the user copies the
+ *  - **`recoverable: false`** — a `danger`-toned alert + a
+ *    Copy-error button. The error is final; the user copies the
  *    message text to escalate (paste into a bug, share with a
  *    teammate).
  *
  * Composition (Table T03 / [#bk-conformance]):
- *  - **Inline transcript flow** — no card-level chrome, just an
- *    inline row that sits in the transcript stream where the error
- *    landed. The enclosing transcript provides position.
- *  - **Tone-driven** — `data-tugx-error-tone="caution|danger"` flips
- *    the banner color via CSS; the icon and action label match.
+ *  - **Inline transcript flow** — a `TugInlineAlert` that sits in the
+ *    transcript stream where the error landed. The enclosing
+ *    transcript provides position.
+ *  - **Tone-driven** — the alert's `tone` warms its border and its
+ *    accent bar and icon; the icon and action label match.
  *
  * `onRetry` is the optional consumer callback for the recoverable
  * Retry path. When omitted, the Retry button is not rendered — the
@@ -30,18 +30,18 @@
  *  - [L06] no React state for appearance — the Copy "Copied!"
  *    confirmation flips a `data-copied` attribute and rotates back
  *    via CSS / a short setTimeout.
- *  - [L19] file pair (`.tsx` + `.css`),
- *    `data-slot="session-error-block"`, this docstring.
- *  - [L20] owns the `--tugx-err-*` slot family.
+ *  - [L19] this docstring; the look is the composed alert's, so the
+ *    block has no stylesheet of its own.
+ *  - [L20] composes `TugInlineAlert` and `TugPushButton`, which keep
+ *    their own tokens.
  *
  * @module components/tugways/chrome/session-error-block
  */
 
-import "./session-error-block.css";
-
 import React from "react";
 import { AlertCircle, AlertTriangle, Copy, RotateCw } from "lucide-react";
 
+import { TugInlineAlert } from "@/components/tugways/tug-inline-alert";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 
 /**
@@ -85,47 +85,48 @@ export const SessionErrorBlock: React.FC<SessionErrorBlockProps> = ({
     return () => window.clearTimeout(timer);
   }, [input.message]);
 
+  // A recoverable error offers Retry when the caller can retry; a final
+  // one offers Copy, so the user can carry the message elsewhere.
+  let action: React.ReactNode = undefined;
+  if (input.recoverable && onRetry !== undefined) {
+    action = (
+      <TugPushButton
+        subtype="icon-text"
+        emphasis="outlined"
+        size="xs"
+        icon={<RotateCw aria-hidden="true" />}
+        onClick={onRetry}
+        data-slot="session-error-block-retry"
+      >
+        Retry
+      </TugPushButton>
+    );
+  } else if (!input.recoverable) {
+    action = (
+      <TugPushButton
+        subtype="icon-text"
+        emphasis="outlined"
+        size="xs"
+        icon={<Copy aria-hidden="true" />}
+        onClick={onCopy}
+        data-copied={copied ? "true" : undefined}
+        data-slot="session-error-block-copy"
+      >
+        {copied ? "Copied" : "Copy error"}
+      </TugPushButton>
+    );
+  }
+
   return (
-    <div
-      data-slot="session-error-block"
-      data-tugx-error-tone={tone}
+    <TugInlineAlert
       className="session-error-block"
-    >
-      <span className="session-error-block-icon" aria-hidden="true">
-        {input.recoverable ? (
-          <AlertCircle size={14} />
-        ) : (
-          <AlertTriangle size={14} />
-        )}
-      </span>
-      <span className="session-error-block-message">{input.message}</span>
-      <div className="session-error-block-actions">
-        {input.recoverable && onRetry !== undefined ? (
-          <TugPushButton
-            subtype="icon-text"
-            emphasis="outlined"
-            size="xs"
-            icon={<RotateCw aria-hidden="true" />}
-            onClick={onRetry}
-            data-slot="session-error-block-retry"
-          >
-            Retry
-          </TugPushButton>
-        ) : null}
-        {!input.recoverable ? (
-          <TugPushButton
-            subtype="icon-text"
-            emphasis="outlined"
-            size="xs"
-            icon={<Copy aria-hidden="true" />}
-            onClick={onCopy}
-            data-copied={copied ? "true" : undefined}
-            data-slot="session-error-block-copy"
-          >
-            {copied ? "Copied" : "Copy error"}
-          </TugPushButton>
-        ) : null}
-      </div>
-    </div>
+      tone={tone}
+      accent
+      live={input.recoverable ? "status" : "alert"}
+      icon={input.recoverable ? <AlertCircle /> : <AlertTriangle />}
+      title={input.recoverable ? "Something went wrong" : "The session hit an error"}
+      message={input.message}
+      actions={action}
+    />
   );
 };

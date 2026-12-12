@@ -21,7 +21,7 @@
  *  - **Header** — the name; the args slot carries the effort level
  *    when one was given; the trailing `resultSummary` is the finding
  *    count ("3 findings"), present in both collapse states.
- *  - **Body** — one stacked `BlockFieldRow` per finding, labelled by
+ *  - **Body** — one stacked `TugKeyValueRow` per finding, labelled by
  *    rank: the anchor (`file:line`) as a `<code>`, the summary, a
  *    muted meta line (category · verdict · outcome, whichever are
  *    present), and the failure scenario as a `BlockPre`. An empty
@@ -53,9 +53,9 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
 import {
   BlockBody,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
@@ -238,7 +238,7 @@ function renderFindingsBody(report: ReportFindingsInput): React.ReactNode {
       {report.findings.map((finding, index) => {
         const meta = composeFindingMeta(finding);
         return (
-          <BlockFieldRow
+          <TugKeyValueRow
             key={`${index}-${finding.file}`}
             label={String(index + 1)}
             layout="stacked"
@@ -261,7 +261,7 @@ function renderFindingsBody(report: ReportFindingsInput): React.ReactNode {
                 <BlockPre>{finding.failure_scenario}</BlockPre>
               ) : null}
             </div>
-          </BlockFieldRow>
+          </TugKeyValueRow>
         );
       })}
     </BlockBody>

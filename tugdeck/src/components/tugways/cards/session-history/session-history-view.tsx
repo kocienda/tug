@@ -92,6 +92,7 @@ import {
 } from "@/components/tugways/use-focusable";
 import { CardIdContext } from "@/lib/card-id-context";
 import { filterAndRank } from "@/lib/text-match";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import {
   gitLogStore,
   type GitLogStoreSnapshot,
@@ -464,7 +465,7 @@ export function SessionHistoryView({
 
   if (projectDir === null) {
     return shell(
-      <div className="session-history-empty">No project bound to this session.</div>,
+      <TugStateLine layout="fill">No project bound to this session.</TugStateLine>,
     );
   }
 
@@ -479,23 +480,23 @@ export function SessionHistoryView({
   }
   if (snapshot.requestedRoot === projectDir && snapshot.phase === "error") {
     return shell(
-      <div className="session-history-empty">
+      <TugStateLine layout="fill" kind="error">
         {snapshot.error ?? "Failed to load history."}
-      </div>,
+      </TugStateLine>,
     );
   }
   if (payload === null) {
-    return shell(<div className="session-history-empty">Loading history…</div>);
+    return shell(<TugStateLine layout="fill" kind="busy">Loading history…</TugStateLine>);
   }
   if (payload.commits.length === 0) {
-    return shell(<div className="session-history-empty">No commits</div>);
+    return shell(<TugStateLine layout="fill">No commits</TugStateLine>);
   }
   if (filtered.length === 0) {
     // Every commit loaded was walked and none matched. What that MEANS depends
     // on where the walk stands — still running, stopped at its own depth, or
     // finished at the root commit — so say which rather than a bare "none".
     return shell(
-      <div className="session-history-empty" data-testid="session-history-no-matches">
+      <TugStateLine layout="fill" role="status" data-testid="session-history-no-matches">
         {filterScope.length === 0
           ? // Nothing is being read at all — a real state the reader chose, and
             // the one no-match message that has an answer worth naming.
@@ -505,7 +506,7 @@ export function SessionHistoryView({
           : payload.has_more
             ? "Searching further back…"
             : `No commits match “${filterQuery}”.`}
-      </div>,
+      </TugStateLine>,
     );
   }
 

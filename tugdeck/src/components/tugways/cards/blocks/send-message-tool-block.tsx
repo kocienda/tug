@@ -85,9 +85,9 @@ import type { JobItem } from "@/lib/code-session-store/select-jobs";
 
 import {
   BlockBody,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
@@ -331,29 +331,29 @@ function renderSendMessageBody({
   return (
     <BlockBody>
       {hasTo ? (
-        <BlockFieldRow label="to">
+        <TugKeyValueRow label="to">
           <code>{input.to}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasSummary ? (
-        <BlockFieldRow label="summary">
+        <TugKeyValueRow label="summary">
           <span>{input.summary}</span>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasNotify ? (
-        <BlockFieldRow label="notify when idle">
+        <TugKeyValueRow label="notify when idle">
           <code>true</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasMessage ? (
-        <BlockFieldRow label="message" layout="stacked">
+        <TugKeyValueRow label="message" layout="stacked">
           <BlockPre>{input.message}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );

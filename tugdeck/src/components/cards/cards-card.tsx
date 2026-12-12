@@ -60,7 +60,7 @@ import {
   RAIL_CARD_LIST_WRAP_CLASS,
   TugRailCardToolbar,
 } from "@/components/tugways/tug-rail-card-shell";
-import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./cards-card.css";
 
 import React, {
@@ -808,7 +808,7 @@ const SpaceEmptyCell: TugListViewCellRenderer<CardsDataSource> = ({
       data-testid="cards-space-empty"
       {...spaceRowAttrs(row.spaceId, row.spaceId === dataSource.activeSpaceId())}
     >
-      <TugEmptyLine className="cards-empty">{row.filtered ? "No matches" : "None"}</TugEmptyLine>
+      <TugStateLine className="cards-empty">{row.filtered ? "No matches" : "None"}</TugStateLine>
     </div>
   );
 };
@@ -1789,9 +1789,9 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
         // Empty label instead of the list — an empty `flex: 1` list would grow
         // and open a gap under the toolbar. "No matches" is the distinct
         // filtered-to-zero face: there ARE cards, the filter is hiding them.
-        <TugEmptyLine className="cards-empty" data-testid="cards-empty">
+        <TugStateLine className="cards-empty" data-testid="cards-empty">
           {dataSource.unfilteredCount() > 0 ? "No matches" : "None"}
-        </TugEmptyLine>
+        </TugStateLine>
       ) : (
         <div
           className={`${RAIL_CARD_LIST_WRAP_CLASS} cards-list-wrap`}

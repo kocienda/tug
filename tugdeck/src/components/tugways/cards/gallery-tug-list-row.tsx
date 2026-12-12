@@ -172,7 +172,7 @@ function SeparatorDemoList({
 }): React.ReactElement {
   return (
     <div style={labelColumnStyle}>
-      <TugLabel className="cg-section-title">{label}</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{label}</TugLabel>
       <div style={separatorHostStyle}>
         <TugListView<SeparatorDemoDataSource>
           dataSource={dataSource}
@@ -214,7 +214,7 @@ export function GalleryTugListRow(): React.ReactElement {
     <div className="cg-content" data-testid="gallery-tug-list-row">
       {/* ---- 1. Variants ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Variants</TugLabel>
         <div style={captionStyle}>
           <code>flush</code> is edge-to-edge and transparent (dividers
           come from the enclosing <code>TugListView</code>);{" "}
@@ -222,7 +222,7 @@ export function GalleryTugListRow(): React.ReactElement {
         </div>
         <div style={variantsRowStyle}>
           <div style={labelColumnStyle}>
-            <TugLabel className="cg-section-title">flush</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">flush</TugLabel>
             <div style={flushPanelStyle}>
               <TugListRow variant="flush" title="Rest row" />
               <TugListRow variant="flush" title="Selected row" selected />
@@ -230,7 +230,7 @@ export function GalleryTugListRow(): React.ReactElement {
             </div>
           </div>
           <div style={labelColumnStyle}>
-            <TugLabel className="cg-section-title">pill</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">pill</TugLabel>
             <div style={pillStackStyle}>
               <TugListRow variant="pill" title="Rest row" />
               <TugListRow variant="pill" title="Selected row" selected />
@@ -244,7 +244,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 2. Title + subtitle ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Title + subtitle</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Title + subtitle</TugLabel>
         <div style={captionStyle}>
           The two-line content column — a <code>title</code> over a
           muted <code>subtitle</code>.
@@ -267,7 +267,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 2b. Standard row types ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Row types</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Row types</TugLabel>
         <div style={captionStyle}>
           The common layouts fall out of <code>title</code> +{" "}
           <code>subtitle</code> + <code>subtitleMaxLines</code>, composed
@@ -307,7 +307,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 3. Leading + trailing accessories ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Leading + trailing accessories
         </TugLabel>
         <div style={captionStyle}>
@@ -339,7 +339,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 4. Trailing reveal ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Trailing reveal — engaged
         </TugLabel>
         <div style={captionStyle}>
@@ -376,7 +376,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 4b. Trailing reveal — claim ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Trailing reveal — claim
         </TugLabel>
         <div style={captionStyle}>
@@ -411,7 +411,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 5. States — the selection ramp, plus the press ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">States</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">States</TugLabel>
         <div style={captionStyle}>
           The list owns its own selection family (the blue selection
           tokens), distinct from the popup-button menus. The ramp is{" "}
@@ -432,7 +432,7 @@ export function GalleryTugListRow(): React.ReactElement {
         </div>
         <div style={variantsRowStyle}>
           <div style={labelColumnStyle}>
-            <TugLabel className="cg-section-title">flush</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">flush</TugLabel>
             <div style={flushPanelStyle}>
               <TugListRow variant="flush" title="Rest" description="Hover me" />
               <TugListRow
@@ -450,7 +450,7 @@ export function GalleryTugListRow(): React.ReactElement {
             </div>
           </div>
           <div style={labelColumnStyle}>
-            <TugLabel className="cg-section-title">pill</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">pill</TugLabel>
             <div style={pillStackStyle}>
               <TugListRow variant="pill" title="Rest" description="Hover me" />
               <TugListRow
@@ -474,7 +474,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 5b. Accent selection border ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Accent selection border
         </TugLabel>
         <div style={captionStyle}>
@@ -485,7 +485,7 @@ export function GalleryTugListRow(): React.ReactElement {
         </div>
         <div style={variantsRowStyle}>
           <div style={labelColumnStyle}>
-            <TugLabel className="cg-section-title">flush</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">flush</TugLabel>
             <div style={flushPanelStyle}>
               <TugListRow variant="flush" title="Rest row" />
               <TugListRow
@@ -498,7 +498,7 @@ export function GalleryTugListRow(): React.ReactElement {
             </div>
           </div>
           <div style={labelColumnStyle}>
-            <TugLabel className="cg-section-title">pill</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">pill</TugLabel>
             <div style={pillStackStyle}>
               <TugListRow variant="pill" title="Rest row" />
               <TugListRow
@@ -517,7 +517,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 5c. Row separators (a TugListView prop) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Row separators</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Row separators</TugLabel>
         <div style={captionStyle}>
           <code>rowSeparator</code> on <code>TugListView</code> tunes the
           divider drawn between cells: <code>hairline</code> (1px, the
@@ -553,7 +553,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 6. Consumer-owned selection ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Selection is consumer-owned
         </TugLabel>
         <div style={captionStyle}>
@@ -594,7 +594,7 @@ export function GalleryTugListRow(): React.ReactElement {
 
       {/* ---- 7. Children escape hatch ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Children escape hatch</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Children escape hatch</TugLabel>
         <div style={captionStyle}>
           When <code>children</code> is provided it owns the content
           column outright and <code>title</code> / <code>subtitle</code>{" "}

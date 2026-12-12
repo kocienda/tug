@@ -10,23 +10,19 @@
  * dispatch through this component's own `useResponderForm` responder.
  *
  * Laws: controls emit actions to this panel's responder ([L11]);
- * layout lives in text-card-controls.css [L06]; composes real Tug
+ * layout lives in the settings rows [L06]; composes real Tug
  * components [use-tug-components].
  *
  * @module components/tugways/cards/text-card-controls
  */
 
 import React, { useId } from "react";
-import { TugSettingsGroup } from "../tug-settings-group";
-import { TugLabel } from "../tug-label";
-import { TugPopupButton } from "../tug-popup-button";
+import { TugSettingsGroup, TugSettingsStack, TugSettingsSwitches } from "../tug-settings-group";
 import { TugSwitch } from "../tug-switch";
-import { TugValueInput } from "../tug-value-input";
 import { useResponderForm } from "../use-responder-form";
-import { EDITOR_FONT_OPTIONS, FONT_SIZE_OPTIONS } from "./editor-font-options";
+import { EditorFontRow, EditorTabSizeRow } from "./editor-type-controls";
 import { FONT_DEFAULT_SIZES } from "@/lib/editor-settings-store";
 import { clampTabSize, type TextCardSettings } from "@/lib/text-card-settings";
-import "./text-card-controls.css";
 
 export interface TextCardControlsProps {
   settings: TextCardSettings;
@@ -70,43 +66,22 @@ export function TextCardControls({ settings, onChange }: TextCardControlsProps) 
 
   return (
     <ResponderScope>
-      <div
+      <TugSettingsStack
         className="text-card-controls"
         data-slot="text-card-controls"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
-        <TugSettingsGroup
-          label="Typography"
-          className="text-card-controls-group"
-        >
-          <div className="text-card-controls-row">
-            <TugPopupButton
-              className="text-card-controls-popup text-card-controls-popup-font"
-              topLabel="Font"
-              label={
-                EDITOR_FONT_OPTIONS.find(f => f.value === settings.fontId)?.label ??
-                "Font"
-              }
-              items={EDITOR_FONT_OPTIONS}
-              senderId={fontPopupId}
-              size="sm"
-            />
-            <TugPopupButton
-              className="text-card-controls-popup text-card-controls-popup-size"
-              topLabel="Size"
-              label={`${settings.fontSize}px`}
-              items={FONT_SIZE_OPTIONS}
-              senderId={fontSizePopupId}
-              size="sm"
-            />
-          </div>
+        <TugSettingsGroup label="Typography">
+          <EditorFontRow
+            fontId={settings.fontId}
+            fontSize={settings.fontSize}
+            fontSenderId={fontPopupId}
+            sizeSenderId={fontSizePopupId}
+          />
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Tabs & Spaces"
-          className="text-card-controls-group text-card-controls-group-inline"
-        >
-          <div className="text-card-controls-switches">
+        <TugSettingsGroup label="Tabs & Spaces" layout="inline">
+          <TugSettingsSwitches>
             <TugSwitch
               label="Auto-expand tabs"
               checked={settings.softTabs}
@@ -121,25 +96,12 @@ export function TextCardControls({ settings, onChange }: TextCardControlsProps) 
               size="md"
               data-testid="text-card-option-line-wrap"
             />
-          </div>
-          <div className="text-card-controls-row">
-            <TugLabel size="sm">Spaces per tab</TugLabel>
-            <TugValueInput
-              value={settings.tabSize}
-              senderId={tabSizeId}
-              min={1}
-              max={16}
-              step={1}
-              size="sm"
-            />
-          </div>
+          </TugSettingsSwitches>
+          <EditorTabSizeRow value={settings.tabSize} senderId={tabSizeId} />
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Display"
-          className="text-card-controls-group"
-        >
-          <div className="text-card-controls-switches">
+        <TugSettingsGroup label="Display">
+          <TugSettingsSwitches layout="columns">
             <TugSwitch
               label="Line numbers"
               checked={settings.lineNumbers}
@@ -175,9 +137,9 @@ export function TextCardControls({ settings, onChange }: TextCardControlsProps) 
               size="md"
               data-testid="text-card-option-show-tabs"
             />
-          </div>
+          </TugSettingsSwitches>
         </TugSettingsGroup>
-      </div>
+      </TugSettingsStack>
     </ResponderScope>
   );
 }

@@ -90,6 +90,7 @@ import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import {
   TugListView,
+  blockListScrollKey,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
   type TugListViewDataSource,
@@ -195,8 +196,9 @@ export interface PathListBlockProps {
   /**
    * Opt-in key for the [A9] Component State Preservation Protocol.
    * When set, PathListBlock persists its sort mode into
-   * `bag.components` so a Maker > Reload restores it. Undefined
-   * opts out (gallery, standalone).
+   * `bag.components` so a Maker > Reload restores it, and its list's
+   * scroll key carries it, so two blocks in one card keep their own
+   * positions. Undefined opts out (gallery, standalone).
    */
   componentStatePreservationKey?: string;
 }
@@ -671,7 +673,9 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
         sizing="content"
         dataSource={dataSource}
         cellRenderers={CELL_RENDERERS}
+        inset="none"
         className="tugx-paths-list"
+        scrollKey={blockListScrollKey(componentStatePreservationKey)}
         inline
       />
     </div>

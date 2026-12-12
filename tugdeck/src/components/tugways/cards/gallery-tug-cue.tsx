@@ -173,7 +173,7 @@ export function GalleryTugCue() {
       >
         {/* ---- Real-Host Preview ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Real-host preview</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Real-host preview</TugLabel>
           <TugBox variant="bordered" rounded="sm" style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
             <div className="cg-control-group">
               <TugLabel size="2xs" volume="calm">Role</TugLabel>
@@ -227,7 +227,7 @@ export function GalleryTugCue() {
 
         {/* ---- Role matrix ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Role matrix — all 7 roles at compact density</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Role matrix — all 7 roles at compact density</TugLabel>
           <div className="cg-tug-cue-stack">
             {ALL_ROLES.map((role) => {
               const id = `role-${role}`;
@@ -260,7 +260,7 @@ export function GalleryTugCue() {
 
         {/* ---- Density matrix ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Density matrix — active role × 2 densities × icon on/off</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Density matrix — active role × 2 densities × icon on/off</TugLabel>
           <div className="cg-tug-cue-stack">
             {ALL_DENSITIES.flatMap((density) =>
               [true, false].map((withIcon) => {
@@ -297,7 +297,7 @@ export function GalleryTugCue() {
 
         {/* ---- Affordance use-cases ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Affordance use-cases — three shapes for collapse / expand</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Affordance use-cases — three shapes for collapse / expand</TugLabel>
           <TugLabel size="xs" volume="calm">
             Shape A — reveal cue (Cue role=active). Shape B — structural divider (Cue role=muted align=start mono). Shape C — header collapse toggle (TugIconButton with ChevronsUp). All three pictured inside fake-FileBlock frames so the call-site context reads true.
           </TugLabel>
@@ -413,7 +413,7 @@ export function GalleryTugCue() {
 
         {/* ---- Disabled showcase ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Disabled state</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled state</TugLabel>
           <div className="cg-tug-cue-frame">
             <Cue
               role="active"
@@ -431,7 +431,7 @@ export function GalleryTugCue() {
 
         {/* ---- Activation log ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Activation log (latest 8)</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Activation log (latest 8)</TugLabel>
           <div className="cg-tug-cue-debug">
             {debug.length === 0 ? (
               <span className="cg-tug-cue-debug-empty">

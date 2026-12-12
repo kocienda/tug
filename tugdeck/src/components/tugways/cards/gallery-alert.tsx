@@ -180,7 +180,7 @@ function GalleryAlertInner() {
 
       {/* ---- 1. Basic Alert (useTugAlert hook) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Basic Alert</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Basic Alert</TugLabel>
         <div style={labelStyle}>useTugAlert() hook — default action role, default info icon</div>
         <div style={{ display: "flex" }}>
           <TugPushButton emphasis="outlined" size="sm" onClick={handleBasicAlert}>
@@ -196,7 +196,7 @@ function GalleryAlertInner() {
 
       {/* ---- 2. Danger Confirmation ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Danger Confirmation</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Danger Confirmation</TugLabel>
         <div style={labelStyle}>confirm.role="danger", icon="Trash2" — destructive action guard</div>
         <div style={{ display: "flex" }}>
           <TugPushButton emphasis="filled" role="danger" size="sm" onClick={handleDangerAlert}>
@@ -212,7 +212,7 @@ function GalleryAlertInner() {
 
       {/* ---- 3. Caution Warning ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Caution Warning</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Caution Warning</TugLabel>
         <div style={labelStyle}>confirm.role="caution", icon="TriangleAlert" — potentially lossy action</div>
         <div style={{ display: "flex" }}>
           <TugPushButton emphasis="outlined" size="sm" onClick={handleCautionAlert}>
@@ -228,7 +228,7 @@ function GalleryAlertInner() {
 
       {/* ---- 4. OK-Only (no cancel) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">OK-Only (No Cancel)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">OK-Only (No Cancel)</TugLabel>
         <div style={labelStyle}>cancelLabel=null — single-button acknowledgement variant</div>
         <div style={{ display: "flex" }}>
           <TugPushButton emphasis="outlined" size="sm" onClick={handleOkOnlyAlert}>
@@ -244,7 +244,7 @@ function GalleryAlertInner() {
 
       {/* ---- What's next? chooser preview (multi-action choose()) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">What's Next? (Multi-Action Chooser)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">What's Next? (Multi-Action Chooser)</TugLabel>
         <div style={labelStyle}>
           The multi-action `choose()` form: rich rows (leading icon + title +
           description) plus Cancel, in one closed arrow ring.
@@ -270,7 +270,7 @@ function GalleryAlertInner() {
 
       {/* ---- 5. Ref-Based Imperative API ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Ref-Based Imperative API</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Ref-Based Imperative API</TugLabel>
         <div style={labelStyle}>useRef&lt;TugAlertHandle&gt; + alertRef.current.alert() — alternative to provider pattern</div>
         {/* Standalone TugAlert instance for this section */}
         <TugAlert ref={alertRef} title="Send Feedback?" />
@@ -288,7 +288,7 @@ function GalleryAlertInner() {
 
       {/* ---- 6. App-level effect-driven confirm (logout repro) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">App-Level Confirm (Logout Repro)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">App-Level Confirm (Logout Repro)</TugLabel>
         <div style={labelStyle}>
           Effect-driven showAlert on the deck-root singleton + the real
           interrupt-loop — the exact Logout path (File menu / /logout).

@@ -355,7 +355,7 @@ export function GalleryTugInlineDialog(): React.ReactElement {
     <div className="cg-content" data-testid="gallery-tug-inline-dialog">
       {/* ---- 1. PermissionDialog — command-length spread ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">PermissionDialog</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">PermissionDialog</TugLabel>
         <div style={labelStyle}>
           The real <code>PermissionDialog</code> mounted on mock{" "}
           <code>CodeSessionStore</code>s — a spread of command lengths to vet
@@ -394,7 +394,7 @@ export function GalleryTugInlineDialog(): React.ReactElement {
 
       {/* ---- 2. QuestionDialog ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">QuestionDialog</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">QuestionDialog</TugLabel>
         <div style={labelStyle}>
           The real <code>QuestionDialog</code> mounted on a mock{" "}
           <code>CodeSessionStore</code>. Info iconTone; question

@@ -221,56 +221,56 @@ export function GalleryBashToolBlock() {
   return (
     <div className="cg-content" data-testid="gallery-bash-tool-block">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">echo (success, TerminalBlock body)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">echo (success, TerminalBlock body)</TugLabel>
         <BashToolBlock {...ECHO_HELLO} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">git show HEAD — routes through DiffBlock</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">git show HEAD — routes through DiffBlock</TugLabel>
         <BashToolBlock {...GIT_SHOW_HEAD} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">git diff (no commit header) — also routes through DiffBlock</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">git diff (no commit header) — also routes through DiffBlock</TugLabel>
         <BashToolBlock {...GIT_DIFF} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">git status — plain bash output stays on TerminalBlock</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">git status — plain bash output stays on TerminalBlock</TugLabel>
         <BashToolBlock {...GIT_STATUS} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">npm run build — non-zero exit, footer exit badge</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">npm run build — non-zero exit, footer exit badge</TugLabel>
         <BashToolBlock {...BUILD_FAILURE} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">sleep 600 — interrupted, footer interrupted badge</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">sleep 600 — interrupted, footer interrupted badge</TugLabel>
         <BashToolBlock {...INTERRUPTED} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">ls --color — ANSI-rich stdout rendered as styled spans</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">ls --color — ANSI-rich stdout rendered as styled spans</TugLabel>
         <BashToolBlock {...ANSI_RICH} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">cd /tmp — empty-success, footer (no output) hint</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">cd /tmp — empty-success, footer (no output) hint</TugLabel>
         <BashToolBlock {...NO_OUTPUT} />
       </div>
     </div>

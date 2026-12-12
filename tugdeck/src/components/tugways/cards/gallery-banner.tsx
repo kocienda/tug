@@ -130,7 +130,7 @@ export function GalleryBanner() {
 
       {/* ---- 1. Status variant — danger tone (default) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Status — Danger Tone</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Status — Danger Tone</TugLabel>
         <div style={labelStyle}>Solid-fill strip. Bold text. Full-opacity — impossible to miss.</div>
         <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
           <TugPushButton
@@ -164,7 +164,7 @@ export function GalleryBanner() {
 
       {/* ---- 2. Status variant — caution tone ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Status — Caution Tone</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Status — Caution Tone</TugLabel>
         <div style={labelStyle}>tone="caution" — solid yellow palette.</div>
         <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
           <TugPushButton
@@ -198,7 +198,7 @@ export function GalleryBanner() {
 
       {/* ---- 3. Status variant — default tone ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Status — Default Tone</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Status — Default Tone</TugLabel>
         <div style={labelStyle}>tone="default" — neutral overlay palette.</div>
         <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
           <TugPushButton
@@ -232,7 +232,7 @@ export function GalleryBanner() {
 
       {/* ---- 4. Status variant with icon ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Status with Icon</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Status with Icon</TugLabel>
         <div style={labelStyle}>icon="wifi-off" — Lucide icon rendered inline in strip.</div>
         <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
           <TugPushButton
@@ -260,7 +260,7 @@ export function GalleryBanner() {
 
       {/* ---- 5. Error variant ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Error Variant</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Error Variant</TugLabel>
         <div style={labelStyle}>
           variant="error" — bold strip at top (same urgency as status), centered detail panel below.
           The body scrolls; the footer (Reload) stays pinned at the bottom-right.

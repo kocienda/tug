@@ -24,6 +24,7 @@
  *   ".tug-label-volume-calm":     element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
  *   ".tug-label-volume-whisper":  element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
  *   ".tug-label-volume-proposal": element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
+ *   ".tug-label-volume-eyebrow":  element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
  * } */
 
 /**
@@ -50,6 +51,7 @@
  * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-volume-calm (color)     |
  * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-volume-whisper (color)  |
  * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-volume-proposal (color) |
+ * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-volume-eyebrow (color)  |
  */
 
 
@@ -178,6 +180,19 @@
   font-variant-caps: all-small-caps;
   --tugx-label-font-scale: 1.05;
   letter-spacing: 0.06em;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* `eyebrow`: the small tracked-out capitals that name what sits under them —
+   a bucket of rows, a column, a mark. Full uppercase at the semibold weight,
+   tracked at 0.08em, in the muted ink. It sets no size: callers set
+   `size="2xs"`, which is the eyebrow's size everywhere it appears, and the
+   size class stays the one place a label's size is decided. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-label-volume-eyebrow {
+  font-weight: var(--tug-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 

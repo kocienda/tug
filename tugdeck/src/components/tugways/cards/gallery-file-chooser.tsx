@@ -26,7 +26,7 @@ export function GalleryFileChooser() {
     <div className="cg-content" data-testid="gallery-file-chooser">
       {/* ---- Directory mode ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Directory chooser</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Directory chooser</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "420px" }}>
           <DirHost>
           <TugFileChooser size="sm"
@@ -45,7 +45,7 @@ export function GalleryFileChooser() {
 
       {/* ---- File mode ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">File chooser</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">File chooser</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "420px" }}>
           <FileHost>
           <TugFileChooser size="sm"

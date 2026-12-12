@@ -27,7 +27,7 @@ export function GalleryTugSlotLayout() {
   return (
     <div className="cg-content" data-testid="gallery-tug-slot-layout">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Run — count and states</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Run — count and states</TugLabel>
         <TugSlotLayout count={4} states={STATES} size="md" />
         <TugSlotLayout count={4} states={STATES} size="sm" />
       </div>
@@ -35,7 +35,7 @@ export function GalleryTugSlotLayout() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Map — spans drawn to scale</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Map — spans drawn to scale</TugLabel>
         <div style={{ width: "320px" }}>
           <TugSlotLayout count={3} states={["rest", "filled", "rest"]} spans={SPANS} />
         </div>
@@ -44,7 +44,7 @@ export function GalleryTugSlotLayout() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Slice — window of 3 over 8</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Slice — window of 3 over 8</TugLabel>
         {[0, 4, 7].map((centre) => (
           <TugSlotLayout
             key={centre}

@@ -53,6 +53,9 @@ export type TugLabelAlign = "start" | "center" | "end";
  *   (≈x-height, so compact) + letter-spacing at the muted `calm` color,
  *   reading as a quiet caption. For descriptive captions paired with an action.
  * - `calm`: muted gray, upright — quieter than normal.
+ * - `eyebrow`: muted, semibold, ALL CAPS tracked at 0.08em — the small
+ *   capitals that name a bucket of rows, a column or a mark. Set with
+ *   `size="2xs"`.
  * - `whisper`: muted gray + italic — like a whisper, the quietest tier.
  *
  * `proposal`, `calm`, and `whisper` paint
@@ -61,7 +64,7 @@ export type TugLabelAlign = "start" | "center" | "end";
  * the volume color wins (source order in the cascade), so reach for `role`
  * when a role-driven accent should show through.
  */
-export type TugLabelVolume = "calm" | "normal" | "proposal" | "shout" | "strong" | "whisper";
+export type TugLabelVolume = "calm" | "eyebrow" | "normal" | "proposal" | "shout" | "strong" | "whisper";
 
 /** TugLabel props. */
 export interface TugLabelProps extends Omit<React.ComponentPropsWithoutRef<"label">, "children"> {
@@ -92,8 +95,9 @@ export interface TugLabelProps extends Omit<React.ComponentPropsWithoutRef<"labe
    * Volume — how loud the label speaks, from `shout` (loudest) to
    * `whisper` (quietest). `proposal`, `calm`, and `whisper` all paint
    * the muted text token; `whisper` adds italic and `proposal` adds
-   * small caps + letter-spacing (compact caption look).
-   * @selector .tug-label-volume-calm | .tug-label-volume-whisper | .tug-label-volume-strong | .tug-label-volume-shout | .tug-label-volume-proposal
+   * small caps + letter-spacing (compact caption look); `eyebrow` is the
+   * muted tracked-out capitals over a bucket of rows.
+   * @selector .tug-label-volume-calm | .tug-label-volume-whisper | .tug-label-volume-strong | .tug-label-volume-shout | .tug-label-volume-proposal | .tug-label-volume-eyebrow
    * @default "normal"
    */
   volume?: TugLabelVolume;

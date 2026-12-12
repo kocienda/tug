@@ -322,7 +322,7 @@ interface VariantProps {
 function Variant({ title, children }: VariantProps): React.ReactElement {
   return (
     <div className="cg-section gallery-tool-block-file-variant">
-      <TugLabel className="cg-section-title">{title}</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{title}</TugLabel>
       {children}
     </div>
   );

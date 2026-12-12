@@ -3,11 +3,11 @@
  *
  * TugAlert is app-modal: it portals over a scrim, traps focus, and blocks the
  * app until the user responds. Some surfaces want the same calm, human-centric
- * layout — a leading icon, a bold title, an explanatory message, and an
- * optional trailing action row — for a notice that lives *inline* in the normal
- * document flow, alongside other form content, with no overlay and nothing to
- * dismiss. The session picker's "couldn't resume the previous session" banner
- * is the first such case.
+ * layout — a leading icon, a bold title, an explanatory message, a quieter
+ * detail line, and an optional trailing action row — for a notice that lives
+ * *inline* in the normal document flow, alongside other form content, with no
+ * overlay and nothing to dismiss. The session picker's "couldn't resume the
+ * previous session" banner is the first such case.
  *
  * This component owns only the presentation: the icon + title + message block
  * (drawn from the shared `tugx-header` scale, so it reads as the same family as
@@ -41,6 +41,12 @@ export interface TugInlineAlertProps
   title: string;
   /** Explanatory body under the title. Omit for a title-only alert. */
   message?: string | React.ReactNode;
+  /**
+   * A secondary line under the message, smaller and quieter than it: the
+   * path a failure is about, the raw error behind a friendly sentence, a
+   * hint. It breaks anywhere, so a long path never widens the alert.
+   */
+  detail?: React.ReactNode;
   /**
    * Leading icon element (`<TriangleAlert />`); the alert sizes it to its
    * slot. Pass `null` to suppress the icon.
@@ -83,7 +89,7 @@ export interface TugInlineAlertProps
  * modal-header layout; the caller supplies action buttons via `actions`.
  */
 export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertProps>(function TugInlineAlert(
-  { title, message, icon = <TriangleAlert />, tone = "muted", actions, live = "status", accent = false, className, ...rest },
+  { title, message, detail, icon = <TriangleAlert />, tone = "muted", actions, live = "status", accent = false, className, ...rest },
   ref,
 ) {
   return (
@@ -98,7 +104,7 @@ export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertPro
     >
       <div
         className="tug-inline-alert-body"
-        data-has-message={message ? "true" : undefined}
+        data-has-message={message || detail ? "true" : undefined}
       >
         {icon && (
           <div className="tug-inline-alert-icon" aria-hidden="true">
@@ -109,6 +115,9 @@ export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertPro
           <div className="tug-inline-alert-title">{title}</div>
           {message && (
             <div className="tug-inline-alert-message">{message}</div>
+          )}
+          {detail && (
+            <div className="tug-inline-alert-detail">{detail}</div>
           )}
         </div>
       </div>

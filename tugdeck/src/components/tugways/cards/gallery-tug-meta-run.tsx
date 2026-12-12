@@ -25,7 +25,7 @@ export function GalleryTugMetaRun() {
   return (
     <div className="cg-content" data-testid="gallery-tug-meta-run">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Separators</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Separators</TugLabel>
         <TugMetaRun parts={PARTS} separator="gap" />
         <TugMetaRun parts={PARTS} separator="bullet" />
       </div>
@@ -33,7 +33,7 @@ export function GalleryTugMetaRun() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Fit, in a narrow box</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Fit, in a narrow box</TugLabel>
         <div style={{ width: "220px", display: "flex", flexDirection: "column", gap: "6px" }}>
           <TugMetaRun parts={LONG_PARTS} separator="bullet" fit="natural" />
           <TugMetaRun parts={LONG_PARTS} separator="bullet" fit="clip" />

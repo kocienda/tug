@@ -131,7 +131,7 @@ export function GalleryScaleTiming() {
 
       {/* ---- Global Multipliers ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Global Multipliers</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Global Multipliers</TugLabel>
         <div className="cg-controls cg-st-controls">
           <TugSlider value={timing} senderId={timingId} min={0.1} max={10.0} step={0.1} label="--tug-timing" layout="stacked" size="sm" formatter={decimal2Formatter} style={{ marginBottom: "16px" }} />
           <div className="cg-control-group cg-st-slider-row">
@@ -145,7 +145,7 @@ export function GalleryScaleTiming() {
 
       {/* ---- JS Helper Readout ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">JS Helper Readout</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">JS Helper Readout</TugLabel>
         <TugBox variant="bordered" rounded="sm" data-testid="st-readout" style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
           <div className="cg-st-readout-row">
             <TugLabel size="2xs" volume="calm" mono>getTugTiming()</TugLabel>
@@ -162,7 +162,7 @@ export function GalleryScaleTiming() {
 
       {/* ---- Live Preview ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Live Preview</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Live Preview</TugLabel>
         <TugBox variant="bordered" rounded="sm" data-testid="st-preview" style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
           <div className="cg-st-preview-row">
             <TugPushButton emphasis="filled" role="accent" size="md">Filled Accent</TugPushButton>

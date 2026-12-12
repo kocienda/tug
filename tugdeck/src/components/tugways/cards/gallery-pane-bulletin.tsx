@@ -43,7 +43,7 @@ function GalleryPaneBulletinControls(): React.ReactElement {
   const paneBulletin = useTugPaneBulletin();
   return (
     <div className="cg-section" style={{ gap: "8px" }}>
-      <TugLabel className="cg-section-title">Pane Bulletins</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Pane Bulletins</TugLabel>
       <div style={labelStyle}>
         useTugPaneBulletin() — fired into THIS pane only. Hover a bulletin to
         pause its auto-dismiss; click ✕ to dismiss.

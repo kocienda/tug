@@ -1,6 +1,7 @@
 /* @tug-pairings {
   --tugx-list-view-divider-color | --tug7-surface-global-primary-normal-default-rest | decorative
   --tugx-list-view-cursor-bar-color | --tug7-surface-global-primary-normal-default-rest | control
+  --tugx-list-view-frame-color | --tug7-surface-global-primary-normal-default-rest | decorative
 } */
 
 /**
@@ -204,6 +205,35 @@ body {
    list its whole height back. */
 .tug-list-view[data-sizing="content"] {
   height: auto;
+}
+
+/* ---- Frame (`frame`) ----
+   The list's own bordered box, through the self-frame tokens above. `muted`
+   is a box of options in a sheet; `field` wears a form field's edge, for a
+   list that stands beside a text field and reads as one of its family. */
+.tug-list-view[data-frame] {
+  --tugx-list-view-radius: var(--tug-radius-sm);
+  --tugx-list-view-frame-width: 1px;
+}
+.tug-list-view[data-frame="muted"] {
+  --tugx-list-view-frame-color: var(--tug7-element-global-border-normal-muted-rest);
+}
+.tug-list-view[data-frame="field"] {
+  --tugx-list-view-frame-color: var(--tug7-element-field-border-normal-plain-rest);
+}
+
+/* ---- Inset (`inset`) ----
+   `none` runs the rows flush to the list's edges: no inline padding, no
+   block-axis breathing spacers, no gap between rows and no scroll padding.
+   The rows' own padding is the only inset. Declared ahead of the row-layout
+   rules so a `pill` list still keeps its gap. */
+.tug-list-view[data-inset="none"] {
+  --tugx-list-view-padding-inline: 0;
+  --tugx-list-view-padding-block: 0;
+  --tugx-list-view-padding-block-start: 0;
+  --tugx-list-view-padding-block-end: 0;
+  --tugx-list-view-row-gap: 0;
+  --tugx-list-view-scroll-padding-end: 0;
 }
 
 /* ---- Presentation (`presentation`) ----

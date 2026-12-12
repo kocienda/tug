@@ -13,7 +13,7 @@ import { TugInput } from "@/components/tugways/tug-input";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { TugNamedIcon } from "@/components/tugways/tug-named-icon";
-import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { TugChip } from "@/components/tugways/tug-chip";
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -24,7 +24,7 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
 const ALL_SIZES: TugLabelSize[] = ["sm", "md", "lg"];
 
-const ALL_VOLUMES: TugLabelVolume[] = ["shout", "strong", "normal", "proposal", "calm", "whisper"];
+const ALL_VOLUMES: TugLabelVolume[] = ["shout", "strong", "normal", "proposal", "eyebrow", "calm", "whisper"];
 
 const LONG_TEXT =
   "This is a long label that demonstrates multiline text wrapping behavior when the content exceeds the available width of the container element";
@@ -42,7 +42,7 @@ export function GalleryLabel() {
 
       {/* ---- Size Variants ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Size Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Size Variants</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           {ALL_SIZES.map((size) => (
             <TugLabel key={size} size={size}>
@@ -56,7 +56,7 @@ export function GalleryLabel() {
 
       {/* ---- Volumes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Volumes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Volumes</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           {ALL_VOLUMES.map((volume) => (
             <TugLabel key={volume} volume={volume}>
@@ -70,7 +70,7 @@ export function GalleryLabel() {
 
       {/* ---- Required Indicator ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Required Indicator</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Required Indicator</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           <TugLabel>Optional field</TugLabel>
           <TugLabel required>Required field</TugLabel>
@@ -81,7 +81,7 @@ export function GalleryLabel() {
 
       {/* ---- With Icons ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — With Icons</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — With Icons</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           <TugLabel icon={<Tag />}>Default icon color</TugLabel>
           <TugLabel icon={<Info />} iconTone="accent">
@@ -103,7 +103,7 @@ export function GalleryLabel() {
 
       {/* ---- Icons at All Sizes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Icons at All Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Icons at All Sizes</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           {ALL_SIZES.map((size) => (
             <TugLabel key={size} size={size} icon={<Tag />} required>
@@ -117,7 +117,7 @@ export function GalleryLabel() {
 
       {/* ---- Multiline Wrapping ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Multiline Wrapping</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Multiline Wrapping</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
             <TugLabel size="2xs" volume="calm">No maxLines — wraps freely:</TugLabel>
@@ -134,7 +134,7 @@ export function GalleryLabel() {
 
       {/* ---- Ellipsis: End ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Ellipsis: End (CSS line-clamp)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Ellipsis: End (CSS line-clamp)</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
             <TugLabel size="2xs" volume="calm">maxLines=1:</TugLabel>
@@ -155,7 +155,7 @@ export function GalleryLabel() {
 
       {/* ---- Ellipsis: Start ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Ellipsis: Start</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Ellipsis: Start</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
             <TugLabel size="2xs" volume="calm">File path, maxLines=1:</TugLabel>
@@ -172,7 +172,7 @@ export function GalleryLabel() {
 
       {/* ---- Ellipsis: Middle ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Ellipsis: Middle</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Ellipsis: Middle</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
             <TugLabel size="2xs" volume="calm">File path, maxLines=1:</TugLabel>
@@ -189,7 +189,7 @@ export function GalleryLabel() {
 
       {/* ---- Paired with TugInput ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Paired with TugInput</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Paired with TugInput</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "360px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <TugLabel htmlFor="demo-name" required>Name</TugLabel>
@@ -208,7 +208,7 @@ export function GalleryLabel() {
 
       {/* ---- Disabled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugLabel — Disabled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "360px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <TugLabel htmlFor="demo-disabled" disabled>Disabled label</TugLabel>
@@ -223,7 +223,7 @@ export function GalleryLabel() {
 
       {/* ---- Small display primitives ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugKeyValueRow</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugKeyValueRow</TugLabel>
         <div
           style={{
             display: "grid",
@@ -232,13 +232,13 @@ export function GalleryLabel() {
             maxWidth: "260px",
           }}
         >
-          <TugKeyValueRow label="Cost" detail="62%">$1.24</TugKeyValueRow>
-          <TugKeyValueRow label="Turns" detail={null}>18</TugKeyValueRow>
+          <TugKeyValueRow layout="grid" label="Cost" detail="62%">$1.24</TugKeyValueRow>
+          <TugKeyValueRow layout="grid" label="Turns" detail={null}>18</TugKeyValueRow>
         </div>
       </div>
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugNamedIcon</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugNamedIcon</TugLabel>
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
           <TugNamedIcon name="FileText" size={16} aria-hidden="true" />
           <TugNamedIcon name="GitBranch" size={16} aria-hidden="true" />
@@ -247,15 +247,18 @@ export function GalleryLabel() {
       </div>
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugEmptyLine</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugStateLine</TugLabel>
         <div style={{ maxWidth: "260px" }}>
-          <TugEmptyLine>None</TugEmptyLine>
-          <TugEmptyLine>No matches</TugEmptyLine>
+          <TugStateLine>None</TugStateLine>
+          <TugStateLine>No matches</TugStateLine>
+          <TugStateLine kind="busy">Loading…</TugStateLine>
+          <TugStateLine kind="error">Couldn&rsquo;t read the list.</TugStateLine>
+          <TugStateLine layout="fill" kind="busy">Reading the commit…</TugStateLine>
         </div>
       </div>
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugChip</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugChip</TugLabel>
         <div style={{ display: "flex", gap: "6px" }}>
           <TugChip>notes.md</TugChip>
           <TugChip
@@ -269,7 +272,7 @@ export function GalleryLabel() {
       </div>
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugDisclosure</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugDisclosure</TugLabel>
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
           <TugDisclosure expanded={false} size={12} />
           <TugDisclosure expanded size={12} />

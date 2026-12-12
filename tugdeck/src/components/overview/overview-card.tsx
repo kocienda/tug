@@ -224,7 +224,7 @@ import {
   type OverviewInputAttachment,
   type OverviewRef,
 } from "@/protocol";
-import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./overview-card.css";
 
 
@@ -1732,9 +1732,13 @@ export function OverviewContent({
             onScroll={onScroll}
           >
             {posts.length === 0 ? (
-              <TugEmptyLine className="overview-empty" role="status">
+              <TugStateLine
+                className="overview-empty"
+                kind={status === "ready" ? "empty" : "busy"}
+                role="status"
+              >
                 {status === "ready" ? "None" : "Loading…"}
-              </TugEmptyLine>
+              </TugStateLine>
             ) : (
               renderColumn(renderPost)
             )}

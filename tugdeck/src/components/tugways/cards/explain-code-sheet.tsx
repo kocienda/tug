@@ -12,7 +12,7 @@
  * the subject goes and leaves the send to the user.
  *
  * Compositional — composes `TugSheet` (via the card's shared `showSheet`),
- * `TugSheetScaffold`, `SheetNotice`, `ChartBlock` and `TugPushButton`;
+ * `TugSheetScaffold`, `TugStateLine`, `ChartBlock` and `TugPushButton`;
  * composed children keep their own tokens ([L20]).
  *
  * Laws: [L02] the forms are read through `useSyncExternalStore`, [L06]
@@ -26,7 +26,7 @@
  * @module components/tugways/cards/explain-code-sheet
  */
 
-import { SheetNotice } from "./sheet-header";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./explain-code-sheet.css";
 
 import {
@@ -41,6 +41,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef } from "react";
+import { TugLabel } from "../tug-label";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { ChartBlock } from "@/components/tugways/body-kinds/chart-block";
@@ -197,9 +198,9 @@ function ExplainCodeSheetBody({ onClose, registerClose }: ExplainCodeSheetBodyPr
           </div>
         </div>
         {notice !== null ? (
-          <SheetNotice layout="line" className="explain-code-sheet-notice" role="status">
+          <TugStateLine as="p" role="status">
             {notice}
-          </SheetNotice>
+          </TugStateLine>
         ) : null}
         {forms !== null ? forms.map((form) => <FormRowView key={form.name} form={form} onExplain={onClose} />) : null}
       </div>
@@ -242,7 +243,7 @@ function FormRowView({
           <Icon className="explain-code-sheet-icon" size={16} aria-hidden />
           <div className="explain-code-sheet-name">{form.name}</div>
         </div>
-        <div className="explain-code-sheet-sample-mark">Sample</div>
+        <TugLabel size="2xs" volume="eyebrow" className="explain-code-sheet-sample-mark">Sample</TugLabel>
       </div>
       <div className="explain-code-sheet-text">
         <div className="explain-code-sheet-shows">{form.shows}</div>

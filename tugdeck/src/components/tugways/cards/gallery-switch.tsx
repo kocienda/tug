@@ -67,7 +67,7 @@ export function GallerySwitch() {
           presses Space to toggle (data-state flips), and confirms a mouse click
           leaves no ring. */}
       <div className="cg-section" data-testid="switch-focus-demo">
-        <TugLabel className="cg-section-title" data-testid="switch-focus-title">Focus Language</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="switch-focus-title">Focus Language</TugLabel>
         <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
           <TugSwitch
             label="Focus A"
@@ -88,7 +88,7 @@ export function GallerySwitch() {
 
       {/* ---- Size Variants ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Size Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Size Variants</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {ALL_SIZES.map((size) => (
             <TugSwitch
@@ -107,7 +107,7 @@ export function GallerySwitch() {
 
       {/* ---- States (Controlled) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">States (Controlled)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">States (Controlled)</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <TugSwitch
             checked={enabled1}
@@ -126,7 +126,7 @@ export function GallerySwitch() {
 
       {/* ---- Without Labels ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Without Labels</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Without Labels</TugLabel>
         <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
           <TugSwitch aria-label="Feature A" />
           <TugSwitch aria-label="Feature B" defaultChecked />
@@ -137,7 +137,7 @@ export function GallerySwitch() {
 
       {/* ---- Disabled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <TugSwitch disabled label="Disabled off" />
           <TugSwitch disabled defaultChecked label="Disabled on" />
@@ -148,7 +148,7 @@ export function GallerySwitch() {
 
       {/* ---- Settings Example ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Settings Example</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Settings Example</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <TugSwitch label="Dark mode" defaultChecked />
           <TugSwitch label="Auto-save" defaultChecked />
@@ -161,7 +161,7 @@ export function GallerySwitch() {
 
       {/* ---- Role Variants ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Role Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Role Variants</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <TugSwitch defaultChecked label="accent (default)" />
           {ALL_ROLES.map((role) => (

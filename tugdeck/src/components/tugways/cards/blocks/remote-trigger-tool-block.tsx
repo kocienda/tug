@@ -63,9 +63,9 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
 import {
   BlockBody,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -254,21 +254,21 @@ function renderRemoteTriggerBody({
   return (
     <BlockBody>
       {hasAction ? (
-        <BlockFieldRow label="action">
+        <TugKeyValueRow label="action">
           <code>{input.action}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasBody ? (
-        <BlockFieldRow label="body" layout="stacked">
+        <TugKeyValueRow label="body" layout="stacked">
           <BlockPre>
             {formatRemoteTriggerBody(input.body as Record<string, unknown>)}
           </BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );

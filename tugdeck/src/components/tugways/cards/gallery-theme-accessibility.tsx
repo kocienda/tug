@@ -193,14 +193,14 @@ export function GalleryThemeAccessibility() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Controls</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Controls</TugLabel>
         <EmphasisRolePreview />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">{`Token Preview (${snapshot.entries.length} tokens)`}</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`Token Preview (${snapshot.entries.length} tokens)`}</TugLabel>
         <div className="gta-token-grid" data-testid="gta-token-grid">
           <div className="gta-token-header">
             <span>Token</span>
@@ -226,7 +226,7 @@ export function GalleryThemeAccessibility() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Contrast Dashboard</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Contrast Dashboard</TugLabel>
         <div className="gta-contrast-summary" data-testid="gta-contrast-summary">
           <span className="gta-contrast-summary-count" data-testid="gta-contrast-summary-count">{passCount}/{checkedCount}</span>
           <span>pairs pass contrast</span>
@@ -268,7 +268,7 @@ export function GalleryThemeAccessibility() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Color Vision Deficiency Preview</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Color Vision Deficiency Preview</TugLabel>
         <div className="gta-cvd-strip" data-testid="gta-cvd-strip">
           <div className="gta-cvd-col-headers">
             <div className="gta-cvd-type-label-cell" />
@@ -281,7 +281,9 @@ export function GalleryThemeAccessibility() {
               <div className="gta-cvd-type-label-cell">
                 <span className="gta-cvd-type-label">{CVD_TYPE_LABELS[cvdType]}</span>
                 {cvdWarnings.some((w) => w.type === cvdType) && (
-                  <span className="gta-cvd-warn-badge" title="Potential indistinguishable semantic colors">!</span>
+                  <TugBadge emphasis="tinted" role="caution" size="2xs" title="Potential indistinguishable semantic colors">
+                    !
+                  </TugBadge>
                 )}
               </div>
               {CVD_SEMANTIC_TOKENS.map(({ token, label }) => {
@@ -311,7 +313,7 @@ export function GalleryThemeAccessibility() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Accessibility Diagnostics</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Accessibility Diagnostics</TugLabel>
         <div className="gta-autofix-panel" data-testid="gta-autofix-panel">
           <div className="gta-diag-section" data-testid="gta-diag-floor-section">
             <div className="gta-diag-section-title">Failing contrast pairs ({failingPairs.length})</div>

@@ -182,10 +182,6 @@ body {
 body {
   --tugx-askquestion-salvage-padding: var(--tugx-block-receipt-inset-block) var(--tugx-block-receipt-inset-inline);
   --tugx-askquestion-salvage-gap:     var(--tug-space-lg);
-  --tugx-askquestion-salvage-banner-padding: var(--tug-space-sm) var(--tug-space-md);
-  --tugx-askquestion-salvage-banner-bg:      var(--tugx-block-tone-caution-bg);
-  --tugx-askquestion-salvage-banner-color:   var(--tugx-block-tone-caution-color);
-  --tugx-askquestion-salvage-banner-radius:  var(--tug-radius-sm);
   --tugx-askquestion-salvage-options-gap:    var(--tug-space-2xs);
   --tugx-askquestion-salvage-question-gap:   var(--tug-space-xs);
   --tugx-askquestion-salvage-actions-justify: space-between;
@@ -196,16 +192,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-askquestion-salvage-gap);
-}
-
-/* @tug-renders-on: --tugx-askquestion-salvage-banner-bg */
-.ask-user-question-tool-block-salvage-banner {
-  padding: var(--tugx-askquestion-salvage-banner-padding);
-  background: var(--tugx-askquestion-salvage-banner-bg);
-  color: var(--tugx-askquestion-salvage-banner-color);
-  border-radius: var(--tugx-askquestion-salvage-banner-radius);
-  font-size: var(--tug-font-size-md);
-  line-height: 1.4;
 }
 
 /* Question stack — flat in document order, no wizard rail. The

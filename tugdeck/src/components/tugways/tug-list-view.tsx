@@ -997,6 +997,19 @@ export interface TugListRenderedRange {
 /** How a list sizes itself on the block axis — see `TugSizing`. */
 export type TugListViewSizing = TugSizing;
 
+/**
+ * The list's own border. `"muted"` is the quiet edge of a box of options in a
+ * sheet; `"field"` is a form field's edge, for a list that stands beside a
+ * text field and should read as one of its family.
+ */
+export type TugListViewFrame = "none" | "muted" | "field";
+
+/**
+ * The room the list keeps around and between its rows. `"none"` runs the rows
+ * flush to the list's edges: their own padding is the only inset.
+ */
+export type TugListViewInset = "default" | "none";
+
 /** How a list presents itself — see `TugPresentation`. */
 export type TugListViewPresentation = TugPresentation;
 
@@ -1026,7 +1039,9 @@ export interface TugListViewProps<
    *
    * Must be unique within the enclosing card subtree; cards mounting
    * two `TugListView` instances pass distinct keys (e.g.
-   * `"session-card-transcript"` vs `"session-card-history"`).
+   * `"session-card-transcript"` vs `"session-card-history"`), and a
+   * block that can appear more than once in a card derives its key
+   * from its own identity ({@link blockListScrollKey}).
    *
    * @default "tug-list-view"
    */
@@ -1351,6 +1366,31 @@ export interface TugListViewProps<
    * @default "default"
    */
   presentation?: TugListViewPresentation;
+
+  /**
+   * The list's own border, drawn by the scroller itself so the rows clip to
+   * its rounded corners. On keyboard focus the list's ring recolors the frame
+   * rather than standing outside it as a second edge.
+   * @selector [data-frame="muted"] | [data-frame="field"]
+   * @default "none"
+   */
+  frame?: TugListViewFrame;
+
+  /**
+   * `"none"` drops the list's inline padding, its block-axis breathing room,
+   * its gap between rows and its scroll padding, so the rows (and their
+   * selection fill and dividers) reach the list's edges.
+   * @selector [data-inset="none"]
+   * @default "default"
+   */
+  inset?: TugListViewInset;
+
+  /**
+   * The most the list grows to before it scrolls, as a CSS length (a number is
+   * pixels). Meaningful with `sizing="content"`, where the list otherwise
+   * stands at the sum of its rows.
+   */
+  maxHeight?: number | string;
 
   /**
    * Row density published to descendant `TugListRow`s through
@@ -2164,6 +2204,16 @@ function settleExtentFloor(args: {
 }
 
 /**
+ * The scroll key for a list inside a block that can appear more than once
+ * in a card: the block's own identity with `/list-scroll` after it, so each
+ * instance's position is filed apart. A block with no identity (a gallery
+ * tab, a standalone mount) leaves the list's default key.
+ */
+export function blockListScrollKey(identity: string | undefined): string | undefined {
+  return identity === undefined || identity === "" ? undefined : `${identity}/list-scroll`;
+}
+
+/**
  * The probe handle for the list view whose scroll container is `el`,
  * or `null` when `el` is not one.
  *
@@ -2358,6 +2408,9 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       rowLayout,
       sizing,
       presentation,
+      frame,
+      inset,
+      maxHeight,
       rowDensity,
       rowSeparator,
       rowStriping,
@@ -8410,7 +8463,8 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     const containerStyle: React.CSSProperties | undefined =
       separatorStyle === undefined &&
       resolvedStriping === null &&
-      rowTextSizeValue === undefined
+      rowTextSizeValue === undefined &&
+      maxHeight === undefined
         ? undefined
         : ({
             ...separatorStyle,
@@ -8423,6 +8477,12 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
               : {}),
             ...(rowTextSizeValue !== undefined
               ? { "--tugx-list-row-font-size": rowTextSizeValue }
+              : {}),
+            ...(maxHeight !== undefined
+              ? {
+                  maxHeight:
+                    typeof maxHeight === "number" ? `${maxHeight}px` : maxHeight,
+                }
               : {}),
           } as React.CSSProperties);
 
@@ -8441,6 +8501,8 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         data-row-layout={rowLayout}
         data-sizing={sizing === "content" ? "content" : undefined}
         data-presentation={presentation === "rail" ? "rail" : undefined}
+        data-frame={frame === undefined || frame === "none" ? undefined : frame}
+        data-inset={inset === "none" ? "none" : undefined}
         data-row-separator={rowSeparatorMode}
         data-row-striping={resolvedStriping !== null ? "on" : undefined}
         data-row-text-size={rowTextSizeValue !== undefined ? "" : undefined}

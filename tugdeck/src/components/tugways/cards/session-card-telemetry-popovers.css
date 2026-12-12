@@ -419,35 +419,8 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* A step's bar: thin, the implement slot's color; slow reads the caution
-   slot, the step in flight the accent slot, a pending step the implement
-   slot faint. The fill's width is data, set inline ([L06]). */
-.session-time-arc-bar {
-  display: block;
-  block-size: 3px;
-  inline-size: 100%;
-  border-radius: 1px;
-  background-color: var(--tug7-surface-field-primary-normal-plain-rest);
-  overflow: hidden;
-}
-
-.session-time-arc-bar-fill {
-  display: block;
-  block-size: 100%;
-  border-radius: 1px;
-  background-color: var(--tugx-arc-gauge-segment-messages-color);
-  transition: inline-size 320ms ease-out;
-}
-
-.session-time-arc-bar[data-tone="slow"] .session-time-arc-bar-fill {
-  background-color: var(--tugx-arc-gauge-segment-skills-color);
-}
-
-.session-time-arc-bar[data-tone="live"] .session-time-arc-bar-fill {
-  background-color: var(--tugx-arc-gauge-segment-system_tools-color);
-}
-
-.session-time-arc-bar[data-tone="projected"] .session-time-arc-bar-fill {
+/* A step's rail is the library gauge's; a projected step's is drawn faint. */
+.session-time-arc-bar[data-projected="true"] {
   opacity: 0.35;
 }
 

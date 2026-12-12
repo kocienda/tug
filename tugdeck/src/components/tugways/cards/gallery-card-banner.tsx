@@ -75,7 +75,7 @@ export function GalleryCardBanner() {
 
       {/* ---- 1. Error variant — danger tone ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Error — Danger Tone</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Error — Danger Tone</TugLabel>
         <div style={labelStyle}>
           variant="error" + tone="danger". Strip at top, TugAlert-style
           detail panel (icon + title + message) centered below. Single
@@ -124,7 +124,7 @@ export function GalleryCardBanner() {
 
       {/* ---- 2. Error variant — caution tone ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Error — Caution Tone</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Error — Caution Tone</TugLabel>
         <div style={labelStyle}>tone="caution" — yellow strip, dark text.</div>
         <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
           <TugPushButton
@@ -170,7 +170,7 @@ export function GalleryCardBanner() {
 
       {/* ---- 3. Error variant — default tone ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Error — Default Tone</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Error — Default Tone</TugLabel>
         <div style={labelStyle}>tone="default" — neutral overlay palette.</div>
         <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
           <TugPushButton
@@ -214,7 +214,7 @@ export function GalleryCardBanner() {
 
       {/* ---- 4. Status variant — strip-only ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Status Variant</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Status Variant</TugLabel>
         <div style={labelStyle}>
           variant="status" — strip-only, no detail panel. Useful for
           non-blocking card-level notices.
@@ -246,7 +246,7 @@ export function GalleryCardBanner() {
 
       {/* ---- 5. Status variant — soft Dismiss footer ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Status — Dismissible</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Status — Dismissible</TugLabel>
         <div style={labelStyle}>
           variant="status" + footer — a non-blocking notice with a
           left-aligned Dismiss row below the strip (no focus trap, no

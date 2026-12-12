@@ -1,8 +1,8 @@
 /* tug-section-label.css — `TugSectionLabel`, the eyebrow over a bucket of rows.
 
-   Every value here arrived unchanged from the two stylesheets that used to
-   spell it — `changes-list.css` and `session-changes-arc-lane.css` — so
-   the extraction is a move, not a redesign.
+   The type is `TugLabel`'s eyebrow volume (`tug-label.css`); this file holds
+   the line around it: the gap, the inset, the space above, the hairline, and
+   the qualifier's and count's quieter ink.
 
    Laws: [L20] owns `--tugx-section-label-*` and composes no other component's
    tokens; [L17] every alias resolves to a base token in one hop. */
@@ -40,11 +40,7 @@ body {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
-  font-size: var(--tug-font-size-2xs);
   font-family: var(--tug-font-family-sans);
-  font-weight: var(--tug-font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   padding: 0 var(--tug-space-sm) var(--tug-space-xs);
   margin-top: var(--tugx-section-label-space-above);
 }
@@ -66,7 +62,15 @@ body {
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-default-rest) */
 .tug-section-label-arc,
-.tug-section-label-qualifier {
+.tug-section-label-qualifier,
+.tug-section-label-count {
   color: var(--tugx-section-label-qualifier);
   font-weight: var(--tug-font-weight-regular);
+}
+
+/* The count sits after the words at the eyebrow's size, in figures that
+   hold their width as it changes. */
+.tug-section-label-count {
+  font-size: var(--tug-font-size-2xs);
+  font-variant-numeric: tabular-nums;
 }

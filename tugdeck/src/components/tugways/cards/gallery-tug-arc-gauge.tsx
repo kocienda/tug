@@ -318,7 +318,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
           1. Interactive sandbox
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Interactive sandbox</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Interactive sandbox</TugLabel>
         <div style={labelStyle}>
           Tune <code>value</code>, density, <code>fillTone</code>, the
           caution / danger thresholds, AND the arc's{" "}
@@ -487,7 +487,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
           2. Scale × threshold matrix
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Scale × threshold matrix
         </TugLabel>
         <div style={labelStyle}>
@@ -612,7 +612,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
           3. Geometry variants
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Geometry variants
         </TugLabel>
         <div style={labelStyle}>
@@ -654,7 +654,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
           4. Segmented mode — categorical breakdown
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Segmented mode (categorical breakdown)
         </TugLabel>
         <div style={labelStyle}>
@@ -706,7 +706,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
           5. `/context`-style breakdown — autocompact-on / off
           ============================================================ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           /context breakdown (autocompact-on / off)
         </TugLabel>
         <div style={labelStyle}>

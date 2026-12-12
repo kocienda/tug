@@ -668,7 +668,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
             controls; the editor itself sits below.
          */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">TugTextEditor</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugTextEditor</TugLabel>
           <div className="gallery-text-editor-stack">
             <div className="gallery-text-editor-toolbar">
               <TugPushButton
@@ -743,7 +743,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
             end.
          */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Insert atom</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Insert atom</TugLabel>
           <div className="gallery-text-editor-atom-row">
             {ATOM_SAMPLES.map((sample) => (
               <TugPushButton
@@ -762,7 +762,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
 
         {/* ---- View controls ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">View</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">View</TugLabel>
           <div className="gallery-text-editor-row">
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Soft wrap text</span>
@@ -807,7 +807,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
 
         {/* ---- Layout ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Layout</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Layout</TugLabel>
           <div className="gallery-text-editor-row">
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Max rows</span>
@@ -847,7 +847,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
 
         {/* ---- Behavior ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Behavior</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Behavior</TugLabel>
           <div className="gallery-text-editor-row">
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Return action</span>
@@ -886,7 +886,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
 
         {/* ---- Style ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">Style</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Style</TugLabel>
           <div className="gallery-text-editor-row">
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Focus style</span>
@@ -915,7 +915,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
 
         {/* ---- Submit counter ---- */}
         <div className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             {`Submits: ${submitCount}`}
           </TugLabel>
         </div>

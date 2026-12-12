@@ -16,7 +16,7 @@
  *
  * The second test reads the `None` line an expanded empty workspace draws in
  * the Cards list. Its look once came from a private `.cards-empty` rule and
- * is now `TugEmptyLine`'s, and its expected values are written here from that
+ * is now `TugStateLine`'s, and its expected values are written here from that
  * earlier rule rather than recorded — flex, centred both ways, 28px minimum
  * height, 10px inline padding, 12px text in the subtle text token — so a
  * re-record cannot launder a different look into the baseline.
@@ -28,8 +28,8 @@
  * @covers tugdeck/src/components/tugways/tug-list-row.css
  * @covers tugdeck/src/components/tugways/rail-list-presentation.ts
  * @covers tugdeck/src/components/cards/cards-card.css
- * @covers tugdeck/src/components/tugways/tug-empty-line.tsx
- * @covers tugdeck/src/components/tugways/tug-empty-line.css
+ * @covers tugdeck/src/components/tugways/tug-state-line.tsx
+ * @covers tugdeck/src/components/tugways/tug-state-line.css
  * @covers tugdeck/src/components/jots/jots-card.css
  */
 

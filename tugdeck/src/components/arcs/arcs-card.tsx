@@ -110,10 +110,11 @@ import {
   RAIL_CARD_CONTENT_CLASS,
   RAIL_CARD_LIST_WRAP_CLASS,
 } from "@/components/tugways/tug-rail-card-shell";
-import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./arcs-card.css";
 
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { TugLabel } from "@/components/tugways/tug-label";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
@@ -693,7 +694,7 @@ function useArcsCommands(
 function SectionTitle({ slot, title, count }: { slot: string; title: string; count: React.ReactNode }): React.ReactElement {
   return (
     <span className="arcs-section-title" data-slot={`arcs-${slot}-head`}>
-      <span className="arcs-shelved-title">{title}</span>
+      <TugLabel size="2xs" volume="eyebrow">{title}</TugLabel>
       <span className="arcs-shelved-count" data-slot={`arcs-${slot}-count`}>
         {count}
       </span>
@@ -873,9 +874,16 @@ function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement 
           name={cycle.name}
           projectDir={cycle.dir}
         />
-        <span className="arcs-shelved-project" data-slot="arcs-shelved-project" title={cycle.project}>
+        <TugLabel
+          size="2xs"
+          volume="eyebrow"
+          maxLines={1}
+          className="arcs-shelved-project"
+          data-slot="arcs-shelved-project"
+          title={cycle.project}
+        >
           {cycle.project}
-        </span>
+        </TugLabel>
       </div>
       <div className="arcs-shelved-line">
         <span className="arcs-shelved-landed" data-slot="arcs-shelved-landed">{cycle.landedText}</span>
@@ -998,9 +1006,16 @@ function ArcsClosedItem({
               name={cycle.name}
               projectDir={cycle.dir}
             />
-            <span className="arcs-shelved-project" data-slot="arcs-closed-project" title={cycle.project}>
+            <TugLabel
+              size="2xs"
+              volume="eyebrow"
+              maxLines={1}
+              className="arcs-shelved-project"
+              data-slot="arcs-closed-project"
+              title={cycle.project}
+            >
               {cycle.project}
-            </span>
+            </TugLabel>
             <CycleRailOptions
               name={cycle.name}
               items={[{ id: "map", label: mapHidden ? "Show Map" : "Hide Map" }]}
@@ -1213,9 +1228,9 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
             data-testid="arcs-card-content"
             data-card-content=""
           >
-            <TugEmptyLine className="arcs-empty" data-slot="arcs-empty">
+            <TugStateLine className="arcs-empty" data-slot="arcs-empty">
               None
-            </TugEmptyLine>
+            </TugStateLine>
           </div>
         </div>
       </ResponderScope>

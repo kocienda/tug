@@ -1,5 +1,5 @@
 /**
- * sheet-header — the read-only sheets' header strip and their notice.
+ * sheet-header — the read-only sheets' header strip.
  *
  * The hooks, skills and memory sheets head their body with one strip: a text
  * column (a summary line, a read-only note) and, at the trailing edge, the
@@ -7,12 +7,6 @@
  * the column, {@link SheetHeaderSummary} its quiet summary line, and
  * {@link SheetHeaderActions} the trailing cluster. Passed as a
  * `TugSheet`'s `header`, the strip also carries the gap above the body.
- *
- * {@link SheetNotice} is the state a sheet shows in place of its content.
- * `layout="placeholder"` (the default) is a listing sheet's loading, empty
- * or error state, centred where the list would be; `layout="line"` is one
- * muted sentence in a sheet whose body is not a list (usage,
- * data visualization).
  *
  * Every part takes a `className`, so a sheet keeps its own class beside the
  * shared one for what is its own.
@@ -108,28 +102,3 @@ export const SheetHeaderSummary = React.forwardRef<HTMLSpanElement, SheetHeaderS
   },
 );
 
-/** Props for {@link SheetNotice}. */
-export interface SheetNoticeProps extends React.HTMLAttributes<HTMLElement> {
-  /** `placeholder` (default) stands in for a list; `line` is one sentence. */
-  layout?: "placeholder" | "line";
-  /** The element: a `p` (default) for a sentence, a `div` for composed content. */
-  as?: "p" | "div";
-  children?: React.ReactNode;
-}
-
-/** The state a sheet shows in place of its content. */
-export const SheetNotice = React.forwardRef<HTMLElement, SheetNoticeProps>(
-  function SheetNotice({ layout = "placeholder", as = "p", className, children, ...rest }, ref) {
-    const Element = as;
-    return (
-      <Element
-        ref={ref as React.Ref<HTMLParagraphElement & HTMLDivElement>}
-        className={cn("sheet-notice", className)}
-        data-layout={layout}
-        {...rest}
-      >
-        {children}
-      </Element>
-    );
-  },
-);

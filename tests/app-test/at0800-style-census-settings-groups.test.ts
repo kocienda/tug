@@ -21,8 +21,9 @@
  * @covers tugdeck/src/components/tugways/cards/settings-general-body.css
  * @covers tugdeck/src/components/tugways/cards/settings-session-card-body.css
  * @covers tugdeck/src/components/tugways/cards/text-card-controls.tsx
- * @covers tugdeck/src/components/tugways/cards/text-card-controls.css
- * @covers tugdeck/src/components/tugways/cards/card-view-controls.css
+ * @covers tugdeck/src/components/tugways/cards/editor-type-controls.tsx
+ * @covers tugdeck/src/components/tugways/cards/settings-general-body.tsx
+ * @covers tugdeck/src/components/tugways/cards/settings-session-card-body.tsx
  * @covers tugdeck/src/components/tugways/cards/image-card-controls.tsx
  * @covers tugdeck/src/components/tugways/cards/pdf-card-controls.tsx
  */
@@ -52,25 +53,25 @@ const SECTIONS: Array<{ tab: string; root: string; groups: string[] }> = [
   {
     tab: "general",
     root: '[data-testid="settings-general"]',
-    groups: [".settings-general-group:nth-of-type(1)"],
+    groups: [".tug-settings-group:nth-of-type(1)"],
   },
   {
     tab: "sessionCard",
     root: '[data-testid="settings-session-card"]',
-    groups: [".settings-session-card-group:nth-of-type(1)"],
+    groups: [".tug-settings-group:nth-of-type(1)"],
   },
   {
     tab: "textCard",
     root: '[data-testid="settings-text-card"]',
     groups: [
-      ".text-card-controls-group:nth-of-type(1)",
-      ".text-card-controls-group-inline",
+      ".tug-settings-group:nth-of-type(1)",
+      '.tug-settings-group[data-layout="inline"]',
     ],
   },
   {
     tab: "viewerCard",
     root: '[data-testid="settings-viewer-card"]',
-    groups: ['[data-testid="image-card-controls"] > .card-view-controls-group:nth-of-type(1)'],
+    groups: ['[data-testid="image-card-controls"] > .tug-settings-group:nth-of-type(1)'],
   },
 ];
 

@@ -198,13 +198,6 @@
    cycle. It is the card's own, in the card's secondary voice: a shelved
    cycle is out of view, and its row is where it is brought back. */
 
-.arcs-shelved-title {
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .arcs-shelved-count {
   font-size: var(--tug-font-size-2xs);
   font-variant-numeric: tabular-nums;
@@ -242,14 +235,6 @@
 .arcs-shelved-project {
   flex: 0 100 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */

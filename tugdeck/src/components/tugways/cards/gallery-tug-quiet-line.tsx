@@ -25,7 +25,7 @@ export function GalleryTugQuietLine() {
   return (
     <div className="cg-content" data-testid="gallery-tug-quiet-line">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Tones</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tones</TugLabel>
         {TONES.map(({ tone, icon, label }) => (
           <TugQuietLine key={tone} tone={tone} icon={icon} label={label} subject={`tone="${tone}"`} />
         ))}
@@ -34,7 +34,7 @@ export function GalleryTugQuietLine() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Slots</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Slots</TugLabel>
         <TugQuietLine icon={<CircleCheck size={16} />} label="Label only" />
         <TugQuietLine
           icon={<Terminal size={16} />}

@@ -114,7 +114,7 @@ export function GalleryPopupButton() {
 
       {/* ---- Standard TugPopupButton (outlined-option) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPopupButton — Convenience Wrapper</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPopupButton — Convenience Wrapper</TugLabel>
         <div className="gpb-demo-row">
           {ALL_SIZES.map((size) => (
             <div key={size} className="gpb-demo-item">
@@ -139,7 +139,7 @@ export function GalleryPopupButton() {
 
       {/* ---- Custom triggers via TugPopupMenu ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugPopupMenu — Direct Usage (Custom Triggers)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPopupMenu — Direct Usage (Custom Triggers)</TugLabel>
         <div className="gpb-demo-row">
           <div className="gpb-demo-item">
             <span className="gpb-demo-label">filled-accent</span>
@@ -257,7 +257,7 @@ export function GalleryPopupButton() {
 
       {/* ---- In-context: control bar mockup ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">In Context — Control Bar</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">In Context — Control Bar</TugLabel>
         <div className="gpb-context-bar">
           <span className="gpb-context-label">Emphasis</span>
           <div className="gpb-button-wrapper">

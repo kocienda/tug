@@ -69,14 +69,14 @@ export function GalleryTugFindBar() {
   return (
     <div className="cg-content" data-testid="gallery-tug-find-bar">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Find</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Find</TugLabel>
         <FindHost replace={false} label="Find in snippet" />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Find and replace</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Find and replace</TugLabel>
         <FindHost replace label="Find in snippet" />
       </div>
     </div>

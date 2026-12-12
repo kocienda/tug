@@ -113,7 +113,7 @@ export function GalleryBox() {
 
       {/* ---- Variants ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Variants</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
 
           {/* plain */}
@@ -162,7 +162,7 @@ export function GalleryBox() {
 
       {/* ---- Label Positions ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Label Positions</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Label Positions</TugLabel>
         <div style={{ display: "flex", flexDirection: "row", gap: "24px", alignItems: "flex-start" }}>
 
           {/* legend (in border line) */}
@@ -194,7 +194,7 @@ export function GalleryBox() {
 
       {/* ---- Nested Boxes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Nested Boxes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Nested Boxes</TugLabel>
         <TugBox variant="bordered" label="Account Settings">
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             <TugCheckbox label="Enable notifications" checked={nestedCb} senderId={nestedCbId} />
@@ -222,7 +222,7 @@ export function GalleryBox() {
 
       {/* ---- Interactive Disable Toggle ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled Cascade</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled Cascade</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <TugSwitch
             label="Enable settings"
@@ -268,7 +268,7 @@ export function GalleryBox() {
 
       {/* ---- Rounded ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Border Radius</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Border Radius</TugLabel>
         <div style={{ display: "flex", flexDirection: "row", gap: "16px", flexWrap: "wrap", alignItems: "flex-start" }}>
           {(["none", "sm", "md", "lg", "full"] as const).map((r) => (
             <div key={r} style={{ width: "180px" }}>
@@ -285,7 +285,7 @@ export function GalleryBox() {
 
       {/* ---- Settings group ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugSettingsGroup</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugSettingsGroup</TugLabel>
         <div style={{ width: "420px", paddingTop: "8px" }}>
           <TugSettingsGroup label="Editing">
             <TugCheckbox label="Auto-save" checked={true} />

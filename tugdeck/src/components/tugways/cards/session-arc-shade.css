@@ -227,14 +227,6 @@ body {
   border-bottom: 1px solid var(--tugx-arc-shade-rule);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-arc-shade-label {
-  font-size: var(--tug-font-size-2xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
 /* The lowering control holds the header's trailing edge. */
 .session-arc-shade-lower {
   flex: none;

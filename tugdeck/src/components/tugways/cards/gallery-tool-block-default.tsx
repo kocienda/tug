@@ -132,7 +132,7 @@ function Variant({ title, props, last }: VariantProps): React.ReactElement {
   return (
     <>
       <div className="cg-section gallery-tool-block-default-variant">
-        <TugLabel className="cg-section-title">{title}</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{title}</TugLabel>
         <DefaultToolBlock {...props} />
       </div>
       {last ? null : <TugSeparator />}

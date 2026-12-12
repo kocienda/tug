@@ -4,104 +4,16 @@
    Three stacked groups: Response (transcript magnification plus the
    inter-entry margin slider), Prompt Editor (typography, view toggles, and
    submit-key policy), and AI Model (deck-default chips). Hosted by the
-   Settings card's Session Card section. Each group is a `TugSettingsGroup`,
-   its controls left-aligned inside.
+   Settings card's Session Card section. The panel is a `TugSettingsStack` of
+   `TugSettingsGroup`s laid out on the settings rows; this file holds only
+   the AI block's width and the submit-key table.
    ----------------------------------------------------------------------------- */
-
-.settings-session-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xl);
-  /* Room for the first box's legend, which overhangs above its border. */
-  padding-top: var(--tug-space-md);
-}
-
-/* Label + track on one row, the track claiming the rest of the box. The
-   box body packs its children to the start, so the grid has to claim the
-   width itself for the track to span. */
-.settings-session-card-slider-grid {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--tug-space-md);
-  row-gap: var(--tug-space-md);
-  align-items: center;
-  width: 100%;
-}
-
-.settings-session-card-slider-label {
-  font-size: var(--tug-font-size-sm, 0.875rem);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.settings-session-card-slider {
-  min-width: 0;
-}
 
 /* The AI Model channels, inline. The box body packs its children to the
    start, so the stack has to claim the width itself for the model list and
    the effort track to span the box. */
 .settings-session-card-ai {
   width: 100%;
-}
-
-/* Typography popups on one row. */
-.settings-session-card-row {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: flex-end;
-  gap: var(--tug-space-md);
-}
-
-/* The battery floor: a label and a choice group, centred on each other
-   (the popup row above aligns to the bottom edge, which drops a label
-   below the middle of the taller group). */
-.settings-session-card-floor-row {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--tug-space-md);
-}
-
-/* The TugPopupButton applies the className we pass directly to the
-   trigger TugButton, so `.settings-session-card-popup-*` selects the
-   button itself (no descendant). We pin a `min-width` per popup so
-   toggling between options never reflows the row — the button stays
-   at the width of its widest option. Numbers come from the option
-   labels: the longest Font label is `IBM Plex Sans` (~13 chars at
-   sm size). */
-.settings-session-card-popup {
-  min-width: 6.5rem;
-}
-
-.settings-session-card-popup-font {
-  min-width: 9.5rem;
-}
-
-.settings-session-card-popup-size {
-  min-width: 6rem;
-}
-
-/* View switches on one row, sized to their labels. */
-.settings-session-card-switches {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--tug-space-xl);
-  row-gap: var(--tug-space-md);
-}
-
-/* Spaces per tab — label + number field on their own row, under the
-   switches. A bare number field lined up with the switches would read as
-   one of them. */
-.settings-session-card-tabsize {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--tug-space-md);
-  margin-top: var(--tug-space-md);
 }
 
 /* Submit-key option groups — a label + choice-group pair per physical

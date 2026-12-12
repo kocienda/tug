@@ -49,14 +49,13 @@
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context                                                         |
  * |------------------------------------------------|--------------------------------------------------|---------------|-----------------------------------------------------------------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile, .tug-cycle-map-seal (color)                |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile (color)                                     |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile[data-state="waiting" | "dropped"] (color, border-color), [data-chosen] tile and seal (outline) |
  * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="ready"] > .tug-cycle-map-tile-mark (color)         |
  * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] > .tug-cycle-map-tile-mark (color)        |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="ready"] tile (border-color)                        |
  * | --tug7-element-tone-border-normal-active-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="running"] tile (border-color)                      |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] tile (border-color)                       |
- * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | .tug-cycle-map-seal (border)                                    |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background)         |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill)            |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-met] (stroke, fill)                    |
@@ -64,7 +63,7 @@
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill)                    |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="fresh"] (background)              |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="stale" | "proposed"] (background) |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .tug-cycle-map-seal[data-hue] (border), .tug-cycle-map-tile-wants > span (background) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .tug-cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), on the shade's ground |
@@ -437,23 +436,17 @@
 
 /* ---- Seals -------------------------------------------------------------- */
 
-/* A sketch's seal: a wire runs from it to each entry it heads. */
+/* A sketch's seal: a wire runs from it to each entry it heads. The press is
+   placed and chosen; the seal it holds is `TugSeal`'s tile, and the press
+   takes exactly its box, round, so the chosen ring hugs it. */
 .tug-cycle-map-seal {
   position: absolute;
-  box-sizing: border-box;
-  border: 1.5px solid var(--tug7-element-tone-border-normal-data-rest);
+  display: flex;
   border-radius: 50%;
-  background: var(--tugx-block-chrome-bg);
-  color: var(--tugx-block-text-color);
-  font-size: var(--tugx-cycle-map-seal-size, var(--tug-font-size-sm));
-  font-weight: var(--tug-font-weight-semibold);
-  /* The padding the seal has always worn — a button's own — stated, since
-     the bare press's reset zeroes it and the letter sits by it. */
-  padding: 2px 6px 3px;
+  --tugx-seal-font-size: var(--tugx-cycle-map-seal-size, var(--tug-font-size-sm));
 }
 
-/* A seal that wears its want's colour, on its edge. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-seal[data-hue] {
-  border-color: var(--tugx-cycle-map-hue);
+/* The tile fills the box the layout gave its press. */
+.tug-seal.tug-cycle-map-seal-face {
+  flex: 1 1 auto;
 }

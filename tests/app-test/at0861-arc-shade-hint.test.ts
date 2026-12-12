@@ -13,7 +13,7 @@
  *      binds one.
  *
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade-content.tsx
- * @covers tugdeck/src/components/tugways/tug-empty-line.tsx
+ * @covers tugdeck/src/components/tugways/tug-state-line.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

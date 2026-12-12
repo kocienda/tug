@@ -41,24 +41,28 @@
  * Laws: store snapshots enter via `useSyncExternalStore` [L02]; the
  * controls dispatch through the chain to this panel's
  * `useResponderForm` responder ([L11]); layout lives in
- * settings-session-card-body.css [L06].
+ * the settings rows, and the panel's own rules in settings-session-card-body.css [L06].
  *
  * @module components/tugways/cards/settings-session-card-body
  */
 
 import React, { useEffect, useId, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { TugSettingsGroup } from "../tug-settings-group";
+import {
+  TugSettingsGrid,
+  TugSettingsGroup,
+  TugSettingsRow,
+  TugSettingsStack,
+  TugSettingsSwitches,
+} from "../tug-settings-group";
 import { TugChoiceGroup } from "../tug-choice-group";
 import { TugOptionGroup } from "../tug-option-group";
 import { TugLabel } from "../tug-label";
-import { TugPopupButton } from "../tug-popup-button";
 import { TugSlider } from "../tug-slider";
 import { TugSwitch } from "../tug-switch";
-import { TugValueInput } from "../tug-value-input";
 import { useResponderForm } from "../use-responder-form";
 import { AiConfigEditor } from "./ai-config-editor";
-import { EDITOR_FONT_OPTIONS, FONT_SIZE_OPTIONS } from "./editor-font-options";
+import { EditorFontRow, EditorTabSizeRow } from "./editor-type-controls";
 import { clampEditorTabSize, EditorSettingsStore } from "@/lib/editor-settings-store";
 import { TranscriptSettingsStore } from "@/lib/transcript-settings-store";
 import { DefaultsMetadataAdapter } from "@/lib/defaults-metadata-adapter";
@@ -321,25 +325,24 @@ export function SettingsSessionCardBody() {
 
   return (
     <ResponderScope>
-      <div
+      <TugSettingsStack
+        legendRoom
         className="settings-session-card"
         data-testid="settings-session-card"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
         <TugSettingsGroup
           label="Transcript"
-          className="settings-session-card-group"
         >
           {/* Label + slider on one row, the slider taking the rest of the
-              width (see the grid in settings-session-card-body.css).
+              width.
               Magnification scales the whole transcript subtree (CSS `zoom`
               on `.session-card-transcript`) per card; the macOS app's View
               › Zoom (a transform on the deck root) still scales the entire
               window and composes with this. */}
-          <div className="settings-session-card-slider-grid">
-            <span className="settings-session-card-slider-label">Magnification</span>
+          <TugSettingsGrid fill>
+            <TugSettingsRow label="Magnification">
             <TugSlider
-              className="settings-session-card-slider"
               value={transcriptSettings.magnification}
               min={0.5}
               max={1.5}
@@ -349,33 +352,21 @@ export function SettingsSessionCardBody() {
               valueWidth="3.5rem"
               formatter={MAGNIFICATION_FORMATTER}
             />
-          </div>
+            </TugSettingsRow>
+          </TugSettingsGrid>
         </TugSettingsGroup>
 
         <TugSettingsGroup
           label="Prompt Editor"
-          className="settings-session-card-group"
         >
-          <div className="settings-session-card-row">
-            <TugPopupButton
-              className="settings-session-card-popup settings-session-card-popup-font"
-              topLabel="Font"
-              label={EDITOR_FONT_OPTIONS.find(f => f.value === editorSettings.fontId)?.label ?? "Font"}
-              items={EDITOR_FONT_OPTIONS}
-              senderId={fontPopupId}
-              size="sm"
-            />
-            <TugPopupButton
-              className="settings-session-card-popup settings-session-card-popup-size"
-              topLabel="Size"
-              label={`${editorSettings.fontSize}px`}
-              items={FONT_SIZE_OPTIONS}
-              senderId={fontSizePopupId}
-              size="sm"
-            />
-          </div>
+          <EditorFontRow
+            fontId={editorSettings.fontId}
+            fontSize={editorSettings.fontSize}
+            fontSenderId={fontPopupId}
+            sizeSenderId={fontSizePopupId}
+          />
 
-          <div className="settings-session-card-switches">
+          <TugSettingsSwitches>
             <TugSwitch
               label="Soft wrap text"
               checked={editorSettings.lineWrap}
@@ -401,23 +392,11 @@ export function SettingsSessionCardBody() {
               size="md"
               data-testid="prompt-editor-option-soft-tabs"
             />
-          </div>
+          </TugSettingsSwitches>
 
-          {/* Spaces per tab — the indent unit the Tab key inserts when
-              auto-expand is on, and the render width of a literal tab
-              either way. Its own row: a number field beside four
-              switches reads as a fifth switch otherwise. */}
-          <div className="settings-session-card-tabsize">
-            <TugLabel size="sm">Spaces per tab</TugLabel>
-            <TugValueInput
-              value={editorSettings.tabSize}
-              senderId={tabSizeId}
-              min={1}
-              max={16}
-              step={1}
-              size="sm"
-            />
-          </div>
+          {/* Its own row: a number field beside four switches reads as a
+              fifth switch otherwise. */}
+          <EditorTabSizeRow value={editorSettings.tabSize} senderId={tabSizeId} />
 
           {/* Submit-key policy. One option group per physical key; the
               default (today's behavior) is the first option in each.
@@ -474,12 +453,11 @@ export function SettingsSessionCardBody() {
 
         <TugSettingsGroup
           label="Usage Limits"
-          className="settings-session-card-group"
           data-testid="settings-auto-resume-group"
         >
           {/* When a usage limit refuses a turn, tugcast arms a resume at the
               reset; these are what it reads ([B03], [B11]). */}
-          <div className="settings-session-card-switches">
+          <TugSettingsSwitches>
             <TugSwitch
               label="Auto-resume after a usage limit"
               checked={autoResume}
@@ -494,14 +472,13 @@ export function SettingsSessionCardBody() {
               size="md"
               data-testid="settings-keep-awake"
             />
-          </div>
+          </TugSettingsSwitches>
           <TugLabel size="sm" volume="calm">
             Closing the lid still puts the Mac to sleep. A resume more than ten
             minutes late is not sent; its offer asks instead.
           </TugLabel>
           {hasBattery ? (
-            <div className="settings-session-card-floor-row" data-testid="settings-battery-floor">
-              <span className="settings-session-card-slider-label">Stop keeping awake below</span>
+            <TugSettingsRow label="Stop keeping awake below" data-testid="settings-battery-floor">
               <TugChoiceGroup
                 size="sm"
                 senderId={batteryFloorId}
@@ -510,13 +487,12 @@ export function SettingsSessionCardBody() {
                 aria-label="Stop keeping awake below"
                 items={BATTERY_FLOOR_CHOICES}
               />
-            </div>
+            </TugSettingsRow>
           ) : null}
         </TugSettingsGroup>
 
         <TugSettingsGroup
           label="AI Model"
-          className="settings-session-card-group"
         >
           {/* Defaults new cards adopt on first open — a card already carrying
               its own remembered value keeps it. The mixer's editor itself,
@@ -536,7 +512,6 @@ export function SettingsSessionCardBody() {
 
         <TugSettingsGroup
           label="Compaction"
-          className="settings-session-card-group"
           data-testid="settings-compaction-group"
         >
           {/* A family, not a version: the floor rolls forward with each
@@ -561,7 +536,6 @@ export function SettingsSessionCardBody() {
 
         <TugSettingsGroup
           label="Arc Models"
-          className="settings-session-card-group"
           data-testid="settings-arc-models-group"
         >
           {/* Families, not versions: a checked family is offered at its
@@ -584,7 +558,7 @@ export function SettingsSessionCardBody() {
               : "The model list becomes available after the first request to Claude."}
           </TugLabel>
         </TugSettingsGroup>
-      </div>
+      </TugSettingsStack>
     </ResponderScope>
   );
 }

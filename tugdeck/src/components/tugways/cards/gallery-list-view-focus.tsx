@@ -126,7 +126,7 @@ export function GalleryListViewFocus(): React.ReactElement {
     <div className="cg-content" data-testid="gallery-list-view-focus">
       {/* ---- Container stop — ring on the list, cursor + descend ---- */}
       <div className="cg-section" data-testid="lv-focus-container-demo">
-        <TugLabel className="cg-section-title" data-testid="lv-focus-container-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="lv-focus-container-title">
           Container stop — ring on the list, arrows move the cursor
         </TugLabel>
         <div style={{ height: "180px" }}>
@@ -145,7 +145,7 @@ export function GalleryListViewFocus(): React.ReactElement {
 
       {/* ---- Input-subordinate — list contributes no Tab stop ---- */}
       <div className="cg-section" data-testid="lv-focus-subordinate-demo">
-        <TugLabel className="cg-section-title" data-testid="lv-focus-subordinate-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="lv-focus-subordinate-title">
           Input-subordinate — list adds no Tab stop
         </TugLabel>
         <div style={{ height: "180px" }}>

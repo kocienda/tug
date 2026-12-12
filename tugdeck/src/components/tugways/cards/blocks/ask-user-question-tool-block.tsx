@@ -105,6 +105,7 @@ import type { ControlRequestForward } from "@/lib/code-session-store";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
+import { TugInlineAlert } from "../../tug-inline-alert";
 
 // ---------------------------------------------------------------------------
 // Wire-shape narrowing
@@ -702,13 +703,7 @@ function SalvageWizard({
       className="ask-user-question-tool-block-salvage"
       data-slot="ask-user-question-tool-block-salvage"
     >
-      <div
-        className="ask-user-question-tool-block-salvage-banner"
-        data-slot="ask-user-question-tool-block-salvage-banner"
-        role="status"
-      >
-        {bannerText}
-      </div>
+      <TugInlineAlert tone="caution" title={bannerText} />
       <ol
         className="ask-user-question-tool-block-salvage-list"
         data-slot="ask-user-question-tool-block-salvage-list"

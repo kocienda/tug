@@ -1,0 +1,126 @@
+/* @tug-pairings {
+  --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-raised-rest  | decorative
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | content
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                                        | Surface                                           | Role       | Context                                          |
+ * |----------------------------------------------------------------|---------------------------------------------------|------------|--------------------------------------------------|
+ * | --tug7-element-tone-border-normal-data-rest                    | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-seal (border-color), in a session identity run |
+ * | --tug7-element-tone-border-normal-data-rest                    | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-seal (border-color), on a cycle surface     |
+ * | --tug7-element-tone-border-normal-data-rest                    | --tug7-surface-global-primary-normal-raised-rest  | decorative | .tug-seal[data-shape="tile"] (border-color)      |
+ * | --tug7-element-global-text-normal-default-rest                 | --tug7-surface-global-primary-normal-raised-rest  | content    | .tug-seal[data-shape="tile"] (color)             |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-seal[data-hue] (border-color)               |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-seal[data-hue] (border-color)               |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative | .tug-seal[data-shape="tile"][data-hue] (border-color) |
+ *
+ * The edge only frames the mark; a ring's mark is in the host's ink, so it
+ * reads at the host's contrast, and a tile's is the default ink on its own
+ * raised ground.
+ */
+
+/* tug-seal.css — a mark in a ring of a series hue.
+
+   The one palette for every seal. A host sizes a ring with `--tugx-seal-size`
+   and either shape's mark with `--tugx-seal-font-size`, on its own class.
+
+   Laws: [L06] hue and shape keyed on `data-*`; [L16] pairings declared;
+   [L19] component authoring guide; [L20] owns `--tugx-seal-*`. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  border: 1.5px solid var(--tug7-element-tone-border-normal-data-rest);
+  border-radius: 50%;
+  font-size: var(--tugx-seal-font-size, 10px);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  user-select: none;
+}
+
+.tug-seal[data-shape="ring"] {
+  inline-size: var(--tugx-seal-size, 22px);
+  block-size: var(--tugx-seal-size, 22px);
+}
+
+/* The tile: the mark padded to its own width, on the raised ground. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-seal[data-shape="tile"] {
+  padding: 2px 6px 3px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tugx-seal-font-size, var(--tug-font-size-sm));
+  line-height: normal;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="1"] {
+  border-color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="2"] {
+  border-color: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="3"] {
+  border-color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="4"] {
+  border-color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="5"] {
+  border-color: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="6"] {
+  border-color: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="7"] {
+  border-color: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-seal[data-hue="8"] {
+  border-color: var(--tug7-element-chart-fill-normal-series8-rest);
+}

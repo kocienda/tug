@@ -30,7 +30,7 @@ export function GalleryTugSheetScaffold() {
   return (
     <div className="cg-content" data-testid="gallery-tug-sheet-scaffold">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Header, scrolling body, footer</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Header, scrolling body, footer</TugLabel>
         <div style={boxStyle}>
           <TugSheetScaffold
             header={<TugLabel>Pinned header</TugLabel>}
@@ -46,7 +46,7 @@ export function GalleryTugSheetScaffold() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Body only</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Body only</TugLabel>
         <div style={{ ...boxStyle, height: "120px" }}>
           <TugSheetScaffold>
             <TugLabel size="2xs">A scaffold with neither header nor footer is a scrolling body.</TugLabel>

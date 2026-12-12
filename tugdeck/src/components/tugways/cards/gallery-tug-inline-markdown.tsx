@@ -25,7 +25,7 @@ export function GalleryTugInlineMarkdown() {
   return (
     <div className="cg-content" data-testid="gallery-tug-inline-markdown">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Runs</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Runs</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {SAMPLES.map((text) => (
             <div key={text}>

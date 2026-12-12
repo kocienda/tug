@@ -217,8 +217,7 @@
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .usage-sheet-period-meta {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-xs);
+  --tugx-meta-run-size: var(--tug-font-size-xs);
 }
 
 .usage-sheet-chars {
@@ -269,14 +268,6 @@
   color: var(--tug7-element-global-text-normal-default-rest);
   font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-medium);
-}
-
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
-.usage-sheet-table-col {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* One `name … pct` row with a dotted leader between them. */

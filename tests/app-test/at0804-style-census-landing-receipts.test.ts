@@ -8,7 +8,9 @@
  * code run inside it that takes the line's face rather than the code one);
  * those now live in `receipt-header.css`. The no-git and non-repo notices were
  * two files differing by one rule; they are now one `RepoNotice` with a
- * `kind`. The one claim worth pinning is that nothing a user can see moved.
+ * `kind`, drawn as a `TugInlineAlert`, whose look was re-recorded when it
+ * took the alert's. The one claim worth pinning is that nothing a user can
+ * see moved unrecorded.
  * This file appends one settled exchange of each landing verb to a bound
  * transcript, reads a fixed property list off each receipt's header, raises
  * the no-git notice in the Changes shade, reads it too, and compares the lot
@@ -165,6 +167,10 @@ describe.skipIf(!SHOULD_RUN)("at0804 — style census: landing receipts", () => 
         Object.assign(reading, await censusRead(body, entries));
 
         // The no-git notice, raised in the Changes shade the way at0443 does.
+        // The card was bound by resume, so the restore gate is up until the
+        // replay settles, and a click before then reaches the gate rather
+        // than the editor, leaving the chord below with no first responder.
+        await restoreSettled(app, "S");
         await body.waitForCondition<boolean>(exists(EDITOR), { timeoutMs: 10_000 });
         // The card was bound in resume mode, which stands the restore gate; its
         // overlay takes native presses until the replay settles.
@@ -184,11 +190,10 @@ describe.skipIf(!SHOULD_RUN)("at0804 — style census: landing receipts", () => 
         await body.waitForCondition<boolean>(exists(NO_GIT), { timeoutMs: 8_000 });
         Object.assign(reading, await censusRead(body, [
           { selector: NO_GIT },
-          { selector: `${NO_GIT} > :nth-child(1)` },
-          { selector: `${NO_GIT} > :nth-child(1) > :nth-child(1)` },
-          { selector: `${NO_GIT} > :nth-child(1) > :nth-child(1) > :nth-child(1)` },
-          { selector: `${NO_GIT} > :nth-child(1) > :nth-child(1) > :nth-child(2)` },
-          { selector: `${NO_GIT} > :nth-child(1) > :nth-child(2)` },
+          { selector: `${NO_GIT} .tug-inline-alert-body` },
+          { selector: `${NO_GIT} .tug-inline-alert-title` },
+          { selector: `${NO_GIT} .tug-inline-alert-message` },
+          { selector: `${NO_GIT} .tug-inline-alert-actions` },
         ]));
 
         expectCensus("landing-receipts", reading);

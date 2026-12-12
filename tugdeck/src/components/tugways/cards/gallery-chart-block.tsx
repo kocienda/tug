@@ -205,7 +205,7 @@ export function GalleryChartBlock(): React.ReactElement {
         <React.Fragment key={section.title}>
           {i > 0 ? <TugSeparator /> : null}
           <div className="cg-section">
-            <TugLabel className="cg-section-title">{section.title}</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{section.title}</TugLabel>
             <ChartBlock source={section.source} />
           </div>
         </React.Fragment>

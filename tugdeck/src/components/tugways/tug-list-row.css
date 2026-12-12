@@ -234,10 +234,9 @@ body {
      content instead of sinking behind the whole row. */
   position: relative;
   z-index: 0;
-  /* Rows size to their content by default (`auto`). A consumer that
-     wants uniform row heights across a list — e.g. a single-line row
-     standing alongside two-line rows — sets `--tugx-list-row-min-height`
-     on the list; shorter rows then fill to it, center-aligned. */
+  /* Rows size to their content by default (`auto`). A row that should
+     stand level with taller neighbours takes the `minHeight` prop
+     (below); shorter rows then fill to it, center-aligned. */
   min-height: var(--tugx-list-row-min-height, auto);
   padding: var(--tugx-list-row-padding-block) var(--tugx-list-row-padding-inline);
   /* Extra start padding holds the leading focus-accessory gutter (see the token).
@@ -250,6 +249,34 @@ body {
      color-only per [L15]. */
   transition: background-color 100ms ease, border-color 100ms ease,
     --tugx-list-row-selection-fill 100ms ease;
+}
+
+/* ---- Alignment (`align`) ---- */
+.tug-list-row[data-align="start"] {
+  align-items: flex-start;
+}
+
+/* ---- Height floor (`minHeight`) ----
+   `two-line` is a row carrying a title and a description. `control` is the
+   tallest thing a row can carry, a 2xs button, plus the row's own block
+   padding on both sides — in the terms each part is authored in, so a change
+   to button geometry or row density follows instead of drifting against a
+   literal. `--tug-button-2xs-height` is a geometry token published on `body`. */
+.tug-list-row[data-min-height="two-line"] {
+  --tugx-list-row-min-height: 3.5rem;
+}
+.tug-list-row[data-min-height="control"] {
+  --tugx-list-row-min-height: calc(
+    var(--tug-button-2xs-height) + 2 * var(--tugx-list-row-padding-block)
+  );
+}
+
+/* ---- Hover surface (`hover`) ----
+   `raised` is for a row whose whole body is a click target: the hover is an
+   affordance the reader is meant to see, not a graze, so it rises to the
+   item-group row-hover wash, authored per theme in both polarities. */
+.tug-list-row[data-hover="raised"] {
+  --tugx-list-row-flush-hover-bg: var(--tugx-key-cursor-surface);
 }
 
 /* ---- Slots ---- */

@@ -55,6 +55,8 @@
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/arcs/arcs-projection.ts
+ * @covers tugdeck/src/components/tugways/tug-seal.tsx
+ * @covers tugdeck/src/components/tugways/tug-seal.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
  * @covers tugdeck/src/components/tugways/tug-accordion.tsx
@@ -67,7 +69,6 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.css
- * @covers tugdeck/src/components/tugways/cycle-surface/cycle-seal.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-entry-mark.tsx
  */
 
@@ -298,7 +299,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
             { selector: `${PIN} [data-slot="cycle-surface-header"]` },
             { selector: `${PIN} [data-slot="cycle-surface-name"]` },
             { selector: `${PIN} [data-slot="cycle-surface-project"]` },
-            { selector: SEALS },
+            { selector: `${SEALS} .tug-seal` },
             { selector: tileOf(1) },
             { selector: `${SURFACE} [data-slot="cycle-map-well"]` },
             // The `…` button is a TugIconButton, read here only for where it

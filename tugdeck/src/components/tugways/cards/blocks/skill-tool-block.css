@@ -1,6 +1,6 @@
 /* @tug-pairings: none — `SkillToolBlock` is pure composition over
  * `BlockChrome`, the `body-bits/` primitives (`BlockBody`,
- * `BlockFieldRow`), and `TugMarkdownBlock` for the long-args
+ * `TugKeyValueRow`), and `TugMarkdownBlock` for the long-args
  * variant. The only wrapper-local rule is the margin reset on the
  * embedded markdown body so it sits flush within the stacked row.
  */
@@ -12,7 +12,7 @@
  * to live here moved to a shared primitive:
  *
  *   - body container → `BlockBody`
- *   - row layout (inline / stacked) → `BlockFieldRow`
+ *   - row layout (inline / stacked) → `TugKeyValueRow`
  *   - mono `<code>` values → the row's descendant selector
  *
  * The only remaining wrapper-local concern is the embedded
@@ -30,7 +30,7 @@
 
 /* ============================================================================
    Long-args markdown body — strip its outer margin so the fenced code
-   block sits flush within the stacked `BlockFieldRow` it lives in.
+   block sits flush within the stacked `TugKeyValueRow` it lives in.
    ========================================================================= */
 
 .skill-tool-block-args-markdown {

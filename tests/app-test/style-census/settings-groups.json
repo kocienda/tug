@@ -1,5 +1,5 @@
 {
-  "[data-testid=\"settings-general\"] .settings-general-group:nth-of-type(1)": {
+  "[data-testid=\"settings-general\"] .tug-settings-group:nth-of-type(1)": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.5 0.02 263.333344)",
@@ -46,7 +46,7 @@
     "text-transform": "none",
     "width": "603.28125px"
   },
-  "[data-testid=\"settings-general\"] .settings-general-group:nth-of-type(1) > .tug-box-body": {
+  "[data-testid=\"settings-general\"] .tug-settings-group:nth-of-type(1) > .tug-box-body": {
     "align-items": "flex-start",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -93,7 +93,7 @@
     "text-transform": "none",
     "width": "553.28125px"
   },
-  "[data-testid=\"settings-general\"] .settings-general-group:nth-of-type(1) > .tug-box-legend": {
+  "[data-testid=\"settings-general\"] .tug-settings-group:nth-of-type(1) > .tug-box-legend": {
     "align-items": "normal",
     "background-color": "oklch(0.31 0.01 263.333344)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -140,7 +140,7 @@
     "text-transform": "uppercase",
     "width": "198.3125px"
   },
-  "[data-testid=\"settings-session-card\"] .settings-session-card-group:nth-of-type(1)": {
+  "[data-testid=\"settings-session-card\"] .tug-settings-group:nth-of-type(1)": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.5 0.02 263.333344)",
@@ -187,7 +187,7 @@
     "text-transform": "none",
     "width": "603.28125px"
   },
-  "[data-testid=\"settings-session-card\"] .settings-session-card-group:nth-of-type(1) > .tug-box-body": {
+  "[data-testid=\"settings-session-card\"] .tug-settings-group:nth-of-type(1) > .tug-box-body": {
     "align-items": "flex-start",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -234,7 +234,7 @@
     "text-transform": "none",
     "width": "553.28125px"
   },
-  "[data-testid=\"settings-session-card\"] .settings-session-card-group:nth-of-type(1) > .tug-box-legend": {
+  "[data-testid=\"settings-session-card\"] .tug-settings-group:nth-of-type(1) > .tug-box-legend": {
     "align-items": "normal",
     "background-color": "oklch(0.31 0.01 263.333344)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -281,7 +281,7 @@
     "text-transform": "uppercase",
     "width": "83.953125px"
   },
-  "[data-testid=\"settings-text-card\"] .text-card-controls-group-inline": {
+  "[data-testid=\"settings-text-card\"] .tug-settings-group[data-layout=\"inline\"]": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.5 0.02 263.333344)",
@@ -328,7 +328,7 @@
     "text-transform": "none",
     "width": "603.28125px"
   },
-  "[data-testid=\"settings-text-card\"] .text-card-controls-group-inline > .tug-box-body": {
+  "[data-testid=\"settings-text-card\"] .tug-settings-group[data-layout=\"inline\"] > .tug-box-body": {
     "align-items": "center",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -375,7 +375,7 @@
     "text-transform": "none",
     "width": "553.28125px"
   },
-  "[data-testid=\"settings-text-card\"] .text-card-controls-group-inline > .tug-box-legend": {
+  "[data-testid=\"settings-text-card\"] .tug-settings-group[data-layout=\"inline\"] > .tug-box-legend": {
     "align-items": "normal",
     "background-color": "oklch(0.31 0.01 263.333344)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -422,7 +422,7 @@
     "text-transform": "uppercase",
     "width": "100.46875px"
   },
-  "[data-testid=\"settings-text-card\"] .text-card-controls-group:nth-of-type(1)": {
+  "[data-testid=\"settings-text-card\"] .tug-settings-group:nth-of-type(1)": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.5 0.02 263.333344)",
@@ -469,7 +469,7 @@
     "text-transform": "none",
     "width": "603.28125px"
   },
-  "[data-testid=\"settings-text-card\"] .text-card-controls-group:nth-of-type(1) > .tug-box-body": {
+  "[data-testid=\"settings-text-card\"] .tug-settings-group:nth-of-type(1) > .tug-box-body": {
     "align-items": "flex-start",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -516,7 +516,7 @@
     "text-transform": "none",
     "width": "553.28125px"
   },
-  "[data-testid=\"settings-text-card\"] .text-card-controls-group:nth-of-type(1) > .tug-box-legend": {
+  "[data-testid=\"settings-text-card\"] .tug-settings-group:nth-of-type(1) > .tug-box-legend": {
     "align-items": "normal",
     "background-color": "oklch(0.31 0.01 263.333344)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -563,7 +563,7 @@
     "text-transform": "uppercase",
     "width": "88.921875px"
   },
-  "[data-testid=\"settings-viewer-card\"] [data-testid=\"image-card-controls\"] > .card-view-controls-group:nth-of-type(1)": {
+  "[data-testid=\"settings-viewer-card\"] [data-testid=\"image-card-controls\"] > .tug-settings-group:nth-of-type(1)": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.5 0.02 263.333344)",
@@ -610,7 +610,7 @@
     "text-transform": "none",
     "width": "603.28125px"
   },
-  "[data-testid=\"settings-viewer-card\"] [data-testid=\"image-card-controls\"] > .card-view-controls-group:nth-of-type(1) > .tug-box-body": {
+  "[data-testid=\"settings-viewer-card\"] [data-testid=\"image-card-controls\"] > .tug-settings-group:nth-of-type(1) > .tug-box-body": {
     "align-items": "flex-start",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.93 0.01 260)",
@@ -657,7 +657,7 @@
     "text-transform": "none",
     "width": "553.28125px"
   },
-  "[data-testid=\"settings-viewer-card\"] [data-testid=\"image-card-controls\"] > .card-view-controls-group:nth-of-type(1) > .tug-box-legend": {
+  "[data-testid=\"settings-viewer-card\"] [data-testid=\"image-card-controls\"] > .tug-settings-group:nth-of-type(1) > .tug-box-legend": {
     "align-items": "normal",
     "background-color": "oklch(0.31 0.01 263.333344)",
     "border-bottom-color": "oklch(0.93 0.01 260)",

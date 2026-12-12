@@ -189,6 +189,7 @@ export function ArcPickerSheet({
     <div className="arc-picker-sheet" data-slot="arc-picker-sheet">
       <TugListView<ArcPickerDataSource>
         ref={listRef}
+        scrollKey="arc-picker-sheet"
         dataSource={dataSource}
         delegate={delegate}
         cellRenderers={ARC_PICKER_CELL_RENDERERS}

@@ -50,7 +50,7 @@ export function GalleryContextMenu() {
 
       {/* ---- 1. Basic ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Basic</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Basic</TugLabel>
         <div style={{ maxWidth: "480px" }}>
           <PdfContextMenu
             items={[
@@ -68,7 +68,7 @@ export function GalleryContextMenu() {
 
       {/* ---- 2. With Icons ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">With Icons</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With Icons</TugLabel>
         <div style={labelStyle}>icon prop — lucide-react icons rendered before the label</div>
         <div style={{ maxWidth: "480px" }}>
           <PdfContextMenu
@@ -87,7 +87,7 @@ export function GalleryContextMenu() {
 
       {/* ---- 3. With Shortcuts ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">With Shortcuts</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With Shortcuts</TugLabel>
         <div style={labelStyle}>shortcut prop — keyboard hint rendered after the label</div>
         <div style={{ maxWidth: "480px" }}>
           <PdfContextMenu
@@ -106,7 +106,7 @@ export function GalleryContextMenu() {
 
       {/* ---- 4. Separators and Labels ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Separators and Labels</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Separators and Labels</TugLabel>
         <div style={labelStyle}>type="label" for section headers, type="separator" for dividers</div>
         <div style={{ maxWidth: "480px" }}>
           <PdfContextMenu
@@ -132,7 +132,7 @@ export function GalleryContextMenu() {
 
       {/* ---- 5. Disabled Items ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled Items</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled Items</TugLabel>
         <div style={labelStyle}>disabled={"{true}"} — non-interactive items rendered with reduced opacity</div>
         <div style={{ maxWidth: "480px" }}>
           <PdfContextMenu
@@ -151,7 +151,7 @@ export function GalleryContextMenu() {
 
       {/* ---- 6. On a Card ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">On a Card</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">On a Card</TugLabel>
         <div style={labelStyle}>primary use case — right-clicking a card-like UI element</div>
         <div style={{ maxWidth: "480px" }}>
           <PdfContextMenu

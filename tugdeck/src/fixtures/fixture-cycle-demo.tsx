@@ -59,7 +59,7 @@ export function FixtureCycleDemo({ cardId }: { cardId: string }): React.ReactEle
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
         <div className="fx-section">
-          <TugLabel className="fx-section-title">Keyboard-focus-cycling</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="fx-section-title">Keyboard-focus-cycling</TugLabel>
           <TugLabel size="2xs" volume="calm">
             Click “Resting” to put the key view on it, then press ⌥⇥. Cycling
             seeds the ring on the commit-home; Tab wraps the stops; ⌥⇥ again
@@ -74,7 +74,7 @@ export function FixtureCycleDemo({ cardId }: { cardId: string }): React.ReactEle
             no resting border: a bordered button reads as focus-decorated even
             when it is not, which is misleading next to the real cycle ring. */}
         <div className="fx-section">
-          <TugLabel className="fx-section-title">Resting (base mode)</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="fx-section-title">Resting (base mode)</TugLabel>
           <div className="fx-variant-row">
             <TugPushButton
               emphasis="ghost"
@@ -94,7 +94,7 @@ export function FixtureCycleDemo({ cardId }: { cardId: string }): React.ReactEle
             cycle mode. The commit-home is the lowest focusOrder, so it is what
             the mode seeds on entry; the rest follow in cycle order. */}
         <div className="fx-section">
-          <TugLabel className="fx-section-title">Cycle stops</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="fx-section-title">Cycle stops</TugLabel>
           <CycleScope>
             <div className="fx-variant-row">
               {/* All stops are OUTLINED so the keyboard-promoted fill is the

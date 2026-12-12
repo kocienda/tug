@@ -24,7 +24,7 @@ export function GalleryTugEntryShell() {
   return (
     <div className="cg-content" data-testid="gallery-tug-entry-shell">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Every region</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Every region</TugLabel>
         <div style={boxStyle}>
           <TugEntryShell
             statusRow={<TugLabel size="2xs" volume="calm">status row</TugLabel>}
@@ -43,7 +43,7 @@ export function GalleryTugEntryShell() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Input only</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Input only</TugLabel>
         <div style={boxStyle}>
           <TugEntryShell>
             <div style={inputStandIn}>

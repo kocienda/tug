@@ -47,6 +47,7 @@ import {
 } from "@/lib/card-title-store";
 import { CONTENT_WIDTH_COMFY_PX } from "@/lib/layout-imposer";
 import { TugLabel } from "@/components/tugways/tug-label";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import {
   CommitRecordBody,
   useCommitFilesSnapshot,
@@ -198,25 +199,25 @@ function CommitRecord({
 
   if (snapshot.phase === "error") {
     return (
-      <p className="commit-card-notice" role="alert">
+      <TugStateLine as="p" layout="fill" kind="error">
         {snapshot.error ?? "Couldn't read the commit."}
-      </p>
+      </TugStateLine>
     );
   }
   if (record === null) {
     return (
-      <p className="commit-card-notice" role="status">
+      <TugStateLine as="p" layout="fill" kind="busy">
         Reading the commit…
-      </p>
+      </TugStateLine>
     );
   }
   if (record.no_repo) {
     return (
-      <div className="commit-card-notice" role="status">
+      <TugStateLine layout="fill" role="status">
         <TugLabel volume="proposal" size="lg" align="center">
           Not a git repository
         </TugLabel>
-      </div>
+      </TugStateLine>
     );
   }
   if (missing) {
@@ -224,11 +225,11 @@ function CommitRecord({
     // never a commit at all. The masthead still shows the pill, so the card
     // says WHICH commit it could not find.
     return (
-      <div className="commit-card-notice" role="status">
+      <TugStateLine layout="fill" role="status">
         <TugLabel volume="proposal" size="lg" align="center">
           No commit with this hash
         </TugLabel>
-      </div>
+      </TugStateLine>
     );
   }
   return (
@@ -287,9 +288,9 @@ export function CommitCardContent({
       data-tug-scroll-key="commit-card"
     >
       {seed === null ? (
-        <p className="commit-card-notice" role="status">
+        <TugStateLine as="p" layout="fill" kind="busy">
           Reading the commit…
-        </p>
+        </TugStateLine>
       ) : (
         <CommitRecord cardId={cardId} target={seed.target} hint={seed.hint} />
       )}

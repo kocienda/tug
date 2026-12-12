@@ -12,8 +12,8 @@
  * Wrappers now compose this primitive:
  *
  *     <BlockBody>
- *       <BlockFieldRow label="args"><code>{value}</code></BlockFieldRow>
- *       <BlockFieldRow label="result">{text}</BlockFieldRow>
+ *       <TugKeyValueRow label="args"><code>{value}</code></TugKeyValueRow>
+ *       <TugKeyValueRow label="result">{text}</TugKeyValueRow>
  *     </BlockBody>
  *
  * Laws:
@@ -33,7 +33,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 export interface BlockBodyProps {
-  /** Body content — typically a stack of `BlockFieldRow` rows. */
+  /** Body content — typically a stack of `TugKeyValueRow` fields. */
   children?: React.ReactNode;
   /** Forwarded class name for cascade-scoped customization. */
   className?: string;

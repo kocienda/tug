@@ -78,9 +78,9 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
 import {
   BlockBody,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -300,29 +300,29 @@ function renderCreateBody(
   return (
     <BlockBody>
       {hasCron ? (
-        <BlockFieldRow label="cron">
+        <TugKeyValueRow label="cron">
           <code>{input.cron}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasPrompt ? (
-        <BlockFieldRow label="prompt" layout="stacked">
+        <TugKeyValueRow label="prompt" layout="stacked">
           <BlockPre>{input.prompt}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasRecurring ? (
-        <BlockFieldRow label="recurring">
+        <TugKeyValueRow label="recurring">
           <code>{String(input.recurring)}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasDurable ? (
-        <BlockFieldRow label="durable">
+        <TugKeyValueRow label="durable">
           <code>{String(input.durable)}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );
@@ -347,19 +347,19 @@ function renderDeleteBody(
   return (
     <BlockBody>
       {hasId ? (
-        <BlockFieldRow label="id">
+        <TugKeyValueRow label="id">
           <code>{`#${input.id}`}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasShortResult ? (
-        <BlockFieldRow label="result">
+        <TugKeyValueRow label="result">
           <code>{trimmedResult}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasMultilineResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );

@@ -129,7 +129,7 @@ export function GalleryModalInputDialog(): React.ReactElement {
   return (
     <div className="cg-content" data-testid="gallery-modal-input-dialog">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">App-Modal Input Dialog</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">App-Modal Input Dialog</TugLabel>
         <div style={labelStyle}>
           Typing-first HUD input over a static provider, with a TugFileChooser
           scope row in the header. Escape or ⌘. dismisses; a click outside
@@ -156,7 +156,7 @@ export function GalleryModalInputDialog(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">What to check</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">What to check</TugLabel>
         <div style={labelStyle}>
           A mouse pick in the chooser's dropdown lands and leaves the dialog up
           — that is the interaction Radix's modal treatment most nearly breaks.

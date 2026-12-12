@@ -4,7 +4,7 @@
  * Every rail card is one scroller at its root holding one in-flow content
  * column, a positioned wrap for its reorder caret, a toolbar for its filter
  * field, and a `None` line one row high. The rules live once, in
- * `rail-card-shell.css`; the `None` line is the library's `TugEmptyLine`.
+ * `rail-card-shell.css`; the `None` line is the library's `TugStateLine`.
  *
  * The toolbar is a component, because a card builds it from nothing. The
  * root, the content column and the list wrap are classes —

@@ -21,8 +21,13 @@
  * things drew them. The rail and the arc picker draw it too, and one
  * component is what keeps every one of those headers the same.
  *
- * Laws: [L19] file pair, docblock, `data-slot`; [L20] owns `--tugx-section-label-*`
- * and composes no other component's tokens.
+ * **The type is `TugLabel`'s eyebrow volume**, composed rather than restated,
+ * so a header and an inline eyebrow anywhere else are one face. What this
+ * component adds is the trailing hairline, the space above, the qualifier,
+ * and an optional count after the words.
+ *
+ * Laws: [L19] file pair, docblock, `data-slot`; [L20] owns `--tugx-section-label-*`,
+ * composes `TugLabel` and none of its tokens.
  *
  * @module components/tugways/tug-section-label
  */
@@ -32,6 +37,7 @@ import "./tug-section-label.css";
 import React from "react";
 
 import { cn } from "@/lib/utils";
+import { TugLabel } from "./tug-label";
 
 /**
  * A section header: the bucket's name, and an optional qualifier that says
@@ -46,6 +52,11 @@ export interface TugSectionLabelProps extends Omit<React.ComponentPropsWithoutRe
   /** The section's name and qualifier. */
   label: SectionLabel;
   /**
+   * How many rows the section holds, set after the words in the qualifier's
+   * ink with tabular figures. Absent, nothing is drawn.
+   */
+  count?: React.ReactNode;
+  /**
    * The `data-slot` this header answers to. Defaulted rather than fixed
    * because a host's buckets are addressable individually — a test reaching
    * for the arc lane's fronted header wants that one, not "a section label".
@@ -55,12 +66,12 @@ export interface TugSectionLabelProps extends Omit<React.ComponentPropsWithoutRe
 
 export const TugSectionLabel = React.forwardRef<HTMLDivElement, TugSectionLabelProps>(
   function TugSectionLabel(
-    { label, "data-slot": dataSlot = "tug-section-label", className, ...rest },
+    { label, count, "data-slot": dataSlot = "tug-section-label", className, ...rest },
     ref,
   ) {
     return (
       <div ref={ref} className={cn("tug-section-label", className)} data-slot={dataSlot} {...rest}>
-        <span className="tug-section-label-text">
+        <TugLabel size="2xs" volume="eyebrow" className="tug-section-label-text">
           <span className="tug-section-label-name">{label.name}</span>
           {label.qualifier !== undefined ? (
             <>
@@ -70,7 +81,12 @@ export const TugSectionLabel = React.forwardRef<HTMLDivElement, TugSectionLabelP
               <span className="tug-section-label-qualifier">{label.qualifier}</span>
             </>
           ) : null}
-        </span>
+        </TugLabel>
+        {count !== undefined ? (
+          <span className="tug-section-label-count" data-slot="tug-section-label-count">
+            {count}
+          </span>
+        ) : null}
       </div>
     );
   },

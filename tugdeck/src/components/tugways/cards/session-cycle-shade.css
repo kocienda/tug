@@ -57,18 +57,10 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* The mark, in the labels' small caps and ringed in their ink. */
+/* The mark is an outlined badge in the labels' muted ink. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-cycle-shelved-mark {
+.tug-badge.session-cycle-shelved-mark {
   flex: none;
-  padding: 0 6px;
-  border-radius: 999px;
-  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 

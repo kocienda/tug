@@ -491,6 +491,9 @@ export interface TugSessionRowProps
 
   /** The row's standing among its neighbours. Forwarded whole. */
   state?: TugListRowProps["state"];
+
+  /** A floor under the row's height. Forwarded whole, through the rest. */
+  minHeight?: TugListRowProps["minHeight"];
 }
 
 /**

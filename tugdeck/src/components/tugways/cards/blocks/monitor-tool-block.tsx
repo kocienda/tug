@@ -75,9 +75,9 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import {
   BlockBody,
   BlockDisclosure,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -256,9 +256,9 @@ export const MonitorToolBlock: React.FC<ToolBlockProps> = ({
       body = (
         <BlockBody>
           {hasUntil ? (
-            <BlockFieldRow label="until">
+            <TugKeyValueRow label="until">
               <code>{monitorInput.until}</code>
-            </BlockFieldRow>
+            </TugKeyValueRow>
           ) : null}
           {tailComp !== null ? (
             <div

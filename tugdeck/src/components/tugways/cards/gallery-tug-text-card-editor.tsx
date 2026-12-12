@@ -59,21 +59,21 @@ export function GalleryTugTextCardEditor() {
   return (
     <div className="cg-content" data-testid="gallery-tug-text-card-editor">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Default settings</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Default settings</TugLabel>
         <SampleEditor />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">No gutters, no wrap, invisibles shown</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">No gutters, no wrap, invisibles shown</TugLabel>
         <SampleEditor settings={PLAIN} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">readOnly</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">readOnly</TugLabel>
         <SampleEditor readOnly />
       </div>
     </div>

@@ -85,7 +85,7 @@ export function GallerySessionThinking(): React.ReactElement {
   return (
     <div className="cg-content" data-testid="gallery-session-thinking">
       <div className="cg-section gallery-session-thinking-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Streaming — bound to a PropertyStore, default-expanded
         </TugLabel>
         <SessionThinkingBlock
@@ -97,7 +97,7 @@ export function GallerySessionThinking(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section gallery-session-thinking-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Completed (long) — static, default-collapsed; click to expand
         </TugLabel>
         <SessionThinkingBlock initialText={COMPLETED_THINKING} />
@@ -106,7 +106,7 @@ export function GallerySessionThinking(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section gallery-session-thinking-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Completed (short) — preview shows the full line, no truncation
         </TugLabel>
         <SessionThinkingBlock initialText={COMPLETED_THINKING_SHORT} />

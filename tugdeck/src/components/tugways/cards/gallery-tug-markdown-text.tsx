@@ -29,14 +29,14 @@ export function GalleryTugMarkdownText() {
   return (
     <div className="cg-content" data-testid="gallery-tug-markdown-text">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Styled, nothing hidden</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Styled, nothing hidden</TugLabel>
         <TugMarkdownText text={TEXT} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">highlightQuery="item"</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">highlightQuery="item"</TugLabel>
         <TugMarkdownText text={TEXT} highlightQuery="item" />
       </div>
     </div>

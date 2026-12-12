@@ -75,7 +75,7 @@ export function GalleryValueInput() {
 
       {/* ---- Section 1: Sizes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugValueInput — Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugValueInput — Sizes</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
             <span style={{ width: "3rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>sm</span>
@@ -107,7 +107,7 @@ export function GalleryValueInput() {
 
       {/* ---- Section 2: Formatters ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugValueInput — Formatters</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugValueInput — Formatters</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
             <span style={{ width: "5rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>percent</span>
@@ -151,7 +151,7 @@ export function GalleryValueInput() {
 
       {/* ---- Section 3: Disabled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugValueInput — Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugValueInput — Disabled</TugLabel>
         <TugValueInput value={disabledValue} disabled />
       </div>
 

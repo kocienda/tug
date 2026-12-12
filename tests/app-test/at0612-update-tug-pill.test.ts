@@ -82,6 +82,8 @@
  * @covers tugdeck/src/components/chrome/update-tug.css
  * @covers tugdeck/src/components/chrome/update-pill.tsx
  * @covers tugdeck/src/components/chrome/update-pill.css
+ * @covers tugdeck/src/components/tugways/tug-edge-pill.tsx
+ * @covers tugdeck/src/components/tugways/tug-edge-pill.css
  * @covers tugdeck/src/components/tugways/tug-step-row.tsx
  * @covers tugdeck/src/components/tugways/tug-step-row.css
  * @covers tugdeck/src/lib/live-turns-store.ts
@@ -242,7 +244,7 @@ describe.skipIf(!SHOULD_RUN)("AT0612: the update pill, and what raises and lower
           clientHeight: number;
         }>(
           `(function () {
-             var el = document.querySelector('${PILL} .tugx-update-pill-text');
+             var el = document.querySelector('${PILL} .tug-edge-pill-label');
              if (el === null) return null;
              return { scrollHeight: el.scrollHeight, clientHeight: el.clientHeight };
            })()`,

@@ -41,10 +41,6 @@
    heading rather than as one more chip. */
 .tug-cycle-waits-label {
   margin-inline-end: var(--tugx-cycle-waits-label-gap, var(--tug-space-xs));
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 

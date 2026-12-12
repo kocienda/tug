@@ -30,7 +30,7 @@ export function GalleryTugMessageEditor() {
   return (
     <div className="cg-content" data-testid="gallery-tug-message-editor">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Empty, with a placeholder</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Empty, with a placeholder</TugLabel>
         <div style={boxStyle}>
           <TugMessageEditor placeholder="Write a message…" aria-label="Empty message editor" />
         </div>
@@ -39,7 +39,7 @@ export function GalleryTugMessageEditor() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Seeded, maxRows=3</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Seeded, maxRows=3</TugLabel>
         <div style={boxStyle}>
           <TugMessageEditor value={SEED} maxRows={3} aria-label="Seeded message editor" />
         </div>
@@ -48,7 +48,7 @@ export function GalleryTugMessageEditor() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">markdownTextStyling</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">markdownTextStyling</TugLabel>
         <div style={boxStyle}>
           <TugMessageEditor value={MARKDOWN} markdownTextStyling aria-label="Markdown message editor" />
         </div>
@@ -57,7 +57,7 @@ export function GalleryTugMessageEditor() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">borderless, and disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">borderless, and disabled</TugLabel>
         <div style={{ ...boxStyle, display: "flex", flexDirection: "column", gap: "8px" }}>
           <TugMessageEditor value="A borderless editor." borderless aria-label="Borderless message editor" />
           <TugMessageEditor value="A disabled editor." disabled aria-label="Disabled message editor" />

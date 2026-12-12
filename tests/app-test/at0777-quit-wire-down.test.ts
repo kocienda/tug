@@ -12,6 +12,7 @@
  * @covers tugapp/Sources/BridgeHandler.swift
  * @covers tugdeck/src/lib/quit-guard-store.ts
  * @covers tugdeck/src/lib/connection-pill-store.ts
+ * @covers tugdeck/src/components/chrome/connection-pill.tsx
  */
 
 import { describe, expect, test } from "bun:test";

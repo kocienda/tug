@@ -15,6 +15,7 @@
  */
 
 import React from "react";
+import { TugLabel } from "../tug-label";
 
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
 import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
@@ -133,7 +134,7 @@ export function CycleVersionRow({
         chevronSize={12}
         onClick={onToggle}
       >
-        <span className="tug-cycle-surface-eyebrow">{`Version ${n}`}</span>
+        <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">{`Version ${n}`}</TugLabel>
         <span className="tug-cycle-surface-related-want">{version.want}</span>
       </TugFoldHeader>
       <span className="tug-cycle-surface-line">
@@ -159,7 +160,7 @@ export function CycleKeeperBlocks({ read, on }: { read: CycleRead; on: string })
     <>
       {acts.map((act) => (
         <span key={act.id} className="tug-cycle-surface-block">
-          <span className="tug-cycle-surface-eyebrow">Keeper</span>
+          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">Keeper</TugLabel>
           <span className="tug-cycle-surface-line">
             {act.what}
             <span className="tug-cycle-surface-quiet">{act.when}</span>
@@ -172,7 +173,7 @@ export function CycleKeeperBlocks({ read, on }: { read: CycleRead; on: string })
       ))}
       {pins.map((pin) => (
         <span key={pin.holds} className="tug-cycle-surface-block">
-          <span className="tug-cycle-surface-eyebrow">You told the keeper</span>
+          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">You told the keeper</TugLabel>
           {pin.source !== undefined ? <CycleSourceLine source={pin.source} /> : null}
           <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{pin.holds}</span>
         </span>

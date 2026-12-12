@@ -29,7 +29,7 @@ export function GalleryTugAlertSheet() {
   return (
     <div className="cg-content" data-testid="gallery-tug-alert-sheet">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">One button</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">One button</TugLabel>
         <div style={frameStyle}>
           <TugAlertSheetView
             title="Export finished"
@@ -43,7 +43,7 @@ export function GalleryTugAlertSheet() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Confirm and cancel, danger role</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Confirm and cancel, danger role</TugLabel>
         <div style={frameStyle}>
           <TugAlertSheetView
             title="Discard this arc?"

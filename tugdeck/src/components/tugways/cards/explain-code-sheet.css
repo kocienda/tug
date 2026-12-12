@@ -153,12 +153,3 @@
   height: 150px;
   min-width: 0;
 }
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.explain-code-sheet-sample-mark {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-medium);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}

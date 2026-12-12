@@ -173,7 +173,7 @@ function PhysicsCurvesDemo() {
   return (
     <ResponderScope>
     <div className="cg-section" ref={responderRef as (el: HTMLDivElement | null) => void}>
-      <TugLabel className="cg-section-title">Physics Solvers</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Physics Solvers</TugLabel>
       <TugLabel size="2xs" volume="calm">Pre-computed keyframe arrays from SpringSolver, GravitySolver, and FrictionSolver drive WAAPI animations with physically-accurate motion.</TugLabel>
       <div className="cg-anim-stages" data-testid="anim-physics-stage">
         {/* Spring — horizontal */}
@@ -285,7 +285,7 @@ function DurationTokensDemo() {
   return (
     <ResponderScope>
     <div className="cg-section" ref={responderRef as (el: HTMLDivElement | null) => void}>
-      <TugLabel className="cg-section-title">Duration Tokens</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Duration Tokens</TugLabel>
       <TugLabel size="2xs" volume="calm">Duration tokens resolve to base ms values scaled by getTugTiming(). Click each to see the speed difference.</TugLabel>
       <TugBox
         variant="filled"
@@ -396,7 +396,7 @@ function CancelModesDemo() {
   return (
     <ResponderScope>
     <div className="cg-section" ref={responderRef as (el: HTMLDivElement | null) => void}>
-      <TugLabel className="cg-section-title">Cancellation Modes</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Cancellation Modes</TugLabel>
       <TugLabel size="2xs" volume="calm">Start a slow animation, then cancel it with each mode to see the difference. snap-to-end jumps to final state, hold-at-current freezes in place, reverse-from-current animates back to start.</TugLabel>
       <TugBox
         variant="filled"
@@ -510,7 +510,7 @@ function NamedSlotsDemo() {
   return (
     <ResponderScope>
     <div className="cg-section" ref={responderRef as (el: HTMLDivElement | null) => void}>
-      <TugLabel className="cg-section-title">Named Slots</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Named Slots</TugLabel>
       <TugLabel size="2xs" volume="calm">Animations with the same key on the same element automatically cancel the previous one. Different keys coexist independently.</TugLabel>
       <TugBox
         variant="filled"

@@ -35,7 +35,7 @@ export function GalleryBulletin() {
 
       {/* ---- 1. Default bulletin ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Default Bulletin</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Default Bulletin</TugLabel>
         <div style={labelStyle}>bulletin() — basic fire-and-forget notification</div>
         <div style={{ display: "flex" }}>
           <TugPushButton
@@ -52,7 +52,7 @@ export function GalleryBulletin() {
 
       {/* ---- 2. With description ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">With Description</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With Description</TugLabel>
         <div style={labelStyle}>bulletin(message, &#123; description &#125;) — adds supporting detail below title</div>
         <div style={{ display: "flex" }}>
           <TugPushButton
@@ -73,7 +73,7 @@ export function GalleryBulletin() {
 
       {/* ---- 3. Tone variants ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Tone Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tone Variants</TugLabel>
         <div style={labelStyle}>bulletin(), bulletin.success(), bulletin.danger(), bulletin.caution() — left-border accent</div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <TugPushButton
@@ -114,7 +114,7 @@ export function GalleryBulletin() {
 
       {/* ---- 4. With action ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">With Action</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With Action</TugLabel>
         <div style={labelStyle}>bulletin(message, &#123; action &#125;) — inline action button for quick follow-up</div>
         <div style={{ display: "flex" }}>
           <TugPushButton
@@ -135,7 +135,7 @@ export function GalleryBulletin() {
 
       {/* ---- 5. Custom duration ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Custom Duration</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Custom Duration</TugLabel>
         <div style={labelStyle}>bulletin(message, &#123; duration: 8000 &#125;) — stays visible for 8 seconds</div>
         <div style={{ display: "flex" }}>
           <TugPushButton
@@ -157,7 +157,7 @@ export function GalleryBulletin() {
 
       {/* ---- 6. Sticky (persist until dismissed) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Sticky</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sticky</TugLabel>
         <div style={labelStyle}>bulletin(message, &#123; sticky &#125;) — persists until dismissed, with an OK button (label via okLabel)</div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <TugPushButton

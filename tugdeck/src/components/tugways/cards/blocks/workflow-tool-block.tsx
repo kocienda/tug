@@ -49,9 +49,9 @@ import { basename } from "@/lib/display-path";
 
 import {
   BlockBody,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -262,39 +262,39 @@ function renderWorkflowBody({
   return (
     <BlockBody>
       {name !== undefined ? (
-        <BlockFieldRow label="name">
+        <TugKeyValueRow label="name">
           <code>{name}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {meta.description !== undefined ? (
-        <BlockFieldRow label="description">
+        <TugKeyValueRow label="description">
           <span>{meta.description}</span>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.resumeFromRunId !== undefined ? (
-        <BlockFieldRow label="resume">
+        <TugKeyValueRow label="resume">
           <code>{input.resumeFromRunId}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.scriptPath !== undefined ? (
-        <BlockFieldRow label="script path">
+        <TugKeyValueRow label="script path">
           <code>{input.scriptPath}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasArgs ? (
-        <BlockFieldRow label="args" layout="stacked">
+        <TugKeyValueRow label="args" layout="stacked">
           <BlockPre>{formatWorkflowArgs(input.args)}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.script !== undefined ? (
-        <BlockFieldRow label="script" layout="stacked">
+        <TugKeyValueRow label="script" layout="stacked">
           <BlockPre>{input.script}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );

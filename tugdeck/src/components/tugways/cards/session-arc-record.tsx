@@ -6,13 +6,13 @@
  * Styled by the cycle surface's sheet (`.session-arc-record-text`); this module
  * adds none.
  *
- * Laws: [L19] component authoring guide, [L20] composes `TugEmptyLine`, which
+ * Laws: [L19] component authoring guide, [L20] composes `TugStateLine`, which
  *       keeps its own tokens
  */
 
 import React from "react";
 
-import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { parseArcRecord } from "@/lib/arc-record-text";
 
 /**
@@ -21,7 +21,7 @@ import { parseArcRecord } from "@/lib/arc-record-text";
  * centred word every empty list in the app says.
  */
 export function recordBody(text: string | undefined): React.ReactElement {
-  if (text === undefined || text.trim() === "") return <TugEmptyLine>None</TugEmptyLine>;
+  if (text === undefined || text.trim() === "") return <TugStateLine>None</TugStateLine>;
   return (
     <div className="session-arc-record-text" data-slot="session-arc-record-text">
       {parseArcRecord(text).map((block, index) =>

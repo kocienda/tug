@@ -305,33 +305,5 @@
    with the deck are marks on the drawing now, and the registry is fixed at
    boot — so the section's height is a constant and nothing below it jumps as
    cards move. */
-.layouts-section-rows {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  justify-content: center;
-  align-items: center;
-  column-gap: 14px;
-  row-gap: 6px;
-}
-
-/* Each row contributes its caption and its control to the shared columns. */
-.layouts-section-row {
-  display: contents;
-}
-
-.layouts-section-caption {
-  grid-column: 1;
-  justify-self: end;
-  white-space: nowrap;
-}
-
-/* A caption's second line — the Layout card's "(This Card)" — on a grid row
-   of its own, so the line above stays centred on its control like every other
-   caption, and drawn close under it so the two read as one name. */
-.layouts-section-subcaption {
-  margin-top: -5px;
-}
-
-.layouts-section-row [data-slot="tug-choice-group"] {
-  justify-self: start;
-}
+/* The grid is a `TugSettingsGrid` (centred, captions at the end of their
+   column); `.layouts-section-rows` is only its hook. */

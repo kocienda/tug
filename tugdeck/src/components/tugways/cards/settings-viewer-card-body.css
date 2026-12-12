@@ -1,19 +1,10 @@
 /* ----------------------------------------------------------------------------
    .settings-viewer-card — the Viewer Cards settings panel
    ----------------------------------------------------------------------------
-   The shared image and PDF control groups (`card-view-controls.css`), bound
+   The shared image and PDF control groups (`TugSettingsStack`s), bound
    here to the deck-wide defaults. Two kinds in one section, each under its
-   own heading; mirrors settings-text-card-body.css so the panels read as one
-   system.
+   own heading.
    ----------------------------------------------------------------------------- */
-
-.settings-viewer-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xl);
-  /* Room for the first box's legend, which overhangs above its border. */
-  padding-top: var(--tug-space-md);
-}
 
 /* The kind's name, standing above its groups. Quieter than the section title
    the card's own chrome prints, louder than a box legend. */

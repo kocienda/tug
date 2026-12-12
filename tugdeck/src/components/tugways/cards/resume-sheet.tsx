@@ -292,6 +292,8 @@ function ResumeSheetBody({
             focusOrder={1}
             attachedFilter={filter}
             commitOnEnter="act"
+            inset="none"
+            maxHeight="22rem"
             className="session-card-picker-sessions-list session-card-picker-list-view"
           />
         </div>

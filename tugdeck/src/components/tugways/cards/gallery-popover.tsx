@@ -65,7 +65,7 @@ export function GalleryPopover() {
 
       {/* ---- 1. Basic ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Basic</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Basic</TugLabel>
         <div style={labelStyle}>Default side (bottom) — click button to open popover</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
         <TugPopover>
@@ -88,7 +88,7 @@ export function GalleryPopover() {
 
       {/* ---- 2. Positioning ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Positioning</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Positioning</TugLabel>
         <div style={labelStyle}>Four sides — each button opens a popover on that side</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           <TugPopover>
@@ -141,7 +141,7 @@ export function GalleryPopover() {
 
       {/* ---- 3. With Arrow ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">With Arrow</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With Arrow</TugLabel>
         <div style={labelStyle}>arrow={"{true}"} — visual connection between popover and trigger</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
         <TugPopover>
@@ -163,7 +163,7 @@ export function GalleryPopover() {
 
       {/* ---- 4. Form Content ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Form Content</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Form Content</TugLabel>
         <div style={labelStyle}>Popover containing interactive form fields</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
         <TugPopover>
@@ -208,7 +208,7 @@ export function GalleryPopover() {
 
       {/* ---- 5. With Close Button ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">With Close Button</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With Close Button</TugLabel>
         <div style={labelStyle}>TugPopoverClose wraps a TugPushButton to dismiss the popover</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
         <TugPopover>
@@ -242,7 +242,7 @@ export function GalleryPopover() {
 
       {/* ---- 6. Imperative ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Imperative</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Imperative</TugLabel>
         <div style={labelStyle}>TugPopoverHandle.open() / .close() driven from an external button</div>
         <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
           <TugPopover ref={imperativeRef}>

@@ -20,7 +20,7 @@ export function GalleryTugActionTooltip() {
   return (
     <div className="cg-content" data-testid="gallery-tug-action-tooltip">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Bound and unbound commands</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Bound and unbound commands</TugLabel>
         <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
           <TugActionTooltip action={TUG_ACTIONS.FIND_PREVIOUS} content="Find the previous match">
             <TugPushButton>Bound</TugPushButton>

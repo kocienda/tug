@@ -38,17 +38,17 @@ export function GalleryTugStatusMark() {
   return (
     <div className="cg-content" data-testid="gallery-tug-status-mark">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Words</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Words</TugLabel>
         <Row statuses={WORDS} />
       </div>
       <TugSeparator />
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Porcelain codes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Porcelain codes</TugLabel>
         <Row statuses={PORCELAIN} />
       </div>
       <TugSeparator />
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Letters</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Letters</TugLabel>
         <Row statuses={LETTERS} />
       </div>
     </div>

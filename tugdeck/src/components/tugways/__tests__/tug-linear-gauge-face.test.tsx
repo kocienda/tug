@@ -1,0 +1,45 @@
+/**
+ * TugLinearGauge's two faces, and TugMetaRun's lead.
+ *
+ * A rail is a line with no readout: the time popover's step rows read it by
+ * its length alone, so a readout appearing under every step would be a
+ * regression nobody asked for. A meta run on a line of its own carries no
+ * rule ahead of its facts.
+ */
+
+import { describe, it, expect } from "bun:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { TugLinearGauge } from "../tug-linear-gauge";
+import { TugMetaRun } from "../tug-meta-run";
+
+describe("TugLinearGauge — face", () => {
+  it("draws its readout on the bar face", () => {
+    const html = renderToStaticMarkup(<TugLinearGauge value={3} min={0} max={10} />);
+    expect(html).toContain('data-face="bar"');
+    expect(html).toContain("tug-linear-gauge-readout");
+  });
+
+  it("draws no readout on the rail face, at any density", () => {
+    const html = renderToStaticMarkup(
+      <TugLinearGauge face="rail" density="regular" value={3} min={0} max={10} />,
+    );
+    expect(html).toContain('data-face="rail"');
+    expect(html).toContain('data-density="compact"');
+    expect(html).not.toContain("tug-linear-gauge-readout");
+    expect(html).not.toContain("tug-linear-gauge-ticks");
+    expect(html).toContain("width:30%");
+  });
+});
+
+describe("TugMetaRun — lead", () => {
+  it("leads with the rule by default and with nothing when asked", () => {
+    expect(renderToStaticMarkup(<TugMetaRun parts={[<span key="a">a</span>]} />)).toContain(
+      'data-lead="rule"',
+    );
+    expect(
+      renderToStaticMarkup(<TugMetaRun lead="none" parts={[<span key="a">a</span>]} />),
+    ).toContain('data-lead="none"');
+  });
+});

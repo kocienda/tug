@@ -20,7 +20,7 @@ export function GalleryTugPath() {
   return (
     <div className="cg-content" data-testid="gallery-tug-path">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Widths</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Widths</TugLabel>
         {WIDTHS.map((width) => (
           <div key={width} style={{ display: "flex", gap: "12px", alignItems: "center" }}>
             <TugLabel size="2xs" volume="calm">{`${width}px`}</TugLabel>
@@ -34,7 +34,7 @@ export function GalleryTugPath() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">tailLength</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">tailLength</TugLabel>
         {[8, 16].map((tailLength) => (
           <div key={tailLength} style={{ width: "200px", minWidth: 0, display: "flex" }}>
             <TugPath path={PATH} tailLength={tailLength} />

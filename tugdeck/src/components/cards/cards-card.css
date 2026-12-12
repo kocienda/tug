@@ -621,13 +621,13 @@ body {
 
 
 /* The same label again, one level down: the `None` row an expanded workspace
-   with nothing in it draws ([B07]). The voice is `.tug-empty-line`'s and is not
+   with nothing in it draws ([B07]). The voice is `.tug-state-line`'s and is not
    restated here — all this rule does is let it fill the row it now sits in,
    rather than the card, so the centring is the row's and a drop wash over the
    workspace's block covers the whole band. */
 .cards-space-empty > .cards-empty {
   inline-size: 100%;
-  /* With the 10px inline padding it inherits from `.tug-empty-line`, a
+  /* With the 10px inline padding it inherits from `.tug-state-line`, a
      content-box 100% stands twenty pixels wider than the row it fills — which
      the card's scroller read as content to scroll to. */
   box-sizing: border-box;

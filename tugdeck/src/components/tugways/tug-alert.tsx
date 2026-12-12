@@ -1021,6 +1021,9 @@ function AlertChoiceList({
             <TugListRow
               variant="flush"
               selected={selected}
+              // The leading icon sits with the title line rather than centring
+              // across the two-line block.
+              align="start"
               leading={
                 // The rendered size is set in CSS (the base `.tug-list-row`
                 // leading rule clamps the svg).

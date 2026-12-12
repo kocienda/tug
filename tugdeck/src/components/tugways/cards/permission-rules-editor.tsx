@@ -533,6 +533,7 @@ function RulePanel({
         >
           <TugListView<FilteredTugListViewDataSource>
             ref={listRef}
+            scrollKey="permission-rules"
             dataSource={filtered}
             cellRenderers={RULE_CELL_RENDERERS}
             rowLayout="flush"
@@ -713,7 +714,7 @@ function PermissionRulesSheetBody({
   const workspaceHeader = (
     <div className="permission-rules-cwd" data-slot="workspace-cwd">
       <span className="permission-rule-matcher">{cwd}</span>
-      <span className="permission-rules-cwd-tag">Working directory</span>
+      <TugLabel size="2xs" volume="eyebrow" className="permission-rules-cwd-tag">Working directory</TugLabel>
     </div>
   );
 

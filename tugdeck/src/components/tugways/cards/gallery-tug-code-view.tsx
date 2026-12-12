@@ -34,7 +34,7 @@ export function GalleryTugCodeView() {
   return (
     <div className="cg-content" data-testid="gallery-tug-code-view">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">language="typescript"</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">language="typescript"</TugLabel>
         <div style={boxStyle}>
           <TugCodeView value={TS} language="typescript" />
         </div>
@@ -43,7 +43,7 @@ export function GalleryTugCodeView() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">startLine=120</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">startLine=120</TugLabel>
         <div style={boxStyle}>
           <TugCodeView value={TS} language="typescript" startLine={120} />
         </div>
@@ -52,7 +52,7 @@ export function GalleryTugCodeView() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">lineNumbers=false, wrap=false</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">lineNumbers=false, wrap=false</TugLabel>
         <div style={boxStyle}>
           <TugCodeView value={TS} language="typescript" lineNumbers={false} wrap={false} />
         </div>
@@ -61,7 +61,7 @@ export function GalleryTugCodeView() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">markdownTextStyling</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">markdownTextStyling</TugLabel>
         <div style={boxStyle}>
           <TugCodeView value={MD} markdownTextStyling lineNumbers={false} />
         </div>

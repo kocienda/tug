@@ -215,9 +215,9 @@ import {
 import type { DeckState } from "@/layout-tree";
 import { CARDS_CARD_ID } from "@/lib/cards-card-id";
 import { LAYOUT_CARD_ID } from "@/lib/layout-card-id";
-import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
 import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
+import { TugSettingsGrid, TugSettingsRow } from "@/components/tugways/tug-settings-group";
 import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { useResponder } from "@/components/tugways/use-responder";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
@@ -1770,16 +1770,19 @@ export function LayoutContent(
         </div>
 
         {mixerOpen ? (
-        <div className="layouts-section-rows" ref={rowsRef}>
-          <div className="layouts-section-row" data-preview-axis="kind">
-            <TugLabel
-              id={KIND_CAPTION_ID}
-              size="md"
-              volume="proposal"
-              className="layouts-section-caption"
-            >
-              Slots
-            </TugLabel>
+        <TugSettingsGrid
+          className="layouts-section-rows"
+          ref={rowsRef}
+          justify="center"
+          captionAlign="end"
+          size="md"
+        >
+          <TugSettingsRow
+            data-preview-axis="kind"
+            size="md"
+            captionId={KIND_CAPTION_ID}
+            label="Slots"
+          >
             <TugChoiceGroup
               items={kindItems}
               value={kind}
@@ -1792,20 +1795,12 @@ export function LayoutContent(
               aria-labelledby={KIND_CAPTION_ID}
               data-testid="layout-card-kind"
             />
-          </div>
+          </TugSettingsRow>
 
           {/* View › Zoom, its everyday levels; ⌘+ and ⌘− reach the rest. It scales the
               deck rather than arranging it, so it does not audition: no
               `data-preview-axis`. */}
-          <div className="layouts-section-row">
-            <TugLabel
-              id={ZOOM_CAPTION_ID}
-              size="md"
-              volume="proposal"
-              className="layouts-section-caption"
-            >
-              Zoom
-            </TugLabel>
+          <TugSettingsRow size="md" captionId={ZOOM_CAPTION_ID} label="Zoom">
             <TugChoiceGroup
               items={zoomItems}
               value={zoomValue}
@@ -1818,17 +1813,14 @@ export function LayoutContent(
               aria-labelledby={ZOOM_CAPTION_ID}
               data-testid="layout-card-zoom"
             />
-          </div>
+          </TugSettingsRow>
 
-          <div className="layouts-section-row" data-preview-axis="layout">
-            <TugLabel
-              id={LAYOUT_CAPTION_ID}
-              size="md"
-              volume="proposal"
-              className="layouts-section-caption"
-            >
-              Imposition
-            </TugLabel>
+          <TugSettingsRow
+            data-preview-axis="layout"
+            size="md"
+            captionId={LAYOUT_CAPTION_ID}
+            label="Imposition"
+          >
             <TugChoiceGroup
               items={layoutItems}
               value={layout}
@@ -1841,17 +1833,14 @@ export function LayoutContent(
               aria-labelledby={LAYOUT_CAPTION_ID}
               data-testid="layout-card-layout"
             />
-          </div>
+          </TugSettingsRow>
 
-          <div className="layouts-section-row" data-preview-axis="width">
-            <TugLabel
-              id={WIDTH_CAPTION_ID}
-              size="md"
-              volume="proposal"
-              className="layouts-section-caption"
-            >
-              Width
-            </TugLabel>
+          <TugSettingsRow
+            data-preview-axis="width"
+            size="md"
+            captionId={WIDTH_CAPTION_ID}
+            label="Width"
+          >
             <TugChoiceGroup
               items={widthItems}
               value={contentWidth}
@@ -1864,21 +1853,13 @@ export function LayoutContent(
               aria-labelledby={WIDTH_CAPTION_ID}
               data-testid="layout-card-width"
             />
-          </div>
+          </TugSettingsRow>
 
           {/* No `data-preview-axis`: the miniature draws an exaggerated gap
               of its own and does not scale with the deck's, so a gap has
               nothing to audition — its effect is on the deck behind the card,
               where a press lands it. */}
-          <div className="layouts-section-row">
-            <TugLabel
-              id={GAP_CAPTION_ID}
-              size="md"
-              volume="proposal"
-              className="layouts-section-caption"
-            >
-              Gap
-            </TugLabel>
+          <TugSettingsRow size="md" captionId={GAP_CAPTION_ID} label="Gap">
             <TugChoiceGroup
               items={gapItems}
               value={gap}
@@ -1891,26 +1872,22 @@ export function LayoutContent(
               aria-labelledby={GAP_CAPTION_ID}
               data-testid="layout-card-gap"
             />
-          </div>
+          </TugSettingsRow>
 
           {sidebarRows.map((entry, index) => {
             const captionId = `layout-card-sidebar-caption-${entry.componentId}`;
             const open = openSidebarIds.has(entry.componentId);
             const thisCard = entry.componentId === LAYOUT_CARD_ID;
             return (
-              <div
-                className="layouts-section-row"
+              <TugSettingsRow
                 data-preview-axis={`side:${entry.componentId}`}
                 key={entry.componentId}
+                size="md"
+                captionId={captionId}
+                label={entry.title}
+                subcaption={thisCard ? "(This Card)" : undefined}
+                subcaptionId={thisCard ? THIS_CARD_NOTE_ID : undefined}
               >
-                <TugLabel
-                  id={captionId}
-                  size="md"
-                  volume="proposal"
-                  className="layouts-section-caption"
-                >
-                  {entry.title}
-                </TugLabel>
                 <TugChoiceGroup
                   items={sidebarRowItems(entry)}
                   value={
@@ -1927,25 +1904,15 @@ export function LayoutContent(
                   }
                   data-testid={`layout-card-sidebar-${entry.componentId}`}
                 />
-                {/* The Layout card's row names itself, so the row that can
-                    take THIS card off the deck is told from the others before
-                    it is pressed. The parenthetical takes a line of its own
-                    under the caption, which keeps the caption column as narrow
-                    as its neighbours need. */}
-                {thisCard ? (
-                  <TugLabel
-                    id={THIS_CARD_NOTE_ID}
-                    size="md"
-                    volume="proposal"
-                    className="layouts-section-caption layouts-section-subcaption"
-                  >
-                    (This Card)
-                  </TugLabel>
-                ) : null}
-              </div>
+                {/* The Layout card's row names itself (the subcaption), so the
+                    row that can take THIS card off the deck is told from the
+                    others before it is pressed. The parenthetical takes a line
+                    of its own under the caption, which keeps the caption column
+                    as narrow as its neighbours need. */}
+              </TugSettingsRow>
             );
           })}
-        </div>
+        </TugSettingsGrid>
         ) : null}
         </div>
       </div>

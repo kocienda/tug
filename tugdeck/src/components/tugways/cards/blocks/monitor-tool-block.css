@@ -1,6 +1,6 @@
 /* @tug-pairings: none — `MonitorToolBlock` is pure composition over
  * `BlockChrome`, the `body-bits/` primitives (`BlockBody`,
- * `BlockFieldRow`, `BlockDisclosure`, `BlockPre`). The
+ * `TugKeyValueRow`, `BlockDisclosure`, `BlockPre`). The
  * only wrapper-local rule is the tighter vertical gap on the output
  * stack so the disclosure summary sits closer to the visible tail.
  */
@@ -12,7 +12,7 @@
  * to live here moved to a shared primitive:
  *
  *   - body container → `BlockBody`
- *   - `until` row    → `BlockFieldRow`
+ *   - `until` row    → `TugKeyValueRow`
  *   - `<pre>` blocks → `BlockPre`
  *   - chevron + native `<details>` expand → `BlockDisclosure`
  *

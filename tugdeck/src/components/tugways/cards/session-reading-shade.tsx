@@ -37,6 +37,7 @@
 import "./session-arc-shade.css";
 
 import React, { useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { TugLabel } from "../tug-label";
 
 import { ChevronDown } from "lucide-react";
 
@@ -290,9 +291,9 @@ export function SessionReadingShade({
     >
       <FocusModeScope>
         <header className="session-arc-shade-head" data-slot="session-reading-shade-head">
-          <span className="session-arc-shade-label" data-slot="session-reading-shade-label">
+          <TugLabel size="2xs" volume="eyebrow" className="session-arc-shade-label" data-slot="session-reading-shade-label">
             {title}
-          </span>
+          </TugLabel>
           <span className="session-arc-shade-lower" data-slot="session-reading-shade-lower">
             <TugTooltip content={LOWER_LABEL}>
               <TugPushButton

@@ -492,13 +492,8 @@
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .tug-popup-list-group-label {
-  /* Subordinate section marker under the titlebar header: muted so the
-     title dominates, but 11px semibold (not the former 9px footnote). */
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: 0.6875rem;
-  font-weight: var(--tug-font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  /* Subordinate section marker under the titlebar header: a TugLabel at the
+     eyebrow volume, so the title dominates. */
   padding: var(--tug-space-sm) var(--tug-space-sm) var(--tug-space-2xs);
 }
 

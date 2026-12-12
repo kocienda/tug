@@ -31,7 +31,7 @@ export function GalleryTugAtomRef() {
   return (
     <div className="cg-content" data-testid="gallery-tug-atom-ref">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Entity kinds</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Entity kinds</TugLabel>
         {ENTITIES.map(({ caption, entity }) => (
           <div key={caption} style={rowStyle}>
             <TugLabel size="2xs" volume="calm">{caption}</TugLabel>
@@ -43,7 +43,7 @@ export function GalleryTugAtomRef() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Custom label</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Custom label</TugLabel>
         <TugAtomRef entity={{ kind: "file", path: "tugdeck/src/main.tsx" }} label="the entry point" />
       </div>
     </div>

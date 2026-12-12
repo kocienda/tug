@@ -127,7 +127,7 @@ export function GalleryIconButton() {
 
         {/* ---- 1. Focus probe ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel className="cg-section-title">Focus refusal</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Focus refusal</TugLabel>
           <div style={labelStyle}>
             Type into the input below, then click any icon button on this page.
             The caret stays in the input — focus does not jump to the button
@@ -141,7 +141,7 @@ export function GalleryIconButton() {
 
         {/* ---- 2. Chain-action mode ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel className="cg-section-title">Chain-action mode</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Chain-action mode</TugLabel>
           <div style={labelStyle}>
             Each trash icon dispatches <code>trash-mock-row</code> with a
             <code>{"{rowId}"}</code> payload via <code>useControlDispatch()</code>.
@@ -171,7 +171,7 @@ export function GalleryIconButton() {
 
         {/* ---- 3. Direct-action mode ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel className="cg-section-title">Direct-action mode</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Direct-action mode</TugLabel>
           <div style={labelStyle}>
             For one-off side effects that don't fit the chain vocabulary, the
             <code> onClick </code> prop fires directly. Click a star to mark
@@ -199,7 +199,7 @@ export function GalleryIconButton() {
 
         {/* ---- 4. Tone + size matrix ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel className="cg-section-title">Tone × size matrix</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tone × size matrix</TugLabel>
           <div style={labelStyle}>
             Visual reference. <code>role="action"</code> uses the
             ghost-action token family; <code>role="danger"</code> uses

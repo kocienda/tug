@@ -43,7 +43,7 @@ export function GalleryImageBlock(): React.ReactElement {
   return (
     <div className="cg-content" data-testid="gallery-image-block">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Image — lazy-load placeholder → loaded; click for fullscreen
         </TugLabel>
         <ImageBlock src={MONA_LISA_URL} alt="Mona Lisa" />
@@ -52,7 +52,7 @@ export function GalleryImageBlock(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Image — EXIF orientation honored via `image-orientation: from-image`
         </TugLabel>
         <ImageBlock src={EARTH_URL} alt="The Earth (Apollo 17)" />
@@ -61,7 +61,7 @@ export function GalleryImageBlock(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Image — broken URL (caution-toned caption row, no broken-image glyph)
         </TugLabel>
         <ImageBlock src={BROKEN_URL} alt="Intentionally missing image" />
@@ -70,7 +70,7 @@ export function GalleryImageBlock(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Image — fullscreen disabled (cursor stays default; no overlay on click)
         </TugLabel>
         <ImageBlock src={MONA_LISA_URL} alt="Mona Lisa (no zoom)" fullscreenDisabled />

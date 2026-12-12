@@ -50,9 +50,9 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
 import {
   BlockBody,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -205,44 +205,44 @@ function renderDesignSyncBody({
   return (
     <BlockBody>
       {input.method !== undefined ? (
-        <BlockFieldRow label="method">
+        <TugKeyValueRow label="method">
           <code>{input.method}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.projectId !== undefined ? (
-        <BlockFieldRow label="project">
+        <TugKeyValueRow label="project">
           <code>{input.projectId}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.name !== undefined ? (
-        <BlockFieldRow label="name">
+        <TugKeyValueRow label="name">
           <code>{input.name}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.path !== undefined ? (
-        <BlockFieldRow label="path">
+        <TugKeyValueRow label="path">
           <code>{input.path}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.planId !== undefined ? (
-        <BlockFieldRow label="plan">
+        <TugKeyValueRow label="plan">
           <code>{input.planId}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.localDir !== undefined ? (
-        <BlockFieldRow label="local dir">
+        <TugKeyValueRow label="local dir">
           <code>{input.localDir}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {input.counts.map(([field, count]) => (
-        <BlockFieldRow key={field} label={field}>
+        <TugKeyValueRow key={field} label={field}>
           <code>{`${count} ${count === 1 ? "entry" : "entries"}`}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ))}
       {hasResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );

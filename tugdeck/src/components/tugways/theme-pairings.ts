@@ -2828,9 +2828,6 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // ---- cards/receipt-header.css ----
   { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-card-primary-normal-block-rest", role: "content" },
 
-  // ---- cards/repo-notice.css ----
-  { element: "--tug7-element-tone-text-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "content" },
-
   // ---- tug-quiet-line.css ----
   { element: "--tug7-element-global-text-normal-muted-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "content" },
   { element: "--tug7-element-global-text-normal-subtle-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },
@@ -2973,11 +2970,26 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // (The success border on the content ground is declared above as
   // informational by the cycle shade, which is the stricter role.)
 
-  // ---- cycle-surface/cycle-seal.css ----
+  // ---- tug-seal.css ----
   //
-  // The ring is the map's seal tone and only frames the sketch's letter.
+  // An unhued seal's edge is the data tone, and only frames its mark: on the
+  // identity run's ground, a cycle surface's, and a map tile's raised one.
+  { element: "--tug7-element-tone-border-normal-data-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "decorative" },
   { element: "--tug7-element-tone-border-normal-data-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
+  { element: "--tug7-element-tone-border-normal-data-rest", surface: "--tug7-surface-global-primary-normal-raised-rest", role: "decorative" },
 
+
+  // ---- tug-edge-pill.css ----
+  //
+  // A notice pinned to the window's top edge: quiet tones on the raised
+  // surface, the offer on the filled accent pair.
+  { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-global-primary-normal-raised-rest", role: "informational" },
+  { element: "--tug7-element-global-border-normal-strong-rest", surface: "--tug7-surface-global-primary-normal-raised-rest", role: "control" },
+  { element: "--tug7-element-global-border-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-raised-rest", role: "control" },
+  { element: "--tug7-element-global-text-normal-success-rest", surface: "--tug7-surface-global-primary-normal-raised-rest", role: "informational" },
+  { element: "--tug7-element-global-text-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-raised-rest", role: "informational" },
+  { element: "--tug7-element-control-text-filled-accent-rest", surface: "--tug7-surface-control-primary-filled-accent-rest", role: "control" },
+  { element: "--tug7-element-control-border-filled-accent-rest", surface: "--tug7-surface-control-primary-filled-accent-rest", role: "control" },
 
   // ---- tug-arc-track.css ----
   // The strip's ticks are fills on the row: the active step and the active

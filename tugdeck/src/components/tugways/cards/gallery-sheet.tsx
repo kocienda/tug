@@ -468,7 +468,7 @@ export function GallerySheet() {
 
       {/* ---- 1. useTugSheet() Hook ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">useTugSheet() Hook</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">useTugSheet() Hook</TugLabel>
         <div style={labelStyle}>
           Imperative Promise API — call showSheet() anywhere, await the result. No compound JSX required.
         </div>
@@ -536,7 +536,7 @@ export function GallerySheet() {
 
       {/* ---- 2. Presentation Styles ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Presentation Styles</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Presentation Styles</TugLabel>
         <div style={labelStyle}>
           Same fully-presented geometry, four entrance/exit animations via the{" "}
           <code>presentation</code> prop. Scale-fade — the default — fades in while
@@ -609,7 +609,7 @@ export function GallerySheet() {
 
       {/* ---- 3. Basic Sheet ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Basic Sheet</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Basic Sheet</TugLabel>
         <div style={labelStyle}>
           Compound API — TugSheet / TugSheetTrigger / TugSheetContent with a settings form
         </div>
@@ -635,7 +635,7 @@ export function GallerySheet() {
 
       {/* ---- 4. Sheet with Description ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Sheet with Description</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sheet with Description</TugLabel>
         <div style={labelStyle}>
           Optional <code>description</code> prop — renders beneath the title, wired to aria-describedby
         </div>
@@ -664,7 +664,7 @@ export function GallerySheet() {
 
       {/* ---- 5. Imperative API ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Imperative API</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Imperative API</TugLabel>
         <div style={labelStyle}>
           useRef&lt;TugSheetHandle&gt; + sheetRef.current.open() / .close() — programmatic control
         </div>
@@ -702,7 +702,7 @@ export function GallerySheet() {
 
       {/* ---- 6. Rich Content ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Rich Content</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Rich Content</TugLabel>
         <div style={labelStyle}>
           Scrollable content within the sheet&apos;s max-height constraint — checklist with multiple items
         </div>
@@ -722,7 +722,7 @@ export function GallerySheet() {
 
       {/* ---- 7. Spatial Arrow Order ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Spatial Arrow Order</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Spatial Arrow Order</TugLabel>
         <div style={labelStyle}>
           A non-dialog trap declaring its spatial order via the context-derived{" "}
           <code>useSpatialOrder(order)</code> — arrows rove the radio group and seam
@@ -750,7 +750,7 @@ export function GallerySheet() {
 
       {/* ---- 8. Display Widths ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Display Widths</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Display Widths</TugLabel>
         <div style={labelStyle}>
           Four tiers via the <code>displayWidth</code> prop. <code>sm</code> is the
           decision width; the other three are pegged to the content-width presets a

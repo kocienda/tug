@@ -45,7 +45,7 @@ export function GalleryTugClamp() {
 
       {/* ---- Fits: no control ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Short content — renders bare</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Short content — renders bare</TugLabel>
         <div style={{ maxWidth: "560px" }}>
           <div style={descStyle}>Under the cap, so no reveal control appears.</div>
           <Clamp lines={8}>
@@ -56,7 +56,7 @@ export function GalleryTugClamp() {
 
       {/* ---- Overflows: 8-line cap + reveal ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Long command — caps at 8 lines</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Long command — caps at 8 lines</TugLabel>
         <div style={{ maxWidth: "560px" }}>
           <div style={descStyle}>
             The permission-dialog case: a long command clamps with a soft fade
@@ -70,7 +70,7 @@ export function GalleryTugClamp() {
 
       {/* ---- Tighter cap ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Tighter cap — 3 lines</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tighter cap — 3 lines</TugLabel>
         <div style={{ maxWidth: "560px" }}>
           <div style={descStyle}>The cap is a prop; the same content at lines=3.</div>
           <Clamp lines={3}>
@@ -81,7 +81,7 @@ export function GalleryTugClamp() {
 
       {/* ---- Content-agnostic: prose ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Content-agnostic — prose at 4 lines</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Content-agnostic — prose at 4 lines</TugLabel>
         <div style={{ maxWidth: "560px" }}>
           <div style={descStyle}>
             Not just code — any tall, cheap-to-render content clamps the same way.

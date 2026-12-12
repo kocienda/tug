@@ -75,6 +75,8 @@ import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { TugStatusMark } from "@/components/tugways/tug-status-mark";
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
+import { TugBadge } from "@/components/tugways/tug-badge";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import {
   TugSectionLabel,
   type SectionLabel,
@@ -518,9 +520,9 @@ function fileBlockBody(
 ): React.ReactNode {
   if (snapshot.phase === "error") {
     return (
-      <p className="tug-changes-list-file-block-notice" role="alert">
+      <TugStateLine as="p" kind="error">
         {snapshot.error ?? "Couldn't load the diff."}
-      </p>
+      </TugStateLine>
     );
   }
   // The notice is for having nothing to show, not for a request being in
@@ -531,29 +533,29 @@ function fileBlockBody(
   // unification exists to prevent, arriving one level up.
   if (snapshot.payload === null) {
     return (
-      <p className="tug-changes-list-file-block-notice" role="status">
+      <TugStateLine as="p" kind="busy">
         Loading diff…
-      </p>
+      </TugStateLine>
     );
   }
   const file = snapshot.payload.files.find((f) => f.path === path);
   if (file === undefined) {
     return (
-      <p className="tug-changes-list-file-block-notice" role="status">
+      <TugStateLine as="p" role="status">
         No diff for this file.
-      </p>
+      </TugStateLine>
     );
   }
   if (file.binary) {
     return (
-      <p className="tug-changes-list-file-block-notice" role="note">
+      <TugStateLine as="p" role="note">
         Binary file — no textual diff.
-      </p>
+      </TugStateLine>
     );
   }
   // One component type for every diff, whatever the hunk count and whatever
   // the entry kind ([L26]) — the branch that used to live here now lives
-  // inside `FileDiffBody`. The notice branches above stay `<p>`: those are
+  // inside `FileDiffBody`. The state lines above stay apart from it: those are
   // genuinely different entities, not phases of the same one.
   return <FileDiffBody file={file} election={election} />;
 }
@@ -771,9 +773,9 @@ function FileIdentity({
   // server it renders bare, exactly as before.
   const sharedTitle = sharedWithTitle(file);
   const sharedMark = (
-    <span className="tug-changes-list-badge tug-changes-list-badge-shared">
+    <TugBadge emphasis="outlined" role="accent" size="xs" className="tug-changes-list-badge-shared">
       shared
-    </span>
+    </TugBadge>
   );
   const sharedBadge =
     sharedTitle !== null ? (
@@ -798,24 +800,28 @@ function FileIdentity({
               <TugTooltip
                 content={`Only ${election.elected} of this file's ${election.total} hunks will land`}
               >
-                <span
-                  className="tug-changes-list-badge tug-changes-list-badge-partial"
+                <TugBadge
+                  emphasis="outlined"
+                  role="caution"
+                  size="xs"
                   data-testid="tug-changes-list-file-partial"
                 >
                   {`${election.elected} of ${election.total} hunks`}
-                </span>
+                </TugBadge>
               </TugTooltip>
             ) : (
               // Every box is checked, but not because the file lands whole —
               // saying nothing here would assert a landing the engine is about
               // to refuse.
               <TugTooltip content="The hunks elected for this file are no longer in it — the landing will refuse until they are re-elected">
-                <span
-                  className="tug-changes-list-badge tug-changes-list-badge-stale"
+                <TugBadge
+                  emphasis="outlined"
+                  role="danger"
+                  size="xs"
                   data-testid="tug-changes-list-file-stale-election"
                 >
                   stale election
-                </span>
+                </TugBadge>
               </TugTooltip>
             )
           ) : null}
@@ -940,6 +946,9 @@ export function ChangesFileRow({
           variant="flush"
           density="compact"
           mono
+          // Every row folds its diff open on a click, so the hover is an
+          // affordance the reader is meant to see.
+          hover="raised"
           leading={<TugStatusMark status={file.git_status} />}
           trailing={
             <span

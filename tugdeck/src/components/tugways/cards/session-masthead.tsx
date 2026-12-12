@@ -340,6 +340,7 @@ function TelemetryRow({
     // the value column is one width down the whole panel — a track that
     // appeared on two rows would step those two values in from the four above.
     <TugKeyValueRow
+      layout="grid"
       className="session-masthead-telemetry-row"
       data-enclosed={enclosed ? "true" : undefined}
       label={label}
@@ -530,6 +531,7 @@ function TelemetryProjectRow({ projectDir }: { projectDir: string }): React.Reac
   if (projectDir.length === 0) return null;
   return (
     <TugKeyValueRow
+      layout="grid"
       className="session-masthead-telemetry-row"
       data-row="project"
       label="PROJECT"
@@ -621,6 +623,7 @@ function TelemetryDirectoriesRow({
   };
   return (
     <TugKeyValueRow
+      layout="grid"
       className="session-masthead-telemetry-row"
       data-row="directories"
       label="DIRECTORIES"

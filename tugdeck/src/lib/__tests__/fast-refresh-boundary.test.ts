@@ -48,10 +48,10 @@ describe("fast-refresh boundary oracle", () => {
   });
 
   test("a component-only module is recognized as a boundary", () => {
-    // tug-empty-line.tsx exports only the TugEmptyLine component (plus its
+    // tug-state-line.tsx exports only the TugStateLine component (plus its
     // type-only props interface) — the analyzer must classify it as
     // not-escaping, proving it detects boundaries too.
-    expect(result.escapesPath("src/components/tugways/tug-empty-line.tsx")).toBe(false);
+    expect(result.escapesPath("src/components/tugways/tug-state-line.tsx")).toBe(false);
   });
 
   test("frozen boundary files do not escape", () => {

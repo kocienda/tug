@@ -55,6 +55,7 @@ import "./cycle-surface.css";
 import "./cycle-rail.css";
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { TugLabel } from "../tug-label";
 import { MoreHorizontal } from "lucide-react";
 
 import { CycleArcItem } from "@/components/tugways/cycle-surface/cycle-arc-line";
@@ -461,9 +462,9 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
       onPointerDown={hold.onPointerDown}
       fill="controls"
       trigger={
-        <span className="tug-cycle-rail-kind" data-slot="cycle-rail-kind">
+        <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-rail-kind" data-slot="cycle-rail-kind">
           Cycle
-        </span>
+        </TugLabel>
       }
       controls={
         <span className="tug-cycle-rail-head" data-slot="cycle-surface-header" onClick={pressHead}>
@@ -476,9 +477,16 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
             projectDir={read.projectDir}
           />
           {read.project !== undefined ? (
-            <span className="tug-cycle-rail-project" data-slot="cycle-surface-project" title={read.project}>
+            <TugLabel
+              size="2xs"
+              volume="eyebrow"
+              maxLines={1}
+              className="tug-cycle-rail-project"
+              data-slot="cycle-surface-project"
+              title={read.project}
+            >
               {read.project}
-            </span>
+            </TugLabel>
           ) : (
             <span className="tug-cycle-rail-spacer" />
           )}

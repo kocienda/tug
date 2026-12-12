@@ -77,7 +77,8 @@ import { TugLabel } from "@/components/tugways/tug-label";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
-import { BlockBody, BlockFieldRow } from "../../blocks/block-bits";
+import { BlockBody } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -232,7 +233,7 @@ export const SkillToolBlock: React.FC<ToolBlockProps> = ({
       body = (
         <BlockBody>
           {hasArgs ? (
-            <BlockFieldRow
+            <TugKeyValueRow
               label="args"
               layout={argsLong ? "stacked" : "inline"}
             >
@@ -246,12 +247,12 @@ export const SkillToolBlock: React.FC<ToolBlockProps> = ({
                   {skillInput.args}
                 </code>
               )}
-            </BlockFieldRow>
+            </TugKeyValueRow>
           ) : null}
           {hasResultLabel ? (
-            <BlockFieldRow label="result">
+            <TugKeyValueRow label="result">
               <TugLabel size="sm">{resultPresentation.text}</TugLabel>
-            </BlockFieldRow>
+            </TugKeyValueRow>
           ) : null}
         </BlockBody>
       );

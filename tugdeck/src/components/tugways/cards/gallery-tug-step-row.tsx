@@ -28,7 +28,7 @@ export function GalleryTugStepRow() {
       {DENSITIES.map((density) => (
         <React.Fragment key={density}>
           <div className="cg-section">
-            <TugLabel className="cg-section-title">{`Statuses — density="${density}"`}</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`Statuses — density="${density}"`}</TugLabel>
             <ul style={listStyle}>
               {STATUSES.map((status) => (
                 <TugStepRow
@@ -47,7 +47,7 @@ export function GalleryTugStepRow() {
       ))}
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Detail placement and body</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Detail placement and body</TugLabel>
         <ul style={listStyle}>
           <TugStepRow status="done" label="Detail below" detail="0c503efdb" detailPlacement="below" />
           <TugStepRow status="done" label="Detail trailing" detail="0c503efdb" detailPlacement="trailing" />

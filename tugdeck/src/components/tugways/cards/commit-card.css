@@ -21,18 +21,6 @@
   padding: 0.75rem;
 }
 
-/* Single centered notice for the loading / missing / no-repo / error states. */
-.commit-card-notice {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1rem;
-  margin: auto;
-  font-size: 0.875rem;
-  opacity: 0.7;
-  text-align: center;
-}
-
 /* The record body, standing alone rather than in a row's recessed well. The
    well exists in the shade to drop an expansion off the list surface it is
    inside; a card IS the surface, so the body simply runs its width. */

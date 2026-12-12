@@ -218,7 +218,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
     <div ref={responderRef} className="cg-content" data-testid="gallery-tug-dialog-button">
       {/* ---- 1. Bare label ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Bare label</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Bare label</TugLabel>
         <div style={labelStyle}>
           Single <code>TugDialogButton</code>, label-only, action mode (no{" "}
           <code>selected</code> prop).
@@ -240,7 +240,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
 
       {/* ---- 2. Label + description ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Label + description</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Label + description</TugLabel>
         <div style={labelStyle}>
           A multi-line description renders below the title row, muted
           and wrapped. <code>trailing</code> shows a chevron leading
@@ -271,7 +271,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
 
       {/* ---- 3. Stacked list ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Stacked list (4 buttons; one-per-row pattern)
         </TugLabel>
         <div style={labelStyle}>
@@ -300,7 +300,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
 
       {/* ---- 4. Choice mode (check style) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Choice mode — check style (multi-select)
         </TugLabel>
         <div style={labelStyle}>
@@ -336,7 +336,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
 
       {/* ---- 5. Choice mode (radio style) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Choice mode — radio style (single-select)
         </TugLabel>
         <div style={labelStyle}>
@@ -372,7 +372,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
 
       {/* ---- 6. Danger variant ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Danger variant</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Danger variant</TugLabel>
         <div style={labelStyle}>
           <code>role="danger"</code>. The destructive cascade reads
           firmly distinct from action — same outline shape, red
@@ -403,7 +403,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
 
       {/* ---- 7. Composed inside TugInlineDialog ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Composed inside TugInlineDialog
         </TugLabel>
         <div style={labelStyle}>

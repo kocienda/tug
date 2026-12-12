@@ -178,7 +178,7 @@ export function GalleryChoiceGroup() {
           card: Tab lands the key view on the selected segment (ring on keyboard
           focus), and arrows rove + select locally. */}
       <div className="cg-section" data-testid="choice-focus-demo">
-        <TugLabel className="cg-section-title" data-testid="choice-focus-title">Focus Language</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="choice-focus-title">Focus Language</TugLabel>
         {/* Plain block wrapper so the inline-grid group stays content-width
             instead of being stretched by `.cg-section`'s column flex (a stretched
             1fr grid distributes fractional width and shifts on resize). */}
@@ -202,7 +202,7 @@ export function GalleryChoiceGroup() {
 
       {/* ---- Sizes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sizes</TugLabel>
         <div style={{ display: "flex", flexDirection: "row", gap: "32px", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>xs</div>
@@ -269,7 +269,7 @@ export function GalleryChoiceGroup() {
 
       {/* ---- Roles ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Roles</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Roles</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {/* accent (default — no role prop) */}
           <TugChoiceGroup
@@ -302,7 +302,7 @@ export function GalleryChoiceGroup() {
 
       {/* ---- Disabled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
@@ -342,7 +342,7 @@ export function GalleryChoiceGroup() {
 
       {/* ---- Instant Indicator ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Instant Indicator</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Instant Indicator</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             Default behavior — indicator snaps instantly to the selected segment (no animation).
@@ -367,7 +367,7 @@ export function GalleryChoiceGroup() {
 
       {/* ---- Animated ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Animated</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Animated</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             With <code>animated</code> — the indicator pill slides smoothly between segments.
@@ -393,7 +393,7 @@ export function GalleryChoiceGroup() {
 
       {/* ---- Icons ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Icons</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Icons</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
 
           {/* Icon + label (left — default) */}
@@ -454,7 +454,7 @@ export function GalleryChoiceGroup() {
 
       {/* ---- Ghost emphasis ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Emphasis: ghost</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Emphasis: ghost</TugLabel>
         <p
           style={{
             margin: "0 0 16px",

@@ -506,6 +506,7 @@ function CommandCell({
       // open keeps the title and the accessories exactly where the click left
       // them — a row that re-centred its own contents would move the button
       // the user just pressed.
+      align={armed ? "start" : "center"}
       data-armed={armed ? "" : undefined}
     >
       {/* The row's accessories are part of its content column rather than
@@ -724,6 +725,7 @@ function ProbeCell({
       selected={selected}
       title="Test shortcut"
       data-testid="settings-keymap-probe"
+      align={armed ? "start" : "center"}
       data-armed={armed ? "" : undefined}
     >
       <div className="settings-keymap-row-body">

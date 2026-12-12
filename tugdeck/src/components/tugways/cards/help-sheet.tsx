@@ -58,6 +58,7 @@ import {
   projectHelpCommands,
 } from "./help-content";
 import { openPathInOS } from "@/lib/os-open";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import type {
   SessionMetadataSnapshot,
   SessionMetadataStore,
@@ -382,13 +383,14 @@ function CommandListPanel({
   const dataSource = useMemo(() => new HelpCommandsDataSource(entries), [entries]);
   if (entries.length === 0) {
     return (
-      <div className="help-sheet-empty" role="status">
+      <TugStateLine role="status">
         {emptyMessage}
-      </div>
+      </TugStateLine>
     );
   }
   return (
     <TugListView<HelpCommandsDataSource>
+      scrollKey="help-sheet-commands"
       sizing="content"
       dataSource={dataSource}
       cellRenderers={HELP_COMMAND_CELL_RENDERERS}

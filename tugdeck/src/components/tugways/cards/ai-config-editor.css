@@ -88,16 +88,8 @@
   gap: var(--tug-space-md);
 }
 
-.ai-config-channel {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--tug-space-xs);
-}
-
-.ai-config-caption {
-  white-space: nowrap;
-}
+/* Each channel is a stacked `TugSettingsRow`: its caption over its control
+   and note. */
 
 /* The model channel is the only one without a description under it, so it
    alone has to spell out the separation from the channel below — and it is

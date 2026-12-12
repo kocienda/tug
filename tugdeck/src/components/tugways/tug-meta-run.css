@@ -47,6 +47,12 @@ body {
   color: var(--tugx-meta-run-text);
 }
 
+/* A run on a line of its own has no name to divide it from. */
+.tug-meta-run[data-lead="none"] {
+  padding-inline-start: 0;
+  border-inline-start: none;
+}
+
 /* A run that shares its line with slotted controls is bounded by its box, and
    fades out where it meets the edge.
 

@@ -97,14 +97,6 @@
   min-height: var(--tugx-keymap-accessory-height);
 }
 
-/* An armed row grows downward and holds still while it does: the title and
-   the accessories stay on the line they were clicked on, and the capture
-   surface takes the new space underneath. Centring instead would slide the
-   Change button out from under the pointer that just pressed it. */
-.settings-keymap-list .tug-list-row[data-armed] {
-  align-items: flex-start;
-}
-
 /* ---- The accessory band ----
 
    Everything on the right of a row stands the same height: the chord chips,

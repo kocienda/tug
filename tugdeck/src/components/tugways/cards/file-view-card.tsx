@@ -49,6 +49,7 @@ import {
   unregisterOpenFileViewCard,
 } from "@/lib/file-view-open-registry";
 import { TugLabel } from "@/components/tugways/tug-label";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { ImageBlock } from "@/components/tugways/body-kinds/image-block";
 import { PdfView, type PdfViewState } from "@/components/tugways/cards/pdf-view";
 import { useCardStatePreservation } from "@/components/tugways/use-card-state-preservation";
@@ -369,7 +370,7 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
   if (path === null) {
     return (
       <div className="file-view-card" data-slot="file-view-card">
-        <TugLabel className="file-view-card-notice">No file open.</TugLabel>
+        <TugStateLine layout="fill">No file open.</TugStateLine>
       </div>
     );
   }
@@ -442,9 +443,9 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
             onDocumentInfo={(info) => setPdfPages(info.pages)}
           />
         ) : (
-          <TugLabel className="file-view-card-notice">
+          <TugStateLine layout="fill">
             This file can&rsquo;t be displayed yet.
-          </TugLabel>
+          </TugStateLine>
         )}
         {renderSheet()}
       </div>

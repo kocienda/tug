@@ -32,8 +32,8 @@ import {
   SheetHeaderActions,
   SheetHeaderSummary,
   SheetHeaderText,
-  SheetNotice,
 } from "./sheet-header";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./skills-sheet.css";
 
 import React, { useCallback, useMemo } from "react";
@@ -164,6 +164,9 @@ const SkillsCell: TugListViewCellRenderer<SkillsDataSource> = function SkillsCel
   return (
     <TugListRow
       variant="flush"
+      // The description wraps to as many lines as it needs, so the glyph, the
+      // title and the trailing meta hold the first line.
+      align="start"
       title={skill.name}
       description={skill.description.length > 0 ? skill.description : undefined}
       // The description is the full SKILL.md summary — let it wrap to as
@@ -229,27 +232,28 @@ function SkillsSheetBody({
   let body: React.ReactElement;
   if (snapshot.phase === "error") {
     body = (
-      <SheetNotice className="skills-sheet-notice" role="alert">
+      <TugStateLine as="p" layout="fill" kind="error">
         {snapshot.error ?? "Couldn't load skills."}
-      </SheetNotice>
+      </TugStateLine>
     );
   } else if (snapshot.phase === "loading" || snapshot.payload === null) {
     body = (
-      <SheetNotice className="skills-sheet-notice" role="status">
+      <TugStateLine as="p" layout="fill" kind="busy">
         Loading skills…
-      </SheetNotice>
+      </TugStateLine>
     );
   } else if (skills.length === 0) {
     body = (
-      <SheetNotice as="div" className="skills-sheet-notice" role="status">
+      <TugStateLine layout="fill" role="status">
         <TugLabel volume="proposal" size="lg" align="center">
           No plugin or user skills
         </TugLabel>
-      </SheetNotice>
+      </TugStateLine>
     );
   } else {
     body = (
       <TugListView<SkillsDataSource>
+        scrollKey="skills-sheet"
         sizing="content"
         dataSource={dataSource}
         cellRenderers={SKILLS_CELL_RENDERERS}

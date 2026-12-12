@@ -45,6 +45,7 @@ import { cardTitleStore } from "@/lib/card-title-store";
 import { CONTENT_WIDTH_COMFY_PX } from "@/lib/layout-imposer";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { DiffDocument } from "@/components/tugways/cards/diff-document";
 import { useCardStatePreservation } from "@/components/tugways/use-card-state-preservation";
 import {
@@ -311,37 +312,37 @@ export function DiffCardContent({ cardId }: { cardId: string }): React.ReactElem
   let body: React.ReactElement;
   if (store === null) {
     body = (
-      <p className="diff-card-notice" role="alert">
+      <TugStateLine as="p" layout="fill" kind="error">
         Not connected to tugcast.
-      </p>
+      </TugStateLine>
     );
   } else if (snapshot.phase === "error") {
     body = (
-      <p className="diff-card-notice" role="alert">
+      <TugStateLine as="p" layout="fill" kind="error">
         {snapshot.error ?? "Couldn't load the diff."}
-      </p>
+      </TugStateLine>
     );
   } else if (snapshot.phase === "loading" || payload === null) {
     body = (
-      <p className="diff-card-notice" role="status">
+      <TugStateLine as="p" layout="fill" kind="busy">
         Loading changes…
-      </p>
+      </TugStateLine>
     );
   } else if (payload.no_repo) {
     body = (
-      <div className="diff-card-notice" role="status">
+      <TugStateLine layout="fill" role="status">
         <TugLabel volume="proposal" size="lg" align="center">
           Not a git repository
         </TugLabel>
-      </div>
+      </TugStateLine>
     );
   } else if (!hasFiles) {
     body = (
-      <div className="diff-card-notice" role="status">
+      <TugStateLine layout="fill" role="status">
         <TugLabel volume="proposal" size="lg" align="center">
           No changes to show
         </TugLabel>
-      </div>
+      </TugStateLine>
     );
   } else {
     body = (

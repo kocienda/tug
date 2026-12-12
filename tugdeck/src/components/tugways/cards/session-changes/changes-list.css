@@ -27,16 +27,6 @@
   cursor: pointer;
 }
 
-/* Every row here is clickable (the click folds the diff open), so the hover
-   is an affordance the reader is meant to see, not a graze. Raised to the
-   item-group row-hover overlay — a clearly visible neutral wash, authored per
-   theme in both polarities. Declared on the row element itself: the primitive
-   declares the token on `.tug-list-row`, so an ancestor override would lose.
-   [L20] */
-.tug-changes-list-row-hit .tug-list-row {
-  --tugx-list-row-flush-hover-bg: var(--tugx-key-cursor-surface);
-}
-
 /* Path + badges own the content column; the row primitive supplies the mono
    family and compact line. */
 .tug-changes-list-file-identity {
@@ -64,13 +54,6 @@
   padding: 2px 8px 6px;
   --tugx-block-code-font-size: var(--tug-font-size-xs);
   --tugx-block-code-line-height: 1.5;
-}
-
-.tug-changes-list-file-block-notice {
-  margin: 4px 0;
-  padding: 0 8px;
-  font-size: 0.8125rem;
-  opacity: 0.7;
 }
 
 /* The status letter is `TugStatusMark` — the shared N/M/D element, styled in
@@ -102,36 +85,6 @@
    in rem — and it inherits all three. */
 .tug-changes-list-file-meta {
   flex-shrink: 0;
-}
-
-/* ---- Shared badge ---- */
-
-.tug-changes-list-badge {
-  flex-shrink: 0;
-  font-size: 0.625rem;
-  font-family: var(--tug-font-family-sans);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0 4px;
-  border-radius: 3px;
-  border: 1px solid currentColor;
-}
-.tug-changes-list-badge-shared {
-  color: var(--tug7-element-tone-text-normal-accent-rest);
-}
-
-/* A file whose landing takes only some of its hunks ([P09]). Caution-toned:
-   the row's ± counts describe the whole file, and this says the landing
-   won't. */
-.tug-changes-list-badge-partial {
-  color: var(--tug7-element-tone-text-normal-caution-rest);
-}
-
-/* A drifted election is a refusal waiting to happen, not a disposition —
-   louder than the partial count it stands in for. */
-.tug-changes-list-badge-stale {
-  color: var(--tug7-element-tone-text-normal-danger-rest);
 }
 
 /* ---- Section labels ---- */

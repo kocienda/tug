@@ -65,7 +65,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { TugSettingsGroup } from "../tug-settings-group";
+import { TugSettingsGroup, TugSettingsRow, TugSettingsStack } from "../tug-settings-group";
 import { TugChoiceGroup } from "../tug-choice-group";
 import { TugSwitch } from "../tug-switch";
 import { TugLabel } from "../tug-label";
@@ -312,15 +312,21 @@ export function SettingsGeneralBody() {
 
   return (
     <ResponderScope>
-      <div
+      <TugSettingsStack
+        legendRoom
         className="settings-general"
         data-testid="settings-general"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
-        <TugSettingsGroup
-          label="Default Project Directory"
-          className="settings-general-group"
-        >
+        <TugSettingsGroup label="Default Project Directory">
+          <TugSettingsRow
+            layout="stacked"
+            description={
+              missing
+                ? "This folder doesn't exist yet — it will be created the first time it's needed."
+                : "The fallback when no session card says otherwise: Open Quickly with nothing open, and the new-session path when there are no recent projects."
+            }
+          >
           <div
             className="settings-general-field"
             data-testid="settings-default-project-dir-field"
@@ -335,17 +341,19 @@ export function SettingsGeneralBody() {
             />
             </DraftHost>
           </div>
-          <TugLabel size="sm" volume="calm" className="settings-general-hint">
-            {missing
-              ? "This folder doesn't exist yet — it will be created the first time it's needed."
-              : "The fallback when no session card says otherwise: Open Quickly with nothing open, and the new-session path when there are no recent projects."}
-          </TugLabel>
+          </TugSettingsRow>
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Briefs Directory"
-          className="settings-general-group"
-        >
+        <TugSettingsGroup label="Briefs Directory">
+          <TugSettingsRow
+            layout="stacked"
+            description={
+              <>
+                Where a brief is written when you ask for one. Unset means briefs/
+                inside the project; {"{project_dir}"} stands for the project.
+              </>
+            }
+          >
           <div
             className="settings-general-field"
             data-testid="settings-briefs-dir-field"
@@ -360,16 +368,14 @@ export function SettingsGeneralBody() {
             />
             </BriefsHost>
           </div>
-          <TugLabel size="sm" volume="calm" className="settings-general-hint">
-            Where a brief is written when you ask for one. Unset means briefs/
-            inside the project; {"{project_dir}"} stands for the project.
-          </TugLabel>
+          </TugSettingsRow>
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Card Masthead Paths"
-          className="settings-general-group"
-        >
+        <TugSettingsGroup label="Card Masthead Paths">
+          <TugSettingsRow
+            layout="stacked"
+            description="How a text, file or diff card names its file. Project Relative writes the path from the open project it sits in; a file outside every open project keeps its full path."
+          >
           <div
             className="settings-general-field"
             data-testid="settings-masthead-paths-field"
@@ -385,17 +391,14 @@ export function SettingsGeneralBody() {
               ]}
             />
           </div>
-          <TugLabel size="sm" volume="calm" className="settings-general-hint">
-            How a text, file or diff card names its file. Project Relative
-            writes the path from the open project it sits in; a file outside
-            every open project keeps its full path.
-          </TugLabel>
+          </TugSettingsRow>
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Tooltip Delay"
-          className="settings-general-group"
-        >
+        <TugSettingsGroup label="Tooltip Delay">
+          <TugSettingsRow
+            layout="stacked"
+            description="How long the pointer rests on something before its tooltip appears; Never turns tooltips off. Chart marks and Layout places answer sooner when this is longer than they wait on their own."
+          >
           <div
             className="settings-general-field"
             data-testid="settings-tooltip-delay-field"
@@ -411,24 +414,18 @@ export function SettingsGeneralBody() {
               }))}
             />
           </div>
-          <TugLabel size="sm" volume="calm" className="settings-general-hint">
-            How long the pointer rests on something before its tooltip
-            appears; Never turns tooltips off. Chart marks and Layout places
-            answer sooner when this is longer than they wait on their own.
-          </TugLabel>
+          </TugSettingsRow>
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Session Notifications"
-          className="settings-general-group"
-        >
+        <TugSettingsGroup label="Session Notifications">
           {notifyRows.map(({ event, label, setting }) => (
-            <div
+            <TugSettingsRow
               key={event}
+              layout="stacked"
+              label={label}
               className="settings-general-notify-row"
               data-testid={`settings-notify-${event}-field`}
             >
-              <TugLabel size="sm" volume="strong">{label}</TugLabel>
               <div className="settings-general-notify-controls">
                 <TugChoiceGroup
                   size="sm"
@@ -445,7 +442,7 @@ export function SettingsGeneralBody() {
                   data-testid={`settings-notify-${event}-notification`}
                 />
               </div>
-            </div>
+            </TugSettingsRow>
           ))}
           {notifyLine !== null ? (
             <div
@@ -486,8 +483,7 @@ export function SettingsGeneralBody() {
             </TugLabel>
           </div>
         </TugSettingsGroup>
-
-      </div>
+      </TugSettingsStack>
     </ResponderScope>
   );
 }

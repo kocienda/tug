@@ -25,27 +25,6 @@
   min-width: 0;
 }
 
-/* ONE row height, for every row the fold draws — the rule the fold is named
-   for, and the one it could not keep by leaving each row to its content.
-   A row that carries an open cue is as tall as a `2xs` button; a row that
-   carries only text is as tall as an `xs` line. Left alone the two differ by
-   five pixels, and a documents strip standing over a report strip then reads
-   as two lists rather than one.
-
-   So the height is declared once and every row fills to it, through the
-   token `TugListRow` publishes for exactly this ("a consumer that wants
-   uniform row heights across a list"). The value is the arithmetic — the
-   tallest thing a row can carry, plus the compact row's own block padding on
-   both sides — in the terms each part is authored in, so a change to button
-   geometry or row density follows instead of drifting against a literal.
-   `--tug-button-2xs-height` is published on `body` for sibling components to
-   read; it is a geometry token, outside [L20]'s appearance rule. */
-.session-changes-arc-detail .tug-list-row {
-  --tugx-list-row-min-height: calc(
-    var(--tug-button-2xs-height) + 2 * var(--tugx-list-row-padding-block)
-  );
-}
-
 .arc-fold-row-hit {
   cursor: pointer;
 }
@@ -63,14 +42,6 @@
 .arc-fold-row-folds .arc-fold-trailing {
   position: relative;
   z-index: 1;
-}
-
-/* Every row that is a gesture's target raises the same visible wash the
-   receipt's file rows raise — declared on the row element, where the
-   primitive declares the token for its consumers. */
-.arc-fold-row-hit .tug-list-row,
-.session-changes-arc-detail .tug-changes-list-row-hit .tug-list-row {
-  --tugx-list-row-flush-hover-bg: var(--tugx-key-cursor-surface);
 }
 
 /* The content column: one run, clipped at the row, gap between its parts. */
@@ -155,6 +126,11 @@
   font-size: var(--tug-font-size-xs);
   color: var(--tug7-element-global-text-normal-muted-rest);
   white-space: nowrap;
+}
+
+/* A row of several facts is a meta run at the same size. */
+.arc-fold-facts {
+  --tugx-meta-run-size: var(--tug-font-size-xs);
 }
 
 /* A plan nothing has vouched for says so in the caution tone the rest of the

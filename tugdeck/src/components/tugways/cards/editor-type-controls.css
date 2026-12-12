@@ -1,0 +1,18 @@
+/* ----------------------------------------------------------------------------
+   .editor-type-controls — the face and size popups' widths
+   ----------------------------------------------------------------------------
+   `TugPopupButton` puts the className it is given on the trigger button
+   itself, so these select the button. Each is pinned at the width of its
+   widest option (`IBM Plex Sans`; `16 px`), so the row never reflows as the
+   label changes. Layout only ([L06]).
+   ----------------------------------------------------------------------------- */
+
+/* @tug-pairings: none — layout only; the popup buttons own their colour */
+
+.editor-type-controls-font {
+  min-width: 9.5rem;
+}
+
+.editor-type-controls-size {
+  min-width: 6rem;
+}

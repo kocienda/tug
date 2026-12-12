@@ -75,6 +75,10 @@ body {
   --tugx-gauge-label-text-size-compact:  0.6875rem;  /* 11px */
   --tugx-gauge-gap-compact:           var(--tug-space-sm);
 
+  /* Geometry — the rail face: a line under a row's text, no border. */
+  --tugx-gauge-rail-height:           3px;
+  --tugx-gauge-rail-radius:           1px;
+
   /* Geometry — detailed density (gallery / dashboard scale). */
   --tugx-gauge-bar-height-detailed:   14px;
   --tugx-gauge-bar-radius-detailed:   3px;
@@ -136,6 +140,18 @@ body {
 .tug-linear-gauge[data-density="regular"] .tug-linear-gauge-track {
   height: var(--tugx-gauge-bar-height-detailed);
   border-radius: var(--tugx-gauge-bar-radius-detailed);
+}
+
+/* The rail: the track is the line itself, so it has no border to frame it,
+   and the fill rounds with it. */
+.tug-linear-gauge[data-face="rail"] .tug-linear-gauge-track {
+  height: var(--tugx-gauge-rail-height);
+  border: none;
+  border-radius: var(--tugx-gauge-rail-radius);
+}
+
+.tug-linear-gauge[data-face="rail"] .tug-linear-gauge-fill {
+  border-radius: var(--tugx-gauge-rail-radius);
 }
 
 /* The fill width is set inline (`style="width: N%"`) by the React

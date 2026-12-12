@@ -27,7 +27,7 @@ export function GalleryTugJumpToBottomButton() {
   return (
     <div className="cg-content" data-testid="gallery-tug-jump-to-bottom-button">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">data-visible</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">data-visible</TugLabel>
         <div style={{ display: "flex", gap: "16px" }}>
           {(["true", "false"] as const).map((visible) => (
             <div key={visible} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>

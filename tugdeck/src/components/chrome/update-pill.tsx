@@ -17,11 +17,9 @@
  * the notice — so it is inside the fill now, sharing its background and its
  * squared top corners.
  *
- * That is also why the surface is painted here rather than by `TugBadge`. A
- * badge is display-only and puts its children inside a clipping text span, so a
- * badge can be the pill *or* it can hold the two buttons, never both. The fill
- * is two shipping tokens — the same `filled` / `accent` pair the badge would
- * have resolved — so nothing about the colour is invented here ([L20]).
+ * The surface and both presses are `TugEdgePill`'s, in its accent tone: the
+ * label is its open press and the `x` its dismiss. A badge could not be it,
+ * because a badge is display-only and clips its children in a text span.
  *
  * # When it shows
  *
@@ -88,7 +86,7 @@
 
 import "./update-pill.css";
 
-import { ArrowDownToLine, X } from "lucide-react";
+import { ArrowDownToLine } from "lucide-react";
 import {
   type ReactElement,
   useCallback,
@@ -98,7 +96,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { TugPressable } from "@/components/tugways/tug-pressable";
+import { TugEdgePill } from "@/components/tugways/tug-edge-pill";
 
 import { useConnectionPillShown } from "@/lib/connection-pill-store";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
@@ -207,32 +205,23 @@ export function UpdatePill(): ReactElement | null {
   if (!showing) return null;
 
   return createPortal(
-    <div className="tugx-update-pill-anchor" data-slot="update-pill">
-      {/* The overlay takes the pointer inside the pill and nowhere beside it (`overlay/overlay-claim.ts`). */}
-      <div ref={attachPill} className="tugx-update-pill" data-stage={state.stage} data-overlay-claim="">
-        <TugPressable
-          className="tugx-update-pill-open"
-          data-testid="update-pill"
-          data-stage={state.stage}
-          aria-label={`${pillLabel(state.version)} — open the update wizard`}
-          onClick={open}
-        >
-          <ArrowDownToLine size={12} aria-hidden />
-          <span className="tugx-update-pill-text">
-            {pillLabel(state.version)}
-          </span>
-        </TugPressable>
-        <TugPressable
-          className="tugx-update-pill-hide"
-          data-testid="update-pill-hide"
-          aria-label="Hide the update notice"
-          title="Hide"
-          onClick={() => setHidden(true)}
-        >
-          <X size={12} aria-hidden />
-        </TugPressable>
-      </div>
-    </div>,
+    // The overlay takes the pointer inside the pill and nowhere beside it (`overlay/overlay-claim.ts`).
+    <TugEdgePill
+      ref={attachPill}
+      anchorSlot="update-pill"
+      className="tugx-update-pill"
+      tone="accent"
+      icon={<ArrowDownToLine size={12} />}
+      label={pillLabel(state.version)}
+      onOpen={open}
+      openLabel={`${pillLabel(state.version)} — open the update wizard`}
+      openTestId="update-pill"
+      onDismiss={() => setHidden(true)}
+      dismissLabel="Hide the update notice"
+      dismissTestId="update-pill-hide"
+      data-stage={state.stage}
+      data-overlay-claim=""
+    />,
     overlayRoot,
   );
 }

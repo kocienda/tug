@@ -9,9 +9,3 @@
   gap: 0.75rem;
   min-width: 24rem;
 }
-
-/* The reused sessions list stands at its rows (`sizing="content"`) up to a
-   scroll cap (a cascade-scoped override, [L20]). */
-.resume-sheet-list .tug-list-view {
-  max-height: 22rem;
-}

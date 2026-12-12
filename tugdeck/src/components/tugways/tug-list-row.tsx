@@ -246,6 +246,33 @@ export interface TugListRowProps
   state?: TugListRowState;
 
   /**
+   * Where the leading, content and trailing columns sit on the block axis.
+   * `"start"` holds them on the first line, for a row whose description wraps
+   * or whose content grows underneath while the title stays put.
+   * @selector [data-align="start"]
+   * @default "center"
+   */
+  align?: TugListRowAlign;
+
+  /**
+   * The wash under the pointer. `"graze"` is the quiet neutral wash of a row
+   * the mouse merely crosses; `"raised"` is the clearly visible wash of a row
+   * whose whole body is a click target. Flush rows only.
+   * @selector [data-hover="raised"]
+   * @default "graze"
+   */
+  hover?: TugListRowHover;
+
+  /**
+   * A floor under the row's height, so rows of different content stand level.
+   * `"two-line"` is a row carrying a title and a description; `"control"` is a
+   * row tall enough to hold a 2xs button at the row's own block padding.
+   * @selector [data-min-height="two-line"] | [data-min-height="control"]
+   * @default "auto"
+   */
+  minHeight?: TugListRowMinHeight;
+
+  /**
    * Leading selection-indicator column. Reserves a fixed-width column on every
    * row so titles align whether or not a row carries the mark, and coexists with
    * an independent `leading` accessory (the indicator sits leading-most).
@@ -286,6 +313,15 @@ export interface TugListRowProps
  * {@link TugListRowProps.selectionSurface}.
  */
 export type TugListRowSelectionSurface = "fill" | "control";
+
+/** Block-axis alignment of a row's columns — see {@link TugListRowProps.align}. */
+export type TugListRowAlign = "center" | "start";
+
+/** The wash under the pointer — see {@link TugListRowProps.hover}. */
+export type TugListRowHover = "graze" | "raised";
+
+/** A floor under a row's height — see {@link TugListRowProps.minHeight}. */
+export type TugListRowMinHeight = "auto" | "two-line" | "control";
 
 // ---------------------------------------------------------------------------
 // Layout context — published by TugListView's `rowLayout` / `selectedAccent`
@@ -443,6 +479,9 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
       selectionSurface,
       mono,
       state,
+      align,
+      hover,
+      minHeight,
       children,
       className,
       ...rest
@@ -480,6 +519,11 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
         }
         data-mono={mono ? "true" : undefined}
         data-row-state={state}
+        data-align={align === "start" ? "start" : undefined}
+        data-hover={hover === "raised" ? "raised" : undefined}
+        data-min-height={
+          minHeight === undefined || minHeight === "auto" ? undefined : minHeight
+        }
         className={cn("tug-list-row", className)}
         {...rest}
       >

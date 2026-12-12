@@ -28,7 +28,7 @@ export function GalleryTugSparkline() {
   return (
     <div className="cg-content" data-testid="gallery-tug-sparkline">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Curves</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Curves</TugLabel>
         {CURVES.map(({ name, curve }) => (
           <div key={name} style={{ display: "flex", gap: "12px", alignItems: "center" }}>
             <TugLabel size="2xs" volume="calm">{name}</TugLabel>

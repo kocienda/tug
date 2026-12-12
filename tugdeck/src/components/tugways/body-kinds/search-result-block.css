@@ -156,10 +156,9 @@ body {
   max-width: 40%;
 }
 
-/* @tug-renders-on: --tugx-block-strip-bg */
+/* The counts are a meta run at the strip's own size. */
 .tugx-search-count {
-  white-space: nowrap;
-  color: var(--tugx-block-strip-color);
+  --tugx-meta-run-size: 1em;
 }
 
 /* @tug-renders-on: --tugx-block-strip-bg */
@@ -170,22 +169,6 @@ body {
 
 .tugx-search-header-spacer {
   flex: 1 1 auto;
-}
-
-/* ---------- List ---------- */
-
-/* `inline`-mode `TugListView`. The primitive ships `height: 100%`
- * (it is normally the scroll container, sized by a bounded parent);
- * here the block grows to its natural content height instead, so
- * the list stands at its content (`sizing="content"`) and the host
- * row-gap / padding tokens are zeroed so rows stack flush. The rows' own padding
- * provides the inset. [L20]
- */
-.tugx-search .tug-list-view.tugx-search-list {
-  --tugx-list-view-row-gap: 0;
-  --tugx-list-view-padding-block: 0;
-  --tugx-list-view-padding-inline: 0;
-  --tugx-list-view-scroll-padding-end: 0;
 }
 
 /* ---------- File-header row ---------- */

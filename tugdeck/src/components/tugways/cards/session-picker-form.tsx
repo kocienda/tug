@@ -100,6 +100,7 @@ import {
 } from "./session-picker-seed";
 import { notifyPickerDrawn } from "./session-picker-quiet";
 import { notifySheetContentChanged } from "@/components/tugways/tug-sheet";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { noticeContent } from "./session-picker-notice-content";
 
 export interface SessionProjectPickerFormProps {
@@ -930,6 +931,12 @@ export function SessionProjectPickerForm({
                   cellRenderers={GROUPED_CELL_RENDERERS}
                   scrollKey="session-card-picker-sessions"
                   rowLayout="flush"
+                  // Adjacent cells share their borders. The list stands at its
+                  // rows up to about eight session rows and two bands, then
+                  // scrolls.
+                  frame="muted"
+                  inset="none"
+                  maxHeight="34rem"
                   className="session-card-picker-sessions-list session-card-picker-list-view"
                   focusGroup={PICKER_CYCLE_GROUP}
                   focusOrder={PICKER_ORDER_SESSIONS}
@@ -946,14 +953,11 @@ export function SessionProjectPickerForm({
                   onRenderedRangeChange={pickerDrew}
                 />
               ) : (
-                <div
-                  className="session-card-picker-empty"
-                  data-testid="session-card-picker-sessions-empty"
-                >
+                <TugStateLine data-testid="session-card-picker-sessions-empty">
                   {filterQuery.trim() !== ""
                     ? "No match in the sessions shown"
                     : "No sessions match"}
-                </div>
+                </TugStateLine>
               )}
             </div>
             <label

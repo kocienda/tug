@@ -389,22 +389,6 @@
   white-space: nowrap;
 }
 
-.gta-cvd-warn-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  font-size: 9px;
-  font-weight: var(--tug-font-weight-bold);
-  background-color: var(--tug7-surface-tone-primary-normal-caution-rest);
-  color: var(--tug7-element-tone-text-normal-caution-rest);
-  border: 1px solid var(--tug7-element-tone-border-normal-caution-rest);
-  cursor: default;
-  flex-shrink: 0;
-}
-
 /* Pair of swatches for one semantic token (original + simulated) */
 .gta-cvd-swatch-pair {
   display: flex;

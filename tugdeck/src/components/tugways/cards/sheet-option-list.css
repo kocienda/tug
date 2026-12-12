@@ -8,37 +8,16 @@
  * confirm-style pickers — effort / model / permission mode — which the mixer
  * collapsed; effort is a stepped track now and mode a segmented group.)
  *
- * One class, `.sheet-option-list`, on the list's host div, carrying the
- * resting frame and the row gutter:
+ * The TugListView sizes to its rows exactly (short fixed list, no scroll) and
+ * draws its own muted frame with the rows run flush to it (`frame="muted"`,
+ * `inset="none"`), so the list reads as a bounded control even when the
+ * keyboard ring is elsewhere. One class, `.sheet-option-list`, on the list's
+ * host div, carries the row gutter: the leading glyph column is exactly a
+ * check mark wide, so every row reserves the mark without spending a
+ * header-sized margin on it.
  *
- *  - the TugListView sizes to its rows exactly (short fixed list, no scroll),
- *  - rows run flush to the list frame (fill + dividers reach the edge),
- *  - the list draws its built-in resting frame (the `--tugx-list-view-frame-*`
- *    opt-in), so the list reads as a bounded control even when the keyboard
- *    ring is elsewhere,
- *  - the leading glyph column is exactly a check mark wide, so every row
- *    reserves the mark without spending a header-sized margin on it.
- *
- * @tug-pairings
- * | Element                                          | Surface          | Role          | Context                              |
- * |--------------------------------------------------|------------------|---------------|--------------------------------------|
- * | --tug7-element-global-border-normal-muted-rest   | --tugx-sheet-bg  | informational | .sheet-option-list frame (border)    |
+ * @tug-pairings: none — layout only; the frame is the list view's own.
  */
-
-.sheet-option-list .tug-list-view {
-  /* Rows flush to the list frame: the selection fill + dividers must reach
-     the frame edge. Rows keep their own internal text padding ([L20]). */
-  padding-inline: 0;
-  /* Drop the block-axis breathing spacers (::before / ::after) so the frame
-     sits flush against the first and last rows. */
-  --tugx-list-view-padding-block: 0;
-  /* Resting frame — the list view's own bordered-box opt-in. The keyboard
-     ring composes with it (tug-list-view.css recolors the frame and adds the
-     remainder as outline). */
-  --tugx-list-view-radius: var(--tug-radius-sm);
-  --tugx-list-view-frame-width: 1px;
-  --tugx-list-view-frame-color: var(--tug7-element-global-border-normal-muted-rest);
-}
 
 /* The glyph column is a check mark's worth of gutter and nothing more, and the
    row keeps its own standard inline padding. The list is a channel inside a

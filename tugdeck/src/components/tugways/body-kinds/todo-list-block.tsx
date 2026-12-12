@@ -81,6 +81,7 @@ import {
 } from "@/components/tugways/tug-progress-indicator";
 import {
   TugListView,
+  blockListScrollKey,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
   type TugListViewDataSource,
@@ -145,6 +146,13 @@ export interface TodoListBlockProps {
 
   /** Forwarded class name for cascade-scoped customization. */
   className?: string;
+
+  /**
+   * The block's identity within its card. Its list's scroll key carries
+   * it, so two task lists in one card keep their own positions.
+   * Undefined leaves the list's default key (gallery, standalone).
+   */
+  componentStatePreservationKey?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -383,6 +391,7 @@ export const TodoListBlock: React.FC<TodoListBlockProps> = ({
   embedded = false,
   idle = false,
   className,
+  componentStatePreservationKey,
 }) => {
   const tasks = data?.tasks ?? EMPTY_TASKS;
   const dataSource = React.useMemo(
@@ -502,7 +511,9 @@ export const TodoListBlock: React.FC<TodoListBlockProps> = ({
         sizing="content"
         dataSource={dataSource}
         cellRenderers={CELL_RENDERERS}
+        inset="none"
         className="tugx-todo-list"
+        scrollKey={blockListScrollKey(componentStatePreservationKey)}
         inline
       />
     </div>

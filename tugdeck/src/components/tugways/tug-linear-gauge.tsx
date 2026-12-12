@@ -91,10 +91,22 @@ export { clampToDomain, computeFillRatio, effectiveFillRole };
 /**
  * Props for {@link TugLinearGauge}: the shared gauge props. In `compact`
  * density the label sits inline after the value; in `regular` density it
- * sits below the percent text. The bar adds nothing to what a gauge is.
+ * sits below the percent text.
  */
-// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type
-export interface TugLinearGaugeProps extends TugGaugeBaseProps {}
+export interface TugLinearGaugeProps extends TugGaugeBaseProps {
+  /**
+   * What the gauge draws. `"bar"` is the bordered track with its readout;
+   * `"rail"` is a 3px borderless line with no readout, for a quantity that
+   * sits under a row's text as a proportion and is read by its length alone
+   * (a step's share of a session's time). A rail ignores `density`.
+   * @selector [data-face="rail"]
+   * @default "bar"
+   */
+  face?: TugLinearGaugeFace;
+}
+
+/** {@link TugLinearGauge}'s two faces. */
+export type TugLinearGaugeFace = "bar" | "rail";
 
 // ---------------------------------------------------------------------------
 // Tick generation for the detailed density
@@ -152,6 +164,7 @@ export const TugLinearGauge = React.forwardRef<
     formatValue,
     density = "compact",
     fillTone = "default",
+    face = "bar",
     className,
     ...rest
   }: TugLinearGaugeProps,
@@ -187,7 +200,8 @@ export const TugLinearGauge = React.forwardRef<
     <div
       ref={ref}
       data-slot="tug-linear-gauge"
-      data-density={density}
+      data-density={face === "rail" ? "compact" : density}
+      data-face={face}
       data-tone={role}
       className={cn("tug-linear-gauge", className)}
       role="meter"
@@ -197,7 +211,7 @@ export const TugLinearGauge = React.forwardRef<
       aria-valuetext={ariaValueText}
       {...rest}
     >
-      {density === "regular" ? (
+      {density === "regular" && face === "bar" ? (
         <DetailedTicks />
       ) : null}
       <div className="tug-linear-gauge-track">
@@ -206,23 +220,25 @@ export const TugLinearGauge = React.forwardRef<
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
-      {density === "regular" ? (
+      {density === "regular" && face === "bar" ? (
         <div className="tug-linear-gauge-hilo">
           <span className="tug-linear-gauge-lo">{display(min)}</span>
           <span className="tug-linear-gauge-hi">{display(max)}</span>
         </div>
       ) : null}
-      <div className="tug-linear-gauge-readout">
-        <span className="tug-linear-gauge-value" style={valueStyle}>
-          {valueText}
-        </span>
-        {density === "regular" ? (
-          <span className="tug-linear-gauge-percent">{percentText}</span>
-        ) : null}
-        {label !== undefined ? (
-          <span className="tug-linear-gauge-label">{label}</span>
-        ) : null}
-      </div>
+      {face === "bar" ? (
+        <div className="tug-linear-gauge-readout">
+          <span className="tug-linear-gauge-value" style={valueStyle}>
+            {valueText}
+          </span>
+          {density === "regular" ? (
+            <span className="tug-linear-gauge-percent">{percentText}</span>
+          ) : null}
+          {label !== undefined ? (
+            <span className="tug-linear-gauge-label">{label}</span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 });

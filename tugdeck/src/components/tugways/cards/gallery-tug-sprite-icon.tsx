@@ -33,7 +33,7 @@ export function GalleryTugSpriteIcon() {
   return (
     <div className="cg-content" data-testid="gallery-tug-sprite-icon">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sizes</TugLabel>
         {GLYPHS.map(({ name, node }) => (
           <div key={name} style={rowStyle}>
             <TugLabel size="2xs" volume="calm">{name}</TugLabel>
@@ -47,7 +47,7 @@ export function GalleryTugSpriteIcon() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Forty instances, one symbol</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Forty instances, one symbol</TugLabel>
         <div style={rowStyle}>
           {MANY.map((i) => (
             <TugSpriteIcon key={i} name="check" node={checkIconNode as LucideIconNode} size={16} />

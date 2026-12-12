@@ -91,6 +91,7 @@ import { pathRelativeTo } from "@/lib/relative-path";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
 import {
   TugListView,
+  blockListScrollKey,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
   type TugListViewDataSource,
@@ -100,6 +101,7 @@ import {
   useSavedComponentState,
 } from "@/components/tugways/use-component-state-preservation";
 import { BlockActionsCluster, BlockCopyButton } from "./affordances";
+import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -277,8 +279,9 @@ export interface SearchResultBlockProps {
   /**
    * Opt-in key for the [A9] Component State Preservation Protocol.
    * When set, SearchResultBlock persists its per-file collapse set
-   * into `bag.components` so a Maker > Reload restores it.
-   * Undefined opts out (gallery, standalone).
+   * into `bag.components` so a Maker > Reload restores it, and its
+   * list's scroll key carries it, so two blocks in one card keep their
+   * own positions. Undefined opts out (gallery, standalone).
    */
   componentStatePreservationKey?: string;
 }
@@ -901,11 +904,15 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
               {label}
             </span>
           ) : null}
-          <span className="tugx-search-count" data-slot="search-result-count">
-            {composeFileCountLabel(data.files.length)}
-            {" · "}
-            {composeMatchCountLabel(totalMatchCount(data))}
-          </span>
+          <TugMetaRun
+            className="tugx-search-count"
+            data-slot="search-result-count"
+            lead={label !== undefined ? "rule" : "none"}
+            parts={[
+              <span key="files">{composeFileCountLabel(data.files.length)}</span>,
+              <span key="matches">{composeMatchCountLabel(totalMatchCount(data))}</span>,
+            ]}
+          />
           {truncationLabel !== undefined ? (
             <span
               className="tugx-search-truncation"
@@ -929,7 +936,9 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
         sizing="content"
         dataSource={dataSource}
         cellRenderers={CELL_RENDERERS}
+        inset="none"
         className="tugx-search-list"
+        scrollKey={blockListScrollKey(componentStatePreservationKey)}
         inline
       />
     </div>

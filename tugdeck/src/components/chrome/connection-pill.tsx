@@ -15,8 +15,8 @@
  * - **back** — "Reconnected", then a fade;
  * - **stuck** — "Tug's server isn't answering", with Try Now.
  *
- * The pill is quiet: a raised neutral surface, the tone carried by its glyph
- * alone (the spinner's, the check's, the alert's), so it reads as a status
+ * The pill is a `TugEdgePill`: quiet in its neutral tone while it tries, its
+ * success tone once back, its danger tone when stuck, so it reads as a status
  * rather than an alarm. Why the wire closed, when it said, is in the pill's
  * tooltip rather than its line.
  *
@@ -33,8 +33,7 @@ import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
-import { TugPressable } from "@/components/tugways/tug-pressable";
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { TugEdgePill, type TugEdgePillTone } from "@/components/tugways/tug-edge-pill";
 import {
   retryConnection,
   useConnectionPill,
@@ -60,6 +59,10 @@ export function connectionPillSentence(snapshot: ConnectionPillSnapshot): string
     case "hidden":
       return "";
   }
+}
+
+export function connectionPillTone(phase: ConnectionPillSnapshot["phase"]): TugEdgePillTone {
+  return phase === "back" ? "success" : phase === "stuck" ? "danger" : "neutral";
 }
 
 /** What the tooltip says: why the wire closed, when it said. */
@@ -91,33 +94,25 @@ export function ConnectionPill(): ReactElement | null {
 
   const offersTry = snapshot.phase === "stuck" || (snapshot.phase === "reconnecting" && snapshot.countdown > 0);
   return createPortal(
-    <div className="tugx-connection-pill-anchor" data-slot="connection-pill">
-      {/* The overlay takes the pointer inside the pill and nowhere beside it (`overlay/overlay-claim.ts`). */}
-      <div
-        className="tugx-connection-pill"
-        data-phase={snapshot.phase}
-        data-fading={snapshot.fading ? "" : undefined}
-        data-overlay-claim=""
-        role="status"
-        aria-live="polite"
-      >
-        <span className="tugx-connection-pill-glyph">
-          <Glyph phase={snapshot.phase} />
-        </span>
-        <TugTooltip content={connectionPillDetail(snapshot)}>
-          <span className="tugx-connection-pill-text">{connectionPillSentence(snapshot)}</span>
-        </TugTooltip>
-        {offersTry ? (
-          <TugPressable
-            className="tugx-connection-pill-try"
-            data-testid="connection-pill-try"
-            onClick={retryConnection}
-          >
-            Try Now
-          </TugPressable>
-        ) : null}
-      </div>
-    </div>,
+    // The overlay takes the pointer inside the pill and nowhere beside it (`overlay/overlay-claim.ts`).
+    <TugEdgePill
+      anchorSlot="connection-pill"
+      className="tugx-connection-pill"
+      tone={connectionPillTone(snapshot.phase)}
+      icon={<Glyph phase={snapshot.phase} />}
+      label={connectionPillSentence(snapshot)}
+      detail={connectionPillDetail(snapshot)}
+      action={
+        offersTry
+          ? { label: "Try Now", onPress: retryConnection, "data-testid": "connection-pill-try" }
+          : undefined
+      }
+      data-phase={snapshot.phase}
+      data-fading={snapshot.fading ? "" : undefined}
+      data-overlay-claim=""
+      role="status"
+      aria-live="polite"
+    />,
     overlayRoot,
   );
 }

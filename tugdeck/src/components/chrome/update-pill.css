@@ -1,152 +1,10 @@
 /*
- * update-pill — the modeless update notice, anchored at the window's top centre.
+ * update-pill — the modeless update notice.
  *
- * One object, painted once: an accent fill holding two hit targets — the label,
- * which opens the wizard, and the `x` at the fill's right edge, which puts the
- * notice away. The `x` was a bare sibling outside the fill, hanging over
- * whatever the canvas had at that spot; it is inside the pill now, on the pill's
- * own background, and the pill is one shape again.
+ * The pill, its anchor at the window's top centre, its accent fill and its
+ * two presses are `TugEdgePill`'s. What is left here is the zoom entrance.
  *
- * The fill is painted here rather than by `TugBadge` because a badge is
- * display-only and wraps its children in a clipping text span — it can be the
- * pill or it can hold the two buttons, not both. The colours are the very
- * `filled` / `accent` pair the badge resolved, and the metrics are its `lg`
- * rung, so nothing here is a new token or a new size ([L20]).
- *
- * @tug-pairings
- * | Element                                          | Surface                                           | Role    | Context |
- * |--------------------------------------------------|---------------------------------------------------|---------|---------|
- * | --tug7-element-control-text-filled-accent-rest   | --tug7-surface-control-primary-filled-accent-rest | control | .tugx-update-pill label + icons |
- * | --tug7-element-control-border-filled-accent-rest | --tug7-surface-control-primary-filled-accent-rest | control | .tugx-update-pill border |
- */
-
-/* ---- The anchor ----
- *
- * The anchor the update-surface arc settled on, kept exactly ([B02]): top centre
- * of the window.
- *
- * Centred on the *window*, not on the canvas region. `CanvasOverlayRoot` is
- * `position: fixed; inset: 0` over the whole window, so the anchor does not move
- * when the sidebar opens, closes or resizes — a canvas-relative anchor would
- * reintroduce the instability this placement exists to remove.
- *
- * Centred with auto margins over a `width: fit-content` box, and never with
- * `transform: translateX(-50%)` — the rule `modal-input-dialog.css` records
- * for the Open Quickly panel. A transform makes this element a containing block
- * for `position: fixed` descendants, so anything portaled inside would resolve
- * its coordinates against the pill and be clipped by its overflow.
- *
- * Pinned to the top edge, at `top: 0`, and not dropped below it. The drop used
- * to be `--tug-chrome-height` plus a gap, which was wrong twice over: that token
- * is a *card's* title-bar height, and the overlay root this portals into is the
- * whole window, which carries no chrome band of its own. So the pill cleared a
- * bar that was not above it and came to rest in mid-air over the canvas gap,
- * aligned with nothing — which is exactly how it read.
- *
- * The top corners are squared with it. A rounded corner against an edge leaves a
- * sliver of background above it, and two slivers are the whole difference
- * between a thing that is pinned and a thing that is floating.
- *
- * Non-modal, still and always: no scrim, no focus claim, no responder
- * participation. `pointer-events: auto` goes on the two things that are
- * pressable, so the anchor is not a dead zone the width of the window.
- */
-.tugx-update-pill-anchor {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  width: fit-content;
-  max-width: calc(var(--tug-viewport-width, 100vw) - 2 * var(--tug-space-lg));
-  pointer-events: none;
-}
-
-/* ---- The pill ----
- *
- * The badge's `filled accent` pair and its `lg` metrics — 28px tall, 12px text —
- * with the right padding pulled in to `2xs` so the `x`'s own hit target supplies
- * the rest of the inset. Asymmetric padding is what keeps the two sides looking
- * equally inset: a glyph in a 20px target is already carrying padding of its
- * own, and a full 0.75rem after it would read as a gap.
- */
-.tugx-update-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--tug-space-2xs);
-  height: 1.75rem; /* 28px — the badge's `lg` rung, by value: [L20] keeps this
-                      file out of the badge's token namespace. */
-  padding-inline: 0.75rem var(--tug-space-2xs);
-  border: 1px solid var(--tug7-element-control-border-filled-accent-rest);
-  background-color: var(--tug7-surface-control-primary-filled-accent-rest);
-  color: var(--tug7-element-control-text-filled-accent-rest);
-  border-radius: var(--tug-radius-xs);
-  /* Square where it meets the window's edge; see the anchor note. */
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  font-size: 0.75rem; /* 12px — the same rung's text. */
-  font-weight: var(--tug-font-weight-medium);
-  line-height: 1.4;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-/* The two hit targets. Both are bare presses — everything visible around them
- * is the pill's — so all either owns is its box, its cursor and its focus ring.
- * The press's inherited ink is what makes the icons and the text read as one
- * object rather than as controls dropped onto a coloured strip. */
-.tugx-update-pill-open,
-.tugx-update-pill-hide {
-  display: inline-flex;
-  align-items: center;
-  cursor: default;
-  pointer-events: auto;
-  border-radius: var(--tug-radius-xs);
-}
-
-.tugx-update-pill-open {
-  gap: var(--tug-space-2xs);
-  min-width: 0;
-  /* The label is the pill's whole height, so the press target is the sentence
-     and its margins rather than the glyph run alone. */
-  align-self: stretch;
-}
-
-/* The label's own box, so a constrained pill ellipsizes instead of clipping —
-   the flex parent has no elidable text box of its own. */
-.tugx-update-pill-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* The `x` is quiet at rest — no plate, no border — and answers the pointer with
-   a wash of its own ink over the accent fill. Drawn from `currentColor` rather
-   than from a token so it stays correct in every theme without either half of
-   the pair being named twice. */
-.tugx-update-pill-hide {
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  opacity: 0.85;
-}
-
-.tugx-update-pill-hide:hover {
-  opacity: 1;
-  background-color: color-mix(in srgb, currentColor 22%, transparent);
-}
-
-.tugx-update-pill-hide:active {
-  background-color: color-mix(in srgb, currentColor 32%, transparent);
-}
-
-.tugx-update-pill-open:focus-visible,
-.tugx-update-pill-hide:focus-visible {
-  outline: 2px solid var(--tug7-element-control-text-filled-accent-rest);
-  outline-offset: -2px;
-}
-
-/* ---- The zoom entrance ([B06]) ----
+ * ---- The zoom entrance ([B06]) ----
  *
  * A pill that came back from a closing wizard is the destination of a run of
  * zoom rectangles, and `update-pill.tsx` marks it with `data-zoom` before first
@@ -164,13 +22,14 @@
  * A pill that lit because an update arrived carries no attribute and appears
  * exactly as it always has — and so does every pill under reduced motion or a
  * zero timing scale, where the run plants nothing and the mark is never set
- * ([B09]). */
+ * ([B09]).
+ */
 @keyframes update-pill-zoom-in {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
 
-.tugx-update-pill[data-zoom] {
+.tug-edge-pill.tugx-update-pill[data-zoom] {
   animation:
     update-pill-zoom-in var(--tugx-zoom-surface-fade, 140ms) ease-out
     var(--tugx-zoom-surface-delay, 210ms) backwards;

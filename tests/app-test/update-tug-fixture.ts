@@ -275,11 +275,11 @@ export async function waitForWizardGone(app: App): Promise<void> {
   );
 }
 
-/** Wait until the pill is up, on `stage`. */
+/** Wait until the pill is up, on `stage`. The stage rides the pill's box. */
 export async function waitForPill(app: App, stage: string): Promise<void> {
   await ui(app).waitForCondition<boolean>(
     `(function () {
-       var p = document.querySelector(${JSON.stringify(PILL)});
+       var p = document.querySelector(${JSON.stringify(`${PILL_ANCHOR} [data-stage]`)});
        return p !== null && p.getAttribute("data-stage") === ${JSON.stringify(stage)};
      })()`,
     { timeoutMs: 10_000 },

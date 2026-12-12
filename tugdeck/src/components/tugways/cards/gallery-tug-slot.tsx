@@ -23,7 +23,7 @@ export function GalleryTugSlot() {
       {SIZES.map((size) => (
         <React.Fragment key={size}>
           <div className="cg-section">
-            <TugLabel className="cg-section-title">{`size="${size}"`}</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`size="${size}"`}</TugLabel>
             <div style={rowStyle}>
               {STATES.map((state, i) => (
                 <TugSlot key={state} number={i} state={state} size={size} aria-label={`Slot ${i + 1}, ${state}`} />
@@ -35,7 +35,7 @@ export function GalleryTugSlot() {
       ))}
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={rowStyle}>
           {STATES.map((state, i) => (
             <TugSlot key={state} number={i} state={state} disabled aria-label={`Slot ${i + 1}, disabled`} />

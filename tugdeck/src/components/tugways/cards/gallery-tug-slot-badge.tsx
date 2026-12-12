@@ -31,7 +31,7 @@ export function GalleryTugSlotBadge() {
       {TONES.map((tone) => (
         <React.Fragment key={tone}>
           <div className="cg-section">
-            <TugLabel className="cg-section-title">{`tone="${tone}"`}</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`tone="${tone}"`}</TugLabel>
             {KINDS.map((kind) => (
               <div key={kind} style={rowStyle}>
                 <TugLabel size="2xs" volume="calm">{kind}</TugLabel>
@@ -46,7 +46,7 @@ export function GalleryTugSlotBadge() {
       ))}
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">showLevel=false</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">showLevel=false</TugLabel>
         <div style={rowStyle}>
           {KINDS.map((kind) => (
             <TugSlotBadge key={kind} kind={kind} count={COUNT} index={1} showLevel={false} />

@@ -248,25 +248,19 @@
 
 /* ---- Error surface ---- */
 
+/* Centres the read failure's alert in the card, at a readable width. */
 .text-card-error-surface {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
-  gap: var(--tug-space-sm);
   padding: var(--tug-space-xl);
-  text-align: center;
 }
 
-.text-card-error-message {
-  margin: 0;
-  font-weight: 600;
-}
-
-.text-card-error-path {
-  margin: 0;
-  word-break: break-all;
+.text-card-error-alert {
+  inline-size: 100%;
+  max-inline-size: 32rem;
 }
 
 /* ---- Folded form ---- */

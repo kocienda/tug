@@ -126,15 +126,6 @@
 }
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
-.data-visualization-sheet-sample-mark {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-medium);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .data-visualization-sheet-running {
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);

@@ -138,10 +138,6 @@ input.permission-rules-add-input {
 
 .permission-rules-cwd-tag {
   flex-shrink: 0;
-  font-size: var(--tug-font-size-2xs);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* Recently-denied empty state (a TugLabel owns size + tone). Just give it

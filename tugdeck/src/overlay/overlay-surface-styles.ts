@@ -121,6 +121,6 @@ import "../components/tugways/tug-arc-atom.css";
 import "../components/arcs/arc-lane-seal.css";
 import "../components/tugways/cycle-surface/cycle-surface.css";
 import "../components/tugways/cycle-surface/cycle-sketch.css";
-import "../components/tugways/tug-empty-line.css";
-import "../components/tugways/cycle-surface/cycle-seal.css";
+import "../components/tugways/tug-state-line.css";
+import "../components/tugways/tug-seal.css";
 import "../components/tugways/cycle-surface/cycle-waits.css";

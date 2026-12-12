@@ -60,7 +60,7 @@ export function GalleryDefaultButton() {
   return (
     <div className="cg-content" data-testid="gallery-default-button">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Default Button</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Default Button</TugLabel>
         <TugLabel size="2xs" volume="calm">Click outside the buttons, then press Enter to activate the default button.</TugLabel>
         <div className="cg-variant-row">
           <TugPushButton

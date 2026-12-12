@@ -32,8 +32,8 @@ import {
   SheetHeaderActions,
   SheetHeaderSummary,
   SheetHeaderText,
-  SheetNotice,
 } from "./sheet-header";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./hooks-sheet.css";
 
 import React, { useCallback, useMemo } from "react";
@@ -41,6 +41,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
+import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
@@ -105,7 +106,7 @@ function EventTrigger({ row }: { row: HookEventRow }): React.ReactElement {
     <span className="hooks-sheet-trigger">
       <span className="hooks-sheet-event">{row.name}</span>
       {row.count > 0 ? (
-        <span className="hooks-sheet-count">{row.count}</span>
+        <TugBadge emphasis="tinted" role="inherit" size="xs" numeric>{row.count}</TugBadge>
       ) : null}
       {row.description.length > 0 ? (
         <span className="hooks-sheet-event-desc">{row.description}</span>
@@ -191,15 +192,15 @@ function HooksSheetBody({
   let body: React.ReactElement;
   if (snapshot.phase === "error") {
     body = (
-      <SheetNotice className="hooks-sheet-notice" role="alert">
+      <TugStateLine as="p" layout="fill" kind="error">
         {snapshot.error ?? "Couldn't load hooks."}
-      </SheetNotice>
+      </TugStateLine>
     );
   } else if (snapshot.phase === "loading" || snapshot.payload === null) {
     body = (
-      <SheetNotice className="hooks-sheet-notice" role="status">
+      <TugStateLine as="p" layout="fill" kind="busy">
         Loading hooks…
-      </SheetNotice>
+      </TugStateLine>
     );
   } else {
     body = (

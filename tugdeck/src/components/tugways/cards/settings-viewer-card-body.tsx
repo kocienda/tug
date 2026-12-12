@@ -16,8 +16,9 @@
  * `onDomainChanged`, so an edit here propagates live to every open viewer
  * card that has not yet pinned values of its own.
  *
- * Laws: store snapshots enter via `useSyncExternalStore` [L02]; layout lives
- * in the shared `card-view-controls.css` [L06].
+ * Laws: store snapshots enter via `useSyncExternalStore` [L02]; layout is the
+ * settings stack's, and the kind headings' in `settings-viewer-card-body.css`
+ * [L06].
  *
  * @module components/tugways/cards/settings-viewer-card-body
  */
@@ -26,6 +27,7 @@ import { useEffect, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { TugLabel } from "../tug-label";
+import { TugSettingsStack } from "../tug-settings-group";
 import { ImageCardControls } from "./image-card-controls";
 import { PdfCardControls } from "./pdf-card-controls";
 import { DefaultCardSettingsStore } from "@/lib/default-card-settings-store";
@@ -79,7 +81,8 @@ export function SettingsViewerCardBody() {
   const pdfDefaults = useSyncExternalStore(pdfStore.subscribe, pdfStore.getSnapshot);
 
   return (
-    <div
+    <TugSettingsStack
+      legendRoom
       className="settings-viewer-card"
       data-slot="settings-viewer-card"
       data-testid="settings-viewer-card"
@@ -98,6 +101,6 @@ export function SettingsViewerCardBody() {
         settings={pdfDefaults}
         onChange={(partial) => pdfStore.set(partial)}
       />
-    </div>
+    </TugSettingsStack>
   );
 }

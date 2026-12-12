@@ -22,17 +22,6 @@
   flex: 0 0 auto;
 }
 
-/* Per-event count chip — a quiet pill, like "(2)" in Claude Code. */
-.hooks-sheet-count {
-  flex: 0 0 auto;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  padding: 0 0.4em;
-  border-radius: 999px;
-  background: var(--tug7-surface-control-primary-ghost-action-hover);
-  opacity: 0.85;
-}
-
 .hooks-sheet-event-desc {
   flex: 1 1 auto;
   min-width: 0;

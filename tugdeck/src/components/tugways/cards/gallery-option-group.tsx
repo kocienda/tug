@@ -170,7 +170,7 @@ export function GalleryOptionGroup() {
           focus), arrows rove focus locally, and Space/Enter toggles the focused
           item (focus is separate from selection — multi-select). */}
       <div className="cg-section" data-testid="option-focus-demo">
-        <TugLabel className="cg-section-title" data-testid="option-focus-title">Focus Language</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="option-focus-title">Focus Language</TugLabel>
         {/* Plain block wrapper so the inline-grid group stays content-width
             instead of being stretched by `.cg-section`'s column flex (a stretched
             1fr grid distributes fractional width and shifts on resize). */}
@@ -194,7 +194,7 @@ export function GalleryOptionGroup() {
 
       {/* ---- Icon Only (Text Formatting) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Icon Only (Text Formatting)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Icon Only (Text Formatting)</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             Classic B/I/U toolbar — each item toggles independently.
@@ -224,7 +224,7 @@ export function GalleryOptionGroup() {
 
       {/* ---- Icon + Label (Alignment) ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Icon + Label</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Icon + Label</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             Alignment toolbar — icon and label together.
@@ -253,7 +253,7 @@ export function GalleryOptionGroup() {
 
       {/* ---- Sizes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sizes</TugLabel>
         <div style={{ display: "flex", flexDirection: "row", gap: "32px", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>xs</div>
@@ -318,7 +318,7 @@ export function GalleryOptionGroup() {
 
       {/* ---- Roles ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Roles</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Roles</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {ROLE_ENTRIES.map(({ role, label }) => (
             <div key={label} style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "16px" }}>
@@ -345,7 +345,7 @@ export function GalleryOptionGroup() {
 
       {/* ---- Disabled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>
@@ -384,7 +384,7 @@ export function GalleryOptionGroup() {
 
       {/* ---- TugBox Cascade ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugBox Cascade</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBox Cascade</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ fontSize: "0.8125rem", color: "var(--tug7-element-field-text-normal-label-rest)" }}>
             TugOptionGroup inside a disabled TugBox — all items inherit the disabled state.
@@ -408,7 +408,7 @@ export function GalleryOptionGroup() {
 
       {/* ---- Ghost emphasis ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Emphasis: ghost</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Emphasis: ghost</TugLabel>
         <p
           style={{
             margin: "0 0 16px",

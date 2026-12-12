@@ -302,6 +302,9 @@ export function HistoryCommitRow({
           variant="flush"
           density="compact"
           mono
+          // A wrapped subject keeps its first line on row 1, the extra lines
+          // flowing below.
+          align="start"
         >
           {/* The stamp and the controls float on the subject's first line, so
               a wrapped subject's later lines run the row's full width under

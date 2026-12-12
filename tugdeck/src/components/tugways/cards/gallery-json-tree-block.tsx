@@ -89,7 +89,7 @@ export function GalleryJsonTreeBlock(): React.ReactElement {
   return (
     <div className="cg-content" data-testid="gallery-json-tree-block">
       <div className="cg-section gallery-json-tree-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Primitives — one leaf of every JSON type, with a label
         </TugLabel>
         <JsonTreeBlock data={PRIMITIVES} label="primitives" />
@@ -98,7 +98,7 @@ export function GalleryJsonTreeBlock(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section gallery-json-tree-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Nested — default depth 3: shallow region expanded, deeper nodes fold
         </TugLabel>
         <JsonTreeBlock data={NESTED} label="exchange" />
@@ -107,7 +107,7 @@ export function GalleryJsonTreeBlock(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section gallery-json-tree-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Array of objects — the structured-result list shape
         </TugLabel>
         <JsonTreeBlock data={ARRAY_OF_OBJECTS} label="results" />
@@ -116,7 +116,7 @@ export function GalleryJsonTreeBlock(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section gallery-json-tree-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Shallow default (depth 1) — how DefaultToolBlock opens a tool input
         </TugLabel>
         <JsonTreeBlock data={NESTED} label="input" defaultDepth={1} />
@@ -125,7 +125,7 @@ export function GalleryJsonTreeBlock(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section gallery-json-tree-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Empty — data is undefined: the layout-consistent empty marker
         </TugLabel>
         <JsonTreeBlock data={undefined} label="result" />

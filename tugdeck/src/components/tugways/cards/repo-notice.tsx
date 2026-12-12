@@ -2,12 +2,11 @@
  * `RepoNotice` — what the Changes and History shades say when there is no git
  * repository to show: either this machine has no git Tug can use
  * (`kind="no-git"`), or this directory is not a repository yet
- * (`kind="non-repo"`). Both are one plinth, modeled on ConfigureTug's step
- * row ([D106]): a rounded block on the transcript block surface with a
- * left-aligned title and detail and a right-aligned button. It is not a
- * `TugStepRow`: a step row leads with a status dot, and a notice has no status
- * to show. Rendered in both shades so the state reads identically on either
- * route.
+ * (`kind="non-repo"`). Both are one `TugInlineAlert` with no icon: the title,
+ * the detail as its message, the button in its action row, and a failed git
+ * init's error as its detail line. It is not a `TugStepRow`: a step row leads
+ * with a status dot, and a notice has no status to show. Rendered in both
+ * shades so the state reads identically on either route.
  *
  * **No git takes precedence over non-repo**, and that ordering is the point
  * rather than a detail: a machine with no git cannot `git init` anything, so
@@ -25,11 +24,12 @@
  *   (keyed by `projectDir`): the button sends the CONTROL request; on success
  *   the server recomputes the aggregate and the project self-heals to a clean
  *   repo, dropping this affordance. An in-flight request disables the button;
- *   an error surfaces below the block.
+ *   an error surfaces as the alert's detail line, in the danger tone.
  *
  * Laws: [L02] the host-tools state and the git-init verb store enter React
  * through `useSyncExternalStore` (inside their hooks); [L06] no appearance
- * state in React.
+ * state in React; [L20] composes `TugInlineAlert` and `TugPushButton`, which
+ * keep their own tokens.
  *
  * @module components/tugways/cards/repo-notice
  */
@@ -38,6 +38,7 @@ import "./repo-notice.css";
 
 import type { ReactElement, ReactNode } from "react";
 
+import { TugInlineAlert } from "@/components/tugways/tug-inline-alert";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useChangesetGitInit } from "@/lib/changeset-verb-store";
 import { getConnection } from "@/lib/connection-singleton";
@@ -72,7 +73,7 @@ function NoGitNotice(): ReactElement {
     getConnection()?.sendControlFrame("offer_host_tools");
   };
   return (
-    <RepoNoticePlinth
+    <RepoNoticeAlert
       kind="no-git"
       title={copy.title}
       detail={copy.detail}
@@ -102,7 +103,7 @@ function NonRepoNotice({
 }): ReactElement {
   const { phase, error, init } = useChangesetGitInit(projectDir);
   return (
-    <RepoNoticePlinth
+    <RepoNoticeAlert
       kind="non-repo"
       title={NON_REPO_NOTICE_COPY.title}
       detail={NON_REPO_NOTICE_COPY.detail}
@@ -124,8 +125,8 @@ function NonRepoNotice({
   );
 }
 
-/** The plinth both kinds stand on. */
-function RepoNoticePlinth({
+/** The alert both kinds stand on. */
+function RepoNoticeAlert({
   kind,
   title,
   detail,
@@ -139,21 +140,18 @@ function RepoNoticePlinth({
   error?: string | null;
 }): ReactElement {
   return (
-    <div
+    <TugInlineAlert
       className="tug-repo-notice"
       data-kind={kind}
-      role="group"
       data-testid={`tug-${kind}-notice`}
-    >
-      <div className="tug-repo-notice-block">
-        <div className="tug-repo-notice-main">
-          <span className="tug-repo-notice-title">{title}</span>
-          <span className="tug-repo-notice-detail">{detail}</span>
-        </div>
-        {action !== null ? <div className="tug-repo-notice-action">{action}</div> : null}
-      </div>
-      {error !== null ? <div className="tug-repo-notice-error">{error}</div> : null}
-    </div>
+      icon={null}
+      title={title}
+      message={detail}
+      detail={error ?? undefined}
+      tone={error !== null ? "danger" : "muted"}
+      live={error !== null ? "alert" : "status"}
+      actions={action ?? undefined}
+    />
   );
 }
 

@@ -310,7 +310,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* Variants ---------------------------------------------------- */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             Variants — six glyphs, default role, running
           </TugLabel>
           <div className="gpi-grid">
@@ -334,7 +334,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* Large pulsing dot — the workshop bench --------------------- */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             pulsing-dot — breathing dot, ring on the fall
           </TugLabel>
           <TugLabel size="2xs" volume="calm">
@@ -524,7 +524,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* Roles ------------------------------------------------------- */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             Roles — eight role tones (ring variant)
           </TugLabel>
           <div className="gpi-grid">
@@ -545,7 +545,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* States matrix ---------------------------------------------- */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             States — three variants × five states
           </TugLabel>
           <div
@@ -585,7 +585,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* Determinate matrix ----------------------------------------- */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             Determinate — three variants × five fill values
           </TugLabel>
           <div
@@ -622,7 +622,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* Value readout ---------------------------------------------- */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             Value readout — showValue (determinate)
           </TugLabel>
           <TugLabel size="2xs" volume="calm">
@@ -671,7 +671,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* Phase ------------------------------------------------------- */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             Phase — phaseLabels + phaseVisual
           </TugLabel>
           <TugLabel size="2xs" volume="calm">
@@ -701,7 +701,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
 
         {/* Layout ------------------------------------------------------ */}
         <section className="cg-section">
-          <TugLabel className="cg-section-title">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
             Layout — glyphPosition × labelAlign="center" width-stabilize
           </TugLabel>
           <TugLabel size="2xs" volume="calm">

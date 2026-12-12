@@ -292,7 +292,7 @@ export function GalleryObservableProps({ cardId }: { cardId: string }) {
       {/* useSyncExternalStore. No React state — values flow from the store.  */}
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Target Element</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Target Element</TugLabel>
         <TugLabel size="2xs" volume="calm">Appearance driven by PropertyStore values via useSyncExternalStore. Each property subscribes independently — only the affected field re-renders when a value changes.</TugLabel>
         <div className="cg-observable-props-stage" data-testid="observable-props-stage">
           <div
@@ -317,7 +317,7 @@ export function GalleryObservableProps({ cardId }: { cardId: string }) {
       {/* content-side observers can skip re-dispatch. [D03]                  */}
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section" data-testid="observable-props-inspector">
-        <TugLabel className="cg-section-title">Inspector Panel</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Inspector Panel</TugLabel>
         <TugLabel size="2xs" volume="calm">Each control dispatches setProperty via sendToTarget(cardId, ...). The action routes through the parent TugPane's responder node to the registered PropertyStore. Source is tagged 'inspector' to prevent circular loops.</TugLabel>
 
         {/* Background Color */}
@@ -369,7 +369,7 @@ export function GalleryObservableProps({ cardId }: { cardId: string }) {
       {/* Source attribution — live circular guard display [D03]             */}
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section" data-testid="observable-props-source-note">
-        <TugLabel className="cg-section-title">Source Attribution (Circular Guard)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Source Attribution (Circular Guard)</TugLabel>
         <TugLabel size="2xs" volume="calm">A content-side store.observe() listener receives every PropertyChange record and checks change.source: when source is 'inspector' it skips re-dispatch; when source is 'content' it applies secondary effects. The observer count and last record below update via direct DOM writes — no React state, no re-render. [D03, Rule #4]</TugLabel>
 
         {/* Live observer output — updated via direct DOM writes in the observer */}

@@ -1,0 +1,42 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-subtle-rest | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-global-text-normal-subtle-rest | --tug7-surface-global-primary-normal-overlay-rest | informational
+} */
+
+/*
+ * TugStateLine — a surface's empty, busy or error line.
+ *
+ * `line` stands in for a list's first row, at that row's height, in the
+ * subtle ink of text at rest on the surface. `fill` is centred in the space
+ * the content would have filled, at 0.875rem and seven tenths of the
+ * surface's own ink. Every kind shares its layout's ink; the busy spinner
+ * sits before the words, a gap apart.
+ */
+
+.tug-state-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* The busy spinner stands before the words, apart from them. */
+.tug-state-line[data-kind="busy"] {
+  gap: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-state-line[data-layout="line"] {
+  min-block-size: 28px;
+  margin: 0;
+  padding-inline: 10px;
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+.tug-state-line[data-layout="fill"] {
+  margin: auto;
+  padding: 2rem 1rem;
+  font-size: 0.875rem;
+  opacity: 0.7;
+}

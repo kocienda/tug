@@ -37,6 +37,7 @@ import "./tug-popup-list.css";
 import type { TugTone } from "./tug-vocabulary";
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
+import { TugLabel } from "./tug-label";
 
 import { cn } from "@/lib/utils";
 import { useMeasure } from "./use-measure";
@@ -486,9 +487,9 @@ export function TugPopupListGroup({
 }: TugPopupListGroupProps): React.ReactElement {
   return (
     <div className="tug-popup-list-group" data-slot="tug-popup-list-group">
-      <div className="tug-popup-list-group-label" aria-hidden>
+      <TugLabel size="2xs" volume="eyebrow" className="tug-popup-list-group-label" aria-hidden>
         {label}
-      </div>
+      </TugLabel>
       {children}
     </div>
   );

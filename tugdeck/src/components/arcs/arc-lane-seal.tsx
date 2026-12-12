@@ -17,11 +17,13 @@
  *   draws the seal, or nothing for an arc on no cycle.
  *
  * Presentational and not pressable. The row or run it sits in is the control.
+ * The ring and its palette are `TugSeal`'s; this module only says which hue a
+ * lane number keys, and sizes the ring for a run of text.
  *
  * Laws: [L02] the lane is read through `useCycles` (`useSyncExternalStore`);
- *       [L06] the colour is CSS keyed on `data-hue`, never React state;
- *       [L16] pairings declared; [L19] `.tsx`/`.css` pair, `data-slot`;
- *       [L20] owns `--tugx-arc-lane-seal-*`.
+ *       [L06] the colour is `TugSeal`'s CSS keyed on `data-hue`;
+ *       [L19] `.tsx`/`.css` pair, `data-slot`; [L20] owns
+ *       `--tugx-arc-lane-seal-*`.
  *
  * @module components/arcs/arc-lane-seal
  */
@@ -32,6 +34,7 @@ import React from "react";
 
 import { laneHue, useArcLane } from "@/lib/arc-lane";
 import { cn } from "@/lib/utils";
+import { TugSeal } from "@/components/tugways/tug-seal";
 
 export interface ArcLaneSealProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /** The arc's entry number on its cycle, from 1. */
@@ -43,16 +46,16 @@ export const ArcLaneSeal = React.forwardRef<HTMLSpanElement, ArcLaneSealProps>(f
   ref,
 ) {
   return (
-    <span
+    <TugSeal
       ref={ref}
       data-slot="tug-arc-lane-seal"
-      data-hue={laneHue(n)}
+      hue={laneHue(n)}
       aria-hidden="true"
       className={cn("tug-arc-lane-seal", className)}
       {...rest}
     >
       {n}
-    </span>
+    </TugSeal>
   );
 });
 

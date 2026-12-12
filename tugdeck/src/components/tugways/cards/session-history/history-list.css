@@ -3,20 +3,12 @@
    file rows) wearing the shared `.tugx-commit` scale — type, leading, hanging
    indent, and the trailing metadata cell all live in
    `commit-presentation.css`. This file keeps only what the list itself owns:
-   the row's top-anchoring, the trailing cluster, the detail well, and the join
+   the trailing cluster, the detail well, and the join
    badge. Appearance only ([L06]); interactions are wired in the component. */
 
 .tug-history-list {
   display: flex;
   flex-direction: column;
-}
-
-/* Top-anchor the row (the primitive is `align-items: center`) so a wrapped
-   subject keeps its first line on row 1, the extra lines flowing below. Scoped
-   to the history list so single-line list rows elsewhere keep their centered
-   layout. */
-.tug-history-list .tug-list-row {
-  align-items: flex-start;
 }
 
 .tug-history-list-commit-block {

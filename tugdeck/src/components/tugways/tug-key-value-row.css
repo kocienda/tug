@@ -1,11 +1,52 @@
 /*
- * TugKeyValueRow — the row draws no box: its cells sit on the parent's grid.
- * Zero specificity, so a caller's class that makes the row a grid of its own
- * wins without an override.
+ * TugKeyValueRow — a field on one line, a field stacked, or cells on the
+ * parent's grid.
  */
 
-/* @tug-pairings: none — layout only; the key and value labels own their colour */
+/* @tug-pairings: none — layout only; the key's ink is `TugLabel`'s, and in the
+   grid layout each caller's cell classes carry the ink. */
 
+/* ---- Grid ----
+   The row draws no box: its cells sit on the parent's grid. Zero specificity,
+   so a caller's class that makes the row a grid or a line of its own wins
+   without an override. */
 :where(.tug-key-value-row) {
   display: contents;
+}
+
+/* ---- Fields (`inline`, `stacked`) ---- */
+.tug-key-value-row[data-layout] {
+  display: flex;
+  gap: var(--tug-space-xs);
+}
+
+.tug-key-value-row[data-layout="inline"] {
+  flex-direction: row;
+  align-items: baseline;
+}
+
+.tug-key-value-row[data-layout="stacked"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tug-space-2xs);
+}
+
+/* The key keeps its natural width so it steals no room from the value. */
+.tug-key-value-row[data-layout] > .tug-key-value-row-label {
+  flex: 0 0 auto;
+}
+
+/* The value fills the rest; `min-width: 0` lets a long one-line value wrap
+   rather than overflow the row. */
+.tug-key-value-row[data-layout] > .tug-key-value-row-value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A `<code>` value — a command, a path, a tokenized datum — is set mono. */
+.tug-key-value-row[data-layout] > .tug-key-value-row-value > code {
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-sm);
+  word-break: break-word;
+  white-space: pre-wrap;
 }

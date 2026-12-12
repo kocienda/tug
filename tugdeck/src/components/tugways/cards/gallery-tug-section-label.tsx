@@ -21,14 +21,14 @@ export function GalleryTugSectionLabel() {
   return (
     <div className="cg-content" data-testid="gallery-tug-section-label">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Name only</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Name only</TugLabel>
         <TugSectionLabel label={NAME_ONLY} />
       </div>
 
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Name and qualifier</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Name and qualifier</TugLabel>
         <TugSectionLabel label={QUALIFIED} />
         <TugSectionLabel label={LONG} />
       </div>

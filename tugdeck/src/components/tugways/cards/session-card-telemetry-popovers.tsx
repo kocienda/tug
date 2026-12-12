@@ -181,6 +181,8 @@ import { useReportFrom } from "@/components/tugways/blocks/report-context";
 import type { SessionGap } from "@/lib/report-gaps-store";
 import { useMotionHold, useOffscreenPause } from "@/lib/motion-guard";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
+import { TugLinearGauge } from "@/components/tugways/tug-linear-gauge";
+import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPressable } from "@/components/tugways/tug-pressable";
@@ -721,6 +723,7 @@ function SessionTimeStrip({
       <div className="session-time-popover-legend">
         {SESSION_TIME_PARTS.map((p) => (
           <TugKeyValueRow
+            layout="grid"
             key={p.id}
             label={
               <>
@@ -737,11 +740,18 @@ function SessionTimeStrip({
           </TugKeyValueRow>
         ))}
         <div className="session-time-popover-legend-divider" />
-        <span className="session-time-popover-legend-label">{SESSION_WHOLE_LABEL}</span>
-        <span />
-        <span className="session-time-popover-legend-value">{formatTimeAlwaysHours(whole)}</span>
+        <TugKeyValueRow
+          layout="grid"
+          label={SESSION_WHOLE_LABEL}
+          labelClassName="session-time-popover-legend-label"
+          detail={null}
+          valueClassName="session-time-popover-legend-value"
+        >
+          {formatTimeAlwaysHours(whole)}
+        </TugKeyValueRow>
         {showAway ? (
           <TugKeyValueRow
+            layout="grid"
             label={
               <>
                 <span className="session-time-popover-swatch" data-part="away" />
@@ -968,7 +978,16 @@ function SessionTimeBody({
             <span className="session-time-arc-stack">
               <RequestPreview turn={head} />
               <ArcStepBar ms={r.activeMs} scaleMs={scaleMs} tone={r.live ? "live" : r.slow ? "slow" : "default"} />
-              {meta.length > 0 ? <span className="session-time-arc-meta">{meta.join(" · ")}</span> : null}
+              {meta.length > 0 ? (
+                <TugMetaRun
+                  className="session-time-arc-meta"
+                  lead="none"
+                  fit="clip"
+                  parts={meta.map((part, index) => (
+                    <span key={index}>{part}</span>
+                  ))}
+                />
+              ) : null}
             </span>
           }
           badge={r.live ? <InflightHint /> : last !== undefined ? <TurnEndStateBadge turn={transcript[last]} /> : undefined}
@@ -1181,6 +1200,7 @@ function ArcTimeStrip({ reading }: { reading: ArcTimeReading }): React.ReactElem
       <div className="session-time-popover-legend">
         {parts.map((p) => (
           <TugKeyValueRow
+            layout="grid"
             key={p.key}
             label={
               <>
@@ -1207,8 +1227,12 @@ function ArcTimeStrip({ reading }: { reading: ArcTimeReading }): React.ReactElem
   );
 }
 
-/** A step's bar: against twice the median once there is one, else against
- *  the costliest step. The width is data, like the strip's ([L06]). */
+/** A slow step's rail reads in the caution tone from its first millisecond. */
+const SLOW_STEP_THRESHOLDS = { caution: 0 } as const;
+
+/** A step's rail: against twice the median once there is one, else against
+ *  the costliest step. A slow step reads caution, the step in flight the
+ *  info tone, and a projected one is drawn faint. */
 function ArcStepBar({
   ms,
   scaleMs,
@@ -1218,11 +1242,18 @@ function ArcStepBar({
   scaleMs: number;
   tone: "default" | "slow" | "live" | "projected";
 }): React.ReactElement {
-  const pct = scaleMs > 0 ? Math.min(100, (ms / scaleMs) * 100) : 0;
   return (
-    <span className="session-time-arc-bar" data-tone={tone} aria-hidden>
-      <span className="session-time-arc-bar-fill" style={{ inlineSize: `${pct}%` }} />
-    </span>
+    <TugLinearGauge
+      face="rail"
+      className="session-time-arc-bar"
+      data-projected={tone === "projected" ? "true" : undefined}
+      value={scaleMs > 0 ? ms : 0}
+      min={0}
+      max={scaleMs > 0 ? scaleMs : 1}
+      fillTone={tone === "live" ? "info" : "default"}
+      thresholds={tone === "slow" ? SLOW_STEP_THRESHOLDS : undefined}
+      aria-hidden
+    />
   );
 }
 
@@ -1433,13 +1464,17 @@ function ArcTimeBody({
                 <span className="session-time-arc-title">{s.title ?? `Step ${s.n}`}</span>
                 <ArcStepBar ms={cost} scaleMs={scaleMs} tone={tone} />
                 {single !== null || metaParts.length > 0 ? (
-                  <span className="session-time-arc-meta">
-                    {single !== null ? (
-                      <TurnEntryPair turnIndex={single} transcript={transcript} turnNumberBase={turnNumberBase} onScrollToRow={onScrollToRow} />
-                    ) : null}
-                    {single !== null && metaParts.length > 0 ? " · " : null}
-                    {metaParts.join(" · ")}
-                  </span>
+                  <TugMetaRun
+                    className="session-time-arc-meta"
+                    lead="none"
+                    fit="clip"
+                    parts={[
+                      single !== null ? (
+                        <TurnEntryPair key="turn" turnIndex={single} transcript={transcript} turnNumberBase={turnNumberBase} onScrollToRow={onScrollToRow} />
+                      ) : null,
+                      ...metaParts.map((part, index) => <span key={index}>{part}</span>),
+                    ]}
+                  />
                 ) : null}
               </span>
             }
@@ -1686,6 +1721,7 @@ function ContextBreakdownBody({
       <div className="session-context-popover-grid">
         {segments.map((s) => (
           <TugKeyValueRow
+            layout="grid"
             key={s.id}
             label={
               <>
@@ -1705,18 +1741,25 @@ function ContextBreakdownBody({
           </TugKeyValueRow>
         ))}
         <div className="session-context-popover-grid-divider" />
-        <span className="session-context-popover-summary-label">used</span>
-        <span className="session-context-popover-summary-percent">
-          {formatContextPercent(totalUsed, contextMax)}
-        </span>
-        <span className="session-context-popover-summary-value session-context-popover-summary-value-used">
+        <TugKeyValueRow
+          layout="grid"
+          label="used"
+          labelClassName="session-context-popover-summary-label"
+          detail={formatContextPercent(totalUsed, contextMax)}
+          detailClassName="session-context-popover-summary-percent"
+          valueClassName="session-context-popover-summary-value session-context-popover-summary-value-used"
+        >
           {formatTokensCaps(totalUsed)}
-        </span>
-        <span className="session-context-popover-summary-label">max</span>
-        <span />
-        <span className="session-context-popover-summary-value">
+        </TugKeyValueRow>
+        <TugKeyValueRow
+          layout="grid"
+          label="max"
+          labelClassName="session-context-popover-summary-label"
+          detail={null}
+          valueClassName="session-context-popover-summary-value"
+        >
           {formatTokenCap(contextMax)}
-        </span>
+        </TugKeyValueRow>
       </div>
     </div>
   );

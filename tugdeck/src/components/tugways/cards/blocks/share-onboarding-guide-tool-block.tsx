@@ -59,9 +59,9 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 
 import {
   BlockBody,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -245,17 +245,17 @@ function renderShareBody({
   return (
     <BlockBody>
       {hasMode ? (
-        <BlockFieldRow label="mode">
+        <TugKeyValueRow label="mode">
           <code>{input.mode}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasShortCode ? (
-        <BlockFieldRow label="short_code">
+        <TugKeyValueRow label="short_code">
           <code>{input.short_code}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {shareLink !== null ? (
-        <BlockFieldRow label="link">
+        <TugKeyValueRow label="link">
           <TugLink
             href={shareLink}
             external
@@ -263,11 +263,11 @@ function renderShareBody({
           >
             <code>{shareLink}</code>
           </TugLink>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : hasResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );

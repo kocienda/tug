@@ -30,10 +30,11 @@
  */
 
 import { Gauge } from "lucide-react";
-import { SheetNotice } from "./sheet-header";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./usage-sheet.css";
 
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import { TugLabel } from "../tug-label";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -62,6 +63,7 @@ import type { CodeSessionStore } from "@/lib/code-session-store";
 import { deriveSessionTotals } from "@/lib/code-session-store/telemetry";
 import { subscriptionLabel } from "@/components/chrome/configure-tug-copy";
 import { MODAL_REST_LINE } from "./modal-rest-line";
+import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 
 /** Shared caution/danger fractions for the limit gauges. */
 const USAGE_THRESHOLDS: GaugeThresholds = { caution: 0.75, danger: 0.9 };
@@ -273,19 +275,19 @@ function UsageSheetBody({
       <div className="usage-sheet-body">
         <UsageAccountLine account={usage.account} />
         {loading ? (
-          <SheetNotice layout="line" className="usage-sheet-notice" role="status">
+          <TugStateLine as="p" kind="busy" className="usage-sheet-notice">
             Loading usage…
-          </SheetNotice>
+          </TugStateLine>
         ) : usage.phase === "error" && data === null ? (
-          <SheetNotice layout="line" className="usage-sheet-notice" role="alert">
+          <TugStateLine as="p" kind="error" className="usage-sheet-notice">
             {usage.error ?? "Couldn't load usage."}
-          </SheetNotice>
+          </TugStateLine>
         ) : (
           <>
             {usage.phase === "error" ? (
-              <SheetNotice layout="line" className="usage-sheet-notice" role="alert">
+              <TugStateLine as="p" kind="error" className="usage-sheet-notice">
                 {usage.error ?? "Couldn't load usage."}
-              </SheetNotice>
+              </TugStateLine>
             ) : null}
             <UsageLimits data={data} totals={totals} />
             <UsageContributing data={data} />
@@ -361,9 +363,9 @@ function UsageLimits({
             <div className="usage-sheet-hero-reset">{formatReset(hero.resetText)}</div>
           </>
         ) : (
-          <SheetNotice layout="line" className="usage-sheet-notice" role="status">
+          <TugStateLine as="p" className="usage-sheet-notice" role="status">
             No limit data reported.
-          </SheetNotice>
+          </TugStateLine>
         )}
       </div>
 
@@ -413,6 +415,7 @@ function UsageLimits({
 function UsageStat({ label, value }: { label: string; value: string }): React.ReactElement {
   return (
     <TugKeyValueRow
+      layout="grid"
       label={label}
       labelClassName="usage-sheet-stat-label"
       detail={null}
@@ -458,7 +461,12 @@ function UsagePeriodBlock({ period }: { period: UsagePeriod }): React.ReactEleme
       <div className="usage-sheet-period-head">
         <span className="usage-sheet-period-label">{period.label}</span>
         {meta.length > 0 ? (
-          <span className="usage-sheet-period-meta">{meta.join(" · ")}</span>
+          <TugMetaRun
+            className="usage-sheet-period-meta"
+            parts={meta.map((part, index) => (
+              <span key={index}>{part}</span>
+            ))}
+          />
         ) : null}
       </div>
 
@@ -501,7 +509,7 @@ function UsageTable({
     <div className="usage-sheet-table">
       <div className="usage-sheet-table-head">
         <span className="usage-sheet-table-title">{title}</span>
-        <span className="usage-sheet-table-col">% of usage</span>
+        <TugLabel size="2xs" volume="eyebrow" className="usage-sheet-table-col">% of usage</TugLabel>
       </div>
       {entries.map((e) => (
         <div className="usage-sheet-table-row" key={e.name}>

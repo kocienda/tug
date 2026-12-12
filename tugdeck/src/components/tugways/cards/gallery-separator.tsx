@@ -35,7 +35,7 @@ export function GallerySeparator() {
 
       {/* ---- Plain Horizontal ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Plain Horizontal</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Plain Horizontal</TugLabel>
         <div style={{ maxWidth: "480px" }}>
           <p style={textStyle}>Content above the separator.</p>
           <TugSeparator />
@@ -47,7 +47,7 @@ export function GallerySeparator() {
 
       {/* ---- Labeled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Labeled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Labeled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "480px" }}>
           <div>
             <p style={textStyle}>Sign in with email</p>
@@ -66,7 +66,7 @@ export function GallerySeparator() {
 
       {/* ---- Ornamental — Single Glyphs ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Ornamental — Single Glyphs</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Ornamental — Single Glyphs</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "4px", maxWidth: "480px" }}>
           <TugSeparator ornament="◆" />
           <TugSeparator ornament="✦" />
@@ -80,7 +80,7 @@ export function GallerySeparator() {
 
       {/* ---- Ornamental — Dinkus Patterns ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Ornamental — Dinkus Patterns</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Ornamental — Dinkus Patterns</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "4px", maxWidth: "480px" }}>
           <TugSeparator ornament="* * *" />
           <TugSeparator ornament="· · ·" />
@@ -92,7 +92,7 @@ export function GallerySeparator() {
 
       {/* ---- Capped ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Capped</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Capped</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "480px" }}>
           <div>
             <div style={descStyle}>plain capped line</div>
@@ -112,7 +112,7 @@ export function GallerySeparator() {
 
       {/* ---- Length & Alignment ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Length & Alignment</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Length & Alignment</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "480px" }}>
           <div>
             <div style={descStyle}>length="50%" align="center" (default)</div>
@@ -141,7 +141,7 @@ export function GallerySeparator() {
 
       {/* ---- Vertical ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Vertical</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Vertical</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
 
           <div>
@@ -190,7 +190,7 @@ export function GallerySeparator() {
 
       {/* ---- SVG Ornament ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">SVG Ornament</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">SVG Ornament</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "480px" }}>
           <div>
             <div style={descStyle}>SVG at default size</div>

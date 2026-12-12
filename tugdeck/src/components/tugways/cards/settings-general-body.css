@@ -3,18 +3,11 @@
    ----------------------------------------------------------------------------
    App-wide preferences, hosted by the Settings card's General section: the
    default-project-directory box with its path field and explanatory hint, and
-   the ⌘R slot-stack choice. Each group is a `TugSettingsGroup`, its controls
-   left-aligned inside — the master/detail panels read top to bottom down
-   their leading edge.
+   the ⌘R slot-stack choice. The panel is a `TugSettingsStack` of
+   `TugSettingsGroup`s, each setting a `TugSettingsRow`; this file holds only
+   what is the panel's own: the chooser's measure and the notification group's
+   spacing and footer.
    ----------------------------------------------------------------------------- */
-
-.settings-general {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xl);
-  /* Room for the first box's legend, which overhangs above its border. */
-  padding-top: var(--tug-space-md);
-}
 
 /* The chooser takes a readable measure rather than the whole box — a path
    is rarely as long as the card is wide. Its input flexes within that share;
@@ -30,26 +23,19 @@
   min-width: 0;
 }
 
-/* Hints are prose: left-aligned under their control, clamped to a readable
-   measure so a wide card never stretches a sentence across its whole width.
-   Leading is the `sm` rung — the sibling of the `sm` font size these labels
-   are set in. The `lg` rung is 24px against 13px text, which opens the two
-   lines far enough apart to read as two separate remarks. */
+/* The notification group's footer lines are prose, set as a row's description is:
+   clamped to a readable measure, at the `sm` leading their `sm` size belongs
+   to. */
 .settings-general .settings-general-hint {
   display: block;
   max-width: 60ch;
   line-height: var(--tug-line-height-sm);
 }
 
-/* Session Notifications: one row per event — its name in bold, then the
+/* Session Notifications: one stacked row per event — its name, then the
    bounce choice with the notification switch under it. The switch is always
-   below, never beside, so the row looks the same at every card width. */
-.settings-general-notify-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-xs);
-}
-
+   below, never beside, so the row looks the same at every card width. The
+   rows stand off each other further than a group's controls do. */
 .settings-general-notify-row + .settings-general-notify-row {
   margin-top: var(--tug-space-lg);
 }

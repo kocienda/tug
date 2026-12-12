@@ -24,14 +24,6 @@
   text-align: center;
 }
 
-.session-history-empty {
-  margin: auto;
-  padding: var(--tug-space-xl);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: 13px;
-  text-align: center;
-}
-
 /* Footer pinned below the scrolling body ([P17]): the Done button, lower
    right. The element is also `.tug-sheet-actions` (sheet-gallery spec) which
    owns the right-align, gap, and top spacing; this rule just pins it (flex 0 0

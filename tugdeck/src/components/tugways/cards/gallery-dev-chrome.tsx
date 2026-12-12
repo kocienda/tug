@@ -59,7 +59,7 @@ export function GalleryDevChrome(): React.ReactElement {
   return (
     <div className="cg-content" data-testid="gallery-dev-chrome">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           SessionInitBanner — first observation (no previous metadata)
         </TugLabel>
         <SessionInitBanner
@@ -70,7 +70,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           SessionInitBanner — identical repeat (renders null; nothing
           visible below this label)
         </TugLabel>
@@ -86,7 +86,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           SessionInitBanner — model changed
         </TugLabel>
         <SessionInitBanner
@@ -101,7 +101,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           SessionInitBanner — permission-mode changed
         </TugLabel>
         <SessionInitBanner
@@ -116,7 +116,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           SessionInitBanner — with drift caution chip
         </TugLabel>
         <SessionInitBanner
@@ -134,7 +134,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           ErrorBlock — recoverable (Retry button wired)
         </TugLabel>
         <SessionErrorBlock
@@ -152,7 +152,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           ErrorBlock — recoverable (no Retry handler; status-only)
         </TugLabel>
         <SessionErrorBlock
@@ -167,7 +167,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           ErrorBlock — non-recoverable (Copy-error button)
         </TugLabel>
         <SessionErrorBlock
@@ -183,7 +183,7 @@ export function GalleryDevChrome(): React.ReactElement {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           CautionBadge — unknown_tool / unknown_shape / version_drift
         </TugLabel>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

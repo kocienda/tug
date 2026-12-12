@@ -19,6 +19,7 @@
 import "./cycle-waits.css";
 
 import React from "react";
+import { TugLabel } from "../tug-label";
 import { Check } from "lucide-react";
 
 import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-surface/cycle-waits-runs";
@@ -53,7 +54,7 @@ export const CycleWaits = React.forwardRef<HTMLSpanElement, CycleWaitsProps>(fun
   if (items.length === 0) return null;
   return (
     <span ref={ref} data-slot="tug-cycle-waits" className={cn("tug-cycle-waits", className)} {...rest}>
-      <span className="tug-cycle-waits-label">{label}</span>
+      <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-waits-label">{label}</TugLabel>
       {cycleWaitsRuns(items).map((run) => (
         <span key={run.from} className="tug-cycle-waits-chip" data-met={run.met ? "" : undefined}>
           {cycleWaitsRunText(run)}

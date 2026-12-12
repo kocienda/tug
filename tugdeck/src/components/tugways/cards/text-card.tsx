@@ -92,6 +92,7 @@ import { AttachmentPreview } from "./attachment-preview";
 import { TugFileChooser, useFileChooserHost } from "../tug-file-chooser";
 import { TugPaneBanner } from "../tug-pane-banner";
 import { TugPushButton } from "../tug-push-button";
+import { TugInlineAlert } from "../tug-inline-alert";
 import {
   TextCardFindBar,
   type TextCardFindBarHandle,
@@ -1603,22 +1604,26 @@ export function TextCardContent({ cardId }: { cardId: string }) {
     return (
       <div className="text-card text-card--error" data-slot="text-card">
         <div className="text-card-error-surface">
-          <TugLabel className="text-card-error-message">
-            {describeFileReadError(
+          <TugInlineAlert
+            className="text-card-error-alert"
+            tone="danger"
+            live="alert"
+            title="Can't open this file"
+            message={describeFileReadError(
               snapshot.error?.kind ?? "internal",
               snapshot.error?.size,
             )}
-          </TugLabel>
-          <TugLabel className="text-card-error-path">
-            {snapshot.path ?? ""}
-          </TugLabel>
-          <TugPushButton
-            onClick={() => {
-              if (snapshot.path !== null) openPath(snapshot.path);
-            }}
-          >
-            Try Again
-          </TugPushButton>
+            detail={snapshot.path ?? undefined}
+            actions={
+              <TugPushButton
+                onClick={() => {
+                  if (snapshot.path !== null) openPath(snapshot.path);
+                }}
+              >
+                Try Again
+              </TugPushButton>
+            }
+          />
         </div>
       </div>
     );

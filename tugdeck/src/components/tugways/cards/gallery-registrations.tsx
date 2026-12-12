@@ -129,6 +129,8 @@ import { GalleryTugLink } from "./gallery-tug-link";
 import { GalleryTugMarkdownText } from "./gallery-tug-markdown-text";
 import { GalleryTugMessageEditor } from "./gallery-tug-message-editor";
 import { GalleryTugMetaRun } from "./gallery-tug-meta-run";
+import { GalleryTugSeal } from "./gallery-tug-seal";
+import { GalleryTugEdgePill } from "./gallery-tug-edge-pill";
 import { GalleryTugPath } from "./gallery-tug-path";
 import { GalleryTugPopupList } from "./gallery-tug-popup-list";
 import { GalleryTugQuietLine } from "./gallery-tug-quiet-line";
@@ -294,7 +296,7 @@ export function GalleryBadge() {
 
       {/* ---- Sizes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugBadge — Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBadge — Sizes</TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
             <TugLabel size="2xs" volume="calm">text only</TugLabel>
@@ -328,7 +330,7 @@ export function GalleryBadge() {
       {ALL_BADGE_EMPHASES.map((emphasis) => (
         <React.Fragment key={emphasis}>
           <div className="cg-section">
-            <TugLabel className="cg-section-title">{`TugBadge — ${emphasis}`}</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`TugBadge — ${emphasis}`}</TugLabel>
             <div className="cg-matrix">
               <div className="cg-subtype-block">
                 <TugLabel size="2xs" volume="calm">text only</TugLabel>
@@ -370,7 +372,7 @@ export function GalleryBadge() {
 
       {/* ---- Two-line layouts ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugBadge — Two-line layouts</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBadge — Two-line layouts</TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
             <TugLabel size="2xs" volume="calm">label-top — caption above value, with leading icon (status-bar parity)</TugLabel>
@@ -463,7 +465,7 @@ export function GalleryBadge() {
 
       {/* ---- Width-stabilized slot ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugBadge — Width-stabilized slot</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBadge — Width-stabilized slot</TugLabel>
         <TugLabel size="2xs" volume="calm">
           A rate-limit chip reserves the wider of its two faces so cycling the value never shifts Z4B layout ([R01]).
         </TugLabel>
@@ -1473,6 +1475,8 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-markdown-text", title: "TugMarkdownText", icon: "FileText", category: CATEGORIES.textInput, render: () => <GalleryTugMarkdownText /> },
     { componentId: "gallery-tug-message-editor", title: "TugMessageEditor", icon: "MessageSquareText", category: CATEGORIES.textInput, complex: true, render: () => <GalleryTugMessageEditor /> },
     { componentId: "gallery-tug-meta-run", title: "TugMetaRun", icon: "Ellipsis", category: CATEGORIES.dataViews, render: () => <GalleryTugMetaRun /> },
+    { componentId: "gallery-tug-seal", title: "TugSeal", icon: "Circle", category: CATEGORIES.dataViews, render: () => <GalleryTugSeal /> },
+    { componentId: "gallery-tug-edge-pill", title: "TugEdgePill", icon: "PanelTop", category: CATEGORIES.feedback, render: () => <GalleryTugEdgePill /> },
     { componentId: "gallery-tug-path", title: "TugPath", icon: "FolderTree", category: CATEGORIES.dataViews, render: () => <GalleryTugPath /> },
     { componentId: "gallery-tug-popup-list", title: "TugPopupList", icon: "ListCollapse", category: CATEGORIES.overlays, render: () => <GalleryTugPopupList /> },
     { componentId: "gallery-tug-quiet-line", title: "TugQuietLine", icon: "Minus", category: CATEGORIES.feedback, render: () => <GalleryTugQuietLine /> },

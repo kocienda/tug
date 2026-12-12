@@ -77,6 +77,15 @@ export interface TugMetaRunProps extends React.ComponentPropsWithoutRef<"span"> 
    * painting over them.
    */
   fit?: "natural" | "clip";
+  /**
+   * What stands ahead of the facts. `"rule"` draws the hairline that divides
+   * them from the name before them on the same line; `"none"` is for a run
+   * that has a line of its own (under a bar, under a title), where there is
+   * no name on the line to divide it from.
+   * @selector [data-lead="none"]
+   * @default "rule"
+   */
+  lead?: "rule" | "none";
   /** The run's `data-slot`. Defaults to `"tug-meta-run"`. */
   "data-slot"?: string;
 }
@@ -87,6 +96,7 @@ export const TugMetaRun = React.forwardRef<HTMLSpanElement, TugMetaRunProps>(fun
     parts,
     separator = "gap",
     fit = "natural",
+    lead = "rule",
     "data-slot": dataSlot = "tug-meta-run",
     className,
     ...rest
@@ -104,6 +114,7 @@ export const TugMetaRun = React.forwardRef<HTMLSpanElement, TugMetaRunProps>(fun
       data-slot={dataSlot}
       {...rest}
       data-fit={fit}
+      data-lead={lead}
       data-separator={present !== null ? "bullet" : separator}
     >
       {present !== null

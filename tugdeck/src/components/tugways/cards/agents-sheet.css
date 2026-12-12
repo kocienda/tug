@@ -14,13 +14,6 @@
   padding-top: 0;
 }
 
-/* Running-section empty state — muted, indented to align under its header. */
-.agents-sheet-empty {
-  padding: 0.25rem 0 0.5rem;
-  font-size: 0.875rem;
-  opacity: 0.6;
-}
-
 /* Trailing label on a Library row (model for built-ins, source otherwise). */
 .agents-sheet-meta {
   font-size: 0.8125rem;

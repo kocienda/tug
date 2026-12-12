@@ -180,6 +180,7 @@ export const SessionNewCell: TugListViewCellRenderer<SessionsDataSource> =
     return (
       <TugListRow
         title="New session"
+        minHeight="two-line"
         selected={isSelected}
         data-testid="session-card-picker-session-new"
       />
@@ -335,6 +336,9 @@ function SessionResumeRow({
       // dot is quiet rather than absent or red, and the column of marks says
       // which rows are working without saying anything false about the rest.
       className="session-card-picker-session-row"
+      // Every row of the list stands the same comfortable height: a one-line
+      // row fills to the two-line rows' floor, centred.
+      minHeight="two-line"
       sessionId={row.session_id}
       identityContext={sessionIdentityContextFrom(row)}
       // The picker browses a whole workspace and already holds every row, so
@@ -495,6 +499,10 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
   return (
     <TugListRow
       className="session-card-picker-group"
+      // The band's first line is one row of facts and the path hangs beneath
+      // it, so the name line holds the top rather than centring across both.
+      align="start"
+      minHeight="two-line"
       selected={ctx.selectedRowId === `group:${group.projectDir}`}
       data-testid="session-card-picker-group"
       data-project-dir={group.projectDir}
@@ -569,6 +577,7 @@ export const PickerNewCell: TugListViewCellRenderer<PickerRowsDataSource> = (
   return (
     <TugListRow
       className="session-card-picker-new"
+      minHeight="two-line"
       title={`New session in ${r.group.name}`}
       selected={ctx.selectedRowId === `new:${r.group.projectDir}`}
       data-testid="session-card-picker-session-new"
@@ -609,6 +618,7 @@ export const PickerMoreCell: TugListViewCellRenderer<PickerRowsDataSource> = (
   return (
     <TugListRow
       className="session-card-picker-more"
+      minHeight="two-line"
       title={showMoreLabel(r.shown, r.total)}
       selected={ctx.selectedRowId === `more:${dir}`}
       data-testid="session-card-picker-more"

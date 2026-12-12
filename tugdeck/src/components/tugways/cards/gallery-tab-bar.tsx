@@ -179,7 +179,7 @@ export function GalleryTabBar() {
   return (
     <div className="cg-content" data-testid="gallery-tabbar">
       <div className="cg-section">
-        <TugLabel className="cg-section-title" data-testid="tabbar-demo-title">TugTabBar — Interactive Demo</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="tabbar-demo-title">TugTabBar — Interactive Demo</TugLabel>
         <TugTabBarDemo />
       </div>
     </div>

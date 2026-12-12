@@ -62,6 +62,7 @@ import { useTugbankValue } from "@/lib/use-tugbank-value";
 import type { TaggedValue } from "@/lib/tugbank-client";
 
 import { SessionCautionBadge } from "./session-caution-badge";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 
 // ── External links ─────────────────────────────────────────────────────────
 
@@ -290,22 +291,24 @@ export function SessionRouteIndicatorBadge({
               Claude Code stream-json
             </div>
             <div className="session-route-indicator-badge-versions">
-              <div className="session-route-indicator-badge-version-row">
-                <span className="session-route-indicator-badge-version-label">
-                  running
-                </span>
-                <span className="session-route-indicator-badge-version-value">
-                  {version ?? "—"}
-                </span>
-              </div>
-              <div className="session-route-indicator-badge-version-row">
-                <span className="session-route-indicator-badge-version-label">
-                  validated
-                </span>
-                <span className="session-route-indicator-badge-version-value">
-                  {VALIDATED_CC_VERSION}
-                </span>
-              </div>
+              <TugKeyValueRow
+                layout="grid"
+                className="session-route-indicator-badge-version-row"
+                labelClassName="session-route-indicator-badge-version-label"
+                valueClassName="session-route-indicator-badge-version-value"
+                label="running"
+              >
+                {version ?? "—"}
+              </TugKeyValueRow>
+              <TugKeyValueRow
+                layout="grid"
+                className="session-route-indicator-badge-version-row"
+                labelClassName="session-route-indicator-badge-version-label"
+                valueClassName="session-route-indicator-badge-version-value"
+                label="validated"
+              >
+                {VALIDATED_CC_VERSION}
+              </TugKeyValueRow>
             </div>
             {hasDrift && (
               <ul className="session-route-indicator-badge-report-list">

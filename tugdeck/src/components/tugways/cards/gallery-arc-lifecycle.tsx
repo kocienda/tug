@@ -836,7 +836,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
   return (
     <div className="cg-content" data-testid="gallery-arc-lifecycle">
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           The atom, once — TugArcAtom
         </TugLabel>
         <Stage caption="One skin, one register, proportional everywhere; who is on it is the atom beside it. A direct arc is an arc to the atom: both are work on a worktree">
@@ -852,7 +852,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
       </section>
 
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           The lifecycle, as one track — TugArcTrack
         </TugLabel>
         <Stage caption="brief · devise · review · implement (one tick per step) · join. Each row is the real ArcLifecycleLine, so the strip, the glyph, the fraction, and the word are spaced by the component rather than by this card. A direct arc draws brief · implement · join: it never had the two middle cells, but it did have a brief, so both round ends land on whole cells instead of the endcap travelling onto the first tick. The track is centred in its row and the reading — glyph, fraction, word — is flush right, which is the eyebrow's own two-edge anchoring one line down. Cap-height, so it rides any line the atom is on. The type runs sit on one baseline and the two graphics are centred, which lands the cap-height strip on the type's own cap band; the glyph is sized a pixel proud of that band rather than four, so it reads as the strip's neighbour. What is behind you is a FILL and what is ahead is an OUTLINE: done is the muted text tone, active the theme's key color — the tone the pulsing dot uses for the same claim — the join the theme's selection color, and pending no fill at all">
@@ -926,7 +926,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
       </section>
 
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           The compact register — ArcLifecycleMark
         </TugLabel>
         <Stage caption="one pill · glyph · fraction — the full register's own order, one scale down. That the arc is alive, where it is, and how far along, in a box that cannot grow. The pill leads because it is the mark that touches the identity run it follows. The arc's NAME is not here: both hosts render the identity's own ^<arc> immediately to its left, and a second spelling of a name already on the line is a second thing to keep in step">
@@ -977,7 +977,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
       </section>
 
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Z2 · the ARC cell — an instrument, not a graphic
         </TugLabel>
         <Stage caption="STATE's shape, exactly: a dot pinned to each edge of the value wrap and the reading centered between them. NUMBERS whenever there are numbers — the declared run, else the plan's own pair, so a reviewed plan reads 0/10 rather than a word. The word is only for an arc with no plan at all. The cell holds one box whether or not an arc is bound, so no reading and no bind moves the row">
@@ -1030,7 +1030,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
         </p>
       </section>
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           In flight — on every surface, no surface taller
         </TugLabel>
         {MOMENTS.map((m) => {
@@ -1084,7 +1084,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
       </section>
 
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           The verb row — one set, one order, one form, on every surface
         </TugLabel>
         {MOMENTS.map((m) => (
@@ -1104,7 +1104,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
       </section>
 
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           The brief — what a finished arc would land, as a briefing
         </TugLabel>
         <Stage caption="The fold used to end in three artifacts printed whole: the landing message in monospace at its full length, every changed path in snapshot order, every round's subject. Each was complete and none was a summary. The brief fronts what aggregates — the subject in prose, a strip of counts, the message's own summary paragraph, the tree's areas by churn — and every list stands one fold away, mounted and closed. A cluster of one file is that file. This is the real SessionChangesArcBrief over one wire entry: twenty-one files, six areas, four rounds">
@@ -1146,7 +1146,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
         </p>
       </section>
       <section className="cg-section">
-        <TugLabel className="cg-section-title">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
           Blocked — what the base refuses, and the one way out
         </TugLabel>
         <Stage caption="A join blocked by base-side work used to end at a sentence naming two acts — commit, or stash — that no control here performs, and one `base-dirt` bit hid three situations. The overlap now says what the base's uncommitted bytes ARE and whose they are, and each case gets the reading its facts earn. The row states what is wrong once, in the register; the report under it says what Resolve will do, and carries the control that does it. Every frame mounts the real register and report over one wire entry, so what is drawn is what the shade draws">

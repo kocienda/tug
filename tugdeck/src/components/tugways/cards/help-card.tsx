@@ -50,6 +50,7 @@ import { useResponder } from "@/components/tugways/use-responder";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import type { FindSession } from "@/lib/find-session";
 import { createFindSession } from "@/lib/create-find-session";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import {
   fetchHelpDoc,
   helpAnchorSlug,
@@ -363,13 +364,13 @@ export function HelpCardContent({ cardId }: { cardId: string }): React.ReactElem
           data-tug-scroll-key="help-card"
         >
           {loaded.phase === "error" ? (
-            <p className="help-card-notice" role="alert">
+            <TugStateLine as="p" layout="fill" kind="error">
               {loaded.message}
-            </p>
+            </TugStateLine>
           ) : markdown === null ? (
-            <p className="help-card-notice" role="status">
+            <TugStateLine as="p" layout="fill" kind="busy">
               Reading help…
-            </p>
+            </TugStateLine>
           ) : (
             // Keyed on the document so a different text remounts the block, which
             // renders its text once ([#md-block-api]'s mount-once contract).

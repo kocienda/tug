@@ -16,14 +16,14 @@
  *
  * Every class in the Context column is `.tug-cycle-sketch` plus the suffix
  * shown. A seal stands on its host's ground, which both hosts paint as the
- * content surface, and its ring and letter are `CycleSeal`'s own. The reading
+ * content surface, and its ring and letter are `TugSeal`'s own. The reading
  * stands on the popover's surface; its text takes the popover's ink, and the
  * dot repeats what the reading spells out.
  */
 
 /* cycle-sketch.css — a sketch as a seal that presses, and its reading.
 
-   The seal's size is `CycleSeal`'s (`--tugx-cycle-seal-size`), which a host
+   The seal's size is `TugSeal`'s (`--tugx-seal-size`), which a host
    sets on its own class. The reading's box is two measures of its own:
    `--tugx-cycle-sketch-inline`, how wide it stands, and
    `--tugx-cycle-sketch-max-block`, how tall before it scrolls.

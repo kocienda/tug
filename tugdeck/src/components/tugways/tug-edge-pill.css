@@ -1,0 +1,153 @@
+/*
+ * tug-edge-pill — a one-line notice pinned to the top edge of the window.
+ *
+ * 28px tall, 12px medium text, square where it meets the edge, with a shadow
+ * under it. The neutral, success and danger tones share a quiet raised
+ * surface and differ in the glyph's ink (danger takes the edge too); the
+ * accent tone is the filled accent pair. The presses inside are bare, so the
+ * pill's ink is theirs, and they answer the pointer with a wash of it.
+ *
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | .tug-edge-pill text, action |
+ * | --tug7-element-global-border-normal-strong-rest  | --tug7-surface-global-primary-normal-raised-rest  | control       | .tug-edge-pill border |
+ * | --tug7-element-global-border-normal-danger-rest  | --tug7-surface-global-primary-normal-raised-rest  | control       | .tug-edge-pill[data-tone="danger"] border |
+ * | --tug7-element-global-text-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | .tug-edge-pill[data-tone="success"] glyph |
+ * | --tug7-element-global-text-normal-danger-rest    | --tug7-surface-global-primary-normal-raised-rest  | informational | .tug-edge-pill[data-tone="danger"] glyph |
+ * | --tug7-element-control-text-filled-accent-rest   | --tug7-surface-control-primary-filled-accent-rest | control       | .tug-edge-pill[data-tone="accent"] label + icons |
+ * | --tug7-element-control-border-filled-accent-rest | --tug7-surface-control-primary-filled-accent-rest | control       | .tug-edge-pill[data-tone="accent"] border |
+ */
+
+/* ---- The anchor ----
+ *
+ * Centred with auto margins over a `fit-content` box, never a transform,
+ * which would make the anchor a containing block for `position: fixed`
+ * descendants. Pinned to the top edge. It takes no pointer; the pill does. */
+.tug-edge-pill-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(var(--tug-viewport-width, 100vw) - 2 * var(--tug-space-lg));
+  pointer-events: none;
+}
+
+.tug-edge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  height: 1.75rem; /* 28px */
+  padding-inline: 0.75rem;
+  border: 1px solid var(--tug7-element-global-border-normal-strong-rest);
+  border-top-width: 0;
+  border-radius: var(--tug-radius-xs);
+  /* Square where it meets the window's edge. */
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background-color: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  box-shadow: var(--tug7-element-global-shadow-normal-md-rest);
+  font-size: 0.75rem; /* 12px */
+  font-weight: var(--tug-font-weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+/* A trailing press supplies its own inset. */
+.tug-edge-pill[data-trailing] {
+  padding-inline-end: var(--tug-space-2xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-edge-pill[data-tone="success"] .tug-edge-pill-glyph {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-edge-pill[data-tone="danger"] {
+  border-color: var(--tug7-element-global-border-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-edge-pill[data-tone="danger"] .tug-edge-pill-glyph {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+.tug-edge-pill[data-tone="accent"] {
+  border-color: var(--tug7-element-control-border-filled-accent-rest);
+  background-color: var(--tug7-surface-control-primary-filled-accent-rest);
+  color: var(--tug7-element-control-text-filled-accent-rest);
+}
+
+.tug-edge-pill-glyph {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+/* The label's own box, so a narrow pill ellipsizes instead of clipping. */
+.tug-edge-pill-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Digits that change in place do not change the pill's width. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The presses ----
+ *
+ * Bare presses: everything visible around them is the pill's, so each owns
+ * only its box, its wash and its focus ring, drawn from `currentColor` so it
+ * holds in every tone and theme. */
+.tug-edge-pill-open,
+.tug-edge-pill-action,
+.tug-edge-pill-dismiss {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+  border-radius: var(--tug-radius-xs);
+}
+
+.tug-edge-pill-open {
+  gap: var(--tug-space-xs);
+  min-width: 0;
+  /* The press target is the sentence and its margins, the pill's height. */
+  align-self: stretch;
+}
+
+.tug-edge-pill-action {
+  height: 20px;
+  padding-inline: var(--tug-space-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.tug-edge-pill-dismiss {
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  opacity: 0.85;
+}
+
+.tug-edge-pill-action:hover,
+.tug-edge-pill-dismiss:hover {
+  opacity: 1;
+  background-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.tug-edge-pill-action:active,
+.tug-edge-pill-dismiss:active {
+  background-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.tug-edge-pill-open:focus-visible,
+.tug-edge-pill-action:focus-visible,
+.tug-edge-pill-dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

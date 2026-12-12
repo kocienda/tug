@@ -23,7 +23,7 @@ export function GalleryTugInlineAlert() {
   return (
     <div className="cg-content" data-testid="gallery-tug-inline-alert">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Tones</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tones</TugLabel>
         <div style={stackStyle}>
           {TONES.map((tone) => (
             <TugInlineAlert key={tone} tone={tone} title={`tone="${tone}"`} message="A sentence of detail under the title." />
@@ -34,7 +34,7 @@ export function GalleryTugInlineAlert() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Accent bar</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Accent bar</TugLabel>
         <div style={stackStyle}>
           <TugInlineAlert tone="caution" accent title="With the accent bar" message="accent={true}" />
           <TugInlineAlert tone="caution" accent={false} title="Without it" message="accent={false}" />
@@ -44,7 +44,7 @@ export function GalleryTugInlineAlert() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Title only, and actions</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Title only, actions, and a detail line</TugLabel>
         <div style={stackStyle}>
           <TugInlineAlert tone="muted" title="Nothing to show yet" />
           <TugInlineAlert
@@ -53,6 +53,14 @@ export function GalleryTugInlineAlert() {
             title="The push was rejected"
             message="The remote has commits this branch does not."
             actions={<TugPushButton size="sm" emphasis="outlined">Fetch</TugPushButton>}
+          />
+          <TugInlineAlert
+            tone="danger"
+            live="alert"
+            title="Can't open this file"
+            message="The file does not exist."
+            detail="/Users/someone/projects/notes/2026/a-long-directory-name/draft.md"
+            actions={<TugPushButton size="sm" emphasis="outlined">Try Again</TugPushButton>}
           />
         </div>
       </div>

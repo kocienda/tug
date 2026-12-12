@@ -1,25 +1,33 @@
 /**
- * TugKeyValueRow — one label and its value, laid on the parent's grid.
+ * TugKeyValueRow — one key and its value.
  *
- * The usage sheet's session stats, the masthead's telemetry panel and the
- * three telemetry popover legends each wrote the same row by hand: a label
- * cell, sometimes a middle cell (a dotted leader, a percent, or an empty
- * spacer that keeps the columns), the value cell, and in one case a trailing
- * action cell. The columns belong to the PARENT — a legend's three tracks, a
- * usage column's leader track — so the row draws no box of its own: its root
- * is `display: contents` and its cells fall straight onto the parent's grid.
- * A caller that wants the row to be its own grid (the telemetry panel) puts a
- * class on the root that says so; the primitive's rule is zero-specificity so
- * that class wins without a fight.
+ * Three layouts:
  *
- * The cells are rendered when their prop is given — `detail={null}` and
- * `trailing={null}` draw an empty cell, which is how a row keeps its place in
- * a grid whose other rows fill that track. An empty middle cell is decoration
- * and is hidden from assistive tech.
+ *  - `inline` (default) — a field: `key: value` on one baseline-aligned line,
+ *    the key a small calm label with its colon, the value filling the rest and
+ *    wrapping rather than overflowing. The dominant case, a tool block's
+ *    `until: ready` or `path: /wt/x`.
+ *  - `stacked` — the same field with the key on its own line above the value,
+ *    for a value that is a block element and cannot share a line (an embedded
+ *    `TugMarkdownBlock`).
+ *  - `grid` — the row draws no box of its own: its root is `display: contents`
+ *    and its cells fall straight onto the PARENT's grid (a legend's three
+ *    tracks, a usage column's leader track). The key is the caller's, unstyled
+ *    and without a colon; a middle `detail` cell (a dotted leader, a percent,
+ *    or an empty spacer that keeps the columns) and a `trailing` cell are
+ *    drawn when their prop is given, and `null` draws an empty one that holds
+ *    its track. A caller that wants the row to be its own grid or flex line
+ *    puts a class on the root that says so; the rule is zero-specificity so
+ *    that class wins without a fight.
  *
- * Laws: [L06] appearance in CSS; [L19] `.tsx`/`.css` pair, `data-slot`,
- * `forwardRef`, `cn()`, `...rest`; [L20] no tokens of its own — each caller's
- * classes on the cells carry the ink.
+ * In the field layouts the colon is part of the key's text rather than a
+ * pseudo-element, so it copies cleanly when the field is selected, and the
+ * value carries its own typography: a `<code>` value is set mono.
+ *
+ * Laws: [L06] appearance in CSS, the layout a `data-layout` attribute; [L19]
+ * `.tsx`/`.css` pair, `data-slot`, `forwardRef`, `cn()`, `...rest`; [L20] no
+ * tokens of its own — the key's ink is `TugLabel`'s, and in the grid layout
+ * each caller's classes on the cells carry the ink.
  *
  * @module components/tugways/tug-key-value-row
  */
@@ -28,20 +36,31 @@ import "./tug-key-value-row.css";
 
 import React from "react";
 
+import { TugLabel } from "./tug-label";
 import { cn } from "@/lib/utils";
+
+/** How a key-and-value row lays itself out — see {@link TugKeyValueRow}. */
+export type TugKeyValueRowLayout = "inline" | "stacked" | "grid";
 
 /** Props for {@link TugKeyValueRow}. */
 export interface TugKeyValueRowProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "children"> {
-  /** The key. */
+  /** The key. The field layouts append its colon; pass the bare word. */
   label: React.ReactNode;
   /** The value. */
   children: React.ReactNode;
-  /** A middle cell; `null` draws an empty one that holds its track. */
+  /**
+   * `inline` puts key and value on one line, `stacked` puts the key above,
+   * and `grid` lays the cells on the parent's grid.
+   * @selector [data-layout="inline"] | [data-layout="stacked"]
+   * @default "inline"
+   */
+  layout?: TugKeyValueRowLayout;
+  /** A middle cell (`grid` only); `null` draws an empty one that holds its track. */
   detail?: React.ReactNode;
-  /** A trailing cell; `null` draws an empty one that holds its track. */
+  /** A trailing cell (`grid` only); `null` draws an empty one that holds its track. */
   trailing?: React.ReactNode;
-  /** Classes for the label cell. */
+  /** Classes for the key cell. */
   labelClassName?: string;
   /** Classes for the middle cell. */
   detailClassName?: string;
@@ -51,12 +70,13 @@ export interface TugKeyValueRowProps
   trailingClassName?: string;
 }
 
-/** A label/value row whose cells sit on the parent's grid. */
+/** One key and its value: a field on a line, a field stacked, or cells on the parent's grid. */
 export const TugKeyValueRow = React.forwardRef<HTMLDivElement, TugKeyValueRowProps>(
   function TugKeyValueRow(
     {
       label,
       children,
+      layout = "inline",
       detail,
       trailing,
       labelClassName,
@@ -68,6 +88,31 @@ export const TugKeyValueRow = React.forwardRef<HTMLDivElement, TugKeyValueRowPro
     },
     ref,
   ) {
+    if (layout !== "grid") {
+      return (
+        <div
+          ref={ref}
+          data-slot="tug-key-value-row"
+          data-layout={layout}
+          className={cn("tug-key-value-row", className)}
+          {...rest}
+        >
+          <TugLabel
+            size="sm"
+            volume="calm"
+            className={cn("tug-key-value-row-label", labelClassName)}
+          >
+            {label}:
+          </TugLabel>
+          <div
+            className={cn("tug-key-value-row-value", valueClassName)}
+            data-slot="tug-key-value-row-value"
+          >
+            {children}
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         ref={ref}

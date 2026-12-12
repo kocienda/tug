@@ -23,7 +23,7 @@ export function GalleryTugIcons() {
   return (
     <div className="cg-content" data-testid="gallery-tug-icons">
       <div className="cg-section">
-        <TugLabel className="cg-section-title">The glyph registry</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">The glyph registry</TugLabel>
         {ENTRIES.map(([name, node]) => (
           <div key={name} style={rowStyle}>
             <TugLabel size="2xs" volume="calm">{name}</TugLabel>
@@ -37,7 +37,7 @@ export function GalleryTugIcons() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Drop-in components</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Drop-in components</TugLabel>
         <div style={rowStyle}>
           <Operator size={16} />
           <Operator size={24} />

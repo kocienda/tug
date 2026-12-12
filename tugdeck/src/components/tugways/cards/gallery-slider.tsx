@@ -114,7 +114,7 @@ export function GallerySlider() {
           card: Tab lands the key view on the thumb (ring on keyboard focus), and
           arrows step the value locally (Radix). */}
       <div className="cg-section" data-testid="slider-focus-demo">
-        <TugLabel className="cg-section-title" data-testid="slider-focus-title">Focus Language</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="slider-focus-title">Focus Language</TugLabel>
         <TugSlider
           size="md"
           value={focusValue}
@@ -132,7 +132,7 @@ export function GallerySlider() {
 
       {/* ---- Section 1: Sizes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugSlider — Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugSlider — Sizes</TugLabel>
         <div className="gs-size-row">
           <div className="gs-size-item">
             <span className="gs-demo-label">sm</span>
@@ -173,7 +173,7 @@ export function GallerySlider() {
 
       {/* ---- Section 2: Layouts ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugSlider — Layouts</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugSlider — Layouts</TugLabel>
         <div className="gs-layout-col">
           <div className="gs-layout-item">
             <span className="gs-demo-label">inline</span>
@@ -202,7 +202,7 @@ export function GallerySlider() {
 
       {/* ---- Section 3: Formatters ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugSlider — Formatters</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugSlider — Formatters</TugLabel>
         <div className="gs-formatter-col">
           <div className="gs-formatter-item">
             <span className="gs-demo-label">percent</span>
@@ -249,7 +249,7 @@ export function GallerySlider() {
 
       {/* ---- Section 4: Disabled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugSlider — Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugSlider — Disabled</TugLabel>
         <TugSlider
           size="md"
           value={disabledValue}
@@ -262,7 +262,7 @@ export function GallerySlider() {
 
       {/* ---- Section 5: No Value Input ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugSlider — No Value Input</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugSlider — No Value Input</TugLabel>
         <TugSlider
           size="md"
           value={noValueValue}
@@ -276,7 +276,7 @@ export function GallerySlider() {
 
       {/* ---- Section 6: Ticks + Icons ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugSlider — Ticks & Icons</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugSlider — Ticks & Icons</TugLabel>
         <div className="gs-layout-col">
           <div className="gs-layout-item">
             <span className="gs-demo-label">ticks</span>

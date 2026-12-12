@@ -128,6 +128,12 @@ export function ArcFoldRow({
         variant="flush"
         density="compact"
         mono
+        // Every fold row stands as tall as the tallest thing one can carry, a
+        // 2xs button, so a row with a pop-out and one without stand level.
+        minHeight="control"
+        // A row that is a gesture's target raises the visible wash the
+        // receipt's file rows raise.
+        hover={hit ? "raised" : "graze"}
         leading={leading}
         trailing={
           trailing !== undefined ? (

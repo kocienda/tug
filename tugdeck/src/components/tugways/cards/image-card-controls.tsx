@@ -11,7 +11,7 @@
  * component's own `useResponderForm` responder ([L11]).
  *
  * Laws: controls emit actions to this panel's responder ([L11]); layout is
- * the shared `card-view-controls.css` [L06]; composes real Tug components
+ * the settings rows [L06]; composes real Tug components
  * [use-tug-components].
  *
  * @module components/tugways/cards/image-card-controls
@@ -19,9 +19,13 @@
 
 import { useId } from "react";
 
-import { TugSettingsGroup } from "../tug-settings-group";
+import {
+  TugSettingsGroup,
+  TugSettingsRow,
+  TugSettingsStack,
+  TugSettingsSwitches,
+} from "../tug-settings-group";
 import { TugChoiceGroup } from "../tug-choice-group";
-import { TugLabel } from "../tug-label";
 import { TugSwitch } from "../tug-switch";
 import { useResponderForm } from "../use-responder-form";
 import {
@@ -29,7 +33,6 @@ import {
   parseImageScaling,
   type ImageCardSettings,
 } from "@/lib/image-card-settings";
-import "./card-view-controls.css";
 
 export interface ImageCardControlsProps {
   settings: ImageCardSettings;
@@ -65,17 +68,14 @@ export function ImageCardControls({ settings, onChange }: ImageCardControlsProps
 
   return (
     <ResponderScope>
-      <div
+      <TugSettingsStack
         className="card-view-controls"
         data-slot="image-card-controls"
         data-testid="image-card-controls"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
-        <TugSettingsGroup
-          label="Scaling"
-          className="card-view-controls-group"
-        >
-          <div className="card-view-controls-row">
+        <TugSettingsGroup label="Scaling">
+          <TugSettingsRow>
             <TugChoiceGroup
               value={settings.scaling}
               senderId={scalingId}
@@ -87,14 +87,11 @@ export function ImageCardControls({ settings, onChange }: ImageCardControlsProps
                 { value: "actual", label: "Actual Size" },
               ]}
             />
-          </div>
+          </TugSettingsRow>
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Background"
-          className="card-view-controls-group"
-        >
-          <div className="card-view-controls-row">
+        <TugSettingsGroup label="Background">
+          <TugSettingsRow description="What shows through a transparent image.">
             <TugChoiceGroup
               value={settings.background}
               senderId={backgroundId}
@@ -107,17 +104,11 @@ export function ImageCardControls({ settings, onChange }: ImageCardControlsProps
                 { value: "white", label: "White" },
               ]}
             />
-          </div>
-          <TugLabel size="sm" className="card-view-controls-note">
-            What shows through a transparent image.
-          </TugLabel>
+          </TugSettingsRow>
         </TugSettingsGroup>
 
-        <TugSettingsGroup
-          label="Display"
-          className="card-view-controls-group"
-        >
-          <div className="card-view-controls-switches">
+        <TugSettingsGroup label="Display">
+          <TugSettingsSwitches>
             <TugSwitch
               label="Smoothing"
               checked={settings.smoothing}
@@ -132,9 +123,9 @@ export function ImageCardControls({ settings, onChange }: ImageCardControlsProps
               size="md"
               data-testid="image-option-show-info"
             />
-          </div>
+          </TugSettingsSwitches>
         </TugSettingsGroup>
-      </div>
+      </TugSettingsStack>
     </ResponderScope>
   );
 }

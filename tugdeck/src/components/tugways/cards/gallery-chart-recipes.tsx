@@ -61,7 +61,7 @@ export function GalleryChartRecipes(): React.ReactElement {
           data-tugx-recipe-state={STATE_OF[row.outcome.kind]}
         >
           <div className="gallery-chart-recipes-heading">
-            <TugLabel className="cg-section-title">{row.name}</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{row.name}</TugLabel>
             <TugLabel volume="calm">{row.question}</TugLabel>
           </div>
           <Figure outcome={row.outcome} />

@@ -394,31 +394,12 @@ body {
 
 /* ---- Options ---- */
 
-/* The options are a flush `TugListView` (mirrors the model / effort picker
- * sheets) — the `session-question-dialog-options-list` class is on the
- * `.tug-list-view` root itself (so the selector is a compound, NOT a descendant).
- * Size it to its rows (every option shows, no inner scroll — the whole dialog
- * scrolls in the transcript), run the rows + dividers flush to the list frame,
- * and drop the list's block-axis breathing pseudo-elements so the rows sit tight.
- * On open the list holds the key view and wears its perimeter ring (the picker
- * shape — the cursor-row ring marks the cursor inside it). The rows keep their
- * own internal text padding ([L20] cascade-scoped instance override). */
-.session-question-dialog-options-list.tug-list-view {
-  padding-inline: 0;
-  /* The options are a BOX, not a run of rows bleeding into the panel: the
-     list draws its own frame at rest (`TugListView`'s self-frame, the dev
-     picker idiom) in the same edge the answer field below it wears, so the
-     two read as one family. On keyboard focus the list-view's own ring rule
-     recolors this frame to the ring hue and adds the remaining width as an
-     outline at offset 0 — so the ring OVERLAPS the border rather than
-     floating outside it as a second edge. */
-  --tugx-list-view-radius: var(--tugx-question-panel-radius);
-  --tugx-list-view-frame-width: 1px;
-  --tugx-list-view-frame-color: var(--tug7-element-field-border-normal-plain-rest);
-  --tugx-list-view-padding-block: 0;
-  --tugx-list-view-padding-block-start: 0;
-  --tugx-list-view-padding-block-end: 0;
-  --tugx-list-view-row-gap: 0;
+/* The options are a flush `TugListView` sized to its rows (every option shows,
+ * no inner scroll — the whole dialog scrolls in the transcript), framed in the
+ * answer field's edge with the rows run flush to it (`frame="field"`,
+ * `inset="none"`). The class is on the list root itself, and what it sets
+ * here are the row glyph knobs the list's rows read. */
+.session-question-dialog-options-list {
   /* The glyph IS the answer here (see the `selectionSurface="control"` note
      below), so it is drawn a size up from the list-row default, where a radio
      dot is a small accessory beside a title. */

@@ -386,9 +386,6 @@ body {
   /* Roomier row padding + a wider icon↔text gutter for the larger icon. */
   padding: 12px 16px;
   --tugx-list-row-gap: 16px;
-  /* Top-align the leading icon with the title line rather than centering it
-     across the two-line block. */
-  align-items: flex-start;
 }
 
 /* Nudge the icon down by the title's half-leading so its cap aligns with the

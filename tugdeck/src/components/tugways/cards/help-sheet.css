@@ -99,10 +99,3 @@
   font-family: var(--tug-font-family-mono);
   font-size: 0.8125rem;
 }
-
-/* Empty state for a section with no commands. */
-.help-sheet-empty {
-  padding: 0.5rem 0;
-  font-size: 0.875rem;
-  opacity: 0.6;
-}

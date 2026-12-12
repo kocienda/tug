@@ -106,7 +106,7 @@ export function GalleryRadioGroup() {
           card: Tab lands the key view on the checked item (ring on keyboard
           focus), and arrows rove + select locally. */}
       <div className="cg-section" data-testid="radio-focus-demo">
-        <TugLabel className="cg-section-title" data-testid="radio-focus-title">Focus Language</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="radio-focus-title">Focus Language</TugLabel>
         <TugRadioGroup
           value={focusValue}
           senderId={radioFocusId}
@@ -124,7 +124,7 @@ export function GalleryRadioGroup() {
 
       {/* ---- Sizes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sizes</TugLabel>
         <div style={{ display: "flex", flexDirection: "row", gap: "32px", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>sm</div>
@@ -166,7 +166,7 @@ export function GalleryRadioGroup() {
       {/* A radio row may carry a muted second line — the label + description
           both scale with the group size (the PermissionDialog scope uses lg). */}
       <div className="cg-section" data-testid="radio-descriptions-demo">
-        <TugLabel className="cg-section-title">Descriptions (two-line)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Descriptions (two-line)</TugLabel>
         <div style={{ display: "flex", flexDirection: "row", gap: "32px", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>sm</div>
@@ -196,7 +196,7 @@ export function GalleryRadioGroup() {
 
       {/* ---- Orientations ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Orientations</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Orientations</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>horizontal</div>
@@ -231,7 +231,7 @@ export function GalleryRadioGroup() {
 
       {/* ---- Roles ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Roles</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Roles</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <TugRadioGroup defaultValue="on" aria-label="accent (default)">
             <TugRadioItem value="off">accent off</TugRadioItem>
@@ -250,7 +250,7 @@ export function GalleryRadioGroup() {
 
       {/* ---- Group Label ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Group Label</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Group Label</TugLabel>
         <TugRadioGroup
           label="Notification channel"
           name="notification-channel"
@@ -268,7 +268,7 @@ export function GalleryRadioGroup() {
 
       {/* ---- Disabled ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Disabled</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div>
             <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginBottom: "6px" }}>group disabled</div>

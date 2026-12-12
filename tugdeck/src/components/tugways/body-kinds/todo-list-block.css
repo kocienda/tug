@@ -117,18 +117,6 @@ body {
   flex: 1 1 auto;
 }
 
-/* ---------- List ---------- */
-
-/* `inline`-mode `TugListView` — same shape as `path-list-block.css`:
- * natural content height, host row-gap / padding tokens zeroed so the
- * rows stack flush and the row's own padding provides the inset. [L20] */
-.tugx-todo .tug-list-view.tugx-todo-list {
-  --tugx-list-view-row-gap: 0;
-  --tugx-list-view-padding-block: 0;
-  --tugx-list-view-padding-inline: 0;
-  --tugx-list-view-scroll-padding-end: 0;
-}
-
 /* ---------- Row ---------- */
 
 /* One Todo row — `[status-icon] [text]`, compact and single-line for

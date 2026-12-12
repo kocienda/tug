@@ -990,6 +990,7 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
   return (
     <QuestionOptionsSelectionContext.Provider value={selection}>
       <TugListView<QuestionOptionsDataSource>
+        scrollKey="session-question-options"
         sizing="content"
         dataSource={dataSource}
         delegate={delegate}
@@ -1001,6 +1002,10 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
         // divider stays drawn (a filled row is what makes a list drop the
         // dividers touching it).
         selectionSurface="control"
+        // A box of options in the answer field's own edge, so the two read as
+        // one family; the rows and dividers run flush to it.
+        frame="field"
+        inset="none"
         className="session-question-dialog-options-list"
         focusGroup={focusGroup}
         focusOrder={focusOrder}
@@ -1027,8 +1032,11 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
  */
 function QuestionOptionsSizer({
   question,
+  index,
 }: {
   question: ParsedQuestion;
+  /** The question's place, which keeps each sizer's list key its own. */
+  index: number;
 }): React.ReactElement {
   const dataSource = React.useMemo(
     () => new QuestionOptionsDataSource(question.options, question.multiSelect),
@@ -1036,6 +1044,7 @@ function QuestionOptionsSizer({
   );
   return (
     <TugListView<QuestionOptionsDataSource>
+      scrollKey={`session-question-sizer-${index}`}
       sizing="content"
       dataSource={dataSource}
       cellRenderers={QUESTION_OPTION_CELL_RENDERERS}
@@ -1043,6 +1052,8 @@ function QuestionOptionsSizer({
       inline
       interactive={false}
       selectionSurface="control"
+      frame="field"
+      inset="none"
       className="session-question-dialog-options-list"
       listRole={question.multiSelect ? "group" : "radiogroup"}
       itemRole="presentation"
@@ -2432,7 +2443,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
               >
                 <PanelHeading index={index} question={question} />
                 <div className="session-question-dialog-panel-options">
-                  <QuestionOptionsSizer question={question} />
+                  <QuestionOptionsSizer question={question} index={index} />
                 </div>
                 <QuestionFreeTextSizer />
               </div>

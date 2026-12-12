@@ -33,10 +33,10 @@ import "./session-changes-view.css";
 
 import React, { useCallback, useMemo, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { GitCommitHorizontal, LoaderCircle, X } from "lucide-react";
+import { GitCommitHorizontal, X } from "lucide-react";
 
 import { RepoNotice, shouldShowNoGitNotice } from "@/components/tugways/cards/repo-notice";
-import { useMotionHold } from "@/lib/motion-guard";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { useHostTools } from "@/lib/host-tools-store";
 import {
   SESSION_LABEL,
@@ -440,14 +440,6 @@ export function SessionChangesView({
   // rather than a false "No changes" green.
   const isCleanAllClear = isEmpty && snap.composed;
   const isAwaitingScan = isEmpty && !snap.composed;
-  // The scanning spinner runs for as long as the view waits on the first
-  // scan (`session-changes-view.css`), and the motion registry hears it ([D7]).
-  // Only the list render draws it, so the two notices below hold nothing —
-  // but the hook itself runs here, above them, on every render.
-  useMotionHold(
-    isAwaitingScan && !shouldShowNoGitNotice(hostTools) && !project.no_repo,
-  );
-
   // A machine with no usable git has no changeset at all, and cannot `git
   // init` its way out either — so this reading comes before the non-repo one,
   // which would otherwise offer an Initialize button that cannot work.
@@ -642,29 +634,20 @@ export function SessionChangesView({
   return shell(
     <div className="session-changes-view-body">
       {isCleanAllClear ? (
-        <div className="session-changes-clean" role="status">
+        <TugStateLine className="session-changes-clean" role="status">
           None
-        </div>
+        </TugStateLine>
       ) : null}
       {isAwaitingScan ? (
-        <div
-          className="session-changes-scanning"
-          role="status"
-          data-testid="session-changes-scanning"
-        >
-          <LoaderCircle size={14} className="session-changes-scanning-spin" />
+        <TugStateLine kind="busy" data-testid="session-changes-scanning">
           Waiting for project scan…
-        </div>
+        </TugStateLine>
       ) : null}
       {snap.ledgerDegraded ? (
-        <div
-          className="session-changes-scanning"
-          role="alert"
-          data-testid="session-changes-ledger-degraded"
-        >
+        <TugStateLine kind="error" data-testid="session-changes-ledger-degraded">
           Attribution ledger damaged — claims are unavailable, not empty.
           Restart Tug to rebuild it.
-        </div>
+        </TugStateLine>
       ) : null}
       {headEntries.length > 0 ? (
         <ChangesList

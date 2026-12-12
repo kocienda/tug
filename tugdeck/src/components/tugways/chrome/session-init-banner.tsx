@@ -58,6 +58,7 @@ import { Cpu } from "lucide-react";
 
 import { SessionCautionBadge } from "./session-caution-badge";
 import type { CautionFlag } from "@/components/tugways/blocks/types";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 
 // ---------------------------------------------------------------------------
 // Wire-shape narrowing
@@ -206,39 +207,40 @@ export const SessionInitBanner: React.FC<SessionInitBannerProps> = ({
     >
       <Cpu size={14} aria-hidden="true" className="session-init-banner-icon" />
       {current.model !== undefined ? (
-        <span
+        <TugKeyValueRow
+          layout="grid"
           className="session-init-banner-field"
           data-slot="session-init-banner-model"
+          labelClassName="session-init-banner-field-label"
+          valueClassName="session-init-banner-field-value"
+          label="model"
         >
-          <span className="session-init-banner-field-label">model</span>
-          <code className="session-init-banner-field-value">
-            {current.model}
-          </code>
-        </span>
+          {current.model}
+        </TugKeyValueRow>
       ) : null}
       {current.permissionMode !== undefined ? (
-        <span
+        <TugKeyValueRow
+          layout="grid"
           className="session-init-banner-field"
           data-slot="session-init-banner-permission-mode"
+          labelClassName="session-init-banner-field-label"
+          valueClassName="session-init-banner-field-value"
+          label="permission"
         >
-          <span className="session-init-banner-field-label">
-            permission
-          </span>
-          <code className="session-init-banner-field-value">
-            {current.permissionMode}
-          </code>
-        </span>
+          {current.permissionMode}
+        </TugKeyValueRow>
       ) : null}
       {current.cwd !== undefined ? (
-        <span
+        <TugKeyValueRow
+          layout="grid"
           className="session-init-banner-field"
           data-slot="session-init-banner-cwd"
+          labelClassName="session-init-banner-field-label"
+          valueClassName="session-init-banner-field-value"
+          label="cwd"
         >
-          <span className="session-init-banner-field-label">cwd</span>
-          <code className="session-init-banner-field-value">
-            {current.cwd}
-          </code>
-        </span>
+          {current.cwd}
+        </TugKeyValueRow>
       ) : null}
       {caution !== undefined ? <SessionCautionBadge caution={caution} /> : null}
     </div>

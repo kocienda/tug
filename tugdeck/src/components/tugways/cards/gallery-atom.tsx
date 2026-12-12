@@ -256,7 +256,7 @@ export function GalleryAtom() {
 
       {/* ---- The register, with the live pills beside the baked chips ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">The register</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">The register</TugLabel>
         <div style={descStyle}>
           Every kind at the one register, and the two live pills last — the
           session and the commit, which must be the same height as the chips
@@ -275,7 +275,7 @@ export function GalleryAtom() {
 
       {/* ---- All known types ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Atom Types</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Atom Types</TugLabel>
         <div ref={typesRef} className="gallery-atom-row" />
       </div>
 
@@ -283,7 +283,7 @@ export function GalleryAtom() {
 
       {/* ---- Inline with text ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Inline with Text</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Inline with Text</TugLabel>
         <div
           ref={inlineRef}
           className="gallery-atom-text-sample"
@@ -305,7 +305,7 @@ export function GalleryAtom() {
 
       {/* ---- Truncation ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Truncation</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Truncation</TugLabel>
         <div style={descStyle}>Labels truncated to 150px with ellipsis</div>
         <div ref={truncRef} className="gallery-atom-row" />
       </div>
@@ -314,7 +314,7 @@ export function GalleryAtom() {
 
       {/* ---- Label modes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Label Modes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Label Modes</TugLabel>
         <TugChoiceGroup
           items={LABEL_MODE_CHOICES}
           value={labelMode}

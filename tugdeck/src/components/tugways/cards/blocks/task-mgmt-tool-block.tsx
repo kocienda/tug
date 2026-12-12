@@ -36,7 +36,7 @@
  *      - `list`   → result tail via `BlockPre` (3-line preview
  *        + `BlockDisclosure` for earlier lines when the result
  *        is longer). No input fields — `TaskList` takes none.
- *      - `get`    → `id: #<taskId>` `BlockFieldRow` + result
+ *      - `get`    → `id: #<taskId>` `TugKeyValueRow` + result
  *        via `BlockPre` (status + 1-line summary fall out of
  *        the raw text).
  *      - `output` → `id: #<taskId>` row + optional `block:` /
@@ -44,7 +44,7 @@
  *        `BlockDisclosure` (same shape as `Monitor` — the
  *        stdout-tail problem is the same).
  *      - `stop`   → `id: #<taskId>` row + result via
- *        `BlockFieldRow` (status is typically a short string —
+ *        `TugKeyValueRow` (status is typically a short string —
  *        `"stopped"` / `"already exited"`).
  *
  * Streaming / error (Spec S03):
@@ -95,9 +95,9 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import {
   BlockBody,
   BlockDisclosure,
-  BlockFieldRow,
   BlockPre,
 } from "../../blocks/block-bits";
+import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -428,14 +428,14 @@ function renderGetBody(
   return (
     <BlockBody>
       {hasId ? (
-        <BlockFieldRow label="id">
+        <TugKeyValueRow label="id">
           <code>{`#${input.taskId}`}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );
@@ -453,19 +453,19 @@ function renderOutputBody(
   return (
     <BlockBody>
       {hasId ? (
-        <BlockFieldRow label="id">
+        <TugKeyValueRow label="id">
           <code>{`#${input.taskId}`}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasBlock ? (
-        <BlockFieldRow label="block">
+        <TugKeyValueRow label="block">
           <code>{String(input.block)}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasTimeout ? (
-        <BlockFieldRow label="timeout">
+        <TugKeyValueRow label="timeout">
           <code>{`${input.timeout}ms`}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasTail ? (
         <TailedOutput
@@ -496,19 +496,19 @@ function renderStopBody(
   return (
     <BlockBody>
       {hasId ? (
-        <BlockFieldRow label="id">
+        <TugKeyValueRow label="id">
           <code>{`#${input.taskId}`}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasShortResult ? (
-        <BlockFieldRow label="result">
+        <TugKeyValueRow label="result">
           <code>{trimmedResult}</code>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
       {hasMultilineResult ? (
-        <BlockFieldRow label="result" layout="stacked">
+        <TugKeyValueRow label="result" layout="stacked">
           <BlockPre>{textOutput}</BlockPre>
-        </BlockFieldRow>
+        </TugKeyValueRow>
       ) : null}
     </BlockBody>
   );

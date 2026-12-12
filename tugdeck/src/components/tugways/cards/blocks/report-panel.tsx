@@ -65,6 +65,7 @@
 import "./report-panel.css";
 
 import React, { useRef } from "react";
+import { TugLabel } from "../../tug-label";
 
 import {
   CELLS_UP_TO,
@@ -468,7 +469,7 @@ function DurationChart({ units }: { units: readonly RunUnit[] }) {
 function FoldTitle({ label, count }: { label: string; count?: string }) {
   return (
     <span className="tug-report-panel-fold-title">
-      <span>{label}</span>
+      <TugLabel size="2xs" volume="eyebrow">{label}</TugLabel>
       {count !== undefined && <span className="tug-report-panel-fold-count">{count}</span>}
     </span>
   );

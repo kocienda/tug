@@ -236,6 +236,7 @@ function MemorySheetBody({
       }
     >
       <TugListView<MemoryDataSource>
+        scrollKey="memory-sheet"
         sizing="content"
         dataSource={dataSource}
         delegate={delegate}

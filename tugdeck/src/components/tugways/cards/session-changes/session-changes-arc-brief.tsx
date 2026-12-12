@@ -68,6 +68,7 @@ import { fileCountLabel } from "@/lib/commit-format";
 import { landingMessageParts } from "@/lib/landing-message";
 import type { DiffDescriptor } from "@/lib/git-diff-store";
 import type { ArcChangesetEntry, ArcJoinOfferWire } from "@/lib/changeset-types";
+import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 
 /** Where the message the brief fronts came from, and the eyebrow it earns. */
 export type BriefMessageSource = "offer" | "draft" | "none";
@@ -357,7 +358,13 @@ export function SessionChangesArcBrief({
                 ) : undefined
               }
             >
-              <span className="arc-fold-fact">{totalsFacts.join(" · ")}</span>
+              <TugMetaRun
+                className="arc-fold-facts"
+                lead="none"
+                parts={totalsFacts.map((fact, index) => (
+                  <span key={index}>{fact}</span>
+                ))}
+              />
             </ArcFoldRow>
             {hasFiles && filesOpen
               ? clusters.map((cluster) => (

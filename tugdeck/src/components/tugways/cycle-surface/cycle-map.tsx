@@ -90,6 +90,7 @@ import {
 import { TugArcTrack, type ArcTrackModel } from "../tug-arc-track";
 import { useFocusable } from "../use-focusable";
 import { TugTooltip } from "../tug-tooltip";
+import { TugSeal } from "../tug-seal";
 
 /** How an entry stands: the cycle record's five words. */
 export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting";
@@ -502,7 +503,6 @@ function CycleMapPlane({
                 className="tug-cycle-map-seal"
                 data-key={key}
                 data-chosen={chosen.has(key) || undefined}
-                data-hue={seriesOf(sketch?.hue)}
                 data-carried={again || undefined}
                 data-tug-focusable={stop?.id}
                 // A focus stop: a click places the key view here, as it always did.
@@ -511,7 +511,9 @@ function CycleMapPlane({
                 style={place}
                 onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
               >
-                {letter}
+                <TugSeal shape="tile" hue={seriesOf(sketch?.hue)} className="tug-cycle-map-seal-face">
+                  {letter}
+                </TugSeal>
                 {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}
                 {sketch?.dot !== undefined && !again ? (
                   <span className="tug-cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />

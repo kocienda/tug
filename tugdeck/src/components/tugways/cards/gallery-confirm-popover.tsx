@@ -90,7 +90,7 @@ export function GalleryConfirmPopover() {
 
       {/* ---- 1. Danger Confirmation ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Danger Confirmation</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Danger Confirmation</TugLabel>
         <div style={labelStyle}>Default role="danger" — delete action guard</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
           <TugConfirmPopover
@@ -113,7 +113,7 @@ export function GalleryConfirmPopover() {
 
       {/* ---- 2. Action Confirmation ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Action Confirmation</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Action Confirmation</TugLabel>
         <div style={labelStyle}>confirm.role="action" — non-destructive confirmation</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
           <TugConfirmPopover
@@ -136,7 +136,7 @@ export function GalleryConfirmPopover() {
 
       {/* ---- 3. Custom Labels ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Custom Labels</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Custom Labels</TugLabel>
         <div style={labelStyle}>Custom confirmLabel and cancelLabel</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
           <TugConfirmPopover
@@ -159,7 +159,7 @@ export function GalleryConfirmPopover() {
 
       {/* ---- 4. Positioning ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Positioning</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Positioning</TugLabel>
         <div style={labelStyle}>side="bottom" (default) vs side="top" — buttons always nearest to trigger</div>
         <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
           <TugConfirmPopover
@@ -194,7 +194,7 @@ export function GalleryConfirmPopover() {
 
       {/* ---- 5. Promise API ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">Promise API</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Promise API</TugLabel>
         <div style={labelStyle}>Imperative confirm() via useRef — resolves true/false</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
           <TugConfirmPopover

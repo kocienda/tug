@@ -45,7 +45,7 @@
  * `onChange(next, changed)` calls, so a host wires three parameters without
  * knowing that effort reports a tick index ([L11]).
  *
- * Compositional component — composes `TugLabel`, `TugListView`, `TugListRow`,
+ * Compositional component — composes `TugSettingsRow`, `TugListView`, `TugListRow`,
  * `TugSlider`, and `TugChoiceGroup`; composed children keep their own tokens
  * [L20]. Layout lives in ai-config-editor.css [L06].
  *
@@ -57,7 +57,7 @@ import "./sheet-option-list.css";
 
 import React, { useCallback, useId, useMemo, useState } from "react";
 
-import { TugLabel } from "@/components/tugways/tug-label";
+import { TugSettingsRow } from "@/components/tugways/tug-settings-group";
 import { TugSlider } from "@/components/tugways/tug-slider";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -404,10 +404,7 @@ export function AiConfigEditor({
         </div>
 
         <div className="ai-config-channels">
-          <div className="ai-config-channel ai-config-channel-model">
-            <TugLabel size="md" volume="proposal" className="ai-config-caption">
-              Model
-            </TugLabel>
+          <TugSettingsRow layout="stacked" size="md" label="Model" className="ai-config-channel-model">
             {/* The test hook rides the wrapper, not the list: `TugListView`
                 does not forward unknown props to its root. */}
             <div
@@ -416,11 +413,14 @@ export function AiConfigEditor({
             >
               <ModelListContext.Provider value={value.modelSelector}>
                 <TugListView<ModelListDataSource>
+                  scrollKey="ai-config-models"
                   sizing="content"
                   dataSource={dataSource}
                   delegate={delegate}
                   cellRenderers={MODEL_CELL_RENDERERS}
                   rowLayout="flush"
+                  frame="muted"
+                  inset="none"
                   inline
                   focusGroup={focusGroup}
                   focusOrder={focusOrderBase + AI_CONFIG_ROW_OFFSET.model}
@@ -447,12 +447,9 @@ export function AiConfigEditor({
                 </TugPushButton>
               </div>
             )}
-          </div>
+          </TugSettingsRow>
 
-          <div className="ai-config-channel">
-            <TugLabel size="md" volume="proposal" className="ai-config-caption">
-              Effort
-            </TugLabel>
+          <TugSettingsRow layout="stacked" size="md" label="Effort">
             {/* The stepped track spans exactly the current model's levels, so
                 a model that offers none renders a disabled single-notch track
                 and says so in its description rather than presenting five
@@ -476,12 +473,9 @@ export function AiConfigEditor({
               />
             </div>
             <div className="ai-config-note">{effortDescription}</div>
-          </div>
+          </TugSettingsRow>
 
-          <div className="ai-config-channel">
-            <TugLabel size="md" volume="proposal" className="ai-config-caption">
-              Mode
-            </TugLabel>
+          <TugSettingsRow layout="stacked" size="md" label="Mode">
             <TugChoiceGroup
               items={modeItems}
               value={value.mode}
@@ -498,7 +492,7 @@ export function AiConfigEditor({
             <div className="ai-config-note">
               {PERMISSION_MODE_SUBTITLES[value.mode] ?? NO_DESCRIPTION}
             </div>
-          </div>
+          </TugSettingsRow>
         </div>
       </div>
     </ResponderScope>
