@@ -543,7 +543,7 @@ describe("initActionDispatch: next-theme", () => {
   });
 
   it("SHIPPED_THEME_NAMES includes every shipped theme", () => {
-    for (const name of ["caravel", "barque", "galleon", "collier", "sloop", "ketch", "skiff", "kayak", "pinnace"]) {
+    for (const name of ["caravel", "barque", "galleon", "collier", "sloop", "ketch", "skiff", "kayak", "pinnace", "trireme", "argosy", "frigate", "clipper", "cog", "punt", "dory", "canoe", "yawl", "launch"]) {
       expect(SHIPPED_THEME_NAMES).toContain(name);
     }
   });

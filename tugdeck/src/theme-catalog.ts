@@ -41,11 +41,21 @@ export const THEME_CATALOG: readonly ThemeCatalogEntry[] = [
   { name: "barque", label: "Barque", mode: "dark", canvasColor: "#18181d", keyColor: "oklch(0.65 0.2 285)" },
   { name: "galleon", label: "Galleon", mode: "dark", canvasColor: "#1b1813", keyColor: "oklch(0.65 0.1584 75)" },
   { name: "collier", label: "Collier", mode: "dark", canvasColor: "#131a1b", keyColor: "oklch(0.65 0.1487 200)" },
+  { name: "trireme", label: "Trireme", mode: "dark", canvasColor: "#191913", keyColor: "oklch(0.65 0.1722 115)" },
+  { name: "argosy", label: "Argosy", mode: "dark", canvasColor: "#14191c", keyColor: "oklch(0.65 0.1603 222.5)" },
+  { name: "frigate", label: "Frigate", mode: "dark", canvasColor: "#13191c", keyColor: "oklch(0.65 0.1533 215)" },
+  { name: "clipper", label: "Clipper", mode: "dark", canvasColor: "#131a19", keyColor: "oklch(0.65 0.1496 207.5)" },
+  { name: "cog", label: "Cog", mode: "dark", canvasColor: "#1d1715", keyColor: "oklch(0.65 0.1679 65)" },
   { name: "sloop", label: "Sloop", mode: "light", canvasColor: "#3d4446", keyColor: "oklch(0.65 0.16 230)" },
   { name: "ketch", label: "Ketch", mode: "light", canvasColor: "#404248", keyColor: "oklch(0.65 0.16 277.5)" },
   { name: "skiff", label: "Skiff", mode: "light", canvasColor: "#414743", keyColor: "oklch(0.65 0.16 165)" },
   { name: "kayak", label: "Kayak", mode: "light", canvasColor: "#3d4347", keyColor: "oklch(0.65 0.16 240)" },
   { name: "pinnace", label: "Pinnace", mode: "light", canvasColor: "#454145", keyColor: "oklch(0.65 0.16 335)" },
+  { name: "punt", label: "Punt", mode: "light", canvasColor: "#41433e", keyColor: "oklch(0.65 0.1533 215)" },
+  { name: "dory", label: "Dory", mode: "light", canvasColor: "#3e4440", keyColor: "oklch(0.65 0.16 250)" },
+  { name: "canoe", label: "Canoe", mode: "light", canvasColor: "#47413e", keyColor: "oklch(0.65 0.16 300)" },
+  { name: "yawl", label: "Yawl", mode: "light", canvasColor: "#3d4446", keyColor: "oklch(0.65 0.16 222.5)" },
+  { name: "launch", label: "Launch", mode: "light", canvasColor: "#3c4445", keyColor: "oklch(0.65 0.1496 207.5)" },
 ];
 
 /** The catalog entry for `theme`, or the base theme's for a name not shipped. */

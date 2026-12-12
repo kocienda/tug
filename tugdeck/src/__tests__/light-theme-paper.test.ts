@@ -1,5 +1,5 @@
 /**
- * The paper invariants of the five light themes — sloop, ketch, skiff, kayak and pinnace.
+ * The paper invariants of the ten light themes — sloop, ketch, skiff, kayak, pinnace, punt, dory, canoe, yawl and launch.
  *
  * A light field carries its hue as a wash the whole screen shares, so the one
  * thing a light theme cannot afford is a tinted field: at the top of the
@@ -40,13 +40,18 @@ import { buildDefs, resolveToken } from "../../scripts/audit-theme-contrast";
 
 const THEMES_DIR = path.join(import.meta.dir, "../../styles/themes");
 
-/** The five light themes and the tint hue each one's fields are authored on. */
+/** The ten light themes and the tint hue each one's fields are authored on. */
 const LIGHT_THEMES: ReadonlyArray<{ theme: string; tint: string }> = [
   { theme: "sloop", tint: "indigo" },
   { theme: "ketch", tint: "orchid" },
   { theme: "skiff", tint: "cyan" },
   { theme: "kayak", tint: "honey" },
   { theme: "pinnace", tint: "pink" },
+  { theme: "punt", tint: "grass" },
+  { theme: "dory", tint: "mint" },
+  { theme: "canoe", tint: "ember" },
+  { theme: "yawl", tint: "sky" },
+  { theme: "launch", tint: "azure" },
 ];
 
 /**

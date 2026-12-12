@@ -83,6 +83,11 @@ const KEY_HUE_BY_THEME: Record<string, string> = {
   skiff: "seafoam",
   kayak: "sapphire",
   pinnace: "rose",
+  punt: "sky",
+  dory: "cobalt",
+  canoe: "plum",
+  yawl: "cerulean",
+  launch: "azure",
 };
 
 /** The masthead's dense dot — the same cut the shipping masthead asks for. */

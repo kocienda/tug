@@ -187,11 +187,21 @@ export const SHIPPED_THEME_NAMES: readonly string[] = [
   "barque", // dark
   "galleon", // dark
   "collier", // dark
+  "trireme", // dark
+  "argosy", // dark
+  "frigate", // dark
+  "clipper", // dark
+  "cog", // dark
   "sloop", // light
   "ketch", // light
   "skiff", // light
   "kayak", // light
   "pinnace", // light
+  "punt", // light
+  "dory", // light
+  "canoe", // light
+  "yawl", // light
+  "launch", // light
 ];
 
 /**

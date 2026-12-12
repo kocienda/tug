@@ -1,6 +1,6 @@
 /**
  * sc-theme.test.ts — the site's theme clip: one Session card holding still
- * while the theme steps through all ten shipped themes and comes home.
+ * while the theme steps through all twenty shipped themes and comes home.
  *
  * A site tool, not a test of the app: it stages a scene and records it, and
  * its one assertion is that frames were written. Run by path, once per mode
@@ -9,15 +9,15 @@
  *
  * The scene: one Session card bound to the shared stub turn, run to its end,
  * with the diff block opened so a body with its own colors is on screen.
- * The scene performs the View menu's Next Theme nine times — the shipped
- * order walks the five dark themes and then the five light ones, wrapping,
- * so a run that starts in Ironclad sees Caravel, Barque, Galleon, Collier,
- * Sloop, Ketch, Skiff, Kayak and Pinnace, and one that starts in Sloop sees
- * the light four, then the dark five — and then picks the mode's own theme
- * from the Theme menu to end where it began. Both modes' clips show all ten
+ * The scene performs the View menu's Next Theme nineteen times — the shipped
+ * order walks the ten dark themes and then the ten light ones, wrapping,
+ * so a run that starts in Ironclad sees the other nine dark themes and then
+ * all ten light ones, and one that starts in Sloop sees the other nine light
+ * themes, then the dark ten — and then picks the mode's own theme
+ * from the Theme menu to end where it began. Both modes' clips show all twenty
  * themes; they differ in which one they start and end on. The loop runs
  * from the first step to the home theme held as long as each other, so it
- * cycles through all ten without a seam.
+ * cycles through all twenty without a seam.
  *
  * @visible
  */
@@ -35,12 +35,12 @@ const DISCLOSURE = `${BLOCKS} [data-slot="tool-call-header-disclosure"]`;
 /** The mode's own theme stands this long before the first step. */
 const LEAD_MS = 1_000;
 /** Themes beyond the mode's own, each held this long. */
-const STEPS = 9;
+const STEPS = 19;
 const HOLD_MS = 1_200;
 
 describe.skipIf(!RUNS)("site clip: theme", () => {
   test(
-    "records one card through all ten themes",
+    "records one card through all twenty themes",
     async () => {
       const stubDir = stubDirectory();
       const app = await launchForMode("sc-theme", sessionDeck(CARD), stubDir);

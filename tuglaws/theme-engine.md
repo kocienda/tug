@@ -30,11 +30,21 @@ low-chroma Keys read as pale tints, high-chroma Keys as vivid.
 | `barque` | dark | grape | purple (vivid) | orange (vivid) |
 | `galleon` | dark | honey | gold (vivid) | orange (vivid) |
 | `collier` | dark | azure | cyan (vivid) | orange (vivid) |
+| `trireme` | dark | chartreuse | lime (vivid) | orange (vivid) |
+| `argosy` | dark | sapphire | cerulean (vivid) | orange (vivid) |
+| `frigate` | dark | cerulean | sky (vivid) | orange (vivid) |
+| `clipper` | dark | aqua | azure (vivid) | orange (vivid) |
+| `cog` | dark | ember | amber (vivid) | orange (vivid) |
 | `sloop` | light | indigo | blue (vivid) | orange (vivid) |
 | `ketch` | light | orchid | iris (vivid) | orange (vivid) |
 | `skiff` | light | cyan | seafoam (vivid) | orange (vivid) |
 | `kayak` | light | honey | sapphire (vivid) | orange (vivid) |
 | `pinnace` | light | pink | rose (vivid) | orange (vivid) |
+| `punt` | light | grass | sky (vivid) | orange (vivid) |
+| `dory` | light | mint | cobalt (vivid) | orange (vivid) |
+| `canoe` | light | ember | plum (vivid) | orange (vivid) |
+| `yawl` | light | sky | cerulean (vivid) | orange (vivid) |
+| `launch` | light | azure | azure (vivid) | orange (vivid) |
 
 The names are vessel types: ships for the dark themes, boats for the light ones, so the mode reads
 from the word alone. `galleon` and `kayak` are a warm cross-mode pair sharing the honey tint; `kayak`
@@ -43,10 +53,19 @@ theme's Key sits beside its tint, as `ironclad`'s cobalt sits beside indigo-viol
 on azure and `galleon` gold on honey — a Key from across the wheel reads as a second theme laid over
 the first. `galleon` accepts the crowding that costs. `pinnace` carries the one hot Key, rose on pink.
 
+The second five of each mode were chosen by eye from miniatures of each pair. Two dark themes accept
+crowding on purpose: `trireme`'s lime sits 25° from both caution and success, and `cog`'s amber 10°
+from the orange Accent. Every one of the second five dark themes holds the agent signal at
+`ironclad`'s violet rather than rotating it with the Key, because rotation would land it on a signal
+(`trireme`, `cog`) or on the theme's own tint and Key (`argosy`, `frigate`, `clipper`). The second five
+light themes rotate agent with the Key, as `kayak` does; each lands at least 40° from danger red and
+from its Key. `launch` is the one theme whose tint and Key share a hue, azure: on a light theme the
+tint is a whisper at `c ≤ 14`, so the two never meet at the same strength.
+
 Two repetitions in that table are the files' own and not transcription slips: every theme currently
-declares the same `--tugx-accent`, so the Accent column is one hue ten times, and every Key is vivid
+declares the same `--tugx-accent`, so the Accent column is one hue twenty times, and every Key is vivid
 (`c: 400` dark, `c: 320` light on the filled action), so the chroma note distinguishes nothing today.
-The duet above is the *authoring* rule; the Accent column is where the ten files have not yet taken
+The duet above is the *authoring* rule; the Accent column is where the twenty files have not yet taken
 it up. Read the table against `styles/themes/*.css` before copying a row — it has drifted twice.
 
 Every theme is a peer — none depends on another at runtime. `ironclad` is special only as
@@ -89,7 +108,7 @@ largely a hue swap: keep the *lightness* ladder, change the *hue*.
    little of the Key hue and reads as two hues at once rather than one. Authoring a field on the Key
    hue is the specific mistake — it puts the action color under everything instead of on the things
    that act. `tugdeck/src/__tests__/light-theme-paper.test.ts` holds the ceiling, the ladder and the
-   one-hue rule for the five shipped light themes; a new one joins that list.
+   one-hue rule for the ten shipped light themes; a new one joins that list.
 4. **Signals are fixed across themes** by hue: `danger`=red, `success`=green, `caution`=yellow/gold,
    `data`=teal, `agent`=violet. The **selection / primary-action axis is no longer a fixed blue** —
    each theme picks its own **Key** hue (the `selection`/`active`/`toggle-on`/`link`/filled-action

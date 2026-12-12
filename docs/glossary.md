@@ -214,7 +214,7 @@ The words Tug uses, each with one meaning. Entries are alphabetical. A word in *
 
 **Text card.** A CodeMirror editor over a file, with autosave or manual save, a find bar and conflict handling, and a *Markdown preview* for a Markdown file.
 
-**Theme.** One of ten colorings, five dark (Ironclad, Caravel, Barque, Galleon, Collier) and five light (Sloop, Ketch, Skiff, Kayak, Pinnace), each a single tint hue laid over a shared tone skeleton. A *workspace* wears its own theme. Shift-Command-T steps to the next.
+**Theme.** One of twenty colorings, ten dark (Ironclad, Caravel, Barque, Galleon, Collier, Trireme, Argosy, Frigate, Clipper, Cog) and ten light (Sloop, Ketch, Skiff, Kayak, Pinnace, Punt, Dory, Canoe, Yawl, Launch), each a single tint hue laid over a shared tone skeleton. A *workspace* wears its own theme. Shift-Command-T steps to the next.
 
 **Thinking wave.** Three bars that appear beside a session while the model is mid-turn and disappear when the turn ends.
 
