@@ -185,9 +185,9 @@ import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
   type TugListViewDelegate,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import {
@@ -812,39 +812,28 @@ const QuestionOptionsSelectionContext = React.createContext<
   ReadonlyArray<string>
 >([]);
 
+const QUESTION_OPTIONS_SPEC = {
+  // Labels are the answer values and are unique within a question.
+  id: (option: ParsedQuestionOption | undefined, index: number) =>
+    option?.label ?? `option-${index}`,
+  kind: "option",
+};
+
 /**
  * Static, single-section data source over one question's options. The option set
  * (and arity) is fixed for a question's lifetime — a new question remounts the
- * list — so `subscribe` is a no-op and `getVersion` returns the array identity.
+ * list.
  */
-class QuestionOptionsDataSource implements TugListViewDataSource {
+class QuestionOptionsDataSource extends StaticListDataSource<ParsedQuestionOption> {
   constructor(
-    private readonly options: readonly ParsedQuestionOption[],
+    options: readonly ParsedQuestionOption[],
     private readonly multiSelect: boolean,
-  ) {}
-  numberOfItems(): number {
-    return this.options.length;
-  }
-  idForIndex(index: number): string {
-    // Labels are the answer values and are unique within a question.
-    return this.options[index]?.label ?? `option-${index}`;
-  }
-  kindForIndex(): string {
-    return "option";
-  }
-  /** Cell-renderer accessor — the option at `index`. */
-  optionAt(index: number): ParsedQuestionOption | undefined {
-    return this.options[index];
+  ) {
+    super(options, QUESTION_OPTIONS_SPEC);
   }
   /** Cell-renderer accessor — the question's arity (drives glyph + aria role). */
   isMultiSelect(): boolean {
     return this.multiSelect;
-  }
-  subscribe(): () => void {
-    return () => {};
-  }
-  getVersion(): unknown {
-    return this.options;
   }
 }
 
@@ -865,7 +854,7 @@ const QuestionOptionCell: TugListViewCellRenderer<QuestionOptionsDataSource> =
     dataSource,
   }: TugListViewCellProps<QuestionOptionsDataSource>): React.ReactElement {
     const selection = React.useContext(QuestionOptionsSelectionContext);
-    const option = dataSource.optionAt(index);
+    const option = dataSource.itemAt(index);
     const label = option?.label ?? "";
     const multi = dataSource.isMultiSelect();
     const selected = selection.includes(label);

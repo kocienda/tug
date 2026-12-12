@@ -1,6 +1,6 @@
 /**
- * commit-card-open-registry.test.ts — the prefix match that decides whether a
- * commit already has a card.
+ * open-card-registry.test.ts — the prefix match that decides whether a commit
+ * already has a card.
  *
  * The rule exists because a commit wears two spellings: prose writes eight
  * characters and the reply returns forty. Under exact-string keying the two
@@ -13,16 +13,16 @@ import { describe, test, expect, afterEach } from "bun:test";
 
 import {
   findCommitCardByTarget,
-  registerOpenCommitCard,
+  registerOpenCard,
   sameCommitTarget,
-  unregisterOpenCommitCard,
-} from "@/lib/commit-card-open-registry";
+  unregisterOpenCard,
+} from "@/lib/open-card-registry";
 
 const FULL = "d877cc104e40e4e1da977dce69b5a93129c14ce9";
 const SHORT = FULL.slice(0, 8);
 const ROOT = "/work/repo";
 
-afterEach(() => unregisterOpenCommitCard("card"));
+afterEach(() => unregisterOpenCard("commit", "card"));
 
 describe("sameCommitTarget", () => {
   test("a short sha and the full one it abbreviates are the same commit", () => {
@@ -66,7 +66,7 @@ describe("sameCommitTarget", () => {
 
 describe("findCommitCardByTarget", () => {
   test("a card showing the full sha answers to the short one", () => {
-    registerOpenCommitCard("card", {
+    registerOpenCard("commit", "card", {
       getTarget: () => ({ root: ROOT, sha: FULL }),
       setTarget: () => {},
     });
@@ -75,7 +75,7 @@ describe("findCommitCardByTarget", () => {
   });
 
   test("a card that has not been seeded yet is never the answer", () => {
-    registerOpenCommitCard("card", {
+    registerOpenCard("commit", "card", {
       getTarget: () => null,
       setTarget: () => {},
     });
@@ -83,11 +83,11 @@ describe("findCommitCardByTarget", () => {
   });
 
   test("an unregistered card stops answering", () => {
-    registerOpenCommitCard("card", {
+    registerOpenCard("commit", "card", {
       getTarget: () => ({ root: ROOT, sha: FULL }),
       setTarget: () => {},
     });
-    unregisterOpenCommitCard("card");
+    unregisterOpenCard("commit", "card");
     expect(findCommitCardByTarget({ root: ROOT, sha: FULL })).toBeNull();
   });
 });

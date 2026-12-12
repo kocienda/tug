@@ -29,7 +29,7 @@
 import { mayDeferCommitInView, transferFocusForActivation } from "@/focus-transfer";
 import type { CardDeck } from "@/card-deck";
 import { diffDescriptorKey, type DiffDescriptor } from "./git-diff-store";
-import { findDiffCardByKey } from "./diff-card-open-registry";
+import { findDiffCardByKey } from "./open-card-registry";
 import { flashCardPane } from "./flash-pane-border";
 
 /** The Diff card's initial-content seed (its restore bag content). */

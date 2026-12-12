@@ -72,7 +72,7 @@ body {
 /* The dialog preview has no collapse chevron, so a long, multi-line command
  * would grow the header unbounded. Cap the command TEXT element at ~8 rows
  * and scroll inside it. The cap rides the command node itself (the
- * `tool-call-header-clamp` text), NOT the `.tool-call-header-detail` flex box
+ * `ToolHeaderDetail` or `tool-call-header-clamp` text), NOT the `.tool-call-header-detail` flex box
  * — touching the detail's `align-items`/overflow breaks the header's
  * name↔command baseline trick (every first-row item rides an equal one-line
  * box, centered). Leaving the detail untouched keeps that intact: when the
@@ -80,7 +80,8 @@ body {
  * stays on row 1 with the dot + name, and the overflow scrolls below.
  *
  * @tug-renders-on: --tugx-idialog-bg */
-.session-permission-dialog-preview .tool-call-header-clamp {
+.session-permission-dialog-preview
+  :is(.tugx-toolheader-detail-text, .tool-call-header-clamp) {
   display: block;
   max-height: calc(8 * var(--tugx-toolheader-line));
   overflow-y: auto;

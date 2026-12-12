@@ -93,7 +93,6 @@
 import "./terminal-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 
 import type { PropertyStore } from "@/lib/property-store";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
@@ -104,8 +103,9 @@ import type { ActionHandler } from "@/components/tugways/responder-chain";
 import { ansiToHtml } from "@/lib/ansi/ansi-to-html";
 import { RETAINED_LINE_CAP } from "@/lib/terminal-line-cap";
 import {
-  BlockActionsCluster,
+  BODY_KIND_ROOT_CLASS,
   BlockCopyButton,
+  BodyKindStrip,
   TugBlockFoldCue,
   useBlockFoldState,
 } from "./affordances";
@@ -890,16 +890,6 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
     </>
   );
 
-  const portaledAffordances =
-    embedded && chromeActionsTarget !== null && affordances !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot="terminal-actions">
-            {affordances}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   // Composed root ref — forwards to both the local `outerRef` (read
   // by the imperative renderer for the current element) AND the
   // responder chain's ref-callback (writes `data-responder-id` on
@@ -918,29 +908,28 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
         data-embedded={embedded ? "true" : undefined}
         data-collapsed={overThreshold ? (collapsed ? "true" : "false") : undefined}
         className={
-          className === undefined ? "tugx-term" : `tugx-term ${className}`
+          className === undefined
+            ? `tugx-term ${BODY_KIND_ROOT_CLASS}`
+            : `tugx-term ${BODY_KIND_ROOT_CLASS} ${className}`
         }
       >
-        {showHeader ? (
-          <div
-            className="tugx-term-header tugx-block-strip"
-            data-slot={DATA_SLOT_HEADER}
-          >
-            {headerLabel !== undefined ? (
-              <span
-                className="tugx-term-header-label"
-                data-slot="terminal-header-label"
-              >
-                {headerLabel}
-              </span>
-            ) : null}
-            <span className="tugx-term-header-spacer" />
-            <BlockActionsCluster data-slot="terminal-actions">
-              {affordances}
-            </BlockActionsCluster>
-          </div>
-        ) : null}
-        {portaledAffordances}
+        {/* The label keeps its own rule (the command, in the code face), so
+         * it takes no shared label width. Embedded, the affordances are
+         * null (the chrome owns Copy and the fold), so nothing portals. */}
+        <BodyKindStrip
+          standalone={showHeader}
+          embedded={embedded}
+          chromeActionsTarget={chromeActionsTarget}
+          className="tugx-term-header"
+          data-slot={DATA_SLOT_HEADER}
+          label={headerLabel}
+          labelClassName="tugx-term-header-label"
+          labelSlot="terminal-header-label"
+          spacerClassName="tugx-term-header-spacer"
+          actionsSlot="terminal-actions"
+          actions={affordances}
+          portalActions={null}
+        />
         <div
           ref={bodyRef}
           className="tugx-term-content"

@@ -61,6 +61,7 @@ import {
 } from "@/components/tugways/body-kinds/path-list-block";
 
 import { BlockChrome } from "../../blocks/block-chrome";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -182,13 +183,9 @@ export const GlobToolBlock: React.FC<ToolBlockProps> = ({
   const pattern = globInput.pattern;
   const command =
     pattern !== undefined ? (
-      <code
-        data-slot="glob-tool-block-pattern"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
+      <ToolHeaderDetail data-slot="glob-tool-block-pattern">
         {pattern}
-      </code>
+      </ToolHeaderDetail>
     ) : undefined;
 
   // Errored globs carry the failure message in `textOutput`; surface

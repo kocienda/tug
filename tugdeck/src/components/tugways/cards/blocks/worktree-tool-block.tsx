@@ -67,7 +67,7 @@
 
 import React from "react";
 
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import { BlockBody } from "../../blocks/block-bits";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -192,15 +192,9 @@ export const WorktreeToolBlock: React.FC<ToolBlockProps> = ({
   const header = composeWorktreeHeader(worktreeInput);
 
   const argsSummary = header !== undefined ? (
-    <TugTooltip content={header.label} side="bottom" truncated>
-      <code
-        data-slot="worktree-tool-block-target"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
-        {header.label}
-      </code>
-    </TugTooltip>
+    <ToolHeaderDetail data-slot="worktree-tool-block-target" tooltip={header.label}>
+      {header.label}
+    </ToolHeaderDetail>
   ) : undefined;
 
   // Body — single labeled row showing the path (preferred) or

@@ -12,6 +12,9 @@
  *  - `BlockActionsCluster` — the inline-flex row that groups a
  *    block's affordances; one shared declaration so the cluster
  *    can't drift between body kinds.
+ *  - `BodyKindStrip` — the standalone header strip, or the portal of
+ *    the body-specific actions into a host chrome, with the shared
+ *    label, spacer and embedded-reset rules.
  *  - `BlockCopyButton` — Copy → Copied controlled-confirmation
  *    flash, width-stabilized so the swap doesn't jostle siblings.
  *  - `TugBlockFoldCue` — chevron + count label, releases the host
@@ -31,6 +34,8 @@
  */
 
 export { BlockActionsCluster } from "./block-actions-cluster";
+export { BODY_KIND_ROOT_CLASS, BodyKindStrip } from "./body-kind-strip";
+export type { BodyKindStripProps } from "./body-kind-strip";
 export type { BlockActionsClusterProps } from "./block-actions-cluster";
 
 export { BlockCopyButton, COPIED_FLASH_MS } from "./block-copy-button";

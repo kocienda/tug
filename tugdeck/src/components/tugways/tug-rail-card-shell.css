@@ -1,5 +1,5 @@
 /* ----------------------------------------------------------------------------
-   rail-card-shell.css — the shell every rail card (Cards, Jots, Arcs) stands in
+   rail-card-shell.css — the shell every rail card (Cards, Jots, Arcs, Layout) stands in
    ----------------------------------------------------------------------------
    One scroller per card, at the top, holding one in-flow content column; a
    positioned wrap for the reorder caret; a toolbar for the card's filter

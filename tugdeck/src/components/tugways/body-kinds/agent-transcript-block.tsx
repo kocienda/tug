@@ -68,7 +68,6 @@
 import "./agent-transcript-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 
 import { dispatchToolCallState } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
@@ -83,8 +82,9 @@ import { toolCallToMarkdown } from "@/lib/turn-entry-markdown";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import type { ToolUseMessage } from "@/lib/code-session-store";
 import {
-  BlockActionsCluster,
+  BODY_KIND_ROOT_CLASS,
   BlockCopyButton,
+  BodyKindStrip,
   TugBlockFoldCue,
   BlockFoldSuppressedContext,
   useBlockFoldState,
@@ -490,7 +490,8 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
   }
 
   const rootClass =
-    "tugx-agent" + (className === undefined ? "" : ` ${className}`);
+    `tugx-agent ${BODY_KIND_ROOT_CLASS}` +
+    (className === undefined ? "" : ` ${className}`);
 
   const durationLabel = composeAgentDurationLabel(data.durationMs);
   const toolCountLabel = composeAgentToolCountLabel(data.toolUseCount);
@@ -523,19 +524,6 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
     </>
   );
 
-  // Embedded: portal only the body-specific nested-calls fold, and only
-  // when it survives suppression (a nested transcript with no chrome
-  // chevron). When the chrome owns the fold there is nothing to portal.
-  const portaledActions =
-    embedded && chromeActionsTarget !== null && nestedFoldCue !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {nestedFoldCue}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   return (
     <div
       data-slot={DATA_SLOT_ROOT}
@@ -544,44 +532,50 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
       data-collapsed={collapsed ? "true" : "false"}
       className={rootClass}
     >
-      {embedded ? null : (
-        <div className="tugx-agent-header tugx-block-strip" data-slot={DATA_SLOT_HEADER}>
-          {label !== undefined ? (
-            <span className="tugx-agent-label" data-slot="agent-transcript-label">
-              {label}
-            </span>
-          ) : null}
-          {data.agentType !== undefined ? (
-            <span
-              className="tugx-agent-type"
-              data-slot="agent-transcript-type"
-            >
-              {data.agentType}
-            </span>
-          ) : null}
-          {durationLabel !== undefined ? (
-            <span
-              className="tugx-agent-duration"
-              data-slot="agent-transcript-duration"
-            >
-              {durationLabel}
-            </span>
-          ) : null}
-          {toolCountLabel !== undefined ? (
-            <span
-              className="tugx-agent-tool-count"
-              data-slot="agent-transcript-tool-count"
-            >
-              {toolCountLabel}
-            </span>
-          ) : null}
-          <span className="tugx-agent-header-spacer" />
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {actions}
-          </BlockActionsCluster>
-        </div>
-      )}
-      {portaledActions}
+      {/* Embedded: portal only the body-specific nested-calls fold, and
+       * only when it survives suppression (a nested transcript with no
+       * chrome chevron). When the chrome owns the fold there is nothing
+       * to portal. */}
+      <BodyKindStrip
+        standalone={!embedded}
+        embedded={embedded}
+        chromeActionsTarget={chromeActionsTarget}
+        className="tugx-agent-header"
+        data-slot={DATA_SLOT_HEADER}
+        label={label}
+        labelClassName="tugx-agent-label"
+        labelSlot="agent-transcript-label"
+        labelWidth="30%"
+        spacerClassName="tugx-agent-header-spacer"
+        actionsSlot={DATA_SLOT_ACTIONS}
+        actions={actions}
+        portalActions={nestedFoldCue}
+      >
+        {data.agentType !== undefined ? (
+          <span
+            className="tugx-agent-type"
+            data-slot="agent-transcript-type"
+          >
+            {data.agentType}
+          </span>
+        ) : null}
+        {durationLabel !== undefined ? (
+          <span
+            className="tugx-agent-duration"
+            data-slot="agent-transcript-duration"
+          >
+            {durationLabel}
+          </span>
+        ) : null}
+        {toolCountLabel !== undefined ? (
+          <span
+            className="tugx-agent-tool-count"
+            data-slot="agent-transcript-tool-count"
+          >
+            {toolCountLabel}
+          </span>
+        ) : null}
+      </BodyKindStrip>
 
       {collapsed ? null : (
         <div className="tugx-agent-entries" data-slot={DATA_SLOT_ENTRIES}>

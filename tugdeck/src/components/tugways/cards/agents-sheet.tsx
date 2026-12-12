@@ -39,8 +39,8 @@ import {
   type TugListViewCellProps,
   type TugListViewCellRenderer,
   type TugListViewCellRole,
-  type TugListViewDataSource,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
@@ -145,45 +145,15 @@ function buildRows(
 
 /**
  * Static-per-render data source over the assembled rows. A store tick rebuilds
- * the rows (via the body's `useMemo`) → a fresh data source, so `subscribe` is
- * a no-op and `getVersion` returns the rows array reference.
+ * the rows (via the body's `useMemo`) → a fresh data source.
  */
-class AgentsDataSource implements TugListViewDataSource {
-  private readonly rows: readonly AgentRow[];
+type AgentsDataSource = StaticListDataSource<AgentRow>;
 
-  constructor(rows: readonly AgentRow[]) {
-    this.rows = rows;
-  }
-
-  numberOfItems(): number {
-    return this.rows.length;
-  }
-
-  idForIndex(index: number): string {
-    return this.rows[index].id;
-  }
-
-  kindForIndex(index: number): string {
-    return this.rows[index].kind;
-  }
-
-  roleForIndex(index: number): TugListViewCellRole {
-    return this.rows[index].role;
-  }
-
-  /** Cell-renderer accessor — the row at `index`. */
-  rowAt(index: number): AgentRow {
-    return this.rows[index];
-  }
-
-  subscribe(): () => void {
-    return () => {};
-  }
-
-  getVersion(): unknown {
-    return this.rows;
-  }
-}
+const AGENTS_SPEC = {
+  id: (row: AgentRow) => row.id,
+  kind: (row: AgentRow) => row.kind,
+  role: (row: AgentRow) => row.role,
+};
 
 // ---------------------------------------------------------------------------
 // Cell renderers
@@ -197,7 +167,7 @@ const SectionCell: TugListViewCellRenderer<AgentsDataSource> = function SectionC
     <TugSectionLabel
       className="agents-sheet-section"
       data-testid="agents-section"
-      label={{ name: dataSource.rowAt(index).label ?? "" }}
+      label={{ name: dataSource.itemAt(index).label ?? "" }}
     />
   );
 };
@@ -209,7 +179,7 @@ const RunningEmptyCell: TugListViewCellRenderer<AgentsDataSource> =
   }: TugListViewCellProps<AgentsDataSource>): React.ReactElement {
     return (
       <TugStateLine role="status">
-        {dataSource.rowAt(index).label}
+        {dataSource.itemAt(index).label}
       </TugStateLine>
     );
   };
@@ -218,7 +188,7 @@ const RunningCell: TugListViewCellRenderer<AgentsDataSource> = function RunningC
   index,
   dataSource,
 }: TugListViewCellProps<AgentsDataSource>): React.ReactElement {
-  const r = dataSource.rowAt(index).running!;
+  const r = dataSource.itemAt(index).running!;
   return (
     <TugListRow
       variant="flush"
@@ -233,7 +203,7 @@ const LibraryCell: TugListViewCellRenderer<AgentsDataSource> = function LibraryC
   index,
   dataSource,
 }: TugListViewCellProps<AgentsDataSource>): React.ReactElement {
-  const agent = dataSource.rowAt(index).agent!;
+  const agent = dataSource.itemAt(index).agent!;
   return (
     <TugListRow
       variant="flush"
@@ -294,7 +264,7 @@ function AgentsSheetBody({
   }, [code.transcript, code.activeTurn]);
 
   const rows = useMemo(() => buildRows(running, library), [running, library]);
-  const dataSource = useMemo(() => new AgentsDataSource(rows), [rows]);
+  const dataSource = useMemo(() => new StaticListDataSource(rows, AGENTS_SPEC), [rows]);
 
   // Seed the Done button as the sheet's live default (filled+ring) on open.
   const doneFocusGroup = React.useId();

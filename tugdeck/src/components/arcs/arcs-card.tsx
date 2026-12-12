@@ -106,9 +106,9 @@
  */
 
 import {
-  RAIL_CARD_CLASS,
-  RAIL_CARD_CONTENT_CLASS,
-  RAIL_CARD_LIST_WRAP_CLASS,
+  TugRailCard,
+  TugRailCardContent,
+  TugRailCardListWrap,
 } from "@/components/tugways/tug-rail-card-shell";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./arcs-card.css";
@@ -200,13 +200,13 @@ import { dispatchCommand } from "@/command-dispatch";
 import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
 import { paneTitleBarItemsStore } from "@/lib/pane-title-bar-items-store";
+import { useCardChromeTeardown } from "@/components/tugways/use-card-chrome-teardown";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { useResponder } from "@/components/tugways/use-responder";
 import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
 import { useRailFit, type RailFitPort } from "@/components/arcs/use-rail-fit";
 import { flipReorder, useBlockReorder, type BlockReorderHandle } from "@/components/tugways/block-reorder";
-import { TugBlockDropCaret } from "@/components/tugways/tug-block-drop-caret";
 
 /** The card's focus group — every stop it offers lives here. */
 const ARCS_FOCUS_GROUP = "arcs-card";
@@ -624,7 +624,7 @@ function useArcsCommands(
         : []),
     ]);
   }, [cardId, hasCycles, allFolded, allHidden, hasShelved, shelvedOpen, hasCompleted, completedOpen]);
-  useLayoutEffect(() => () => paneTitleBarItemsStore.set(cardId, null), [cardId]);
+  useCardChromeTeardown(cardId, "titleBarItems");
   return useResponder({
     id: `${cardId}-card-content`,
     kind: "card-content",
@@ -1217,35 +1217,33 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   if (projection.empty) {
     return (
       <ResponderScope>
-        <div
-          className={`${RAIL_CARD_CLASS} arcs-section`}
+        <TugRailCard
+          className="arcs-section"
           data-slot="arcs-section"
-          data-crossing-scroller=""
           ref={setRoot}
         >
-          <div
-            className={`${RAIL_CARD_CONTENT_CLASS} arcs-card-content`}
+          <TugRailCardContent
+            className="arcs-card-content"
             data-testid="arcs-card-content"
-            data-card-content=""
           >
             <TugStateLine className="arcs-empty" data-slot="arcs-empty">
               None
             </TugStateLine>
-          </div>
-        </div>
+          </TugRailCardContent>
+        </TugRailCard>
       </ResponderScope>
     );
   }
 
   return (
     <ResponderScope>
-      <div
-        className={`${RAIL_CARD_CLASS} arcs-section`}
+      <TugRailCard
+        className="arcs-section"
         data-slot="arcs-section"
         // The card's one scroller, named for the host: a crossing's cover is
         // split at its bottom, so the old face's bottom edge rides the moving
-        // edge instead of standing mid-card while the card grows.
-        data-crossing-scroller=""
+        // edge instead of standing mid-card while the card grows
+        // (`TugRailCard` sets `data-crossing-scroller`).
         ref={setRoot}
       >
         {/* The host of every verb on the card: one armed confirm, anchored to
@@ -1254,15 +1252,13 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
         <ArcVerbsHost verbKey={ARCS_VERB_KEY}>
           {/* The content element ([B01]): the card's one accordion, as one
               in-flow column inside the scroller ([B02]). */}
-          <div
-            className={`${RAIL_CARD_CONTENT_CLASS} arcs-card-content`}
+          <TugRailCardContent
+            className="arcs-card-content"
             data-testid="arcs-card-content"
-            data-card-content=""
             ref={contentRef}
           >
             {/* The reorder's container: the caret is placed within it. */}
-            <div className={`${RAIL_CARD_LIST_WRAP_CLASS} arcs-list-wrap`} ref={listWrapRef}>
-              <TugBlockDropCaret ref={caretRef} />
+            <TugRailCardListWrap className="arcs-list-wrap" ref={listWrapRef} caretRef={caretRef}>
               <TugAccordion
                 type="multiple"
                 value={[...port.outer]}
@@ -1307,10 +1303,10 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
                   />
                 ) : null}
               </TugAccordion>
-            </div>
-          </div>
+            </TugRailCardListWrap>
+          </TugRailCardContent>
         </ArcVerbsHost>
-      </div>
+      </TugRailCard>
     </ResponderScope>
   );
 }

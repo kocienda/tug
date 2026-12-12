@@ -29,6 +29,7 @@ import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/lib/action-vocabulary";
 import { isHelpDocName, type HelpDocName } from "./help-docs";
 import { flashCardPane } from "./flash-pane-border";
+import { getOpenCard } from "./open-card-registry";
 import { helpScrollTo } from "../bus/declarations/verbs";
 import { page } from "../bus/page";
 
@@ -47,32 +48,15 @@ export function coerceHelpSeed(value: unknown): HelpCardSeed | null {
   return typeof anchor === "string" && anchor.length > 0 ? { doc, anchor } : { doc };
 }
 
-/** What a mounted help card answers to. */
-interface OpenHelpCard {
-  scrollToAnchor: (anchor: string) => void;
-}
-
-const openHelpCards = new Map<string, OpenHelpCard>();
-
-/** Register a mounted help card so a re-open can scroll it. */
-export function registerOpenHelpCard(cardId: string, entry: OpenHelpCard): void {
-  openHelpCards.set(cardId, entry);
-}
-
 /**
  * Scroll a help card mounted in this page to `anchor`; false when this page
  * holds no such card.
  */
 export function scrollOpenHelpCard(cardId: string, anchor: string): boolean {
-  const entry = openHelpCards.get(cardId);
-  if (entry === undefined) return false;
+  const entry = getOpenCard("help", cardId);
+  if (entry === null) return false;
   entry.scrollToAnchor(anchor);
   return true;
-}
-
-/** Drop a help card's registration when it unmounts. */
-export function unregisterOpenHelpCard(cardId: string): void {
-  openHelpCards.delete(cardId);
 }
 
 /** The deck's help card already showing `doc`, by the seed its bag holds. */

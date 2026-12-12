@@ -83,7 +83,6 @@
  * @module components/chrome/card-host
  */
 
-import { CircleAlert } from "lucide-react";
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
@@ -127,9 +126,8 @@ import { bodyCardsStore } from "@/lib/body-cards-store";
 import { hostCapabilitiesStore, reloadBody } from "@/lib/body-handoff";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { FigureShareHost } from "@/components/tugways/cards/figure-share-sheet";
-import { TugPaneBanner } from "@/components/tugways/tug-pane-banner";
+import { CloseRefusedBanner } from "./close-refused-banner";
 import { BodyStandIn } from "./body-stand-in";
-import { CLOSE_REFUSAL_LABEL, CLOSE_REFUSAL_MESSAGES, closeRefusalStore } from "@/lib/close-refusal-store";
 import { deckTrace, type SaveCallbackSource } from "../../deck-trace";
 import { applyBagFocus } from "../../focus-transfer";
 import { CardIdContext } from "@/lib/card-id-context";
@@ -735,7 +733,6 @@ function BodyPlaceholder({ cardId, hostStackId, componentId, isActive = true }: 
   });
   const failed = useSyncExternalStore(bodyCardsStore.subscribe, () => bodyCardsStore.stateOf(cardId) === "failed");
   const chain = useResponderChain();
-  const closeRefused = useSyncExternalStore(closeRefusalStore.subscribe, () => closeRefusalStore.reasonOf(cardId));
   // The banner portals into the pane's card root, as a card's own banner does.
   // That root is the pane's, shared by every tab, so the banner stands only
   // while this card is the tab shown: a refusal is about this card, never the
@@ -766,23 +763,7 @@ function BodyPlaceholder({ cardId, hostStackId, componentId, isActive = true }: 
           ) : (
             <BodyStandIn cardId={cardId} componentId={componentId} />
           )}
-          <TugPanePortalContext value={hostCardRootEl}>
-            <CardIdContext value={cardId}>
-              <TugPaneBanner
-                open={closeRefused !== null && isActive}
-                kind="status"
-                tone="caution"
-                icon={<CircleAlert />}
-                label={CLOSE_REFUSAL_LABEL}
-                message={CLOSE_REFUSAL_MESSAGES[closeRefused ?? "silent"]}
-                footer={
-                  <TugPushButton emphasis="outlined" onClick={() => closeRefusalStore.clear(cardId)}>
-                    Dismiss
-                  </TugPushButton>
-                }
-              />
-            </CardIdContext>
-          </TugPanePortalContext>
+          <CloseRefusedBanner cardId={cardId} rootEl={hostCardRootEl} active={isActive} />
         </div>
       </ResponderScope>
     </CardPortal>

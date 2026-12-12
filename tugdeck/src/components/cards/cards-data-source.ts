@@ -61,10 +61,10 @@ import {
   type FileTypeName,
 } from "@/lib/file-type-names";
 import {
-  getOpenFileViewCard,
-  getOpenFileViewCardsVersion,
-  subscribeOpenFileViewCards,
-} from "@/lib/file-view-open-registry";
+  getOpenCard,
+  getOpenCardsVersion,
+  subscribeOpenCards,
+} from "@/lib/open-card-registry";
 import type {
   CardsRowOrder,
   CardsView,
@@ -78,11 +78,6 @@ import {
   sessionDisplayTitleForBinding,
   sessionIdentityLineForBinding,
 } from "@/lib/session-identity";
-import {
-  getOpenTextCard,
-  getOpenTextCardsVersion,
-  subscribeOpenTextCards,
-} from "@/lib/text-card-open-registry";
 import { filterAndRank, filterQueryMatch } from "@/lib/text-match";
 
 import { cardsStore } from "./cards-store/cards-store";
@@ -451,6 +446,15 @@ export interface CardsResolvers {
   fileModifiedAt: (identity: CardIdentity) => number | null;
 }
 
+/** The Text and file-view kinds' registry channels, as stable functions for
+ *  `useSyncExternalStore`. */
+const subscribeOpenTextCards = (listener: () => void): (() => void) =>
+  subscribeOpenCards("text", listener);
+const getOpenTextCardsVersion = (): number => getOpenCardsVersion("text");
+const subscribeOpenFileViewCards = (listener: () => void): (() => void) =>
+  subscribeOpenCards("file-view", listener);
+const getOpenFileViewCardsVersion = (): number => getOpenCardsVersion("file-view");
+
 export const DEFAULT_RESOLVERS: CardsResolvers = {
   group: (componentId) => {
     const reg = getRegistration(componentId);
@@ -461,10 +465,10 @@ export const DEFAULT_RESOLVERS: CardsResolvers = {
   },
   // A file card mounted in another page — a body — is in no open registry of
   // this page; what its page published answers the same three questions.
-  textPath: (cardId) => getOpenTextCard(cardId)?.getPath() ?? cardIdentityElsewhere.get(cardId)?.path ?? null,
-  textDisplayName: (cardId) => getOpenTextCard(cardId)?.getDisplayName() ?? cardIdentityElsewhere.get(cardId)?.title ?? null,
-  textUnsaved: (cardId) => getOpenTextCard(cardId)?.hasUnsavedMark() ?? cardIdentityElsewhere.get(cardId)?.unsaved ?? false,
-  viewPath: (cardId) => getOpenFileViewCard(cardId)?.getPath() ?? cardIdentityElsewhere.get(cardId)?.path ?? null,
+  textPath: (cardId) => getOpenCard("text", cardId)?.getPath() ?? cardIdentityElsewhere.get(cardId)?.path ?? null,
+  textDisplayName: (cardId) => getOpenCard("text", cardId)?.getDisplayName() ?? cardIdentityElsewhere.get(cardId)?.title ?? null,
+  textUnsaved: (cardId) => getOpenCard("text", cardId)?.hasUnsavedMark() ?? cardIdentityElsewhere.get(cardId)?.unsaved ?? false,
+  viewPath: (cardId) => getOpenCard("file-view", cardId)?.getPath() ?? cardIdentityElsewhere.get(cardId)?.path ?? null,
   // The durable answer is the card's own registration's ([B02]), reached
   // through the one public resolution function ([B03]) rather than
   // hand-rolled here per kind — which is how `text` and `file-view` came to
@@ -530,7 +534,7 @@ export const DEFAULT_RESOLVERS: CardsResolvers = {
     const own =
       identity.path !== null
         ? fileModifiedStore.get(identity.path)
-        : (getOpenTextCard(identity.cardId)?.getLastSavedAt() ?? null);
+        : (getOpenCard("text", identity.cardId)?.getLastSavedAt() ?? null);
     if (own === null) return published;
     if (published === null) return own;
     return Math.max(own, published);

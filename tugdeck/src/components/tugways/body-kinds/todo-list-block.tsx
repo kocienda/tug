@@ -72,7 +72,6 @@
 import "./todo-list-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
@@ -84,8 +83,8 @@ import {
   blockListScrollKey,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import { taskRowState } from "@/lib/code-session-store/indicator-liveness";
 import type {
   TaskItem,
@@ -93,7 +92,11 @@ import type {
   TaskStatus,
 } from "@/lib/code-session-store/select-task-list";
 
-import { BlockActionsCluster, BlockCopyButton } from "./affordances";
+import {
+  BODY_KIND_ROOT_CLASS,
+  BlockCopyButton,
+  BodyKindStrip,
+} from "./affordances";
 
 // Re-export so consumers needing the shape don't reach across layers.
 export type { TaskItem, TaskListState, TaskStatus };
@@ -256,18 +259,21 @@ const DATA_SLOT_ACTIONS = "todo-list-actions";
 // Data source — immutable per instance
 // ---------------------------------------------------------------------------
 
-const NOOP_UNSUBSCRIBE = (): void => {};
+const TASK_LIST_SPEC = {
+  // The server-assigned `taskId` is the stable React key; tasks are never
+  // re-keyed once created.
+  id: (task: TaskItem) => task.taskId,
+  kind: TASK_CELL_KIND,
+};
 
 /**
  * A `TugListView` data source over an immutable task array. A fresh
  * instance is built every time `data.tasks` identity changes — the
- * source never mutates in place, so `subscribe` is a no-op and
- * `getVersion` returns the array reference (stable per instance,
- * distinct across instances).
+ * source never mutates in place.
  */
-class TaskListDataSource implements TugListViewDataSource {
+class TaskListDataSource extends StaticListDataSource<TaskItem> {
   constructor(
-    private readonly tasks: readonly TaskItem[],
+    tasks: readonly TaskItem[],
     /**
      * Mirrors the session's idle gate so the in_progress row can
      * pass `state="stopped"` into its progress indicator. The
@@ -276,32 +282,8 @@ class TaskListDataSource implements TugListViewDataSource {
      * cells with the new indicator state.
      */
     readonly idle: boolean,
-  ) {}
-
-  numberOfItems(): number {
-    return this.tasks.length;
-  }
-
-  idForIndex(index: number): string {
-    // The server-assigned `taskId` is the stable React key; tasks
-    // are never re-keyed once created.
-    return this.tasks[index].taskId;
-  }
-
-  kindForIndex(): string {
-    return TASK_CELL_KIND;
-  }
-
-  subscribe(): () => void {
-    return NOOP_UNSUBSCRIBE;
-  }
-
-  getVersion(): unknown {
-    return this.tasks;
-  }
-
-  taskAt(index: number): TaskItem {
-    return this.tasks[index];
+  ) {
+    super(tasks, TASK_LIST_SPEC);
   }
 }
 
@@ -349,7 +331,7 @@ const TaskCell: TugListViewCellRenderer<TaskListDataSource> = ({
   index,
   dataSource,
 }: TugListViewCellProps<TaskListDataSource>) => {
-  const task = dataSource.taskAt(index);
+  const task = dataSource.itemAt(index);
   const text =
     task.status === "in_progress" && task.activeForm !== undefined
       ? task.activeForm
@@ -451,7 +433,8 @@ export const TodoListBlock: React.FC<TodoListBlockProps> = ({
   }
 
   const rootClass =
-    "tugx-todo" + (className === undefined ? "" : ` ${className}`);
+    `tugx-todo ${BODY_KIND_ROOT_CLASS}` +
+    (className === undefined ? "" : ` ${className}`);
 
   // The actions cluster — Copy only (no sort: task order is
   // producer-assigned and meaningful, not user-tunable like
@@ -466,16 +449,6 @@ export const TodoListBlock: React.FC<TodoListBlockProps> = ({
     />
   );
 
-  const portaledActions =
-    embedded && chromeActionsTarget !== null && actions !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {actions}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   const counts = countTasks(tasks);
   const summary = composeTaskSummary(counts);
 
@@ -486,23 +459,25 @@ export const TodoListBlock: React.FC<TodoListBlockProps> = ({
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
     >
-      {embedded ? null : (
-        <div className="tugx-todo-header tugx-block-strip" data-slot={DATA_SLOT_HEADER}>
-          {label !== undefined ? (
-            <span className="tugx-todo-label" data-slot="todo-list-label">
-              {label}
-            </span>
-          ) : null}
-          <span className="tugx-todo-summary" data-slot="todo-list-summary">
-            {summary}
-          </span>
-          <span className="tugx-todo-header-spacer" />
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {actions}
-          </BlockActionsCluster>
-        </div>
-      )}
-      {portaledActions}
+      <BodyKindStrip
+        standalone={!embedded}
+        embedded={embedded}
+        chromeActionsTarget={chromeActionsTarget}
+        className="tugx-todo-header"
+        data-slot={DATA_SLOT_HEADER}
+        label={label}
+        labelClassName="tugx-todo-label"
+        labelSlot="todo-list-label"
+        labelWidth="40%"
+        spacerClassName="tugx-todo-header-spacer"
+        actionsSlot={DATA_SLOT_ACTIONS}
+        actions={actions}
+        portalActions={null}
+      >
+        <span className="tugx-todo-summary" data-slot="todo-list-summary">
+          {summary}
+        </span>
+      </BodyKindStrip>
 
       {/* `inline` — every row in document order, no windowing. The
        * block grows to its natural height; the outer transcript owns

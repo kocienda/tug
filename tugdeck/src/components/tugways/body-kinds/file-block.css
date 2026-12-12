@@ -73,18 +73,10 @@ body {
   font-size: var(--tugx-block-code-font-size);
 }
 
-/* Embedded variant — composed inside a host that already paints a
- * container and a header (e.g. `BlockChrome` in `ReadToolBlock`).
- * Drop the standalone frame so the body sits flush. The header is
- * suppressed at the JSX level — the host owns the file's identity
- * in its own header. Reset values, not theme-tunable knobs.
- */
-.tugx-file[data-embedded="true"] {
-  margin: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
+/* Embedded under a host chrome, the frame drops so the body sits flush:
+ * `.tugx-body-kind[data-embedded="true"]` in
+ * `affordances/body-kind-strip.css`, which the root wears beside its own
+ * class. */
 
 .tugx-file[data-empty="true"] {
   display: none;
@@ -130,8 +122,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.tugx-file-spacer,
-.tugx-file-header-spacer {
+.tugx-file-spacer {
   flex: 1 1 auto;
 }
 

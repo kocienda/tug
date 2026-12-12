@@ -1,6 +1,6 @@
 /**
- * at0801-style-census-rail-cards.test.ts — the Cards, Jots and Arcs cards'
- * shells look exactly as they did before their copies became one shell.
+ * at0801-style-census-rail-cards.test.ts — the Cards, Jots, Arcs and Layout
+ * cards' shells look exactly as they did before their copies became one shell.
  *
  * The three rail cards each wrote the same shell from their own CSS: a root
  * that is the card's one scroller, a content column inside it, a positioned
@@ -18,6 +18,7 @@
  * @covers tugdeck/src/components/cards/cards-card.css
  * @covers tugdeck/src/components/jots/jots-card.css
  * @covers tugdeck/src/components/arcs/arcs-card.css
+ * @covers tugdeck/src/components/layout/layout-card.css
  */
 
 import { describe, test } from "bun:test";
@@ -97,6 +98,15 @@ describe.skipIf(!SHOULD_RUN)("at0801 — style census: rail cards", () => {
             { selector: ".arcs-section" },
             { selector: ".arcs-card-content" },
             { selector: ".arcs-empty" },
+          ]));
+
+          // The Layout card stands in the same scroller and content column.
+          await app.dispatchControlAction("toggle-layout");
+          const layout = kindBody(app, "layout");
+          await layout.waitForCondition<boolean>(exists('[data-testid="layout-card-content"]'), { timeoutMs: 10_000 });
+          Object.assign(reading, await censusRead(layout, [
+            { selector: ".layouts-section" },
+            { selector: ".layouts-content" },
           ]));
 
           expectCensus("rail-cards", reading);

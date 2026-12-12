@@ -65,11 +65,12 @@ import {
   paneTitleBarItemsStore,
   type PaneTitleBarItem,
 } from "@/lib/pane-title-bar-items-store";
+import { useCardChromeTeardown } from "@/components/tugways/use-card-chrome-teardown";
 import {
-  notifyOpenTextCardsChanged,
-  registerOpenTextCard,
-  unregisterOpenTextCard,
-} from "@/lib/text-card-open-registry";
+  notifyOpenCardsChanged,
+  registerOpenCard,
+  unregisterOpenCard,
+} from "@/lib/open-card-registry";
 import { registerCardCloseGuard } from "@/lib/card-close-guard";
 import {
   publishFileMenuState,
@@ -855,7 +856,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
   // ---- open-file reuse registry ----
 
   useLayoutEffect(() => {
-    registerOpenTextCard(cardId, {
+    registerOpenCard("text", cardId, {
       getPath: () => store.getSnapshot().path,
       getDisplayName: () => store.getSnapshot().fileName,
       isDirty: () => store.getSnapshot().saveState !== "clean",
@@ -908,12 +909,12 @@ export function TextCardContent({ cardId }: { cardId: string }) {
         lastName = snap.fileName;
         lastMark = mark;
         lastSaved = snap.lastSavedAt;
-        notifyOpenTextCardsChanged();
+        notifyOpenCardsChanged("text");
       }
     });
     return () => {
       unsubscribe();
-      unregisterOpenTextCard(cardId);
+      unregisterOpenCard("text", cardId);
     };
   }, [cardId, store]);
 
@@ -1208,7 +1209,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
   // The chrome this card published goes away with the card, and only then
   // ([L27]). Keyed on `cardId` alone so a save-state transition re-publishes
   // through the equality guard instead of clearing and re-setting.
-  useLayoutEffect(() => () => cardTitleStore.clear(cardId), [cardId]);
+  useCardChromeTeardown(cardId, "title");
 
   // ---- Menu-state file block (drives the native File menu) ----
   //
@@ -1290,7 +1291,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
   // Same shape as the masthead's teardown, and for the same reason: the
   // controls belong to the card's lifetime, not to any one membership fact
   // ([L27]).
-  useLayoutEffect(() => () => paneTitleBarItemsStore.set(cardId, null), [cardId]);
+  useCardChromeTeardown(cardId, "titleBarItems");
 
   // ---- Dictation: the status strip's mic, and ⌘D ----
   //

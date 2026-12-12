@@ -126,18 +126,10 @@ body {
   line-height: var(--tugx-term-line-height);
 }
 
-/* Embedded variant — composed inside a host that already paints a
- * container (e.g. `BlockChrome` body). Drop the standalone
- * frame so the terminal text integrates flush with the host's
- * surface; lines, copy button, ANSI palette, footer badges all
- * stay unchanged. Reset values, not theme-tunable knobs.
- */
-.tugx-term[data-embedded="true"] {
-  margin: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
+/* Embedded under a host chrome, the frame drops so the body sits flush:
+ * `.tugx-body-kind[data-embedded="true"]` in
+ * `affordances/body-kind-strip.css`, which the root wears beside its own
+ * class. */
 
 /* Empty terminal still shows the footer when `interrupted` /
  * `exitCode` are set, so it isn't purely decorative — keep it
@@ -173,10 +165,6 @@ body {
   max-width: 100%;
   color: var(--tugx-block-text-color);
   font-family: var(--tugx-block-code-font);
-}
-
-.tugx-term-header-spacer {
-  flex: 1 1 auto;
 }
 
 /* ---- Content wrapper ---- */

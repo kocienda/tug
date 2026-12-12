@@ -103,7 +103,6 @@
 import "./file-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 import type { SelectionRange } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 
@@ -130,8 +129,9 @@ import { dispatchCommand } from "@/command-dispatch";
 import { hostCardIdOf } from "@/lib/annotator/annotation-element";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import {
-  BlockActionsCluster,
+  BODY_KIND_ROOT_CLASS,
   BlockCopyButton,
+  BodyKindStrip,
   TugBlockFoldCue,
   useBlockFoldState,
 } from "./affordances";
@@ -822,7 +822,7 @@ export const FileBlock: React.FC<FileBlockProps> = ({
   const langClass =
     language === undefined ? "" : ` tugx-file--lang-${language}`;
   const rootClass =
-    `tugx-file${langClass}` +
+    `tugx-file ${BODY_KIND_ROOT_CLASS}${langClass}` +
     (className === undefined ? "" : ` ${className}`);
 
   // Fold cue label. Library-side affordance (`TugBlockFoldCue`) owns
@@ -865,21 +865,6 @@ export const FileBlock: React.FC<FileBlockProps> = ({
     </>
   );
 
-  // Embedded composition with a published chrome target: portal the
-  // affordances into the chrome's actions slot. The chrome's slot has
-  // its own layout (flex cluster); we wrap in a `data-slot` fragment
-  // owner so tests can still locate "the file block's affordances"
-  // unambiguously even when they live elsewhere in the DOM tree.
-  const portaledAffordances =
-    embedded && chromeActionsTarget !== null && affordances !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot="file-actions">
-            {affordances}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   return (
     <div
       ref={rootRef}
@@ -891,51 +876,51 @@ export const FileBlock: React.FC<FileBlockProps> = ({
       className={rootClass}
       tabIndex={-1}
     >
-      {embedded ? null : (
-        <div
-          className="tugx-file-header tugx-block-strip"
-          data-slot={DATA_SLOT_HEADER}
+      {/* Embedded, the affordances are null (the chrome owns Copy and the
+       * fold), so nothing portals. */}
+      <BodyKindStrip
+        standalone={!embedded}
+        embedded={embedded}
+        chromeActionsTarget={chromeActionsTarget}
+        className="tugx-file-header"
+        data-slot={DATA_SLOT_HEADER}
+        spacerClassName="tugx-file-header-spacer"
+        actionsSlot="file-actions"
+        actions={affordances}
+        portalActions={null}
+      >
+        <span
+          className="tugx-file-path"
+          data-slot="file-path"
+          title={data.filePath}
+          data-tug-focus="refuse"
+          onClick={(event) => {
+            // Primary click opens the file in a Text card at the
+            // block's starting line (open-file: path-keyed reuse). A
+            // ⌘-click opens it the same way.
+            if (event.button !== 0 || event.shiftKey) {
+              return;
+            }
+            if (data.filePath === "") return;
+            const originCardId = hostCardIdOf(event.currentTarget);
+            dispatchCommand(TUG_ACTIONS.OPEN_FILE, {
+              path: data.filePath,
+              line: data.startLine,
+              ...(originCardId !== undefined ? { originCardId } : {}),
+            });
+          }}
         >
-          <span
-            className="tugx-file-path"
-            data-slot="file-path"
-            title={data.filePath}
-            data-tug-focus="refuse"
-            onClick={(event) => {
-              // Primary click opens the file in a Text card at the
-              // block's starting line (open-file: path-keyed reuse). A
-              // ⌘-click opens it the same way.
-              if (event.button !== 0 || event.shiftKey) {
-                return;
-              }
-              if (data.filePath === "") return;
-              const originCardId = hostCardIdOf(event.currentTarget);
-              dispatchCommand(TUG_ACTIONS.OPEN_FILE, {
-                path: data.filePath,
-                line: data.startLine,
-                ...(originCardId !== undefined ? { originCardId } : {}),
-              });
-            }}
-          >
-            {basename(data.filePath)}
+          {basename(data.filePath)}
+        </span>
+        {language !== undefined ? (
+          <span className="tugx-file-lang" data-slot="file-lang">
+            {language}
           </span>
-          {language !== undefined ? (
-            <span className="tugx-file-lang" data-slot="file-lang">
-              {language}
-            </span>
-          ) : null}
-          <span className="tugx-file-counts" data-slot="file-counts">
-            {headerLabel}
-          </span>
-          <span className="tugx-file-header-spacer" />
-          {affordances !== null ? (
-            <BlockActionsCluster data-slot="file-actions">
-              {affordances}
-            </BlockActionsCluster>
-          ) : null}
-        </div>
-      )}
-      {portaledAffordances}
+        ) : null}
+        <span className="tugx-file-counts" data-slot="file-counts">
+          {headerLabel}
+        </span>
+      </BodyKindStrip>
 
       {collapsed ? null : (
         <TugCodeView

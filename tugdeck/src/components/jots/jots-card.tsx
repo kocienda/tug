@@ -100,7 +100,6 @@ import {
 // of one-line handles read by scanning — so they share one presentation. A
 // second copy here would be two lists disagreeing about what a row looks like.
 import { RAIL_LIST_PRESENTATION } from "@/components/tugways/rail-list-presentation";
-import { TugBlockDropCaret } from "@/components/tugways/tug-block-drop-caret";
 import { useBlockReorder } from "@/components/tugways/block-reorder";
 import {
   useFocusable,
@@ -113,9 +112,9 @@ import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { useJotRowMenu } from "./jot-row-menu";
 import { JotsDataSource, useJotsDataSource } from "./jots-data-source";
 import {
-  RAIL_CARD_CLASS,
-  RAIL_CARD_CONTENT_CLASS,
-  RAIL_CARD_LIST_WRAP_CLASS,
+  TugRailCard,
+  TugRailCardContent,
+  TugRailCardListWrap,
   TugRailCardToolbar,
 } from "@/components/tugways/tug-rail-card-shell";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
@@ -1425,11 +1424,10 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
 
   return (
     <ResponderScope>
-      <div
+      <TugRailCard
         ref={attachCardRoot}
-        className={`${RAIL_CARD_CLASS} jots-card`}
+        className="jots-card"
         data-testid="jots-card"
-        data-crossing-scroller=""
         data-jots-card-id={cardId}
         // Focusable root so `transferFocusForActivation` → `applyBagFocus` has
         // a target to land the ring on when the card is focused.
@@ -1439,10 +1437,9 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
             in-flow column. Its border-box height is what the rail measures,
             and nothing above it inside the scroller stretches, so the pane's
             run cannot move it ([B02]). */}
-        <div
-          className={`${RAIL_CARD_CONTENT_CLASS} jots-card-content`}
+        <TugRailCardContent
+          className="jots-card-content"
           data-testid="jots-card-content"
-          data-card-content=""
         >
         <JotsToolbar
           query={filterQuery}
@@ -1465,12 +1462,12 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
             No matches
           </TugStateLine>
         ) : (
-          <div
-            className={`${RAIL_CARD_LIST_WRAP_CLASS} jots-list-wrap`}
+          <TugRailCardListWrap
+            className="jots-list-wrap"
             ref={listWrapRef}
-            data-filter-active={filtering ? "true" : undefined}
+            caretRef={caretRef}
+            filterActive={filtering}
           >
-            <TugBlockDropCaret ref={caretRef} />
             <JotsCellContext value={cellContext}>
               <TugListView<JotsDataSource>
                 ref={listRef}
@@ -1494,9 +1491,9 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
                 className="jots-list"
               />
             </JotsCellContext>
-          </div>
+          </TugRailCardListWrap>
         )}
-        </div>
+        </TugRailCardContent>
         {/* One controlled confirm popover serves every row — it sits over the ✕
             the question is about and points down at it, anchored to the ✕'s
             COLUMN measured off the row rather than to the hover-revealed button
@@ -1524,7 +1521,7 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
             does: the target is the jot the press landed on, so a menu per row
             would be as many idle portals as there are jots. */}
         {rowMenu.menu}
-      </div>
+      </TugRailCard>
     </ResponderScope>
   );
 }

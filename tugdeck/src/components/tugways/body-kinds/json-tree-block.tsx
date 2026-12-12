@@ -73,7 +73,6 @@
 import "./json-tree-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 import { Copy, FoldVertical, UnfoldVertical } from "lucide-react";
 
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
@@ -84,7 +83,11 @@ import {
   useComponentStatePreservation,
   useSavedComponentState,
 } from "@/components/tugways/use-component-state-preservation";
-import { BlockActionsCluster, BlockCopyButton } from "./affordances";
+import {
+  BODY_KIND_ROOT_CLASS,
+  BlockCopyButton,
+  BodyKindStrip,
+} from "./affordances";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -579,7 +582,8 @@ export const JsonTreeBlock: React.FC<JsonTreeBlockProps> = ({
   }
 
   const rootClass =
-    "tugx-json" + (className === undefined ? "" : ` ${className}`);
+    `tugx-json ${BODY_KIND_ROOT_CLASS}` +
+    (className === undefined ? "" : ` ${className}`);
 
   // The actions cluster — Expand-all / Collapse-all / Copy. Composed
   // once; rendered inline in `.tugx-json-header` (standalone) or
@@ -616,17 +620,6 @@ export const JsonTreeBlock: React.FC<JsonTreeBlockProps> = ({
     </>
   );
 
-  // Embedded: portal only the body-specific tree controls.
-  const portaledActions =
-    embedded && chromeActionsTarget !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {treeControls}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   return (
     <div
       data-slot={DATA_SLOT_ROOT}
@@ -634,20 +627,22 @@ export const JsonTreeBlock: React.FC<JsonTreeBlockProps> = ({
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
     >
-      {embedded ? null : (
-        <div className="tugx-json-header tugx-block-strip" data-slot={DATA_SLOT_HEADER}>
-          {label !== undefined ? (
-            <span className="tugx-json-label" data-slot="json-label">
-              {label}
-            </span>
-          ) : null}
-          <span className="tugx-json-header-spacer" />
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {actions}
-          </BlockActionsCluster>
-        </div>
-      )}
-      {portaledActions}
+      {/* Embedded: portal only the body-specific tree controls. */}
+      <BodyKindStrip
+        standalone={!embedded}
+        embedded={embedded}
+        chromeActionsTarget={chromeActionsTarget}
+        className="tugx-json-header"
+        data-slot={DATA_SLOT_HEADER}
+        label={label}
+        labelClassName="tugx-json-label"
+        labelSlot="json-label"
+        labelWidth="60%"
+        spacerClassName="tugx-json-header-spacer"
+        actionsSlot={DATA_SLOT_ACTIONS}
+        actions={actions}
+        portalActions={treeControls}
+      />
 
       <div className="tugx-json-tree" data-slot={DATA_SLOT_TREE}>
         <JsonNode

@@ -114,6 +114,7 @@ import {
 } from "@/components/tugways/body-kinds/commit-block";
 
 import { BlockChrome } from "../../blocks/block-chrome";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 import {
   BlockNoticeBand,
   NOTICE_GLYPH_SIZE,
@@ -421,7 +422,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
 
   // The command renders on the header's wrapping command row. While the
   // block is collapsed it clamps to `--tugx-toolheader-clamp-lines` via the
-  // shared `tool-call-header-clamp` class (a long heredoc would otherwise
+  // header's clamp, which `ToolHeaderDetail` wears (a long heredoc would otherwise
   // fill the whole collapsed header); expanding shows the full command above
   // the output, so nothing is ever lost.
   // `data-tugx-findable` opts the command text into transcript Find. It is
@@ -432,14 +433,9 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // command names opens on a click like a file named anywhere else. The
   // ref scans the rendered `<code>`; the command text is its only input.
   const command = bashInput.command !== undefined ? (
-    <code
-      ref={commandRef}
-      data-slot="bash-tool-block-command"
-      className="tool-call-header-clamp"
-      data-tugx-findable=""
-    >
+    <ToolHeaderDetail ref={commandRef} data-slot="bash-tool-block-command">
       {bashInput.command}
-    </code>
+    </ToolHeaderDetail>
   ) : undefined;
 
   // On error, the failure rides the notice band so it's readable while

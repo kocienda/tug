@@ -122,17 +122,10 @@ body {
   line-height: var(--tugx-block-code-line-height);
 }
 
-/* Embedded variant — composed inside a host that already paints a
- * container and a header (e.g. `BlockChrome` body region in a
- * future `EditToolBlock`). Drop the standalone frame so the content
- * sits flush.
- */
-.tugx-diff[data-embedded="true"] {
-  margin: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
+/* Embedded under a host chrome, the frame drops so the body sits flush:
+ * `.tugx-body-kind[data-embedded="true"]` in
+ * `affordances/body-kind-strip.css`, which the root wears beside its own
+ * class. */
 
 /* ---------- Header ---------- */
 
@@ -164,8 +157,7 @@ body {
   color: var(--tugx-block-tone-remove-color);
 }
 
-.tugx-diff-spacer,
-.tugx-diff-header-spacer {
+.tugx-diff-spacer {
   flex: 1 1 auto;
 }
 

@@ -49,6 +49,11 @@ const COMMIT_RECEIPT_TSX = read(
 const JOIN_RECEIPT_TSX = read(
   "src/components/tugways/cards/session-join-receipt-block.tsx",
 );
+// The commit and join receipts share their chrome — the identity line and the
+// receipt-classed root — through this one component.
+const COMMIT_RECEIPT_CHROME_TSX = read(
+  "src/components/tugways/cards/commit-receipt-chrome.tsx",
+);
 
 /** The body of the first rule whose selector list is exactly `selector`. */
 function ruleBody(css: string, selector: string): string {
@@ -160,8 +165,9 @@ describe("the receipt surfaces take the face from the scope", () => {
       const family = decl(ruleBody(css, selector), "font-family");
       expect(family).toContain("var(--tugx-commit-subject-font");
     }
-    expect(COMMIT_RECEIPT_TSX).toContain('<ReceiptHeader className="commit-receipt-header">');
-    expect(JOIN_RECEIPT_TSX).toContain('<ReceiptHeader className="commit-receipt-header">');
+    expect(COMMIT_RECEIPT_CHROME_TSX).toContain('<ReceiptHeader className="commit-receipt-header">');
+    expect(COMMIT_RECEIPT_TSX).toContain("<CommitReceiptChrome");
+    expect(JOIN_RECEIPT_TSX).toContain("<CommitReceiptChrome");
     expect(JOIN_RECEIPT_TSX).toContain('<ReceiptHeader className="join-receipt-header">');
   });
 
@@ -174,13 +180,17 @@ describe("the receipt surfaces take the face from the scope", () => {
   });
 
   test("every receipt root wears the receipt class", () => {
-    expect(COMMIT_RECEIPT_TSX).toContain('className="tugx-commit-receipt"');
-    // The join's commit receipt, the `Joined` boundary and the discard
-    // receipt — three roots in one file. The join is two of them because a
-    // landing is two rows: the commit in the entry, the arc behind the
-    // boundary ([B01], [B02]).
+    // The commit receipt and the join's commit receipt wear it through their
+    // shared chrome.
+    expect(COMMIT_RECEIPT_CHROME_TSX).toContain('className="tugx-commit-receipt"');
+    expect(COMMIT_RECEIPT_TSX).toContain("<CommitReceiptChrome");
+    // The `Joined` boundary and the discard receipt — the join file's other
+    // two roots, besides the commit receipt the chrome draws. A landing is
+    // two rows: the commit in the entry, the arc behind the boundary
+    // ([B01], [B02]).
+    expect(JOIN_RECEIPT_TSX).toContain("<CommitReceiptChrome");
     expect(
       JOIN_RECEIPT_TSX.match(/className="tugx-commit-receipt"/g)?.length,
-    ).toBe(3);
+    ).toBe(2);
   });
 });

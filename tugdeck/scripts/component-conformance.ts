@@ -331,6 +331,7 @@ export const INFRASTRUCTURE: ReadonlySet<string> = new Set([
   // Shared list and drawing helpers.
   "attached-filter",
   "list-multi-select",
+  "static-list-data-source",
   "block-reorder",
   "rail-list-presentation",
   "compose-refs",

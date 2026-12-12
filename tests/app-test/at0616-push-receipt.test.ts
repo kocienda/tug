@@ -55,6 +55,7 @@ import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { launchTugApp, note } from "./_harness";
+import { restoreSettled } from "./overlay-fixture";
 import { sessionCardShape } from "./_harness/shapes";
 import {
   mkTempTugbank,
@@ -170,6 +171,10 @@ describe.skipIf(!SHOULD_RUN)("AT0616: /push leaves a durable receipt", () => {
             `document.querySelectorAll(${JSON.stringify(USER_ROWS)}).length === 1`,
             { timeoutMs: 8000 },
           );
+          // The restore gate rises for the replay's reveal, after engine
+          // ready, and holds the keyboard until it settles: a native press
+          // before then reaches nothing.
+          await restoreSettled(app, "A");
 
           // ── The shade counts the push before it happens ──────────────────
           await app.body("A").nativeClickAtElement(PROMPT_INPUT);

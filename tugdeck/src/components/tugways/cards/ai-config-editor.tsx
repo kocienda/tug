@@ -65,9 +65,9 @@ import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
   type TugListViewDelegate,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
 import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { useResponder } from "@/components/tugways/use-responder";
@@ -171,41 +171,14 @@ const ModelListContext = React.createContext<string | null>(null);
 
 /**
  * Static, single-section data source over the model options. The set is fixed
- * for as long as the capability list is, so `subscribe` is a no-op and
- * `getVersion` a stable constant.
+ * for as long as the capability list is.
  */
-class ModelListDataSource implements TugListViewDataSource {
-  private readonly models: readonly CapabilityModel[];
+type ModelListDataSource = StaticListDataSource<CapabilityModel>;
 
-  constructor(models: readonly CapabilityModel[]) {
-    this.models = models;
-  }
-
-  numberOfItems(): number {
-    return this.models.length;
-  }
-
-  idForIndex(index: number): string {
-    return this.models[index].value;
-  }
-
-  kindForIndex(): string {
-    return "model";
-  }
-
-  /** Cell-renderer accessor — the model at `index`. */
-  modelAt(index: number): CapabilityModel {
-    return this.models[index];
-  }
-
-  subscribe(): () => void {
-    return () => {};
-  }
-
-  getVersion(): unknown {
-    return 0;
-  }
-}
+const MODEL_LIST_SPEC = {
+  id: (model: CapabilityModel) => model.value,
+  kind: "model",
+};
 
 /**
  * One model row: the display name over its description, with a leading check on
@@ -221,7 +194,7 @@ const ModelListCell: TugListViewCellRenderer<ModelListDataSource> =
     dataSource,
   }: TugListViewCellProps<ModelListDataSource>): React.ReactElement {
     const current = React.useContext(ModelListContext);
-    const model = dataSource.modelAt(index);
+    const model = dataSource.itemAt(index);
     return (
       <TugListRow
         title={model.displayName}
@@ -333,7 +306,7 @@ export function AiConfigEditor({
     [options, fold, showOlder, value.modelSelector],
   );
 
-  const dataSource = useMemo(() => new ModelListDataSource(shown), [shown]);
+  const dataSource = useMemo(() => new StaticListDataSource(shown, MODEL_LIST_SPEC), [shown]);
   const delegate = useMemo<TugListViewDelegate>(
     () => ({ onSelect: (index) => selectModel(shown[index].value) }),
     [shown, selectModel],

@@ -25,7 +25,7 @@
  *
  * @covers tugdeck/src/components/tugways/cards/diff-card.tsx
  * @covers tugdeck/src/lib/open-diff-in-card.ts
- * @covers tugdeck/src/lib/diff-card-open-registry.ts
+ * @covers tugdeck/src/lib/open-card-registry.ts
  * @covers tugdeck/src/lib/git-diff-store.ts
  * @covers tugdeck/src/lib/slash-commands.ts
  * @covers tugdeck/src/components/tugways/cards/diff-document.tsx

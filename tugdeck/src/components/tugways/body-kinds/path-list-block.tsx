@@ -71,7 +71,6 @@
 import "./path-list-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 import {
   ArrowDownAZ,
   File as FileIcon,
@@ -93,13 +92,17 @@ import {
   blockListScrollKey,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import {
   useComponentStatePreservation,
   useSavedComponentState,
 } from "@/components/tugways/use-component-state-preservation";
-import { BlockActionsCluster, BlockCopyButton } from "./affordances";
+import {
+  BODY_KIND_ROOT_CLASS,
+  BlockCopyButton,
+  BodyKindStrip,
+} from "./affordances";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -313,18 +316,22 @@ export function composeTruncationLabel(
 // Data source — TugListView-backed, immutable per instance
 // ---------------------------------------------------------------------------
 
-const NOOP_UNSUBSCRIBE = (): void => {};
+const PATH_LIST_SPEC = {
+  // Glob / grep results are unique paths, so the path is a stable,
+  // item-stable id — it follows the logical row across a sort.
+  id: (path: string) => path,
+  kind: PATH_CELL_KIND,
+};
 
 /**
  * A `TugListView` data source over an immutable, already-sorted path
  * array. Each PathListBlock render that changes the displayed order
  * (a sort toggle, new data) builds a fresh instance — the array never
- * mutates in place, so `subscribe` is a no-op and `getVersion` returns
- * the array reference (stable per instance, distinct across instances).
+ * mutates in place.
  */
-class PathListDataSource implements TugListViewDataSource {
+class PathListDataSource extends StaticListDataSource<string> {
   constructor(
-    private readonly paths: readonly string[],
+    paths: readonly string[],
     /** Whether each row's path is marked for transcript Find (opt-in). */
     readonly findable: boolean,
     /**
@@ -335,7 +342,9 @@ class PathListDataSource implements TugListViewDataSource {
     private readonly numberByPath: ReadonlyMap<string, number>,
     /** Root to draw rows relative to — display only; empty means absolute. */
     readonly relativeTo: string,
-  ) {}
+  ) {
+    super(paths, PATH_LIST_SPEC);
+  }
 
   /** Whether this list is numbered at all — the column's width is shared. */
   get numbered(): boolean {
@@ -344,34 +353,7 @@ class PathListDataSource implements TugListViewDataSource {
 
   /** Cell-renderer accessor — the producer's number for the row at `index`. */
   numberAt(index: number): number | undefined {
-    return this.numberByPath.get(this.paths[index]);
-  }
-
-  numberOfItems(): number {
-    return this.paths.length;
-  }
-
-  idForIndex(index: number): string {
-    // Glob / grep results are unique paths, so the path is a stable,
-    // item-stable id — it follows the logical row across a sort.
-    return this.paths[index];
-  }
-
-  kindForIndex(): string {
-    return PATH_CELL_KIND;
-  }
-
-  subscribe(): () => void {
-    return NOOP_UNSUBSCRIBE;
-  }
-
-  getVersion(): unknown {
-    return this.paths;
-  }
-
-  /** Cell-renderer accessor — the path at `index`. */
-  pathAt(index: number): string {
-    return this.paths[index];
+    return this.numberByPath.get(this.items[index]);
   }
 }
 
@@ -409,7 +391,7 @@ const PathCell: TugListViewCellRenderer<PathListDataSource> = ({
   index,
   dataSource,
 }: TugListViewCellProps<PathListDataSource>) => {
-  const path = dataSource.pathAt(index);
+  const path = dataSource.itemAt(index);
   const Icon = ICON_BY_KIND[iconKindForPath(path)];
   // Born confirmed: the tool that produced this list just found the file.
   // A relative path is left un-annotated rather than guessed at — the
@@ -583,7 +565,8 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
   }
 
   const rootClass =
-    "tugx-paths" + (className === undefined ? "" : ` ${className}`);
+    `tugx-paths ${BODY_KIND_ROOT_CLASS}` +
+    (className === undefined ? "" : ` ${className}`);
 
   // The sort toggle earns its place only on a list long enough to make
   // re-ordering worthwhile.
@@ -620,17 +603,6 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
     </>
   );
 
-  // Embedded: portal only the body-specific sort toggle (when shown).
-  const portaledActions =
-    embedded && chromeActionsTarget !== null && sortToggle !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {sortToggle}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   const truncationLabel = composeTruncationLabel(data.truncatedAt);
 
   return (
@@ -640,31 +612,34 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
     >
-      {embedded ? null : (
-        <div className="tugx-paths-header tugx-block-strip" data-slot={DATA_SLOT_HEADER}>
-          {label !== undefined ? (
-            <span className="tugx-paths-label" data-slot="path-list-label">
-              {label}
-            </span>
-          ) : null}
-          <span className="tugx-paths-count" data-slot="path-list-count">
-            {composePathCountLabel(displayPaths.length)}
+      {/* Embedded: portal only the body-specific sort toggle (when shown). */}
+      <BodyKindStrip
+        standalone={!embedded}
+        embedded={embedded}
+        chromeActionsTarget={chromeActionsTarget}
+        className="tugx-paths-header"
+        data-slot={DATA_SLOT_HEADER}
+        label={label}
+        labelClassName="tugx-paths-label"
+        labelSlot="path-list-label"
+        labelWidth="40%"
+        spacerClassName="tugx-paths-header-spacer"
+        actionsSlot={DATA_SLOT_ACTIONS}
+        actions={actions}
+        portalActions={sortToggle}
+      >
+        <span className="tugx-paths-count" data-slot="path-list-count">
+          {composePathCountLabel(displayPaths.length)}
+        </span>
+        {truncationLabel !== undefined ? (
+          <span
+            className="tugx-paths-truncation"
+            data-slot="path-list-truncation"
+          >
+            {truncationLabel}
           </span>
-          {truncationLabel !== undefined ? (
-            <span
-              className="tugx-paths-truncation"
-              data-slot="path-list-truncation"
-            >
-              {truncationLabel}
-            </span>
-          ) : null}
-          <span className="tugx-paths-header-spacer" />
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {actions}
-          </BlockActionsCluster>
-        </div>
-      )}
-      {portaledActions}
+        ) : null}
+      </BodyKindStrip>
 
       {/* `inline` — every row in document order, no windowing. The
        * block grows to its natural height; the outer transcript owns

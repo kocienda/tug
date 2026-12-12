@@ -22,8 +22,8 @@
  * so the record ends at the file roster.
  *
  * The target is seeded through `addCard`'s initial-content channel and read
- * back via `useCardStatePreservation`'s restore, so a Maker ▸ Reload restores
- * the same commit. The card registers in `commit-card-open-registry` so
+ * back through `useDocumentCard`'s preservation, so a Maker ▸ Reload restores
+ * the same commit. The card registers in `open-card-registry` so
  * `open-commit` reuses an already-open card for the same commit rather than
  * duplicating.
  *
@@ -36,7 +36,7 @@
 
 import "./commit-card.css";
 
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect } from "react";
 
 import { registerCard } from "@/card-registry";
 import type { CardIdentityFacts } from "@/card-registry";
@@ -52,17 +52,36 @@ import {
   CommitRecordBody,
   useCommitFilesSnapshot,
 } from "@/components/tugways/cards/commit-presentation";
-import { useCardStatePreservation } from "@/components/tugways/use-card-state-preservation";
 import {
-  getOpenCommitCard,
-  registerOpenCommitCard,
-  unregisterOpenCommitCard,
+  useDocumentCard,
+  type DocumentCardKind,
+} from "@/components/tugways/use-document-card";
+import {
+  getOpenCard,
+  registerOpenCard,
+  unregisterOpenCard,
   type CommitCardTarget,
-} from "@/lib/commit-card-open-registry";
+} from "@/lib/open-card-registry";
 import type { CommitCardSeed } from "@/lib/open-commit-in-card";
 
 /** One stable empty roster, so a record-less publish is equal to the last one. */
 const EMPTY_ROSTER: readonly CommitMastheadFile[] = [];
+
+/**
+ * The Commit card's scaffold: seeded and saved as a {@link CommitCardSeed},
+ * registered for sha-keyed reuse. A re-point drops the old hint with the old
+ * commit: a hint is the header of the commit it arrived with, and carrying it
+ * across would paint the previous commit's subject over the new one's pill.
+ */
+const COMMIT_CARD_KIND: DocumentCardKind<CommitCardSeed> = {
+  coerce: (state) => coerceSeed(state),
+  register: (cardId, handle) =>
+    registerOpenCard("commit", cardId, {
+      getTarget: () => handle.get()?.target ?? null,
+      setTarget: (next) => handle.set({ target: next }),
+    }),
+  unregister: (cardId) => unregisterOpenCard("commit", cardId),
+};
 
 /** Narrow an unknown restore bag into a seed. */
 function coerceSeed(value: unknown): CommitCardSeed | null {
@@ -103,7 +122,7 @@ function commitIdentityOf(target: CommitCardTarget): CardIdentityFacts {
 
 /** The commit a MOUNTED card is pointed at. */
 function liveCommitIdentity(cardId: string): CardIdentityFacts | null {
-  const target = getOpenCommitCard(cardId)?.getTarget() ?? null;
+  const target = getOpenCard("commit", cardId)?.getTarget() ?? null;
   return target === null ? null : commitIdentityOf(target);
 }
 
@@ -248,35 +267,8 @@ export function CommitCardContent({
 }: {
   cardId: string;
 }): React.ReactElement {
-  const [seed, setSeed] = useState<CommitCardSeed | null>(null);
-
-  // Seed the target from the card's initial content; persist it so a
-  // Maker ▸ Reload restores the same commit.
-  useCardStatePreservation<CommitCardSeed | undefined>({
-    onSave: () => seed ?? undefined,
-    onRestore: (state) => {
-      const restored = coerceSeed(state);
-      if (restored !== null) setSeed(restored);
-    },
-  });
-
-  // Register for sha-keyed reuse. The ref keeps the target live without
-  // re-registering on every change ([L07]).
-  const seedRef = useRef(seed);
-  seedRef.current = seed;
-  useLayoutEffect(() => {
-    registerOpenCommitCard(cardId, {
-      getTarget: () => seedRef.current?.target ?? null,
-      // A re-point drops the old hint with the old commit: a hint is the
-      // header of the commit it arrived with, and carrying it across would
-      // paint the previous commit's subject over the new one's pill.
-      setTarget: (next) => setSeed({ target: next }),
-    });
-    return () => unregisterOpenCommitCard(cardId);
-  }, [cardId]);
-
-  // The chrome goes away with the card, and only then ([L27]).
-  useLayoutEffect(() => () => cardTitleStore.clear(cardId), [cardId]);
+  // Seed, persist, register for reuse, and clear the chrome on unmount.
+  const [seed] = useDocumentCard(cardId, COMMIT_CARD_KIND);
 
   return (
     // `data-tug-scroll-key` is the card's scroll identity: it puts this

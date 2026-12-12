@@ -28,6 +28,7 @@
  * sit behind it.
  *
  * @covers tugdeck/src/components/tugways/transcript-find-highlighter.ts
+ * @covers tugdeck/src/components/tugways/blocks/tool-header-detail.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-search-index.ts
  * @covers tugdeck/src/components/tugways/cards/session-command-block-registry.ts
  * @covers tugdeck/src/components/tugways/cards/session-join-receipt-block.tsx
@@ -132,7 +133,9 @@ const CLAMP_STATE_EXPR = `(function () {
   if (hl) { for (var r of hl) { range = r; break; } }
   if (range === null) return null;
   var parent = range.startContainer.parentElement;
-  var clamp = parent ? parent.closest('.tool-call-header-clamp') : null;
+  var clamp = parent
+    ? parent.closest('.tugx-toolheader-detail-text, .tool-call-header-clamp')
+    : null;
   if (clamp === null) return null;
   var rect = range.getBoundingClientRect();
   var box = clamp.getBoundingClientRect();
@@ -382,7 +385,7 @@ describe.skipIf(!SHOULD_RUN)("AT0494: every counted match paints where it can be
         // Leaving find puts the clamp back.
         await app.nativeKey("Escape");
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('${SEL.card} .tool-call-header-clamp[data-tugx-find-unclamp]') === null`,
+          `document.querySelector('${SEL.card} :is(.tugx-toolheader-detail-text, .tool-call-header-clamp)[data-tugx-find-unclamp]') === null`,
           { timeoutMs: 8000 },
         );
       } finally {

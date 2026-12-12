@@ -18,8 +18,8 @@
  * clean / no-repo states get a centered notice.
  *
  * The descriptor is seeded through `addCard`'s initial-content channel and read
- * back via `useCardStatePreservation`'s restore, so a Maker ▸ Reload restores
- * the same diff. The card registers in `diff-card-open-registry` so `open-diff`
+ * back through `useDocumentCard`'s preservation, so a Maker ▸ Reload restores
+ * the same diff. The card registers in `open-card-registry` so `open-diff`
  * reuses an already-open card for the same descriptor rather than duplicating.
  *
  * Laws: [L02] store reads via `useSyncExternalStore`; [L06] appearance via CSS;
@@ -33,7 +33,6 @@ import "./diff-card.css";
 import React, {
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
 } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
@@ -47,7 +46,10 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { DiffDocument } from "@/components/tugways/cards/diff-document";
-import { useCardStatePreservation } from "@/components/tugways/use-card-state-preservation";
+import {
+  useDocumentCard,
+  type DocumentCardKind,
+} from "@/components/tugways/use-document-card";
 import {
   createGitDiffStore,
 } from "@/lib/changeset-diff-store";
@@ -57,11 +59,30 @@ import {
   type GitDiffSnapshot,
 } from "@/lib/git-diff-store";
 import {
-  getOpenDiffCard,
-  registerOpenDiffCard,
-  unregisterOpenDiffCard,
-} from "@/lib/diff-card-open-registry";
+  getOpenCard,
+  registerOpenCard,
+  unregisterOpenCard,
+} from "@/lib/open-card-registry";
 import { coerceDescriptor, type DiffCardSeed } from "@/lib/open-diff-in-card";
+
+/**
+ * The Diff card's scaffold: seeded and saved as a {@link DiffCardSeed},
+ * registered for descriptor-keyed reuse ([P20]).
+ */
+const DIFF_CARD_KIND: DocumentCardKind<DiffDescriptor> = {
+  coerce: (state) => coerceDescriptor(state),
+  save: (descriptor): DiffCardSeed => ({ descriptor }),
+  register: (cardId, handle) =>
+    registerOpenCard("diff", cardId, {
+      getKey: () => {
+        const current = handle.get();
+        return current !== null ? diffDescriptorKey(current) : null;
+      },
+      getDescriptor: () => handle.get(),
+      setDescriptor: (next) => handle.set(next),
+    }),
+  unregister: (cardId) => unregisterOpenCard("diff", cardId),
+};
 
 const IDLE_SNAPSHOT: GitDiffSnapshot = {
   phase: "idle",
@@ -155,7 +176,7 @@ function diffIdentityOf(descriptor: DiffDescriptor): CardIdentityFacts {
 
 /** The diff a MOUNTED card is pointed at. */
 function liveDiffIdentity(cardId: string): CardIdentityFacts | null {
-  const descriptor = getOpenDiffCard(cardId)?.getDescriptor() ?? null;
+  const descriptor = getOpenCard("diff", cardId)?.getDescriptor() ?? null;
   return descriptor === null ? null : diffIdentityOf(descriptor);
 }
 
@@ -172,7 +193,8 @@ function parkedDiffIdentity(cardId: string): CardIdentityFacts | null {
 }
 
 export function DiffCardContent({ cardId }: { cardId: string }): React.ReactElement {
-  const [descriptor, setDescriptor] = useState<DiffDescriptor | null>(null);
+  // Seed, persist, register for reuse, and clear the chrome on unmount.
+  const [descriptor] = useDocumentCard(cardId, DIFF_CARD_KIND);
   // One store per card, created at mount; owned here, disposed on unmount.
   const [store] = useState(() => createGitDiffStore());
 
@@ -182,32 +204,6 @@ export function DiffCardContent({ cardId }: { cardId: string }): React.ReactElem
   useEffect(() => {
     if (descriptor !== null && store !== null) store.requestDiff(descriptor);
   }, [descriptor, store]);
-
-  // Seed the descriptor from the card's initial content; persist it so a
-  // Maker ▸ Reload restores the same diff.
-  useCardStatePreservation<DiffCardSeed | undefined>({
-    onSave: () => (descriptor !== null ? { descriptor } : undefined),
-    onRestore: (state) => {
-      const restored = coerceDescriptor(state);
-      if (restored !== null) setDescriptor(restored);
-    },
-  });
-
-  // Register for descriptor-keyed reuse ([P20]). The ref keeps the key live
-  // without re-registering on every descriptor change ([L07]).
-  const descriptorRef = useRef(descriptor);
-  descriptorRef.current = descriptor;
-  useLayoutEffect(() => {
-    registerOpenDiffCard(cardId, {
-      getKey: () =>
-        descriptorRef.current !== null
-          ? diffDescriptorKey(descriptorRef.current)
-          : null,
-      getDescriptor: () => descriptorRef.current,
-      setDescriptor: (next) => setDescriptor(next),
-    });
-    return () => unregisterOpenDiffCard(cardId);
-  }, [cardId]);
 
   const snapshot = useSyncExternalStore(
     store?.subscribe ?? NOOP_SUBSCRIBE,
@@ -303,9 +299,6 @@ export function DiffCardContent({ cardId }: { cardId: string }): React.ReactElem
           };
     cardTitleStore.setMasthead(cardId, masthead);
   }, [cardId, descriptor, payload]);
-
-  // The chrome goes away with the card, and only then ([L27]).
-  useLayoutEffect(() => () => cardTitleStore.clear(cardId), [cardId]);
 
   const hasFiles = (payload?.files.length ?? 0) > 0;
 

@@ -82,7 +82,6 @@
 import "./search-result-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 
 import { MiddleEllipsisPath } from "@/components/tugways/blocks/middle-ellipsis-path";
@@ -94,13 +93,17 @@ import {
   blockListScrollKey,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import {
   useComponentStatePreservation,
   useSavedComponentState,
 } from "@/components/tugways/use-component-state-preservation";
-import { BlockActionsCluster, BlockCopyButton } from "./affordances";
+import {
+  BODY_KIND_ROOT_CLASS,
+  BlockCopyButton,
+  BodyKindStrip,
+} from "./affordances";
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 
 // ---------------------------------------------------------------------------
@@ -518,20 +521,22 @@ export function buildSearchRows(
 // Data source — TugListView-backed, immutable per instance
 // ---------------------------------------------------------------------------
 
-const NOOP_UNSUBSCRIBE = (): void => {};
+const SEARCH_RESULT_SPEC = {
+  id: (row: SearchRow) => row.id,
+  kind: (row: SearchRow) => row.kind,
+};
 
 /**
  * A `TugListView` data source over an immutable, already-flattened row
  * array. Each SearchResultBlock render that changes the visible rows
  * (a collapse toggle, new data) builds a fresh instance — the array
- * never mutates in place, so `subscribe` is a no-op and `getVersion`
- * returns the array reference (stable per instance, distinct across
- * instances). The file-collapse toggle callback rides the instance so
- * the file-header cell renderer can reach it without a context.
+ * never mutates in place. The file-collapse toggle callback rides the
+ * instance so the file-header cell renderer can reach it without a
+ * context.
  */
-class SearchResultDataSource implements TugListViewDataSource {
+class SearchResultDataSource extends StaticListDataSource<SearchRow> {
   constructor(
-    private readonly rows: readonly SearchRow[],
+    rows: readonly SearchRow[],
     private readonly onToggleFile: (path: string) => void,
     /** Whether match rows stamp the file-path annotation (opt-in). */
     readonly openable: boolean,
@@ -545,31 +550,8 @@ class SearchResultDataSource implements TugListViewDataSource {
      * that appears and disappears row by row is a ragged left edge.
      */
     readonly numbered: boolean,
-  ) {}
-
-  numberOfItems(): number {
-    return this.rows.length;
-  }
-
-  idForIndex(index: number): string {
-    return this.rows[index].id;
-  }
-
-  kindForIndex(index: number): string {
-    return this.rows[index].kind;
-  }
-
-  subscribe(): () => void {
-    return NOOP_UNSUBSCRIBE;
-  }
-
-  getVersion(): unknown {
-    return this.rows;
-  }
-
-  /** Cell-renderer accessor — the row at `index`. */
-  rowAt(index: number): SearchRow {
-    return this.rows[index];
+  ) {
+    super(rows, SEARCH_RESULT_SPEC);
   }
 
   /** Cell-renderer callback — toggle a file's collapse state. */
@@ -598,7 +580,7 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
   index,
   dataSource,
 }: TugListViewCellProps<SearchResultDataSource>) => {
-  const row = dataSource.rowAt(index);
+  const row = dataSource.itemAt(index);
   if (row.kind !== FILE_CELL_KIND) return null;
 
   return (
@@ -645,7 +627,7 @@ const MatchCell: TugListViewCellRenderer<SearchResultDataSource> = ({
   index,
   dataSource,
 }: TugListViewCellProps<SearchResultDataSource>) => {
-  const row = dataSource.rowAt(index);
+  const row = dataSource.itemAt(index);
   if (row.kind !== MATCH_CELL_KIND) return null;
   const { match } = row;
   const segments = splitPreviewSegments(match.preview, match.spans);
@@ -863,7 +845,8 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
   }
 
   const rootClass =
-    "tugx-search" + (className === undefined ? "" : ` ${className}`);
+    `tugx-search ${BODY_KIND_ROOT_CLASS}` +
+    (className === undefined ? "" : ` ${className}`);
 
   // The actions cluster — Copy. Composed once; rendered inline in
   // `.tugx-search-header` (standalone) or portaled into the host
@@ -878,16 +861,6 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
     />
   );
 
-  const portaledActions =
-    embedded && chromeActionsTarget !== null && actions !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {actions}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   const truncationLabel = composeSearchTruncationLabel(data.truncatedAt);
 
   return (
@@ -897,37 +870,39 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
       data-embedded={embedded ? "true" : undefined}
       className={rootClass}
     >
-      {embedded ? null : (
-        <div className="tugx-search-header tugx-block-strip" data-slot={DATA_SLOT_HEADER}>
-          {label !== undefined ? (
-            <span className="tugx-search-label" data-slot="search-result-label">
-              {label}
-            </span>
-          ) : null}
-          <TugMetaRun
-            className="tugx-search-count"
-            data-slot="search-result-count"
-            lead={label !== undefined ? "rule" : "none"}
-            parts={[
-              <span key="files">{composeFileCountLabel(data.files.length)}</span>,
-              <span key="matches">{composeMatchCountLabel(totalMatchCount(data))}</span>,
-            ]}
-          />
-          {truncationLabel !== undefined ? (
-            <span
-              className="tugx-search-truncation"
-              data-slot="search-result-truncation"
-            >
-              {truncationLabel}
-            </span>
-          ) : null}
-          <span className="tugx-search-header-spacer" />
-          <BlockActionsCluster data-slot={DATA_SLOT_ACTIONS}>
-            {actions}
-          </BlockActionsCluster>
-        </div>
-      )}
-      {portaledActions}
+      <BodyKindStrip
+        standalone={!embedded}
+        embedded={embedded}
+        chromeActionsTarget={chromeActionsTarget}
+        className="tugx-search-header"
+        data-slot={DATA_SLOT_HEADER}
+        label={label}
+        labelClassName="tugx-search-label"
+        labelSlot="search-result-label"
+        labelWidth="40%"
+        spacerClassName="tugx-search-header-spacer"
+        actionsSlot={DATA_SLOT_ACTIONS}
+        actions={actions}
+        portalActions={null}
+      >
+        <TugMetaRun
+          className="tugx-search-count"
+          data-slot="search-result-count"
+          lead={label !== undefined ? "rule" : "none"}
+          parts={[
+            <span key="files">{composeFileCountLabel(data.files.length)}</span>,
+            <span key="matches">{composeMatchCountLabel(totalMatchCount(data))}</span>,
+          ]}
+        />
+        {truncationLabel !== undefined ? (
+          <span
+            className="tugx-search-truncation"
+            data-slot="search-result-truncation"
+          >
+            {truncationLabel}
+          </span>
+        ) : null}
+      </BodyKindStrip>
 
       {/* `inline` — every row in document order, no windowing. The
        * block grows to its natural height; the outer transcript owns

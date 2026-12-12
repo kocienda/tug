@@ -55,20 +55,9 @@
      picker scrolls as one document. The old rail card used to hand every band to a
      scroller it owned; a card has no siblings to negotiate that with. */
 
-  /* The 100% is the pane's height, so the card's own padding has to be inside
-     it. In `content-box` the 14px of block padding stands outside that measure
-     and the scroller has 14px of overflow to carry on a card whose content
-     fits with room to spare — a scrollbar drawn for the padding rather than
-     for anything to read. */
-  box-sizing: border-box;
-  block-size: 100%;
-  min-block-size: 0;
-  /* The bar's lane is always reserved, never `scrollbar-gutter` — see the
-     Cards list ([D182]). A card whose plate fits with room to spare shows the
-     track empty rather than snapping its rows sideways the moment the mixer
-     unfolds past the run. */
-  overflow-y: scroll;
-  /* The card root is the SCROLLER and nothing else — no padding, no gap, no
+  /* The card root is the rail card's SCROLLER (`.rail-card`, from
+     `tug-rail-card-shell.css`, which sizes it to the pane and reserves the
+     bar's lane) and nothing else — no padding, no gap, no
      flex. Everything the card draws stands in `.layouts-content` below, which
      is the card's content element: an in-flow block whose height is a function
      of the rail's width and the card's data, never of the run the card was
@@ -87,8 +76,7 @@
    exactly that, at two pane heights, per content card. */
 .layouts-content {
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
+  /* The flex column is `.rail-card-content`'s. */
   align-items: stretch;
   gap: 16px;
   padding: 6px 8px 8px;

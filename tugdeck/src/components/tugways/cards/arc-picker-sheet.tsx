@@ -44,10 +44,10 @@ import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
   type TugListViewDelegate,
   type TugListViewHandle,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { arcReviewPaints } from "@/lib/arc-review";
 import type { ArcChangesetEntry } from "@/lib/changeset-types";
@@ -71,26 +71,18 @@ function roundsLabel(rounds: number): string {
   return rounds === 1 ? "1 round" : `${rounds} rounds`;
 }
 
+const ARC_PICKER_SPEC = {
+  id: (entry: ArcChangesetEntry) => entry.owner_id,
+  kind: "arc",
+};
+
 /** A flat, immutable source over one render's entries. */
-class ArcPickerDataSource implements TugListViewDataSource {
+class ArcPickerDataSource extends StaticListDataSource<ArcChangesetEntry> {
   constructor(
-    readonly arcs: readonly ArcChangesetEntry[],
+    arcs: readonly ArcChangesetEntry[],
     readonly boundArcId: string | null,
-  ) {}
-  numberOfItems(): number {
-    return this.arcs.length;
-  }
-  idForIndex(index: number): string {
-    return this.arcs[index]!.owner_id;
-  }
-  kindForIndex(): string {
-    return "arc";
-  }
-  subscribe(): () => void {
-    return () => {};
-  }
-  getVersion(): unknown {
-    return this.arcs;
+  ) {
+    super(arcs, ARC_PICKER_SPEC);
   }
 }
 
@@ -98,7 +90,7 @@ const ArcPickerCell: TugListViewCellRenderer<ArcPickerDataSource> = ({
   index,
   dataSource,
 }: TugListViewCellProps<ArcPickerDataSource>) => {
-  const entry = dataSource.arcs[index];
+  const entry = dataSource.itemAt(index);
   if (entry === undefined) return null;
   const current = entry.owner_id === dataSource.boundArcId;
   return (

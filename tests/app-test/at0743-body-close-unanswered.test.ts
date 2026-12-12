@@ -25,6 +25,7 @@
  * @covers tugdeck/src/lib/close-decision.ts
  * @covers tugdeck/src/lib/close-refusal-store.ts
  * @covers tugdeck/src/components/chrome/card-host.tsx
+ * @covers tugdeck/src/components/chrome/close-refused-banner.tsx
  */
 
 import { describe, expect, test } from "bun:test";

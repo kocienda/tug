@@ -55,9 +55,9 @@
  */
 
 import {
-  RAIL_CARD_CLASS,
-  RAIL_CARD_CONTENT_CLASS,
-  RAIL_CARD_LIST_WRAP_CLASS,
+  TugRailCard,
+  TugRailCardContent,
+  TugRailCardListWrap,
   TugRailCardToolbar,
 } from "@/components/tugways/tug-rail-card-shell";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
@@ -84,7 +84,6 @@ import {
 
 import { dispatchCommand } from "@/command-dispatch";
 import { useSpaceLayerShown } from "@/components/chrome/space-layer";
-import { TugBlockDropCaret } from "@/components/tugways/tug-block-drop-caret";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { useBlockReorder } from "@/components/tugways/block-reorder";
 import { RAIL_LIST_PRESENTATION } from "@/components/tugways/rail-list-presentation";
@@ -1751,11 +1750,10 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
 
   return (
     <ResponderScope>
-    <div
+    <TugRailCard
       ref={attachCardRoot}
-      className={`${RAIL_CARD_CLASS} cards-card`}
+      className="cards-card"
       data-cards-card-id={cardId}
-      data-crossing-scroller=""
       // Focusable root so `transferFocusForActivation` → `applyBagFocus` has a
       // target to land the ring on when the card is focused.
       tabIndex={-1}
@@ -1763,11 +1761,10 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
       {/* The content element ([B01]): the toolbar and the list as one in-flow
           column. Its border-box height is what the rail measures, and nothing
           between it and the scroller stretches ([B02]). */}
-      <div
-        className={`${RAIL_CARD_CONTENT_CLASS} cards-card-content`}
+      <TugRailCardContent
+        className="cards-card-content"
         ref={annotationRootRef}
         data-testid="cards-card-content"
-        data-card-content=""
       >
       <TugRailCardToolbar className="cards-toolbar" data-testid="cards-toolbar">
         <TugFilterField size="sm"
@@ -1793,12 +1790,12 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
           {dataSource.unfilteredCount() > 0 ? "No matches" : "None"}
         </TugStateLine>
       ) : (
-        <div
-          className={`${RAIL_CARD_LIST_WRAP_CLASS} cards-list-wrap`}
+        <TugRailCardListWrap
+          className="cards-list-wrap"
           ref={listWrapRef}
-          data-filter-active={filtering ? "true" : undefined}
+          caretRef={caretRef}
+          filterActive={filtering}
         >
-          <TugBlockDropCaret ref={caretRef} />
           <CardsCellContext value={cellContext}>
             {/* `inline` is load-bearing, not a preference. `useBlockReorder`
                 aborts a drag silently — no error, no log — if any key in the
@@ -1822,9 +1819,9 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
               className="cards-list"
             />
           </CardsCellContext>
-        </div>
+        </TugRailCardListWrap>
       )}
-      </div>
+      </TugRailCardContent>
       {/* The card's one confirm, anchored to whichever workspace header armed
           it. `confirm={{ role: "danger" }}` puts default focus on Cancel, so a
           reflexive Return can never take a workspace and its sessions.
@@ -1862,7 +1859,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
         }}
         onCancel={() => setPendingDelete(null)}
       />
-    </div>
+    </TugRailCard>
     </ResponderScope>
   );
 }

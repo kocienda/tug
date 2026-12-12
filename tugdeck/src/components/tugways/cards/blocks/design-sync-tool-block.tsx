@@ -46,7 +46,7 @@
 
 import React from "react";
 
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import {
   BlockBody,
@@ -139,15 +139,9 @@ export const DesignSyncToolBlock: React.FC<ToolBlockProps> = ({
 
   const argsSummary =
     target !== undefined ? (
-      <TugTooltip content={target} side="bottom" truncated>
-        <code
-          data-slot="design-sync-tool-block-target"
-          data-tugx-findable=""
-          className="tool-call-header-clamp"
-        >
-          {target}
-        </code>
-      </TugTooltip>
+      <ToolHeaderDetail data-slot="design-sync-tool-block-target" tooltip={target}>
+        {target}
+      </ToolHeaderDetail>
     ) : undefined;
 
   let body: React.ReactNode;

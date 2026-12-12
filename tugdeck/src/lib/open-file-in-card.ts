@@ -47,8 +47,7 @@ import {
   parseSaveMode,
 } from "./text-card-settings";
 import type { SaveMode } from "./text-card-store";
-import { findTextCardByPath } from "./text-card-open-registry";
-import { findFileViewCardByPath } from "./file-view-open-registry";
+import { findFileViewCardByPath, findTextCardByPath } from "./open-card-registry";
 import { isViewableFile } from "./file-kinds";
 import { noteRecentDocument } from "./recent-documents";
 import { flashCardPane } from "./flash-pane-border";

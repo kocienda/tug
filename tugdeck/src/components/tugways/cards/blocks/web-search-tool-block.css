@@ -41,7 +41,7 @@ body {
 .web-search-tool-block-args {
   display: flex;
   /* Top-align so the trailing count badge pins to the FIRST line while the
-     query clamps downward beneath it (tool-call-header-clamp, collapsed). */
+     query clamps downward beneath it (`ToolHeaderDetail`, collapsed). */
   align-items: flex-start;
   gap: var(--tugx-block-header-gap);
   flex: 1 1 auto;

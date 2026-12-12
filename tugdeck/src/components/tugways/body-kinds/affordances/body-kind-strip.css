@@ -1,0 +1,37 @@
+/* @tug-pairings:
+   - --tugx-block-text-color   (the label's ink; from tugx-block.css)
+   `BodyKindStrip` paints nothing of its own: the strip surface is
+   `.tugx-block-strip` in `styles/tugx-block.css`, and these rules are
+   the label, spacer and embedded-reset rules every body kind shared.
+*/
+
+/**
+ * body-kind-strip.css — the shared rules of a body kind's header strip.
+ *
+ * Tuglaws: [L06] appearance via CSS; [L19] file pair; [L20] layout-only,
+ * reading the shared `--tugx-block-*` tokens alone.
+ */
+
+/* Embedded under a host chrome: the body sits flush, so its own frame goes.
+   Reset values, not theme-tunable knobs. */
+.tugx-body-kind[data-embedded="true"] {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The label: one ellipsized line; its max-width is the kind's own,
+   written by the component. */
+/* @tug-renders-on: --tugx-block-strip-bg */
+.tugx-body-kind-strip-label {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tugx-block-text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tugx-body-kind-strip-spacer {
+  flex: 1 1 auto;
+}

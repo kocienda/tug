@@ -75,7 +75,7 @@ import React from "react";
 
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import { BlockBody } from "../../blocks/block-bits";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -199,15 +199,9 @@ export const SkillToolBlock: React.FC<ToolBlockProps> = ({
 
   const headerArgs = composeSkillHeaderArgs(skillInput.skill);
   const argsSummary = headerArgs !== undefined ? (
-    <TugTooltip content={headerArgs.label} side="bottom" truncated>
-      <code
-        data-slot="skill-tool-block-name"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
-        {headerArgs.label}
-      </code>
-    </TugTooltip>
+    <ToolHeaderDetail data-slot="skill-tool-block-name" tooltip={headerArgs.label}>
+      {headerArgs.label}
+    </ToolHeaderDetail>
   ) : undefined;
 
   const resultPresentation = React.useMemo(

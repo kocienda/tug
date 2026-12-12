@@ -60,11 +60,11 @@ import {
 } from "@/lib/help-docs";
 import {
   coerceHelpSeed,
-  registerOpenHelpCard,
   requestHelpCard,
-  unregisterOpenHelpCard,
   type HelpCardSeed,
 } from "@/lib/open-help-in-card";
+import { registerOpenCard, unregisterOpenCard } from "@/lib/open-card-registry";
+import { useCardChromeTeardown } from "@/components/tugways/use-card-chrome-teardown";
 
 /**
  * The element an anchor names inside a rendered help document: a heading whose
@@ -265,7 +265,7 @@ export function HelpCardContent({ cardId }: { cardId: string }): React.ReactElem
     if (doc === null) return;
     cardTitleStore.set(cardId, helpDocTitle(doc, markdown));
   }, [cardId, doc, markdown]);
-  useLayoutEffect(() => () => cardTitleStore.clear(cardId), [cardId]);
+  useCardChromeTeardown(cardId, "title");
 
   // Scroll to the seeded anchor once the document has rendered. The block's
   // own layout effect has painted its DOM by the time this one runs.
@@ -305,7 +305,7 @@ export function HelpCardContent({ cardId }: { cardId: string }): React.ReactElem
   // A re-open of this document from elsewhere scrolls this card — or, when
   // the document is still being read, leaves the anchor for the render.
   useLayoutEffect(() => {
-    registerOpenHelpCard(cardId, {
+    registerOpenCard("help", cardId, {
       scrollToAnchor: (anchor) => {
         const root = rootRef.current;
         const target = root === null ? null : findAnchorTarget(root, anchor);
@@ -313,7 +313,7 @@ export function HelpCardContent({ cardId }: { cardId: string }): React.ReactElem
         else pendingAnchorRef.current = anchor;
       },
     });
-    return () => unregisterOpenHelpCard(cardId);
+    return () => unregisterOpenCard("help", cardId);
   }, [cardId, goToTarget]);
 
   // Links inside the document, caught before the anchor navigates the page.

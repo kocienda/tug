@@ -49,7 +49,7 @@
 
 import React from "react";
 
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import {
   BlockBody,
@@ -181,15 +181,9 @@ export const ReportFindingsToolBlock: React.FC<ToolBlockProps> = ({
 
   const argsSummary =
     report.level !== undefined ? (
-      <TugTooltip content={report.level} side="bottom" truncated>
-        <code
-          data-slot="report-findings-tool-block-target"
-          data-tugx-findable=""
-          className="tool-call-header-clamp"
-        >
-          {report.level}
-        </code>
-      </TugTooltip>
+      <ToolHeaderDetail data-slot="report-findings-tool-block-target" tooltip={report.level}>
+        {report.level}
+      </ToolHeaderDetail>
     ) : undefined;
 
   const resultSummary: ToolResultSummary | undefined =

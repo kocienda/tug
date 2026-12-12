@@ -70,7 +70,7 @@ import "./monitor-tool-block.css";
 
 import React from "react";
 
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import {
   BlockBody,
@@ -224,15 +224,9 @@ export const MonitorToolBlock: React.FC<ToolBlockProps> = ({
   const header = composeMonitorHeader(monitorInput);
 
   const argsSummary = header !== undefined ? (
-    <TugTooltip content={header.label} side="bottom" truncated>
-      <code
-        data-slot="monitor-tool-block-target"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
-        {header.label}
-      </code>
-    </TugTooltip>
+    <ToolHeaderDetail data-slot="monitor-tool-block-target" tooltip={header.label}>
+      {header.label}
+    </ToolHeaderDetail>
   ) : undefined;
 
   const tail = React.useMemo(

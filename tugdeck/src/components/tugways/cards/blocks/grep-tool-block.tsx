@@ -84,6 +84,7 @@ import {
 } from "@/components/tugways/body-kinds/search-result-block";
 
 import { BlockChrome } from "../../blocks/block-chrome";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -389,13 +390,9 @@ export const GrepToolBlock: React.FC<ToolBlockProps> = ({
   const pattern = grepInput.pattern;
   const command =
     pattern !== undefined ? (
-      <code
-        data-slot="grep-tool-block-pattern"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
+      <ToolHeaderDetail data-slot="grep-tool-block-pattern">
         {pattern}
-      </code>
+      </ToolHeaderDetail>
     ) : undefined;
   // Errored greps carry the failure message in `textOutput`; surface
   // it through the chrome's error band rather than the body.

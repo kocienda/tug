@@ -59,7 +59,7 @@
 
 import React from "react";
 
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import {
   BlockBody,
@@ -197,15 +197,9 @@ export const RemoteTriggerToolBlock: React.FC<ToolBlockProps> = ({
   const argsLabel = composeRemoteTriggerArgsLabel(triggerInput);
 
   const argsSummary = argsLabel !== undefined ? (
-    <TugTooltip content={argsLabel.label} side="bottom" truncated>
-      <code
-        data-slot="remote-trigger-tool-block-target"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
-        {argsLabel.label}
-      </code>
-    </TugTooltip>
+    <ToolHeaderDetail data-slot="remote-trigger-tool-block-target" tooltip={argsLabel.label}>
+      {argsLabel.label}
+    </ToolHeaderDetail>
   ) : undefined;
 
   let body: React.ReactNode;

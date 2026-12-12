@@ -55,7 +55,7 @@
 import React from "react";
 
 import { TugLink } from "@/components/tugways/tug-link";
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import {
   BlockBody,
@@ -179,15 +179,9 @@ export const ShareOnboardingGuideToolBlock: React.FC<ToolBlockProps> = ({
   // identifier in the input beyond `mode`, which already rides the
   // tool-name slot).
   const argsSummary = sharedInput.short_code !== undefined ? (
-    <TugTooltip content={sharedInput.short_code} side="bottom" truncated>
-      <code
-        data-slot="share-onboarding-guide-tool-block-short-code"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
-        {`#${sharedInput.short_code}`}
-      </code>
-    </TugTooltip>
+    <ToolHeaderDetail data-slot="share-onboarding-guide-tool-block-short-code" tooltip={sharedInput.short_code}>
+      {`#${sharedInput.short_code}`}
+    </ToolHeaderDetail>
   ) : undefined;
 
   const shareLink = React.useMemo(

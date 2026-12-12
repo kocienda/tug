@@ -90,7 +90,7 @@
 
 import React from "react";
 
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import {
   BlockBody,
@@ -297,15 +297,9 @@ export const TaskMgmtToolBlock: React.FC<ToolBlockProps> = ({
   const argsLabel = composeTaskMgmtArgsLabel(verb, mgmtInput);
 
   const argsSummary = argsLabel !== undefined ? (
-    <TugTooltip content={argsLabel.label} side="bottom" truncated>
-      <code
-        data-slot="task-mgmt-tool-block-target"
-        data-tugx-findable=""
-        className="tool-call-header-clamp"
-      >
-        {argsLabel.label}
-      </code>
-    </TugTooltip>
+    <ToolHeaderDetail data-slot="task-mgmt-tool-block-target" tooltip={argsLabel.label}>
+      {argsLabel.label}
+    </ToolHeaderDetail>
   ) : undefined;
 
   const tail = React.useMemo(

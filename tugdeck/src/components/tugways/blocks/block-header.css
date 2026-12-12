@@ -205,7 +205,8 @@ body {
 }
 
 /* Collapsed header clamp — one rule for every tool kind. Any header text
- * element carrying `tool-call-header-clamp` caps at
+ * element carrying `tugx-toolheader-detail-text` (the class `ToolHeaderDetail`
+ * wears, `blocks/tool-header-detail.tsx`) or `tool-call-header-clamp` caps at
  * `--tugx-toolheader-clamp-lines` lines while the block is COLLAPSED; the
  * overflow clips with a trailing ellipsis (`-webkit-line-clamp`). Expanding
  * drops the header's `[data-collapsed]` attribute and the element returns to
@@ -219,7 +220,8 @@ body {
  * ships the standard property alongside the `-webkit-` one for forward-compat.
  * File-chip identities (Read / Edit / Write) never carry the class — they
  * self-size to one chip and must not clamp. */
-.tool-call-header[data-collapsed="true"] .tool-call-header-clamp {
+.tool-call-header[data-collapsed="true"]
+  :is(.tugx-toolheader-detail-text, .tool-call-header-clamp) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--tugx-toolheader-clamp-lines);
@@ -236,13 +238,14 @@ body {
  * the DOM and still searchable, so without this a counted match is ranged
  * over glyphs nobody can see, at a rect that overlaps the rows below. */
 .tool-call-header[data-collapsed="true"]
-  .tool-call-header-clamp[data-tugx-find-unclamp] {
+  :is(.tugx-toolheader-detail-text, .tool-call-header-clamp)[data-tugx-find-unclamp] {
   display: block;
   -webkit-line-clamp: none;
   line-clamp: none;
   overflow: visible;
 }
-.tool-call-header[data-collapsed="true"] .tool-call-header-clamp * {
+.tool-call-header[data-collapsed="true"]
+  :is(.tugx-toolheader-detail-text, .tool-call-header-clamp) * {
   white-space: inherit;
 }
 

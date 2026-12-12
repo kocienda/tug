@@ -3,21 +3,15 @@
  * descriptor already shown by a Diff card activates and re-points that card;
  * a novel descriptor opens a fresh Diff card.
  *
- * Only the diff-card open registry and the focus-transfer seam are mocked
- * (both used solely by `open-diff-in-card`); `transferFocusForActivation` is
- * reduced to running its `commitMutation` so no DOM is needed.
+ * A mounted Diff card is a real entry in the open-card registry. Only the
+ * focus-transfer seam is mocked; `transferFocusForActivation` is reduced to
+ * running its `commitMutation` so no DOM is needed.
  */
 
-import { describe, test, expect, mock, beforeAll } from "bun:test";
+import { describe, test, expect, mock, beforeAll, afterEach } from "bun:test";
 import type { DiffDescriptor } from "@/lib/git-diff-store";
+import { registerOpenCard, unregisterOpenCard } from "@/lib/open-card-registry";
 
-let existing:
-  | { cardId: string; entry: { getKey: () => string | null; setDescriptor: (d: DiffDescriptor) => void } }
-  | null = null;
-
-mock.module("@/lib/diff-card-open-registry", () => ({
-  findDiffCardByKey: () => existing,
-}));
 mock.module("@/focus-transfer", () => ({
   transferFocusForActivation: ({ commitMutation }: { commitMutation: () => void }) =>
     commitMutation(),
@@ -53,8 +47,9 @@ function makeStore(cards: Array<{ id: string; componentId: string; content?: unk
 }
 
 describe("open-diff-in-card ([P20])", () => {
+  afterEach(() => unregisterOpenCard("diff", "d1"));
+
   test("a novel descriptor opens a fresh Diff card seeded with it", () => {
-    existing = null;
     const { store, calls } = makeStore();
     openDiffInCard(store as never, DESCRIPTOR);
     expect(calls.addCard).toHaveLength(1);
@@ -69,7 +64,11 @@ describe("open-diff-in-card ([P20])", () => {
 
   test("an already-open descriptor activates and re-points the existing card", () => {
     const setDescriptor = mock((_d: DiffDescriptor) => {});
-    existing = { cardId: "d1", entry: { getKey: () => "head:/repo:a.ts", setDescriptor } };
+    registerOpenCard("diff", "d1", {
+      getKey: () => "head:/repo:a.ts",
+      getDescriptor: () => DESCRIPTOR,
+      setDescriptor,
+    });
     const { store, calls } = makeStore();
     openDiffInCard(store as never, DESCRIPTOR);
     expect(calls.addCard).toHaveLength(0);
@@ -80,7 +79,6 @@ describe("open-diff-in-card ([P20])", () => {
   test("a Diff card mounted in another page is found by its bag's descriptor, and activated", () => {
     // The shell's registry holds no body card: every Diff card under per-card
     // web views is one, and before this a second `/diff` stacked a duplicate.
-    existing = null;
     const { store, calls } = makeStore([
       { id: "s1", componentId: "session", content: { descriptor: DESCRIPTOR } },
       { id: "d2", componentId: "diff", content: { descriptor: { kind: "head", root: "/other", paths: ["a.ts"] } } },
@@ -92,7 +90,6 @@ describe("open-diff-in-card ([P20])", () => {
   });
 
   test("a Diff card whose bag holds no descriptor is not a match", () => {
-    existing = null;
     const { store, calls } = makeStore([{ id: "d4", componentId: "diff", content: undefined }]);
     openDiffInCard(store as never, DESCRIPTOR);
     expect(calls.activated).toEqual([]);

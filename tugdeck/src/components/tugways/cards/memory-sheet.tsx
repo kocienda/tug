@@ -38,9 +38,9 @@ import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
   type TugListViewDelegate,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
@@ -100,38 +100,12 @@ export function useMemorySheet({
 // List data source + cell — one row per memory destination
 // ---------------------------------------------------------------------------
 
-class MemoryDataSource implements TugListViewDataSource {
-  private readonly dests: readonly MemoryDestination[];
+type MemoryDataSource = StaticListDataSource<MemoryDestination>;
 
-  constructor(dests: readonly MemoryDestination[]) {
-    this.dests = dests;
-  }
-
-  numberOfItems(): number {
-    return this.dests.length;
-  }
-
-  idForIndex(index: number): string {
-    return this.dests[index].id;
-  }
-
-  kindForIndex(): string {
-    return "memory";
-  }
-
-  /** Cell-renderer accessor — the destination at `index`. */
-  destAt(index: number): MemoryDestination {
-    return this.dests[index];
-  }
-
-  subscribe(): () => void {
-    return () => {};
-  }
-
-  getVersion(): unknown {
-    return this.dests;
-  }
-}
+const MEMORY_SPEC = {
+  id: (dest: MemoryDestination) => dest.id,
+  kind: "memory",
+};
 
 /**
  * One memory-destination row — a flush `TugListRow`: the label over its
@@ -142,7 +116,7 @@ const MemoryCell: TugListViewCellRenderer<MemoryDataSource> = function MemoryCel
   index,
   dataSource,
 }: TugListViewCellProps<MemoryDataSource>): React.ReactElement {
-  const dest = dataSource.destAt(index);
+  const dest = dataSource.itemAt(index);
   return (
     <TugListRow
       variant="flush"
@@ -195,7 +169,7 @@ function MemorySheetBody({
     () => memoryDestinations(meta.cwd, hostFacts),
     [meta.cwd, hostFacts],
   );
-  const dataSource = useMemo(() => new MemoryDataSource(dests), [dests]);
+  const dataSource = useMemo(() => new StaticListDataSource(dests, MEMORY_SPEC), [dests]);
   const delegate = useMemo<TugListViewDelegate>(
     () => ({ onSelect: (index) => openPathInOS(dests[index].path, dests[index].kind) }),
     [dests],

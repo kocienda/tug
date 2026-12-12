@@ -40,14 +40,15 @@ import { useTugSheet } from "@/components/tugways/tug-sheet";
 import { presentCardSettingsSheet } from "./card-settings-sheet";
 import { cardTitleStore } from "@/lib/card-title-store";
 import { paneTitleBarItemsStore } from "@/lib/pane-title-bar-items-store";
+import { useCardChromeTeardown } from "@/components/tugways/use-card-chrome-teardown";
 import { openPathInOS } from "@/lib/os-open";
 import { useResponder } from "@/components/tugways/use-responder";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import {
-  notifyOpenFileViewCardsChanged,
-  registerOpenFileViewCard,
-  unregisterOpenFileViewCard,
-} from "@/lib/file-view-open-registry";
+  notifyOpenCardsChanged,
+  registerOpenCard,
+  unregisterOpenCard,
+} from "@/lib/open-card-registry";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { ImageBlock } from "@/components/tugways/body-kinds/image-block";
@@ -203,7 +204,7 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
   // ---- open-file reuse registry ----
 
   useLayoutEffect(() => {
-    registerOpenFileViewCard(cardId, {
+    registerOpenCard("file-view", cardId, {
       getPath: () => pathRef.current,
       openFile: (next) => {
         // A different document arrives at the default view, not the last
@@ -220,7 +221,7 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
       },
     });
     return () => {
-      unregisterOpenFileViewCard(cardId);
+      unregisterOpenCard("file-view", cardId);
     };
   }, [cardId]);
 
@@ -229,7 +230,7 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
   // the binding lands, not only when the card registers.
   useLayoutEffect(() => {
     pathRef.current = path;
-    notifyOpenFileViewCardsChanged();
+    notifyOpenCardsChanged("file-view");
   }, [path]);
 
   // ---- View settings ----
@@ -331,13 +332,7 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
 
   // What this card published to the pane goes away with the card, and only
   // then ([L27]) — one teardown for both channels.
-  useLayoutEffect(
-    () => () => {
-      cardTitleStore.clear(cardId);
-      paneTitleBarItemsStore.set(cardId, null);
-    },
-    [cardId],
-  );
+  useCardChromeTeardown(cardId, "title", "titleBarItems");
 
   // Where the title bar's buttons land. Key-card routed, so a press arrives
   // here however focus happens to sit.

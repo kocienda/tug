@@ -56,16 +56,11 @@ import type React from "react";
 
 import { GitMerge } from "lucide-react";
 
-import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
 import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import { markdownTextParts } from "@/components/tugways/tug-markdown-text";
-import { useCommitIdentityMenu } from "@/components/tugways/cards/commit-identity-menu";
-import { requestCommitCard } from "@/lib/open-commit-in-card";
 import { CommitChangesList } from "@/components/tugways/cards/session-changes/changes-list";
-import { useAnnotatedElement } from "@/components/tugways/annotation-scope";
 import { SessionBoundary } from "@/components/tugways/cards/session-boundary";
 import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
-import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import {
   ArcRecordBlock,
   arcRecordFindParts,
@@ -82,6 +77,7 @@ import type { ShellExchangeMessage } from "@/lib/code-session-store/types";
 import { ShellExchangeBlock } from "./shell-exchange-block";
 import { matchesJoinReceipt } from "@/lib/landing-mode";
 import { ReceiptHeader, ReceiptHeaderText } from "./receipt-header";
+import { CommitReceiptChrome, splitCommitMessage } from "./commit-receipt-chrome";
 import "./session-join-receipt-block.css";
 
 import {
@@ -144,113 +140,64 @@ function JoinCommitReceipt({
   cwd: string;
   exchangeId: string;
 }): React.ReactElement {
-  // The card this receipt stands in, which a commit's card opens beside.
-  const hostCardId = useCardId();
   const { sha, arc, base, message, files, fit } = parsed;
-  const subject = message.split("\n", 1)[0];
-  // A squash subject names what it touched and the scope tag is often a path —
-  // annotated like the commit receipt's subject, whose `<code>` this mirrors.
-  // The sha beside it is deliberately not annotated: `TugCommitShaText` owns every
-  // pointer gesture on it, and the identity line around both owns the
-  // right-click.
-  const subjectRef = useAnnotatedElement<HTMLElement>([subject]);
-  const body = message.slice(subject.length).replace(/^\n+/, "").replace(/\s+$/, "");
+  const { subject, body } = splitCommitMessage(message);
   const added = files.reduce((sum, f) => sum + f.added, 0);
   const removed = files.reduce((sum, f) => sum + f.removed, 0);
   // A receipt with no file list (legacy, or a non-squash join) falls back to
   // the identity in the header seat, so the header is never a bare sha.
   const headline = subject.length > 0 ? subject : `${arc} → ${base}`;
-  const menu = useCommitIdentityMenu({
-    commit: {
-      sha,
-      subject: headline,
-      body,
-      files,
-      paths: files.map((f) => f.path),
-    },
-    // The base repo the join ran in — what lets the header's pill raise the
-    // commit's card.
-    root: cwd,
-  });
-  const identity = (
-    <ReceiptHeader className="commit-receipt-header">
-      <span
-        className="commit-receipt-sha"
-        ref={menu.ref}
-        onContextMenu={menu.onContextMenu}
-      >
-        <TugCommitShaText
-          sha={sha}
-          menu={false}
-          onActivate={() =>
-            requestCommitCard({ root: cwd, sha }, { subject: headline }, hostCardId)
-          }
-        />
-        {menu.contextMenu}
-      </span>
-      {" "}
-      <ReceiptHeaderText
-        ref={subjectRef}
-        className="commit-receipt-summary"
-      >
-        {headline}
-      </ReceiptHeaderText>
-    </ReceiptHeader>
-  );
   return (
-    <ToolBlockHistoryCollapse toolUseId={`${exchangeId}:commit`} defaultCollapsed={false}>
-      <BlockChrome
-        rootSlot="join-receipt-block"
-        // The receipt face: the subject in the header and the message body in
-        // the chrome's body both read as prose, from the one scope class worn
-        // on the root that contains them.
-        className="tugx-commit-receipt"
-        variant="receipt"
-        identity={identity}
-        flowTrailing
-        // The file and ± badges only when there is a list behind them — a
-        // non-squash join and a legacy row have none, and `0 file(s)` would be
-        // a claim the receipt cannot make.
-        resultSummary={
-          files.length > 0
-            ? [
-                { kind: "count" as const, count: files.length, noun: "file" },
-                { kind: "diff" as const, added, removed },
-              ]
-            : []
-        }
-        phase="success"
-        status="ready"
-        copyText={`${sha} ${message}`.trim()}
-      >
-        {subject.length > 0 ? (
-          <div className="join-receipt-identity" data-slot="join-receipt-identity">
-            <code data-tugx-findable="">
-              {arc} → {base}
+    <CommitReceiptChrome
+      sha={sha}
+      headline={headline}
+      body={body}
+      message={message}
+      files={files}
+      cwd={cwd}
+      // Its own fold, apart from the boundary's: a receipt reads in full and
+      // a boundary reads folded.
+      foldKey={`${exchangeId}:commit`}
+      rootSlot="join-receipt-block"
+      // The file and ± badges only when there is a list behind them — a
+      // non-squash join and a legacy row have none, and `0 file(s)` would be
+      // a claim the receipt cannot make.
+      resultSummary={
+        files.length > 0
+          ? [
+              { kind: "count" as const, count: files.length, noun: "file" },
+              { kind: "diff" as const, added, removed },
+            ]
+          : []
+      }
+    >
+      {subject.length > 0 ? (
+        <div className="join-receipt-identity" data-slot="join-receipt-identity">
+          <code data-tugx-findable="">
+            {arc} → {base}
+          </code>
+          {fit !== undefined ? (
+            <code
+              data-slot="join-receipt-fit"
+              data-verified={fit.verified}
+              data-tugx-findable=""
+            >
+              fit {fit.verified ? "verified" : "stale"} {fit.head} onto {fit.base}
             </code>
-            {fit !== undefined ? (
-              <code
-                data-slot="join-receipt-fit"
-                data-verified={fit.verified}
-                data-tugx-findable=""
-              >
-                fit {fit.verified ? "verified" : "stale"} {fit.head} onto {fit.base}
-              </code>
-            ) : null}
-          </div>
-        ) : null}
-        {body.length > 0 ? (
-          <CommitMessage body={body} dataSlot="join-receipt-detail" findable />
-        ) : null}
-        {/* The landed files as sha-backed rows, each expanding into the join
-            commit's own hunks. `cwd` is the base repo dir the join ran in,
-            persisted in the ledger by the same writer the commit receipt
-            already resolves against ([L29] — passed through verbatim). */}
-        {files.length > 0 ? (
-          <CommitChangesList root={cwd} sha={sha} files={files} />
-        ) : null}
-      </BlockChrome>
-    </ToolBlockHistoryCollapse>
+          ) : null}
+        </div>
+      ) : null}
+      {body.length > 0 ? (
+        <CommitMessage body={body} dataSlot="join-receipt-detail" findable />
+      ) : null}
+      {/* The landed files as sha-backed rows, each expanding into the join
+          commit's own hunks. `cwd` is the base repo dir the join ran in,
+          persisted in the ledger by the same writer the commit receipt
+          already resolves against ([L29] — passed through verbatim). */}
+      {files.length > 0 ? (
+        <CommitChangesList root={cwd} sha={sha} files={files} />
+      ) : null}
+    </CommitReceiptChrome>
   );
 }
 

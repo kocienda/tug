@@ -91,15 +91,10 @@ body {
   font-size: var(--tugx-block-code-font-size);
 }
 
-/* Embedded variant — composed inside a host that already paints a
- * container and a header. Drop the standalone frame so the transcript
- * sits flush. Reset values, not theme-tunable knobs. */
-.tugx-agent[data-embedded="true"] {
-  margin: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
+/* Embedded under a host chrome, the frame drops so the body sits flush:
+ * `.tugx-body-kind[data-embedded="true"]` in
+ * `affordances/body-kind-strip.css`, which the root wears beside its own
+ * class. */
 
 .tugx-agent[data-empty="true"] {
   display: none;
@@ -109,17 +104,8 @@ body {
 
 /* The strip itself — sticky, flex, the shared padding, surface and type —
    is `.tugx-block-strip` in `styles/tugx-block.css`, which the header wears
-   beside its own class. */
-
-/* @tug-renders-on: --tugx-block-strip-bg */
-.tugx-agent-label {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tugx-block-text-color);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 30%;
-}
+   beside its own class. The label (at the width the block passes) and the
+   spacer rules are `BodyKindStrip`'s, in `affordances/body-kind-strip.css`. */
 
 /* @tug-renders-on: --tugx-block-strip-bg */
 .tugx-agent-type {
@@ -134,10 +120,6 @@ body {
   white-space: nowrap;
   color: var(--tugx-agent-meta-color);
   font-variant-numeric: tabular-nums;
-}
-
-.tugx-agent-header-spacer {
-  flex: 1 1 auto;
 }
 
 /* ---------- Entries ---------- */

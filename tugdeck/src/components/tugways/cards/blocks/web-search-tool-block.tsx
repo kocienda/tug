@@ -79,7 +79,7 @@ import { List } from "lucide-react";
 import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugLink } from "@/components/tugways/tug-link";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { ToolHeaderDetail } from "../../blocks/tool-header-detail";
 
 import { BlockBody } from "../../blocks/block-bits";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -265,15 +265,9 @@ export const WebSearchToolBlock: React.FC<ToolBlockProps> = ({
   const argsSummary =
     query !== undefined ? (
       <span className="web-search-tool-block-args">
-        <TugTooltip content={query} side="bottom" truncated>
-          <code
-            data-slot="web-search-tool-block-query"
-            data-tugx-findable=""
-            className="tool-call-header-clamp"
-          >
-            {query}
-          </code>
-        </TugTooltip>
+        <ToolHeaderDetail data-slot="web-search-tool-block-query" tooltip={query}>
+          {query}
+        </ToolHeaderDetail>
         {countLabel !== undefined ? (
           <TugBadge
             data-slot="web-search-tool-block-count"

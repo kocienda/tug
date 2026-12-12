@@ -19,7 +19,7 @@ import { registerCard } from "@/card-registry";
 import type { CardIdentityFacts } from "@/card-registry";
 import { parkedCardBag, parkedBagPath } from "@/lib/card-identity";
 import { basename } from "@/lib/display-path";
-import { getOpenTextCard } from "@/lib/text-card-open-registry";
+import { getOpenCard } from "@/lib/open-card-registry";
 import { formatUntitledName } from "@/lib/untitled-naming";
 import {
   CONTENT_WIDTH_COMFY_PX,
@@ -34,7 +34,7 @@ import { fileModifiedStore } from "@/lib/file-modified-store";
  * display name (`Untitled-2`) when it does not.
  */
 function liveTextIdentity(cardId: string): CardIdentityFacts | null {
-  const entry = getOpenTextCard(cardId);
+  const entry = getOpenCard("text", cardId);
   if (entry === null) return null;
   const path = entry.getPath();
   const name = path !== null ? basename(path) : entry.getDisplayName();

@@ -74,7 +74,6 @@
 import "./diff-block.css";
 
 import React from "react";
-import { createPortal } from "react-dom";
 import {
   AlignLeft,
   Columns2,
@@ -92,8 +91,9 @@ import { useScroller } from "@/components/tugways/internal/scroller-context";
 import { useOuterScrollOnModifierWheel } from "@/components/tugways/internal/use-outer-scroll-on-modifier-wheel";
 import { usePositionStableClick } from "@/components/tugways/internal/use-position-stable-click";
 import {
-  BlockActionsCluster,
+  BODY_KIND_ROOT_CLASS,
   BlockCopyButton,
+  BodyKindStrip,
   TugBlockFoldCue,
   useBlockFoldState,
 } from "./affordances";
@@ -1059,7 +1059,8 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
   }
 
   const rootClass =
-    "tugx-diff" + (className === undefined ? "" : ` ${className}`);
+    `tugx-diff ${BODY_KIND_ROOT_CLASS}` +
+    (className === undefined ? "" : ` ${className}`);
 
   const filePath = data.filePath ?? "";
   const headerBasename = basename(filePath);
@@ -1159,17 +1160,6 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
     </>
   );
 
-  // Embedded: portal only the body-specific view-mode toggle.
-  const portaledAffordances =
-    embedded && chromeActionsTarget !== null && viewToggle !== null
-      ? createPortal(
-          <BlockActionsCluster data-slot="diff-actions">
-            {viewToggle}
-          </BlockActionsCluster>,
-          chromeActionsTarget,
-        )
-      : null;
-
   return (
     <viewToggleForm.ResponderScope>
     <div
@@ -1182,38 +1172,37 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
       data-no-before={!hasBeforeSide ? "true" : undefined}
       className={rootClass}
     >
-      {headerHidden ? null : (
-        <div
-          ref={headerRef}
-          className="tugx-diff-header tugx-block-strip"
-          data-slot={DATA_SLOT_HEADER}
-        >
-          {headerBasename === "" ? null : (
-            <span
-              className="tugx-diff-path"
-              data-slot={DATA_SLOT_PATH}
-              title={filePath}
-            >
-              {headerBasename}
-            </span>
-          )}
+      {/* Embedded: portal only the body-specific view-mode toggle. */}
+      <BodyKindStrip
+        standalone={!headerHidden}
+        embedded={embedded}
+        chromeActionsTarget={chromeActionsTarget}
+        className="tugx-diff-header"
+        data-slot={DATA_SLOT_HEADER}
+        headerRef={headerRef}
+        spacerClassName="tugx-diff-header-spacer"
+        actionsSlot="diff-actions"
+        actions={affordances}
+        portalActions={viewToggle}
+      >
+        {headerBasename === "" ? null : (
           <span
-            className="tugx-diff-stats"
-            data-slot={DATA_SLOT_STATS}
-            aria-label={`${stats.added} added, ${stats.removed} removed`}
+            className="tugx-diff-path"
+            data-slot={DATA_SLOT_PATH}
+            title={filePath}
           >
-            <span className="tugx-diff-stats-add">+{stats.added}</span>
-            <span className="tugx-diff-stats-remove">−{stats.removed}</span>
+            {headerBasename}
           </span>
-          <span className="tugx-diff-header-spacer" />
-          {affordances !== null ? (
-            <BlockActionsCluster data-slot="diff-actions">
-              {affordances}
-            </BlockActionsCluster>
-          ) : null}
-        </div>
-      )}
-      {portaledAffordances}
+        )}
+        <span
+          className="tugx-diff-stats"
+          data-slot={DATA_SLOT_STATS}
+          aria-label={`${stats.added} added, ${stats.removed} removed`}
+        >
+          <span className="tugx-diff-stats-add">+{stats.added}</span>
+          <span className="tugx-diff-stats-remove">−{stats.removed}</span>
+        </span>
+      </BodyKindStrip>
 
       {!collapsed && renderData !== null ? (
         <div className="tugx-diff-hunks" data-slot={DATA_SLOT_HUNKS}>

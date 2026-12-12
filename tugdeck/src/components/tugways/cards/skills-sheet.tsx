@@ -47,8 +47,8 @@ import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
@@ -115,40 +115,14 @@ export function useSkillsSheet({
 /**
  * Static, single-section data source over the resolved skill list. A refresh
  * produces a fresh payload → a fresh array → (via the body's `useMemo`) a
- * fresh data source, so `subscribe` is a no-op and `getVersion` is stable.
+ * fresh data source.
  */
-class SkillsDataSource implements TugListViewDataSource {
-  private readonly skills: readonly SkillInventoryEntry[];
+type SkillsDataSource = StaticListDataSource<SkillInventoryEntry>;
 
-  constructor(skills: readonly SkillInventoryEntry[]) {
-    this.skills = skills;
-  }
-
-  numberOfItems(): number {
-    return this.skills.length;
-  }
-
-  idForIndex(index: number): string {
-    return this.skills[index].name;
-  }
-
-  kindForIndex(): string {
-    return "skill";
-  }
-
-  /** Cell-renderer accessor — the skill at `index`. */
-  skillAt(index: number): SkillInventoryEntry {
-    return this.skills[index];
-  }
-
-  subscribe(): () => void {
-    return () => {};
-  }
-
-  getVersion(): unknown {
-    return this.skills;
-  }
-}
+const SKILLS_SPEC = {
+  id: (skill: SkillInventoryEntry) => skill.name,
+  kind: "skill",
+};
 
 /**
  * One skill row — a flush `TugListRow`: a leading lock glyph for plugin-managed
@@ -159,7 +133,7 @@ const SkillsCell: TugListViewCellRenderer<SkillsDataSource> = function SkillsCel
   index,
   dataSource,
 }: TugListViewCellProps<SkillsDataSource>): React.ReactElement {
-  const skill = dataSource.skillAt(index);
+  const skill = dataSource.itemAt(index);
   const lockLabel = skillLockLabel(skill);
   return (
     <TugListRow
@@ -227,7 +201,7 @@ function SkillsSheetBody({
   useSeedKeyView(`${doneFocusGroup}:0`);
 
   const skills = snapshot.payload?.skills ?? NO_SKILLS;
-  const dataSource = useMemo(() => new SkillsDataSource(skills), [skills]);
+  const dataSource = useMemo(() => new StaticListDataSource(skills, SKILLS_SPEC), [skills]);
 
   let body: React.ReactElement;
   if (snapshot.phase === "error") {

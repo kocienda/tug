@@ -36,7 +36,7 @@ import {
   findCommitCardByTarget,
   sameCommitTarget,
   type CommitCardTarget,
-} from "./commit-card-open-registry";
+} from "./open-card-registry";
 import { flashCardPane } from "./flash-pane-border";
 
 /**

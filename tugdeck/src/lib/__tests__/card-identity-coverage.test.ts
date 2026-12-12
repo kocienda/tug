@@ -61,9 +61,9 @@ import { spaceBindingsLedgerStore } from "@/lib/space-bindings-ledger-store";
 import { cardIdentity, type ResolvedCardIdentity } from "@/lib/card-identity";
 import { DEFAULT_RESOLVERS } from "@/components/cards/cards-data-source";
 import {
-  registerOpenCommitCard,
-  unregisterOpenCommitCard,
-} from "@/lib/commit-card-open-registry";
+  registerOpenCard,
+  unregisterOpenCard,
+} from "@/lib/open-card-registry";
 
 const CARD_ID = "coverage-card";
 const SESSION_ID = "coverage-session";
@@ -350,7 +350,7 @@ describe("the Workspaces list names a standing card by what it holds", () => {
 
   test("a MOUNTED Commit card answers through the same seam a parked one does", () => {
     parkOneCard("commit", undefined);
-    registerOpenCommitCard(CARD_ID, {
+    registerOpenCard("commit", CARD_ID, {
       getTarget: () => ({ root: "/w/repo", sha: SHA }),
     } as never);
     try {
@@ -361,7 +361,7 @@ describe("the Workspaces list names a standing card by what it holds", () => {
         "Commit abcdef012",
       );
     } finally {
-      unregisterOpenCommitCard(CARD_ID);
+      unregisterOpenCard("commit", CARD_ID);
       registerShellDeck(null);
     }
   });

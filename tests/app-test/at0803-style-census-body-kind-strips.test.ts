@@ -11,13 +11,17 @@
  * tree mounts embedded, under a tool block's own header, where its strip is
  * not drawn; the gallery's JSON tree card mounts one standalone, so that is
  * the strip this file reads. The one claim worth pinning is that nothing a
- * user can see moved: it reads a fixed property list off the strip and its
- * spacer and compares it with the baseline recorded before the CSS moved
+ * user can see moved, again when the strip became `BodyKindStrip` and its
+ * label, spacer and embedded-reset rules moved into that component's
+ * stylesheet: it reads a fixed property list off the strip, its spacer, its
+ * label and the block's root and compares it with the baseline recorded before the CSS moved
  * (`style-census/body-kind-strips.json`; `TUG_STYLE_CENSUS_RECORD=1` rewrites
  * it).
  *
  * @covers tests/app-test/_harness/style-census.ts
  * @covers tugdeck/styles/tugx-block.css
+ * @covers tugdeck/src/components/tugways/body-kinds/affordances/body-kind-strip.tsx
+ * @covers tugdeck/src/components/tugways/body-kinds/affordances/body-kind-strip.css
  * @covers tugdeck/src/components/tugways/body-kinds/json-tree-block.tsx
  * @covers tugdeck/src/components/tugways/body-kinds/json-tree-block.css
  * @covers tugdeck/src/components/tugways/cards/gallery-json-tree-block.tsx
@@ -27,13 +31,18 @@ import { describe, test } from "bun:test";
 
 import { launchTugApp } from "./_harness";
 import { waitForBodyReady } from "./_harness/card-reach";
-import { censusRead, expectCensus } from "./_harness/style-census";
+import {
+  CENSUS_DEFAULT_PROPERTIES,
+  censusRead,
+  expectCensus,
+} from "./_harness/style-census";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 60_000;
 
-const STRIP =
-  '[data-testid="gallery-json-tree-block"] > .gallery-json-tree-section:nth-child(1) .tugx-json-header';
+const ROOT =
+  '[data-testid="gallery-json-tree-block"] > .gallery-json-tree-section:nth-child(1) .tugx-json';
+const STRIP = `${ROOT}-header`;
 
 function deckShape(): Record<string, unknown> {
   return {
@@ -77,6 +86,11 @@ describe.skipIf(!SHOULD_RUN)("at0803 — style census: body-kind strips", () => 
             ],
           },
           { selector: `${STRIP} > .tugx-json-header-spacer` },
+          {
+            selector: `${STRIP} > .tugx-json-label`,
+            properties: [...CENSUS_DEFAULT_PROPERTIES, "white-space", "text-overflow"],
+          },
+          { selector: ROOT },
         ]);
         expectCensus("body-kind-strips", reading);
       } finally {

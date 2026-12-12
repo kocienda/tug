@@ -40,8 +40,8 @@ import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
-  type TugListViewDataSource,
 } from "@/components/tugways/tug-list-view";
+import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
@@ -315,48 +315,21 @@ function CommandsPanel({
 
 /**
  * Static, single-section data source over a command list. The entries array is
- * stable per render (memoized upstream), so `subscribe` is a no-op and
- * `getVersion` returns the array reference.
+ * stable per render (memoized upstream).
  */
-class HelpCommandsDataSource implements TugListViewDataSource {
-  private readonly entries: readonly HelpCommandEntry[];
+type HelpCommandsDataSource = StaticListDataSource<HelpCommandEntry>;
 
-  constructor(entries: readonly HelpCommandEntry[]) {
-    this.entries = entries;
-  }
-
-  numberOfItems(): number {
-    return this.entries.length;
-  }
-
-  idForIndex(index: number): string {
-    return this.entries[index].name;
-  }
-
-  kindForIndex(): string {
-    return "command";
-  }
-
-  /** Cell-renderer accessor — the entry at `index`. */
-  entryAt(index: number): HelpCommandEntry {
-    return this.entries[index];
-  }
-
-  subscribe(): () => void {
-    return () => {};
-  }
-
-  getVersion(): unknown {
-    return this.entries;
-  }
-}
+const HELP_COMMANDS_SPEC = {
+  id: (entry: HelpCommandEntry) => entry.name,
+  kind: "command",
+};
 
 const HelpCommandCell: TugListViewCellRenderer<HelpCommandsDataSource> =
   function HelpCommandCell({
     index,
     dataSource,
   }: TugListViewCellProps<HelpCommandsDataSource>): React.ReactElement {
-    const entry = dataSource.entryAt(index);
+    const entry = dataSource.itemAt(index);
     return (
       <TugListRow
         variant="flush"
@@ -380,7 +353,7 @@ function CommandListPanel({
   entries: readonly HelpCommandEntry[];
   emptyMessage: string;
 }): React.ReactElement {
-  const dataSource = useMemo(() => new HelpCommandsDataSource(entries), [entries]);
+  const dataSource = useMemo(() => new StaticListDataSource(entries, HELP_COMMANDS_SPEC), [entries]);
   if (entries.length === 0) {
     return (
       <TugStateLine role="status">

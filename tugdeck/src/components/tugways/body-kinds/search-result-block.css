@@ -126,15 +126,10 @@ body {
   font-size: var(--tugx-block-code-font-size);
 }
 
-/* Embedded variant — composed inside a host that already paints a
- * container and a header. Drop the standalone frame so the list sits
- * flush. Reset values, not theme-tunable knobs. */
-.tugx-search[data-embedded="true"] {
-  margin: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
+/* Embedded under a host chrome, the frame drops so the body sits flush:
+ * `.tugx-body-kind[data-embedded="true"]` in
+ * `affordances/body-kind-strip.css`, which the root wears beside its own
+ * class. */
 
 .tugx-search[data-empty="true"] {
   display: none;
@@ -144,17 +139,8 @@ body {
 
 /* The strip itself — sticky, flex, the shared padding, surface and type —
    is `.tugx-block-strip` in `styles/tugx-block.css`, which the header wears
-   beside its own class. */
-
-/* @tug-renders-on: --tugx-block-strip-bg */
-.tugx-search-label {
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tugx-block-text-color);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 40%;
-}
+   beside its own class. The label (at the width the block passes) and the
+   spacer rules are `BodyKindStrip`'s, in `affordances/body-kind-strip.css`. */
 
 /* The counts are a meta run at the strip's own size. */
 .tugx-search-count {
@@ -165,10 +151,6 @@ body {
 .tugx-search-truncation {
   white-space: nowrap;
   color: var(--tugx-block-tone-caution-color);
-}
-
-.tugx-search-header-spacer {
-  flex: 1 1 auto;
 }
 
 /* ---------- File-header row ---------- */

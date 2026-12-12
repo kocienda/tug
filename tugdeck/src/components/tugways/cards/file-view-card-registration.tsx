@@ -17,7 +17,7 @@ import { registerCard } from "@/card-registry";
 import type { CardIdentityFacts } from "@/card-registry";
 import { parkedBagPath } from "@/lib/card-identity";
 import { basename } from "@/lib/display-path";
-import { getOpenFileViewCard } from "@/lib/file-view-open-registry";
+import { getOpenCard } from "@/lib/open-card-registry";
 import {
   CONTENT_WIDTH_COMFY_PX,
   CONTENT_WIDTH_SLIM_PX,
@@ -26,7 +26,7 @@ import { FileViewCardContent } from "./file-view-card";
 
 /** What a mounted viewer holds — the open registry's bound path. */
 function liveFileViewIdentity(cardId: string): CardIdentityFacts | null {
-  const path = getOpenFileViewCard(cardId)?.getPath() ?? null;
+  const path = getOpenCard("file-view", cardId)?.getPath() ?? null;
   if (path === null) return null;
   return { title: basename(path), path };
 }

@@ -98,7 +98,7 @@ const ACTIVE_HIGHLIGHT = "transcript-find-active";
 /**
  * Stamped on the clamp that holds the ACTIVE match, and
  * nowhere else. A collapsed tool header clamps its command to a few lines
- * (`tool-call-header-clamp`), but the text past the clamp is still in the
+ * (`ToolHeaderDetail`'s text, or `tool-call-header-clamp`), but the text past the clamp is still in the
  * DOM and still projected, so a match there is counted, addressed and
  * ranged — over glyphs the reader cannot see, at a rect that overlaps the
  * rows below. `block-header.css` lifts the clamp while this attribute is
@@ -111,7 +111,8 @@ const ACTIVE_HIGHLIGHT = "transcript-find-active";
  * so the active match reveals the row it landed in.
  */
 const FIND_UNCLAMP_ATTR = "data-tugx-find-unclamp";
-const HEADER_CLAMP_SELECTOR = ".tool-call-header-clamp, .tugx-chart-table";
+const HEADER_CLAMP_SELECTOR =
+  ".tugx-toolheader-detail-text, .tool-call-header-clamp, .tugx-chart-table";
 
 /** What the painter needs each paint — supplied by the transcript host. */
 export interface FindPaintInput {

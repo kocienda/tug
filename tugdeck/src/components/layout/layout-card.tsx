@@ -123,6 +123,7 @@
  */
 
 import "./layout-card.css";
+import { TugRailCard, TugRailCardContent } from "@/components/tugways/tug-rail-card-shell";
 
 import React, {
   memo,
@@ -1592,8 +1593,9 @@ export function LayoutContent(
 
   return (
     <ResponderScope>
-      <div
+      <TugRailCard
         className="layouts-section"
+        crossingScroller={false}
         data-testid="layout-card-section"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
@@ -1602,10 +1604,9 @@ export function LayoutContent(
             rhythm of its own, so this element's border-box height is exactly
             what the card paints — which is what the rail measures and stands
             it at. */}
-        <div
+        <TugRailCardContent
           className="layouts-content"
           data-testid="layout-card-content"
-          data-card-content=""
         >
         {/* The figure: the drawing, and the places standing on it. They are
             siblings rather than nested because the drawing is `aria-hidden` —
@@ -1914,8 +1915,8 @@ export function LayoutContent(
           })}
         </TugSettingsGrid>
         ) : null}
-        </div>
-      </div>
+        </TugRailCardContent>
+      </TugRailCard>
     </ResponderScope>
   );
 }

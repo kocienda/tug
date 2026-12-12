@@ -30,7 +30,7 @@
  *
  * @covers tugdeck/src/lib/open-file-in-card.ts
  * @covers tugdeck/src/lib/file-kinds.ts
- * @covers tugdeck/src/lib/file-view-open-registry.ts
+ * @covers tugdeck/src/lib/open-card-registry.ts
  * @covers tugdeck/src/components/tugways/cards/file-view-card.tsx
  * @covers tugdeck/src/components/tugways/cards/pdf-view.tsx
  * @covers tugdeck/src/lib/card-title-store.ts
