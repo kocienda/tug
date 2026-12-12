@@ -34,8 +34,8 @@
  * What is open is the card's: it holds whether the cycle is open, which of
  * its arcs are, and whether its map is put away, and persists them. A press
  * changes what is open at once, in place, and the section animates; the card
- * fits itself to it in the press's frame. A cycle standing alone (a spike)
- * holds its own, in `CycleRailAlone`.
+ * fits itself to it in the press's frame. A cycle standing alone holds its
+ * own, in `CycleRailAlone`.
  *
  * What the lines say and what a press does is in `cycle-lines.ts`.
  *
@@ -513,7 +513,7 @@ const ALONE_SECTION = "cycle";
 
 /**
  * A cycle standing alone, off the card: its own accordion, holding what is
- * open itself. For a spike or a gallery that mounts one cycle.
+ * open itself. For a gallery that mounts one cycle.
  */
 export function CycleRailAlone({
   onDropAll,

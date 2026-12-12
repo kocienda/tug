@@ -24,9 +24,9 @@
  * standing where it was planted: nothing interpolates a rectangle's position
  * or size ([B01]), so the run reads as the classic Mac OS zoom, a trail of
  * frames, rather than a box that slides. What it keeps of the classic and
- * what it leaves were settled in the Zoom Rects spike
- * (`spikes/spike-zoom-rects.tsx`) on 2026-12-09, at the user's direction,
- * after the classic run, built figure for figure from Apple's `ZoomRecter`
+ * what it leaves were settled in the Zoom Rects spike on 2026-12-09, at the
+ * user's direction, after the classic run, built figure for figure from
+ * Apple's `ZoomRecter`
  * sample, read on the deck as sluggish and coarse:
  *
  * - **Eight frames in 350ms** ({@link ZOOM_STEPS},

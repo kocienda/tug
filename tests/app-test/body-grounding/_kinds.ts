@@ -12,7 +12,7 @@
  * sheet, no field, it never crosses). The README's row table is this table
  * read the other way.
  *
- * The maker kinds — gallery, spike and fixture cards — share one registration
+ * The maker kinds — gallery and fixture cards — share one registration
  * shape, so the gallery's `gallery-buttons` card stands for all of them.
  *
  * The module imports nothing, so the card-DOM census can read the kinds' root

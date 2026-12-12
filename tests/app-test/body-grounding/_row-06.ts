@@ -31,11 +31,13 @@ export const A = "row06-a";
 export const B = "row06-b";
 
 /** The parts the row's sweep is cut into, each one launch inside the budget. */
-export type Part = "file-window" | "edit-clipboard" | "edit-text" | "text" | "view" | "view-themes" | "view-sidebars-1" | "view-sidebars-2" | "go";
+export type Part = "file-window" | "edit-clipboard" | "edit-text" | "text" | "view" | "view-themes-1" | "view-themes-2" | "view-sidebars-1" | "view-sidebars-2" | "go";
 
 const CLIPBOARD = /^edit\.(cut|copy|copyAlternate|paste|pasteAsPlainText|pasteAsQuote|delete|selectAll)$/;
 const SIDEBARS_1 = /^view\.sidebar\.(dashes|jots|layout)\./;
 const THEMES = /^view\.(theme\.|nextTheme$|applyThemeToAllWorkspaces$)/;
+/** The first half of View › Theme: the themes named `a` to `h`; the second takes the rest. */
+const THEMES_1 = /^view\.theme\.[a-h]/;
 
 /**
  * Which items of the File, Edit, Text, View, Go and Window menus each part takes,
@@ -49,7 +51,8 @@ const PARTS: Readonly<Record<Part, (id: string) => boolean>> = {
   "edit-text": (id) => id.startsWith("edit.") && !CLIPBOARD.test(id),
   text: (id) => id.startsWith("text."),
   view: (id) => id.startsWith("view.") && !id.startsWith("view.sidebar.") && !THEMES.test(id),
-  "view-themes": (id) => THEMES.test(id),
+  "view-themes-1": (id) => THEMES_1.test(id),
+  "view-themes-2": (id) => THEMES.test(id) && !THEMES_1.test(id),
   "view-sidebars-1": (id) => SIDEBARS_1.test(id),
   "view-sidebars-2": (id) => id.startsWith("view.sidebar.") && !SIDEBARS_1.test(id),
   go: (id) => id.startsWith("go."),

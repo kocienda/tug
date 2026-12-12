@@ -1,15 +1,14 @@
 /**
- * card-taxonomy.test.ts — the three kinds of card stay in their three homes.
+ * card-taxonomy.test.ts — the two kinds of maker card stay in their two homes.
  *
  * The Component Gallery accumulated three different kinds of thing wearing one
  * prefix: exemplary demos of established `Tug*` components (what the gallery is
  * for), app-test fixtures, and design spikes. This test is what stops that from
- * happening again — a fixture added to the gallery, or a spike registered under
- * the wrong family, fails here rather than being noticed by a reviewer some
- * months later.
+ * happening again — a fixture added to the gallery fails here rather than being
+ * noticed by a reviewer some months later.
  *
- * The prefix IS the taxonomy: `gallery-*` is an exemplary demo, `spike-*` is a
- * design spike, `fixture-*` is a card whose only consumer is the test harness.
+ * The prefix IS the taxonomy: `gallery-*` is an exemplary demo, and `fixture-*`
+ * is a card whose only consumer is the test harness.
  */
 
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -20,14 +19,12 @@ import {
   type CardRegistration,
 } from "@/card-registry";
 import { registerGalleryCards } from "@/components/tugways/cards/gallery-registrations";
-import { registerSpikeCards, SPIKES } from "@/spikes/spike-registry";
 import { registerFixtureCards } from "@/fixtures/fixture-registrations";
 
 // bun shares module state across test files, so register from scratch.
 beforeAll(() => {
   _resetForTest();
   registerGalleryCards();
-  registerSpikeCards();
   registerFixtureCards();
 });
 
@@ -87,45 +84,5 @@ describe("card taxonomy", () => {
     const ids = new Set(allRegistrations().map((reg) => reg.componentId));
     const survivors = MOVED_OUT_OF_GALLERY.filter((id) => ids.has(id));
     expect(survivors).toEqual([]);
-  });
-
-  test("every spike registers under the spike family", () => {
-    const spikes = allRegistrations().filter((reg) =>
-      reg.componentId.startsWith("spike-"),
-    );
-    expect(spikes.length).toBeGreaterThan(0);
-    for (const reg of spikes) {
-      expect(reg.family).toBe("spike");
-      expect(reg.acceptsFamilies).toEqual(["spike"]);
-    }
-  });
-
-  test("every id an app-test seeds resolves to a registration", () => {
-    // seedDeckState resolves componentIds against the live registry, so a
-    // renamed card whose seed site was missed shows up as a card that will not
-    // mount. These are the ids the app-tests name; they are pinned here so the
-    // rename stays honest without needing the real app to say so.
-    const SEEDED_BY_APP_TESTS = ["spike-session-identity"];
-    for (const componentId of SEEDED_BY_APP_TESTS) {
-      const reg = allRegistrations().find((r) => r.componentId === componentId);
-      expect(reg, `${componentId} must be registered`).toBeDefined();
-      expect(reg?.contentFactory).toBeTypeOf("function");
-    }
-  });
-
-  test("the spikes index card is registered and mountable", () => {
-    const home = allRegistrations().find(
-      (reg) => reg.componentId === "spike-home",
-    );
-    expect(home).toBeDefined();
-    expect(home?.contentFactory).toBeTypeOf("function");
-    expect(home?.defaultMeta.title).toBe("Spikes");
-  });
-
-  test("the spikes index lists its spikes alphabetized by title", () => {
-    // Hunting down an unsorted list for the spike you want is the thing this
-    // pins against; the registry sorts, so array position is never the order.
-    const titles = SPIKES.map((def) => def.title);
-    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
   });
 });

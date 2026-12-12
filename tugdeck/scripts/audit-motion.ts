@@ -1590,14 +1590,6 @@ export const LAYOUT_MOTION_CARVE_OUTS: ReadonlyMap<string, LayoutMotionCarveOut>
       },
     ],
     [
-      "tugdeck/src/spikes/spike-time-popup.css",
-      {
-        properties: ["width", "flex-basis"],
-        ending:
-          "main-thread by design: the TIME popup spike's row bars and wall-clock strip following their values, as the shipped popover's strip does",
-      },
-    ],
-    [
       "tugdeck/src/components/tugways/chrome/session-thinking-block.css",
       {
         properties: ["grid-template-rows"],

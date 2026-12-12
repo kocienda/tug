@@ -315,5 +315,5 @@ preference, not a law.
   offending rule *also* declare a type property is what keeps the guard off them.
 - **Keyword `vertical-align`.** See rule (iii).
 - **The bundled faces.** See the metrics table above.
-- **`tugdeck/src/spikes/`** and `tugdeck/src/fixtures/` — exploratory surfaces,
-  outside the guard's scan roots.
+- **`tugdeck/src/fixtures/`** — test-harness surfaces, outside the guard's scan
+  roots.

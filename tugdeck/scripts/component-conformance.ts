@@ -21,8 +21,8 @@
  * Rules:
  *
  *  - **T01 internal-import.** Outside the primitives and the exempt set
- *    (everything under `internal/`, `cards/gallery-*.tsx`, `src/spikes/`,
- *    tests), no import resolves under `components/tugways/internal/`. The
+ *    (everything under `internal/`, `cards/gallery-*.tsx`, tests), no import
+ *    resolves under `components/tugways/internal/`. The
  *    internal building blocks are reached through the public primitives.
  *  - **T02 primitive-store.** A top-level primitive imports no domain store:
  *    `lib/…-store…`, `deck-store-registry` or `connection-singleton`. The
@@ -120,7 +120,7 @@ function isTugTsx(file: string): boolean {
   return base.startsWith("tug-") && base.endsWith(".tsx") && !base.endsWith(".test.tsx");
 }
 
-/** Files T01 does not read: `internal/`, gallery cards, spikes and tests. */
+/** Files T01 does not read: `internal/`, gallery cards and tests. */
 export function isT01Exempt(file: string): boolean {
   const base = path.posix.basename(file);
   return (
@@ -128,7 +128,6 @@ export function isT01Exempt(file: string): boolean {
     (path.posix.dirname(file) === `${TUGWAYS}/cards` &&
       base.startsWith("gallery-") &&
       base.endsWith(".tsx")) ||
-    file.startsWith(`${SRC}/spikes/`) ||
     file.split("/").includes("__tests__") ||
     /\.test\.tsx?$/.test(base)
   );

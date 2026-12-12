@@ -1,7 +1,7 @@
 /**
  * kind-gallery-buttons.test.ts — the maker kinds are bodies, with the
- * gallery's TugPushButton card standing for them: the gallery, spike and
- * fixture cards share one registration shape and one door (maker tooling),
+ * gallery's TugPushButton card standing for them: the gallery and fixture
+ * cards share one registration shape and one door (maker tooling),
  * and whatever is true of this one's body is true of theirs.
  *
  * One body gallery card, seeded with maker tooling on:
@@ -16,7 +16,6 @@
  *
  * @covers tugdeck/src/components/tugways/cards/gallery-registrations.tsx
  * @covers tugdeck/src/components/tugways/cards/gallery-push-button.tsx
- * @covers tugdeck/src/spikes/spike-registry.tsx
  * @covers tugdeck/src/fixtures/fixture-registrations.tsx
  */
 

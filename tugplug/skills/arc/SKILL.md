@@ -261,6 +261,4 @@ Then, in a few sentences:
 
 ## When to reach for something else
 
-Something the user mostly wants to *look at* — a layout, a treatment, a shape whose answer is visual — belongs at `/tugplug:spike-card`.
-
 **The stage skills are not among the alternatives.** `arc-devise`, `arc-review`, `arc-implement`, and `arc-audit` are stages of an arc, and each refuses to run outside one — they are internal machinery rather than doors, and there is no one-stage arc for a typed invocation to land in. A plan that exists and wants reviewing, or a ledger that exists and wants walking, is an arc that is resumed with `tugtool arc run <name>`.

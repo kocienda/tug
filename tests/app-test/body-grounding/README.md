@@ -263,4 +263,4 @@ asked nothing only the shell answers.
 | `kind-singletons.test.ts` (About) | About | the host's build identity, relayed in the body's context | none of its own; the shell's tab wears the title it published |
 | `kind-singletons.test.ts` (Hello) | Hello | its line | none |
 | `kind-singletons.test.ts` (devtools) | devtools | the followed Session body's inspection and the shell's log, both relayed | the Telemetry and Log tabs; closing the card stops the relay |
-| `kind-gallery-buttons.test.ts` | the maker kinds (gallery, spike, fixture), by `gallery-buttons` | its own sections | the view toggle flips in the body |
+| `kind-gallery-buttons.test.ts` | the maker kinds (gallery, fixture), by `gallery-buttons` | its own sections | the view toggle flips in the body |

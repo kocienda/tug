@@ -697,7 +697,9 @@ impl WorkspaceRegistry {
             .cloned()
             .collect();
         for key in unwanted {
-            let Some(held) = holds.remove(&key) else { continue };
+            let Some(held) = holds.remove(&key) else {
+                continue;
+            };
             // A concurrent sweep may have removed the entry since the retain
             // above, or a session reopened it under a fresh one; either way
             // this hold's reference is already gone, and nothing is released.

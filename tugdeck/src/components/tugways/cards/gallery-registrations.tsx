@@ -17,10 +17,9 @@
  *
  * ## What does not
  *
- * - A **design spike** — an exploratory surface, a layout idea, a settled
- *   reference that began as one. Those live in `tugdeck/src/spikes/`, which has
- *   its own registry, its own `sp-*` layout vocabulary, and its own door onto
- *   the deck. See `spikes/README.md`.
+ * - A **design spike** — an exploratory surface or a layout idea. Spikes were
+ *   retired once every surface they explored had shipped; the shipped surface
+ *   is the record.
  * - An **app-test fixture** — a card whose only consumer is the test harness.
  *   Those live in `tugdeck/src/fixtures/`, are all `hidden`, and are reachable
  *   only through `seedDeckState`.

@@ -737,7 +737,7 @@ interface CardPlaceBadgeProps {
  * member arrives or leaves, so a bar that took them as props re-rendered on
  * every survivor of a close. Read here, through the deck store ([L02]), a
  * close re-renders this badge on the panes whose place it changed, and
- * nothing else of their bars. A bar with no deck behind it (a spike) passes
+ * nothing else of their bars. A bar with no deck behind it passes
  * no `placePaneId` and the badge draws from the props.
  */
 const CardPlaceBadge = memo(function CardPlaceBadge({
@@ -1081,9 +1081,8 @@ function CardTitleBarBody({
   // it is about (see `openCloseConfirm`). The bar reads nothing else off it.
   //
   // Read off the context directly rather than through `useDeckManager`, which
-  // throws when there is no provider — `spike-card-chrome` mounts real title
-  // bars outside any deck, and a bar with no deck behind it simply has no
-  // reveal to ask for.
+  // throws when there is no provider — a title bar mounted outside any deck
+  // simply has no reveal to ask for.
   const deck = useContext(CardDeckContext);
   // The workspaces and the place are facts of the whole deck, read off the
   // deck a listing card sees; a page that provides none has neither.
@@ -1368,8 +1367,8 @@ function CardTitleBarBody({
         deck.revealCard(activeCardId);
       }
       // Off this bar's own ancestor rather than a document-wide selector: a
-      // title bar standing outside a deck at all — the component gallery, a
-      // spike — finds nothing and opens immediately, which is right.
+      // title bar standing outside a deck at all — the component gallery —
+      // finds nothing and opens immediately, which is right.
       const canvas =
         barElRef.current?.closest<HTMLElement>(
           "[data-deck-canvas-background]",

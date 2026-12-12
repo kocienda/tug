@@ -91,13 +91,13 @@ final class MenuBarBuilderTests: XCTestCase {
         let released = build(makerMode: false, debugProfile: false, updaterActive: false)
         check("no maker mode hides the Maker menu", makerMenu(released)?.isHidden == true)
         check("an inactive updater hides Check for Updates…", item(released.mainMenu, "app.checkForUpdates")?.isHidden == true)
-        for id in ["maker.galleryCard", "maker.helloCard", "maker.spikesCard", "maker.newCardInPane"] {
+        for id in ["maker.galleryCard", "maker.helloCard", "maker.newCardInPane"] {
             check("a release profile builds no \(id)", item(released.mainMenu, id) == nil)
         }
         check("a release profile keeps the rest of the Maker menu", item(released.mainMenu, "maker.sourceTree") != nil)
         let openRows = rows(open.mainMenu, path: "").count
         let releasedRows = rows(released.mainMenu, path: "").count
-        check("only the four creators and their separator leave", openRows - releasedRows == 5, "saw \(openRows - releasedRows)")
+        check("only the three creators and their separator leave", openRows - releasedRows == 4, "saw \(openRows - releasedRows)")
     }
 
     static let table: [String] = [
@@ -262,7 +262,6 @@ final class MenuBarBuilderTests: XCTestCase {
         "Maker | ---",
         "Maker | New Component Gallery Card | - | newComponentGalleryCard: | maker.galleryCard",
         "Maker | New Hello World Card | ⌥⇧⌘n | newHelloWorldCard: | maker.helloCard",
-        "Maker | New Spikes Card | - | newSpikesCard: | maker.spikesCard",
         "Maker | New Card in Active Pane | ⌘t | addCardToActivePane: | maker.newCardInPane",
         "Maker | ---",
         "Maker | Source Tree... | - | sourceTree: | maker.sourceTree",

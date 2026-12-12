@@ -96,8 +96,6 @@ const CITATION = "tugtool/stocky-pixie (f6e43925)";
 const NAME = "Parser fix";
 const SENTINEL = "at0376-sentinel-nothing-copied";
 
-const SPIKE_CARD = '[data-card-id="G"]';
-const CHIP = `${SPIKE_CARD} [data-slot="tug-session-identity"][data-tier="chip"]`;
 const MENU = '[data-slot="tug-editor-context-menu"]';
 const COMPOSER = '[data-card-id="A"] [data-slot="tug-text-editor"] .cm-content';
 /** The bound Session card's masthead title — the third way into the atom copy. */
@@ -133,12 +131,6 @@ function deckShape() {
   return {
     cards: [
       { id: "A", componentId: "session", title: "Session", closable: true },
-      {
-        id: "G",
-        componentId: "spike-session-identity",
-        title: "Session Identity",
-        closable: true,
-      },
     ],
     panes: [
       {
@@ -149,15 +141,6 @@ function deckShape() {
         activeCardId: "A",
         title: "",
         acceptsFamilies: ["standard"],
-      },
-      {
-        id: "p2",
-        position: { x: 20, y: 470 },
-        size: { width: 700, height: 420 },
-        cardIds: ["G"],
-        activeCardId: "G",
-        title: "",
-        acceptsFamilies: ["spike"],
       },
     ],
     activePaneId: "p1",
@@ -175,57 +158,20 @@ describe.skipIf(!SHOULD_RUN)("at0376 — the session atom on the clipboard", () 
       try {
         await app.seedDeckState({ state: deckShape(), focusCardId: "A" });
         await waitForBodyReady(app, "A");
-        await waitForBodyReady(app, "G");
         await app.bindSession("A", {
           tugSessionId: SESSION_ID,
           projectDir: "/Users/tester/src/tugtool",
         });
         await publishSessionUpdated(app, { tag: TAG, name: null, name_user_set: false });
-        await app.body("G").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(CHIP)}) !== null`,
-          { timeoutMs: 20_000 },
-        );
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(COMPOSER)}) !== null`,
           { timeoutMs: 20_000 },
         );
 
-        // Right-click on the chip offers the session's menu — the affordance
-        // every Tug chip has, and the reason the hover surface is a tooltip
-        // rather than a placard. Assert the menu exists with an enabled
-        // `Copy as Atom`, which is the item this file's write is behind; the
-        // rest of the menu (the go-to verb, the citation, the id) is
-        // `useSessionIdentityMenu`'s and is pinned by at0387.
-        await app.body("G").evalJS<null>(`(function(){
-          var chip = document.querySelector(${JSON.stringify(CHIP)});
-          var r = chip.getBoundingClientRect();
-          chip.dispatchEvent(new MouseEvent("contextmenu", {
-            bubbles: true,
-            clientX: Math.round(r.left + r.width / 2),
-            clientY: Math.round(r.top + r.height / 2),
-          }));
-          return null;
-        })()`);
-        // The chip's menu is raised in the page the chip is in.
-        await app.body("G").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(MENU)}) !== null`,
-          { timeoutMs: 8_000 },
-        );
-        const copyItem = await app.body("G").evalJS<{ label: string; disabled: string }>(
-          `(function(){
-            var item = document.querySelector(
-              ${JSON.stringify(MENU)} + ' [data-item-action="copy-session-atom"]');
-            if (item === null) throw new Error("the chip's menu has no atom copy");
-            return {
-              label: item.textContent || "",
-              disabled: item.getAttribute("aria-disabled") || "",
-            };
-          })()`,
-        );
-        expect(copyItem.label).toContain("Copy as Atom");
-        expect(copyItem.disabled).not.toBe("true");
-        await app.nativeKey("Escape");
-
+        // The chip's menu, with its enabled `Copy as Atom` that this file's
+        // write is behind, is `useSessionIdentityMenu`'s and is pinned on the
+        // Overview's chip by at0387.
+        //
         // ---- A. Copy the atom; the plain-text flavor is the citation. ------
         //
         // The WRITE is what this gates, so it is driven at the production

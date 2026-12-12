@@ -61,7 +61,6 @@ describe("the card kinds every page registers", () => {
       "registerCommitCard",
       "registerHelpCard",
       "registerGalleryCards",
-      "registerSpikeCards",
       "registerFixtureCards",
     ]);
   });

@@ -1649,10 +1649,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         sendControl("show-card", params: ["component": "hello"])
     }
 
-    @objc func newSpikesCard(_ sender: Any) {
-        sendControl("show-card", params: ["component": "spike-home"])
-    }
-
     @objc func newSessionCard(_ sender: Any) {
         sendControl("show-card", params: ["component": "session"])
     }

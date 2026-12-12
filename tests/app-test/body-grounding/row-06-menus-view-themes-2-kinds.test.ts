@@ -1,6 +1,7 @@
 /**
- * row-06-menus-view-themes-kinds.test.ts — every item of View › Theme
- * performs with the body of each other kind first responder.
+ * row-06-menus-view-themes-2-kinds.test.ts — the rest of View › Theme (the
+ * themes named i to z, Next Theme, Apply To All Workspaces) performs with the
+ * body of each other kind first responder.
  *
  * A piece of row 6 ([B02] row 6); the sweep and its parts are `_row-06.ts`'s.
  *
@@ -14,4 +15,4 @@
 
 import { describeKindsSweep } from "./_row-06";
 
-describeKindsSweep("view-themes", "View › Theme");
+describeKindsSweep("view-themes-2", "View › Theme, i to z");
