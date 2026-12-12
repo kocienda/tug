@@ -32,7 +32,6 @@ import React, { useCallback, useMemo } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { ExternalLink, FolderOpen, Brain } from "lucide-react";
 
-import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import {
   TugListView,
@@ -43,7 +42,6 @@ import {
 import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import type { SessionMetadataStore } from "@/lib/session-metadata-store";
 import {
   type MemoryDestination,
@@ -51,7 +49,7 @@ import {
 } from "@/lib/memory-destinations";
 import { openPathInOS } from "@/lib/os-open";
 import { useHostFacts } from "@/lib/host-facts-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 // ---------------------------------------------------------------------------
 // useMemorySheet — the card-hosted /memory sheet
@@ -184,30 +182,17 @@ function MemorySheetBody({
   );
 
   // Author the controls into the sheet's trapped focus mode: Tab walks the file
-  // list → Done, with Done seeded as the live default (filled+ring) on open.
+  // list → Done, with Done (the scaffold's) seeded as the live default
+  // (filled+ring) on open.
   const focusGroup = React.useId();
   const LIST_ORDER = 0;
   const DONE_ORDER = 1;
-  useSeedKeyView(`${focusGroup}:${DONE_ORDER}`);
 
   return (
     <TugSheetScaffold
       className="memory-sheet"
       header={header}
-      footer={
-        <div className="tug-sheet-actions">
-          <TugPushButton
-            size="sm"
-            emphasis="primary"
-            onClick={() => onClose()}
-            data-testid="memory-done"
-            focusGroup={focusGroup}
-            focusOrder={DONE_ORDER}
-          >
-            Done
-          </TugPushButton>
-        </div>
-      }
+      done={{ testId: "memory-done", onPress: () => onClose(), focusGroup, focusOrder: DONE_ORDER }}
     >
       <TugListView<MemoryDataSource>
         scrollKey="memory-sheet"

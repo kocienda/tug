@@ -11,7 +11,7 @@
  * composer and leaves the send to the user.
  *
  * Compositional — composes `TugSheet` (via the card's shared `showSheet`),
- * `TugSheetScaffold`, `ChartBlock` and `TugPushButton`; composed children keep
+ * `TugSheetScaffold`, `CatalogSheetRow`, `ChartBlock` and `TugPushButton`; composed children keep
  * their own tokens ([L20]).
  *
  * Laws: [L02] store reads via `useSyncExternalStore`, [L06] appearance stays in
@@ -38,7 +38,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef } from "react";
-import { TugLabel } from "../tug-label";
+import { CatalogSheetRow } from "./catalog-sheet-row";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
@@ -47,14 +47,13 @@ import { useResponderChain } from "@/components/tugways/responder-chain-provider
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import {
   recipeFace,
   recipeSections,
   useChartRecipes,
   type RecipeRow,
 } from "@/lib/chart-recipes-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 /** The card command behind the menu row and the chord. `/viz` stays the skill's. */
 export const VISUALIZE_DATA_COMMAND = "visualize-data";
@@ -145,9 +144,6 @@ function DataVisualizationSheetBody({
     });
   }, [manager, onClose]);
 
-  const doneFocusGroup = React.useId();
-  useSeedKeyView(`${doneFocusGroup}:0`);
-
   let notice: string | null = null;
   if (projectDir === null) notice = "No project is open.";
   else if (rows === null) notice = listFailure !== null ? `Could not read the recipes: ${listFailure}` : "Reading the recipes…";
@@ -156,20 +152,9 @@ function DataVisualizationSheetBody({
   return (
     <TugSheetScaffold
       className="data-visualization-sheet"
-      footer={
-        <div className="data-visualization-sheet-footer">
-          <TugPushButton
-            size="sm"
-            emphasis="primary"
-            onClick={() => onClose()}
-            data-testid="data-visualization-done"
-            focusGroup={doneFocusGroup}
-            focusOrder={0}
-          >
-            Done
-          </TugPushButton>
-        </div>
-      }
+      done={{ testId: "data-visualization-done", onPress: () => onClose() }}
+      scrollbarLane
+      footerGap="xl"
     >
       <div className="data-visualization-sheet-body" data-testid="data-visualization-sheet">
         {notice !== null ? (
@@ -216,34 +201,29 @@ function RecipeRowView({
   onDraw: (name: string) => void;
 }): React.ReactElement {
   const face = recipeFace(row);
-  const Icon = formIcon(row.form);
   return (
-    <div className="data-visualization-sheet-row" data-tugx-recipe={row.name} data-tugx-recipe-state={face.state}>
-      <div className="data-visualization-sheet-title">
-        <div className="data-visualization-sheet-heading">
-          <Icon className="data-visualization-sheet-icon" size={16} aria-hidden />
-          <div className="data-visualization-sheet-name">{row.name}</div>
-        </div>
-        {face.sampled ? (
-          <TugLabel size="2xs" volume="eyebrow" className="data-visualization-sheet-sample-mark">Sample</TugLabel>
-        ) : null}
-      </div>
-      <div className="data-visualization-sheet-text">
-        <div className="data-visualization-sheet-tells">{row.tells}</div>
-        {face.line !== null ? <div className="data-visualization-sheet-line">{face.line}</div> : null}
-        <div className="data-visualization-sheet-actions">
-          <TugPushButton size="sm" emphasis="outlined" onClick={() => onDraw(row.name)} data-testid={`data-visualization-draw-${row.name}`}>
-            Visualize…
-          </TugPushButton>
-        </div>
-      </div>
-      <div className="data-visualization-sheet-figure">
-        {face.spec === null ? (
+    <CatalogSheetRow
+      data-tugx-recipe={row.name}
+      data-tugx-recipe-state={face.state}
+      name={row.name}
+      icon={formIcon(row.form)}
+      sampled={face.sampled}
+      figure="chart"
+      figureContent={
+        face.spec === null ? (
           <div className="data-visualization-sheet-running">Running…</div>
         ) : (
           <ChartBlock source={JSON.stringify(face.spec)} thumbnail />
-        )}
-      </div>
-    </div>
+        )
+      }
+      button={
+        <TugPushButton size="sm" emphasis="outlined" onClick={() => onDraw(row.name)} data-testid={`data-visualization-draw-${row.name}`}>
+          Visualize…
+        </TugPushButton>
+      }
+    >
+      <div className="data-visualization-sheet-tells">{row.tells}</div>
+      {face.line !== null ? <div className="data-visualization-sheet-line">{face.line}</div> : null}
+    </CatalogSheetRow>
   );
 }

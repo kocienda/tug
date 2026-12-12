@@ -126,7 +126,7 @@ body {
   pointer-events: none !important;
 }
 
-/* `DialogCancelResponder`'s wrapper: an element for the chain to find, and
+/* `TugModalPanel`'s responder cancel wrapper: an element for the chain to find, and
    nothing for layout — the panel lays out its children as if it were absent. */
 .tug-dialog-cancel-responder {
   display: contents;
@@ -212,7 +212,7 @@ body {
  *
  * An alert raised from inside a card rests on that card's modal rest line — the
  * bottom edge of the view slot, the top of Z2 — like every other modal surface
- * on the card ([B01]; the constant is `cards/modal-rest-line.ts`). `bottom` and
+ * on the card ([B01]; the constant is `tug-modal-rest-line.ts`). `bottom` and
  * `left` are inline px values measured off the line by the effect in
  * `tug-alert.tsx`, so all this rule does is stand the centred geometry down:
  * `top` yields to the measured `bottom`, and the transform keeps the horizontal
@@ -423,6 +423,26 @@ body {
 .tug-alert-actions {
   display: flex;
   justify-content: flex-end;
+  gap: var(--tugx-alert-space-a);
+}
+
+/* The alert sheet's choice form with a leading choice: that choice sits
+   alone at the leading edge and the rest group at the trailing edge. */
+.tug-alert-actions[data-has-leading] {
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tugx-alert-space-b);
+}
+
+/* With an icon drawn, the leading choice respects the icon column (classic
+   Mac HIG): it starts where the text starts — icon width + icon↔text gap —
+   not under the icon. Same tokens the alert-scale header consumes. */
+.tug-alert-actions[data-has-leading][data-has-icon] {
+  padding-left: calc(var(--tugx-header-icon-alert) + var(--tugx-header-gap-alert));
+}
+
+.tug-alert-actions-trailing {
+  display: flex;
   gap: var(--tugx-alert-space-a);
 }
 

@@ -82,6 +82,7 @@ import { BlockStrip } from "@/components/tugways/blocks/block-strip";
 import { TugFilterField } from "@/components/tugways/tug-filter-field";
 import type { TugFilterFieldDelegate } from "@/components/tugways/tug-filter-field";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { TugOptionGroup } from "@/components/tugways/tug-option-group";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useCommitMetaFields } from "@/lib/commit-meta-fields";
@@ -426,8 +427,8 @@ export function SessionHistoryView({
           follows the sheet-gallery spec (`.tug-sheet-actions`: right-aligned,
           sheet spacing). */}
       {onClose !== undefined ? (
-        <div
-          className="session-history-view-footer tug-sheet-actions"
+        <TugSheetActions
+          className="session-history-view-footer"
           ref={responderRef as (el: HTMLDivElement | null) => void}
         >
           {/* The metadata toggles hold the footer's leading edge, opposite
@@ -458,7 +459,7 @@ export function SessionHistoryView({
           >
             Done
           </TugPushButton>
-        </div>
+        </TugSheetActions>
       ) : null}
     </ResponderScope>
   );

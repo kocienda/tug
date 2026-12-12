@@ -32,7 +32,7 @@
 /* ---- The layer ----
  *
  * A child of the canvas overlay root, which is where the pill portals and where
- * `update-tug.tsx` points its Radix portal — so this layer, the wizard's scrim
+ * `TugModalPanel` points its Radix portal — so this layer, the wizard's scrim
  * and the wizard's panel are three siblings in one stacking context. 99992 is
  * what clears the other two: the scrim's 99990 and the content's 99991, the
  * literals `tug-alert.css` writes for the same reason.

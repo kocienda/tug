@@ -51,7 +51,6 @@ import {
 import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import {
   type SkillInventoryEntry,
   type SkillsInventoryStore,
@@ -60,7 +59,7 @@ import {
   skillSourceLabel,
   skillsSummaryLine,
 } from "@/lib/skills-inventory-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 /** The no-payload fallback, one array so the data source below holds across renders. */
 const NO_SKILLS: readonly SkillInventoryEntry[] = [];
@@ -196,10 +195,6 @@ function SkillsSheetBody({
     () => skillsInventoryStore.requestInventory(),
     [skillsInventoryStore],
   );
-  // Seed the Done button as the sheet's live default (filled+ring) on open.
-  const doneFocusGroup = React.useId();
-  useSeedKeyView(`${doneFocusGroup}:0`);
-
   const skills = snapshot.payload?.skills ?? NO_SKILLS;
   const dataSource = useMemo(() => new StaticListDataSource(skills, SKILLS_SPEC), [skills]);
 
@@ -268,20 +263,7 @@ function SkillsSheetBody({
     <TugSheetScaffold
       className="skills-sheet"
       header={header}
-      footer={
-        <div className="tug-sheet-actions">
-          <TugPushButton
-            size="sm"
-            emphasis="primary"
-            onClick={() => onClose()}
-            data-testid="skills-done"
-            focusGroup={doneFocusGroup}
-            focusOrder={0}
-          >
-            Done
-          </TugPushButton>
-        </div>
-      }
+      done={{ testId: "skills-done", onPress: () => onClose() }}
     >
       {body}
     </TugSheetScaffold>

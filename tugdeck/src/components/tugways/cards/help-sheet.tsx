@@ -45,7 +45,6 @@ import { StaticListDataSource } from "@/components/tugways/static-list-data-sour
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { TugTabBar } from "@/components/tugways/tug-tab-bar";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import type { CardState } from "@/layout-tree";
@@ -63,7 +62,7 @@ import type {
   SessionMetadataSnapshot,
   SessionMetadataStore,
 } from "@/lib/session-metadata-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 // ---------------------------------------------------------------------------
 // Tabs — a fixed, non-closable in-sheet tab set ([permission-rules-editor] idiom)
@@ -184,16 +183,17 @@ function HelpSheetBody({
   });
 
   // Author the controls into the sheet's trapped focus mode: Tab walks the tab
-  // bar → Done, with Done seeded as the live default (filled+ring) on open.
+  // bar → Done, with Done (the scaffold's) seeded as the live default
+  // (filled+ring) on open.
   const focusGroup = useId();
   const TABBAR_ORDER = 0;
   const DONE_ORDER = 1;
-  useSeedKeyView(`${focusGroup}:${DONE_ORDER}`);
 
   return (
     <ResponderScope>
       <TugSheetScaffold
         className="help-sheet"
+        headerGap="lg"
         header={
           <TugTabBar
             stackId="help"
@@ -207,20 +207,7 @@ function HelpSheetBody({
             focusOrder={TABBAR_ORDER}
           />
         }
-        footer={
-          <div className="tug-sheet-actions">
-            <TugPushButton
-              size="sm"
-              emphasis="primary"
-              onClick={() => onClose()}
-              data-testid="help-done"
-              focusGroup={focusGroup}
-              focusOrder={DONE_ORDER}
-            >
-              Done
-            </TugPushButton>
-          </div>
-        }
+        done={{ testId: "help-done", onPress: () => onClose(), focusGroup, focusOrder: DONE_ORDER }}
       >
         {tab === "general" ? (
           <GeneralPanel docPath={docPath} />

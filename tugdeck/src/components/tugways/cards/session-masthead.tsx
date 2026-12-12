@@ -82,7 +82,7 @@ import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPressable } from "@/components/tugways/tug-pressable";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import {
   TugPopover,
@@ -602,11 +602,7 @@ function TelemetryDirectoriesRow({
   const directories = metadata !== null ? own : body;
   const rules = useProjectRules(metadata !== null ? projectDir : "", directories);
   const lines = useRef(new Map<string, HTMLElement>());
-  const [pending, setPending] = React.useState<{
-    directory: string;
-    origin: DirectoryOrigin;
-    anchor: HTMLElement;
-  } | null>(null);
+  const { ask, confirmPopover } = useTugConfirm({ side: "bottom", align: "start", arrow: true });
   if (directories.length === 0) return null;
   const folders = directories.map((dir) => ({
     dir,
@@ -615,11 +611,22 @@ function TelemetryDirectoriesRow({
         ? null
         : classifyDirectory({ directory: dir, sessionDirectories: directories, rules, home }),
   }));
-  const ask = (dir: string, origin: DirectoryOrigin): void => {
+  const askRemoval = (dir: string, origin: DirectoryOrigin): void => {
     const remover = cardId === undefined ? undefined : directoryRemover(cardId);
     const anchor = lines.current.get(dir);
     if (remover === undefined || anchor === undefined || !remover.ready()) return;
-    setPending({ directory: dir, origin, anchor });
+    void ask(
+      {
+        message: REMOVAL_TITLE,
+        confirmLabel: "Remove",
+        cancelLabel: "Cancel",
+        confirm: { role: "danger" },
+      },
+      { anchor },
+    ).then((ok) => {
+      if (!ok || cardId === undefined) return;
+      void directoryRemover(cardId)?.remove(dir, origin);
+    });
   };
   return (
     <TugKeyValueRow
@@ -640,33 +647,12 @@ function TelemetryDirectoriesRow({
                   data-slot="session-masthead-telemetry-remove"
                   data-path={dir}
                   aria-label={`Remove ${displayPath(dir, home)}`}
-                  onClick={() => ask(dir, origin)}
+                  onClick={() => askRemoval(dir, origin)}
                 />
               ) : null}
             </span>
           ))}
-          <TugConfirmPopover
-            open={pending !== null}
-            anchorEl={pending?.anchor ?? null}
-            message={
-              pending === null
-                ? ""
-                : REMOVAL_TITLE
-            }
-            confirmLabel="Remove"
-            cancelLabel="Cancel"
-            confirm={{ role: "danger" }}
-            side="bottom"
-            align="start"
-            arrow
-            onConfirm={() => {
-              const armed = pending;
-              setPending(null);
-              if (armed === null || cardId === undefined) return;
-              void directoryRemover(cardId)?.remove(armed.directory, armed.origin);
-            }}
-            onCancel={() => setPending(null)}
-          />
+          {confirmPopover}
         </>
       }
       trailingClassName="session-masthead-telemetry-action"

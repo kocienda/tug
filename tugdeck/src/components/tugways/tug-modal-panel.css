@@ -1,0 +1,70 @@
+/* tug-modal-panel.css — what the app-modal shell adds to the alert's own
+ * classes (`tug-alert.css`, which the panel imports and leaves unchanged).
+ *
+ * The alert chrome — the scrim, the content box, its z-index, entrance
+ * keyframes and closed-state rules — stays in `tug-alert.css`. This file holds
+ * what only the panel's parameters ask for. [L06] [L20] */
+
+/* `width="wide"`: the setup wizards' 560px column. */
+.tug-alert-content.tug-modal-panel[data-width="wide"] {
+  max-width: 560px;
+}
+
+/* A multi-paragraph message (`messageAs="div"`, the gates): the paragraphs
+   take the message's own rhythm. */
+.tug-modal-panel .tug-alert-message > p {
+  margin: 0 0 12px;
+}
+
+.tug-modal-panel .tug-alert-message > p:last-child {
+  margin-bottom: 0;
+}
+
+/*
+ * The zoom in (`zoom`): the panel is held hidden while the caller's zoom
+ * rectangles start, then comes up under the last of them. Two marks, which
+ * the content's ref callback writes: `hold` from the mount, hidden with no
+ * animation at all, so the box measured for the run is the panel at its real
+ * size; then `run` when the rectangles plant, the alert's own entrance, its
+ * fade and its settle from `scale(0.96)`, held off to the run's last
+ * two-fifths so it finishes with the run (`zoom-rects.css` publishes both
+ * figures). `backwards` holds it at `opacity: 0` through the delay; the
+ * shorthand resets what the alert's own entrance wrote. Neither mark is set
+ * when no run would plant. Compound with the alert class so it outranks the
+ * alert's rest-line entrance whatever the bundle order.
+ */
+@keyframes tug-modal-panel-zoom-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.tug-alert-content.tug-modal-panel[data-zoom="hold"][data-state="open"] {
+  animation: none;
+  opacity: 0;
+}
+
+.tug-alert-content.tug-modal-panel[data-zoom="run"][data-state="open"] {
+  animation:
+    tug-modal-panel-zoom-in var(--tugx-zoom-surface-fade, 140ms) ease-out
+    var(--tugx-zoom-surface-delay, 210ms) backwards;
+}
+
+/*
+ * `zoom.scrim`: the scrim wears the panel's marks and its timing, so the
+ * deck dims as the panel comes up. Out, the shared exit fades both together.
+ */
+@keyframes tug-modal-panel-scrim-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.tug-alert-overlay.tug-modal-panel-scrim[data-zoom="hold"][data-state="open"] {
+  animation: none;
+  opacity: 0;
+}
+
+.tug-alert-overlay.tug-modal-panel-scrim[data-zoom="run"][data-state="open"] {
+  animation:
+    tug-modal-panel-scrim-in var(--tugx-zoom-surface-fade, 140ms) ease-out
+    var(--tugx-zoom-surface-delay, 210ms) backwards;
+}

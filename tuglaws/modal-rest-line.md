@@ -8,7 +8,7 @@ A Session card is a transcript. Content arrives at the bottom, the history scrol
 
 That edge is `.session-view-slot`'s bottom — the top of the Z2 status bar, or the top of the find bar while the bar is open, since the find bar is a flow sibling between the slot and Z2 and therefore inside neither. It is one line for the whole card, so no call site has to decide where its surface belongs.
 
-The line has a name: `MODAL_REST_LINE` in `tugdeck/src/components/tugways/cards/modal-rest-line.ts`. Pass it, never the literal selector — the constant is what makes this a rule rather than a coincidence that eleven files agree.
+The line has a name: `MODAL_REST_LINE` in `tugdeck/src/components/tugways/tug-modal-rest-line.ts`. Pass it, never the literal selector — the constant is what makes this a rule rather than a coincidence that eleven files agree.
 
 ## Taking the line
 

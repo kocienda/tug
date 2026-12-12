@@ -66,6 +66,8 @@ import React, { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef
 import { Share } from "lucide-react";
 
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
+import { TugSheetHeader } from "@/components/tugways/tug-sheet-header";
 import { useFocusManager } from "@/components/tugways/use-focusable";
 import { TugChoiceGroup, type TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { SHARE_ACTION_LABELS, ShareActionRow, StableLabel } from "./share-parts";
@@ -311,66 +313,66 @@ export function SessionShareView({
               the buttons: the count, Select All and Clear All at its right,
               the buttons flush right and the count growing leftward from
               them, so nothing moves as the count changes. */}
-          <div
-            className="session-share-view__header tug-sheet-header"
-            data-has-description="true"
-            data-icon-tone="active"
-          >
-            <div className="tug-sheet-icon" aria-hidden="true">
-              <Share />
-            </div>
-            <div className="tug-sheet-heading">
-              <div className="session-share-view__title-row">
-                <div className="tug-sheet-title">Share Turns</div>
-                <div className="session-share-view__marks" data-testid="session-share-marks">
-                  <span className="session-share-view__count" data-testid="session-share-count">
-                    {shareCountLabel(count)}
-                  </span>
-                  <TugPushButton
-                    size="sm"
-                    emphasis="outlined"
-                    role="action"
-                    onClick={onMarkAll}
-                    focusGroup={focusGroup}
-                    focusOrder={ORDER.selectAll}
-                    data-testid="session-share-mark-all"
-                  >
-                    Select All
-                  </TugPushButton>
-                  <TugPushButton
-                    size="sm"
-                    emphasis="outlined"
-                    role="action"
-                    disabled={count === 0}
-                    onClick={() => store.clearMarks()}
-                    focusGroup={focusGroup}
-                    focusOrder={ORDER.clearAll}
-                    data-testid="session-share-clear"
-                  >
-                    Clear All
-                  </TugPushButton>
-                </div>
+          <TugSheetHeader
+            className="session-share-view__header"
+            icon={<Share />}
+            iconTone="active"
+            title="Share Turns"
+            trailing={
+              <div className="session-share-view__marks" data-testid="session-share-marks">
+                <span className="session-share-view__count" data-testid="session-share-count">
+                  {shareCountLabel(count)}
+                </span>
+                <TugPushButton
+                  size="sm"
+                  emphasis="outlined"
+                  role="action"
+                  onClick={onMarkAll}
+                  focusGroup={focusGroup}
+                  focusOrder={ORDER.selectAll}
+                  data-testid="session-share-mark-all"
+                >
+                  Select All
+                </TugPushButton>
+                <TugPushButton
+                  size="sm"
+                  emphasis="outlined"
+                  role="action"
+                  disabled={count === 0}
+                  onClick={() => store.clearMarks()}
+                  focusGroup={focusGroup}
+                  focusOrder={ORDER.clearAll}
+                  data-testid="session-share-clear"
+                >
+                  Clear All
+                </TugPushButton>
               </div>
-              <p className="tug-sheet-description" data-testid="session-share-instruction">
+            }
+            description={
+              <span data-testid="session-share-instruction">
                 Check the box at the right of each turn you want to share. Shift-click a box to select
                 every turn between it and the last one you clicked, or use the buttons above to
                 select turns.
-              </p>
-            </div>
-          </div>
+              </span>
+            }
+          />
           {/* Done at the left; Next in the action button's seat, as wide. */}
-          <div className="share-parts__actions tug-sheet-actions">
-            <TugPushButton
-              size="sm"
-              emphasis="outlined"
-              role="action"
-              onClick={onDone}
-              focusGroup={focusGroup}
-              focusOrder={ORDER.pickDone}
-              data-testid="session-share-done"
-            >
-              Done
-            </TugPushButton>
+          <TugSheetActions
+            className="share-parts__actions"
+            leading={
+              <TugPushButton
+                size="sm"
+                emphasis="outlined"
+                role="action"
+                onClick={onDone}
+                focusGroup={focusGroup}
+                focusOrder={ORDER.pickDone}
+                data-testid="session-share-done"
+              >
+                Done
+              </TugPushButton>
+            }
+          >
             <span className="share-parts__go">
               <TugPushButton
                 size="sm"
@@ -386,7 +388,7 @@ export function SessionShareView({
                 <StableLabel label="Next" labels={ACTION_LABELS} />
               </TugPushButton>
             </span>
-          </div>
+          </TugSheetActions>
         </div>
         {/* Step 2: format and send. */}
         <div
@@ -395,36 +397,28 @@ export function SessionShareView({
           data-showing={picking ? "false" : "true"}
           inert={picking}
         >
-          <div
-            className="session-share-view__header tug-sheet-header"
-            data-has-description="true"
-            data-icon-tone="active"
-          >
-            <div className="tug-sheet-icon" aria-hidden="true">
-              <Share />
-            </div>
-            <div className="tug-sheet-heading">
-              <div className="session-share-view__title-row">
-                <div className="tug-sheet-title">Share Turns</div>
-                <div className="session-share-view__marks">
-                  <TugPushButton
-                    size="sm"
-                    emphasis="outlined"
-                    role="action"
-                    onClick={() => store.setStep("pick")}
-                    focusGroup={focusGroup}
-                    focusOrder={ORDER.changeTurns}
-                    data-testid="session-share-change-turns"
-                  >
-                    Change Turns
-                  </TugPushButton>
-                </div>
+          <TugSheetHeader
+            className="session-share-view__header"
+            icon={<Share />}
+            iconTone="active"
+            title="Share Turns"
+            trailing={
+              <div className="session-share-view__marks">
+                <TugPushButton
+                  size="sm"
+                  emphasis="outlined"
+                  role="action"
+                  onClick={() => store.setStep("pick")}
+                  focusGroup={focusGroup}
+                  focusOrder={ORDER.changeTurns}
+                  data-testid="session-share-change-turns"
+                >
+                  Change Turns
+                </TugPushButton>
               </div>
-              <p className="tug-sheet-description" data-testid="session-share-selection">
-                {selectionLine}
-              </p>
-            </div>
-          </div>
+            }
+            description={<span data-testid="session-share-selection">{selectionLine}</span>}
+          />
           {/* Include and Format on one line when they fit, stacked when not;
               Include's label in the icon column either way. */}
           <div className="session-share-view__form" ref={formRef} data-testid="session-share-form">

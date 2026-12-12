@@ -1,7 +1,7 @@
 /**
  * TugAlert — App-modal dialog for critical interruptions requiring explicit user response.
  *
- * Wraps @radix-ui/react-alert-dialog. Exposes a single ergonomic entry
+ * Draws on `TugModalPanel`, the app-modal shell. Exposes a single ergonomic entry
  * point: the imperative Promise API via `TugAlertHandle.alert(options)`.
  * Two usage patterns:
  *
@@ -26,9 +26,9 @@
  * `data-responder-id`) and lands back on the alert's own handler — the
  * same short self-loop used by TugConfirmPopover. [L11]
  *
- * The Radix `Dialog.Close` wrappers around both buttons are retained so
+ * The panel's `TugModalPanelClose` wrappers around both buttons are retained so
  * the built-in close affordance continues to work. When Radix's internal
- * click fires `onOpenChange(false)` alongside our chain dispatch, the
+ * click fires the panel's cancel alongside our chain dispatch, the
  * second resolveAndClose call is a no-op because the resolver ref was
  * already nulled by the first.
  *
@@ -51,6 +51,7 @@
  * Laws: [L06] appearance via CSS,
  *       [L11] controls emit actions; responders handle actions,
  *       [L16] pairings declared,
+ *       [L14] the panel's exit and Radix Presence own the motion,
  *       [L19] component authoring guide,
  *       [L20] token sovereignty (composes TugButton)
  *
@@ -62,36 +63,22 @@
 import "./tug-alert.css";
 
 import React from "react";
-// Plain Dialog, not AlertDialog (the keyboard is engine
-// state): AlertDialog.Content force-focuses its Cancel button on open from
-// an internal composed handler that runs regardless of the user handler's
-// `preventDefault` — a raw focus write the engine cannot prevent, only
-// correct (one ledgered steal per alert open, forever). Dialog.Content's
-// open-autofocus IS preventable, so the engine owns the landing. The
-// alertdialog semantics AlertDialog provided are kept explicit below:
-// `role="alertdialog"` on the content, and outside interactions never
-// dismiss (`onInteractOutside` prevented).
-import * as AlertDialog from "@radix-ui/react-dialog";
 import { Info, TriangleAlert } from "lucide-react";
 import { sizedIcon } from "./internal/sized-icon";
 import { TugPushButton } from "./tug-push-button";
 import { TugListRow } from "./tug-list-row";
-import { isCancelChordEvent } from "./keymap-registry";
 import type { TugButtonEmphasis, TugButtonRole } from "./internal/tug-button";
 import { suppressButtonFocusShift } from "./internal/safari-focus-shift";
 import { useResponderChain } from "./responder-chain-provider";
-import { useOptionalResponder } from "./use-responder";
 import { useItemGroupKeyboard } from "./use-item-group-keyboard";
 import { TUG_ACTIONS } from "./action-vocabulary";
-import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { layoutPxOf, layoutRectOf } from "@/lib/page-zoom-store";
-import { MODAL_REST_LINE } from "./cards/modal-rest-line";
-import { useFocusTrap } from "./use-focus-trap";
-import { useOverlayExit } from "./overlay-motion";
-import { useFocusManager } from "./use-focusable";
+import { MODAL_REST_LINE } from "./tug-modal-rest-line";
+import { TugModalPanel, TugModalPanelClose } from "./tug-modal-panel";
 import { useSpatialOrder } from "./use-spatial-order";
 import type { SpatialOrder, SpatialSeam } from "./spatial-order";
 import { cn } from "@/lib/utils";
+import type { TugConfirmOptions } from "./use-tug-confirm";
 
 /**
  * The alert's `onMouseDown` focus-shift guard, public for a feature that
@@ -254,7 +241,7 @@ export interface TugAlertProps
  * ---------------------------------------------------------------------------*/
 
 /**
- * TugAlert — app-modal dialog composing Radix AlertDialog.
+ * TugAlert — app-modal dialog drawn on TugModalPanel.
  *
  * Use `ref.current.alert(options)` for the imperative Promise API, or
  * mount under `TugAlertProvider` and call `useTugAlert()` for the
@@ -275,7 +262,6 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
     },
     ref,
   ) {
-    const overlayRoot = useCanvasOverlay();
     const [open, setOpen] = React.useState(false);
 
     // The committed selection in the rich chooser (`choose()` with icon/description
@@ -319,9 +305,7 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
     // the primary handler directly.
     const manager = useResponderChain();
 
-    const fallbackResponderId = React.useId();
     const fallbackSenderId = React.useId();
-    const responderId = fallbackResponderId;
     const senderId = senderIdProp ?? fallbackSenderId;
 
     // Primary handler — resolves the pending promise and closes the
@@ -372,59 +356,15 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
       resolveAndClose(dismissValueRef.current);
     }, [resolveAndClose]);
 
-    // Register the alert as a chain responder so the buttons inside
-    // the portaled content can dispatch confirmDialog / cancelDialog
-    // and have the walk land back here. Tolerant of no-provider
-    // contexts.
-    const { responderRef } = useOptionalResponder({
-      id: responderId,
-      actions: {
-        [TUG_ACTIONS.CONFIRM_DIALOG]: handleConfirmAction,
-        [TUG_ACTIONS.CANCEL_DIALOG]: handleCancelAction,
-      },
-    });
-
-    // Engine focus trap: the alert is the last dismissable surface that
-    // sat entirely outside the engine model — "single authority" is false while
-    // it does. Push a trapped mode while open so the engine's Escape ladder owns
-    // its Escape (calling `handleCancelAction`, the same cancel its CANCEL_DIALOG
-    // handler / Radix dismissal ran), the key view is captured/restored on close,
-    // and the close-focus DOM write is the trap's single teardown writer wired to
-    // `AlertDialog.Content` below. App-modal blocking is unchanged — Radix's own
-    // overlay + focus scope still block everything; only Escape routing moves.
-    //
-    // Active for as long as the alert is ON SCREEN (`shown`), not for as long as
-    // it is open: the key view's ring and the default button's double ring are
-    // projected only while this mode is current, so a trap that popped when the
-    // answer came would strip both rings from a panel still fading out. Nothing
-    // is released early by popping sooner anyway — Radix's focus scope holds DOM
-    // focus inside the panel until it unmounts.
+    // The panel's content element, received through `contentRef`: the rest-line
+    // geometry below writes to it. The responder for `confirmDialog` /
+    // `cancelDialog`, the focus trap and its Escape ladder, and the exit all
+    // live in the panel; the alert hands it the two handlers.
     const contentElRef = React.useRef<HTMLDivElement | null>(null);
-    const scrimElRef = React.useRef<HTMLDivElement | null>(null);
-
-    // ---- The exit ([B02] of the overlay-exits brief) ----
-    //
-    // The answer comes first and the close after the motion: `resolveAndClose`
-    // resolves the caller's promise and drops `open` at once, and Radix keeps
-    // the dialog for as long as `shown` holds, which is the length of the
-    // overlays' shared exit (`overlay-motion.ts`) — the panel leaving
-    // by the shape it arrived by, the scrim fading with it. The exit settles
-    // on its own `finished` or on a deadline, whichever is first, and only
-    // then does Radix close; its closed state still names no animation, so
-    // the unmount is synchronous and the body lock always comes off
-    // (`tug-alert.css` records why). An `alert()` raised mid-exit calls the
-    // exit off and the panel stays.
-    const { shown } = useOverlayExit({
-      open,
-      panelRef: contentElRef,
-      scrimRef: scrimElRef,
-    });
-
-    const { FocusModeScope, onCloseAutoFocus } = useFocusTrap({
-      active: shown,
-      deferDomFocusToTeardown: true,
-      onEscapeDismiss: handleCancelAction,
-    });
+    const chainActions = React.useMemo(
+      () => ({ [TUG_ACTIONS.CONFIRM_DIALOG]: handleConfirmAction }),
+      [handleConfirmAction],
+    );
 
     // ---- The card's modal rest line ([B01]) ----
     //
@@ -617,7 +557,6 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
     // seed the engine key view on the default control at open — the ring rests
     // there and the default button promotes to its live/filled style.
     // Danger keeps Return safe by defaulting to Cancel when present.
-    const focusManager = useFocusManager();
     const buttonFocusGroup = React.useId();
     const actionCount = actionButtons.length;
 
@@ -675,33 +614,17 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
       : mode === "confirm" && confirmButtonRole === "danger" && hasCancel
         ? CANCEL_ORDER
         : (actionButtons.find((b) => b.isDefault)?.order ?? CANCEL_ORDER);
-    const handleOpenAutoFocus = React.useCallback(
-      (event: Event) => {
-        // Stop Radix's own first-focusable walk; the engine drives focus.
-        event.preventDefault();
-        focusManager?.place(null, { kind: "focus-key", focusKey: `${buttonFocusGroup}:${defaultButtonOrder}` }, { modality: "keyboard" });
-      },
-      [focusManager, buttonFocusGroup, defaultButtonOrder],
-    );
 
     // IMPORTANT: Never clear overrideRef during close. The exit animation
     // needs the override values to stay so the content doesn't revert to
     // singleton defaults while fading out. Overrides are cleared on next open
     // (the imperative alert() sets fresh overrides before opening).
 
-    // Radix-level dismissal (Escape via DismissableLayer, Cmd+. via
-    // onKeyDown, AlertDialog.Close/Action built-in close) routes
-    // through here. Convert any open→false transition to a cancel so
-    // the pending promise resolves with false. The cancel-and-close is
-    // idempotent, so Radix's own close after a chain-dispatched
-    // confirm is a no-op.
-    function handleOpenChange(nextOpen: boolean) {
-      if (!nextOpen) {
-        resolveAndClose(false);
-        return;
-      }
-      setOpen(nextOpen);
-    }
+    // Every dismissal — Escape through the trap's ladder, Cmd+., a built-in
+    // Close, `cancelDialog` on the chain — arrives as the panel's cancel,
+    // `handleCancelAction`, which resolves the mode's own negative value
+    // (`false` for `alert()`, `null` for `choose()`). It is idempotent, so
+    // Radix's own close after a chain-dispatched confirm is a no-op.
 
     // Button onClick handlers. Dispatch through the chain (for keyboard/
     // responder consistency) AND resolve directly. The direct call is what
@@ -730,170 +653,114 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
     }
 
     return (
-      <AlertDialog.Root open={shown} onOpenChange={handleOpenChange}>
-        <AlertDialog.Portal container={overlayRoot}>
-          <AlertDialog.Overlay ref={scrimElRef} className="tug-alert-overlay" />
-          <AlertDialog.Content
-            ref={(el: HTMLDivElement | null) => {
-              (responderRef as (node: HTMLDivElement | null) => void)(el);
-              contentElRef.current = el;
-            }}
-            className={cn("tug-alert-content", className)}
-            data-slot="tug-alert"
-            {...rest}
-            // The alertdialog semantics AlertDialog used to provide, kept
-            // explicit on the plain Dialog primitive: the role, and
-            // outside interactions never dismiss — the user must respond.
-            role="alertdialog"
-            onInteractOutside={(e) => e.preventDefault()}
-            onMouseDown={suppressButtonFocusShift}
-            // The engine seeds the default button as the key view; stop
-            // Radix's own first-focusable walk so the two don't fight.
-            onOpenAutoFocus={handleOpenAutoFocus}
-            // Suppress Radix's own Escape — the engine's Escape ladder owns
-            // it via the trap's `onEscapeDismiss` (above).
-            onEscapeKeyDown={(e) => e.preventDefault()}
-            // The trap is the single close-focus DOM writer at teardown.
-            onCloseAutoFocus={onCloseAutoFocus}
-            onKeyDown={(e) => {
-              // Cmd+. dismisses (macOS convention) — treat as cancel. Stays
-              // chain-routed; only Escape moved to the engine ladder (#non-goals).
-              if (isCancelChordEvent(e)) {
-                e.preventDefault();
-                handleOpenChange(false);
-              }
-            }}
-          >
-            <FocusModeScope>
-            {/* The alert's own key sink: Radix AlertDialog's trapped
-                FocusScope refocuses into itself whenever focus leaves it, so
-                the engine's park must land INSIDE the jail — the engine
-                always parks at the innermost mounted sink (see
-                KEY_SINK_ATTRIBUTE). Without this, every park while the
-                alert is open is answered by a raw Radix refocus onto the
-                first tabbable button. */}
-            <div
-              data-tug-key-sink=""
-              tabIndex={-1}
-              className="tug-key-sink"
-              aria-label="Keyboard"
-            />
-            {/* Registers the button-row arrow ring against the alert's trap
-                mode. Must mount INSIDE FocusModeScope so the context-form
-                `useSpatialOrder` reads the trap scope, not the outer one. */}
-            <AlertSpatialOrder order={buttonSpatialOrder} />
-            {/* Classic Mac HIG layout: icon left, text right, buttons bottom-right */}
-            <div
-              className="tug-alert-body"
-              data-scale="alert"
-              data-has-message={message ? "true" : undefined}
-            >
-              {iconNode && (
-                <div className="tug-alert-icon" aria-hidden="true">
-                  {/* The icon box owns the size (see tugx-header.css); the
-                      svg fills it. */}
-                  {sizedIcon(iconNode, "100%")}
-                </div>
+      <TugModalPanel
+        open={open}
+        cancel={{ via: "trap", onCancel: handleCancelAction }}
+        chainActions={chainActions}
+        // The engine seeds the key view on the default control at open.
+        initialFocus={`${buttonFocusGroup}:${defaultButtonOrder}`}
+        icon={iconNode}
+        title={title}
+        message={message || undefined}
+        headerScale="alert"
+        contentRef={contentElRef}
+        className={cn(className)}
+        data-slot="tug-alert"
+        {...rest}
+        onMouseDown={suppressButtonFocusShift}
+        footer={
+          richRows ? (
+            // The rich chooser's action bar: Cancel on the left, the ringed
+            // default OK on the right. OK commits the highlighted row.
+            <>
+              {hasCancel && (
+                <TugModalPanelClose asChild>
+                  <TugPushButton
+                    size="sm"
+                    emphasis="outlined"
+                    onClick={onCancelClick}
+                    focusGroup={buttonFocusGroup}
+                    focusOrder={RICH_CANCEL_ORDER}
+                  >
+                    {cancelLabel}
+                  </TugPushButton>
+                </TugModalPanelClose>
               )}
-              <div className="tug-alert-text">
-                <AlertDialog.Title className="tug-alert-title">
-                  {title}
-                </AlertDialog.Title>
-                {message && (
-                  <AlertDialog.Description className="tug-alert-message">
-                    {message}
-                  </AlertDialog.Description>
-                )}
-              </div>
-            </div>
-            {richRows ? (
-              // Rich chooser: a selectable list of rows (leading icon + title +
-              // description) that only *highlights* on click / arrow, with an
-              // action bar below — Cancel on the left, the ringed default OK on the
-              // right. OK commits the highlighted row; a double-click commits
-              // directly.
-              <>
-                <AlertChoiceList
-                  choices={override?.choices ?? []}
+              <TugModalPanelClose asChild>
+                <TugPushButton
+                  size="sm"
+                  emphasis="primary"
+                  role="action"
+                  persistentDefaultRing
+                  onClick={onConfirmClick}
                   focusGroup={buttonFocusGroup}
-                  order={RICH_ROWS_ORDER}
-                  selectedId={selectedChoiceId}
-                  onSelect={handleSelectChoice}
-                  onActivate={handleActivateChoice}
-                />
-                <div className="tug-alert-actions">
-                  {hasCancel && (
-                    <AlertDialog.Close asChild>
-                      <TugPushButton
-                        size="sm"
-                        emphasis="outlined"
-                        onClick={onCancelClick}
-                        focusGroup={buttonFocusGroup}
-                        focusOrder={RICH_CANCEL_ORDER}
-                      >
-                        {cancelLabel}
-                      </TugPushButton>
-                    </AlertDialog.Close>
-                  )}
-                  <AlertDialog.Close asChild>
-                    <TugPushButton
-                      size="sm"
-                      emphasis="primary"
-                      role="action"
-                      persistentDefaultRing
-                      onClick={onConfirmClick}
-                      focusGroup={buttonFocusGroup}
-                      focusOrder={RICH_OK_ORDER}
-                    >
-                      {confirmLabel}
-                    </TugPushButton>
-                  </AlertDialog.Close>
-                </div>
-              </>
-            ) : (
-              <div className="tug-alert-actions">
-                {hasCancel && (
-                  <AlertDialog.Close asChild>
-                    <TugPushButton
-                      size="sm"
-                      emphasis="outlined"
-                      onClick={onCancelClick}
-                      focusGroup={buttonFocusGroup}
-                      focusOrder={CANCEL_ORDER}
-                    >
-                      {cancelLabel}
-                    </TugPushButton>
-                  </AlertDialog.Close>
-                )}
-                {actionButtons.map((b) => {
-                  const button = (
-                    <TugPushButton
-                      size="sm"
-                      emphasis={b.emphasis}
-                      role={b.role}
-                      onClick={b.onClick}
-                      focusGroup={buttonFocusGroup}
-                      focusOrder={b.order}
-                    >
-                      {b.label}
-                    </TugPushButton>
-                  );
-                  // Exactly one action button is the semantic Radix Action (the
-                  // Return default); the rest are plain buttons in the arrow ring.
-                  return b.isDefault ? (
-                    <AlertDialog.Close asChild key={b.key}>
-                      {button}
-                    </AlertDialog.Close>
-                  ) : (
-                    <React.Fragment key={b.key}>{button}</React.Fragment>
-                  );
-                })}
-              </div>
-            )}
-            </FocusModeScope>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+                  focusOrder={RICH_OK_ORDER}
+                >
+                  {confirmLabel}
+                </TugPushButton>
+              </TugModalPanelClose>
+            </>
+          ) : (
+            <>
+              {hasCancel && (
+                <TugModalPanelClose asChild>
+                  <TugPushButton
+                    size="sm"
+                    emphasis="outlined"
+                    onClick={onCancelClick}
+                    focusGroup={buttonFocusGroup}
+                    focusOrder={CANCEL_ORDER}
+                  >
+                    {cancelLabel}
+                  </TugPushButton>
+                </TugModalPanelClose>
+              )}
+              {actionButtons.map((b) => {
+                const button = (
+                  <TugPushButton
+                    size="sm"
+                    emphasis={b.emphasis}
+                    role={b.role}
+                    onClick={b.onClick}
+                    focusGroup={buttonFocusGroup}
+                    focusOrder={b.order}
+                  >
+                    {b.label}
+                  </TugPushButton>
+                );
+                // Exactly one action button is the semantic Radix Close (the
+                // Return default); the rest are plain buttons in the arrow ring.
+                return b.isDefault ? (
+                  <TugModalPanelClose asChild key={b.key}>
+                    {button}
+                  </TugModalPanelClose>
+                ) : (
+                  <React.Fragment key={b.key}>{button}</React.Fragment>
+                );
+              })}
+            </>
+          )
+        }
+      >
+        {/* Registers the button-row arrow ring against the panel's trap
+            mode. Must mount INSIDE the trap's FocusModeScope (the panel puts
+            its children there) so the context-form `useSpatialOrder` reads
+            the trap scope, not the outer one. */}
+        <AlertSpatialOrder order={buttonSpatialOrder} />
+        {richRows && (
+          // Rich chooser: a selectable list of rows (leading icon + title +
+          // description) that only *highlights* on click / arrow. OK commits
+          // the highlighted row; a double-click commits directly.
+          <AlertChoiceList
+            choices={override?.choices ?? []}
+            focusGroup={buttonFocusGroup}
+            order={RICH_ROWS_ORDER}
+            selectedId={selectedChoiceId}
+            onSelect={handleSelectChoice}
+            onActivate={handleActivateChoice}
+          />
+        )}
+      </TugModalPanel>
     );
   },
 );
@@ -1059,21 +926,13 @@ function AlertSpatialOrder({ order }: { order: SpatialOrder }): null {
  * TugAlertContext + TugAlertProvider + useTugAlert
  * ---------------------------------------------------------------------------*/
 
-/** What `useTugAlert()`'s function takes. */
-export interface TugAlertOptions {
-  title?: string;
-  message?: string | React.ReactNode;
-  confirmLabel?: string;
-  cancelLabel?: string | null;
-  confirm?: { role?: TugButtonRole };
-  /** Icon element override; `null` for none. Defaults to a role-based icon. */
-  icon?: React.ReactNode;
-  /**
-   * Takes the question back: aborting closes the alert as {@link TugAlertHandle.dismiss}
-   * does, and the promise resolves false. For an asker whose reason to ask has gone.
-   */
-  signal?: AbortSignal;
-}
+/**
+ * What `useTugAlert()`'s function takes: the one confirmation options type.
+ * `signal` takes the question back — aborting closes the alert as
+ * {@link TugAlertHandle.dismiss} does, and the promise resolves false. The
+ * icon defaults to a role-based one.
+ */
+export type TugAlertOptions = TugConfirmOptions;
 
 /** Shape of the context value provided by TugAlertProvider. */
 interface TugAlertContextValue {
@@ -1157,9 +1016,17 @@ export function TugAlertRelayProvider({ showAlert, children }: TugAlertRelayProv
  * ```
  */
 export function useTugAlert(): (options?: TugAlertOptions) => Promise<boolean> {
-  const ctx = React.useContext(TugAlertContext);
-  if (!ctx) {
+  const showAlert = useOptionalTugAlert();
+  if (!showAlert) {
     throw new Error("useTugAlert must be used within a TugAlertProvider");
   }
-  return ctx.showAlert;
+  return showAlert;
+}
+
+/**
+ * The same function, or `null` outside a provider — for a hook that asks
+ * through the alert only sometimes and must not throw where it never does.
+ */
+export function useOptionalTugAlert(): ((options?: TugAlertOptions) => Promise<boolean>) | null {
+  return React.useContext(TugAlertContext)?.showAlert ?? null;
 }

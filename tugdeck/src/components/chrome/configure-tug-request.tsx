@@ -23,12 +23,12 @@ import { useConfigureTugRequest, openConfigureTugOnDemand } from "@/lib/configur
 import { getConnection } from "@/lib/connection-singleton";
 import { cardServicesStore } from "@/lib/card-services-store";
 import { useCardDeck } from "@/card-deck-context";
-import { useTugAlert } from "../tugways/tug-alert";
+import { useTugConfirm } from "../tugways/use-tug-confirm";
 
 export function ConfigureTugRequest(): null {
   const nonce = useConfigureTugRequest();
   const deck = useCardDeck();
-  const showAlert = useTugAlert();
+  const { ask } = useTugConfirm();
   const handledRef = useRef(0);
 
   useEffect(() => {
@@ -62,13 +62,13 @@ export function ConfigureTugRequest(): null {
     let cancelled = false;
     void (async () => {
       const plural = running.length === 1 ? "session is" : "sessions are";
-      const confirmed = await showAlert({
+      const confirmed = await ask({
         title: "Stop Work and Open Setup?",
         message: `${running.length} ${plural} still working. Setup takes over the whole app, so those turns will stop.`,
         confirmLabel: "Stop and Open Setup",
         cancelLabel: "Cancel",
         confirm: { role: "danger" },
-      });
+      }, "alert");
       if (cancelled || !confirmed) return;
       // Stop the turns before the wizard covers them, so nothing is left
       // running behind a modal the user can't see past. Guarded: a card whose
@@ -87,7 +87,7 @@ export function ConfigureTugRequest(): null {
     return () => {
       cancelled = true;
     };
-  }, [nonce, showAlert, deck]);
+  }, [nonce, ask, deck]);
 
   return null;
 }

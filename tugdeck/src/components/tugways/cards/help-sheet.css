@@ -3,12 +3,9 @@
    composed TugSheet; the tab strip from TugTabBar; rows from TugListRow;
    buttons from TugPushButton. Composed children keep their own tokens [L20]. */
 
-/* Layout (fixed tab strip → scrolling panel → fixed Done) comes from the
-   composed TugSheetScaffold; the help sheet adds the strip→body gap and its
-   own panel typography below. */
-.help-sheet .tug-sheet-scaffold-header {
-  margin-bottom: 0.75rem;
-}
+/* Layout (fixed tab strip → scrolling panel → fixed Done) and the strip→body
+   gap come from the composed TugSheetScaffold (`headerGap`); the help sheet
+   adds its own panel typography below. */
 
 /* ── General panel ──────────────────────────────────────────────────────── */
 

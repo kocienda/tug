@@ -29,13 +29,14 @@ import React from "react";
 
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugPushButton } from "../tug-push-button";
+import { TugSheetActions } from "../tug-sheet-actions";
 import { useTextCardSettings } from "@/lib/use-text-card-settings";
 import { useImageCardSettings } from "@/lib/use-image-card-settings";
 import { usePdfCardSettings } from "@/lib/use-pdf-card-settings";
 import { TextCardControls } from "./text-card-controls";
 import { ImageCardControls } from "./image-card-controls";
 import { PdfCardControls } from "./pdf-card-controls";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 type ShowSheet = (options: ShowSheetOptions) => Promise<string | undefined>;
 
@@ -119,7 +120,7 @@ export function presentCardSettingsSheet(
     content: (close) => (
       <>
         <Body cardId={cardId} />
-        <div className="tug-sheet-actions">
+        <TugSheetActions>
           <TugPushButton
             size="sm"
             emphasis="primary"
@@ -128,7 +129,7 @@ export function presentCardSettingsSheet(
           >
             Done
           </TugPushButton>
-        </div>
+        </TugSheetActions>
       </>
     ),
   });

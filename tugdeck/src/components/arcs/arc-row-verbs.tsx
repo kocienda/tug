@@ -25,7 +25,7 @@
 
 import "./arc-row-verbs.css";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo } from "react";
 
 import { ArcJoinRegisterView } from "@/components/arcs/arc-join-register";
 import { ArcVerbRow, type ArcSurfaceVerbKind } from "@/components/arcs/arc-verb-row";
@@ -34,7 +34,7 @@ import {
   useArcRowMenu,
 } from "@/components/tugways/cards/session-changes/arc-row-menu";
 import { useFollowedCard } from "@/components/tugways/followed-card";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { useCardTransportFacts } from "@/components/arcs/use-card-transport-facts";
 import { dispatchCommand } from "@/command-dispatch";
 import { arcJoinRegister, staleAuditFacts } from "@/lib/arc-join-register";
@@ -441,7 +441,7 @@ export function useArcRowVerbs(
  * A plan row's verb row: the transport, Changes, Unbind on a bound row, and
  * Discard — the documents' delete ([B07]).
  *
- * Discard arms the card's one {@link TugConfirmPopover} rather than acting: the
+ * Discard asks the host's one confirm popover rather than acting: the
  * delete removes the working documents, and `.tug/` is excluded from git, so
  * the archive the engine copies them into first is the only way back to them.
  * A branchless arc offers no Bind: Start is what seats it on a card.
@@ -637,24 +637,38 @@ export function ArcVerbsHost({
   // the state is a slot per key, and a second press would render the first's
   // phase.
   const replayVerb = useChangesetReplay(verbKey);
-  // Which row armed the one confirm, which act it armed, and the element the
-  // popover hangs off. View scope ([L24]): a half-armed confirm is not worth
-  // remembering, and closing the host forgets it.
-  //
-  // One slot for two acts rather than two slots, because there is one popover
-  // and a second armed confirm would have nowhere to draw. The kind rides the
-  // slot so the message, the label and the frame all read the same press: a
-  // discard ends an arc's git state, a delete destroys a brief, and nothing
-  // here may ever confuse the two.
-  const [pendingConfirm, setPendingConfirm] = useState<
-    | { kind: "discard"; row: ArcRow; anchor: HTMLElement | null }
-    | { kind: "delete"; row: DocumentArcRow; anchor: HTMLElement | null }
-    | null
-  >(null);
+  // One confirm for the whole host, anchored to whichever row asked. One
+  // popover for two acts, and each question carries its own words and its
+  // own act, so the message, the label and the frame all read the same
+  // press: a discard ends an arc's git state, a delete destroys a brief, and
+  // nothing here may ever confuse the two. `confirm: { role: "danger" }` puts
+  // default focus on Cancel, so a reflexive Return can never destroy an arc
+  // or a brief.
+  const { ask, confirmPopover } = useTugConfirm({ side: "top" });
+  const askThenAct = useCallback(
+    (isDelete: boolean, anchor: HTMLElement | null, act: () => void): void => {
+      if (anchor === null) return;
+      // The sentence every surface's Discard shares.
+      const sentence = discardConfirm(isDelete);
+      void ask(
+        { message: sentence.message, confirmLabel: sentence.confirmLabel, confirm: { role: "danger" } },
+        { anchor },
+      ).then((ok) => {
+        if (ok) act();
+      });
+    },
+    [ask],
+  );
   const verbs = useMemo<ArcVerbs>(
     () => ({
-      requestDiscard: (row, anchor) => setPendingConfirm({ kind: "discard", row, anchor }),
-      requestDeleteDocuments: (row, anchor) => setPendingConfirm({ kind: "delete", row, anchor }),
+      requestDiscard: (row, anchor) =>
+        askThenAct(false, anchor, () =>
+          discardVerb.discard(row.projectDir, row.entry.display_name),
+        ),
+      requestDeleteDocuments: (row, anchor) =>
+        askThenAct(true, anchor, () =>
+          deleteVerb.deleteDocuments(row.projectDir, row.entry.display_name),
+        ),
       // No confirm: a replay destroys nothing, and its every refusal path
       // leaves the repository exactly as it found it. What it needs instead is
       // a voice, which is the session id: the outcome posts on that card's
@@ -668,35 +682,12 @@ export function ArcVerbsHost({
       },
       replayDisabledReason: replayVerb.phase === "pending" ? "A replay is in flight" : null,
     }),
-    [replayVerb],
+    [replayVerb, discardVerb, deleteVerb, askThenAct],
   );
-  // What the armed confirm says: the sentence every surface's Discard shares.
-  const confirm = pendingConfirm === null ? null : discardConfirm(pendingConfirm.kind === "delete");
   return (
     <ArcVerbsContext value={verbs}>
       {children}
-      {/* One controlled confirm for the whole host, anchored to whichever row
-          armed it. `confirm={{ role: "danger" }}` puts default focus on
-          Cancel, so a reflexive Return can never destroy an arc or a brief. */}
-      <TugConfirmPopover
-        open={pendingConfirm !== null}
-        anchorEl={pendingConfirm?.anchor ?? null}
-        message={confirm?.message ?? ""}
-        confirmLabel={confirm?.confirmLabel ?? "Discard"}
-        confirm={{ role: "danger" }}
-        side="top"
-        onConfirm={() => {
-          const armed = pendingConfirm;
-          setPendingConfirm(null);
-          if (armed === null) return;
-          if (armed.kind === "discard") {
-            discardVerb.discard(armed.row.projectDir, armed.row.entry.display_name);
-          } else {
-            deleteVerb.deleteDocuments(armed.row.projectDir, armed.row.entry.display_name);
-          }
-        }}
-        onCancel={() => setPendingConfirm(null)}
-      />
+      {confirmPopover}
     </ArcVerbsContext>
   );
 }

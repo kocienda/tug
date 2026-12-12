@@ -2,8 +2,8 @@
  * WorkspaceNameDialog. The modal chrome (scrim, panel, shadow, z-index,
  * open and close animation) comes from the inherited `tug-alert-overlay` /
  * `tug-alert-content` classes and the title and button row from the shared
- * `.tug-alert-*` classes; this file styles the field between them and the
- * zoom's sequencing. It sets no colour.
+ * `.tug-alert-*` classes, and the zoom's sequencing from `tug-modal-panel.css`;
+ * this file styles the field between them. It sets no colour.
  */
 
 .tug-workspace-name-dialog {
@@ -35,52 +35,4 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-/*
- * Zoomed in from the control that raised it: the panel is held hidden while
- * the zoom rectangles start, then comes up under the last of them. Two
- * marks, because the run waits out the panel's own first frame: `hold` from
- * the mount, hidden with no animation at all, so the box measured for the run
- * is the panel at its real size; then `run` when the rectangles plant, the
- * alert's own entrance, its fade and its settle from `scale(0.96)`, held off
- * to the run's last two-fifths so it finishes with the run (`zoom-rects.css`
- * publishes both figures). `backwards` holds it at `opacity: 0` through the
- * delay; the shorthand resets what the alert's own entrance wrote. Neither
- * mark is set when no run would plant.
- */
-@keyframes tug-workspace-name-zoom-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
-  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-
-.tug-alert-content.tug-workspace-name-dialog[data-zoom="hold"][data-state="open"] {
-  animation: none;
-  opacity: 0;
-}
-
-.tug-alert-content.tug-workspace-name-dialog[data-zoom="run"][data-state="open"] {
-  animation:
-    tug-workspace-name-zoom-in var(--tugx-zoom-surface-fade, 140ms) ease-out
-    var(--tugx-zoom-surface-delay, 210ms) backwards;
-}
-
-/*
- * The scrim wears the panel's marks and its timing: the deck dims as the
- * panel comes up. Out, the shared exit fades both together.
- */
-@keyframes tug-workspace-name-scrim-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.tug-alert-overlay.tug-workspace-name-scrim[data-zoom="hold"][data-state="open"] {
-  animation: none;
-  opacity: 0;
-}
-
-.tug-alert-overlay.tug-workspace-name-scrim[data-zoom="run"][data-state="open"] {
-  animation:
-    tug-workspace-name-scrim-in var(--tugx-zoom-surface-fade, 140ms) ease-out
-    var(--tugx-zoom-surface-delay, 210ms) backwards;
 }

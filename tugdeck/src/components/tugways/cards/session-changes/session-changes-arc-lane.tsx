@@ -87,7 +87,7 @@ import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
 import { SessionChangesArcDocuments } from "./session-changes-arc-documents";
 import { SessionChangesArcBrief } from "./session-changes-arc-brief";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
 import { arcBranchFacts } from "@/lib/arc-meta-facts";
@@ -799,24 +799,33 @@ export function SessionChangesArcLane({
   // shape — which is what makes widening Discard past the fronted row cost no
   // per-row state.
   //
-  // A branchless arc's Discard is the documents' delete ([B07]), armed through
-  // the same popover in its own words.
-  const [pendingDiscard, setPendingDiscard] = useState<
-    | { kind: "discard"; entry: ArcChangesetEntry; anchor: HTMLElement | null }
-    | { kind: "delete"; entry: DocumentArcEntry; anchor: HTMLElement | null }
-    | null
-  >(null);
+  // A branchless arc's Discard is the documents' delete ([B07]), asked through
+  // the same popover in its own words. `confirm: { role: "danger" }` puts
+  // default focus on Cancel, so a reflexive Return can never destroy an arc.
+  const { ask, confirmPopover } = useTugConfirm({ side: "top" });
   const requestDiscard = (
     entry: ArcChangesetEntry,
     anchor: HTMLElement | null,
   ): void => {
-    setPendingDiscard({ kind: "discard", entry, anchor });
+    if (anchor === null) return;
+    void ask(
+      { message: discardConfirm(false).message, confirmLabel: "Discard", confirm: { role: "danger" } },
+      { anchor },
+    ).then((ok) => {
+      if (ok) discard?.discard(entry);
+    });
   };
   const requestDelete = (
     entry: DocumentArcEntry,
     anchor: HTMLElement | null,
   ): void => {
-    setPendingDiscard({ kind: "delete", entry, anchor });
+    if (anchor === null) return;
+    void ask(
+      { message: discardConfirm(true).message, confirmLabel: "Delete", confirm: { role: "danger" } },
+      { anchor },
+    ).then((ok) => {
+      if (ok) deleteDocuments?.deleteDocuments(entry);
+    });
   };
   // The documents' delete, on Discard's own terms: offered wherever this lane
   // may discard at all, refused for Discard's reasons, and recorded in this
@@ -931,27 +940,8 @@ export function SessionChangesArcLane({
           ))}
         </>
       ) : null}
-      {/* One controlled confirm for the whole lane, anchored to whichever row
-          armed it. `confirm={{ role: "danger" }}` puts default focus on Cancel, so a
-          reflexive Return can never destroy an arc. */}
-      <TugConfirmPopover
-        open={pendingDiscard !== null}
-        anchorEl={pendingDiscard?.anchor ?? null}
-        message={
-          pendingDiscard === null ? "" : discardConfirm(pendingDiscard.kind === "delete").message
-        }
-        confirmLabel={pendingDiscard?.kind === "delete" ? "Delete" : "Discard"}
-        confirm={{ role: "danger" }}
-        side="top"
-        onConfirm={() => {
-          const armed = pendingDiscard;
-          setPendingDiscard(null);
-          if (armed === null) return;
-          if (armed.kind === "discard") discard?.discard(armed.entry);
-          else deleteDocuments?.deleteDocuments(armed.entry);
-        }}
-        onCancel={() => setPendingDiscard(null)}
-      />
+      {/* One confirm for the whole lane, anchored to whichever row asked. */}
+      {confirmPopover}
     </div>
   );
 }

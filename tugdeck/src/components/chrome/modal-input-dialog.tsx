@@ -10,9 +10,11 @@
  *
  * ## Modality
  *
- * The dialog is app-modal in the TugAlert sense: a Radix `Dialog` portalled into
- * the canvas overlay root ([L25]), a blocking overlay, and Radix's own focus
- * jail. Nothing beneath it can be reached with the pointer, so dismissal is a
+ * The dialog is app-modal in the TugAlert sense: drawn on `TugModalPanel`'s
+ * plain chrome, a Radix `Dialog` the panel portals into the canvas overlay root,
+ * a blocking overlay, and Radix's own focus jail. The panel carries the trap,
+ * ⌘., the `cancelDialog` responder and the KBF restore; this component keeps the
+ * field, the list and its own fade. Nothing beneath it can be reached with the pointer, so dismissal is a
  * short closed list — the engine's Escape ladder, ⌘., an outside interaction
  * when the consumer opts in ({@link ModalInputDialogProps.dismissOnOutsideClick}),
  * and the caller's own commit. There is no blur-dismissal and no dismiss guard:
@@ -26,7 +28,7 @@
  *
  * ## Typing-first
  *
- * The trap passes `kbf: false` — the typing-first carve-out in
+ * The panel's trap passes `kbf: false` — the typing-first carve-out in
  * `tuglaws/focus-language.md`. The caret belongs in the query field from the
  * first keystroke, and ↑/↓ drive the result list from there through this
  * component's own `onKeyDown`; auto-engaging KBF would hand the arrows to the
@@ -51,8 +53,8 @@
  * instead, where it is inside the jail and no layer negotiation is needed.
  *
  * Laws: [L06] appearance via CSS + DOM, no React state for looks; [L19]
- * authoring guide (`data-slot`, tokens); [L25] mounted into the canvas overlay,
- * not a pane.
+ * authoring guide (`data-slot`, tokens); mounted into the canvas overlay by the
+ * panel, not a pane (`pane-model.md`'s App-modal row).
  *
  * @module components/chrome/modal-input-dialog
  */
@@ -60,7 +62,6 @@
 import {
   createContext,
   useCallback,
-  useId,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -68,13 +69,6 @@ import {
   useState,
 } from "react";
 import { Search } from "lucide-react";
-// Plain Dialog, not AlertDialog: AlertDialog.Content force-focuses its Cancel
-// button on open from an internal composed handler that runs regardless of the
-// user handler's `preventDefault` — a raw focus write the engine cannot
-// prevent, only correct. Dialog.Content's open-autofocus IS preventable, so the
-// engine owns the landing. Same reasoning documented at the top of
-// `tug-alert.tsx`.
-import * as Dialog from "@radix-ui/react-dialog";
 
 import "./modal-input-dialog.css";
 
@@ -83,12 +77,8 @@ import { TugPath } from "@/components/tugways/tug-path";
 import { group } from "@/components/tugways/tug-animator";
 import { runOverlayExit } from "@/components/tugways/overlay-motion";
 import { ATTACHED_LIST_ATTRIBUTE } from "@/components/tugways/focus-manager";
-import { isCancelChordEvent } from "@/components/tugways/keymap-registry";
-import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { useOptionalResponder } from "@/components/tugways/use-responder";
-import { useFocusTrap } from "@/components/tugways/use-focus-trap";
-import { useFocusManager, useSeedKeyView } from "@/components/tugways/use-focusable";
-import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
+import { TugModalPanel, TugModalPanelTitle } from "@/components/tugways/tug-modal-panel";
+import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import type { CompletionItem, CompletionProvider } from "@/lib/tug-text-types";
 
 /**
@@ -241,18 +231,9 @@ export function ModalInputDialog({
   dismissOnOutsideClick = false,
   labelsArePaths = false,
 }: ModalInputDialogProps): React.ReactElement {
-  const overlayRoot = useCanvasOverlay();
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
-  const responderId = useId();
-  // The panel is a chain responder for Cancel, because ⌘. does not arrive as a
-  // bubbling keydown: it is a capture-phase global binding dispatched to the
-  // first responder, so the `onKeyDown` below never sees it. The query field
-  // IS a responder (a `TugInput`), and the walk from it goes DOM-up — which
-  // reaches this panel and stops. Without the registration ⌘. is swallowed by
-  // the binding and answered by nobody. The `onKeyDown` stays as the path for
-  // a stop inside the dialog that is not itself a responder.
   // ---- Enter / exit fade ----
   //
   // Every close path funnels through `closeWith`: it fades the panel and
@@ -295,18 +276,14 @@ export function ModalInputDialog({
     [closeWith, onDismiss],
   );
 
-  const { responderRef } = useOptionalResponder({
-    id: responderId,
-    actions: { [TUG_ACTIONS.CANCEL_DIALOG]: () => requestDismiss() },
-  });
-  const setPanelRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      setPanel(el);
-      panelRef.current = el;
-      (responderRef as (node: HTMLDivElement | null) => void)(el);
-    },
-    [responderRef],
-  );
+  // The panel's content element. The panel registers it as the chain
+  // responder for `cancelDialog` itself (⌘. arrives as a capture-phase global
+  // binding dispatched to the first responder, and the walk from the field
+  // reaches the panel), so this keeps only the element.
+  const setPanelRef = useCallback((el: HTMLDivElement | null) => {
+    setPanel(el);
+    panelRef.current = el;
+  }, []);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<CompletionItem[]>([]);
   const [selected, setSelected] = useState(0);
@@ -332,42 +309,6 @@ export function ModalInputDialog({
     if (provider.subscribe === undefined) return;
     return provider.subscribe(() => pull());
   }, [provider, pull]);
-
-  // The dialog's own focus mode, for as long as it is mounted (the consumer
-  // mounts it only while open). `onEscapeDismiss` is what puts this surface on
-  // the engine's Escape ladder — the single arbiter — so Escape closes the
-  // dialog from anywhere inside it, including from a header control where no
-  // field keydown handler can reach. `kbf: false` is the typing-first
-  // carve-out: the caret belongs in the field from the first keystroke.
-  const { FocusModeScope, onCloseAutoFocus } = useFocusTrap({
-    active: true,
-    deferDomFocusToTeardown: true,
-    onEscapeDismiss: requestDismiss,
-    kbf: false,
-  });
-
-  // ⌥⇥ inside the dialog writes the KBF manual bit, and a `kbf: false` trap
-  // manages that bit itself: `popFocusMode` clears it only for engaging traps
-  // ("An engaging trap is left" in `tuglaws/focus-language.md`). Without this
-  // the ⌥⇥ a user pressed inside a launcher would strand a ring on the deck
-  // they returned to.
-  //
-  // Restore, not clear-if-newly-set, because the opposite direction is just as
-  // real: a user inside a session card's focus cycle — which IS the manual bit
-  // — who presses ⌥⇥ **off** in here would otherwise find that cycle silently
-  // disengaged after close. The pointer is the one answer we do not overrule:
-  // `clearKbfManualForPointer` is the user reaching for the mouse, and
-  // re-asserting a captured `true` over it would repaint a ring they just
-  // dismissed. Declared after the trap so this cleanup runs after its pop.
-  const focusManager = useFocusManager();
-  useLayoutEffect(() => {
-    if (focusManager === null) return;
-    const captured = focusManager.kbfManual();
-    return () => {
-      if (focusManager.kbfClearedByPointer()) return;
-      focusManager.setKbfManual(captured);
-    };
-  }, [focusManager]);
 
   // Seed the engine key view onto the field so typing lands there immediately
   // and Tab moves the key view from there ([P12] surface default-seed). The
@@ -477,162 +418,117 @@ export function ModalInputDialog({
   );
 
   return (
-    <Dialog.Root
+    <TugModalPanel
       open
-      onOpenChange={(next) => {
-        // Radix's own dismissal paths (an outside interaction we did not
-        // prevent) land here. Escape is prevented below — the engine's ladder
-        // owns it — and ⌘. runs the same fade-then-dismiss directly.
-        if (!next) requestDismiss();
-      }}
+      // The consumer mounts the dialog only while open; its own fade
+      // (`closeWith`) runs before the unmount, so the panel adds none.
+      exit="none"
+      chrome="plain"
+      role="dialog"
+      // The engine's Escape ladder, ⌘. and `cancelDialog` all run the same
+      // fade-then-dismiss. `kbf: false` is the typing-first carve-out: the
+      // caret belongs in the field from the first keystroke.
+      cancel={{ via: "trap", onCancel: requestDismiss, kbf: false, keepKbfManual: true }}
+      // Outside dismissal is a pointer act and only a pointer act; focus
+      // leaving the panel never dismisses (the engine parks on a key sink).
+      outsidePressDismisses={dismissOnOutsideClick}
+      // The engine seeds the field as the key view.
+      initialFocus={null}
+      overlayClassName="tug-modal-input-dialog-overlay"
+      overlaySlot="tug-modal-input-dialog-overlay"
+      overlayRef={overlayRef}
+      className="tug-modal-input-dialog"
+      data-slot="tug-modal-input-dialog"
+      contentRef={setPanelRef}
     >
-      <Dialog.Portal container={overlayRoot}>
-        <Dialog.Overlay
-          ref={overlayRef}
-          className="tug-modal-input-dialog-overlay"
-          data-slot="tug-modal-input-dialog-overlay"
+      {/* `Dialog.Content` logs a `DialogTitleWarning` for any content
+          without a `Title`, and an `aria-label` does not silence it —
+          this visually-hidden title is the accessible name. */}
+      <TugModalPanelTitle className="tug-modal-input-dialog-title">
+        {placeholder}
+      </TugModalPanelTitle>
+      <ModalInputDialogPanelContext.Provider value={panel}>
+        {header !== undefined ? (
+          <div
+            className="tug-modal-input-dialog-header"
+            data-slot="tug-modal-input-dialog-header"
+          >
+            {header}
+          </div>
+        ) : null}
+      </ModalInputDialogPanelContext.Provider>
+      {/*
+        The attached-list contract: the result list below is this field's
+        list, so ↑/↓ drive its cursor and never leave the field — empty
+        query or not. The marker rides this wrapper because the caret
+        lives in the `TugInput` inside it. With the ladder yielding,
+        `onKeyDown` above runs on the first keystroke.
+      */}
+      <div
+        className="tug-modal-input-dialog-field"
+        data-slot="tug-modal-input-dialog-field"
+        {...{ [ATTACHED_LIST_ATTRIBUTE]: "" }}
+      >
+        <Search
+          className="tug-modal-input-dialog-field-icon"
+          aria-hidden
         />
-        <Dialog.Content
-          ref={setPanelRef}
-          className="tug-modal-input-dialog"
-          data-slot="tug-modal-input-dialog"
-          // The engine seeds the field as the key view; stop Radix's own
-          // first-focusable walk so the two don't fight.
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          // The engine's Escape ladder owns Escape via the trap's
-          // `onEscapeDismiss`.
-          onEscapeKeyDown={(e) => e.preventDefault()}
-          // The trap is the single close-focus DOM writer at teardown.
-          onCloseAutoFocus={onCloseAutoFocus}
-          // Outside dismissal is a POINTER act and only a pointer act. The
-          // overlay blocks the press regardless; this only decides whether it
-          // also dismisses. Prevented ⇒ `onOpenChange` never fires.
-          onPointerDownOutside={(e) => {
-            if (!dismissOnOutsideClick) e.preventDefault();
-          }}
-          // Focus leaving the panel NEVER dismisses. Radix folds focus-outside
-          // into the same dismissal path as a click, which is blur-dismissal
-          // wearing a different hat — and it fires for the ordinary business of
-          // an engine-routed walk, where the engine parks `activeElement` on a
-          // key sink. That park is the engine holding the keyboard, not the
-          // user leaving the surface. This is the exemption list the old popup
-          // maintained by hand; here it is one rule with no cases.
-          onFocusOutside={(e) => e.preventDefault()}
-          // `Dialog.Content` logs a `DialogTitleWarning` for any content
-          // without a `Title`, and an `aria-label` does not silence it — the
-          // visually-hidden title below is the accessible name. There is no
-          // description, and the undefined is what stops Radix wiring
-          // `aria-describedby` to an id nothing renders.
-          aria-describedby={undefined}
-          onKeyDown={(e) => {
-            // ⌘. dismisses (macOS convention).
-            if (isCancelChordEvent(e)) {
-              e.preventDefault();
-              requestDismiss();
-            }
-          }}
+        <TugInput
+          className="tug-modal-input-dialog-input"
+          borderless
+          type="text"
+          spellCheck={false}
+          autoComplete="off"
+          placeholder={placeholder}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKeyDown}
+          focusGroup={MODAL_INPUT_DIALOG_FOCUS_GROUP}
+          focusOrder={MODAL_INPUT_DIALOG_FIELD_ORDER}
+        />
+      </div>
+      {items.length > 0 ? (
+        <ul
+          className="tug-modal-input-dialog-list"
+          data-slot="tug-modal-input-dialog-list"
+          role="listbox"
         >
-          <FocusModeScope>
-            {/* The dialog's own key sink: Radix's trapped FocusScope refocuses
-                into itself whenever focus leaves it, so the engine's park must
-                land INSIDE the jail — the engine always parks at the innermost
-                mounted sink. Without this, every park while the dialog is open
-                is answered by a raw Radix refocus onto the first tabbable
-                control. */}
-            <div
-              data-tug-key-sink=""
-              tabIndex={-1}
-              className="tug-key-sink"
-              aria-label="Keyboard"
-            />
-            <Dialog.Title className="tug-modal-input-dialog-title">
-              {placeholder}
-            </Dialog.Title>
-            <ModalInputDialogPanelContext.Provider value={panel}>
-              {header !== undefined ? (
-                <div
-                  className="tug-modal-input-dialog-header"
-                  data-slot="tug-modal-input-dialog-header"
-                >
-                  {header}
-                </div>
-              ) : null}
-            </ModalInputDialogPanelContext.Provider>
-            {/*
-              The attached-list contract: the result list below is this field's
-              list, so ↑/↓ drive its cursor and never leave the field — empty
-              query or not. The marker rides this wrapper because the caret
-              lives in the `TugInput` inside it. With the ladder yielding,
-              `onKeyDown` above runs on the first keystroke.
-            */}
-            <div
-              className="tug-modal-input-dialog-field"
-              data-slot="tug-modal-input-dialog-field"
-              {...{ [ATTACHED_LIST_ATTRIBUTE]: "" }}
+          {items.map((item, i) => (
+            <li
+              key={item.label + i}
+              data-index={i}
+              data-selected={i === selected ? "true" : undefined}
+              className="tug-modal-input-dialog-row"
+              data-slot="tug-modal-input-dialog-row"
+              role="option"
+              aria-selected={i === selected}
+              onMouseMove={() => setSelected(i)}
+              // Keep the caret in the field so the click commits against
+              // a field that never lost it.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => commit(item)}
             >
-              <Search
-                className="tug-modal-input-dialog-field-icon"
-                aria-hidden
-              />
-              <TugInput
-                className="tug-modal-input-dialog-input"
-                borderless
-                type="text"
-                spellCheck={false}
-                autoComplete="off"
-                placeholder={placeholder}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={onKeyDown}
-                focusGroup={MODAL_INPUT_DIALOG_FOCUS_GROUP}
-                focusOrder={MODAL_INPUT_DIALOG_FIELD_ORDER}
-              />
-            </div>
-            {items.length > 0 ? (
-              <ul
-                className="tug-modal-input-dialog-list"
-                data-slot="tug-modal-input-dialog-list"
-                role="listbox"
-              >
-                {items.map((item, i) => (
-                  <li
-                    key={item.label + i}
-                    data-index={i}
-                    data-selected={i === selected ? "true" : undefined}
-                    className="tug-modal-input-dialog-row"
-                    data-slot="tug-modal-input-dialog-row"
-                    role="option"
-                    aria-selected={i === selected}
-                    onMouseMove={() => setSelected(i)}
-                    // Keep the caret in the field so the click commits against
-                    // a field that never lost it.
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => commit(item)}
-                  >
-                    {labelsArePaths ? (
-                      <TugPath
-                        path={item.label}
-                        renderRun={(text, start) =>
-                          renderLabel(
-                            item.label,
-                            item.matches,
-                            start,
-                            start + text.length,
-                          )
-                        }
-                      />
-                    ) : (
-                      renderLabel(item.label, item.matches)
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              renderEmpty(emptyLabel)
-            )}
-          </FocusModeScope>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+              {labelsArePaths ? (
+                <TugPath
+                  path={item.label}
+                  renderRun={(text, start) =>
+                    renderLabel(
+                      item.label,
+                      item.matches,
+                      start,
+                      start + text.length,
+                    )
+                  }
+                />
+              ) : (
+                renderLabel(item.label, item.matches)
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        renderEmpty(emptyLabel)
+      )}
+    </TugModalPanel>
   );
 }

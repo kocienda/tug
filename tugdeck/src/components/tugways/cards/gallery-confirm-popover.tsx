@@ -1,11 +1,11 @@
 /**
  * gallery-confirm-popover.tsx -- TugConfirmPopover demo tab for the Component Gallery.
  *
- * Shows TugConfirmPopover in all modes: danger confirmation, action confirmation,
- * custom labels, positioning (bottom vs top), and the imperative Promise API.
- * Every demo drives the popover through the imperative
- * `TugConfirmPopoverHandle.confirm()` API and awaits the result to update a
- * persistent result indicator.
+ * Shows TugConfirmPopover's two placements: anchored to a trigger (danger
+ * confirmation, action confirmation, custom labels, bottom vs top, the
+ * Promise API) and anchored to an element it is given — one popover for a
+ * list's rows, asked through `useTugConfirm`. Every demo asks through
+ * `confirm()` and awaits the answer to update a persistent result indicator.
  *
  * @module components/tugways/cards/gallery-confirm-popover
  */
@@ -18,6 +18,7 @@ import {
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 
 const labelStyle: React.CSSProperties = {
   fontSize: "0.75rem",
@@ -49,6 +50,19 @@ export function GalleryConfirmPopover() {
   const bottomRef = React.useRef<TugConfirmPopoverHandle>(null);
   const topRef = React.useRef<TugConfirmPopoverHandle>(null);
   const promiseRef = React.useRef<TugConfirmPopoverHandle>(null);
+
+  // The anchor placement: one popover serves every row, anchored to the row
+  // whose Delete asked.
+  const [anchorResult, setAnchorResult] = React.useState("none");
+  const { ask, confirmPopover } = useTugConfirm({ side: "right", arrow: true });
+  const handleRowDelete = (button: HTMLButtonElement | null, name: string) => {
+    const row = button?.closest<HTMLElement>("[data-gallery-row]") ?? null;
+    if (row === null) return;
+    void ask(
+      { message: `Delete ${name}?`, confirmLabel: "Delete", confirm: { role: "danger" } },
+      { anchor: row },
+    ).then((ok) => setAnchorResult(ok ? `deleted ${name}` : "cancelled"));
+  };
 
   // Imperative confirm() bridges. Each handler opens the popover and
   // awaits the result, then updates the local display state. Triggers
@@ -215,6 +229,37 @@ export function GalleryConfirmPopover() {
         </div>
         <div style={resultStyle}>
           Result: <strong>{promiseResult}</strong>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- 6. Anchor placement ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Anchor placement</TugLabel>
+        <div style={labelStyle}>One popover for every row, anchored to the row that asked — useTugConfirm</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px", maxWidth: "240px" }}>
+          {["Alpha", "Beta", "Gamma"].map((name) => (
+            <div
+              key={name}
+              data-gallery-row={name}
+              style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
+            >
+              <TugLabel size="sm">{name}</TugLabel>
+              <TugPushButton
+                role="danger"
+                emphasis="outlined"
+                size="sm"
+                onClick={(event) => handleRowDelete(event?.currentTarget ?? null, name)}
+              >
+                Delete
+              </TugPushButton>
+            </div>
+          ))}
+        </div>
+        {confirmPopover}
+        <div style={resultStyle}>
+          Result: <strong>{anchorResult}</strong>
         </div>
       </div>
 

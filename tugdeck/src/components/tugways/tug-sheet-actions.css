@@ -1,0 +1,20 @@
+/* @tug-pairings: none — layout only (no color-setting rules, so no
+   @tug-renders-on [L16]). The buttons keep their own tokens [L20].
+
+   tug-sheet-actions.css — the footer row's leading layout. The row's base
+   rules (`.tug-sheet-actions`, its gap, its top margin, the buttons' width
+   floor) live in `tug-sheet.css` beside the rest of the sheet. With a leading
+   control the row starts at its leading edge, and the answers sit in a group
+   pushed to its end. [L06] */
+
+.tug-sheet-actions[data-has-leading] {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.tug-sheet-actions-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tugx-sheet-space-a);
+  margin-inline-start: auto;
+}

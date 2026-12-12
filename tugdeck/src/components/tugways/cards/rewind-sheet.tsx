@@ -78,11 +78,12 @@ import React, {
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
-import { presentAlertSheet } from "@/components/tugways/tug-alert-sheet";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import {
   TugChoiceGroup,
   type TugChoiceItem,
@@ -104,7 +105,7 @@ import {
   RewindTurnDataSource,
   type RewindMessageRow,
 } from "./rewind-turn-source";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 type RewindScope = "conversation" | "both";
 
@@ -129,19 +130,20 @@ export function useRewindSheet({
   codeSessionStore,
   showSheet,
 }: UseRewindSheetArgs): RewindSheetController {
+  const { ask } = useTugConfirm();
   const openRewindSheet = useCallback(() => {
     // `/rewind` is never a silent no-op. A cut needs a message to keep and a
     // message to discard, so a 0- or 1-message session has nowhere to put the
     // line: present a "Can't rewind" alert explaining why.
     const rows = projectRewindTurns(codeSessionStore.getSnapshot().transcript);
     if (rows.length < 2) {
-      void presentAlertSheet(showSheet, {
+      void ask({
         title: "Can't Rewind",
         message:
           "Rewind splits your messages into the ones you keep and the ones " +
           "you discard, so it needs at least two. A fresh session — or one " +
           "the last /compact reset — has nothing earlier to return to.",
-      });
+      }, { sheet: showSheet });
       return;
     }
     void showSheet({
@@ -161,7 +163,7 @@ export function useRewindSheet({
         />
       ),
     });
-  }, [showSheet, codeSessionStore]);
+  }, [ask, showSheet, codeSessionStore]);
 
   return { openRewindSheet };
 }
@@ -577,7 +579,7 @@ function RewindSheetBody({
             </p>
           </div>
         ) : (
-          <div className="tug-sheet-actions">
+          <TugSheetActions>
             <TugPushButton
               size="sm"
               emphasis="outlined"
@@ -601,7 +603,7 @@ function RewindSheetBody({
             >
               Rewind
             </TugPushButton>
-          </div>
+          </TugSheetActions>
         )}
       </div>
     </ResponderScope>

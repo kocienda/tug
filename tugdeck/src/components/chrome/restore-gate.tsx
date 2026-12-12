@@ -1,7 +1,7 @@
 /**
  * RestoreGate — the app-wide, blocking "restoring sessions" gate. A
  * sibling of {@link VersionGate} and {@link ConfigureTug} at the deck
- * root, on the same TugAlert chrome (Radix AlertDialog portalled into
+ * root, drawn on `TugModalPanel` with the alert chrome (portalled into
  * the canvas overlay).
  *
  * ## Why an app-modal
@@ -71,20 +71,17 @@
  * @module components/chrome/restore-gate
  */
 
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { useRef, type ReactElement } from "react";
 
-import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useRestoreGate, type RestoreGateSnapshot } from "@/lib/restore-gate-store";
 import { useVersionGateOpen } from "@/lib/macos-support";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
-import "@/components/tugways/tug-alert.css";
+import { TugModalPanel } from "@/components/tugways/tug-modal-panel";
 import "./restore-gate.css";
 
 export function RestoreGate(): ReactElement {
   const gate = useRestoreGate();
   const versionGateOpen = useVersionGateOpen();
-  const overlayRoot = useCanvasOverlay();
   const open = gate.open && !versionGateOpen;
 
   // Radix keeps Content mounted through its close animation, and by then the
@@ -106,71 +103,54 @@ export function RestoreGate(): ReactElement {
   const title = single ? "Restoring session" : "Restoring sessions";
 
   return (
-    <AlertDialog.Root open={open}>
-      <AlertDialog.Portal container={overlayRoot}>
-        <AlertDialog.Overlay className="tug-alert-overlay" />
-        <AlertDialog.Content
-          className="tug-alert-content tug-restore-gate"
-          data-slot="tug-restore-gate"
-          data-sessions-done={done}
-          data-sessions-total={total}
-          onEscapeKeyDown={(e) => e.preventDefault()}
-        >
-          {/* In-jail key sink ([P13]): AlertDialog.Content's FocusScope is
-              always trapped, so the engine's park must land INSIDE it or
-              every park while the gate is up is answered by a Radix
-              refocus and the two systems fight. */}
-          <div
-            data-tug-key-sink=""
-            tabIndex={-1}
-            className="tug-key-sink"
-            aria-label="Keyboard"
-          />
-          <div className="tug-alert-body" data-has-message="true">
-            <div className="tug-alert-text">
-              <AlertDialog.Title className="tug-alert-title">
-                {title}
-              </AlertDialog.Title>
-              <AlertDialog.Description className="tug-alert-message" asChild>
-                <div>
-                  <p>
-                    {single
-                      ? "Rebuilding your transcript…"
-                      : "Rebuilding your transcripts…"}
-                  </p>
-                  {single ? (
-                    <TugProgressIndicator
-                      variant="bar"
-                      size={8}
-                      tone="action"
-                      state="running"
-                      className="tug-restore-gate-bar"
-                      aria-label={title}
-                      value={finished ? 1 : undefined}
-                      max={1}
-                    />
-                  ) : (
-                    <TugProgressIndicator
-                      variant="bar"
-                      size={8}
-                      tone="action"
-                      state="running"
-                      className="tug-restore-gate-bar"
-                      aria-label={title}
-                      value={done}
-                      max={total}
-                      showValue
-                      formatValue={(v: number, m: number) =>
-                        `${v.toLocaleString()} of ${m.toLocaleString()} sessions`
-                      }
-                    />
-                  )}
-                </div>
-              </AlertDialog.Description>
-            </div>
-          </div>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+    // No dismiss (`cancel: none`), no exit of its own (Radix follows `open`),
+    // and focus lands nowhere at open. The panel's in-jail key sink keeps the
+    // engine's park inside Radix's trapped focus scope.
+    <TugModalPanel
+      open={open}
+      exit="none"
+      cancel={{ via: "none" }}
+      initialFocus={null}
+      title={title}
+      messageAs="div"
+      message={
+        <>
+          <p>
+            {single ? "Rebuilding your transcript…" : "Rebuilding your transcripts…"}
+          </p>
+          {single ? (
+            <TugProgressIndicator
+              variant="bar"
+              size={8}
+              tone="action"
+              state="running"
+              className="tug-restore-gate-bar"
+              aria-label={title}
+              value={finished ? 1 : undefined}
+              max={1}
+            />
+          ) : (
+            <TugProgressIndicator
+              variant="bar"
+              size={8}
+              tone="action"
+              state="running"
+              className="tug-restore-gate-bar"
+              aria-label={title}
+              value={done}
+              max={total}
+              showValue
+              formatValue={(v: number, m: number) =>
+                `${v.toLocaleString()} of ${m.toLocaleString()} sessions`
+              }
+            />
+          )}
+        </>
+      }
+      className="tug-restore-gate"
+      data-slot="tug-restore-gate"
+      data-sessions-done={done}
+      data-sessions-total={total}
+    />
   );
 }

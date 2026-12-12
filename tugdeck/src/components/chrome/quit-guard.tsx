@@ -12,18 +12,18 @@
 import { useEffect, useRef } from "react";
 
 import { quitGuard, useQuitRequest } from "@/lib/quit-guard-store";
-import { useTugAlert } from "@/components/tugways/tug-alert";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 
 export function QuitGuard(): null {
   const nonce = useQuitRequest();
-  const showAlert = useTugAlert();
+  const { ask } = useTugConfirm();
   const handledRef = useRef(0);
 
   useEffect(() => {
     if (nonce === 0 || nonce === handledRef.current) return;
     handledRef.current = nonce;
-    void quitGuard.ask(showAlert);
-  }, [nonce, showAlert]);
+    void quitGuard.ask((options) => ask(options, "alert"));
+  }, [nonce, ask]);
 
   return null;
 }

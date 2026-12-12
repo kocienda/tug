@@ -147,7 +147,7 @@ import {
   subscribeShadeHeightDomain,
   writePersistedShadeFrac,
 } from "./shade-height";
-import { sizedIcon } from "./internal/sized-icon";
+import { TugSheetHeader } from "./tug-sheet-header";
 import { cn } from "@/lib/utils";
 
 /** The native attributes a sheet's panel element takes from its caller. */
@@ -1181,31 +1181,15 @@ export function TugSheetPanel({
           `hideHeader` (e.g. TugAlertSheet owns the panel); the title
           still labels the dialog via aria-label above. */}
       {!hideHeader && (
-        <div
-          className={
-            hideHeaderRule
-              ? "tug-sheet-header tug-sheet-header-no-rule"
-              : "tug-sheet-header"
-          }
-          data-icon-tone={icon ? iconTone : undefined}
-          data-has-description={description ? "true" : undefined}
-        >
-          {icon && (
-            <div className="tug-sheet-icon" aria-hidden="true">
-              {/* The icon box owns the size (one-line vs two-line
-                  header, see tugx-header.css); the svg fills it. */}
-              {sizedIcon(icon, "100%")}
-            </div>
-          )}
-          <div className="tug-sheet-heading">
-            <h2 id={titleId} className="tug-sheet-title">{title}</h2>
-            {description && (
-              <p id={descriptionId} className="tug-sheet-description">
-                {description}
-              </p>
-            )}
-          </div>
-        </div>
+        <TugSheetHeader
+          title={title}
+          icon={icon}
+          iconTone={iconTone}
+          description={description}
+          titleId={titleId}
+          descriptionId={descriptionId}
+          hideRule={hideHeaderRule}
+        />
       )}
 
       {/* Headerless sheets (e.g. TugAlertSheet) still expose their
@@ -3164,10 +3148,10 @@ interface UseTugSheetState {
  *           content: (close) => (
  *             <>
  *               <form>...</form>
- *               <div className="tug-sheet-actions">
+ *               <TugSheetActions>
  *                 <TugPushButton onClick={() => close()}>Cancel</TugPushButton>
  *                 <TugPushButton onClick={() => close("save")}>Save</TugPushButton>
- *               </div>
+ *               </TugSheetActions>
  *             </>
  *           ),
  *         });

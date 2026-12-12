@@ -1,0 +1,39 @@
+/* tug-wizard.css — the setup wizards' checklist on the modal panel.
+ *
+ * The panel (`tug-modal-panel.css`, `tug-alert.css`) gives the chrome, the
+ * header and the 560px width; the rows are `TugStepRow` (`tug-step-row.css`).
+ * This file holds the list around the rows, the settled step's check and the
+ * footer's rhythm. [L06] [L20] */
+
+/* @tug-pairings {
+ * --tug7-element-tone-text-normal-success-rest | --tug7-surface-card-primary-normal-block-rest | informational
+ * } */
+
+.tug-wizard {
+  text-align: left;
+}
+
+.tug-wizard-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-block-stack-gap);
+}
+
+/* The big green check that takes the button's place on a settled step,
+ * keeping the row's left-right balance. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-block-rest */
+.tug-wizard-step-check {
+  display: block;
+  color: var(--tug7-element-tone-text-normal-success-rest);
+}
+
+/* The footer row. The step list ends flush against the panel padding, so the
+ * actions row carries the gap — the same header rhythm the title uses above
+ * the list. */
+.tug-wizard .tug-alert-actions {
+  align-items: center;
+  margin-top: var(--tugx-header-margin);
+}

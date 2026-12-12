@@ -20,25 +20,25 @@ import { TriangleAlert } from "lucide-react";
 
 import { claimLaunchNotice, launchNoticeMessage, useLaunchHealth } from "@/lib/launch-health-store";
 import { openPathInOS } from "@/lib/os-open";
-import { useTugAlert } from "../tugways/tug-alert";
+import { useTugConfirm } from "../tugways/use-tug-confirm";
 
 export function LaunchHealthNotice(): null {
   const health = useLaunchHealth();
-  const showAlert = useTugAlert();
+  const { ask } = useTugConfirm();
 
   useEffect(() => {
     if (health === null || health.skipped.length === 0 || !claimLaunchNotice()) return;
     void (async () => {
-      const ok = await showAlert({
+      const ok = await ask({
         title: "Tug Started Without Some of Its Parts",
         message: launchNoticeMessage(health.skipped),
         confirmLabel: "OK",
         cancelLabel: "Show Log",
         icon: <TriangleAlert />,
-      });
+      }, "alert");
       if (!ok) openPathInOS(health.logDir, "folder");
     })();
-  }, [health, showAlert]);
+  }, [health, ask]);
 
   return null;
 }

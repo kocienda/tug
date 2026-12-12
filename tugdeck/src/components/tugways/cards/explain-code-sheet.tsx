@@ -12,7 +12,7 @@
  * the subject goes and leaves the send to the user.
  *
  * Compositional — composes `TugSheet` (via the card's shared `showSheet`),
- * `TugSheetScaffold`, `TugStateLine`, `ChartBlock` and `TugPushButton`;
+ * `TugSheetScaffold`, `CatalogSheetRow`, `TugStateLine`, `ChartBlock` and `TugPushButton`;
  * composed children keep their own tokens ([L20]).
  *
  * Laws: [L02] the forms are read through `useSyncExternalStore`, [L06]
@@ -41,7 +41,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef } from "react";
-import { TugLabel } from "../tug-label";
+import { CatalogSheetRow } from "./catalog-sheet-row";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { ChartBlock } from "@/components/tugways/body-kinds/chart-block";
@@ -49,9 +49,8 @@ import { useResponderChain } from "@/components/tugways/responder-chain-provider
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { diagramForms, useDiagramForms, type DiagramForm } from "@/lib/diagram-forms-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 /** The card command behind the menu row and the chord. `/explain` stays the skill's. */
 export const EXPLAIN_CODE_COMMAND = "explain-code";
@@ -151,9 +150,6 @@ function ExplainCodeSheetBody({ onClose, registerClose }: ExplainCodeSheetBodyPr
     });
   }, [manager, onClose]);
 
-  const doneFocusGroup = React.useId();
-  useSeedKeyView(`${doneFocusGroup}:0`);
-
   let notice: string | null = null;
   if (forms === null) notice = failure !== null ? `Could not read the diagram forms: ${failure}` : "Reading the diagram forms…";
   else if (failure !== null) notice = `Could not refresh the diagram forms: ${failure}`;
@@ -161,42 +157,28 @@ function ExplainCodeSheetBody({ onClose, registerClose }: ExplainCodeSheetBodyPr
   return (
     <TugSheetScaffold
       className="explain-code-sheet"
-      footer={
-        <div className="explain-code-sheet-footer">
-          <TugPushButton
-            size="sm"
-            emphasis="primary"
-            onClick={() => onClose()}
-            data-testid="explain-code-done"
-            focusGroup={doneFocusGroup}
-            focusOrder={0}
-          >
-            Done
-          </TugPushButton>
-        </div>
-      }
+      done={{ testId: "explain-code-done", onPress: () => onClose() }}
+      scrollbarLane
+      footerGap="xl"
     >
       <div className="explain-code-sheet-body" data-slot="explain-code-sheet" data-testid="explain-code-sheet">
-        <div className="explain-code-sheet-row" data-tugx-explain-form="">
-          <div className="explain-code-sheet-title">
-            <div className="explain-code-sheet-heading">
-              <WandSparkles className="explain-code-sheet-icon" size={16} aria-hidden />
-              <div className="explain-code-sheet-name" data-plain="">
-                Let the question choose
-              </div>
-            </div>
+        <CatalogSheetRow
+          data-tugx-explain-form=""
+          name="Let the question choose"
+          plainName
+          icon={WandSparkles}
+          sampled={false}
+          figure="diagram"
+          button={
+            <TugPushButton size="sm" emphasis="outlined" onClick={() => onClose(NO_FORM)} data-testid="explain-code-explain-any">
+              Explain…
+            </TugPushButton>
+          }
+        >
+          <div className="explain-code-sheet-shows">
+            Name no form, and the explanation draws each part in the form that suits it.
           </div>
-          <div className="explain-code-sheet-text">
-            <div className="explain-code-sheet-shows">
-              Name no form, and the explanation draws each part in the form that suits it.
-            </div>
-            <div className="explain-code-sheet-actions">
-              <TugPushButton size="sm" emphasis="outlined" onClick={() => onClose(NO_FORM)} data-testid="explain-code-explain-any">
-                Explain…
-              </TugPushButton>
-            </div>
-          </div>
-        </div>
+        </CatalogSheetRow>
         {notice !== null ? (
           <TugStateLine as="p" role="status">
             {notice}
@@ -235,38 +217,32 @@ function FormRowView({
   form: DiagramForm;
   onExplain: (name: string) => void;
 }): React.ReactElement {
-  const Icon = formIcon(form.name);
   return (
-    <div className="explain-code-sheet-row" data-tugx-explain-form={form.name}>
-      <div className="explain-code-sheet-title">
-        <div className="explain-code-sheet-heading">
-          <Icon className="explain-code-sheet-icon" size={16} aria-hidden />
-          <div className="explain-code-sheet-name">{form.name}</div>
-        </div>
-        <TugLabel size="2xs" volume="eyebrow" className="explain-code-sheet-sample-mark">Sample</TugLabel>
+    <CatalogSheetRow
+      data-tugx-explain-form={form.name}
+      name={form.name}
+      icon={formIcon(form.name)}
+      sampled
+      figure="diagram"
+      figureContent={<ChartBlock source={JSON.stringify(form.sample)} layers="diagram" thumbnail />}
+      button={
+        <TugPushButton
+          size="sm"
+          emphasis="outlined"
+          onClick={() => onExplain(form.name)}
+          data-testid={`explain-code-explain-${form.name}`}
+        >
+          Explain…
+        </TugPushButton>
+      }
+    >
+      <div className="explain-code-sheet-shows">{form.shows}</div>
+      {form.said.length > 0 ? (
+        <div className="explain-code-sheet-said">{form.said.length === 1 ? "Synonym" : "Synonyms"} for {form.name}: {form.said.join(", ")}</div>
+      ) : null}
+      <div className="explain-code-sheet-example">
+        For example: <span className="explain-code-sheet-ask">{form.ask}</span>
       </div>
-      <div className="explain-code-sheet-text">
-        <div className="explain-code-sheet-shows">{form.shows}</div>
-        {form.said.length > 0 ? (
-          <div className="explain-code-sheet-said">{form.said.length === 1 ? "Synonym" : "Synonyms"} for {form.name}: {form.said.join(", ")}</div>
-        ) : null}
-        <div className="explain-code-sheet-example">
-          For example: <span className="explain-code-sheet-ask">{form.ask}</span>
-        </div>
-        <div className="explain-code-sheet-actions">
-          <TugPushButton
-            size="sm"
-            emphasis="outlined"
-            onClick={() => onExplain(form.name)}
-            data-testid={`explain-code-explain-${form.name}`}
-          >
-            Explain…
-          </TugPushButton>
-        </div>
-      </div>
-      <div className="explain-code-sheet-figure">
-        <ChartBlock source={JSON.stringify(form.sample)} layers="diagram" thumbnail />
-      </div>
-    </div>
+    </CatalogSheetRow>
   );
 }

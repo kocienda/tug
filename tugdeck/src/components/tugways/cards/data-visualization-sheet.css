@@ -2,9 +2,10 @@
  * data-visualization-sheet.css — layout for the Visualize Data sheet
  * (data-visualization-sheet.tsx).
  *
- * One section per recipe group, one row per recipe: its title across the top,
- * then its description on the left and a thumbnail of its figure on the right
- * ([L20]: the figure keeps its own paint). A sheet too narrow for both stacks them.
+ * One section per recipe group, one `CatalogSheetRow` per recipe. The row's
+ * layout is the row's own (catalog-sheet-row.css); this file keeps the body's
+ * and the sections' gaps and the text lines only this sheet writes. The body
+ * is the row's query container.
  */
 
 .data-visualization-sheet-body {
@@ -15,22 +16,6 @@
   line-height: 1.4;
   padding-bottom: var(--tug-space-md);
   container-type: inline-size;
-}
-
-/* The scrollbar paints inside the scaffold's body, so inset the content by a
-   lane of its own, or the figures run under the thumb. */
-.data-visualization-sheet .tug-sheet-scaffold-body {
-  padding-inline-end: var(--tug-space-md);
-}
-
-.data-visualization-sheet .tug-sheet-scaffold-footer {
-  padding-block-start: var(--tug-space-xl);
-}
-
-.data-visualization-sheet-footer {
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
 }
 
 .data-visualization-sheet-section {
@@ -44,65 +29,6 @@
   padding-bottom: 3px;
 }
 
-.data-visualization-sheet-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px;
-  grid-template-areas:
-    "title title"
-    "text figure";
-  column-gap: var(--tug-space-xl);
-  row-gap: var(--tug-space-xs);
-  align-items: start;
-}
-
-/* The text's least useful width beside the thumbnail's column. A container query
-   cannot read a custom property, so this is the literal sum. */
-@container (max-width: 480px) {
-  .data-visualization-sheet-row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "title"
-      "text"
-      "figure";
-  }
-}
-
-.data-visualization-sheet-title {
-  grid-area: title;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--tug-space-md);
-}
-
-.data-visualization-sheet-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--tug-space-xs);
-  min-width: 0;
-}
-
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
-.data-visualization-sheet-icon {
-  flex: none;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.data-visualization-sheet-text {
-  grid-area: text;
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xs);
-  min-width: 0;
-}
-
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
-.data-visualization-sheet-name {
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-family: var(--tug-font-family-mono);
-  font-weight: var(--tug-font-weight-medium);
-}
-
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
 .data-visualization-sheet-tells {
   color: var(--tug7-element-global-text-normal-default-rest);
@@ -113,16 +39,6 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);
   overflow-wrap: anywhere;
-}
-
-.data-visualization-sheet-actions {
-  margin-top: var(--tug-space-xs);
-}
-
-.data-visualization-sheet-figure {
-  grid-area: figure;
-  height: 125px;
-  min-width: 0;
 }
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */

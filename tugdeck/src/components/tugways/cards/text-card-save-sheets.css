@@ -3,10 +3,11 @@
    TugPushButton that keeps its own [L20]. */
 
 /**
- * text-card-save-sheets.css — layout for the multi-button File save sheets
- * (close / conflict / missing). Reuses TugAlert's icon + text body; the
- * only bespoke bit is the action row: the Cancel button sits alone on the
- * left, the remaining choices group on the right ending in the default.
+ * text-card-save-sheets.css — layout for the File card's compare sheet: a
+ * diff document over an action row with Cancel alone on the left and the
+ * two resolutions grouped on the right. (The close, conflict and missing
+ * sheets draw their row through the alert sheet's choice form,
+ * `tug-alert.css`.)
  *
  * Layout only — colors and the icon/text body come from `tug-alert.css`
  * (`--tugx-alert-*`).
@@ -17,13 +18,9 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--tugx-alert-space-b);
-  /* The left-aligned button respects the icon column (classic Mac HIG): it
-     starts where the text starts — icon width + icon↔text gap — not under
-     the icon. Same tokens the alert-scale header consumes. */
-  padding-left: calc(var(--tugx-header-icon-alert) + var(--tugx-header-gap-alert));
 }
 
-/* The right-hand cluster (the non-Cancel choices, default last). */
+/* The right-hand cluster (the two resolutions). */
 .file-save-sheet-actions-right {
   display: flex;
   gap: var(--tugx-alert-space-a);
@@ -46,9 +43,4 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-}
-
-/* No icon column here, so the left button starts at the content edge. */
-.text-card-compare-sheet .file-save-sheet-actions {
-  padding-left: 0;
 }

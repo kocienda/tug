@@ -102,7 +102,7 @@ import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
 import { reportSpaceRow, zoomSourceOf } from "@/lib/workspace-name-zoom";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import {
@@ -1311,18 +1311,19 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
     dispatchCommand("activate-space", { spaceId });
   }, []);
 
-  // Which workspace's header is showing its rename field, and which delete is
-  // waiting on its confirm. Both are view scope ([L24]): a rename nobody
-  // committed and a confirm nobody answered are not worth remembering, and
-  // closing the card forgets them.
+  // Which workspace's header is showing its rename field: view scope
+  // ([L24]) — a rename nobody committed is not worth remembering, and
+  // closing the card forgets it. A delete's confirm is asked through
+  // `useTugConfirm`, and an unanswered one dies with the card.
   const [renamingSpaceId, setRenamingSpaceId] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{
-    spaceId: string;
-    name: string;
-    sessions: number;
-    cards: number;
-    anchor: HTMLElement | null;
-  } | null>(null);
+  // It opens BELOW the header: above, it covers the previous workspace's
+  // header and rows, and reads as a question about them.
+  const { ask: askDelete, confirmPopover: deleteConfirmPopover } = useTugConfirm({
+    side: "bottom",
+    align: "center",
+    collisionPadding: 6,
+    arrow: true,
+  });
 
   const onCommitRename = useCallback(
     (spaceId: string, name: string): void => {
@@ -1469,14 +1470,24 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
     // cards — the workspace's panes less its rail's, the rule the list's own
     // rows are built by. The rail is furniture every workspace is given, so
     // a fresh workspace closes 0 cards, not the 3 its sidebar stands.
-    setPendingDelete({
-      spaceId,
-      name: spaceNameOf(spaceId),
-      sessions: store.spaceHoldsLiveSessions(spaceId),
-      cards: store.spaceCardCount(spaceId),
-      anchor: anchorForSpace(spaceId),
+    const anchor = anchorForSpace(spaceId);
+    if (anchor === null) return;
+    void askDelete(
+      {
+        message: deleteMessage(
+          spaceNameOf(spaceId),
+          store.spaceCardCount(spaceId),
+          store.spaceHoldsLiveSessions(spaceId),
+        ),
+        confirmLabel: "Delete",
+        confirm: { role: "danger" },
+        collisionBoundary: cardRootRef.current,
+      },
+      { anchor },
+    ).then((ok) => {
+      if (ok) dispatchCommand("delete-space-confirmed", { spaceId });
     });
-  }, [verbRequest, layerShown, anchorForSpace, spaceNameOf, landCursorOn, dataSource, cardId]);
+  }, [verbRequest, layerShown, anchorForSpace, spaceNameOf, landCursorOn, dataSource, cardId, askDelete]);
 
   const cellContext = useMemo<CardsCellContextValue>(
     () => ({
@@ -1836,29 +1847,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
 
           It opens BELOW the header: above, it covers the previous
           workspace's header and rows, and reads as a question about them. */}
-      <TugConfirmPopover
-        open={pendingDelete !== null}
-        anchorEl={pendingDelete?.anchor ?? null}
-        message={
-          pendingDelete === null
-            ? ""
-            : deleteMessage(pendingDelete.name, pendingDelete.cards, pendingDelete.sessions)
-        }
-        confirmLabel="Delete"
-        confirm={{ role: "danger" }}
-        side="bottom"
-        align="center"
-        collisionBoundary={cardRootRef.current}
-        collisionPadding={6}
-        arrow
-        onConfirm={() => {
-          const armed = pendingDelete;
-          setPendingDelete(null);
-          if (armed === null) return;
-          dispatchCommand("delete-space-confirmed", { spaceId: armed.spaceId });
-        }}
-        onCancel={() => setPendingDelete(null)}
-      />
+      {deleteConfirmPopover}
     </TugRailCard>
     </ResponderScope>
   );

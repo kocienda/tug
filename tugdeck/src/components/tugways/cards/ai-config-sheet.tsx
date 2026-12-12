@@ -59,6 +59,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
@@ -86,7 +87,7 @@ import {
   type AiConfigRow,
   type AiConfigSources,
 } from "@/lib/ai-config";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 /** Focus orders within the sheet's own group: rows, then the action buttons. */
 const CANCEL_FOCUS_ORDER = AI_CONFIG_ROW_COUNT;
@@ -387,7 +388,7 @@ function AiConfigSheetBody({
         <div className="ai-config-footer">{renderFooter(close)}</div>
       )}
 
-      <div className="tug-sheet-actions">
+      <TugSheetActions>
         <TugPushButton
           size="sm"
           data-slot="ai-config-cancel"
@@ -410,7 +411,7 @@ function AiConfigSheetBody({
         >
           OK
         </TugPushButton>
-      </div>
+      </TugSheetActions>
     </div>
   );
 }

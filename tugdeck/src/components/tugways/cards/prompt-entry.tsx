@@ -123,7 +123,7 @@ import { TugDictationButton } from "../tug-dictation-button";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { resolveSubmitButtonView } from "./prompt-entry-submit-button";
 import type { ShellSessionStore } from "@/lib/shell-session-store";
 import { useResponder } from "@/components/tugways/use-responder";
@@ -1847,7 +1847,13 @@ export const PromptEntry = React.forwardRef<
     }
     codeSessionStore.consumePendingDraftRestore();
   }, [restoreSlot, codeSessionStore, promptDraftIsEmpty, writePromptDraft]);
-  const [commitConfirmOpen, setCommitConfirmOpen] = useState(false);
+  // The Replace-message confirm ([P03]). It pops above the Auto-Message
+  // button with a pointer aimed at it, so it reads as belonging to that
+  // control ([P06]).
+  const { ask: askReplace, confirmPopover: replaceConfirmPopover } = useTugConfirm({
+    side: "top",
+    arrow: true,
+  });
   // The land confirm's open flag ([P05], [L22]) — local because it is a
   // transient of *this* press and nothing outside the composer has any use for
   // it. The sentence it asks comes from the landing snapshot; only whether it
@@ -2142,9 +2148,21 @@ export const PromptEntry = React.forwardRef<
     // regenerates straight away — and always FORCES, so the [P03] edited-gate
     // (a prior edit pins `edited=true`) never swallows a repeat request. This
     // is what makes Auto-Message repeatable across edit/clear/redo cycles.
-    if (readCommitMessage().trim().length > 0) setCommitConfirmOpen(true);
-    else controller.requestDraft(true);
-  }, [readCommitMessage]);
+    if (readCommitMessage().trim().length === 0) {
+      controller.requestDraft(true);
+      return;
+    }
+    const anchor =
+      rootRef.current?.querySelector<HTMLElement>('[data-testid="tug-prompt-entry-commit-auto"]') ??
+      rootRef.current;
+    if (anchor === null) return;
+    void askReplace(
+      { message: "Replace message?", confirmLabel: "Replace", confirm: { role: "danger" } },
+      { anchor },
+    ).then((ok) => {
+      if (ok) landingModeRef.current?.requestDraft(true);
+    });
+  }, [readCommitMessage, askReplace]);
 
   // Cancel an in-flight Auto-Message draft ([P06]) — the Z5 cancel button,
   // Escape, or Cmd-. while the scribe streams. Aborts only the scribe child
@@ -4825,28 +4843,7 @@ export const PromptEntry = React.forwardRef<
         </TugEntryShell>
         {/* Replace-message confirm ([P03]): guards a typed commit message from
             an Auto-Message overwrite, anchored on the pencil-sparkles button. */}
-        {landingActive ? (
-          <TugConfirmPopover
-            open={commitConfirmOpen}
-            anchorEl={
-              rootRef.current?.querySelector<HTMLElement>(
-                '[data-testid="tug-prompt-entry-commit-auto"]',
-              ) ?? rootRef.current
-            }
-            // Pop above the Auto-Message button with a pointer aimed at it, so
-            // the confirm reads as belonging to that control ([P06]).
-            side="top"
-            arrow
-            message="Replace message?"
-            confirmLabel="Replace"
-            confirm={{ role: "danger" }}
-            onConfirm={() => {
-              setCommitConfirmOpen(false);
-              landingModeRef.current?.requestDraft(true);
-            }}
-            onCancel={() => setCommitConfirmOpen(false)}
-          />
-        ) : null}
+        {landingActive ? replaceConfirmPopover : null}
 
       </ResponderScope>
   );

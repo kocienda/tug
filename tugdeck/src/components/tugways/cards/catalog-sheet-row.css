@@ -1,0 +1,100 @@
+/**
+ * catalog-sheet-row.css — one row of a catalogue sheet (catalog-sheet-row.tsx).
+ *
+ * Its title across the top, then its text on the left and a thumbnail of its
+ * figure on the right ([L20]: the figure keeps its own paint). A sheet too
+ * narrow for both stacks them; the sheet's body is the query container.
+ */
+
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-overlay-rest | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context                                   |
+ * |------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | content       | .catalog-sheet-row-name (color)           |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-overlay-rest | informational | .catalog-sheet-row-icon (color)           |
+ */
+
+.catalog-sheet-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  grid-template-areas:
+    "title title"
+    "text figure";
+  column-gap: var(--tug-space-xl);
+  row-gap: var(--tug-space-xs);
+  align-items: start;
+}
+
+/* The text's least useful width beside the thumbnail's column. A container query
+   cannot read a custom property, so this is the literal sum. */
+@container (max-width: 480px) {
+  .catalog-sheet-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "text"
+      "figure";
+  }
+}
+
+.catalog-sheet-row-title {
+  grid-area: title;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--tug-space-md);
+}
+
+.catalog-sheet-row-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.catalog-sheet-row-icon {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.catalog-sheet-row-text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  min-width: 0;
+}
+
+/* A name is the word typed into the request, so it is set as code. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
+.catalog-sheet-row-name {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-family: var(--tug-font-family-mono);
+  font-weight: var(--tug-font-weight-medium);
+}
+
+/* A row whose name is a sentence, not a word to type. */
+.catalog-sheet-row-name[data-plain] {
+  font-family: inherit;
+}
+
+.catalog-sheet-row-actions {
+  margin-top: var(--tug-space-xs);
+}
+
+.catalog-sheet-row-figure {
+  grid-area: figure;
+  height: 125px;
+  min-width: 0;
+}
+
+/* Taller than a chart's: a sequence or a stack of layers is a tall figure. */
+.catalog-sheet-row-figure[data-figure="diagram"] {
+  height: 150px;
+}

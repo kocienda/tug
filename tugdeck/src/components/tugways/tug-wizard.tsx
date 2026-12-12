@@ -1,0 +1,103 @@
+/**
+ * TugWizard — an app-modal checklist: `TugModalPanel` at the wide width, the
+ * alert header, an optional lead, a list of `TugStepRow`s, and a footer row.
+ *
+ * The setup wizards (Configure Tug, Update Tug) draw on it. Each step is a row
+ * with a status dot, a label, a description line or a body control, an action
+ * slot on the trailing edge (the step's call to action, or
+ * {@link TugWizardStepCheck} on a settled step), and an optional edge strip
+ * along the plinth's bottom (a download's bar). The wizard owns the list's
+ * layout and the settled check's look; the caller owns what each step says
+ * and does, and every policy of the panel underneath — how it cancels, where
+ * focus lands, how it leaves — is passed straight through.
+ *
+ * Laws: [L06] appearance via CSS and DOM,
+ *       [L19] component authoring guide (`data-slot`, `cn`, the rest spread),
+ *       [L20] token sovereignty (composes the panel's and the row's own classes)
+ *
+ * @see ./tug-modal-panel.tsx
+ * @see ./tug-step-row.tsx
+ */
+
+import "./tug-wizard.css";
+
+import React from "react";
+import { CircleCheck } from "lucide-react";
+import { TugModalPanel, type TugModalPanelHandle, type TugModalPanelProps } from "./tug-modal-panel";
+import { TugStepRow, type TugStepRowStatus } from "./tug-step-row";
+import { cn } from "@/lib/utils";
+
+/** One row of the wizard's checklist. */
+export interface TugWizardStep {
+  /** The row's identity, written to `data-step`. */
+  key: string;
+  status: TugStepRowStatus;
+  label: string;
+  /** The row's secondary line (TugStepRow's `detail`). */
+  description?: React.ReactNode;
+  /** A control in the description's slot. */
+  body?: React.ReactNode;
+  /** The step's call to action, or `<TugWizardStepCheck />` on a settled step. */
+  action?: React.ReactNode;
+  /** A strip along the plinth's bottom (a progress bar). */
+  edge?: React.ReactNode;
+  /** The surface's own class on the row (a test hook). */
+  className?: string;
+}
+
+/** TugWizard props. */
+export interface TugWizardProps
+  extends Omit<TugModalPanelProps, "width" | "message" | "messageAs" | "children"> {
+  /** The checklist, top to bottom. */
+  steps: readonly TugWizardStep[];
+  /** Above the list (Update's release notes). */
+  lead?: React.ReactNode;
+  /** The surface's own class on the `<ol>` (a test hook). */
+  stepsClassName?: string;
+}
+
+export const TugWizard = React.forwardRef<TugModalPanelHandle, TugWizardProps>(
+  function TugWizard({ steps, lead, stepsClassName, className, ...rest }, ref) {
+    return (
+      <TugModalPanel
+        ref={ref}
+        width="wide"
+        className={cn("tug-wizard", className)}
+        data-slot="tug-wizard"
+        {...rest}
+      >
+        {lead}
+        <ol className={cn("tug-wizard-steps", stepsClassName)}>
+          {steps.map((step) => (
+            <TugStepRow
+              key={step.key}
+              className={cn("tug-wizard-step", step.className)}
+              stepKey={step.key}
+              status={step.status}
+              label={step.label}
+              detail={step.description}
+              body={step.body}
+              action={step.action}
+              edge={step.edge}
+            />
+          ))}
+        </ol>
+      </TugModalPanel>
+    );
+  },
+);
+
+/** The green check that takes a settled step's action slot. */
+export function TugWizardStepCheck({
+  className,
+  ...rest
+}: Omit<React.SVGProps<SVGSVGElement>, "ref">): React.ReactElement {
+  return (
+    <CircleCheck
+      className={cn("tug-wizard-step-check", className)}
+      size={28}
+      aria-hidden="true"
+      {...rest}
+    />
+  );
+}

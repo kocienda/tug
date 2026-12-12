@@ -29,6 +29,7 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { TugPopupButton, type TugPopupButtonItem } from "@/components/tugways/tug-popup-button";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import type { ShareAction } from "@/lib/share-turns-store";
 
 /** The name each share action wears, on its button and in the Action menu. */
@@ -114,24 +115,30 @@ export function ShareActionRow({
   }));
   const label = <StableLabel label={SHARE_ACTION_LABELS[action]} labels={labels} />;
   return (
-    <div className="share-parts__actions tug-sheet-actions">
-      <TugPushButton
-        size="sm"
-        emphasis="outlined"
-        role="action"
-        onClick={onDone}
-        focusGroup={focusGroup}
-        focusOrder={focusOrder.done}
-        data-testid={`${testId}-done`}
-      >
-        Done
-      </TugPushButton>
-      {rendering ? (
-        <span className="share-parts__rendering" data-testid={`${testId}-rendering`} role="status">
-          <TugProgressIndicator variant="spinner" state="running" tone="inherit" size={12} />
-          Rendering…
-        </span>
-      ) : null}
+    <TugSheetActions
+      className="share-parts__actions"
+      leading={
+        <TugPushButton
+          size="sm"
+          emphasis="outlined"
+          role="action"
+          onClick={onDone}
+          focusGroup={focusGroup}
+          focusOrder={focusOrder.done}
+          data-testid={`${testId}-done`}
+        >
+          Done
+        </TugPushButton>
+      }
+      status={
+        rendering ? (
+          <span className="share-parts__rendering" data-testid={`${testId}-rendering`} role="status">
+            <TugProgressIndicator variant="spinner" state="running" tone="inherit" size={12} />
+            Rendering…
+          </span>
+        ) : null
+      }
+    >
       <span className="share-parts__go">
         <span className="share-parts__label">Action</span>
         <span className="share-parts__control" data-testid={`${testId}-action`}>
@@ -162,6 +169,6 @@ export function ShareActionRow({
           {label}
         </TugPushButton>
       </span>
-    </div>
+    </TugSheetActions>
   );
 }

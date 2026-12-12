@@ -136,6 +136,10 @@ import { GalleryTugPopupList } from "./gallery-tug-popup-list";
 import { GalleryTugQuietLine } from "./gallery-tug-quiet-line";
 import { GalleryTugSectionLabel } from "./gallery-tug-section-label";
 import { GalleryTugSheetScaffold } from "./gallery-tug-sheet-scaffold";
+import { GalleryTugSheetActions } from "./gallery-tug-sheet-actions";
+import { GalleryTugSheetHeader } from "./gallery-tug-sheet-header";
+import { GalleryTugModalPanel } from "./gallery-tug-modal-panel";
+import { GalleryTugWizard } from "./gallery-tug-wizard";
 import { GalleryTugSlotLayout } from "./gallery-tug-slot-layout";
 import { GalleryTugSlot } from "./gallery-tug-slot";
 import { GalleryTugSparkline } from "./gallery-tug-sparkline";
@@ -1477,11 +1481,15 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-meta-run", title: "TugMetaRun", icon: "Ellipsis", category: CATEGORIES.dataViews, render: () => <GalleryTugMetaRun /> },
     { componentId: "gallery-tug-seal", title: "TugSeal", icon: "Circle", category: CATEGORIES.dataViews, render: () => <GalleryTugSeal /> },
     { componentId: "gallery-tug-edge-pill", title: "TugEdgePill", icon: "PanelTop", category: CATEGORIES.feedback, render: () => <GalleryTugEdgePill /> },
+    { componentId: "gallery-tug-modal-panel", title: "TugModalPanel", icon: "AppWindow", category: CATEGORIES.overlays, render: () => <GalleryTugModalPanel /> },
+    { componentId: "gallery-tug-wizard", title: "TugWizard", icon: "ListChecks", category: CATEGORIES.overlays, render: () => <GalleryTugWizard /> },
     { componentId: "gallery-tug-path", title: "TugPath", icon: "FolderTree", category: CATEGORIES.dataViews, render: () => <GalleryTugPath /> },
     { componentId: "gallery-tug-popup-list", title: "TugPopupList", icon: "ListCollapse", category: CATEGORIES.overlays, render: () => <GalleryTugPopupList /> },
     { componentId: "gallery-tug-quiet-line", title: "TugQuietLine", icon: "Minus", category: CATEGORIES.feedback, render: () => <GalleryTugQuietLine /> },
     { componentId: "gallery-tug-section-label", title: "TugSectionLabel", icon: "Heading", category: CATEGORIES.layout, render: () => <GalleryTugSectionLabel /> },
     { componentId: "gallery-tug-sheet-scaffold", title: "TugSheetScaffold", icon: "PanelTop", category: CATEGORIES.overlays, render: () => <GalleryTugSheetScaffold /> },
+    { componentId: "gallery-tug-sheet-actions", title: "TugSheetActions", icon: "PanelBottom", category: CATEGORIES.overlays, render: () => <GalleryTugSheetActions /> },
+    { componentId: "gallery-tug-sheet-header", title: "TugSheetHeader", icon: "PanelTop", category: CATEGORIES.overlays, render: () => <GalleryTugSheetHeader /> },
     { componentId: "gallery-tug-slot", title: "TugSlot", icon: "Square", category: CATEGORIES.layout, render: () => <GalleryTugSlot /> },
     { componentId: "gallery-tug-slot-layout", title: "TugSlotLayout", icon: "LayoutPanelLeft", category: CATEGORIES.layout, render: () => <GalleryTugSlotLayout /> },
     { componentId: "gallery-tug-sparkline", title: "TugSparkline", icon: "ChartSpline", category: CATEGORIES.feedback, render: () => <GalleryTugSparkline /> },

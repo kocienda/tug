@@ -1,55 +1,11 @@
 /*
- * UpdateTug wizard body. The modal chrome (overlay, panel, shadow, z-index)
- * comes from the inherited `tug-alert-content`/`tug-alert-overlay` classes and
- * the header from the shared `.tug-alert-*` header classes; the rows themselves
- * are `TugStepRow` (`tug-step-row.css`). This file styles only the list around
- * them and the settled row's check — the same three things configure-tug.css
- * styles, because the two wizards are siblings and share everything else.
+ * UpdateTug's own regions. The panel, its header, the 560px width, the zoom's
+ * hold and run, the step list, the settled step's check and the footer's
+ * rhythm are `TugWizard`'s (`tug-wizard.css`, `tug-modal-panel.css`); the
+ * rows themselves are `TugStepRow` (`tug-step-row.css`). This file styles only
+ * what the update wizard has and the setup wizard does not: the offered
+ * version's notes and the All release notes link. [L20]
  */
-
-/* Wider than the default alert (460px), and the same width as ConfigureTug: the
- * rows are horizontal plinths with a CTA hung on the right, and a Download row
- * carrying a version reaches further than a setup row does. */
-.tug-alert-content.update-tug {
-  text-align: left;
-  max-width: 560px;
-}
-
-/* ---- The zoom entrance ([B06]) ----
- *
- * When the pill's click is what raised this wizard, `update-tug.tsx` puts
- * `data-zoom` on the panel before first paint and a run of zoom rectangles
- * grows from the pill's rect to this one. `hold` is no animation at all, for
- * the one read of the panel at its real size the run is aimed by; `run` is
- * the alert's own entrance, its fade and its settle from `scale(0.96)`, held
- * off to the run's last two-fifths so the panel comes up under the last
- * rectangles and finishes with them (`zoom-rects.css` publishes both figures).
- * The keyframes restate the base rule's `translate(-50%, -50%)` centring, as
- * the alert's do.
- *
- * `backwards` is what holds the panel at `opacity: 0` through the delay. A
- * shorthand is used rather than an `animation-delay` override because the base
- * rule writes a shorthand, and a shorthand resets every longhand it omits.
- *
- * `[data-state="closed"]` is not written here, and [F03] records what happens
- * to a Radix layer given one: the exit runs in TugAnimator before Radix
- * closes (`overlay-motion.ts`), over the run's first two-fifths on a close
- * the pill zooms home. */
-@keyframes update-tug-zoom-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
-  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-
-.tug-alert-content.update-tug[data-zoom="hold"][data-state="open"] {
-  animation: none;
-  opacity: 0;
-}
-
-.tug-alert-content.update-tug[data-zoom="run"][data-state="open"] {
-  animation:
-    update-tug-zoom-in var(--tugx-zoom-surface-fade, 140ms) ease-out
-    var(--tugx-zoom-surface-delay, 210ms) backwards;
-}
 
 /* The offered version's notes. Their length is whatever the release was, so the
  * region caps it and scrolls, and the cap follows the window so a short one
@@ -64,35 +20,8 @@
   --tugx-md-block-padding-x: 0;
 }
 
-.update-tug-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--tugx-block-stack-gap);
-}
-
-/* Green success check in the button's place on a settled row, keeping the row's
- * left-right balance — the same gesture ConfigureTug makes for the same reason. */
-.update-tug-step-check {
-  display: block;
-  color: var(--tug7-element-tone-text-normal-success-rest);
-}
-
 /* The rare link alone on the left, the bottom button on the right. */
-.update-tug .tug-alert-actions {
-  align-items: center;
-}
-
 .update-tug-all-notes {
   margin-right: auto;
   font-size: var(--tug-font-size-sm);
-}
-
-/* The panel's one bottom button. The row list ends flush against the panel
- * padding, so the actions row carries the gap — the same header rhythm the title
- * uses above the list. */
-.update-tug .tug-alert-actions {
-  margin-top: var(--tugx-header-margin);
 }

@@ -41,3 +41,37 @@
 .tug-sheet-scaffold-footer {
   flex: 0 0 auto;
 }
+
+/* ---- The spacing a sheet asks for ----
+ *
+ * `scrollbarLane`: the body's content keeps off the overlay scrollbar.
+ * `headerGap`: space between the header and the body.
+ * `footerGap`: the footer is a column with that gap between its rows, padded
+ * that much above; a `TugSheetActions` row in it drops its own top margin,
+ * since the padding is the gap now. */
+.tug-sheet-scaffold[data-scrollbar-lane] > .tug-sheet-scaffold-body {
+  padding-inline-end: var(--tug-space-md);
+}
+
+.tug-sheet-scaffold-header[data-gap="lg"] {
+  margin-bottom: var(--tug-space-lg);
+}
+
+.tug-sheet-scaffold-footer[data-gap] {
+  display: flex;
+  flex-direction: column;
+}
+
+.tug-sheet-scaffold-footer[data-gap="xl"] {
+  gap: var(--tug-space-xl);
+  padding-block-start: var(--tug-space-xl);
+}
+
+.tug-sheet-scaffold-footer[data-gap="2xl"] {
+  gap: var(--tug-space-2xl);
+  padding-block-start: var(--tug-space-2xl);
+}
+
+.tug-sheet-scaffold-footer[data-gap] > .tug-sheet-actions {
+  margin-top: 0;
+}

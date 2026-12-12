@@ -1,30 +1,10 @@
 /*
- * ConfigureTug wizard body. The modal chrome (overlay, panel, shadow, z-index)
- * comes from the inherited `tug-alert-content`/`tug-alert-overlay` classes and
- * the header from the shared `.tug-alert-*` header classes; the step rows
- * themselves are `TugStepRow` (`tug-step-row.css`). This file styles only the
- * list around them and the two things the wizard adds to a row: the taller
- * projects-folder step and the settled step's green check.
+ * ConfigureTug wizard body. The modal chrome, the header, the 560px width, the
+ * step list, the settled check and the footer rhythm are `TugWizard`'s
+ * (`tug-wizard.css`, `tug-modal-panel.css`); the step rows themselves are
+ * `TugStepRow` (`tug-step-row.css`). This file styles only what Configure adds:
+ * the taller projects-folder step, the step note and the info popover.
  */
-
-/* Wider than the default alert (460px): the step rows are horizontal plinths
- * with a CTA hung on the right, so they want the extra horizontal room. */
-.tug-alert-content.configure-tug {
-  text-align: left;
-  max-width: 560px;
-}
-
-/* The header is the shared one-line modal header — `.tug-alert-body` with
- * `data-icon-tone="action"` (see tugx-header.css). No bespoke header rules. */
-
-.configure-tug-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--tugx-block-stack-gap);
-}
 
 /* The projects-folder row carries a real control, not prose: label, one line of
  * detail, and a full-width path field with its confirm button. Sized to seat
@@ -47,13 +27,6 @@
 .configure-tug-step[data-step="project-dir"] .tug-step-row-body {
   margin-top: var(--tug-space-sm);
   gap: var(--tug-space-md);
-}
-
-/* Big green success check that takes the button's place on a completed step,
- * keeping the row's left-right balance. */
-.configure-tug-step-check {
-  display: block;
-  color: var(--tug7-element-tone-text-normal-success-rest);
 }
 
 /* The sentence beside the signed-in row's Ask Again, set like the
@@ -84,11 +57,4 @@
 
 .configure-tug-info p + p {
   margin-top: var(--tug-space-sm);
-}
-
-/* The Done row, only on a wizard the user opened themselves. The step list
- * ends flush against the panel padding, so the actions row carries the gap —
- * the same header rhythm the title uses above the list. */
-.configure-tug .tug-alert-actions {
-  margin-top: var(--tugx-header-margin);
 }

@@ -4,11 +4,10 @@
  * One wizard, four steps: Check, Download, Stop work in flight, Install and
  * relaunch ([B02]) — and a fifth, Update Claude Code, between Download and
  * Stop work, for an offered version that needs a newer Claude Code than this
- * Mac has. It borrows TugAlert's app-modal chrome the same way
- * ConfigureTug does (a Radix AlertDialog portalled into the canvas overlay,
- * `tug-alert-overlay` / `tug-alert-content` at z-index 99990/99991, which
- * actually blocks the deck) and hangs a `TugStepRow` checklist in it. The two
- * are siblings and are never merged ([B01]):
+ * Mac has. It is drawn on `TugWizard`, as ConfigureTug is: the app-modal
+ * panel (a Radix dialog portalled into the canvas overlay, at the alert's
+ * z-index 99990/99991, which actually blocks the deck) with a `TugStepRow`
+ * checklist in it. The two are siblings and are never merged ([B01]):
  * setup can be *required* and blocks until it is done, and an update is always
  * optional and always pausable — which is the whole of why ConfigureTug's
  * request store needs an `onDemand` flag and this one does not.
@@ -29,10 +28,12 @@
  * # The zoom, and why it is only the pill's door
  *
  * A wizard raised by the pill's click grows out of the pill: the click stashes
- * the pill's rect, the layout effect below claims it, measures this panel as
- * the destination, and runs a run of zoom rectangles between the two
- * (`chrome/zoom-rects.ts`). Closing does the reverse — `close` stashes this
- * panel's rect on the way out and whichever pill mounts claims it.
+ * the pill's rect, the panel's `zoom` claims it as the panel attaches,
+ * measures the panel as the destination, and this module's run plants zoom
+ * rectangles between the two (`chrome/zoom-rects.ts`), in the attaching
+ * commit, before the panel's first frame. Closing does the reverse — `close`
+ * stashes this panel's rect on the way out and whichever pill mounts claims
+ * it.
  *
  * The claim is what keeps [B04]: the two doors above stash nothing, so a wizard
  * raised by the Tug menu or by Sparkle finds the slot empty and opens exactly
@@ -41,16 +42,16 @@
  * a stash nobody claims is swept a tick later.
  *
  * Radix is untouched throughout ([B07], [L14]). The entrance gains a delay
- * under `data-zoom`; the run on close reads a rect measured before the open
- * flag clears and needs nothing from the departing layer.
+ * under the panel's `data-zoom` marks; the run on close reads a rect measured
+ * before the open flag clears and needs nothing from the departing layer.
  *
- * The exit is the overlays' shared one (`overlay-motion.ts`, the
- * overlay-exits brief's [B05]): Radix stays open through it and closes when it
- * settles, or at its deadline, so the closed state still names no animation
- * and the hang [F03] recorded cannot come back. A close the pill will zoom
- * home — an update still live, and a run that would plant — skips the fade:
- * the panel goes at once and the rectangles carry it. Every other close (the
- * flow ending in `idle`, reduced motion) fades.
+ * The exit is the panel's, the overlays' shared one (`overlay-motion.ts`):
+ * Radix stays open through it and closes when it settles, or at its
+ * deadline, so the closed state still names no animation and the hang [F03]
+ * recorded cannot come back. A close the pill will zoom home — an update
+ * still live, and a run that would plant — shortens the fade to the run's
+ * first two-fifths, so the panel goes as the rectangles leave it. Every other
+ * close (the flow ending in `idle`, reduced motion) fades.
  *
  * # Closing is pause, not dismissal
  *
@@ -149,10 +150,8 @@
  * @module components/chrome/update-tug
  */
 
-import "../tugways/tug-alert.css";
 import "./update-tug.css";
 
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { ArrowDownToLine, CircleCheck, TriangleAlert } from "lucide-react";
 import {
   type ReactElement,
@@ -162,7 +161,6 @@ import {
   useState,
 } from "react";
 
-import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { appModalStore, usePublishAppModalOpen } from "@/lib/app-modal-store";
 import { useAuth } from "@/lib/auth-store";
 import { claudeVersionStore, useClaudeVersion } from "@/lib/claude-version-store";
@@ -178,7 +176,6 @@ import {
   zoomRunsCanPlant,
 } from "./zoom-rects";
 import { isUpdateLive } from "./update-pill";
-import { useOverlayExit } from "../tugways/overlay-motion";
 import {
   postUpdateAction,
   updateStore,
@@ -195,8 +192,8 @@ import {
 import { TugLink } from "../tugways/tug-link";
 import { TugMarkdownBlock } from "../tugways/tug-markdown-block";
 import { TugPushButton } from "../tugways/tug-push-button";
-import { TugStepRow } from "../tugways/tug-step-row";
-import { DialogCancelResponder } from "./dialog-cancel-responder";
+import type { TugModalPanelHandle, TugModalPanelZoom } from "../tugways/tug-modal-panel";
+import { TugWizard, TugWizardStepCheck, type TugWizardStep } from "../tugways/tug-wizard";
 import {
   deriveUpdateRows,
   isOfferedStage,
@@ -208,6 +205,26 @@ import {
   type ClaudeCodeReading,
   type RowKey,
 } from "./update-tug-rows";
+
+/**
+ * The zoom in, from wherever the departing side left its rect to this panel.
+ *
+ * Planted in the commit that attaches the panel (`now`), before its first
+ * paint, so the hold is on before its entrance has a frame to run in ([B06]).
+ * A run happens only when a stash was claimed, which keeps [B04]: a wizard
+ * raised by the Tug menu or by Sparkle finds the slot empty and opens as it
+ * always did. A run that would not plant — reduced motion, or a zero timing
+ * scale — marks nothing, so the panel is up on its first frame ([B09]). The
+ * panel plants once per open, so Radix's re-attach on the closing commit
+ * never claims the rect `close` has just stashed for the pill.
+ */
+const UPDATE_ZOOM: TugModalPanelZoom = {
+  from: claimZoomRect,
+  canPlant: zoomRunsCanPlant,
+  run: (from, to) => runZoomRects(from, to),
+  plant: "now",
+  scrim: false,
+};
 
 /** Every version's notes, for a reader who skipped some of them. */
 const ALL_RELEASE_NOTES_URL = "https://github.com/kocienda/tug/releases";
@@ -387,7 +404,6 @@ function closeAction(stage: UpdateStage): { label: string; action: UpdateAction 
 
 export function UpdateTug(): ReactElement {
   const state = useUpdateState();
-  const overlayRoot = useCanvasOverlay();
   const requestNonce = useUpdateTugRequest();
   const deck = useGateDeck();
   // The deck's half of the rows ([B05]) — how many cards have a turn in
@@ -406,16 +422,10 @@ export function UpdateTug(): ReactElement {
   // trapped, so the fact has to cross to the host for ⌘N to go dark.
   usePublishAppModalOpen("update-tug", open);
   const [retryNonce, setRetryNonce] = useState(0);
-  // The panel, for the two measurements the zoom needs: its rect on the way
-  // out, and its rect as the destination on the way in.
+  // The panel, for its rect on the way out (the pill's zoom home).
   const contentRef = useRef<HTMLDivElement | null>(null);
-  // The scrim, for the shared exit's fade.
-  const scrimRef = useRef<HTMLDivElement | null>(null);
-  const { shown, shortenNextExit } = useOverlayExit({
-    open,
-    panelRef: contentRef,
-    scrimRef,
-  });
+  // The panel's handle, to shorten its exit under a zoom home.
+  const panelRef = useRef<TugModalPanelHandle | null>(null);
   // True only while a Stop Work press is still inside its bounded wait. The
   // row cannot derive this from the count: a press whose sessions have not
   // acknowledged yet leaves the count exactly where it was.
@@ -493,57 +503,10 @@ export function UpdateTug(): ReactElement {
     setUpdateTugOpen(false);
   }, [state.stage]);
 
-  // The open flag as the ref callback below can read it. Written during render,
-  // for the reason `useWaitingRow` above is: the callback fires inside the very
-  // commit this render produces, and an effect would set it one commit late.
+  // The open flag as the cancel below reads it. Written during render, for
+  // the reason `useWaitingRow` above is: an effect would set it a commit late.
   const openNow = useRef(open);
   openNow.current = open;
-
-  // The zoom in, from wherever the departing side left its rect to this panel.
-  //
-  // A **ref callback**, not a layout effect keyed on the open flag, and the
-  // difference is load-bearing: Radix's Presence does not mount the content in
-  // the commit that flips the flag, so an effect keyed on `open` runs with
-  // nothing to measure and silently does nothing. The callback fires in the
-  // commit that attaches the node, which is both the earliest moment the panel
-  // can be measured and — the reason [B06] wants it — before first paint, so
-  // `data-zoom` is on the element before its entrance has a frame to run in.
-  //
-  // The open guard is the other half of that, and it is not defensive: Radix
-  // detaches and re-attaches the content node on the CLOSING commit too, so an
-  // unguarded callback claims the rect `close` has just stashed and runs the
-  // whole zoom home from the panel to the panel — a run of rectangles the size
-  // of the wizard, standing still. The pill is the one that claims on a close.
-  //
-  // A run happens only when a stash was claimed, which is what keeps [B04]: a
-  // wizard raised by the Tug menu or by Sparkle finds the slot empty and opens
-  // exactly as it does today. And a run that declines to plant — reduced motion,
-  // or a zero timing scale — leaves `data-zoom` off, so the CSS delay keyed on
-  // it never applies and the panel is up on the first frame ([B09]).
-  const attachContent = useCallback((node: HTMLDivElement | null) => {
-    contentRef.current = node;
-    if (node === null) return;
-    if (!openNow.current) return;
-    const from = claimZoomRect();
-    if (from === null) return;
-    // Hold, measure, then run, and the order is the difference between the
-    // last rectangle landing on the panel's edge and landing 4% inside it.
-    // Both the panel's ordinary entrance and its zoomed one open at
-    // `scale(0.96)`, and a box read while that keyframe is in effect is a box
-    // 4% small. The hold is no animation at all, so the read is of the panel
-    // at its real size; then the zoomed entrance goes on, and the mark comes
-    // off again if the run turns out not to plant ([B09]).
-    node.dataset.zoom = "hold";
-    const box = node.getBoundingClientRect();
-    node.dataset.zoom = "run";
-    const planted = runZoomRects(from, {
-      top: box.top,
-      left: box.left,
-      width: box.width,
-      height: box.height,
-    });
-    if (!planted) delete node.dataset.zoom;
-  }, []);
 
   const close = useCallback(() => {
     const stage = updateStore.getSnapshot().stage;
@@ -556,14 +519,16 @@ export function UpdateTug(): ReactElement {
     if (contentRef.current !== null) stashZoomRect(contentRef.current);
     // A close into a live update is one the pill zooms home: the panel fades
     // over the run's first two-fifths, going as the rectangles leave it.
-    if (isUpdateLive(stage) && zoomRunsCanPlant()) shortenNextExit(ZOOM_SURFACE_FADE_MS);
+    if (isUpdateLive(stage) && zoomRunsCanPlant()) {
+      panelRef.current?.shortenNextExit(ZOOM_SURFACE_FADE_MS);
+    }
     setUpdateTugOpen(false);
-  }, [shortenNextExit]);
+  }, []);
 
-  // Escape and ⌘. — `cancelDialog`, answered by the panel's
-  // `DialogCancelResponder` (#173): the same act as the bottom button, on
-  // every stage. Gated on the open flag, so a press during the exit fade does
-  // not post a terminal stage's `dismiss` a second time.
+  // Escape and ⌘. — `cancelDialog`, answered by the panel's responder cancel
+  // (#173): the same act as the bottom button, on every stage. Gated on the
+  // open flag, so a press during the exit fade does not post a terminal
+  // stage's `dismiss` a second time.
   const handleCancel = useCallback(() => {
     if (openNow.current) close();
   }, [close]);
@@ -634,129 +599,99 @@ export function UpdateTug(): ReactElement {
   const exit = closeAction(state.stage);
   const notes = offeredNotes(state);
 
+  const steps: TugWizardStep[] = model.map((row) => ({
+    key: row.key,
+    className: "update-tug-step",
+    status: row.status,
+    label: row.label,
+    description: row.detail,
+    body: row.body,
+    edge: row.edge,
+    action: row.cta ? (
+      <TugPushButton
+        size="sm"
+        emphasis={row.status === "error" ? "outlined" : "filled"}
+        role={row.status === "error" ? "danger" : "action"}
+        // A busy row's CTA is dead unless it is the one that ends the thing
+        // that is busy — the press that stops a download has to work while
+        // the download is running, which is the whole of when it exists.
+        disabled={
+          row.status === "busy" &&
+          row.cta.action !== "cancel" &&
+          row.cta.action !== "pause" &&
+          row.cta.action !== STOP_WORK
+        }
+        data-testid={`update-tug-action-${row.cta.action}`}
+        onClick={() => {
+          if (!row.cta) return;
+          if (row.cta.action === STOP_WORK) stopWork();
+          else if (row.cta.action === UPDATE_CLAUDE) updateClaude();
+          else act(row.cta.action);
+        }}
+      >
+        {row.cta.label}
+      </TugPushButton>
+    ) : row.status === "done" ? (
+      <TugWizardStepCheck className="update-tug-step-check" />
+    ) : null,
+  }));
+
   return (
-    <AlertDialog.Root open={shown}>
-      <AlertDialog.Portal container={overlayRoot}>
-        <AlertDialog.Overlay ref={scrimRef} className="tug-alert-overlay" />
-        <AlertDialog.Content
-          ref={attachContent}
-          className="tug-alert-content update-tug"
-          data-slot="update-tug"
-          data-testid="update-tug"
-          data-stage={state.stage}
-          aria-describedby={undefined}
-          onEscapeKeyDown={(e) => {
-            // Escape is the same act as the bottom button, on every stage — so
-            // there is no way out that leaves Sparkle waiting on a reply the
-            // user believes they sent. The keyboard's Escape arrives as
-            // `cancelDialog`, through the responder below; this is the path for
-            // one the chain did not take.
-            e.preventDefault();
-            handleCancel();
-          }}
-        >
-          <DialogCancelResponder onCancel={handleCancel}>
-          {/* In-jail key sink ([P13]): AlertDialog.Content's FocusScope is
-              always trapped, so the engine's park must land inside it or every
-              park while the wizard is up is answered by a Radix refocus. */}
-          <div
-            data-tug-key-sink=""
-            tabIndex={-1}
-            className="tug-key-sink"
-            aria-label="Keyboard"
-          />
-          <div className="tug-alert-body" data-icon-tone={state.stage === "error" ? "danger" : "action"}>
-            <div className="tug-alert-icon" aria-hidden="true">
-              <StageIcon stage={state.stage} />
-            </div>
-            <div className="tug-alert-text">
-              <AlertDialog.Title className="tug-alert-title">
-                {title(state)}
-              </AlertDialog.Title>
-            </div>
+    <TugWizard
+      ref={panelRef}
+      open={open}
+      // Escape and ⌘. are the same act as the bottom button, on every stage —
+      // so there is no way out that leaves Sparkle waiting on a reply the user
+      // believes they sent.
+      cancel={{ via: "responder", onCancel: handleCancel }}
+      initialFocus={null}
+      icon={<StageIcon stage={state.stage} />}
+      iconTone={state.stage === "error" ? "danger" : "action"}
+      title={title(state)}
+      contentRef={contentRef}
+      className="update-tug"
+      data-slot="update-tug"
+      data-testid="update-tug"
+      data-stage={state.stage}
+      zoom={UPDATE_ZOOM}
+      lead={
+        notes !== null ? (
+          <div className="update-tug-notes" data-testid="update-tug-notes">
+            {/* Keyed on the text: the block's static mode is mount-once, and
+                linked notes arrive after the wizard is already up. */}
+            <TugMarkdownBlock key={notes} initialText={notes} />
           </div>
-
-          {notes !== null ? (
-            <div className="update-tug-notes" data-testid="update-tug-notes">
-              {/* Keyed on the text: the block's static mode is mount-once, and
-                  linked notes arrive after the wizard is already up. */}
-              <TugMarkdownBlock key={notes} initialText={notes} />
-            </div>
-          ) : null}
-
-          <ol className="update-tug-steps">
-            {model.map((row) => (
-              <TugStepRow
-                key={row.key}
-                className="update-tug-step"
-                stepKey={row.key}
-                status={row.status}
-                label={row.label}
-                detail={row.detail}
-                body={row.body}
-                edge={row.edge}
-                action={
-                  row.cta ? (
-                    <TugPushButton
-                      size="sm"
-                      emphasis={row.status === "error" ? "outlined" : "filled"}
-                      role={row.status === "error" ? "danger" : "action"}
-                      // A busy row's CTA is dead unless it is the one that
-                      // ends the thing that is busy — the press that stops a
-                      // download has to work while the download is running,
-                      // which is the whole of when it exists.
-                      disabled={
-                        row.status === "busy" &&
-                        row.cta.action !== "cancel" &&
-                        row.cta.action !== "pause" &&
-                        row.cta.action !== STOP_WORK
-                      }
-                      data-testid={`update-tug-action-${row.cta.action}`}
-                      onClick={() => {
-                        if (!row.cta) return;
-                        if (row.cta.action === STOP_WORK) stopWork();
-                        else if (row.cta.action === UPDATE_CLAUDE) updateClaude();
-                        else act(row.cta.action);
-                      }}
-                    >
-                      {row.cta.label}
-                    </TugPushButton>
-                  ) : row.status === "done" ? (
-                    <CircleCheck className="update-tug-step-check" size={28} aria-hidden="true" />
-                  ) : null
-                }
-              />
-            ))}
-          </ol>
-
-          <div className="tug-alert-actions">
-            {isOfferedStage(state.stage) ? (
-              <TugLink
-                className="update-tug-all-notes"
-                data-testid="update-tug-all-notes"
-                href={ALL_RELEASE_NOTES_URL}
-                external
-                onClick={(e) => {
-                  e.preventDefault();
-                  openUrlInOS(ALL_RELEASE_NOTES_URL);
-                }}
-              >
-                All release notes
-              </TugLink>
-            ) : null}
-            <TugPushButton
-              size="sm"
-              emphasis="primary"
-              role="action"
-              data-testid="update-tug-close"
-              onClick={close}
+        ) : undefined
+      }
+      steps={steps}
+      stepsClassName="update-tug-steps"
+      footer={
+        <>
+          {isOfferedStage(state.stage) ? (
+            <TugLink
+              className="update-tug-all-notes"
+              data-testid="update-tug-all-notes"
+              href={ALL_RELEASE_NOTES_URL}
+              external
+              onClick={(e) => {
+                e.preventDefault();
+                openUrlInOS(ALL_RELEASE_NOTES_URL);
+              }}
             >
-              {exit.label}
-            </TugPushButton>
-          </div>
-          </DialogCancelResponder>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+              All release notes
+            </TugLink>
+          ) : null}
+          <TugPushButton
+            size="sm"
+            emphasis="primary"
+            role="action"
+            data-testid="update-tug-close"
+            onClick={close}
+          >
+            {exit.label}
+          </TugPushButton>
+        </>
+      }
+    />
   );
 }

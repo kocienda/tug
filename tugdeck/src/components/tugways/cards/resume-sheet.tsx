@@ -48,6 +48,7 @@ import {
 } from "@/components/tugways/tug-filter-field";
 import { useAttachedFilter } from "@/components/tugways/attached-filter";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import {
@@ -67,7 +68,7 @@ import { fireRestore } from "@/lib/session-restore";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import { sessionTagStore } from "@/lib/session-tag-store";
 import { sessionLineStore } from "@/lib/session-line-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 // Mirrors `session-card.tsx`'s sheet exit duration: defer the wire send so the
 // binding flip (which rebinds + re-renders the card) doesn't unmount the sheet
@@ -298,11 +299,11 @@ function ResumeSheetBody({
           />
         </div>
       </PickerCellProvider>
-      <div className="tug-sheet-actions">
+      <TugSheetActions>
         <TugPushButton size="sm" onClick={() => onClose()} data-testid="resume-cancel">
           Cancel
         </TugPushButton>
-      </div>
+      </TugSheetActions>
     </div>
   );
 }

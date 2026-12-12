@@ -167,7 +167,7 @@ import {
   useTugSheet,
   type TugSheetHandle,
 } from "../tug-sheet";
-import { presentAlertSheet, presentAlertSheetWithCheckbox } from "../tug-alert-sheet";
+import { presentAlertSheetWithCheckbox } from "../tug-alert-sheet";
 import {
   awaitDirectoryGrant,
   classifyDirectory,
@@ -237,7 +237,7 @@ import {
 } from "@/lib/share-actions";
 import type { ShareAnchor } from "@/lib/os-share";
 import { SessionShareView } from "./session-share-view";
-import { useTugAlert } from "@/components/tugways/tug-alert";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import {
   deriveSessionCardBannerSpec,
   humanizeErrorSummary,
@@ -353,7 +353,7 @@ import { lastAssistantCopyText } from "@/lib/turn-entry-markdown";
 import { compactionOutcome, compactionProgressStore } from "@/lib/compaction-progress-store";
 import { compactThenReturnLine, compactThenStore, type CompactThenEntry } from "@/lib/compact-then-store";
 import { useCompactionRun } from "./session-compaction-run";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 import "./session-card.css";
 
 // ---------------------------------------------------------------------------
@@ -3901,7 +3901,7 @@ export function SessionCardBody({
   }, [codeSessionStore, enterShare]);
   // What the bar's actions read, built at the press so every fact is live
   // ([L07]): the session, its project, and whether it is private.
-  const showAlert = useTugAlert();
+  const { ask } = useTugConfirm();
   const shareActionContext = useCallback((): ShareActionContext => {
     const binding = cardSessionBindingStore.getBinding(cardId);
     const tugSessionId = binding?.tugSessionId ?? "";
@@ -3914,15 +3914,15 @@ export function SessionCardBody({
       offerRuns: () => shellSessionStore.offers.runs(),
       isPrivate: () => tugSessionId !== "" && sessionPrivateStore.isPrivate(tugSessionId),
       confirmPrivate: () =>
-        showAlert({
+        ask({
           title: "This session is private.",
           message: "Render its turns for sharing?",
           confirmLabel: "Render",
           cancelLabel: "Cancel",
-        }),
+        }, "alert"),
       notify: () => paneBulletinRef.current,
     };
-  }, [cardId, codeSessionStore, sessionMetadataStore, shellSessionStore, shareTurnsStore, showAlert]);
+  }, [cardId, codeSessionStore, sessionMetadataStore, shellSessionStore, shareTurnsStore, ask]);
   const handleSharePreview = useCallback(() => {
     void previewShare(shareActionContext());
   }, [shareActionContext]);
@@ -4450,14 +4450,14 @@ export function SessionCardBody({
         paneBulletinRef.current?.caution(refusal);
         return;
       }
-      const confirmed = await presentAlertSheet(cardPickerSheet.showSheet, {
+      const confirmed = await ask({
         title: REMOVAL_TITLE,
         message: removalConsequence({ shown, origin, project: displayPath(invoked.projectDir, home) }),
         icon: <FolderMinus aria-hidden="true" />,
         confirmLabel: "Remove",
         confirm: { role: "danger" },
         cancelLabel: "Cancel",
-      });
+      }, { sheet: cardPickerSheet.showSheet });
       if (confirmed) void directoryRemover(cardId)?.remove(dir, origin);
     })();
   };
@@ -5524,12 +5524,12 @@ export function SessionCardBody({
                 title: "Unknown Command",
                 message: `There is no /${payload.name} command in this project. Type / to see the available commands.`,
               };
-        void presentAlertSheet(cardPickerSheet.showSheet, {
+        void ask({
           title,
           // The `.tug-alert-icon` box owns the glyph size (tugx-header.css).
           icon: <AlertTriangle aria-hidden="true" />,
           message,
-        });
+        }, { sheet: cardPickerSheet.showSheet });
       },
     },
     // Replace and Replace All are live while the composer's find bar is open

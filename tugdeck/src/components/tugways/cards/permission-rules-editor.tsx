@@ -50,6 +50,7 @@ import { TugInput } from "@/components/tugways/tug-input";
 import { TugFileChooser, useFileChooserHost } from "@/components/tugways/tug-file-chooser";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugTabBar } from "@/components/tugways/tug-tab-bar";
@@ -81,11 +82,11 @@ import {
   type RuleBucket,
   type RuleScope,
 } from "@/lib/permission-rules";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import type { SessionMetadataStore } from "@/lib/session-metadata-store";
 import type { CodeSessionStore } from "@/lib/code-session-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 import { ClaudeHome } from "@tugproto/claude-home";
 import { useHostFacts } from "@/lib/host-facts-store";
 import { type ClaudeHostFacts, displayPath } from "@/lib/memory-destinations";
@@ -422,12 +423,8 @@ function RulePanel({
 }: RulePanelProps): React.ReactElement {
   const isDir = bucket === "additionalDirectories";
   const [query, setQuery] = useState("");
-  // The rule whose removal is awaiting confirmation, plus the trash button it
-  // anchors the confirm popover to. `null` when no confirm is pending.
-  const [pendingRemoval, setPendingRemoval] = useState<{
-    rule: ResolvedRule;
-    anchorEl: HTMLElement;
-  } | null>(null);
+  // A rule's removal is confirmed in a popover anchored to its trash button.
+  const { ask, confirmPopover } = useTugConfirm({ side: "left" });
 
   const listRef = useRef<TugListViewHandle | null>(null);
   // Raw matcher of a just-added rule, scrolled into view once it lands in the
@@ -470,9 +467,21 @@ function RulePanel({
   const rowContext = useMemo<RuleRowContextValue>(
     () => ({
       baseDataSource,
-      onRemoveRequest: (rule, anchorEl) => setPendingRemoval({ rule, anchorEl }),
+      onRemoveRequest: (rule, anchorEl) => {
+        void ask(
+          {
+            message: isDir ? "Delete this directory?" : "Delete this rule?",
+            confirmLabel: "Delete",
+            confirm: { role: "danger" },
+            cancelLabel: "Cancel",
+          },
+          { anchor: anchorEl },
+        ).then((ok) => {
+          if (ok) void store.mutate(rule.scope, bucket, "remove", rule.raw);
+        });
+      },
     }),
-    [baseDataSource],
+    [baseDataSource, ask, isDir, store, bucket],
   );
 
   const onAdd = useCallback(
@@ -550,22 +559,7 @@ function RulePanel({
       >
         {countText}
       </TugLabel>
-      <TugConfirmPopover
-        open={pendingRemoval !== null}
-        anchorEl={pendingRemoval?.anchorEl ?? null}
-        message={isDir ? "Delete this directory?" : "Delete this rule?"}
-        confirmLabel="Delete"
-        confirm={{ role: "danger" }}
-        cancelLabel="Cancel"
-        side="left"
-        onConfirm={() => {
-          if (pendingRemoval !== null) {
-            void store.mutate(pendingRemoval.rule.scope, bucket, "remove", pendingRemoval.rule.raw);
-          }
-          setPendingRemoval(null);
-        }}
-        onCancel={() => setPendingRemoval(null)}
-      />
+      {confirmPopover}
     </div>
   );
 }
@@ -758,7 +752,7 @@ function PermissionRulesSheetBody({
           />
         )}
 
-        <div className="tug-sheet-actions">
+        <TugSheetActions>
           <TugPushButton
             size="sm"
             emphasis="primary"
@@ -768,7 +762,7 @@ function PermissionRulesSheetBody({
           >
             Done
           </TugPushButton>
-        </div>
+        </TugSheetActions>
       </div>
     </ResponderScope>
   );

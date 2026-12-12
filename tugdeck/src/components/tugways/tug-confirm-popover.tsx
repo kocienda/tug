@@ -2,30 +2,27 @@
  * TugConfirmPopover — Pre-built confirmation pattern composing TugPopover.
  *
  * Renders an anchored popover with a message, a cancel button, and a confirm
- * button. Exposes two interchangeable APIs:
+ * button. One way to ask: `ref.current.confirm(request?) → Promise<boolean>`
+ * opens the popover and resolves when the user confirms, cancels, or
+ * dismisses it; `ref.current.dismiss()` takes a pending question back. Two
+ * placements:
  *
- *  - **Imperative API** (legacy): `ref.current.confirm() → Promise<boolean>`
- *    opens the popover and resolves when the user confirms, cancels, or
- *    dismisses it. The popover is anchored to a `<children>` trigger
- *    element. Each call site mounts its own popover instance.
- *  - **Controlled API** (preferred): `open`, `anchorEl`, `onConfirm`,
- *    `onCancel` props. The caller drives the popover's open state from
- *    its own state; the popover anchors to an arbitrary external element
- *    via `<TugPopoverAnchor virtualRef>`. One instance can serve N
- *    distinct anchor targets — the canonical "in-list confirmation"
- *    shape.
- *    Anchor to the ROW rather than to a row's hover-revealed button: the
- *    popover covers the row it opened from, the pointer leaves, and a button
- *    anchor unmounts under its own popover, which then re-resolves and hops.
- *    A controlled popover also sizes to its message rather than to its anchor
+ *  - **Trigger** (no `request.anchor`): anchored to the `<children>` trigger,
+ *    which Radix's `Popover.Trigger` wires (`aria-expanded`/`aria-controls`,
+ *    focus returns to it on close). The box spans the trigger
+ *    (`data-anchored="trigger"`).
+ *  - **Anchor** (`request.anchor`): anchored to any element or measured
+ *    region via `<TugPopoverAnchor virtualRef>`, so one instance serves N
+ *    distinct targets — the in-list confirmation shape, which
+ *    `useTugConfirm` holds for its callers. The box sizes to its message
  *    (`data-anchored="external"`), since an arbitrary anchor's width says
- *    nothing about how wide the question is.
+ *    nothing about how wide the question is. Anchor to the ROW rather than
+ *    to a row's hover-revealed button: the popover covers the row it opened
+ *    from, the pointer leaves, and a button anchor unmounts under its own
+ *    popover, which then re-resolves and hops. An anchored popover renders
+ *    no trigger, so give it no `children`.
  *
- * The two APIs are mutually exclusive at the call site: a controlled-mode
- * caller passes `open` and skips the imperative `ref.confirm()` path
- * entirely; an imperative-mode caller passes `<children>` as the trigger
- * and never sets `open`. The component dev-warns when both shapes are
- * used together.
+ * A request's fields override the props for that question.
  *
  * Composition: TugPopover owns the popover chrome (bg, border, shadow,
  * animation). This component adds only the confirmation-specific layout:
@@ -36,9 +33,8 @@
  * The confirm and cancel buttons dispatch `confirmDialog` / `cancelDialog`
  * through the responder chain rather than calling local handlers directly.
  * The popover registers itself as a responder via `useOptionalResponder`
- * with matching handlers that resolve the pending promise (imperative
- * mode) or invoke the `onConfirm` / `onCancel` callbacks (controlled
- * mode), in either case ending in a close.
+ * with matching handlers that resolve the pending promise, ending in a
+ * close.
  *
  * Buttons dispatch via `sendToTarget(responderId, ...)` — explicitly
  * addressing the popover's own responder rather than relying on
@@ -66,21 +62,18 @@
  * `handleResolution(false)`) and triggers the close path. Self-
  * dispatches from our own confirm/cancel buttons carry our `senderId`
  * and are filtered out by the sender check. The same gating means the
- * subscription is a no-op when no confirmation is in flight (no
- * `confirm()` Promise pending in imperative mode AND `open !== true`
- * in controlled mode), so there is no need for a separate open-state
- * gate on the effect.
+ * subscription is a no-op when no `confirm()` Promise is pending, so
+ * there is no need for a separate open-state gate on the effect.
  *
  * **Double subscription with the underlying `TugPopover` is
  * intentional.** `TugPopoverContentShell` also subscribes to
  * `observeDispatch` while the popover is open, and its handler also
  * closes the popover on external chain activity. We need BOTH
  * subscriptions: the shell closes the popover, but it has no way to
- * resolve `TugConfirmPopover`'s pending promise or invoke its
- * controlled-mode callbacks. Without the confirm-popover subscription
- * here, an external dispatch would silently close the popover while
- * leaving the `confirm()` promise hanging or the parent's `pending*`
- * state stuck non-null. Do not "optimize" by deleting either
+ * resolve `TugConfirmPopover`'s pending promise or clear an anchored
+ * question. Without the confirm-popover subscription here, an external
+ * dispatch would silently close the popover while leaving the
+ * `confirm()` promise hanging. Do not "optimize" by deleting either
  * subscription.
  *
  * Laws: [L06] appearance via CSS/DOM, never React state,
@@ -122,17 +115,28 @@ import { cn } from "@/lib/utils";
  * TugConfirmPopoverHandle
  * ---------------------------------------------------------------------------*/
 
-/** Imperative handle for TugConfirmPopover (imperative-mode API only). */
+/** One question: what it says, and where it points. */
+export interface TugConfirmRequest {
+  /** The question; the `message` prop when absent. */
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  confirm?: { role?: Extract<TugButtonRole, "danger" | "action" | "accent"> };
+  /** Anchor here and size to the question; omitted: the `children` trigger. */
+  anchor?: HTMLElement | TugPopoverMeasurable;
+  /** This question's collision boundary; the prop's when absent. */
+  collisionBoundary?: Element | null | Array<Element | null>;
+}
+
+/** Imperative handle for TugConfirmPopover. */
 export interface TugConfirmPopoverHandle {
   /**
-   * Opens the popover and returns a promise.
-   * Resolves true if confirmed, false if cancelled or dismissed.
-   *
-   * Imperative-mode only: callers in controlled mode (`open` prop set)
-   * should not use this method. Calling it in controlled mode dev-warns
-   * and returns a promise that never resolves.
+   * Opens the popover and returns a promise: true if confirmed, false if
+   * cancelled or dismissed. A question still open is answered false first.
    */
-  confirm: () => Promise<boolean>;
+  confirm(request?: TugConfirmRequest): Promise<boolean>;
+  /** Resolve a pending question as cancelled (the presenter's abort). */
+  dismiss(): void;
 }
 
 /* ---------------------------------------------------------------------------
@@ -219,52 +223,9 @@ export interface TugConfirmPopoverProps
    */
   senderId?: string;
   /**
-   * Controlled-mode open state. When `open !== undefined`, the popover
-   * runs in controlled mode: the caller drives open/close state and
-   * receives confirm/cancel via the `onConfirm` / `onCancel` callbacks
-   * instead of an awaited Promise. Pair with `anchorEl` to position
-   * the popover against an arbitrary external element.
-   *
-   * Controlled mode is mutually exclusive with the imperative
-   * `<children>` trigger + `ref.confirm()` API.
-   */
-  open?: boolean;
-  /**
-   * Controlled-mode anchor. The popover positions itself relative to it
-   * via `<TugPopoverAnchor virtualRef>`. Required (but allowed to be
-   * `null` transiently) in controlled mode; ignored in imperative mode.
-   *
-   * Usually an element. A `TugPopoverMeasurable` — any object reporting a
-   * rect — covers the case where the thing to point at is a REGION rather
-   * than a node: a row's hover-revealed accessory collapses when the
-   * pointer leaves, so a popover that must keep pointing at it anchors to
-   * the accessory's column measured off the still-present row.
-   *
-   * When `open === true` but `anchorEl == null`, the popover stays
-   * closed — useful for callers that resolve the anchor in a layout
-   * effect after the open-flipping render. The popover opens on the
-   * next render once both `open === true` and a non-null `anchorEl`
-   * are observed.
-   */
-  anchorEl?: HTMLElement | TugPopoverMeasurable | null;
-  /**
-   * Controlled-mode confirm callback. Fires when the user clicks the
-   * confirm button or presses the corresponding key binding. Use the
-   * callback to update parent state — typically clearing whatever
-   * pending-id field drove the popover's `open` to `true`.
-   */
-  onConfirm?: () => void;
-  /**
-   * Controlled-mode cancel callback. Fires when the user clicks the
-   * cancel button, presses Escape, clicks outside the popover, or any
-   * unrelated chain action causes external dismissal. Use the callback
-   * to update parent state.
-   */
-  onCancel?: () => void;
-  /**
-   * Imperative-mode trigger element. Wrapped with `asChild` by
-   * `TugPopoverTrigger`. Ignored in controlled mode (where the popover
-   * is anchored to `anchorEl` and opened via the `open` prop).
+   * The trigger the popover anchors to when a question carries no anchor.
+   * Wrapped with `asChild` by `TugPopoverTrigger`. Omit it for a popover
+   * that is only ever asked by anchor.
    */
   children?: React.ReactElement;
 }
@@ -274,12 +235,9 @@ export interface TugConfirmPopoverProps
  * ---------------------------------------------------------------------------*/
 
 /**
- * TugConfirmPopover — confirmation popover composing TugPopover.
- *
- * Use `ref.current.confirm()` for the imperative Promise API, or set
- * `open` + `anchorEl` + `onConfirm` + `onCancel` for the controlled API
- * (preferred for in-list confirmation flows). The two APIs are mutually
- * exclusive at the call site.
+ * TugConfirmPopover — confirmation popover composing TugPopover. Ask with
+ * `ref.current.confirm(request?)`; see the module docblock for the two
+ * placements.
  */
 export const TugConfirmPopover = React.forwardRef<
   TugConfirmPopoverHandle,
@@ -298,27 +256,27 @@ export const TugConfirmPopover = React.forwardRef<
     collisionBoundary,
     arrow = false,
     senderId: senderIdProp,
-    open: openProp,
-    anchorEl,
-    onConfirm,
-    onCancel,
     children,
     className,
     ...rest
   },
   ref,
 ) {
-  const isControlled = openProp !== undefined;
-
-  // Handle on the inner TugPopover. In imperative mode `confirm()` opens
-  // it and chain-action handlers close it. In controlled mode the parent
-  // owns open state via the `open` prop, but we still pass `popoverRef`
-  // for parity with imperative-mode close-helpers.
+  // Handle on the inner TugPopover. A trigger-placed question opens and
+  // closes through it; an anchored one through `question` below.
   const popoverRef = React.useRef<TugPopoverHandle>(null);
 
-  // Resolver for the imperative `confirm()` Promise. Null when no
-  // imperative call is in flight or when running in controlled mode.
+  // Resolver for the pending `confirm()` Promise. Null when no question is
+  // in flight.
   const resolverRef = React.useRef<((value: boolean) => void) | null>(null);
+
+  // The question in flight. Its anchor is structure — whether the anchored
+  // popover exists — so it lives in state; its other fields override the
+  // props while it is asked. Kept after a trigger-placed question resolves
+  // so the closing frame keeps its words. [L11]
+  const [question, setQuestion] = React.useState<TugConfirmRequest | null>(null);
+  const anchored = question?.anchor != null;
+  const anchoredRef = React.useRef(false);
 
   // Chain manager — null when rendered outside a ResponderChainProvider
   // (standalone previews, unit tests). The responder registration is
@@ -366,55 +324,21 @@ export const TugConfirmPopover = React.forwardRef<
   const responderId = fallbackResponderId;
   const senderId = senderIdProp ?? fallbackSenderId;
 
-  // Refs for controlled-mode policy parameters. The chain handlers
-  // and the observeDispatch listener read these at dispatch time so
-  // they always see the latest callbacks and open state without
-  // re-subscribing on every prop change.
-  const isControlledRef = React.useRef(isControlled);
-  isControlledRef.current = isControlled;
-  const openPropRef = React.useRef(openProp);
-  openPropRef.current = openProp;
-  const onConfirmRef = React.useRef(onConfirm);
-  onConfirmRef.current = onConfirm;
-  const onCancelRef = React.useRef(onCancel);
-  onCancelRef.current = onCancel;
-
-  // Dev-mode warning when both API shapes are used together. The
-  // controlled API takes precedence at runtime; the imperative
-  // `<children>` trigger is silently ignored in controlled mode.
-  React.useEffect(() => {
-    if (process.env.NODE_ENV === "production") return;
-    if (isControlled && children !== undefined) {
-      console.warn(
-        "TugConfirmPopover: controlled mode (`open` prop) is mutually exclusive with " +
-          "the imperative `children` trigger. Drop one or the other; the controlled API is preferred.",
-      );
-    }
-  }, [isControlled, children]);
-
-  // Single resolution path for both modes. Imperative mode: resolves
-  // the pending Promise and closes via the popover handle. Controlled
-  // mode: invokes the appropriate callback so the parent flips
-  // `open` to false on its next render.
+  // The one resolution path: an anchored question clears its anchor
+  // synchronously (the popover unmounts on the next render), a
+  // trigger-placed one closes through the handle; then the promise resolves.
   const handleResolution = React.useCallback((value: boolean) => {
-    if (resolverRef.current) {
-      // Imperative mode.
-      resolverRef.current(value);
-      resolverRef.current = null;
+    const resolve = resolverRef.current;
+    resolverRef.current = null;
+    if (anchoredRef.current) {
+      anchoredRef.current = false;
+      setQuestion(null);
+    } else {
+      // Also the spurious-dispatch path (no question in flight): close
+      // redundantly so a stale state can't keep the popover visible.
       popoverRef.current?.close();
-      return;
     }
-    if (isControlledRef.current) {
-      // Controlled mode.
-      if (value) onConfirmRef.current?.();
-      else onCancelRef.current?.();
-      // Parent flips `open` -> TugPopover unmounts content. No imperative
-      // close required.
-      return;
-    }
-    // Neither mode active — spurious dispatch (no open in flight). Close
-    // redundantly so a stale state can't keep the popover visible.
-    popoverRef.current?.close();
+    resolve?.(value);
   }, []);
 
   const handleConfirmAction = React.useCallback(() => {
@@ -436,48 +360,49 @@ export const TugConfirmPopover = React.forwardRef<
     },
   });
 
-  // External dismissal: any chain activity (other than our own
-  // confirm/cancel button dispatches, identified by sender id) cancels
-  // the open confirmation.
-  //
-  //  - Imperative mode: gated on `resolverRef !== null`.
-  //  - Controlled mode: gated on `openPropRef.current === true`.
-  //
-  // Self-dispatches (our own confirmDialog / cancelDialog buttons) carry
-  // the popover's own `senderId` and are filtered out so we don't
-  // re-fire `onCancel` after `onConfirm` has just landed. The
-  // self-filter also makes the listener correct in controlled mode,
-  // where the resolverRef-null guard alone is insufficient (the parent
-  // hasn't yet flipped `open` to `false` when our self-dispatch's
-  // observer runs — without the sender filter, we'd see "controlled
-  // active" still true and call onCancel after onConfirm fired).
+  // External dismissal: any chain activity other than our own
+  // confirm/cancel button dispatches (identified by sender id) cancels the
+  // open question. Gated on a pending promise. Self-dispatches carry the
+  // popover's own `senderId` and are filtered out so a confirm is never
+  // followed by a cancel.
   React.useLayoutEffect(() => {
     if (!manager) return;
     return manager.observeDispatch((event) => {
       if (event.sender === senderId) return;
-      const imperativeActive = resolverRef.current !== null;
-      const controlledActive =
-        isControlledRef.current && openPropRef.current === true;
-      if (!imperativeActive && !controlledActive) return;
+      if (resolverRef.current === null) return;
       handleResolution(false);
     });
   }, [manager, handleResolution, senderId]);
 
+  // An unmounted popover answers its open question no, so nothing awaits forever.
+  React.useEffect(
+    () => () => {
+      const resolve = resolverRef.current;
+      resolverRef.current = null;
+      resolve?.(false);
+    },
+    [],
+  );
+
   React.useImperativeHandle(ref, () => ({
-    confirm(): Promise<boolean> {
-      if (process.env.NODE_ENV !== "production" && isControlledRef.current) {
-        console.warn(
-          "TugConfirmPopover.confirm(): imperative API called on a controlled-mode " +
-            "popover (the `open` prop is set). The Promise will never resolve. Drive open/close " +
-            "via the parent's state and `onConfirm`/`onCancel` callbacks instead.",
-        );
-      }
+    confirm(request?: TugConfirmRequest): Promise<boolean> {
+      if (resolverRef.current !== null) handleResolution(false);
       return new Promise<boolean>((resolve) => {
         resolverRef.current = resolve;
-        popoverRef.current?.open();
+        const next = request ?? {};
+        setQuestion(next);
+        if (next.anchor != null) {
+          anchoredRef.current = true;
+        } else {
+          anchoredRef.current = false;
+          popoverRef.current?.open();
+        }
       });
     },
-  }));
+    dismiss(): void {
+      if (resolverRef.current !== null) handleResolution(false);
+    },
+  }), [handleResolution]);
 
   // Button click handlers. In the normal chain-native path they
   // dispatch through the manager; with no provider in scope they call
@@ -542,48 +467,19 @@ export const TugConfirmPopover = React.forwardRef<
     }
   }
 
-  // Claim first responder when focus lands anywhere in the popover — THE fix that
-  // makes keyboard cancel work. The action buttons carry `data-tug-focus="refuse"`
-  // (so a click never promotes the popover over the host editor), but the
-  // responder-chain provider's `focusin` promotion honors that same refusal, so a
-  // keyboard-focused button never promotes the popover either. Result: the global
-  // Cmd-. → CANCEL_DIALOG binding (dispatched to the FIRST RESPONDER) would miss
-  // the open popover and land on the editor / a host dialog's Cancel (dismissing
-  // the wrong thing). A modal confirmation must own the first responder while open;
-  // claim it here (the popover's own focus handler, not the refusal-gated global
-  // one) so Cmd-. and any other first-responder-routed accelerator reach our
-  // cancel/confirm handlers. Idempotent.
-  function handleContentFocus() {
-    if (manager && manager.getFirstResponder() !== responderId) {
-      manager.makeFirstResponder(responderId);
-    }
-  }
-
-  // ---- Anchor element wiring (controlled mode) ----
+  // ---- Anchor wiring (an anchored question) ----
   //
   // Radix Popover.Anchor accepts a `virtualRef` (a ref-shaped object
   // whose `current` is anything with `getBoundingClientRect`). The
-  // `current` is read on every Popper update, so a parent that swaps
-  // `anchorEl` between renders gets correct repositioning without us
-  // re-creating the ref object.
-  //
-  // The inner popover's effective open state in controlled mode is
-  // `openProp && anchorEl != null`. This handles the brief race where
-  // a parent flips `open` to `true` in render N and resolves the
-  // anchor in a layout effect after that render — the popover stays
-  // closed for one render, then opens on the next once `anchorEl` is
-  // available. Without this gate, Radix would mount Popper with no
-  // anchor and warn.
-  const virtualAnchorRef = React.useRef<TugPopoverMeasurable | null>(
-    anchorEl ?? null,
-  );
-  virtualAnchorRef.current = anchorEl ?? null;
+  // `current` is read on every Popper update.
+  const virtualAnchorRef = React.useRef<TugPopoverMeasurable | null>(null);
+  virtualAnchorRef.current = question?.anchor ?? null;
 
-  const effectiveOpenForControlled = isControlled
-    ? openProp === true && anchorEl != null
-    : undefined;
-
-  const confirmButtonRole = confirm?.role ?? "danger";
+  const shownMessage = question?.message ?? message;
+  const shownConfirmLabel = question?.confirmLabel ?? confirmLabel;
+  const shownCancelLabel = question?.cancelLabel ?? cancelLabel;
+  const shownBoundary = question?.collisionBoundary ?? collisionBoundary;
+  const confirmButtonRole = question?.confirm?.role ?? confirm?.role ?? "danger";
   // Explicit default-focus target on open. Driven by the confirm role
   // intent, not DOM order:
   //   - `danger`: Enter should NOT fire a destructive action, so the
@@ -610,25 +506,24 @@ export const TugConfirmPopover = React.forwardRef<
   return (
     <TugPopover
       ref={popoverRef}
-      open={effectiveOpenForControlled}
-      // No `onOpenChange` in controlled mode: the chain-action handlers
-      // and observeDispatch own the close path; Radix's open-state
-      // changes flow through the chain re-emit (DISMISS_POPOVER) and
-      // back into our observer.
+      // An anchored question drives open by its anchor; a trigger-placed one
+      // opens through the handle. No `onOpenChange`: the chain-action
+      // handlers and observeDispatch own the close path; Radix's open-state
+      // changes flow through the chain re-emit (DISMISS_POPOVER) and back
+      // into our observer.
+      open={children === undefined ? anchored : undefined}
     >
-      {!isControlled && children !== undefined && (
+      {children !== undefined && (
         <TugPopoverTrigger asChild>{children}</TugPopoverTrigger>
       )}
-      {isControlled && (
-        <TugPopoverAnchor virtualRef={virtualAnchorRef} />
-      )}
+      {anchored && <TugPopoverAnchor virtualRef={virtualAnchorRef} />}
       <TugPopoverContent
         side={side}
         align={align}
         sideOffset={sideOffset}
         sticky={sticky}
         collisionPadding={collisionPadding}
-        collisionBoundary={collisionBoundary}
+        collisionBoundary={shownBoundary}
         arrow={arrow}
         onOpenAutoFocus={handleOpenAutoFocus}
       >
@@ -642,20 +537,18 @@ export const TugConfirmPopover = React.forwardRef<
           // label) would otherwise run a pointer-driven promotion of this responder,
           // coarsening the key view off the default button and clearing its
           // `data-key-view-kbd` ring — visually "deactivating" the default control.
-          // A modal confirmation owns first responder while open; refusing here
-          // keeps the key view on the default button no matter where inside the
-          // popover the user clicks.
+          // Refusing here keeps the key view on the default button no matter
+          // where inside the popover the user clicks.
           data-tug-focus="refuse"
           onMouseDown={suppressButtonFocusShift}
           onKeyDown={handleKeyDown}
-          onFocus={handleContentFocus}
           data-side={side}
-          // Which of the two APIs positioned this box. Imperative mode wraps a
-          // TRIGGER, and a surface that drops from a trigger conventionally
-          // spans it. Controlled mode anchors to an arbitrary element — a list
-          // row, a whole card — where "as wide as what you clicked" is not a
-          // size at all, so the box sizes to the question instead.
-          data-anchored={isControlled ? "external" : "trigger"}
+          // Which placement positioned this box. A trigger-placed popover
+          // drops from a TRIGGER and conventionally spans it. An anchored
+          // one points at an arbitrary element — a list row, a whole card —
+          // where "as wide as what you clicked" is not a size at all, so the
+          // box sizes to the question instead.
+          data-anchored={anchored ? "external" : "trigger"}
         >
           {/* Registers the button-row arrow order against the popover's trap mode.
               Rendered here (inside TugPopover's FocusModeScope) so the context-form
@@ -672,7 +565,7 @@ export const TugConfirmPopover = React.forwardRef<
               focusOrder={CANCEL_ORDER}
               data-slot="tug-confirm-cancel"
             >
-              {cancelLabel}
+              {shownCancelLabel}
             </TugPushButton>
             <TugPushButton
               ref={confirmButtonRef}
@@ -684,13 +577,13 @@ export const TugConfirmPopover = React.forwardRef<
               focusOrder={CONFIRM_ORDER}
               data-slot="tug-confirm-confirm"
             >
-              {confirmLabel}
+              {shownConfirmLabel}
             </TugPushButton>
           </div>
           {/* Named parts, so a test can aim a real pointer at the act it means
               rather than walking the button list by label text. */}
           <TugLabel size="md" align="center" data-slot="tug-confirm-message">
-            {message}
+            {shownMessage}
           </TugLabel>
         </div>
       </TugPopoverContent>

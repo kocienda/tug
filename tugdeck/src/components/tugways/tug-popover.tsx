@@ -577,7 +577,7 @@ export interface TugPopoverAnchorProps {
  *    `querySelector` in a layout effect, a callback ref registered by
  *    a child cell, etc.). Renders no DOM of its own. Lets one popover
  *    instance serve N anchor targets by swapping the ref's `current`.
- *    This is the shape `TugConfirmPopover`'s controlled-mode API uses
+ *    This is the shape `TugConfirmPopover`'s anchored question uses
  *    to point at whichever in-list row owns the current confirmation
  *    request — see [tugplan-session-picker-redesign §D14](
  *    ../../arc/tugplan-session-picker-redesign.md#d14-no-per-cell-popovers).

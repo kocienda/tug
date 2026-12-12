@@ -98,7 +98,7 @@ import {
   ArcVerbRow,
   type ArcSurfaceVerbKind,
 } from "@/components/arcs/arc-verb-row";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { arcVerbs, discardConfirm, type ArcVerbSet } from "@/lib/arc-verbs";
 import { pressArcJoin, sessionEntryKey } from "@/lib/arc-join-press";
 import { useChangesetAll } from "@/lib/changeset-all-store";
@@ -2922,7 +2922,7 @@ export function useArcPopoverVerbs({
           );
   const arcEntry = entry?.kind === "arc" ? entry : null;
   const draft = arcEntry?.draft?.message ?? null;
-  const [armed, setArmed] = React.useState(false);
+  const { ask, confirmPopover } = useTugConfirm({ side: "top" });
 
   if (fact === null) {
     return { verbs: null, onVerb: () => {}, confirm: null };
@@ -2977,9 +2977,28 @@ export function useArcPopoverVerbs({
       case "replay":
         replayVerb.replay(fact.workspaceKey, fact.name, fact.boundSession);
         return;
-      case "discard":
-        setArmed(true);
+      case "discard": {
+        const discardAnchor = anchor.current;
+        if (discardAnchor === null) return;
+        const sentence = discardConfirm(fact.branch === null);
+        void ask(
+          {
+            message: sentence.message,
+            confirmLabel: sentence.confirmLabel,
+            // Default focus on Cancel, so a reflexive Return destroys nothing.
+            confirm: { role: "danger" },
+          },
+          { anchor: discardAnchor },
+        ).then((ok) => {
+          if (!ok) return;
+          if (fact.branch === null) {
+            deleteVerb.deleteDocuments(fact.workspaceKey, fact.name, fact.boundSession);
+          } else {
+            discardVerb.discard(fact.workspaceKey, fact.name, fact.boundSession);
+          }
+        });
         return;
+      }
       case "join":
         // Offered unrefused only with a draft to land ([B05]); the guard
         // restates that for the type.
@@ -2996,27 +3015,5 @@ export function useArcPopoverVerbs({
     }
   };
 
-  const sentence = discardConfirm(fact.branch === null);
-  const confirm = (
-    <TugConfirmPopover
-      open={armed}
-      anchorEl={armed ? anchor.current : null}
-      message={sentence.message}
-      confirmLabel={sentence.confirmLabel}
-      // Default focus on Cancel, so a reflexive Return destroys nothing.
-      confirm={{ role: "danger" }}
-      side="top"
-      onConfirm={() => {
-        setArmed(false);
-        if (fact.branch === null) {
-          deleteVerb.deleteDocuments(fact.workspaceKey, fact.name, fact.boundSession);
-        } else {
-          discardVerb.discard(fact.workspaceKey, fact.name, fact.boundSession);
-        }
-      }}
-      onCancel={() => setArmed(false)}
-    />
-  );
-
-  return { verbs, onVerb, confirm };
+  return { verbs, onVerb, confirm: confirmPopover };
 }

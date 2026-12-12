@@ -3,7 +3,9 @@
  * Component Gallery.
  *
  * Shows the scaffold's three regions in a bounded box: a pinned header, a
- * body that scrolls, and a pinned footer — and the body alone.
+ * body that scrolls, and a pinned footer; the scaffold's own Done footer with
+ * a leading control and the scrollbar lane; the header and footer gaps; and
+ * the body alone.
  *
  * @module components/tugways/cards/gallery-tug-sheet-scaffold
  */
@@ -11,6 +13,7 @@
 import React from "react";
 
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -35,6 +38,51 @@ export function GalleryTugSheetScaffold() {
           <TugSheetScaffold
             header={<TugLabel>Pinned header</TugLabel>}
             footer={<TugPushButton size="sm">Done</TugPushButton>}
+          >
+            {LINES.map((line) => (
+              <TugLabel key={line} size="2xs">{line}</TugLabel>
+            ))}
+          </TugSheetScaffold>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Done, a leading control, the scrollbar lane</TugLabel>
+        <div style={boxStyle}>
+          <TugSheetScaffold
+            done={{
+              testId: "gallery-tug-sheet-scaffold-done",
+              onPress: () => {},
+              leading: <TugPushButton size="sm" emphasis="outlined">Refresh</TugPushButton>,
+            }}
+            scrollbarLane
+          >
+            {LINES.map((line) => (
+              <TugLabel key={line} size="2xs">{line}</TugLabel>
+            ))}
+          </TugSheetScaffold>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Header gap lg, footer gap 2xl</TugLabel>
+        <div style={{ ...boxStyle, height: "260px" }}>
+          <TugSheetScaffold
+            header={<TugLabel>Pinned header</TugLabel>}
+            headerGap="lg"
+            footerGap="2xl"
+            footer={
+              <>
+                <TugLabel size="2xs">A row above the actions</TugLabel>
+                <TugSheetActions>
+                  <TugPushButton size="sm" emphasis="primary">Done</TugPushButton>
+                </TugSheetActions>
+              </>
+            }
           >
             {LINES.map((line) => (
               <TugLabel key={line} size="2xs">{line}</TugLabel>

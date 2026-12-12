@@ -1,5 +1,5 @@
 /**
- * modal-rest-line.ts — the one line a Session card's modal surfaces rest on.
+ * tug-modal-rest-line.ts — the one line a Session card's modal surfaces rest on.
  *
  * A modal surface on a Session card rests on the bottom edge of the view slot —
  * the top of the Z2 status bar, or the top of the find bar while the bar is open,
@@ -34,7 +34,7 @@
  * The doctrine, with the reasoning behind each exemption and the resize-handle
  * mirror a bottom-anchored panel needs, is `tuglaws/modal-rest-line.md`.
  *
- * @module components/tugways/cards/modal-rest-line
+ * @module components/tugways/tug-modal-rest-line
  */
 
 /** Selector for the element whose bottom edge a card's modal surfaces rest on. */

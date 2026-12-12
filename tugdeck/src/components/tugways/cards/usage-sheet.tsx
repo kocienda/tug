@@ -47,7 +47,6 @@ import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import {
   formatDurationMs,
   formatTokensCaps,
@@ -62,7 +61,7 @@ import type {
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import { deriveSessionTotals } from "@/lib/code-session-store/telemetry";
 import { subscriptionLabel } from "@/components/chrome/configure-tug-copy";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 
 /** Shared caution/danger fractions for the limit gauges. */
@@ -236,18 +235,17 @@ function UsageSheetBody({
     });
   }, [manager, onClose]);
 
-  const doneFocusGroup = React.useId();
-  useSeedKeyView(`${doneFocusGroup}:0`);
-
   const data = usage.data;
   const loading = usage.phase === "loading" && data === null;
 
   return (
     <TugSheetScaffold
       className="usage-sheet"
-      footer={
-        <div className="usage-sheet-footer">
-          {usageStore !== null ? (
+      done={{
+        testId: "usage-done",
+        onPress: () => onClose(),
+        leading:
+          usageStore !== null ? (
             <TugPushButton
               size="sm"
               emphasis="outlined"
@@ -256,21 +254,10 @@ function UsageSheetBody({
             >
               Refresh
             </TugPushButton>
-          ) : (
-            <span />
-          )}
-          <TugPushButton
-            size="sm"
-            emphasis="primary"
-            onClick={() => onClose()}
-            data-testid="usage-done"
-            focusGroup={doneFocusGroup}
-            focusOrder={0}
-          >
-            Done
-          </TugPushButton>
-        </div>
-      }
+          ) : undefined,
+      }}
+      scrollbarLane
+      footerGap="xl"
     >
       <div className="usage-sheet-body">
         <UsageAccountLine account={usage.account} />

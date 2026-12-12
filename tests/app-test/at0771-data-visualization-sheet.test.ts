@@ -20,6 +20,8 @@
  *
  * @covers tugdeck/src/components/tugways/cards/data-visualization-sheet.tsx
  * @covers tugdeck/src/components/tugways/cards/data-visualization-sheet.css
+ * @covers tugdeck/src/components/tugways/cards/catalog-sheet-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/catalog-sheet-row.css
  * @covers tugdeck/src/components/tugways/command-registry.ts
  * @covers tugdeck/src/lib/chart-recipes-store.ts
  * @covers tugapp/Sources/MenuBarBuilder.swift
@@ -40,7 +42,7 @@ const SHEET = '[data-slot="tug-sheet"]';
 const SHEET_TITLE = `${SHEET} .tug-sheet-title`;
 const ROW = `${SHEET} [data-tugx-recipe]`;
 const EDITOR = '[data-card-id="A"] [data-slot="tug-text-editor"] .cm-content';
-const SAMPLE_MARK = ".data-visualization-sheet-sample-mark";
+const SAMPLE_MARK = ".catalog-sheet-row-sample-mark";
 const LINE = ".data-visualization-sheet-line";
 
 const LIVE_RECIPE = "commits";
@@ -216,8 +218,8 @@ describe.skipIf(!SHOULD_RUN)("at0771 — the Visualize Data sheet", () => {
             var over = -Infinity;
             var text = Infinity;
             document.querySelectorAll(${JSON.stringify(ROW)}).forEach(function (row) {
-              over = Math.max(over, row.querySelector(".data-visualization-sheet-figure").getBoundingClientRect().right - right);
-              text = Math.min(text, row.querySelector(".data-visualization-sheet-text").getBoundingClientRect().width);
+              over = Math.max(over, row.querySelector(".catalog-sheet-row-figure").getBoundingClientRect().right - right);
+              text = Math.min(text, row.querySelector(".catalog-sheet-row-text").getBoundingClientRect().width);
             });
             return { text: text, over: over, scrolls: scroller.scrollWidth > scroller.clientWidth };
           })()`,

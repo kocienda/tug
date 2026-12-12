@@ -31,7 +31,7 @@ import { getConnection } from "@/lib/connection-singleton";
 import { cardServicesStore } from "@/lib/card-services-store";
 import { useCardDeck } from "@/card-deck-context";
 import { copyTextFrom } from "@/lib/copy-text";
-import { useTugAlert } from "@/components/tugways/tug-alert";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import {
   ANT_LOGOUT_COMMAND,
   logoutActionFor,
@@ -51,7 +51,7 @@ export function Logout(): null {
   const nonce = useLogoutRequest();
   const { loggingOut, logoutError, logoutRemaining } = useAuth();
   const deck = useCardDeck();
-  const showAlert = useTugAlert();
+  const { ask } = useTugConfirm();
   const handledRef = useRef(0);
 
   // A new logout request: confirm, then run it.
@@ -68,14 +68,14 @@ export function Logout(): null {
       // A login Tug can't clear: say what it is and what removes it.
       const copy = logoutUnavailableCopy(account);
       void (async () => {
-        const copied = await showAlert({
+        const copied = await ask({
           title: copy.title,
           message: copy.message,
           ...(action === "offer_command"
             ? { confirmLabel: "Copy Command", cancelLabel: "Close" }
             : { confirmLabel: "OK", cancelLabel: null }),
           confirm: { role: "action" },
-        });
+        }, "alert");
         if (copied && action === "offer_command") {
           void copyTextFrom(null, ANT_LOGOUT_COMMAND);
         }
@@ -83,13 +83,13 @@ export function Logout(): null {
       return;
     }
     void (async () => {
-      const confirmed = await showAlert({
+      const confirmed = await ask({
         title: "Log Out of Claude?",
         message: logoutConfirmMessage(account),
         confirmLabel: "Log Out",
         cancelLabel: "Cancel",
         confirm: { role: "danger" },
-      });
+      }, "alert");
       if (cancelled || !confirmed) return;
       // Interrupt every in-progress turn FIRST — stop turns cleanly before
       // the auth machinery pulls the rug, so no turn is mid-flight when the
@@ -114,7 +114,7 @@ export function Logout(): null {
     return () => {
       cancelled = true;
     };
-  }, [nonce, showAlert, deck]);
+  }, [nonce, ask, deck]);
 
   // Bound the wait so a stuck logout surfaces an error instead of hanging.
   useEffect(() => {
@@ -131,14 +131,14 @@ export function Logout(): null {
     if (logoutError === null) return;
     const reason = logoutError;
     authStore.clearLogoutError();
-    void showAlert({
+    void ask({
       title: "Couldn't Log Out",
       message: `${reason} You're still logged in.`,
       confirmLabel: "OK",
       cancelLabel: null,
       confirm: { role: "action" },
-    });
-  }, [logoutError, showAlert]);
+    }, "alert");
+  }, [logoutError, ask]);
 
   // A logout that worked but left a login in place: name what remains and
   // the step that removes it ([B03]). Cleared first so it fires once.
@@ -146,14 +146,14 @@ export function Logout(): null {
     if (logoutRemaining === null) return;
     const copy = logoutRemainingCopy(logoutRemaining);
     authStore.clearLogoutRemaining();
-    void showAlert({
+    void ask({
       title: copy.title,
       message: copy.message,
       confirmLabel: "OK",
       cancelLabel: null,
       confirm: { role: "action" },
-    });
-  }, [logoutRemaining, showAlert]);
+    }, "alert");
+  }, [logoutRemaining, ask]);
 
   return null;
 }

@@ -45,7 +45,6 @@ import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { TugSheetScaffold } from "@/components/tugways/tug-sheet-scaffold";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import {
   type HookEventRow,
   type HookMatcherGroup,
@@ -54,7 +53,7 @@ import {
   hooksSummaryLine,
   selectHookEventRows,
 } from "@/lib/hooks-inventory-store";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 
 /** The no-payload fallback, one object so the memos below hold across renders. */
 const NO_EVENTS: Record<string, HookMatcherGroup[]> = {};
@@ -178,11 +177,11 @@ function HooksSheetBody({
     [hooksInventoryStore],
   );
   // Author the controls into the sheet's trapped focus mode: Tab walks the event
-  // accordion → Done, with Done seeded as the live default (filled+ring) on open.
+  // accordion → Done, with Done (the scaffold's) seeded as the live default
+  // (filled+ring) on open.
   const focusGroup = React.useId();
   const ACCORDION_ORDER = 0;
   const DONE_ORDER = 1;
-  useSeedKeyView(`${focusGroup}:${DONE_ORDER}`);
 
   const events = snapshot.payload?.events ?? NO_EVENTS;
   const rows = useMemo(() => selectHookEventRows(events), [events]);
@@ -253,20 +252,7 @@ function HooksSheetBody({
     <TugSheetScaffold
       className="hooks-sheet"
       header={header}
-      footer={
-        <div className="tug-sheet-actions">
-          <TugPushButton
-            size="sm"
-            emphasis="primary"
-            onClick={() => onClose()}
-            data-testid="hooks-done"
-            focusGroup={focusGroup}
-            focusOrder={DONE_ORDER}
-          >
-            Done
-          </TugPushButton>
-        </div>
-      }
+      done={{ testId: "hooks-done", onPress: () => onClose(), focusGroup, focusOrder: DONE_ORDER }}
     >
       {body}
     </TugSheetScaffold>

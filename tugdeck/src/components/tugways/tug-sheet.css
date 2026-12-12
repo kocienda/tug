@@ -116,7 +116,7 @@ body {
  * ride up under the title bar and scroll.
  *
  * On a Session card the anchor is the card's one modal rest line (the view
- * slot — see `cards/modal-rest-line.ts`), so the panel rests just above the Z2
+ * slot — see `tug-modal-rest-line.ts`), so the panel rests just above the Z2
  * status bar, or above the find bar while it is open, and grows upward: the
  * direction the card's own content moves, and near the chips that opened it. */
 .tug-sheet-clip[data-vertical-anchor="bottom"] {
@@ -651,6 +651,19 @@ body[data-tug-motion="off"] .tug-sheet-content[data-tug-sheet-presentation] {
   font-size: var(--tugx-header-title-size);
   margin: 0;
   line-height: var(--tugx-header-title-lh);
+}
+
+/* A title with a node beside it (`TugSheetHeader`'s `trailing`): the two
+   share a row, and the trailing node wraps under the title when they do not
+   fit side by side. */
+.tug-sheet-title-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tug-space-sm) var(--tug-space-xl);
+  margin-bottom: var(--tug-space-sm);
 }
 
 /* ---- Optional description ---- */

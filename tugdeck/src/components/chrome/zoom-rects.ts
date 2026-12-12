@@ -64,7 +64,7 @@
  * # Where the layer lives
  *
  * The canvas overlay root, which is also where the pill portals and where
- * `update-tug.tsx` points its Radix portal — so the layer, the scrim and the
+ * `TugModalPanel` points its Radix portal — so the layer, the scrim and the
  * wizard panel are siblings in one stacking context, and the layer's 99992
  * clears the scrim's 99990 and the content's 99991 ([B08]). The root is
  * `position: fixed; inset: 0` inside the deck root, so a child positioned

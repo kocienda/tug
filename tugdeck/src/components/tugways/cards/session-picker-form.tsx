@@ -44,12 +44,14 @@ import { Trash2 } from "lucide-react";
 
 import { TugFileChooser, useFileChooserHost } from "../tug-file-chooser";
 import { TugPushButton } from "../tug-push-button";
+import { TugSheetActions } from "../tug-sheet-actions";
 import { TugInlineAlert } from "../tug-inline-alert";
 import { TugLabel } from "../tug-label";
 import {
   TugConfirmPopover,
   type TugConfirmPopoverHandle,
 } from "../tug-confirm-popover";
+import { useTugConfirm } from "../use-tug-confirm";
 import {
   TugListView,
   type TugListViewDelegate,
@@ -401,8 +403,8 @@ export function SessionProjectPickerForm({
   // ---- Trash: one session ----
   //
   // The per-row trash button dispatches `request-trash-session` with
-  // `{ sessionId }` through the chain; the handler below sets the pending id,
-  // and one anchored `TugConfirmPopover` confirms ([D14]).
+  // `{ sessionId }` through the chain; the handler below marks the row
+  // pending and asks, anchored to the row's trash button ([D14]).
   const findSessionRow = useCallback(
     (sessionId: string) => {
       for (const group of groups) {
@@ -437,39 +439,45 @@ export function SessionProjectPickerForm({
   const [pendingTrashSessionId, setPendingTrashSessionId] = useState<
     string | null
   >(null);
-  const [pendingTrashAnchorEl, setPendingTrashAnchorEl] =
-    useState<HTMLElement | null>(null);
 
-  // Resolve the pending row's trash button as the popover's anchor, inside
-  // this form's own subtree: the row's `data-session-id` plus the button's
-  // `data-slot` survive reordering and virtualization recycle.
-  useLayoutEffect(() => {
-    if (pendingTrashSessionId === null) {
-      setPendingTrashAnchorEl(null);
-      return;
-    }
-    const root = formRootRef.current;
-    if (root === null) return;
-    const escaped =
-      typeof CSS !== "undefined" && typeof CSS.escape === "function"
-        ? CSS.escape(pendingTrashSessionId)
-        : pendingTrashSessionId;
-    const selector = `[data-session-id="${escaped}"] [data-slot="tug-icon-button"]`;
-    setPendingTrashAnchorEl(root.querySelector<HTMLElement>(selector) ?? null);
-  }, [pendingTrashSessionId]);
+  // One confirm for the per-row trash and the recent-project removal, each
+  // anchored to the button that asked ([D14]).
+  const { ask, confirmPopover } = useTugConfirm({ side: "left" });
 
-  // The chain's `request-trash-session`, narrowed defensively ([L07]).
-  const handleRequestTrashSession = useCallback((event: ActionEvent) => {
-    const v = event.value;
-    if (
-      v !== null &&
-      typeof v === "object" &&
-      "sessionId" in v &&
-      typeof (v as { sessionId: unknown }).sessionId === "string"
-    ) {
-      setPendingTrashSessionId((v as { sessionId: string }).sessionId);
-    }
-  }, []);
+  // The chain's `request-trash-session`, narrowed defensively ([L07]). The
+  // anchor is the requesting row's trash button, found inside this form's own
+  // subtree: the row's `data-session-id` plus the button's `data-slot`
+  // survive reordering and virtualization recycle.
+  const handleRequestTrashSession = useCallback(
+    (event: ActionEvent) => {
+      const v = event.value;
+      if (
+        v === null ||
+        typeof v !== "object" ||
+        !("sessionId" in v) ||
+        typeof (v as { sessionId: unknown }).sessionId !== "string"
+      ) {
+        return;
+      }
+      const sessionId = (v as { sessionId: string }).sessionId;
+      const escaped =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(sessionId)
+          : sessionId;
+      const selector = `[data-session-id="${escaped}"] [data-slot="tug-icon-button"]`;
+      const anchor = formRootRef.current?.querySelector<HTMLElement>(selector) ?? null;
+      if (anchor === null) return;
+      setPendingTrashSessionId(sessionId);
+      void ask(
+        { message: "Move to Trash?", confirmLabel: "Trash", confirm: { role: "danger" } },
+        { anchor },
+      ).then((ok) => {
+        setPendingTrashSessionId(null);
+        if (ok) trashSession(sessionId);
+      });
+    },
+    [ask, trashSession],
+  );
 
   // The TOLERANT form ([P09]): a render outside the chain — a fixture, a
   // gallery — draws the picker rather than throwing out of it.
@@ -493,30 +501,11 @@ export function SessionProjectPickerForm({
     [pickerFormResponderRef],
   );
 
-  const handleConfirmTrash = useCallback(() => {
-    if (pendingTrashSessionId !== null) trashSession(pendingTrashSessionId);
-    setPendingTrashSessionId(null);
-  }, [pendingTrashSessionId, trashSession]);
-
-  const handleCancelTrash = useCallback(() => {
-    setPendingTrashSessionId(null);
-  }, []);
-
   // ---- Remove a recent project ----
   //
   // A recent project's band carries a remove button; its click hands this form
   // the button as the confirm's anchor, through the cell context.
   const [pendingRemoveDir, setPendingRemoveDir] = useState<string | null>(null);
-  const [pendingRemoveAnchorEl, setPendingRemoveAnchorEl] =
-    useState<HTMLElement | null>(null);
-
-  const requestRemoveRecent = useCallback(
-    (dir: string, anchor: HTMLElement): void => {
-      setPendingRemoveDir(dir);
-      setPendingRemoveAnchorEl(anchor);
-    },
-    [],
-  );
 
   // Every recent that is this directory goes, whatever its spelling ([L29]):
   // a band stands for the directory, and leaving a second spelling behind
@@ -534,16 +523,23 @@ export function SessionProjectPickerForm({
     [recents, canonicalOf],
   );
 
-  const handleConfirmRemove = useCallback(() => {
-    if (pendingRemoveDir !== null) removeRecent(pendingRemoveDir);
-    setPendingRemoveDir(null);
-    setPendingRemoveAnchorEl(null);
-  }, [pendingRemoveDir, removeRecent]);
-
-  const handleCancelRemove = useCallback(() => {
-    setPendingRemoveDir(null);
-    setPendingRemoveAnchorEl(null);
-  }, []);
+  const requestRemoveRecent = useCallback(
+    (dir: string, anchor: HTMLElement): void => {
+      setPendingRemoveDir(dir);
+      void ask(
+        {
+          message: "Remove from recent projects?",
+          confirmLabel: "Remove",
+          confirm: { role: "danger" },
+        },
+        { anchor },
+      ).then((ok) => {
+        setPendingRemoveDir(null);
+        if (ok) removeRecent(dir);
+      });
+    },
+    [ask, removeRecent],
+  );
 
   // ---- Trash: every session in the selection's project ----
   const trashAll = useCallback((): void => {
@@ -1020,7 +1016,7 @@ export function SessionProjectPickerForm({
             </div>
           </div>
         </GroupedPickerCellProvider>
-        <div className="tug-sheet-actions">
+        <TugSheetActions>
           <div className="session-card-picker-dir-create">
             <TugPushButton
               size="sm"
@@ -1069,31 +1065,8 @@ export function SessionProjectPickerForm({
           >
             Open
           </TugPushButton>
-        </div>
-        {/* One confirm for the per-row trash, anchored to the requesting row's
-            trash button ([D14]). */}
-        <TugConfirmPopover
-          open={pendingTrashSessionId !== null}
-          anchorEl={pendingTrashAnchorEl}
-          message="Move to Trash?"
-          confirmLabel="Trash"
-          confirm={{ role: "danger" }}
-          side="left"
-          onConfirm={handleConfirmTrash}
-          onCancel={handleCancelTrash}
-        />
-        {/* One confirm for removing a recent project, anchored to its band's
-            remove button. */}
-        <TugConfirmPopover
-          open={pendingRemoveDir !== null}
-          anchorEl={pendingRemoveAnchorEl}
-          message="Remove from recent projects?"
-          confirmLabel="Remove"
-          confirm={{ role: "danger" }}
-          side="left"
-          onConfirm={handleConfirmRemove}
-          onCancel={handleCancelRemove}
-        />
+        </TugSheetActions>
+        {confirmPopover}
       </div>
     </PickerFormResponderScope>
   );

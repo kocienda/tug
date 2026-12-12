@@ -14,15 +14,6 @@
  * its own paint).
  */
 
-/* The picture scrolls when it is taller than the canvas leaves room for; the
-   form and the bottom row stay put under it. */
-.figure-share-sheet .tug-sheet-scaffold-footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xl);
-  padding-block-start: var(--tug-space-2xl);
-}
-
 /* The picture as it will leave: the figure on its block's ground, with the
    margin the rendered file has (`share-page.css`). */
 .figure-share-sheet__picture {

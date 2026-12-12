@@ -464,10 +464,17 @@ async function windowBoxOf(app: App, body: BodyApp, selector: string): Promise<B
 }
 
 async function panelBox(overlay: BodyApp): Promise<Box> {
+  // The panel stands at its own size only once its zoom-in has landed: the
+  // field can take the keyboard during the run's delay, when the entrance
+  // still holds the panel at `scale(0.96)`.
   await overlay.waitForCondition<boolean>(
     `(function () {
        var f = document.querySelector(${JSON.stringify(NAME_FIELD)});
-       return f !== null && document.activeElement === f;
+       var d = document.querySelector(${JSON.stringify(NAME_DIALOG)});
+       var layer = document.querySelector(${JSON.stringify(LAYER)});
+       return f !== null && document.activeElement === f && d !== null &&
+         (layer === null || layer.children.length === 0) &&
+         parseFloat(getComputedStyle(d).opacity) >= 0.99;
      })()`,
     { timeoutMs: 8_000 },
   );
@@ -542,15 +549,7 @@ describe.skipIf(!SHOULD_RUN)("AT0805: zoom rectangles around the workspace namin
         const plus2 = await windowBoxOf(app, card, NEW_BUTTON);
         await card.nativeClickAtElement(NEW_BUTTON);
         const panel2 = await panelBox(overlay);
-        // The order-in run lands, and the panel is up, before the cancel.
-        await overlay.waitForCondition<boolean>(
-          `(function () {
-             var d = document.querySelector(${JSON.stringify(NAME_DIALOG)});
-             var layer = document.querySelector(${JSON.stringify(LAYER)});
-             return d !== null && (layer === null || layer.children.length === 0) && parseFloat(getComputedStyle(d).opacity) >= 0.99;
-           })()`,
-          { timeoutMs: 5_000 },
-        );
+        // `panelBox` waited for the in-run to land, so the panel is up before the cancel.
         const CANCEL_MS = 1200;
         await armCensus(overlay, CANCEL_MS);
         await app.nativeKey("Escape");

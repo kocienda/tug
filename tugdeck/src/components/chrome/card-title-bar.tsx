@@ -53,7 +53,7 @@ import { isSecondaryPress } from "@/lib/whole-entity-press";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import type { CardMastheadPayload } from "@/lib/card-title-store";
 import { SessionMasthead } from "@/components/tugways/cards/session-masthead";
 import { CardMasthead } from "@/components/chrome/card-masthead";
@@ -185,8 +185,15 @@ function CardVerbMenu({
     [chain],
   );
   useSyncExternalStore(subscribe, getSnapshot);
-  const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
-  const [armed, setArmed] = useState<PaneTitleBarItem | null>(null);
+  const anchorRef = useRef<HTMLButtonElement | null>(null);
+  const { ask, confirmPopover } = useTugConfirm({
+    side: "bottom",
+    align: "end",
+    arrow: true,
+    sideOffset: 6,
+    sticky: "always",
+    collisionPadding: 8,
+  });
   const rows = titleBarMenuEntries(items, (item) => {
     const entry = commandEntry(item.commandId);
     const source = commandValidationSource();
@@ -199,7 +206,21 @@ function CardVerbMenu({
     const item = items.find((candidate) => candidate.commandId === id);
     if (item === undefined) return;
     if (item.confirm !== undefined) {
-      setArmed(item);
+      const anchor = anchorRef.current;
+      if (anchor === null) return;
+      void ask(
+        {
+          message: item.confirm.message,
+          confirmLabel: item.confirm.confirmLabel ?? "OK",
+          // Default focus on Cancel, so a reflexive Return clears nothing.
+          confirm: { role: "danger" },
+          cancelLabel: "Cancel",
+          collisionBoundary: anchor.closest(".tug-pane-chrome") ?? null,
+        },
+        { anchor },
+      ).then((ok) => {
+        if (ok) invokeTitleBarItem(item, activeCardId);
+      });
       return;
     }
     invokeTitleBarItem(item, activeCardId);
@@ -211,7 +232,7 @@ function CardVerbMenu({
           <TugPopupMenu
             trigger={
               <TugIconButton
-                ref={setAnchorEl}
+                ref={anchorRef}
                 size="sm"
                 icon={<MoreHorizontal />}
                 aria-label="More"
@@ -226,28 +247,7 @@ function CardVerbMenu({
           />
         </span>
       </TugTooltip>
-      <TugConfirmPopover
-        open={armed !== null}
-        anchorEl={anchorEl}
-        message={armed?.confirm?.message ?? ""}
-        confirmLabel={armed?.confirm?.confirmLabel ?? "OK"}
-        // Default focus on Cancel, so a reflexive Return clears nothing.
-        confirm={{ role: "danger" }}
-        cancelLabel="Cancel"
-        side="bottom"
-        align="end"
-        arrow
-        sideOffset={6}
-        collisionBoundary={anchorEl?.closest(".tug-pane-chrome") ?? null}
-        sticky="always"
-        collisionPadding={8}
-        onConfirm={() => {
-          const item = armed;
-          setArmed(null);
-          if (item !== null) invokeTitleBarItem(item, activeCardId);
-        }}
-        onCancel={() => setArmed(null)}
-      />
+      {confirmPopover}
     </>
   );
 }
@@ -1196,23 +1196,67 @@ function CardTitleBarBody({
     };
   }, []);
 
-  // Controlled-mode open state for the close-confirm popover (the shared
-  // `TugConfirmPopover` component). The X button and the imperative
-  // `requestClose*` handles drive it open; the component's onConfirm /
-  // onCancel drive it closed. Anchored to the X button element, captured
-  // by a callback ref so the popover re-positions once the button mounts.
-  //
-  // `closeIntent` carries the popover copy and the confirm action for the
-  // *current* close gesture — a pane close (X / Cmd-W on a single-tab
-  // pane), an active-card close (Cmd-W on a multi-tab pane), or a
-  // close-all (the "Close All Card Tabs" command). It is set on open and
-  // retained while the popover animates closed so the copy never flips
-  // mid-dismiss.
-  const [closeOpen, setCloseOpen] = useState(false);
-  const [closeIntent, setCloseIntent] = useState<CloseIntent | null>(null);
-  const [closeAnchorEl, setCloseAnchorEl] = useState<HTMLButtonElement | null>(null);
+  // The close confirmation, asked through `useTugConfirm` and anchored to the
+  // X button. The X and the imperative `requestClose*` handles ask it; its
+  // `CloseIntent` carries the copy and the confirm action for the *current*
+  // close gesture — a pane close (X / Cmd-W on a single-tab pane), an
+  // active-card close (Cmd-W on a multi-tab pane), or a close-all (the
+  // "Close All Card Tabs" command). The question's controller is held while
+  // it is asked, so a second press of the X takes it back.
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeAskRef = useRef<AbortController | null>(null);
+  const { ask: askClose, confirmPopover: closeConfirmPopover } = useTugConfirm({
+    side: "bottom",
+    // The X sits at the card's trailing edge; anchor the popover's end edge
+    // to it so it hangs back into the card interior rather than centering
+    // under the X and spilling past the card's right side. The arrow then
+    // points up at the X, naming the control that opened it.
+    align: "end",
+    arrow: true,
+    sideOffset: 6,
+    // Kept inside the card it confirms (the boundary is passed per question,
+    // off the X): `sticky="always"` drops the attach-to-anchor shift limiter
+    // so the popover slides fully inside the card even when the X is dragged
+    // toward the edge; the padding keeps it off the card's border.
+    sticky: "always",
+    collisionPadding: 8,
+  });
+  const takeBackClose = useCallback((): boolean => {
+    const asking = closeAskRef.current;
+    if (asking === null) return false;
+    closeAskRef.current = null;
+    asking.abort();
+    return true;
+  }, []);
+  const askCloseQuestion = useCallback(
+    (intent: CloseIntent): void => {
+      const anchor = closeButtonRef.current;
+      if (anchor === null) return;
+      closeAskRef.current?.abort();
+      const controller = new AbortController();
+      closeAskRef.current = controller;
+      void askClose(
+        {
+          message: intent.message,
+          confirmLabel: intent.confirmLabel,
+          confirm: { role: "action" },
+          cancelLabel: "Cancel",
+          // Pin the popover inside the card it is confirming so it can never
+          // overlap a neighboring card — an overlap makes the targeted card
+          // ambiguous. Radix shifts/flips within this boundary.
+          collisionBoundary: anchor.closest(".tug-pane-chrome") ?? null,
+          signal: controller.signal,
+        },
+        { anchor },
+      ).then((ok) => {
+        if (closeAskRef.current === controller) closeAskRef.current = null;
+        if (ok) intent.onConfirm();
+      });
+    },
+    [askClose],
+  );
 
-  // Slot-stack picker open state. Local-data [L24], beside `closeOpen`: it is
+  // Slot-stack picker open state. Local-data [L24], beside the close question: it is
   // transient UI the title bar owns, and the deck never hears about it.
   const [stackMenuOpen, setStackMenuOpen] = useState(false);
 
@@ -1331,15 +1375,14 @@ function CardTitleBarBody({
       // question is the same gesture arriving twice. Let the first one finish
       // rather than opening the popover onto a band still in flight.
       if (openCloseTimerRef.current !== null || revealPendingRef.current) return;
-      setCloseIntent(intent);
       const openAfter = (ms: number): void => {
         if (ms <= 0) {
-          setCloseOpen(true);
+          askCloseQuestion(intent);
           return;
         }
         openCloseTimerRef.current = window.setTimeout(() => {
           openCloseTimerRef.current = null;
-          setCloseOpen(true);
+          askCloseQuestion(intent);
         }, ms);
       };
       if (deck !== null && activeCardId !== undefined && deck.revealForQuestion !== undefined) {
@@ -1374,12 +1417,12 @@ function CardTitleBarBody({
           "[data-deck-canvas-background]",
         ) ?? null;
       if (canvas === null || !canvas.hasAttribute("data-imposer-settling")) {
-        setCloseOpen(true);
+        askCloseQuestion(intent);
         return;
       }
       openAfter(readSettleMs(canvas) * getTugTiming());
     },
-    [deck, activeCardId],
+    [deck, activeCardId, askCloseQuestion],
   );
 
   const handleClosePointerDown = useCallback(
@@ -1461,10 +1504,7 @@ function CardTitleBarBody({
       // Popover already showing → this click just dismisses it, exactly
       // like a click on the title bar outside the buttons. Never reopens
       // (which would re-seed and drop the focus ring) or closes the pane.
-      if (closeOpen) {
-        setCloseOpen(false);
-        return;
-      }
+      if (takeBackClose()) return;
       // Option-click is the power-user escape hatch: close immediately,
       // bypassing both the guard and the confirm popover.
       if (event.altKey) {
@@ -1482,23 +1522,20 @@ function CardTitleBarBody({
         openCloseConfirm(paneCloseIntent());
       }
     },
-    [closeOpen, onClose, confirmsClose, openCloseConfirm, paneCloseIntent, withCloseDecision],
+    [takeBackClose, onClose, confirmsClose, openCloseConfirm, paneCloseIntent, withCloseDecision],
   );
 
   const handleCloseClick = useCallback(
     (event?: React.MouseEvent<HTMLButtonElement>) => {
       // Mouse clicks are owned by `handleClosePointerUp` (which already ran
       // on the preceding pointerup). The trailing `click` fires AFTER React
-      // re-renders with the new `closeOpen`, so acting on it here would undo
+      // has seen the question asked, so acting on it here would undo
       // what pointerup just did — opening then instantly closing (a blink).
       // A mouse-originated click reports `detail > 0`; skip it. Only keyboard
       // activation (Enter / Space — no pointer event, `detail === 0`) is
       // handled below, with the same toggle/close logic as pointerup.
       if (event && event.detail > 0) return;
-      if (closeOpen) {
-        setCloseOpen(false);
-        return;
-      }
+      if (takeBackClose()) return;
       if (event?.altKey) {
         onClose?.();
         return;
@@ -1510,21 +1547,8 @@ function CardTitleBarBody({
       }
       openCloseConfirm(paneCloseIntent());
     },
-    [closeOpen, onClose, confirmsClose, openCloseConfirm, paneCloseIntent, withCloseDecision],
+    [takeBackClose, onClose, confirmsClose, openCloseConfirm, paneCloseIntent, withCloseDecision],
   );
-
-  // Confirm / cancel callbacks for the shared `TugConfirmPopover`. Confirm closes
-  // the pane; cancel just dismisses the popover. The component owns the focus model
-  // (default-button seed, arrow navigation, Escape / Cmd-. cancel) — chrome no
-  // longer hand-rolls any of it.
-  const handleCloseConfirm = useCallback(() => {
-    setCloseOpen(false);
-    closeIntent?.onConfirm();
-  }, [closeIntent]);
-
-  const handleCloseCancel = useCallback(() => {
-    setCloseOpen(false);
-  }, []);
 
   // Imperative bridge for the surrounding TugPane: route Cmd-W and the
   // close-all command through the same popover the X button uses, so a
@@ -2047,16 +2071,15 @@ function CardTitleBarBody({
           // discarded on a single stray click. Option-click on X bypasses
           // the popover and closes immediately (see `handleClosePointerUp`).
           //
-          // Controlled mode: the X button and the `requestClose*` handles
-          // drive `closeOpen` (with `closeIntent` carrying the copy and
-          // confirm action), and the X is the popover's anchor (captured
-          // via `setCloseAnchorEl`). The X
+          // The X button and the `requestClose*` handles ask through
+          // `askCloseQuestion` (a `CloseIntent` carrying the copy and
+          // confirm action), and the X is the question's anchor. The X
           // is a plain button, NOT a `TugPopoverTrigger`, because its
           // pointer-capture open flow on `pointerup` would race Radix's
           // auto-toggle and flash the popover closed. The component owns the
           // focus model — default-button seed, Cancel↔Close arrow nav, and
-          // Escape / Cmd-. cancel (it claims first responder on focus so the
-          // keyboard cancel keys land on it, not the card behind it).
+          // Escape / Cmd-. cancel, each answered by the popover itself rather
+          // than by the card behind it.
           <>
             {/* The tooltip anchors the SPAN, never the button — the one
                 composition this control cannot take. The X does not run the
@@ -2083,7 +2106,7 @@ function CardTitleBarBody({
             >
               <span className="tug-pane-title-bar-tooltip-anchor">
                 <TugIconButton
-                  ref={setCloseAnchorEl}
+                  ref={closeButtonRef}
                   size="sm"
                   icon={<X />}
                   onPointerDown={handleClosePointerDown}
@@ -2100,38 +2123,7 @@ function CardTitleBarBody({
                 />
               </span>
             </TugActionTooltip>
-            <TugConfirmPopover
-              open={closeOpen}
-              anchorEl={closeAnchorEl}
-              onConfirm={handleCloseConfirm}
-              onCancel={handleCloseCancel}
-              side="bottom"
-              // The X sits at the card's trailing edge; anchor the popover's
-              // end edge to it so it hangs back into the card interior rather
-              // than centering under the X and spilling past the card's right
-              // side. The arrow then points up at the X, naming the control
-              // that opened it.
-              align="end"
-              arrow
-              sideOffset={6}
-              // Pin the popover inside the card it is confirming so it can
-              // never overlap a neighboring card — an overlap makes the
-              // targeted card ambiguous. Radix shifts/flips within this
-              // boundary instead of the viewport. `sticky="always"` drops the
-              // attach-to-anchor shift limiter so the popover slides fully
-              // inside the card even when the X is dragged toward the edge;
-              // the padding keeps it off the card's border.
-              collisionBoundary={closeAnchorEl?.closest(".tug-pane-chrome") ?? null}
-              sticky="always"
-              collisionPadding={8}
-              message={
-                closeIntent?.message ??
-                (isMultiTab ? `Close ${cardCount} Tabs?` : `Close ${cardKind}?`)
-              }
-              confirmLabel={closeIntent?.confirmLabel ?? (isMultiTab ? "Close All" : "Close")}
-              confirm={{ role: "action" }}
-              cancelLabel="Cancel"
-            />
+            {closeConfirmPopover}
           </>
         )}
       </div>

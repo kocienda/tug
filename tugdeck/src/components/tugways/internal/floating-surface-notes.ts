@@ -27,9 +27,12 @@
  *   No-provider fallback                  ✓             ✓            ✓        ✓ (*7)
  * ```
  *
- * - (*1) `TugConfirmPopover` composes `TugPopover` and drives it via
- *        a `TugPopoverHandle` ref; open/close state lives in the
- *        underlying `TugPopover`, not in confirm-popover itself.
+ * - (*1) `TugConfirmPopover` composes `TugPopover` and is asked one way,
+ *        `confirm(request?)` on its handle. A trigger-placed question
+ *        drives the inner popover through a `TugPopoverHandle` ref, so
+ *        its open/close state lives in the underlying `TugPopover`; an
+ *        anchored question holds its anchor in confirm-popover's own
+ *        state, and open is "an anchor is held".
  * - (*2) `TugPopover` registers its responder inside
  *        `TugPopoverContentShell`, a nested component rendered only
  *        while `Popover.Content` is actually mounted. This is
@@ -61,6 +64,13 @@
  *        directly. There is no dedicated no-provider test because
  *        the sheet is primarily exercised through `useTugSheet()`
  *        which assumes a provider context.
+ *
+ * `tug-alert` draws on `TugModalPanel` (`tug-modal-panel.tsx`), the
+ * app-modal shell every app-modal surface shares: the Radix dialog in the
+ * canvas overlay, the scrim, the key sink, the exit, the focus trap and its
+ * Escape ladder, ⌘., and the content's responder. The alert column above
+ * describes the alert as the panel's `cancel: { via: "trap" }` surface; the
+ * alert itself keeps its promise API, its buttons and its rest-line geometry.
  *
  * ## Semantic models
  *

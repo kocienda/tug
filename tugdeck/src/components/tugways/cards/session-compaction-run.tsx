@@ -61,7 +61,7 @@ import { isTugMotionEnabled } from "@/lib/scale-timing";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 
 import type { TugPaneBulletinApi } from "../tug-pane-bulletin";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 import {
   COMPACTION_REFUSAL_TEXT,
   CompactionProgressSheet,

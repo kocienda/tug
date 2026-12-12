@@ -2828,6 +2828,9 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // ---- cards/receipt-header.css ----
   { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-card-primary-normal-block-rest", role: "content" },
 
+  // ---- tug-wizard.css ----
+  { element: "--tug7-element-tone-text-normal-success-rest", surface: "--tug7-surface-card-primary-normal-block-rest", role: "informational" },
+
   // ---- tug-quiet-line.css ----
   { element: "--tug7-element-global-text-normal-muted-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "content" },
   { element: "--tug7-element-global-text-normal-subtle-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },

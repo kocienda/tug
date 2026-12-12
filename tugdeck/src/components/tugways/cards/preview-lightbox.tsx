@@ -94,7 +94,7 @@ import type { SpatialOrder } from "@/components/tugways/spatial-order";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { ResponderChainContext } from "@/components/tugways/responder-chain";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
-import { MODAL_REST_LINE } from "./modal-rest-line";
+import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 import { PdfView } from "./pdf-view";
 
 // ---------------------------------------------------------------------------

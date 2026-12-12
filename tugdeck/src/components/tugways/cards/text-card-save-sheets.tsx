@@ -6,8 +6,8 @@
  *
  * `useFileSaveSheets(showSheet)` returns one presenter per sheet, each
  * resolving to the user's decision. The two-button sheets ride
- * `presentAlertSheet`; the three/four-button ones render a small
- * `FileSaveSheetView` that reuses TugAlert's `.tug-alert-*` visual so
+ * `presentAlertSheet`; the three/four-button ones ride
+ * `presentAlertSheetChoice`, Cancel drawn alone at the leading edge, so
  * every sheet looks like the rest of the app ([use-tug-components]).
  *
  * Classic button order: destructive-alternative left, Cancel, default
@@ -28,127 +28,13 @@ import React, { useCallback, useMemo } from "react";
 import { TriangleAlert } from "lucide-react";
 
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import type { TugButtonRole } from "@/components/tugways/tug-push-button";
-import { useSeedKeyView } from "@/components/tugways/use-focusable";
-import { useSpatialOrder } from "@/components/tugways/use-spatial-order";
-import type { SpatialOrder } from "@/components/tugways/spatial-order";
-import { presentAlertSheet } from "@/components/tugways/tug-alert-sheet";
+import { presentAlertSheetChoice } from "@/components/tugways/tug-alert-sheet";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { DiffDocument } from "@/components/tugways/cards/diff-document";
 import type { GitDiffPayload } from "@/lib/git-diff-store";
 
 type ShowSheet = (options: ShowSheetOptions) => Promise<string | undefined>;
-
-/** One button in a multi-choice save sheet. */
-interface SheetButton {
-  label: string;
-  /** The string `close(result)` resolves to when this button is chosen. */
-  result: string;
-  role?: TugButtonRole;
-  /** The default (Return) button — seeded as the live key view. */
-  isDefault?: boolean;
-}
-
-/**
- * A multi-button save sheet: TugAlert icon + text, then an action row with
- * `cancel` alone on the left and the remaining choices grouped on the
- * right, default last (the classic layout the user asked for).
- */
-function FileSaveSheetView({
-  title,
-  message,
-  buttons,
-  close,
-}: {
-  title: string;
-  message?: string;
-  buttons: SheetButton[];
-  close: (result?: string) => void;
-}): React.ReactElement {
-  const focusGroup = React.useId();
-  const nominalDefaultIndex = buttons.findIndex((b) => b.isDefault);
-  const cancelIndex = buttons.findIndex((b) => b.result === "cancel");
-  // Danger confirmations keep Return safe: when the nominal default is a
-  // destructive choice, the resting key view — and its filled emphasis —
-  // move to Cancel so Enter can't fire it, matching TugAlert's danger
-  // handling ([focus-language]). Positions are unchanged.
-  const defaultIndex =
-    buttons[nominalDefaultIndex]?.role === "danger" && cancelIndex !== -1
-      ? cancelIndex
-      : nominalDefaultIndex === -1
-        ? 0
-        : nominalDefaultIndex;
-  useSeedKeyView(`${focusGroup}:${defaultIndex}`);
-
-  // Arrow-plane ring over the button row in VISUAL order (Cancel on the
-  // left, then the right-hand cluster) so Left/Right and Up/Down walk the
-  // 3–4 choices — the doctrine's dialog-row navigation ([focus-language]).
-  // This view renders inside the sheet's FocusModeScope, so the ring binds
-  // to the sheet's trapped focus mode. [L03]
-  const spatialOrder = React.useMemo<SpatialOrder>(() => {
-    const cancelIdx = buttons.findIndex((b) => b.result === "cancel");
-    const visual = [
-      ...(cancelIdx !== -1 ? [cancelIdx] : []),
-      ...buttons.map((_, i) => i).filter((i) => buttons[i].result !== "cancel"),
-    ];
-    const nodes = visual.map((i) => `${focusGroup}:${i}`);
-    return {
-      rings: [
-        { axis: "horizontal", nodes, closed: true },
-        { axis: "vertical", nodes, closed: true },
-      ],
-    };
-  }, [focusGroup, buttons]);
-  useSpatialOrder(spatialOrder);
-
-  const cancel = buttons.find((b) => b.result === "cancel");
-  const rest = buttons.filter((b) => b.result !== "cancel");
-  const renderButton = (button: SheetButton) => {
-    const isDefault = buttons.indexOf(button) === defaultIndex;
-    return (
-      <TugPushButton
-        size="sm"
-        key={button.result}
-        emphasis={
-          isDefault
-            ? button.role && button.role !== "action"
-              ? "filled"
-              : "primary"
-            : "outlined"
-        }
-        role={button.role ?? "action"}
-        onClick={() => close(button.result)}
-        data-testid={`file-save-sheet-${button.result}`}
-        focusGroup={focusGroup}
-        focusOrder={buttons.indexOf(button)}
-      >
-        {button.label}
-      </TugPushButton>
-    );
-  };
-
-  return (
-    <div className="tug-alert-sheet" data-slot="file-save-sheet">
-      <div
-        className="tug-alert-body"
-        data-scale="alert"
-        data-has-message={message ? "true" : undefined}
-      >
-        <div className="tug-alert-icon" aria-hidden="true">
-          <TriangleAlert />
-        </div>
-        <div className="tug-alert-text">
-          <h2 className="tug-alert-title">{title}</h2>
-          {message ? <p className="tug-alert-message">{message}</p> : null}
-        </div>
-      </div>
-      <div className="file-save-sheet-actions">
-        <div>{cancel ? renderButton(cancel) : null}</div>
-        <div className="file-save-sheet-actions-right">{rest.map(renderButton)}</div>
-      </div>
-    </div>
-  );
-}
 
 /** Decision from the close-with-unsaved-changes sheet. */
 export type CloseSheetChoice = "save" | "dont-save" | "cancel";
@@ -198,24 +84,21 @@ export interface FileSaveSheets {
 }
 
 export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
+  const { ask } = useTugConfirm();
   const presentCloseSheet = useCallback(
     (fileName: string): Promise<CloseSheetChoice> =>
-      showSheet({
-        title: "Unsaved Changes",
-        displayWidth: "sm",
-        hideHeader: true,
-        content: (close) => (
-          <FileSaveSheetView
-            title={`Save changes to “${fileName}” before closing?`}
-            buttons={[
-              { label: "Don’t Save", result: "dont-save", role: "danger" },
-              { label: "Cancel", result: "cancel" },
-              { label: "Save", result: "save", isDefault: true },
-            ]}
-            close={close}
-          />
-        ),
-      }).then((result) => (result as CloseSheetChoice) ?? "cancel"),
+      presentAlertSheetChoice(showSheet, {
+        title: `Save changes to “${fileName}” before closing?`,
+        icon: <TriangleAlert />,
+        testIdPrefix: "file-save-sheet",
+        slot: "file-save-sheet",
+        choices: [
+          { label: "Don’t Save", id: "dont-save", role: "danger" },
+          { label: "Cancel", id: "cancel", placement: "leading" },
+          { label: "Save", id: "save", isDefault: true },
+        ],
+        sheet: { displayWidth: "sm" },
+      }).then((result) => (result as CloseSheetChoice | null) ?? "cancel"),
     [showSheet],
   );
 
@@ -225,107 +108,91 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
       opts?: { defaultChoice?: ConflictSheetChoice },
     ): Promise<ConflictSheetChoice> => {
       const defaultChoice = opts?.defaultChoice ?? "save-anyway";
-      return showSheet({
-        title: "Document Changed",
+      return presentAlertSheetChoice(showSheet, {
+        title: `“${fileName}” was changed by another application.`,
+        message: "Your unsaved changes conflict with the version on disk.",
+        icon: <TriangleAlert />,
+        testIdPrefix: "file-save-sheet",
+        slot: "file-save-sheet",
+        choices: [
+          { label: "Reload", id: "reload", isDefault: defaultChoice === "reload" },
+          { label: "Save As…", id: "save-as", isDefault: defaultChoice === "save-as" },
+          { label: "Diff…", id: "diff" },
+          { label: "Cancel", id: "cancel", placement: "leading" },
+          {
+            label: "Save Anyway",
+            id: "save-anyway",
+            isDefault: defaultChoice === "save-anyway",
+            role: "danger",
+          },
+        ],
         // Five buttons in one row — neither `sm`'s nor `md`'s content box
         // holds them since Diff… joined the row.
-        displayWidth: "lg",
-        hideHeader: true,
-        content: (close) => (
-          <FileSaveSheetView
-            title={`“${fileName}” was changed by another application.`}
-            message="Your unsaved changes conflict with the version on disk."
-            buttons={[
-              {
-                label: "Reload",
-                result: "reload",
-                isDefault: defaultChoice === "reload",
-              },
-              {
-                label: "Save As…",
-                result: "save-as",
-                isDefault: defaultChoice === "save-as",
-              },
-              { label: "Diff…", result: "diff" },
-              { label: "Cancel", result: "cancel" },
-              {
-                label: "Save Anyway",
-                result: "save-anyway",
-                isDefault: defaultChoice === "save-anyway",
-                role: "danger",
-              },
-            ]}
-            close={close}
-          />
-        ),
-      }).then((result) => (result as ConflictSheetChoice) ?? "cancel");
+        sheet: { displayWidth: "lg" },
+      }).then((result) => (result as ConflictSheetChoice | null) ?? "cancel");
     },
     [showSheet],
   );
 
   const presentMissingSheet = useCallback(
     (fileName: string): Promise<MissingSheetChoice> =>
-      showSheet({
-        title: "File Deleted",
+      presentAlertSheetChoice(showSheet, {
+        title: `“${fileName}” was deleted by another application.`,
+        message: "Save to recreate it, or discard your changes.",
+        icon: <TriangleAlert />,
+        testIdPrefix: "file-save-sheet",
+        slot: "file-save-sheet",
+        choices: [
+          { label: "Don’t Save", id: "dont-save", role: "danger" },
+          { label: "Save As…", id: "save-as" },
+          { label: "Cancel", id: "cancel", placement: "leading" },
+          { label: "Save", id: "save", isDefault: true },
+        ],
         // Four buttons, same as the conflict sheet — the same width holds them.
-        displayWidth: "md",
-        hideHeader: true,
-        content: (close) => (
-          <FileSaveSheetView
-            title={`“${fileName}” was deleted by another application.`}
-            message="Save to recreate it, or discard your changes."
-            buttons={[
-              { label: "Don’t Save", result: "dont-save", role: "danger" },
-              { label: "Save As…", result: "save-as" },
-              { label: "Cancel", result: "cancel" },
-              { label: "Save", result: "save", isDefault: true },
-            ]}
-            close={close}
-          />
-        ),
-      }).then((result) => (result as MissingSheetChoice) ?? "cancel"),
+        sheet: { displayWidth: "md" },
+      }).then((result) => (result as MissingSheetChoice | null) ?? "cancel"),
     [showSheet],
   );
 
   const presentRevertSheet = useCallback(
     (fileName: string): Promise<boolean> =>
-      presentAlertSheet(showSheet, {
+      ask({
         title: `Revert “${fileName}” to the last saved version?`,
         message: "Your changes will be lost.",
         confirmLabel: "Revert",
         confirm: { role: "danger" },
         cancelLabel: "Cancel",
         icon: null,
-      }),
-    [showSheet],
+      }, { sheet: showSheet }),
+    [ask, showSheet],
   );
 
   const presentReloadSheet = useCallback(
     (fileName: string): Promise<boolean> =>
-      presentAlertSheet(showSheet, {
+      ask({
         title: `Reload “${fileName}” from disk?`,
         message: "Your changes will be lost.",
         confirmLabel: "Reload",
         confirm: { role: "danger" },
         cancelLabel: "Cancel",
         icon: null,
-      }),
-    [showSheet],
+      }, { sheet: showSheet }),
+    [ask, showSheet],
   );
 
   const presentOpenConflictSheet = useCallback(
     (fileName: string): Promise<OpenConflictChoice> =>
       // Keep My Changes is the default (confirm); Use Disk Version is the
       // alternative (cancel / Escape).
-      presentAlertSheet(showSheet, {
+      ask({
         title: `“${fileName}” has unsaved changes from a previous session, but the file has changed on disk.`,
         message: "Keep your unsaved changes, or use the version on disk?",
         confirmLabel: "Keep My Changes",
         confirm: { role: "action" },
         cancelLabel: "Use Disk Version",
         icon: null,
-      }).then((keep) => (keep ? "keep" : "disk")),
-    [showSheet],
+      }, { sheet: showSheet }).then((keep) => (keep ? "keep" : "disk")),
+    [ask, showSheet],
   );
 
   const presentCompareSheet = useCallback(

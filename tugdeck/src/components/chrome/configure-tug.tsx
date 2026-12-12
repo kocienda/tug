@@ -1,9 +1,9 @@
 /**
- * ConfigureTug — the app-wide, blocking setup wizard. A sub-component of TugAlert:
- * it reuses TugAlert's app-modal chrome (Radix AlertDialog portalled into the
- * canvas overlay, the `tug-alert-overlay`/`tug-alert-content` classes at
- * z-index 99990/99991 that actually block the deck) and adds a multi-step
- * checklist body. Mounted once at the deck root; while open, nothing behind it
+ * ConfigureTug — the app-wide, blocking setup wizard, drawn on `TugWizard`:
+ * the app-modal panel's chrome (a Radix dialog portalled into the canvas
+ * overlay, the `tug-alert-overlay`/`tug-alert-content` classes at z-index
+ * 99990/99991 that actually block the deck) with a multi-step checklist body.
+ * Mounted once at the deck root; while open, nothing behind it
  * is reachable — setup is strictly required for an AI IDE.
  *
  * The steps, driven by the app-level {@link authStore} (one `claude auth
@@ -91,21 +91,17 @@
  * store call, it does not mirror state).
  */
 
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { CircleCheck, Info, Rocket } from "lucide-react";
+import { Info, Rocket } from "lucide-react";
 import {
   type ReactElement,
   type ReactNode,
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
 } from "react";
-import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { authStore, useAuth } from "@/lib/auth-store";
 import { useVersionGateOpen, deriveConfigureTugOpen } from "@/lib/macos-support";
 import { usePublishAppModalOpen } from "@/lib/app-modal-store";
-import { useOverlayExit } from "@/components/tugways/overlay-motion";
 import { useAppTransportState } from "@/lib/transport-state-store";
 import { getConnection } from "@/lib/connection-singleton";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
@@ -166,14 +162,13 @@ import { TugPushButton } from "../tugways/tug-push-button";
 import { TugIconButton } from "../tugways/tug-icon-button";
 import { TugPopover, TugPopoverContent, TugPopoverTrigger } from "../tugways/tug-popover";
 import { TugFileChooser, useFileChooserHost } from "../tugways/tug-file-chooser";
-import { TugStepRow, type TugStepRowStatus } from "../tugways/tug-step-row";
+import { type TugStepRowStatus } from "../tugways/tug-step-row";
+import { TugWizard, TugWizardStepCheck, type TugWizardStep } from "../tugways/tug-wizard";
 import { TugProgressIndicator } from "../tugways/tug-progress-indicator";
-import { DialogCancelResponder } from "./dialog-cancel-responder";
 import {
   ClaudeDownloadBar,
   ClaudeDownloadDetail,
 } from "./claude-download-progress";
-import "../tugways/tug-alert.css";
 import "./configure-tug.css";
 
 // TEMP dev affordance (dev builds only): flip to a state to force the wizard
@@ -269,11 +264,11 @@ function InfoButton({
 }
 
 /**
- * The wizard's step row: {@link TugStepRow} with ConfigureTug's own trailing
- * slot composed around it — the CTA pair, or the green check on a settled step.
- * The plinth, the dot, the label and the detail line are the shared row's.
+ * One wizard step: ConfigureTug's own trailing slot composed for the wizard's
+ * row — the CTA pair, or the green check on a settled step. The plinth, the
+ * dot, the label and the detail line are the shared row's.
  */
-function StepRow({
+function wizardStep({
   stepKey,
   status,
   label,
@@ -305,7 +300,7 @@ function StepRow({
   returnHome: boolean;
   /** The strip along the plinth's bottom — the download's bar. Costs no height. */
   edge?: ReactNode;
-}): ReactElement {
+}): TugWizardStep {
   const secondary = secondaryCta && (
     <TugPushButton size="sm" emphasis="ghost" onClick={secondaryCta.onClick}>
       {secondaryCta.label}
@@ -320,7 +315,8 @@ function StepRow({
     status === "done" && !cta ? (
       <>
         {secondary}
-        <CircleCheck className="configure-tug-step-check" size={28} aria-hidden="true" />
+        {/* `at0440` reads the check by this class. */}
+        <TugWizardStepCheck className="configure-tug-step-check" />
       </>
     ) : cta || secondaryCta ? (
       <>
@@ -342,18 +338,16 @@ function StepRow({
         )}
       </>
     ) : null;
-  return (
-    <TugStepRow
-      className="configure-tug-step"
-      stepKey={stepKey}
-      status={status}
-      label={label}
-      detail={detail}
-      body={body?.(returnHome)}
-      action={action}
-      edge={edge}
-    />
-  );
+  return {
+    key: stepKey,
+    status,
+    label,
+    description: detail,
+    body: body?.(returnHome),
+    action,
+    edge,
+    className: "configure-tug-step",
+  };
 }
 
 export function ConfigureTug(): ReactElement {
@@ -588,15 +582,6 @@ export function ConfigureTug(): ReactElement {
   // truth — `open` stays the one answer, and this publishes it outward.
   usePublishAppModalOpen("configure-tug", open);
 
-  // The overlays' shared exit (`overlay-motion.ts`): Radix stays open
-  // through the panel's fade and closes when it settles, or at its deadline.
-  // `open` is still the one answer — the hold is only how long Radix keeps the
-  // panel on screen after it went false, and the app-modal publish above
-  // follows `open`, not the fade.
-  const panelRef = useRef<HTMLDivElement | null>(null);
-  const scrimRef = useRef<HTMLDivElement | null>(null);
-  const { shown } = useOverlayExit({ open, panelRef, scrimRef });
-
   // The first run is finished when the wizard's own claim on the app lets go:
   // Claude Code installed, logged in, and a session on the deck. That — not
   // merely having *seen* the wizard — is what `setup-seen` records, so a user
@@ -632,8 +617,8 @@ export function ConfigureTug(): ReactElement {
   if (open && showingOnDemand !== onDemand) setShowingOnDemand(onDemand);
   const dismissible = showingOnDemand && !required;
 
-  // Escape and ⌘. — `cancelDialog`, answered by the panel's
-  // `DialogCancelResponder` (#173). A wizard the user opened themselves
+  // Escape and ⌘. — `cancelDialog`, answered by the panel's `responder`
+  // cancel (#173). A wizard the user opened themselves
   // closes, the same act as Done; required setup has no exit, so the press is
   // taken and nothing happens. Gated on `open` too, so a press during the exit
   // fade does nothing more.
@@ -734,8 +719,6 @@ export function ConfigureTug(): ReactElement {
     deck.openFirstSession(projectPathValue.trim());
     setOpenedFirstSession(true);
   };
-
-  const overlayRoot = useCanvasOverlay();
 
   // The ordered steps, each a pulsing-dot row ([D106]). During the first-run
   // probe the login state is unknown, so we render a "checking" body rather
@@ -1231,81 +1214,51 @@ export function ConfigureTug(): ReactElement {
   );
 
   return (
-    <AlertDialog.Root open={shown}>
-      <AlertDialog.Portal container={overlayRoot}>
-        <AlertDialog.Overlay ref={scrimRef} className="tug-alert-overlay" />
-        <AlertDialog.Content
-          ref={panelRef}
-          className="tug-alert-content configure-tug"
-          data-slot="configure-tug"
-          aria-describedby={undefined}
-          onEscapeKeyDown={(e) => {
-            // The keyboard's Escape arrives as `cancelDialog`, through the
-            // responder below; this is the path for one the chain did not take.
-            e.preventDefault();
-            handleCancel();
-          }}
-        >
-          <DialogCancelResponder onCancel={handleCancel}>
-          {/* In-jail key sink ([P13]): AlertDialog.Content's FocusScope is
-              always trapped — it yanks focus back from anywhere outside the
-              jail. The engine's park must land INSIDE it (the engine parks
-              at the innermost mounted sink), or every park while the wizard
-              is up is answered by a Radix refocus and the two systems
-              fight. */}
-          <div
-            data-tug-key-sink=""
-            tabIndex={-1}
-            className="tug-key-sink"
-            aria-label="Keyboard"
-          />
-          {/* Shared one-line modal header (tugx-header.css) — the alert
-              header classes with no message: icon centered on the title. */}
-          <div className="tug-alert-body" data-icon-tone="action">
-            <div className="tug-alert-icon" aria-hidden="true">
-              <Rocket />
-            </div>
-            <div className="tug-alert-text">
-              <AlertDialog.Title className="tug-alert-title">
-                Configure Tug
-              </AlertDialog.Title>
-            </div>
-          </div>
-
-          <ol className="configure-tug-steps">
-            {steps.map((step) => (
-              <StepRow
-                key={step.key}
-                stepKey={step.key}
-                status={step.status}
-                label={step.label}
-                detail={step.detail}
-                body={step.body}
-                cta={step.cta}
-                secondaryCta={step.secondaryCta}
-                edge={step.edge}
-                returnHome={step.key === homeKey}
-              />
-            ))}
-          </ol>
-
-          {dismissible && (
-            <div className="tug-alert-actions">
-              <TugPushButton
-                size="sm"
-                emphasis="primary"
-                role="action"
-                persistentDefaultRing={homeKey === null}
-                neverDefaultButton={homeKey !== null}
-                onClick={closeConfigureTugOnDemand}
-              >
-                Done
-              </TugPushButton>
-            </div>
-          )}
-          </DialogCancelResponder>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+    <TugWizard
+      // The panel runs the overlays' shared exit: Radix stays open through the
+      // fade and closes when it settles, or at its deadline. `open` is still
+      // the one answer, and the app-modal publish above follows it, not the
+      // fade.
+      open={open}
+      // The keyboard's Escape arrives as `cancelDialog`, which the panel's
+      // responder claims while it is up (#173); Radix's own Escape is the path
+      // for one the chain did not take. Required setup has no exit.
+      cancel={{ via: "responder", onCancel: handleCancel }}
+      initialFocus={null}
+      // The shared one-line modal header: icon centred on the title.
+      icon={<Rocket />}
+      iconTone="action"
+      title="Configure Tug"
+      className="configure-tug"
+      data-slot="configure-tug"
+      steps={steps.map((step) =>
+        wizardStep({
+          stepKey: step.key,
+          status: step.status,
+          label: step.label,
+          detail: step.detail,
+          body: step.body,
+          cta: step.cta,
+          secondaryCta: step.secondaryCta,
+          edge: step.edge,
+          returnHome: step.key === homeKey,
+        }),
+      )}
+      stepsClassName="configure-tug-steps"
+      footer={
+        dismissible ? (
+          <TugPushButton
+            size="sm"
+            emphasis="primary"
+            role="action"
+            persistentDefaultRing={homeKey === null}
+            neverDefaultButton={homeKey !== null}
+            onClick={closeConfigureTugOnDemand}
+          >
+            Done
+          </TugPushButton>
+        ) : undefined
+      }
+    />
   );
 }

@@ -89,7 +89,7 @@ import {
 } from "@/components/tugways/tug-message-editor";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
-import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import type { TugPopoverMeasurable } from "@/components/tugways/tug-popover";
 import { TugFilterField } from "@/components/tugways/tug-filter-field";
 import {
@@ -1150,13 +1150,14 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
     [dataSource],
   );
 
-  // Destructive-delete confirmation ([D15] controlled `TugConfirmPopover`): the
-  // row ✕ opens the popover over itself instead of deleting immediately.
-  // Local UI state ([L24]) — the pending row id + the anchor to point at.
-  const [pendingDelete, setPendingDelete] = useState<{
-    id: string;
-    anchor: TugPopoverMeasurable;
-  } | null>(null);
+  // Destructive-delete confirmation ([D15], asked through `useTugConfirm`):
+  // the row ✕ asks over itself instead of deleting immediately.
+  const { ask, confirmPopover } = useTugConfirm({
+    side: "top",
+    align: "center",
+    collisionPadding: 6,
+    arrow: true,
+  });
 
   // Delete `id` and land the cursor on the surviving neighbor (same index,
   // clamped) so the keyboard position never vanishes with the row. Shared by
@@ -1191,9 +1192,19 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
         deleteJotKeepingCursor(id);
         return;
       }
-      setPendingDelete({ id, anchor });
+      void ask(
+        {
+          message: "Delete this jot?",
+          confirmLabel: "Delete",
+          confirm: { role: "danger" },
+          collisionBoundary: cardRef.current,
+        },
+        { anchor },
+      ).then((ok) => {
+        if (ok) deleteJotKeepingCursor(id);
+      });
     },
-    [dataSource, deleteJotKeepingCursor],
+    [ask, dataSource, deleteJotKeepingCursor],
   );
 
   // Reorder by carrying the row: commit on drop ([Q02]). Rows are matched by
@@ -1494,29 +1505,13 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
           </TugRailCardListWrap>
         )}
         </TugRailCardContent>
-        {/* One controlled confirm popover serves every row — it sits over the ✕
+        {/* One confirm popover serves every row — it sits over the ✕
             the question is about and points down at it, anchored to the ✕'s
             COLUMN measured off the row rather than to the hover-revealed button
             itself, which collapses under its own popover
             (`accessoryColumnAnchor`). Confirm deletes (keeping the cursor on a
             surviving neighbor); cancel / outside-click / Escape dismisses. */}
-        <TugConfirmPopover
-          open={pendingDelete !== null}
-          anchorEl={pendingDelete?.anchor ?? null}
-          message="Delete this jot?"
-          confirmLabel="Delete"
-          confirm={{ role: "danger" }}
-          side="top"
-          align="center"
-          collisionBoundary={cardRef.current}
-          collisionPadding={6}
-          arrow
-          onConfirm={() => {
-            if (pendingDelete !== null) deleteJotKeepingCursor(pendingDelete.id);
-            setPendingDelete(null);
-          }}
-          onCancel={() => setPendingDelete(null)}
-        />
+        {confirmPopover}
         {/* One menu serves every row, beside the one confirm that already
             does: the target is the jot the press landed on, so a menu per row
             would be as many idle portals as there are jots. */}

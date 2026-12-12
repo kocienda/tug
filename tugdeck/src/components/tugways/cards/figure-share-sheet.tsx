@@ -210,6 +210,7 @@ function FigureShareBody({ request, onDone }: FigureShareBodyProps): React.React
       <TugSheetScaffold
         ref={responderRef as (el: HTMLDivElement | null) => void}
         className="figure-share-sheet"
+        footerGap="2xl"
         data-slot="figure-share-sheet"
         data-testid="figure-share-sheet"
         data-rendering={rendering ? "true" : undefined}

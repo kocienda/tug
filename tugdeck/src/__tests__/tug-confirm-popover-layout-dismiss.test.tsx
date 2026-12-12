@@ -4,11 +4,12 @@
  *
  * An open popover closes when its trigger moves: a window resize, or any
  * layout ancestor of the trigger resizing. It hides its content first, so no
- * exit plays detached from the trigger, then asks to close. A controlled
- * confirm has no `onOpenChange`: its close is the chain's `DISMISS_POPOVER`,
- * which it resolves as a cancel. A dismiss that only asked through
- * `onOpenChange` left the confirm open and invisible — its owner still
- * waiting on an answer nobody could give (`row-33-arrangement`'s delete).
+ * exit plays detached from the trigger, then asks to close. A confirm asked
+ * by anchor has no `onOpenChange`: its close is the chain's
+ * `DISMISS_POPOVER`, which it resolves as a cancel — the `confirm()` promise
+ * settles `false`. A dismiss that only asked through `onOpenChange` left the
+ * confirm open and invisible — its owner still waiting on an answer nobody
+ * could give (`row-33-arrangement`'s delete).
  *
  * @covers tugdeck/src/components/tugways/tug-popover.tsx
  * @covers tugdeck/src/components/tugways/tug-confirm-popover.tsx
@@ -33,32 +34,26 @@ const answers: string[] = [];
 beforeAll(async () => {
   const { registerCard } = await import("../card-registry");
   const { TugConfirmPopover } = await import("../components/tugways/tug-confirm-popover");
+  type Handle = import("../components/tugways/tug-confirm-popover").TugConfirmPopoverHandle;
 
   function ConfirmProbe(): React.ReactElement {
-    const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
-    const [open, setOpen] = React.useState(false);
+    const anchorRef = React.useRef<HTMLButtonElement | null>(null);
+    const popoverRef = React.useRef<Handle | null>(null);
     React.useLayoutEffect(() => {
-      raise = () => setOpen(true);
+      raise = () => {
+        const anchor = anchorRef.current;
+        if (anchor === null) return;
+        void popoverRef.current
+          ?.confirm({ message: "Delete it?", confirmLabel: "Delete", anchor })
+          .then((ok) => answers.push(ok ? "confirm" : "cancel"));
+      };
     }, []);
     return (
       <div>
-        <button type="button" data-probe="anchor" ref={setAnchor}>
+        <button type="button" data-probe="anchor" ref={anchorRef}>
           Anchor
         </button>
-        <TugConfirmPopover
-          open={open}
-          anchorEl={open ? anchor : null}
-          message="Delete it?"
-          confirmLabel="Delete"
-          onConfirm={() => {
-            answers.push("confirm");
-            setOpen(false);
-          }}
-          onCancel={() => {
-            answers.push("cancel");
-            setOpen(false);
-          }}
-        />
+        <TugConfirmPopover ref={popoverRef} message="" />
       </div>
     );
   }

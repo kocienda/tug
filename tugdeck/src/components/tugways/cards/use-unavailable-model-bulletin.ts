@@ -38,7 +38,7 @@
 import { useEffect, useRef } from "react";
 
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
-import { presentAlertSheet } from "@/components/tugways/tug-alert-sheet";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { dispatchCommand } from "@/command-dispatch";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
 import type { TaggedValue } from "@/lib/tugbank-client";
@@ -114,6 +114,7 @@ export function useUnavailableModelBulletin({
   showSheet,
 }: UseUnavailableModelBulletinOptions): void {
   const firedRef = useRef(false);
+  const { ask } = useTugConfirm();
 
   useEffect(() => {
     if (firedRef.current) return;
@@ -145,12 +146,12 @@ export function useUnavailableModelBulletin({
     }
 
     writeSeed(DEFAULT_MODEL_SELECTOR);
-    void presentAlertSheet(showSheet, {
+    void ask({
       title: "Saved Model Unavailable",
       message: `The saved model "${seed}" is no longer available — this session is using Default. Review your Assistant defaults.`,
       confirmLabel: "Review Defaults",
       cancelLabel: "Not Now",
-    }).then((confirmed) => {
+    }, { sheet: showSheet }).then((confirmed) => {
       if (confirmed) {
         // The Assistant defaults live in the Session Card section, which the
         // reader may have collapsed — so name it rather than trusting the
@@ -159,5 +160,5 @@ export function useUnavailableModelBulletin({
         dispatchCommand("reveal-settings", { section: "sessionCard" });
       }
     });
-  }, [cardId, showSheet]);
+  }, [ask, cardId, showSheet]);
 }

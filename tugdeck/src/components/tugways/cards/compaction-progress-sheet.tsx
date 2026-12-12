@@ -51,6 +51,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { compactionProgressStore } from "@/lib/compaction-progress-store";
 
@@ -156,7 +157,7 @@ export function CompactionProgressSheet({
         aria-label="Compacting"
       />
       {cancelable ? (
-        <div className="tug-sheet-actions">
+        <TugSheetActions>
           {/* The sheet's live default: seeded (see useSeedKeyView above) and
               opted into `persistentDefaultRing` so it wears the filled +
               double-ring default treatment the whole time it is shown, and
@@ -174,7 +175,7 @@ export function CompactionProgressSheet({
           >
             Cancel
           </TugPushButton>
-        </div>
+        </TugSheetActions>
       ) : null}
       {/* The refusal line, always rendered and at rest invisible — a message
           that mounts on refusal would move the sheet's other rows the moment it

@@ -2,16 +2,13 @@
  * RestoreGate body. The modal chrome (overlay, panel, shadow, z-index)
  * comes from the inherited `tug-alert-content`/`tug-alert-overlay` classes
  * and the header from the shared `.tug-alert-*` classes (tugx-header.css);
- * this file styles only the gate's own rhythm. No color-setting rules →
- * text inherits the panel color, like VersionGate.
+ * the message's paragraph rhythm comes from `tug-modal-panel.css`; this file
+ * styles only the bar. No color-setting rules → text inherits the panel
+ * color, like VersionGate.
  */
 
 .tug-restore-gate {
   text-align: left;
-}
-
-.tug-restore-gate .tug-alert-message p {
-  margin: 0 0 12px;
 }
 
 /* The bar is the last thing in the message and needs no trailing gap of

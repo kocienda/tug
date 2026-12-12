@@ -16,6 +16,8 @@
  *
  * @covers tugdeck/src/components/tugways/cards/explain-code-sheet.tsx
  * @covers tugdeck/src/components/tugways/cards/explain-code-sheet.css
+ * @covers tugdeck/src/components/tugways/cards/catalog-sheet-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/catalog-sheet-row.css
  * @covers tugdeck/src/lib/diagram-forms-store.ts
  * @covers tugapp/Sources/MenuBarBuilder.swift
  */
@@ -46,7 +48,7 @@ const READ_ROWS = `Array.from(document.querySelectorAll(${JSON.stringify(ROW)}))
   var figure = row.querySelector(".tugx-chart");
   return {
     form: row.getAttribute("data-tugx-explain-form"),
-    sampled: row.querySelector(".explain-code-sheet-sample-mark") !== null,
+    sampled: row.querySelector(".catalog-sheet-row-sample-mark") !== null,
     figure: figure === null ? null : figure.getAttribute("data-tugx-chart-state"),
     thumbnail: figure !== null && figure.hasAttribute("data-tugx-chart-thumbnail"),
     drawn: figure !== null && figure.querySelector("svg") !== null,
