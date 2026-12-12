@@ -98,7 +98,7 @@ import { TUG_ACTIONS } from "./action-vocabulary";
 // ---------------------------------------------------------------------------
 
 /** Tone for the icon's foreground tint. Maps to a `--tugx-idialog-icon-{role}-color` slot. */
-export type TugInlineDialogIconRole = Extract<TugTone, "default" | "caution" | "danger" | "success" | "info">;
+export type TugInlineDialogIconTone = Extract<TugTone, "default" | "caution" | "danger" | "success" | "info">;
 
 /**
  * Descriptor for a single option in the dialog's radio group. Options
@@ -143,7 +143,7 @@ export interface TugInlineDialogProps
    *
    * @default "default"
    */
-  iconTone?: TugInlineDialogIconRole;
+  iconTone?: TugInlineDialogIconTone;
   /** Strong call-to-action title. Plain string. */
   title: string;
   /**
@@ -239,8 +239,8 @@ export interface TugInlineDialogProps
 // Pure helpers — exported for the test suite.
 // ---------------------------------------------------------------------------
 
-/** Every {@link TugInlineDialogIconRole}, in declaration order. Pinned for tests. */
-export const TUG_INLINE_DIALOG_ICON_ROLES: ReadonlyArray<TugInlineDialogIconRole> =
+/** Every {@link TugInlineDialogIconTone}, in declaration order. Pinned for tests. */
+export const TUG_INLINE_DIALOG_ICON_TONES: ReadonlyArray<TugInlineDialogIconTone> =
   ["default", "caution", "danger", "success", "info"];
 
 /**
@@ -248,7 +248,7 @@ export const TUG_INLINE_DIALOG_ICON_ROLES: ReadonlyArray<TugInlineDialogIconRole
  * name. Pure; exported so tests can pin the contract that every
  * declared role has a matching token slot.
  */
-export function iconToneSlot(role: TugInlineDialogIconRole): string {
+export function iconToneSlot(role: TugInlineDialogIconTone): string {
   return `--tugx-idialog-icon-${role}-color`;
 }
 

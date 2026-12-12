@@ -16,7 +16,7 @@ import type { TugTone } from "@/components/tugways/tug-vocabulary";
  * where the indicator should read as part of the surrounding copy rather
  * than as a separate accent.
  */
-export type TugProgressIndicatorRole = Extract<TugTone, "inherit" | "action" | "agent" | "data" | "option" | "success" | "caution" | "danger">;
+export type TugProgressIndicatorTone = Extract<TugTone, "inherit" | "action" | "agent" | "data" | "option" | "success" | "caution" | "danger">;
 
 /**
  * Aliases the public role name to the suffix used in the seven-slot token
@@ -24,7 +24,7 @@ export type TugProgressIndicatorRole = Extract<TugTone, "inherit" | "action" | "
  * established and that `TugLabel` already mirrors so role names line up
  * across primitives.
  */
-const ROLE_TO_TOKEN_SUFFIX: Record<Exclude<TugProgressIndicatorRole, "inherit">, string> = {
+const ROLE_TO_TOKEN_SUFFIX: Record<Exclude<TugProgressIndicatorTone, "inherit">, string> = {
   action: "active",
   agent: "agent",
   data: "data",
@@ -53,7 +53,7 @@ const ROLE_TO_TOKEN_SUFFIX: Record<Exclude<TugProgressIndicatorRole, "inherit">,
  * drift.
  */
 const ROLE_FILL_TOKEN_OVERRIDES: Partial<
-  Record<Exclude<TugProgressIndicatorRole, "inherit">, string>
+  Record<Exclude<TugProgressIndicatorTone, "inherit">, string>
 > = {
   danger: "--tug7-element-tone-icon-normal-danger-rest",
 };
@@ -72,7 +72,7 @@ const ROLE_FILL_TOKEN_OVERRIDES: Partial<
  * tone to pixels rather than inherit it.
  */
 export function progressRoleFillToken(
-  role: TugProgressIndicatorRole,
+  role: TugProgressIndicatorTone,
 ): string | null {
   if (role === "inherit") return null;
   const override = ROLE_FILL_TOKEN_OVERRIDES[role];

@@ -544,7 +544,7 @@ function RulePanel({
       </RuleRowContext.Provider>
       <TugLabel
         size="2xs"
-        emphasis="calm"
+        volume="calm"
         align="center"
         className="permission-rules-count"
       >
@@ -607,7 +607,7 @@ function RecentlyDeniedPanel({
     return (
       <TugLabel
         size="lg"
-        emphasis="calm"
+        volume="calm"
         align="center"
         className="permission-rules-empty"
         data-slot="recently-denied-empty"
@@ -738,7 +738,7 @@ function PermissionRulesSheetBody({
 
         <TugLabel
         size="md"
-        emphasis="normal"
+        volume="normal"
         className="permission-rules-description"
       >
         {TAB_DESCRIPTIONS[active.id]}

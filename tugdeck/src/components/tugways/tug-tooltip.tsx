@@ -9,7 +9,7 @@
  *
  * ## Keyboard model — passive, never a focus stop
  *
- * Per the keyboard model ([P01]/[P03]), the tooltip is purely passive: it
+ * Per the keyboard model, the tooltip is purely passive: it
  * **never takes the key view** and is **not a Tab stop**. The bubble is Radix
  * tooltip content — non-interactive, no `tabIndex`, no `useFocusable`
  * registration — so the engine never routes keystrokes to it and the ring never

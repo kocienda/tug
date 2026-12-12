@@ -18,10 +18,8 @@
  * **Why it is a component and not two stylesheets.** The Changes shade's file
  * buckets and its arc lane are separate components that must produce the same
  * header — a reader scanning the shade should not be able to tell that two
- * things drew them. They used to do it by each spelling the same five
- * declarations, with a comment conceding the duplication was cheaper than a
- * cross-import. That holds at two users and stops holding at the third, which
- * is where the rail and the arc picker were about to arrive.
+ * things drew them. The rail and the arc picker draw it too, and one
+ * component is what keeps every one of those headers the same.
  *
  * Laws: [L19] file pair, docblock, `data-slot`; [L20] owns `--tugx-section-label-*`
  * and composes no other component's tokens.

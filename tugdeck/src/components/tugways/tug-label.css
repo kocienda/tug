@@ -21,9 +21,9 @@
  *   ".tug-label-icon[data-tone=danger]":  element=tone-icon-normal-danger-rest   surface=surface-global-primary-normal-default-rest
  *   ".tug-label-icon[data-tone=data]":    element=tone-icon-normal-data-rest     surface=surface-global-primary-normal-default-rest
  *   ".tug-label-icon[data-tone=success]": element=tone-icon-normal-success-rest  surface=surface-global-primary-normal-default-rest
- *   ".tug-label-emphasis-calm":     element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
- *   ".tug-label-emphasis-whisper":  element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
- *   ".tug-label-emphasis-proposal": element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
+ *   ".tug-label-volume-calm":     element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
+ *   ".tug-label-volume-whisper":  element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
+ *   ".tug-label-volume-proposal": element=global-text-normal-muted-rest     surface=surface-global-primary-normal-default-rest
  * } */
 
 /**
@@ -47,9 +47,9 @@
  * | --tug7-element-tone-icon-normal-danger-rest  | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-icon[data-tone=danger] (color)  |
  * | --tug7-element-tone-icon-normal-data-rest    | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-icon[data-tone=data] (color)    |
  * | --tug7-element-tone-icon-normal-success-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-icon[data-tone=success] (color) |
- * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-emphasis-calm (color)     |
- * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-emphasis-whisper (color)  |
- * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-emphasis-proposal (color) |
+ * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-volume-calm (color)     |
+ * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-volume-whisper (color)  |
+ * | --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | content      | .tug-label-volume-proposal (color) |
  */
 
 
@@ -64,11 +64,11 @@
   letter-spacing: 0.01em;
   color: var(--tug7-element-field-text-normal-label-rest);
   cursor: default;
-  /* The `size` prop and an emphasis's own scaling MULTIPLY, and they have to
+  /* The `size` prop and a volume's own scaling MULTIPLY, and they have to
      go through two properties to do it. Both used to declare `font-size` on
      this one element, so the later rule simply won and the earlier one was
-     dead — which made `size` a no-op under any emphasis that scales (see
-     `proposal`). Size sets the term, emphasis sets the factor, and the product
+     dead — which made `size` a no-op under any volume that scales (see
+     `proposal`). Size sets the term, volume sets the factor, and the product
      is resolved here, once. The `1em` fallback is the no-size-class case:
      inherit, exactly as before there was a size at all. */
   font-size: calc(
@@ -128,30 +128,30 @@
 .tug-label-role-success { color: var(--tug7-element-tone-text-normal-success-rest); }
 
 /* ============================================================================
-   Emphasis Variants — a volume scale from `shout` (loudest) to
+   Volumes — how loud the label speaks, from `shout` (loudest) to
    `whisper` (quietest). `calm` and `whisper` both paint the muted
    text token; `whisper` adds italic on top so it reads as the
-   quietest tier. Emphasis composes with size and role; when a role
-   is also set, the emphasis color wins by source order.
+   quietest tier. Volume composes with size and role; when a role
+   is also set, the volume color wins by source order.
    ========================================================================= */
 
-.tug-label-emphasis-shout {
+.tug-label-volume-shout {
   font-weight: var(--tug-font-weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.tug-label-emphasis-strong {
+.tug-label-volume-strong {
   font-weight: var(--tug-font-weight-bold);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-label-emphasis-calm {
+.tug-label-volume-calm {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-label-emphasis-whisper {
+.tug-label-volume-whisper {
   font-style: italic;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
@@ -162,7 +162,7 @@
    uppercase, but not as tiny as raw x-height small caps. The bump is a
    FACTOR (`--tugx-label-font-scale`), multiplied against whatever the `size`
    prop asked for; declaring a `font-size` here instead would silently beat the
-   size class and make `size` a no-op under this emphasis. Painted at the
+   size class and make `size` a no-op under this volume. Painted at the
    `calm` muted color. For descriptive captions beside an action.
 
    `font-synthesis: small-caps` re-enables the browser-synthesized small
@@ -172,7 +172,7 @@
    silently rendered as plain mixed case. Weight/style synthesis stays off
    (this value lists only `small-caps`), so the no-fake-weight policy holds. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-label-emphasis-proposal {
+.tug-label-volume-proposal {
   font-weight: var(--tug-font-weight-semibold);
   font-synthesis: small-caps;
   font-variant-caps: all-small-caps;

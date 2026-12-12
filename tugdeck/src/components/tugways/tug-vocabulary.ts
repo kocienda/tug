@@ -11,7 +11,7 @@
  * takes:
  *
  *  - **`role`** — the component is a control (it emits an action) or carries
- *    an `emphasis` prop. The role names what the control does or which
+ *    an `emphasis` or `volume` prop. The role names what the control does or which
  *    family its ink comes from: `action`, `danger`, `option`, `agent`, …
  *  - **`tone`** — everything else: passive status surfaces that report a
  *    state rather than offer an act. The tone names the state's colour:
@@ -103,3 +103,37 @@ export type TugPresentation = "default" | "rail";
  * row naming something not on screen). Absent is full strength.
  */
 export type TugRowState = "struck" | "dimmed";
+
+/**
+ * Keyboard commit timing for an item container. `deferred` (default) roves a
+ * cursor with the arrows and commits on Space; `live` commits the cursor item
+ * on every arrow move, for a choice that is cheap and side-effect-free to
+ * change. The same two words as the focus model's `CommitMode`.
+ */
+export type TugCommit = "live" | "deferred";
+
+/**
+ * What Enter does on an item container's cursor item, as an opt-in through
+ * `commitOnEnter`. Absent, Enter bubbles to the scope's default button.
+ * `commit` commits the cursor item as Space does; `act` performs a distinct
+ * act after the container commits its own selection (a list's activation).
+ */
+export type TugEnterCommit = "commit" | "act";
+
+/**
+ * The mark a selected item wears, through `selectedGlyph`. `none` draws no
+ * mark and leaves the selection to the row's fill.
+ */
+export type TugSelectedGlyph = "check" | "radio" | "checkbox" | "none";
+
+/**
+ * Where a stack of transient notices anchors, through `placement`. A
+ * component that supports part of it declares an `Extract<>`.
+ */
+export type TugPlacement =
+  | "top"
+  | "bottom"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";

@@ -296,7 +296,7 @@ body {
   color: var(--tug7-element-field-text-normal-plain-rest);
 }
 
-/* ---- Focus language — item-group treatment ([P01]) ----
+/* ---- Focus language — item-group treatment ----
    The accordion is ONE item-container stop: Tab lands on the accordion (never a
    header), arrows move a cursor over the triggers, Space toggles the cursor
    section, and Enter descends into an open section.

@@ -48,7 +48,7 @@ import { cn } from "@/lib/utils";
 
 import {
   TugProgressIndicator,
-  type TugProgressIndicatorRole,
+  type TugProgressIndicatorTone,
   type TugProgressIndicatorState,
 } from "./tug-progress-indicator";
 
@@ -80,9 +80,9 @@ export type TugStepRowDetailPlacement = "below" | "trailing";
 /** Map a step status onto the dot's tone + state ([D02]/[D106]). */
 export function tugStepRowDotVisual(
   status: TugStepRowStatus,
-  busyTone: TugProgressIndicatorRole = "agent",
+  busyTone: TugProgressIndicatorTone = "agent",
 ): {
-  tone: TugProgressIndicatorRole;
+  tone: TugProgressIndicatorTone;
   state: TugProgressIndicatorState;
 } {
   switch (status) {
@@ -133,7 +133,7 @@ export interface TugStepRowProps extends Omit<React.ComponentPropsWithoutRef<"li
   /** `trailing` puts the detail at the end of the label's line. */
   detailPlacement?: TugStepRowDetailPlacement;
   /** The tone the `busy` dot breathes in; `agent` unless the work is the user's. */
-  busyTone?: TugProgressIndicatorRole;
+  busyTone?: TugProgressIndicatorTone;
 }
 
 export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(function TugStepRow(

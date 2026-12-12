@@ -43,6 +43,27 @@
 
    Laws: [L06] state is data-*; [L20] owns `--tugx-arc-track-*`. */
 
+/* @tug-pairings {
+  --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-surface-toggle-primary-normal-active-rest     | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-surface-control-primary-normal-selected-rest  | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-tone-icon-normal-danger-rest          | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-tone-icon-normal-caution-rest         | --tug7-surface-global-primary-normal-default-rest | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                             | Surface                                           | Role          | Context                                                         |
+ * |-----------------------------------------------------|---------------------------------------------------|---------------|-----------------------------------------------------------------|
+ * | --tug7-element-global-border-normal-muted-rest      | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-cell, .tug-arc-track-tick (background)           |
+ * | --tug7-element-global-text-normal-muted-rest        | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-tick[data-state="done"] (background)             |
+ * | --tug7-surface-toggle-primary-normal-active-rest    | --tug7-surface-global-primary-normal-default-rest | decorative    | .tug-arc-track-tick[data-state="active"] (background)           |
+ * | --tug7-surface-control-primary-normal-selected-rest | --tug7-surface-global-primary-normal-default-rest | decorative    | the join cell, active (background)                              |
+ * | --tug7-element-tone-icon-normal-danger-rest         | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-tick[data-state="stopped"] (background)          |
+ * | --tug7-element-tone-icon-normal-caution-rest        | --tug7-surface-global-primary-normal-default-rest | informational | .tug-arc-track-tick[data-state="asked"] (background)            |
+ */
+
 .tug-arc-track {
   display: inline-flex;
   align-items: center;

@@ -212,7 +212,7 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Icon | `icon?: React.ReactNode` | string icon names |
 | Presence | `open` / `onOpenChange` | `visible`, `onVisibleChange` |
 | Accessible name | `"aria-label"` | `ariaLabel` as a prop |
-| Secondary text | `description` | `subtitle` |
+| Secondary text | `description` — the muted line under or after an item's name | `subtitle`; `subject` and `meta` on `TugQuietLine`; `meta` on `TugPopupListItemText`; `hint` on `TugPopupListRow`; `detail` on `TugStepRow`; `qualifier` |
 | Chain dispatch | `action?: TugAction`, `value?: unknown`, `target?: string`, `senderId?: string` | `dispatch: ActionEvent`; `action` as a `ReactNode` (a trailing slot is `trailing`) |
 | `data-slot` override | `"data-slot"` through `...rest` | `slot`, `dataSlot` props |
 | Banner kind | `kind?: "status" \| "error"` on `TugBanner` / `TugPaneBanner` | `variant` on banners |
@@ -224,16 +224,40 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Count figures | `numeric?: boolean` on `TugBadge` | `font-variant-numeric` set on a badge from outside |
 | Badge palette | `tone?: "default" \| "action"` on `TugSlotBadge` | feature overrides of the badge's `--tugx-slot-badge-*` tokens |
 | Button floor | `minWidth?: "action" \| "compact-action"` on the buttons | per-surface `min-width` on a feature's buttons |
+| Fill style | `emphasis` — how a control's body is filled: `TugButtonEmphasis = "filled" \| "outlined" \| "ghost" \| "tinted" \| "primary"`, and `Extract<>`s of it | `emphasis` meaning anything else (the two rows below) |
+| Type volume | `volume?: TugLabelVolume = "whisper" \| "calm" \| "proposal" \| "normal" \| "strong" \| "shout"` on `TugLabel`, default `normal` | `emphasis` on `TugLabel` |
+| Group layout | `variant?: "default" \| "tile"` on `TugRadioGroup` | `emphasis="tile"` |
+| Commit timing | `commit?: TugCommit = "live" \| "deferred"`, default `deferred` | — |
+| Enter on the cursor item | `commitOnEnter?: TugEnterCommit = "commit" \| "act"`; absent, Enter bubbles to the scope default | `commitOnEnter` as a boolean |
+| Grid columns | `columns?: number`, how many items the layout puts on a row | `columns="equal" \| "proportional"` (a segment's width is `widths`) |
+| Item tooltip | `tooltip?: React.ReactNode` and `tooltipShortcut?: string` | `title` as a tooltip (`title` is a heading wherever a primitive takes it) |
+| Selection mark | `selectedGlyph?: TugSelectedGlyph = "check" \| "radio" \| "checkbox" \| "none"` | `selectionStyle` |
+| Trailing content | `trailing?: React.ReactNode`, the slot at a row's or surface's end | `actions`, `accessory`, `controls`, `trailingContent` |
+| Notice placement | `placement?: TugPlacement`, where a stack of transient notices anchors | `position` |
+| State-preservation key | `componentStatePreservationKey?: string`, the one key a component's saved state is filed under | `persistKey`, `preserveState`, `scrollKey`, `heightLedgerKey` |
 
-`variant` stays where it names a layout — accordion, box, list row, tooltip — and nowhere else.
+`variant` stays where it names a layout — accordion, box, list row, radio group, tooltip — and nowhere else.
 
-**`role` or `tone`.** A component takes `role` when it is a control (it emits an action) or carries an `emphasis` prop; otherwise it takes `tone`. The test is mechanical so the answer never depends on taste:
+**How a winner is chosen.** The spelling most call sites already use wins, unless it is ambiguous; then the unambiguous one wins and the reason is written beside the row. `tooltip` beats `title` both ways: more sites use it, and `title` is the HTML attribute and the heading prop of nine primitives. `placement` beats `position`, which is a CSS property. `emphasis` keeps its most-used meaning, fill style; the label's scale is a **volume** — its own docstring calls it "how loud the label speaks" — and the radio group's tiles are a layout, which is what `variant` names. A `message` is a notice's body, not secondary text, and keeps its name. A component that has not reached its winner is named in `component-conformance-allowlist.json`, and the arc that owns the component clears the entry.
+
+**`role` or `tone`.** A component takes `role` when it is a control (it emits an action) or carries an `emphasis` or `volume` prop; otherwise it takes `tone`. The test is mechanical so the answer never depends on taste:
 
 | Takes `role` | Takes `tone` |
 |--------------|--------------|
 | `TugAlert`, `TugCheckbox`, `TugChoiceGroup`, `TugDialogButton`, `TugInlineDialog`, `TugOptionGroup`, `TugRadioGroup`, `TugSwitch`, `TugIconButton`, `TugPushButton`, `TugBadge`, `TugLabel` | `TugProgressIndicator`, `TugStepRow`, `TugArcGauge`, `TugLinearGauge`, `TugBanner`, `TugBulletin`, `TugPaneBanner`, `TugPaneBulletin`, `TugInlineAlert`, `TugPopupList`, `TugQuietLine` |
 
 The attribute follows the word: a `role` prop writes `data-role`, a `tone` prop writes `data-tone`, and the component's CSS selects on the one it writes. A prop that colours one part of a component spells the part and the word — `iconTone` (`TugInlineDialog`, `TugSheet`, `TugLabel`), `fillTone` (the gauges), `busyTone` (`TugStepRow`) — so no prop name ends in `Role`. A dialog's confirm button takes its role through an object, `confirm={{ role: "danger" }}`, on `TugAlert`, `TugAlertSheet` and `TugConfirmPopover` (and in `showAlert` options). A categorical palette — a gauge's per-segment data colours — is not semantic colour and keeps its own type.
+
+### Handles and delegates
+
+Two words name the two directions an object can face, and each means one thing:
+
+- **A `…Handle`** is what a component **exposes** through `ref`: `TugSheetHandle`, `TugListViewHandle`, `TugFindBarHandle`. The consumer holds it and calls into the component. A ref type is never called a delegate.
+- **A `…Delegate`** is an object the consumer **supplies**, which the component calls at moments of its own: `TugCardDelegate`, `TugFilterFieldDelegate`, `TugListViewDelegate`. The component holds it and the consumer answers.
+
+A delegate's methods are named for the component and the moment, so a reader knows from the name alone who is speaking and when: `<noun>Will<Verb>` before the component acts (`cardWillActivate`) and `<noun>Did<Verb>` after (`cardDidActivate`, `filterFieldDidChangeQuery`). A question the component asks its delegate takes the noun and the thing asked (`listViewHeightForRow`). Never `onX` inside a delegate — that is a prop's spelling — and never a bare moment (`willDisplay`), which names no speaker.
+
+**When a delegate is the right shape.** Reach for one when a component holds one conversation with its consumer across several related moments — before and after, ask and answer — that callback props would spell as four or more. Fewer than four are props. A delegate is one object with one identity, so the component reads its current methods through a ref ([L07]) and never re-renders because the consumer passed a new object.
 
 ### Component
 
@@ -547,7 +571,7 @@ Radix components use `[data-state="checked"]`, `[data-state="open"]`, etc. Combi
 
 ## Chain Integration
 
-Every interactive component participates in the responder chain. The chain is the single mechanism by which user gestures reach the code that owns the state they affect — keyboard shortcuts, button clicks, context menu items, Swift-menu RPCs, and gallery-inspector dispatches all funnel through the same dispatch/walk/handle cycle.
+Every interactive component participates in the responder chain. The chain is the single mechanism by which **commands** reach the code that owns the state they affect — keyboard shortcuts, menu items, context menu items, the buttons that stand for a command, Swift-menu RPCs, and gallery-inspector dispatches all funnel through the same dispatch/walk/handle cycle. A press private to one view is not a command, and it does not have to travel the chain ([The chain law](#the-chain-law-commands-travel-the-chain-private-presses-need-not)).
 
 This section is the component-author's how-to. It tells you which hooks to call, which props to add (and which to refuse to add), and which attributes to write on your root element. It does not explain the chain's mechanics — the walk, the first-responder promotion, the two-phase continuation protocol, the observer pattern — those live in [responder-chain.md](responder-chain.md). Read that document once before writing a chain-participant component for the first time, then use this section as the recurring reference.
 
@@ -593,13 +617,22 @@ Rules:
 
 - **Controls never call `manager.sendToFirstResponder()`.** Always use `useControlDispatch()`. The nil-targeted `sendToFirstResponder()` is reserved for keyboard shortcuts and menu items.
 
-- **Callback props for user interactions are prohibited.** [L11] A `TugCloseButton` must NOT expose an `onClose: () => void` prop. The close action routes through the chain; a callback prop lets the consumer bypass the chain and breaks keyboard shortcuts, first-responder semantics, and observer notification. Non-user-interaction callbacks (state mirror callbacks like `onOpenChange` for Radix integration, lifecycle observers) are fine.
+- **A command never travels a callback prop; a private press may.** [L11, L30] The full law is the next section. A `TugCloseButton` must NOT expose an `onClose: () => void` prop, because closing a card is a command: a menu item and a chord close it too, and a callback prop would let the consumer bypass the chain and break the shortcut, first-responder semantics, and observer notification. Non-user-interaction callbacks (state mirror callbacks like `onOpenChange` for Radix integration, lifecycle observers) are fine.
 
 - **Sender id for multi-control forms.** Controls that might coexist with siblings dispatching the same action supply a stable opaque sender id so handlers can tell them apart. Default is `useId()`; expose an optional `senderId?: string` prop so tests can override.
 
 - **Always the constant, never the raw string.** `action: TUG_ACTIONS.CLOSE`, not `action: "close"`. See [action-naming.md](action-naming.md).
 
 **Form-shaped shortcut.** Components built on form patterns (inputs, toggles, radios, choice groups, tab bars, accordions, popup buttons) should use `useResponderForm` instead of hand-rolling `useResponder` with narrowing. The form hook exposes typed slot callbacks (`toggle`, `setValueNumber`, `selectValue`, `selectTab`, etc.) that narrow `event.value` at the slot boundary and call your setter with the already-typed value. This is the dominant pattern; reach for it whenever the component fits one of the existing slot shapes. See `use-responder-form.tsx` for the slot catalog.
+
+### The chain law: commands travel the chain, private presses need not
+
+**Chain dispatch is for commands. `onClick` is for a press private to its view.** [L11, L30] The test is one question: *could a menu item or a chord also trigger this?*
+
+- **Yes — it is a command.** It is a registry entry ([L30]), and every control that triggers it dispatches through the chain: a `TugPushButton` with `action=`, a primitive's `useControlDispatch()`. The responder that owns the state handles it, so the button, the menu item and the chord can never mean three different things. Closing a card, finding in a pane, running a stage, toggling a panel: commands.
+- **No — it is a private press.** It moves only the state of the view the button sits in, and no other door to it exists or should: a disclosure inside a row, a "Show more" in a list, a step button in a wizard's own footer, a dismiss on a notice the view drew. The button takes `onClick`, and the view handles it in place.
+
+A private press that grows a second door — the user wants a chord for it, or it appears in a menu — has become a command, and it moves to the chain in the same change that adds the door. A primitive's own internal presses follow the same test; a primitive never exposes a callback prop for a command, and its own private parts need not dispatch at all.
 
 ### Handling actions (responders)
 
@@ -714,9 +747,9 @@ Reading `.current` from inside the callback (rather than closing over a value di
 
 See [responder-chain.md § Bringing DOM focus in sync with chain state](responder-chain.md#bringing-dom-focus-in-sync-with-chain-state--focusresponderid) for the full mechanism.
 
-### Migration pattern — callback prop → chain dispatch
+### Migration pattern — a command's callback prop → chain dispatch
 
-When retrofitting an existing component that uses a callback prop to emit a user action, the mechanical pattern is:
+When a press that a callback prop carries turns out to be a command — a menu item or a chord can trigger it too — the mechanical pattern is:
 
 **Before** — callback prop (L11 violation):
 ```tsx
@@ -1462,13 +1495,18 @@ Before a component is done:
 - [ ] Compositional components (no CSS): delegation documented in module docstring; no `@tug-pairings` needed
 - [ ] Compound composition: own tokens scoped to own component slot; no descendant restyling of children; pairings cover only own elements; composed children documented in docstring [L20]
 - [ ] Internal components: lives in `internal/`, docstring says "Internal building block — use [public component] instead", public wrapper re-exports needed types
-- [ ] **Controls emit actions via targeted dispatch.** [L11] Every interactive component that responds to user input dispatches a typed action via `useControlDispatch()`. No `manager.sendToFirstResponder()` calls from controls. No callback props for user interactions.
+- [ ] **Commands travel the chain; private presses may use `onClick`.** [L11, L30] Every press a menu item or a chord could also trigger dispatches a typed action via `useControlDispatch()` (or a button's `action=`), and no prop carries it as a callback. No `manager.sendToFirstResponder()` calls from controls. A press private to its view may take `onClick`.
 - [ ] **Responders register via `useResponder` / `useOptionalResponder`.** Every component that handles actions calls one of the two hooks with a typed `actions` map; the strict form for load-bearing chain participants, the tolerant form for standalone-capable leaves.
 - [ ] **`data-slot` + `data-responder-id` on the root element.** `data-slot` via the literal attribute, `data-responder-id` via attaching `responderRef` from the hook to the root DOM element.
 - [ ] **No `makeFirstResponder` calls from component code.** First responder is managed by the chain's pointerdown / focusin promotion path. The only sanctioned exception is `DeckCanvas` promoting a freshly-opened card, and it is documented inline where it occurs.
 - [ ] **Transient UIs subscribe to `observeDispatch` while open** with a `blinkingRef` self-dispatch guard, unless the surface is intentionally modal (alert, sheet) per `internal/floating-surface-notes.ts`.
 - [ ] Handlers read current state through refs, not stale closures [L07]
 - [ ] Keyboard accessible (Tab, Enter/Space, Escape)
+- [ ] **Card and app lifecycle.** Work a component does only while it is seen — a timer, a subscription, a measurement — follows its card's activation and the app's, through the card's lifecycle delegate ([lifecycle-delegates.md](lifecycle-delegates.md), [L28]), never by polling for it.
+- [ ] **Dismissal.** A transient surface — popover, menu, tooltip, popup list — closes on Escape, on a press outside it, on its card's deactivation, and on a chain dispatch it does not own (the `observeDispatch` line above).
+- [ ] **State preservation.** A component holding state a user would expect to find again — a value, an open section, a scroll position — takes `componentStatePreservationKey` and restores it at render, never after mount ([state-preservation.md](state-preservation.md#restoring-saved-state-at-mount)).
+- [ ] **Zoom.** Geometry measured with `getBoundingClientRect` is in zoomed pixels, because View › Zoom is a transform on the deck root ([D207]); a measurement written back as layout reads layout boxes (`offsetWidth`, `clientHeight`) or divides by the factor from `page-zoom-store`.
+- [ ] **Reduced motion.** Every animation honours reduced motion: CSS durations scale through the motion tokens and programmatic motion goes through `TugAnimator` ([L13], [D24]); nothing animates on a clock of its own.
 - [ ] `bun run build` exits 0
 - [ ] `bun run test` exits 0
 - [ ] `bun run audit:tokens lint` exits 0

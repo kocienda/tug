@@ -741,7 +741,7 @@ function OverviewPostZ1B({
       </TugBadge>
       {elapsedMs !== null ? (
         <>
-          <TugLabel size="xs" emphasis="calm" aria-hidden>
+          <TugLabel size="xs" volume="calm" aria-hidden>
             •
           </TugLabel>
           <TugLabel size="xs">{formatDurationMs(elapsedMs)}</TugLabel>
@@ -749,7 +749,7 @@ function OverviewPostZ1B({
       ) : null}
       <TugLabel
         size="xs"
-        emphasis="calm"
+        volume="calm"
         aria-hidden
         className="overview-post-z1b-separator"
       >

@@ -341,7 +341,7 @@ export function DiffDocument({
             // whole of it is the only thing the hover has to add.
             <TugTooltip content={label} truncated>
               <span className="tug-diff-document-header-label">
-                <TugLabel emphasis="shout" size="3xs">
+                <TugLabel volume="shout" size="3xs">
                   {label}
                 </TugLabel>
               </span>

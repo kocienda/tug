@@ -888,7 +888,7 @@ function CardsViewPicker(): React.ReactElement {
         data-testid="cards-view-picker"
         ref={responderRef as (el: HTMLDivElement | null) => void}
       >
-        <TugLabel className="cards-view-label" size="sm" emphasis="calm">
+        <TugLabel className="cards-view-label" size="sm" volume="calm">
           View:
         </TugLabel>
         <TugPopupButton

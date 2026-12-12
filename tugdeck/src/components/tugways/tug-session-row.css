@@ -22,6 +22,19 @@
  *    internals.
  */
 
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context                                                                 |
+ * |------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content       | .tug-session-row-description (color)                                    |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | informational | .tug-session-row-arcline, -standing, [data-stamp] descriptions (color)  |
+ */
+
 body {
   /* Air between the row's lines — the name line to the beat. The beat's own
      internal leading is baseline-to-baseline and lives in `tug-activity-line.css`;

@@ -22,6 +22,30 @@
  * resolve to base-tier `--tug7-*` tokens in one hop.
  */
 
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-icon-normal-active-rest    | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-icon-normal-data-rest      | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context                                                   |
+ * |------------------------------------------------|---------------------------------------------------|---------------|-----------------------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .tug-transcript-entry, __body, __identifier (color)       |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .tug-transcript-entry__timestamp, __sequence (color)      |
+ * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-transcript-entry__icon (color): user, wheel          |
+ * | --tug7-element-tone-icon-normal-active-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-transcript-entry__icon (color): assistant, operator  |
+ * | --tug7-element-tone-icon-normal-data-rest      | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-transcript-entry__icon (color): shell, observer      |
+ * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-transcript-entry__icon (color): git                  |
+ *
+ * The header surface is --tugx-transcript-header-bg, which falls back to the
+ * content surface when no ambient surface is published.
+ */
+
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
 
 body {

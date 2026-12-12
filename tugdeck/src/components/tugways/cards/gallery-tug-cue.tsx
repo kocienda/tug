@@ -172,7 +172,7 @@ export function GalleryTugCue() {
           <TugLabel className="cg-section-title">Real-host preview</TugLabel>
           <TugBox variant="bordered" rounded="sm" style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
             <div className="cg-control-group">
-              <TugLabel size="2xs" emphasis="calm">Role</TugLabel>
+              <TugLabel size="2xs" volume="calm">Role</TugLabel>
               <TugPopupButton
                 label={hostRole}
                 size="sm"
@@ -185,7 +185,7 @@ export function GalleryTugCue() {
               />
             </div>
             <div className="cg-control-group">
-              <TugLabel size="2xs" emphasis="calm">Density</TugLabel>
+              <TugLabel size="2xs" volume="calm">Density</TugLabel>
               <TugPopupButton
                 label={hostDensity}
                 size="sm"
@@ -294,7 +294,7 @@ export function GalleryTugCue() {
         {/* ---- Affordance use-cases ---- */}
         <div className="cg-section">
           <TugLabel className="cg-section-title">Affordance use-cases — three shapes for collapse / expand</TugLabel>
-          <TugLabel size="xs" emphasis="calm">
+          <TugLabel size="xs" volume="calm">
             Shape A — reveal cue (Cue role=active). Shape B — structural divider (Cue role=muted align=start mono). Shape C — header collapse toggle (TugIconButton with ChevronsUp). All three pictured inside fake-FileBlock frames so the call-site context reads true.
           </TugLabel>
 
@@ -304,7 +304,7 @@ export function GalleryTugCue() {
             const expanded = !!matrixExpandedById[id];
             return (
               <div style={{ marginTop: "12px" }}>
-                <TugLabel size="2xs" emphasis="calm">Shape A — reveal cue (collapsed FileBlock)</TugLabel>
+                <TugLabel size="2xs" volume="calm">Shape A — reveal cue (collapsed FileBlock)</TugLabel>
                 <div className="cg-tug-cue-host">
                   <div className="cg-tug-cue-host-header">
                     <span>src/components/tugways/big-file.tsx</span>
@@ -333,7 +333,7 @@ export function GalleryTugCue() {
             const expanded = !!matrixExpandedById[id];
             return (
               <div style={{ marginTop: "12px" }}>
-                <TugLabel size="2xs" emphasis="calm">Shape B — structural divider (diff hunk header)</TugLabel>
+                <TugLabel size="2xs" volume="calm">Shape B — structural divider (diff hunk header)</TugLabel>
                 <div className="cg-tug-cue-frame">
                   <Cue
                     role="muted"
@@ -356,7 +356,7 @@ export function GalleryTugCue() {
             const collapsed = !!matrixExpandedById[id]; // toggled
             return (
               <div style={{ marginTop: "12px" }}>
-                <TugLabel size="2xs" emphasis="calm">Shape C — header collapse toggle (TugIconButton, paired with Copy)</TugLabel>
+                <TugLabel size="2xs" volume="calm">Shape C — header collapse toggle (TugIconButton, paired with Copy)</TugLabel>
                 <div className="cg-tug-cue-host">
                   <div className="cg-tug-cue-host-header">
                     <span style={{ flex: 1 }}>src/components/tugways/big-file.tsx</span>

@@ -7,6 +7,21 @@
    Laws: [L20] owns `--tugx-section-label-*` and composes no other component's
    tokens; [L17] every alias resolves to a base token in one hop. */
 
+/* @tug-pairings {
+  --tug7-element-global-text-normal-muted-rest      | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-global-text-normal-subtle-rest     | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-global-divider-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                           | Surface                                           | Role          | Context                                         |
+ * |---------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------------|
+ * | --tug7-element-global-text-normal-muted-rest      | --tug7-surface-global-primary-normal-default-rest | informational | .tug-section-label-name (color)                 |
+ * | --tug7-element-global-text-normal-subtle-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .tug-section-label-qualifier (color)            |
+ * | --tug7-element-global-divider-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | decorative    | .tug-section-label::after (background)          |
+ */
+
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
 
 body {

@@ -1030,7 +1030,7 @@ export function SettingsKeymapBody(): React.ReactElement {
       {!items.some((item) => item.kind === "command") ? (
         <div className="settings-keymap-empty">
           <Keyboard size={20} aria-hidden="true" />
-          <TugLabel size="sm" emphasis="calm">
+          <TugLabel size="sm" volume="calm">
             {/* A chord filter can empty the list even though the chord IS
                 taken: the claimant may be a command this pane does not list
                 (a parameterized family, an internal entry). Saying "no

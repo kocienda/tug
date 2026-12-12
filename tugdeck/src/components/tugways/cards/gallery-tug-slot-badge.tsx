@@ -34,7 +34,7 @@ export function GalleryTugSlotBadge() {
             <TugLabel className="cg-section-title">{`tone="${tone}"`}</TugLabel>
             {KINDS.map((kind) => (
               <div key={kind} style={rowStyle}>
-                <TugLabel size="2xs" emphasis="calm">{kind}</TugLabel>
+                <TugLabel size="2xs" volume="calm">{kind}</TugLabel>
                 {INDICES.map((index) => (
                   <TugSlotBadge key={index} kind={kind} count={COUNT} index={index} tone={tone} />
                 ))}

@@ -106,7 +106,7 @@ export interface TugSlotLayoutProps
    */
   slotLabel?: (slot: number) => string;
   /**
-   * Focus group the control form's slots are authored into ([P02]). Each slot
+   * Focus group the control form's slots are authored into. Each slot
    * registers at its own index, so the arrangement walks left to right. Omit it
    * on the exemplar form, and on any control form the keyboard is not meant to
    * reach.

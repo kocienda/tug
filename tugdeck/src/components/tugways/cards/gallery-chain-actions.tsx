@@ -84,7 +84,7 @@ function ActionEventDemo() {
   return (
     <div className="cg-section" data-testid="action-event-demo">
       <TugLabel className="cg-section-title">ActionEvent Dispatch</TugLabel>
-      <TugLabel size="2xs" emphasis="calm">Click the button to dispatch directly to a local responder node via sendToTarget. The handler receives the full ActionEvent and displays its fields below.</TugLabel>
+      <TugLabel size="2xs" volume="calm">Click the button to dispatch directly to a local responder node via sendToTarget. The handler receives the full ActionEvent and displays its fields below.</TugLabel>
       <div className="cg-variant-row">
         <TugPushButton
           size="md"
@@ -93,7 +93,7 @@ function ActionEventDemo() {
           Dispatch demoAction
         </TugPushButton>
       </div>
-      <TugLabel size="2xs" emphasis="calm" data-testid="action-event-demo-status">{lastEventText !== null ? lastEventText : "No event received"}</TugLabel>
+      <TugLabel size="2xs" volume="calm" data-testid="action-event-demo-status">{lastEventText !== null ? lastEventText : "No event received"}</TugLabel>
     </div>
   );
 }
@@ -151,7 +151,7 @@ function KeybindingDemo() {
   return (
     <div className="cg-section" data-testid="keybinding-demo">
       <TugLabel className="cg-section-title">Dynamic Keybinding</TugLabel>
-      <TugLabel size="2xs" emphasis="calm">
+      <TugLabel size="2xs" volume="calm">
         Focus this panel and press ⇧⌘Y — the binding is live via useKeybindings
         only while this panel&apos;s responder is in context.
       </TugLabel>
@@ -163,7 +163,7 @@ function KeybindingDemo() {
         <ResponderScope>
           <KeybindingDemoBinding />
         </ResponderScope>
-        <TugLabel size="2xs" emphasis="calm" data-testid="keybinding-demo-count">
+        <TugLabel size="2xs" volume="calm" data-testid="keybinding-demo-count">
           {String(fired)}
         </TugLabel>
       </div>
@@ -209,7 +209,7 @@ function FocusWalkDemo() {
   return (
     <div className="cg-section" data-testid="focus-walk-demo">
       <TugLabel className="cg-section-title">Focus Language</TugLabel>
-      <TugLabel size="2xs" emphasis="calm">
+      <TugLabel size="2xs" volume="calm">
         Three buttons authored into one focus group. Tab walks the two
         `accept` stops (Gamma is `skip`); clicking a button never moves the key
         view.

@@ -10,7 +10,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type {
-  TugProgressIndicatorRole,
+  TugProgressIndicatorTone,
   TugProgressIndicatorState,
 } from "@/components/tugways/tug-progress-indicator";
 import {
@@ -72,7 +72,7 @@ describe("deriveToolCallPhase — precedence", () => {
 
 describe("toolCallPhaseVisual — every branch", () => {
   const cases: ReadonlyArray<
-    [ToolCallPhase, TugProgressIndicatorRole, TugProgressIndicatorState]
+    [ToolCallPhase, TugProgressIndicatorTone, TugProgressIndicatorState]
   > = [
     ["in_flight", "action", "running"],
     ["awaiting", "caution", "running"],

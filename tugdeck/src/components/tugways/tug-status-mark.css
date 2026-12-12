@@ -19,6 +19,21 @@
  * @module components/tugways/tug-status-mark
  */
 
+/* @tug-pairings {
+  --tug7-element-tone-text-normal-success-rest | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-tone-text-normal-caution-rest | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-tone-text-normal-danger-rest  | --tug7-surface-global-primary-normal-default-rest | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                      | Surface                                           | Role          | Context                                  |
+ * |----------------------------------------------|---------------------------------------------------|---------------|------------------------------------------|
+ * | --tug7-element-tone-text-normal-success-rest | --tug7-surface-global-primary-normal-default-rest | informational | .tug-status-mark[data-mark="N"] (color)  |
+ * | --tug7-element-tone-text-normal-caution-rest | --tug7-surface-global-primary-normal-default-rest | informational | .tug-status-mark[data-mark="M"] (color)  |
+ * | --tug7-element-tone-text-normal-danger-rest  | --tug7-surface-global-primary-normal-default-rest | informational | .tug-status-mark[data-mark="D"] (color)  |
+ */
+
 .tug-status-mark {
   flex-shrink: 0;
   display: inline-flex;

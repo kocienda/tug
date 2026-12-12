@@ -2,6 +2,19 @@
  * tug-step-fraction.css — the counters' type and tones.
  */
 
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-default-rest | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context                        |
+ * |------------------------------------------------|---------------------------------------------------|---------------|--------------------------------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | informational | .tug-step-fraction-i (color)   |
+ * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-default-rest | informational | .tug-step-fraction-n (color)   |
+ */
+
 .tug-step-fraction {
   display: inline-flex;
   align-items: baseline;

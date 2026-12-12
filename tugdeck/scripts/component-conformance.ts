@@ -47,10 +47,28 @@
  *    (C07) and carries no history — `Phase `, `Spec S`, `[tugplan`, `A2.`,
  *    a backticked commit hash (C08) — and no appearance held in `useState`
  *    (C09), read as a named setter from {@link APPEARANCE_STATE}.
+ *  - **V02 vocabulary winners.** No `…Props` interface of a primitive
+ *    declares a spelling the guide's Prop Vocabulary table removed in favour
+ *    of a winner ({@link VOCABULARY_WINNERS}): `selectionStyle` for
+ *    `selectedGlyph`, `position` for `placement`, `subject`/`meta`/`hint` for
+ *    `description`, `accessory`/`controls`/`trailingContent`/`actions` for
+ *    `trailing`, a boolean `commitOnEnter`, a literal `columns`, a label's or
+ *    radio group's `emphasis`, and `title` as an icon button's tooltip.
+ *  - **V03 state-preservation key.** No `…Props` interface of a primitive
+ *    names its saved-state key anything but `componentStatePreservationKey`
+ *    ({@link STATE_KEY_SPELLINGS}).
  *  - **L11 callbacks.** No exported `…Props` interface of a primitive
- *    declares a user-action callback ({@link ACTION_CALLBACKS}); the action
- *    travels the responder chain. An `Omit` in the `extends` clause is not a
- *    declaration.
+ *    declares a callback for a command ({@link ACTION_CALLBACKS}); a command
+ *    travels the responder chain. `onClick` is not on the list: a press
+ *    private to its view may take it, by the guide's chain law. An `Omit` in
+ *    the `extends` clause is not a declaration.
+ *  - **D01 handle name.** A primitive's `forwardRef` exposes a `…Handle`,
+ *    never a `…Delegate`: a delegate is what a consumer supplies.
+ *  - **D02 delegate methods.** Every member of an exported `Tug…Delegate`
+ *    interface anywhere under `tugdeck/src` is named for the component
+ *    first — `listViewDidSelect`, `cardWillActivate` — and none is spelled
+ *    `on…`. An interface a `forwardRef` in its own file exposes is a handle
+ *    misnamed, and D01's, not D02's.
  *  - **R01 slot-before-rest.** In a primitive, a JSX tag that spreads
  *    `{...rest}` writes its `data-slot` before the spread, so a caller's
  *    `data-slot` overrides it ([L19]: identity and defaults, then the spread,
@@ -82,7 +100,11 @@ export type RuleId =
   | "C08"
   | "C09"
   | "V01"
+  | "V02"
+  | "V03"
   | "L11"
+  | "D01"
+  | "D02"
   | "R01"
   | "R02"
   | "G01";
@@ -298,6 +320,138 @@ export function checkVocabulary(file: string, source: string): Violation[] {
   return [...new Set(found)].map((detail) => ({ rule: "V01", path: file, detail }));
 }
 
+/**
+ * A spelling the guide's Prop Vocabulary table removed, and its winner. A
+ * declaration matches by name; with `type`, only when the declared type
+ * matches too; with `file`, only in that primitive.
+ */
+export interface VocabularyWinner {
+  name: string;
+  winner: string;
+  type?: RegExp;
+  file?: string;
+}
+
+export const VOCABULARY_WINNERS: VocabularyWinner[] = [
+  { name: "selectionStyle", winner: "selectedGlyph" },
+  { name: "position", winner: "placement", type: /"(top|bottom)/ },
+  { name: "subject", winner: "description" },
+  { name: "meta", winner: "description" },
+  { name: "hint", winner: "description" },
+  { name: "qualifier", winner: "description" },
+  { name: "detail", winner: "description", file: `${TUGWAYS}/tug-step-row.tsx` },
+  { name: "accessory", winner: "trailing" },
+  { name: "controls", winner: "trailing", type: /ReactNode/ },
+  { name: "trailingContent", winner: "trailing" },
+  { name: "actions", winner: "trailing", type: /ReactNode/ },
+  { name: "commitOnEnter", winner: "commitOnEnter?: TugEnterCommit", type: /^boolean\b/ },
+  { name: "columns", winner: "columns?: number", type: /^"/ },
+  { name: "emphasis", winner: "volume", file: `${TUGWAYS}/tug-label.tsx` },
+  { name: "emphasis", winner: "variant", file: `${TUGWAYS}/tug-radio-group.tsx` },
+  { name: "title", winner: "tooltip", file: `${TUGWAYS}/tug-icon-button.tsx` },
+];
+
+/** Every spelling of a saved-state key but the winner. */
+export const STATE_KEY_SPELLINGS = ["persistKey", "preserveState", "scrollKey", "heightLedgerKey"];
+
+/** Each `name?: type` declared at a props interface's top level. */
+function propsDeclarations(source: string): { name: string; type: string }[] {
+  const out: { name: string; type: string }[] = [];
+  for (const body of propsInterfaceBodies(source)) {
+    for (const m of body.matchAll(/(?:^|\n)\s*(?:readonly\s+)?(\w+)\??\s*:\s*([^\n;]*)/g)) {
+      out.push({ name: m[1], type: m[2].trim() });
+    }
+  }
+  return out;
+}
+
+/** V02: a primitive declares a spelling a vocabulary winner replaced. */
+export function checkVocabularyWinners(file: string, source: string): Violation[] {
+  if (!isPrimitive(file)) return [];
+  const found = new Set<string>();
+  for (const decl of propsDeclarations(source)) {
+    for (const w of VOCABULARY_WINNERS) {
+      if (w.name !== decl.name) continue;
+      if (w.file !== undefined && w.file !== file) continue;
+      if (w.type !== undefined && !w.type.test(decl.type)) continue;
+      found.add(`a props interface declares \`${w.name}\` where the vocabulary says \`${w.winner}\``);
+    }
+  }
+  return [...found].map((detail) => ({ rule: "V02", path: file, detail }));
+}
+
+/** V03: a primitive names its saved-state key another way. */
+export function checkStateKey(file: string, source: string): Violation[] {
+  if (!isPrimitive(file)) return [];
+  const found = new Set<string>();
+  for (const decl of propsDeclarations(source)) {
+    if (STATE_KEY_SPELLINGS.includes(decl.name)) {
+      found.add(`a props interface declares \`${decl.name}\` where the key is \`componentStatePreservationKey\``);
+    }
+  }
+  return [...found].map((detail) => ({ rule: "V03", path: file, detail }));
+}
+
+/** The type names a file's `forwardRef<…>` calls expose. */
+function forwardRefTypes(source: string): string[] {
+  return [...codeOf(source).matchAll(/\bforwardRef<\s*([\w.]+)/g)].map((m) => m[1]);
+}
+
+/** D01: a primitive's `forwardRef` exposes a type named `…Delegate`. */
+export function checkHandleName(file: string, source: string): Violation[] {
+  if (!isPrimitive(file)) return [];
+  return [...new Set(forwardRefTypes(source))]
+    .filter((t) => t.endsWith("Delegate"))
+    .map((t) => ({
+      rule: "D01" as const,
+      path: file,
+      detail: `\`forwardRef\` exposes \`${t}\`, which names a handle as a delegate; call it \`${t.replace(/Delegate$/, "Handle")}\``,
+    }));
+}
+
+/** `TugListViewDelegate` → `listView`. */
+export function delegateNoun(name: string): string {
+  const middle = name.replace(/^Tug/, "").replace(/Delegate$/, "");
+  return middle.charAt(0).toLowerCase() + middle.slice(1);
+}
+
+/**
+ * D02: a member of an exported `Tug…Delegate` interface is not named for the
+ * component first, or is spelled `on…`. A member starting with a longer
+ * word the noun begins (`application…` for `TugAppDelegate`) is named for it.
+ */
+export function checkDelegateMethods(file: string, source: string): Violation[] {
+  if (!file.startsWith(`${SRC}/`) || !/\.tsx?$/.test(file)) return [];
+  if (file.split("/").includes("__tests__") || /\.test\.tsx?$/.test(file)) return [];
+  const handles = new Set(forwardRefTypes(source));
+  const out: Violation[] = [];
+  // Walk the text with its comments blanked, so a `(` or `<` in a member's
+  // JSDoc cannot unbalance the depth count.
+  const code = blankComments(source);
+  for (const m of code.matchAll(/\bexport\s+interface\s+(Tug\w*Delegate)\b[^{]*\{/g)) {
+    if (handles.has(m[1])) continue;
+    const noun = delegateNoun(m[1]);
+    let depth = 1;
+    let i = (m.index ?? 0) + m[0].length;
+    let top = "";
+    for (; i < code.length && depth > 0; i++) {
+      const c = code[i];
+      if (c === "{" || c === "(" || c === "<") depth++;
+      else if (c === "}" || c === ")" || (c === ">" && code[i - 1] !== "=")) depth--;
+      if (depth === 1 && c !== "}") top += c;
+      else if (depth === 1) top += "\n";
+    }
+    // A method's parameter list is below the top level, so its `(` is gone
+    // and its `)` remains: `estimatedHeightForKind?): number`.
+    const members = [...top.matchAll(/(?:^|\n)\s*(?:readonly\s+)?(\w+)\??\s*[():]/g)].map((x) => x[1]);
+    const bad = members.filter((name) => /^on[A-Z]/.test(name) || !name.startsWith(noun));
+    for (const name of [...new Set(bad)]) {
+      out.push({ rule: "D02", path: file, detail: `\`${m[1]}.${name}\` is not named \`${noun}Will…\`, \`${noun}Did…\` or \`${noun}<Question>\`` });
+    }
+  }
+  return out;
+}
+
 /** `tug-combo-box.tsx` → `combo-box`. */
 function componentBase(file: string): string {
   return path.posix.basename(file, ".tsx").slice("tug-".length);
@@ -416,11 +570,13 @@ export function checkStructure(file: string, source: string): Violation[] {
   return out;
 }
 
-/** The user-action callbacks [L11] sends through the chain instead. */
+/**
+ * The callbacks a command would travel, which [L11] sends through the chain
+ * instead. `onClick` is absent: a press private to its view may take it.
+ */
 export const ACTION_CALLBACKS = [
   "onCheckedChange",
   "onPressedChange",
-  "onClick",
   "onSelect",
   "onSelectSlot",
   "onSelectOption",
@@ -430,7 +586,7 @@ export const ACTION_CALLBACKS = [
   "onSettle",
 ];
 
-/** L11: an exported props interface of a primitive declares a callback. */
+/** L11: an exported props interface of a primitive declares a command callback. */
 export function checkCallbacks(file: string, source: string): Violation[] {
   if (!isPrimitive(file)) return [];
   const found = new Set<string>();
@@ -607,7 +763,11 @@ export function checkFile(file: string, source: string): Violation[] {
     ...checkPrefixPlacement(file),
     ...checkStructure(file, source),
     ...checkVocabulary(file, source),
+    ...checkVocabularyWinners(file, source),
+    ...checkStateKey(file, source),
     ...checkCallbacks(file, source),
+    ...checkHandleName(file, source),
+    ...checkDelegateMethods(file, source),
     ...checkRootOrder(file, source),
   ];
 }

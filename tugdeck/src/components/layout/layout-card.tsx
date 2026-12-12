@@ -1775,7 +1775,7 @@ export function LayoutContent(
             <TugLabel
               id={KIND_CAPTION_ID}
               size="md"
-              emphasis="proposal"
+              volume="proposal"
               className="layouts-section-caption"
             >
               Slots
@@ -1801,7 +1801,7 @@ export function LayoutContent(
             <TugLabel
               id={ZOOM_CAPTION_ID}
               size="md"
-              emphasis="proposal"
+              volume="proposal"
               className="layouts-section-caption"
             >
               Zoom
@@ -1824,7 +1824,7 @@ export function LayoutContent(
             <TugLabel
               id={LAYOUT_CAPTION_ID}
               size="md"
-              emphasis="proposal"
+              volume="proposal"
               className="layouts-section-caption"
             >
               Imposition
@@ -1847,7 +1847,7 @@ export function LayoutContent(
             <TugLabel
               id={WIDTH_CAPTION_ID}
               size="md"
-              emphasis="proposal"
+              volume="proposal"
               className="layouts-section-caption"
             >
               Width
@@ -1874,7 +1874,7 @@ export function LayoutContent(
             <TugLabel
               id={GAP_CAPTION_ID}
               size="md"
-              emphasis="proposal"
+              volume="proposal"
               className="layouts-section-caption"
             >
               Gap
@@ -1906,7 +1906,7 @@ export function LayoutContent(
                 <TugLabel
                   id={captionId}
                   size="md"
-                  emphasis="proposal"
+                  volume="proposal"
                   className="layouts-section-caption"
                 >
                   {entry.title}
@@ -1936,7 +1936,7 @@ export function LayoutContent(
                   <TugLabel
                     id={THIS_CARD_NOTE_ID}
                     size="md"
-                    emphasis="proposal"
+                    volume="proposal"
                     className="layouts-section-caption layouts-section-subcaption"
                   >
                     (This Card)

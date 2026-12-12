@@ -302,7 +302,7 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
         <>
           <TugLabel
             size="xs"
-            emphasis="calm"
+            volume="calm"
             aria-hidden
             className="session-z1b-separator"
           >
@@ -329,7 +329,7 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
         <>
           <TugLabel
             size="xs"
-            emphasis="calm"
+            volume="calm"
             aria-hidden
             className="session-z1b-separator"
           >
@@ -461,13 +461,13 @@ function EndStateDisplay({
       </TugBadge>
       {participant === "assistant" && turn !== undefined ? (
         <>
-          <TugLabel size="xs" emphasis="calm" aria-hidden>
+          <TugLabel size="xs" volume="calm" aria-hidden>
             •
           </TugLabel>
           <TugLabel size="xs">
             {turnHasTiming(turn) ? formatDurationMs(turn.activeMs) : "—"}
           </TugLabel>
-          <TugLabel size="xs" emphasis="calm" aria-hidden>
+          <TugLabel size="xs" volume="calm" aria-hidden>
             •
           </TugLabel>
           <TugLabel size="xs">
@@ -475,7 +475,7 @@ function EndStateDisplay({
           </TugLabel>
           {agentTokens !== undefined && agentTokens > 0 ? (
             <>
-              <TugLabel size="xs" emphasis="calm" aria-hidden>
+              <TugLabel size="xs" volume="calm" aria-hidden>
                 •
               </TugLabel>
               <TugLabel size="xs" data-slot="session-z1b-agent-tokens">
@@ -490,7 +490,7 @@ function EndStateDisplay({
           segment. */}
       {(participant === "shell" || participant === "refs") && turn !== undefined ? (
         <>
-          <TugLabel size="xs" emphasis="calm" aria-hidden>
+          <TugLabel size="xs" volume="calm" aria-hidden>
             •
           </TugLabel>
           <TugLabel size="xs">{formatDurationMs(turn.activeMs)}</TugLabel>

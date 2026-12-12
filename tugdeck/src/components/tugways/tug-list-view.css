@@ -231,7 +231,7 @@ body {
   border-bottom-color: var(--tugx-list-view-divider-color) !important;
 }
 
-/* ---- Focus language — item-group treatment ([P01]) ----
+/* ---- Focus language — item-group treatment ----
    The list is ONE item-container stop, and the WHOLE of its keyboard mark is
    the leading-edge bar on the cursor row (below, at full accent). The scroller
    itself shows nothing — not the LEAF ring the global rule would otherwise put
@@ -405,7 +405,7 @@ body {
   content-visibility: auto;
 }
 
-/* A pane in a settle holds its cells' relevance ([B07], [P07]).
+/* A pane in a settle holds its cells' relevance ([B07]).
 
    `content-visibility: auto` resolves relevance against the viewport, and the
    engine's own note two rules down says the quiet part out loud: content-
@@ -498,7 +498,7 @@ body {
    independent cursor) the bar is the sole row mark. The bar color is the
    role-resolved focus axis, referenced directly as the container ring does. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-/* `data-attached-cursor` wears the same bar ([P08]): a text field driving this
+/* `data-attached-cursor` wears the same bar: a text field driving this
    list from its own caret marks the row its Return means, and it must read as
    the same affordance. It rides a DIFFERENT attribute because it must survive
    two gates the movement cursor answers to — the keyboard is not in this list,

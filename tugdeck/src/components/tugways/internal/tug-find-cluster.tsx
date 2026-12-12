@@ -146,7 +146,7 @@ export const TugFindCluster = React.forwardRef<HTMLDivElement, TugFindClusterPro
   // Count face: no query → nothing; a query with no hits → "No results";
   // otherwise the engine's authoritative "N of M" (`M+` when capped), with
   // "· not in view" appended when the host could not put the active match
-  // on screen ([P09]) — a counted match nobody can see is a fact the chip
+  // on screen — a counted match nobody can see is a fact the chip
   // owes the reader rather than one it hides behind a confident ordinal.
   const total = snapshot.count;
   const revealFailed = snapshot.revealFailed && total > 0;

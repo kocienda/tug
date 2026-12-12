@@ -23,7 +23,7 @@ export function GalleryTugPath() {
         <TugLabel className="cg-section-title">Widths</TugLabel>
         {WIDTHS.map((width) => (
           <div key={width} style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-            <TugLabel size="2xs" emphasis="calm">{`${width}px`}</TugLabel>
+            <TugLabel size="2xs" volume="calm">{`${width}px`}</TugLabel>
             <div style={{ width: `${width}px`, minWidth: 0, display: "flex" }}>
               <TugPath path={PATH} />
             </div>

@@ -5,6 +5,9 @@ import { describe, expect, test } from "bun:test";
 
 import {
   checkCallbacks,
+  checkDelegateMethods,
+  checkHandleName,
+  checkStateKey,
   checkFile,
   checkGuide,
   checkGallery,
@@ -14,6 +17,8 @@ import {
   checkRootOrder,
   checkStructure,
   checkVocabulary,
+  checkVocabularyWinners,
+  delegateNoun,
   componentName,
   importSpecifiers,
   isDomainStore,
@@ -246,12 +251,17 @@ describe("structure C01–C09", () => {
 });
 
 describe("L11 callbacks", () => {
-  test("a user-action callback on an exported props interface fails", () => {
-    const source = "export interface TugXProps {\n  onClick?: () => void;\n  onSettle?: (v: string) => void;\n}";
+  test("a command callback on an exported props interface fails", () => {
+    const source = "export interface TugXProps {\n  onClose?: () => void;\n  onSettle?: (v: string) => void;\n}";
     expect(checkCallbacks(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
-      "a props interface declares `onClick`",
+      "a props interface declares `onClose`",
       "a props interface declares `onSettle`",
     ]);
+  });
+
+  test("a private press's onClick passes, by the chain law", () => {
+    const source = "export interface TugXProps {\n  onClick?: () => void;\n}";
+    expect(checkCallbacks(`${TW}/tug-x.tsx`, source)).toEqual([]);
   });
 
   test("an Omit, a mirror callback, a private interface and non-primitives pass", () => {
@@ -259,6 +269,98 @@ describe("L11 callbacks", () => {
     expect(checkCallbacks(`${TW}/tug-x.tsx`, omitted)).toEqual([]);
     expect(checkCallbacks(`${TW}/tug-x.tsx`, "interface RowProps {\n  onClick: () => void;\n}")).toEqual([]);
     expect(checkCallbacks(`${TW}/cards/x.tsx`, "export interface XProps {\n  onClick: () => void;\n}")).toEqual([]);
+  });
+});
+
+describe("V02 vocabulary winners", () => {
+  test("a removed spelling fails, naming its winner", () => {
+    const source = "export interface TugXProps {\n  selectionStyle?: \"check\" | \"radio\";\n  accessory?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "a props interface declares `selectionStyle` where the vocabulary says `selectedGlyph`",
+      "a props interface declares `accessory` where the vocabulary says `trailing`",
+    ]);
+  });
+
+  test("a spelling whose winner keeps the name fails only in its old type", () => {
+    const old = "export interface TugXProps {\n  commitOnEnter?: boolean;\n  columns?: \"equal\" | \"proportional\";\n  position?: \"top-right\" | \"top-left\";\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, old).map((v) => v.detail)).toEqual([
+      "a props interface declares `commitOnEnter` where the vocabulary says `commitOnEnter?: TugEnterCommit`",
+      "a props interface declares `columns` where the vocabulary says `columns?: number`",
+      "a props interface declares `position` where the vocabulary says `placement`",
+    ]);
+    const won = "export interface TugXProps {\n  commitOnEnter?: TugEnterCommit;\n  columns?: number;\n  position?: Point;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, won)).toEqual([]);
+  });
+
+  test("a file-scoped spelling fails only in its own primitive", () => {
+    const source = "export interface TugLabelProps {\n  emphasis?: TugLabelEmphasis;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-label.tsx`, source).map((v) => v.detail)).toEqual([
+      "a props interface declares `emphasis` where the vocabulary says `volume`",
+    ]);
+    expect(checkVocabularyWinners(`${TW}/tug-badge.tsx`, source)).toEqual([]);
+  });
+
+  test("a non-primitive and a JSDoc line pass", () => {
+    expect(checkVocabularyWinners(`${TW}/cards/x.tsx`, "export interface XProps {\n  accessory?: string;\n}")).toEqual([]);
+    const doc = "export interface TugXProps {\n  /**\n   * hint: the old name\n   */\n  description?: string;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, doc)).toEqual([]);
+  });
+});
+
+describe("V03 state-preservation key", () => {
+  test("any key but componentStatePreservationKey fails", () => {
+    const source = "export interface TugXProps {\n  scrollKey?: string;\n  persistKey?: string;\n}";
+    expect(checkStateKey(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "a props interface declares `scrollKey` where the key is `componentStatePreservationKey`",
+      "a props interface declares `persistKey` where the key is `componentStatePreservationKey`",
+    ]);
+    const won = "export interface TugXProps {\n  componentStatePreservationKey?: string;\n}";
+    expect(checkStateKey(`${TW}/tug-x.tsx`, won)).toEqual([]);
+  });
+});
+
+describe("D01 handle name", () => {
+  test("a forwardRef exposing a …Delegate fails; a …Handle passes", () => {
+    const bad = "export const TugX = React.forwardRef<\n  TugXDelegate,\n  TugXProps\n>(function TugX() {});";
+    expect(checkHandleName(`${TW}/tug-x.tsx`, bad).map((v) => v.detail)).toEqual([
+      "`forwardRef` exposes `TugXDelegate`, which names a handle as a delegate; call it `TugXHandle`",
+    ]);
+    expect(checkHandleName(`${TW}/tug-x.tsx`, "export const TugX = forwardRef<TugXHandle, TugXProps>(f);")).toEqual([]);
+    expect(checkHandleName(`${TW}/tug-x.tsx`, "// forwardRef<TugXDelegate, P> in a comment\n")).toEqual([]);
+  });
+});
+
+describe("D02 delegate methods", () => {
+  test("the noun is the name between Tug and Delegate", () => {
+    expect(delegateNoun("TugListViewDelegate")).toBe("listView");
+    expect(delegateNoun("TugCardDelegate")).toBe("card");
+  });
+
+  test("members not named for the component, and on… members, fail", () => {
+    const source = [
+      "export interface TugListViewDelegate {",
+      "  /** Before a row shows. */",
+      "  willDisplay?(row: Row): void;",
+      "  /** After a row is chosen (by click or Enter. */",
+      "  listViewDidSelect?(row: Row): void;",
+      "  listViewHeightForRow(row: Row): number;",
+      "  onActivate?: (row: Row) => void;",
+      "}",
+    ].join("\n");
+    expect(checkDelegateMethods(`${TW}/tug-list-view.tsx`, source).map((v) => v.detail)).toEqual([
+      "`TugListViewDelegate.willDisplay` is not named `listViewWill…`, `listViewDid…` or `listView<Question>`",
+      "`TugListViewDelegate.onActivate` is not named `listViewWill…`, `listViewDid…` or `listView<Question>`",
+    ]);
+  });
+
+  test("a longer noun the name begins passes, outside the primitives too", () => {
+    const source = "export interface TugAppDelegate {\n  applicationWillHide?(): void;\n  applicationDidHide?(): void;\n}";
+    expect(checkDelegateMethods("tugdeck/src/lib/app-lifecycle.ts", source)).toEqual([]);
+  });
+
+  test("an interface the file's forwardRef exposes is D01's, not D02's", () => {
+    const source = "export interface TugXDelegate {\n  focus(): void;\n}\nexport const TugX = forwardRef<TugXDelegate, TugXProps>(f);";
+    expect(checkDelegateMethods(`${TW}/tug-x.tsx`, source)).toEqual([]);
   });
 });
 
@@ -422,7 +524,7 @@ describe("checkGuide — the authoring guide's code against [L11]", () => {
   });
 
   test("reads only TypeScript fences", () => {
-    const guide = ["```css", "interface FakeProps {", "  onClick: () => void;", "}", FENCE].join("\n");
+    const guide = ["```css", "interface FakeProps {", "  onClose: () => void;", "}", FENCE].join("\n");
     expect(checkGuide(guide)).toEqual([]);
   });
 

@@ -2,7 +2,7 @@
  * TugOptionGroup — Multi-toggle group where each item toggles independently.
  *
  * Each item is an independent toggle button (aria-pressed). Zero or more items
- * can be active simultaneously. Keyboard follows the Tug model ([P01]): the
+ * can be active simultaneously. Keyboard follows the Tug model: the
  * group is one stop, a movement cursor traverses the items under the arrows, and
  * Space/Enter toggles the cursor item.
  *
@@ -171,10 +171,10 @@ export interface TugOptionGroupProps
    */
   componentStatePreservationKey?: string;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this option group is authored into ([P02]). When set, the group
+   * Focus group this option group is authored into. When set, the group
    * registers as a **single item-container stop** in the engine's Tab walk: Tab
    * lands the ring on the group with the movement cursor on the first item,
    * arrows move the cursor and Space/Enter toggles the cursor item; when omitted,
@@ -270,7 +270,7 @@ export const TugOptionGroup = React.forwardRef<HTMLDivElement, TugOptionGroupPro
       [value, dispatchSetValue],
     );
 
-    // ---- Item-container keyboard ([P01], [P03]) ----
+    // ---- Item-container keyboard ----
     //
     // One stop in the engine Tab walk; arrows move a movement cursor over the
     // enabled items (the ring stays on the group), Space/Enter toggles the cursor
@@ -297,7 +297,7 @@ export const TugOptionGroup = React.forwardRef<HTMLDivElement, TugOptionGroupPro
       initialIndex: () => 0,
       // Two-stage highlight-then-select: arrows move the cursor, **Space**
       // toggles the cursor item. Enter is NOT a selection key here — a multi-select
-      // group never consumes Return; it bubbles to the scope default ([P24]).
+      // group never consumes Return; it bubbles to the scope default.
       onSelect: (element) => {
         const v = element?.getAttribute("data-option-value");
         if (v != null) toggleItem(v);

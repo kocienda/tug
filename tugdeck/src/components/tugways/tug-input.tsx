@@ -107,7 +107,7 @@ export interface TugInputProps
    */
   componentStatePreservationKey?: string;
   /**
-   * Author the field into a focus group ([P02]) — the standard `useFocusable`
+   * Author the field into a focus group — the standard `useFocusable`
    * opt-in. When set, the `<input>` registers as one stop in the surrounding
    * surface's trapped Tab walk, so the engine lands the key view (and the ring)
    * on the real caret and Tab moves to/from it like any other control. Omitted ⇒
@@ -117,7 +117,7 @@ export interface TugInputProps
   focusGroup?: string;
   /** Order within {@link focusGroup}. Defaults to 0 (registration order breaks ties). */
   focusOrder?: number;
-  /** Focus policy for the registered stop ([P02]); forwarded to `useFocusable`. */
+  /** Focus policy for the registered stop; forwarded to `useFocusable`. */
   focusPolicy?: FocusPolicy;
   /**
    * The field's key-view behavior, read live at dispatch time and forwarded to
@@ -210,7 +210,7 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
       onContextMenu,
     });
 
-    // Standard focus-stop opt-in ([P02]): the focusable IS the `<input>`, so the
+    // Standard focus-stop opt-in: the focusable IS the `<input>`, so the
     // engine lands the key view on the real caret. A text field never consumes
     // Tab, so `consumesTab` stays false (default); a field that owns a key
     // transiently says so through `focusBehavior`. The focusable ref composes

@@ -70,7 +70,7 @@ body {
   outline: none;
 }
 
-/* ---- Focus language — box-scope ([P01]/[P02], #language-contract) ----
+/* ---- Focus language — box-scope (#language-contract) ----
    A portalled surface is a rounded box with its own drop shadow, so the global
    outline-based ring / within mark (focus-ring.css) would sit oddly outside the
    radius. When the engine routes the key view to the box itself, override to a

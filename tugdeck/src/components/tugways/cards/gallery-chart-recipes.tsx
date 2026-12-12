@@ -28,13 +28,13 @@ const STATE_OF: Record<RecipeOutcome["kind"], string> = {
 function Figure({ outcome }: { outcome: RecipeOutcome }): React.ReactElement {
   switch (outcome.kind) {
     case "pending":
-      return <TugLabel className="gallery-chart-recipes-line" emphasis="calm">Running…</TugLabel>;
+      return <TugLabel className="gallery-chart-recipes-line" volume="calm">Running…</TugLabel>;
     case "chart":
       return <ChartBlock source={JSON.stringify(outcome.spec)} />;
     case "noData":
-      return <TugLabel className="gallery-chart-recipes-line" emphasis="calm">{outcome.summary}</TugLabel>;
+      return <TugLabel className="gallery-chart-recipes-line" volume="calm">{outcome.summary}</TugLabel>;
     case "failed":
-      return <TugLabel className="gallery-chart-recipes-line" emphasis="calm">{`Could not read: ${outcome.message}`}</TugLabel>;
+      return <TugLabel className="gallery-chart-recipes-line" volume="calm">{`Could not read: ${outcome.message}`}</TugLabel>;
   }
 }
 
@@ -44,10 +44,10 @@ export function GalleryChartRecipes(): React.ReactElement {
 
   let content: React.ReactNode;
   if (projectDir === null) {
-    content = <TugLabel emphasis="calm">No project is open.</TugLabel>;
+    content = <TugLabel volume="calm">No project is open.</TugLabel>;
   } else if (rows === null) {
     content = (
-      <TugLabel emphasis="calm">
+      <TugLabel volume="calm">
         {listFailure !== null ? `Could not read the recipes: ${listFailure}` : "Reading the recipes…"}
       </TugLabel>
     );
@@ -62,7 +62,7 @@ export function GalleryChartRecipes(): React.ReactElement {
         >
           <div className="gallery-chart-recipes-heading">
             <TugLabel className="cg-section-title">{row.name}</TugLabel>
-            <TugLabel emphasis="calm">{row.question}</TugLabel>
+            <TugLabel volume="calm">{row.question}</TugLabel>
           </div>
           <Figure outcome={row.outcome} />
         </div>

@@ -29,11 +29,39 @@
     "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "binds text-card-store, editor-settings-store, editor-stats-store and deck-store-registry; separating the editor from its stores is a redesign not yet decided",
     "tugdeck/src/components/tugways/tug-text-editor.tsx": "binds session-name-store, atom-bytes-store and deck-store-registry for its atoms; separating the editor from its stores is a redesign not yet decided"
   },
+  "V02": {
+    "tugdeck/src/components/tugways/tug-radio-group.tsx": "the boolean `commitOnEnter` converts to `TugEnterCommit` with the group contracts (control-contracts)",
+    "tugdeck/src/components/tugways/tug-choice-group.tsx": "`columns=\"equal\" | \"proportional\"` is a segment width; the groups' merge renames it (control-contracts)",
+    "tugdeck/src/components/tugways/tug-combo-box.tsx": "`accessory` becomes `trailing` with the text-entry contracts (control-contracts)",
+    "tugdeck/src/components/tugways/tug-dialog-button.tsx": "`selectionStyle` becomes `selectedGlyph` with the button contract (button-action-contract)",
+    "tugdeck/src/components/tugways/tug-icon-button.tsx": "`title` as the tooltip becomes `tooltip` with the button contract (button-action-contract)",
+    "tugdeck/src/components/tugways/tug-list-view.tsx": "`trailingContent` becomes `trailing` when the list view is split (list-view-split)",
+    "tugdeck/src/components/tugways/tug-inline-alert.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
+    "tugdeck/src/components/tugways/tug-inline-dialog.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
+    "tugdeck/src/components/tugways/tug-step-row.tsx": "`detail` is the row's secondary line; renamed to `description` when the row is next reworked",
+    "tugdeck/src/components/tugways/tug-quiet-line.tsx": "`subject` and `meta` are the line's secondary text; renamed to `description` when the line is next reworked",
+    "tugdeck/src/components/tugways/tug-popup-list.tsx": "`hint` and `meta` are the rows' secondary text; renamed to `description` when the popup list is next reworked",
+    "tugdeck/src/components/tugways/tug-accordion.tsx": "`controls` is the trigger's trailing slot; renamed to `trailing` when the accordion is next reworked",
+    "tugdeck/src/components/tugways/tug-transcript-entry.tsx": "`controls` is the entry's trailing slot; renamed to `trailing` when the entry is next reworked",
+    "tugdeck/src/components/tugways/tug-bulletin.tsx": "`position` becomes `placement`, the pane bulletin's spelling, when the bulletin is next reworked"
+  },
+  "V03": {
+    "tugdeck/src/components/tugways/tug-sheet.tsx": "`persistKey` converts to `componentStatePreservationKey` when the sheet is split (sheet-split)",
+    "tugdeck/src/components/tugways/tug-text-editor.tsx": "`preserveState` converts to `componentStatePreservationKey` when the editor is split (text-editor-split)",
+    "tugdeck/src/components/tugways/tug-list-view.tsx": "`scrollKey` and `heightLedgerKey` fold into `componentStatePreservationKey` with the shared-scroll fix (lines-and-rows) and the split (list-view-split)"
+  },
+  "D01": {
+    "tugdeck/src/components/tugways/tug-text-editor.tsx": "`TugTextEditorDelegate` is the editor's ref handle; renamed `TugTextEditorHandle` when the editors are split (text-editor-split)",
+    "tugdeck/src/components/tugways/tug-code-view.tsx": "`TugCodeViewDelegate` is the view's ref handle; renamed `TugCodeViewHandle` when the editors are split (text-editor-split)",
+    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "`TugTextCardEditorDelegate` is the editor's ref handle; renamed `TugTextCardEditorHandle` when the editors are split (text-editor-split)"
+  },
+  "D02": {
+    "tugdeck/src/components/tugways/tug-list-view.tsx": "`willDisplay`, `didEndDisplaying`, `onSelect`, `onActivate`, `estimatedHeightForKind` and `stripeParityForIndex` take the `listView…` prefix when the list view is split (list-view-split)",
+    "tugdeck/src/components/tugways/tug-filter-field.tsx": "`attachedListMoveCursor` and `attachedListDidRelease` take the `filterField…` prefix with the text-entry contracts (control-contracts)"
+  },
   "L11": {
-    "tugdeck/src/components/tugways/internal/tug-button.tsx": "the internal button the public push and icon buttons wrap; the public primitives dispatch through the chain",
     "tugdeck/src/components/tugways/internal/tug-popup-menu.tsx": "the internal menu the public popup button wraps; the public primitive dispatches through the chain",
     "tugdeck/src/components/tugways/tug-editor-context-menu.tsx": "the editor's own context menu closes back into the editor by callback; it converts with the editors",
-    "tugdeck/src/components/tugways/tug-icon-button.tsx": "keeps a direct-action onClick for the title-bar items, which run invokeTitleBarItem rather than a chain action",
     "tugdeck/src/components/tugways/tug-message-editor.tsx": "the editor surface reports change and submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions",
     "tugdeck/src/components/tugways/tug-text-editor.tsx": "the editor surface reports submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions"
   },

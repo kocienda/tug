@@ -90,12 +90,12 @@
   border-color: var(--tugx-toggle-on-hover-color);
 }
 
-/* ---- Focus language — leaf treatment ([P01]/[P02]) ----
+/* ---- Focus language — leaf treatment ----
    The checkbox is a LEAF: the whole component wears the ring + a faint
    behind-tint, while the checked blue is its native "selected" fill (already
    role-aware via `--tugx-toggle-on-color`). When a label is present the focusable
    box sits inside `.tug-checkbox-wrapper`, so the ring + tint move to the wrapper
-   to enclose the glyph AND the label ([P02] "whole component"), and the box's own
+   to enclose the glyph AND the label ("whole component"), and the box's own
    global leaf ring is suppressed. A label-less checkbox keeps the global leaf
    ring on the box (rounded by the global ring-radius rule). Role-resolved via the
    shared `--tugx-focus-ring` / `--tugx-focus-tint` axis (default action). */

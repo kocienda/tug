@@ -137,7 +137,7 @@ export interface TugTextareaProps
    */
   componentStatePreservationKey?: string;
   /**
-   * Author the field into a focus group ([P02]) — the standard `useFocusable`
+   * Author the field into a focus group — the standard `useFocusable`
    * opt-in, mirroring {@link TugInput}. When set, the `<textarea>` registers as
    * one stop in the surrounding surface's trapped Tab walk, so the engine lands
    * the key view (and the ring) on the real caret and Tab moves to/from it like
@@ -148,7 +148,7 @@ export interface TugTextareaProps
   focusGroup?: string;
   /** Order within {@link focusGroup}. Defaults to 0 (registration order breaks ties). */
   focusOrder?: number;
-  /** Focus policy for the registered stop ([P02]); forwarded to `useFocusable`. */
+  /** Focus policy for the registered stop; forwarded to `useFocusable`. */
   focusPolicy?: FocusPolicy;
 }
 
@@ -393,7 +393,7 @@ export const TugTextarea = React.forwardRef<
     onContextMenu,
   });
 
-  // Standard focus-stop opt-in ([P02]), mirroring TugInput: the focusable IS the
+  // Standard focus-stop opt-in, mirroring TugInput: the focusable IS the
   // `<textarea>`, so the engine lands the key view on the real caret. A text
   // field never consumes Tab, so `consumesTab` stays false (default). The
   // focusable ref composes with the responder's `composedRef`.

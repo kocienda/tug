@@ -242,7 +242,7 @@ function SkillsSheetBody({
   } else if (skills.length === 0) {
     body = (
       <SheetNotice as="div" className="skills-sheet-notice" role="status">
-        <TugLabel emphasis="proposal" size="lg" align="center">
+        <TugLabel volume="proposal" size="lg" align="center">
           No plugin or user skills
         </TugLabel>
       </SheetNotice>

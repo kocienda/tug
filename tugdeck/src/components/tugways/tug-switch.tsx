@@ -154,10 +154,10 @@ export interface TugSwitchProps
    */
   componentStatePreservationKey?: string;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this switch is authored into ([P02]). When set, the switch
+   * Focus group this switch is authored into. When set, the switch
    * registers as a focusable and becomes a stop in the engine's Tab walk; when
    * omitted, it stays a plain native focus stop (the global ring still paints on
    * keyboard focus). Supplied by the surface that owns the Tab order.
@@ -213,10 +213,10 @@ export const TugSwitch = React.forwardRef<HTMLButtonElement, TugSwitchProps>(
     const fallbackId = useId();
     const effectiveSenderId = senderId ?? fallbackId;
 
-    // Focus-engine registration ([P01]): the switch joins the Tab walk only
-    // when a surface authors it into a focus group ([P02]); otherwise it stays a
+    // Focus-engine registration: the switch joins the Tab walk only
+    // when a surface authors it into a focus group; otherwise it stays a
     // native focus stop. The engine lands the key view on the Radix Root and the
-    // global ring paints on keyboard focus ([P05]). Space/Enter toggle natively
+    // global ring paints on keyboard focus. Space/Enter toggle natively
     // (Radix). The switch keeps `data-tug-focus="refuse"`: clicking it dispatches
     // `toggle` without moving the key view.
     const autoFocusId = useId();

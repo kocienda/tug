@@ -4,7 +4,7 @@
  * Hand-rolled single-select group (no Radix): the same shape as TugChoiceGroup /
  * TugOptionGroup, rendering each item as a TugButton (ghost emphasis, icon-text
  * subtype) hosting a radio circle indicator in the icon slot. Keyboard focus is
- * **app-owned** ([P01]): the group is a single item-container stop in the engine
+ * **app-owned**: the group is a single item-container stop in the engine
  * Tab walk (`useItemGroupKeyboard`) — Tab lands the ring on the group (never on a
  * member), arrows move a **movement cursor** over the items without committing,
  * and Space/Enter check the current item (deferred commit). Tab-into lands the
@@ -67,8 +67,8 @@ export type TugRadioGroupSize = Extract<TugSize, "sm" | "md" | "lg">;
 export type TugRadioRole = TugGroupRole;
 
 /**
- * Visual emphasis. Selects the *paint* of the items; the *scale* stays with
- * `size`, and the two compose.
+ * Layout variant. Selects how each item is laid out and marked; the *scale*
+ * stays with `size`, and the two compose.
  *
  *  - `"default"` — a dot beside a label, the ordinary radio row.
  *  - `"tile"` — a framed button holding whatever the item renders, with no
@@ -76,16 +76,16 @@ export type TugRadioRole = TugGroupRole;
  *    a tinted fill. For items whose content *is* the answer — a picture of the
  *    thing being chosen — where a dot would be a second, redundant mark.
  *
- * @selector [data-emphasis="<emphasis>"]
+ * @selector [data-variant="<variant>"]
  * @default "default"
  */
-export type TugRadioGroupEmphasis = "default" | "tile";
+export type TugRadioGroupVariant = "default" | "tile";
 
 // ---- Context ----
 
 interface TugRadioGroupContextValue {
   size: TugRadioGroupSize;
-  emphasis: TugRadioGroupEmphasis;
+  variant: TugRadioGroupVariant;
   disabled: boolean;
   /** The currently selected value (drives each item's checked indicator). */
   selectedValue: string;
@@ -95,7 +95,7 @@ interface TugRadioGroupContextValue {
 
 const TugRadioGroupContext = React.createContext<TugRadioGroupContextValue>({
   size: "md",
-  emphasis: "default",
+  variant: "default",
   disabled: false,
   selectedValue: "",
   onSelect: () => {},
@@ -137,12 +137,12 @@ export interface TugRadioGroupProps
    */
   size?: TugRadioGroupSize;
   /**
-   * Visual emphasis — dotted rows (`default`) or framed, dot-less tiles
+   * Layout variant — dotted rows (`default`) or framed, dot-less tiles
    * (`tile`).
-   * @selector [data-emphasis="<emphasis>"]
+   * @selector [data-variant="<variant>"]
    * @default "default"
    */
-  emphasis?: TugRadioGroupEmphasis;
+  variant?: TugRadioGroupVariant;
   /**
    * Semantic role color for the selected indicator.
    * @selector [data-role="<role>"]
@@ -169,10 +169,10 @@ export interface TugRadioGroupProps
    */
   componentStatePreservationKey?: string;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this radio group is authored into ([P02]). When set, the group
+   * Focus group this radio group is authored into. When set, the group
    * registers as a **single item-container stop** in the engine's Tab walk: Tab
    * lands the ring on the group with the movement cursor on the checked (or
    * first enabled) item, and arrows move the cursor within; when omitted, the
@@ -198,7 +198,7 @@ export interface TugRadioGroupProps
    */
   columns?: number;
   /**
-   * Commit the ringed option on **Enter** as well as Space ([P24] opt-out). Use
+   * Commit the ringed option on **Enter** as well as Space (the opt-out). Use
    * only for a commit-advances primary group with no separate scope default to
    * bubble Enter to — the question wizard's single-select options, where Return
    * picks the current option and advances. Off by default: a radio group in a
@@ -224,7 +224,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
       label,
       orientation = "vertical",
       size = "md",
-      emphasis = "default",
+      variant = "default",
       role,
       name,
       disabled = false,
@@ -290,7 +290,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
       captureState: () => ({ value: effectiveValue ?? "" }),
     });
 
-    // ---- Item-container keyboard ([P01], [P03]) ----
+    // ---- Item-container keyboard ----
     //
     // One stop in the engine Tab walk; arrows move a movement cursor over the
     // enabled items (the ring stays on the group), Space/Enter check the cursor
@@ -330,7 +330,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
           const idx = enabled.findIndex((el) => valueOf(el) === effectiveValue);
           return idx >= 0 ? idx : 0;
         },
-        // Explicit commit ([P24]): arrows move the cursor only (no live commit),
+        // Explicit commit: arrows move the cursor only (no live commit),
         // Space commits the ringed item, and Enter is never consumed — it bubbles
         // to the scope default (a dialog's ringed Allow). The default `deferred`
         // commit timing carries that: no `onMove`, so the selection never follows
@@ -368,7 +368,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
 
     const ctx: TugRadioGroupContextValue = {
       size,
-      emphasis,
+      variant,
       disabled: effectiveDisabled,
       selectedValue: effectiveValue ?? "",
       onSelect,
@@ -386,7 +386,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
           aria-labelledby={label ? labelId : undefined}
           aria-disabled={effectiveDisabled || undefined}
           data-role={role}
-          data-emphasis={emphasis}
+          data-variant={variant}
           className={cn(
             "tug-radio-group",
             `tug-radio-group-${size}`,
@@ -438,7 +438,7 @@ export interface TugRadioItemProps {
 
 export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProps>(
   function TugRadioItem({ value, children, description, disabled }, ref) {
-    const { size, emphasis, disabled: groupDisabled, selectedValue, onSelect } =
+    const { size, variant, disabled: groupDisabled, selectedValue, onSelect } =
       React.useContext(TugRadioGroupContext);
 
     const isDisabled = disabled ?? groupDisabled;
@@ -450,8 +450,8 @@ export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProp
     // Hand-rolled radio item: the button carries the ARIA radio semantics
     // (`role="radio"` flows through TugButton's ARIA-role pass-through, since
     // "radio" is not one of TugButton's semantic theming roles) and the checked
-    // `data-state` the CSS keys on. The group itself is the single Tab stop
-    // ([P01]); items are never in the Tab order (`tabIndex={-1}`) — the movement
+    // `data-state` the CSS keys on. The group itself is the single Tab stop;
+    // items are never in the Tab order (`tabIndex={-1}`) — the movement
     // cursor (`data-key-cursor`) marks the current item, the ring stays on the
     // group. TugButton already emits `data-tug-focus="refuse"`, so clicking an
     // item selects without stealing the key view. Click funnels through
@@ -477,7 +477,7 @@ export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProp
         // A tile carries no dot: the checked state is the tile's own frame and
         // fill, and the item's content is the picture being chosen.
         icon={
-          emphasis === "tile" ? undefined : (
+          variant === "tile" ? undefined : (
             <span className="tug-radio-indicator" aria-hidden="true">
               <span className="tug-radio-dot" />
             </span>

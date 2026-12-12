@@ -208,7 +208,7 @@ export function TugPopupButtonDemo() {
         items={DEMO_POPUP_BUTTON_ITEMS}
       />
       {lastSelected !== null && (
-        <TugLabel size="2xs" emphasis="calm">{`Selected: ${lastSelected}`}</TugLabel>
+        <TugLabel size="2xs" volume="calm">{`Selected: ${lastSelected}`}</TugLabel>
       )}
     </div>
     </ResponderScope>
@@ -299,7 +299,7 @@ export function GalleryBadge() {
         <TugLabel className="cg-section-title">TugBadge — Sizes</TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">text only</TugLabel>
+            <TugLabel size="2xs" volume="calm">text only</TugLabel>
             <div className="cg-variant-row">
               <div className="cg-size-group">
                 {ALL_BADGE_SIZES.map((size) => (
@@ -311,7 +311,7 @@ export function GalleryBadge() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">icon + text</TugLabel>
+            <TugLabel size="2xs" volume="calm">icon + text</TugLabel>
             <div className="cg-variant-row">
               <div className="cg-size-group">
                 {ALL_BADGE_SIZES.map((size) => (
@@ -333,10 +333,10 @@ export function GalleryBadge() {
             <TugLabel className="cg-section-title">{`TugBadge — ${emphasis}`}</TugLabel>
             <div className="cg-matrix">
               <div className="cg-subtype-block">
-                <TugLabel size="2xs" emphasis="calm">text only</TugLabel>
+                <TugLabel size="2xs" volume="calm">text only</TugLabel>
                 {badgeRolesFor(emphasis).map((role) => (
                   <div key={role} className="cg-variant-row">
-                    <TugLabel size="2xs" emphasis="calm">{role}</TugLabel>
+                    <TugLabel size="2xs" volume="calm">{role}</TugLabel>
                     <div className="cg-size-group">
                       {ALL_BADGE_SIZES.map((size) => (
                         <TugBadge key={size} emphasis={emphasis} role={role} size={size}>
@@ -348,10 +348,10 @@ export function GalleryBadge() {
                 ))}
               </div>
               <div className="cg-subtype-block">
-                <TugLabel size="2xs" emphasis="calm">icon + text</TugLabel>
+                <TugLabel size="2xs" volume="calm">icon + text</TugLabel>
                 {badgeRolesFor(emphasis).map((role) => (
                   <div key={role} className="cg-variant-row">
-                    <TugLabel size="2xs" emphasis="calm">{role}</TugLabel>
+                    <TugLabel size="2xs" volume="calm">{role}</TugLabel>
                     <div className="cg-size-group">
                       {ALL_BADGE_SIZES.map((size) => (
                         <TugBadge key={size} emphasis={emphasis} role={role} size={size} icon={<Star />}>
@@ -375,7 +375,7 @@ export function GalleryBadge() {
         <TugLabel className="cg-section-title">TugBadge — Two-line layouts</TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">label-top — caption above value, with leading icon (status-bar parity)</TugLabel>
+            <TugLabel size="2xs" volume="calm">label-top — caption above value, with leading icon (status-bar parity)</TugLabel>
             <div className="cg-variant-row" data-testid="badge-label-top-row">
               {TWO_LINE_BADGE_CHIPS.map((chip) => (
                 <TugBadge
@@ -393,7 +393,7 @@ export function GalleryBadge() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">content-top — value above caption</TugLabel>
+            <TugLabel size="2xs" volume="calm">content-top — value above caption</TugLabel>
             <div className="cg-variant-row" data-testid="badge-content-top-row">
               {TWO_LINE_BADGE_CHIPS.map((chip) => (
                 <TugBadge
@@ -411,7 +411,7 @@ export function GalleryBadge() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">label-top — size ramp (two-line height scale, 2xs → 2xl)</TugLabel>
+            <TugLabel size="2xs" volume="calm">label-top — size ramp (two-line height scale, 2xs → 2xl)</TugLabel>
             <div className="cg-variant-row" data-testid="badge-two-line-size-ramp">
               <div className="cg-size-group">
                 {ALL_BADGE_SIZES.map((size) => (
@@ -431,7 +431,7 @@ export function GalleryBadge() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">label-top — across emphases</TugLabel>
+            <TugLabel size="2xs" volume="calm">label-top — across emphases</TugLabel>
             <div className="cg-variant-row" data-testid="badge-two-line-emphases">
               {ALL_BADGE_EMPHASES.map((emphasis) => (
                 <TugBadge
@@ -449,7 +449,7 @@ export function GalleryBadge() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">single — the one-row pill, unchanged</TugLabel>
+            <TugLabel size="2xs" volume="calm">single — the one-row pill, unchanged</TugLabel>
             <div className="cg-variant-row" data-testid="badge-single-row">
               {TWO_LINE_BADGE_CHIPS.map((chip) => (
                 <TugBadge key={chip.label} emphasis="tinted" role={chip.role} size="md" icon={chip.icon}>
@@ -466,7 +466,7 @@ export function GalleryBadge() {
       {/* ---- Width-stabilized slot ---- */}
       <div className="cg-section">
         <TugLabel className="cg-section-title">TugBadge — Width-stabilized slot</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">
+        <TugLabel size="2xs" volume="calm">
           A rate-limit chip reserves the wider of its two faces so cycling the value never shifts Z4B layout ([R01]).
         </TugLabel>
         <div className="cg-variant-row">

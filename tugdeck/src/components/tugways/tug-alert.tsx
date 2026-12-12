@@ -62,8 +62,8 @@
 import "./tug-alert.css";
 
 import React from "react";
-// Plain Dialog, not AlertDialog ([P13] of the keyboard-as-engine-state
-// plan): AlertDialog.Content force-focuses its Cancel button on open from
+// Plain Dialog, not AlertDialog (the keyboard is engine
+// state): AlertDialog.Content force-focuses its Cancel button on open from
 // an internal composed handler that runs regardless of the user handler's
 // `preventDefault` — a raw focus write the engine cannot prevent, only
 // correct (one ledgered steal per alert open, forever). Dialog.Content's
@@ -384,7 +384,7 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
       },
     });
 
-    // Engine focus trap ([P06]): the alert is the last dismissable surface that
+    // Engine focus trap: the alert is the last dismissable surface that
     // sat entirely outside the engine model — "single authority" is false while
     // it does. Push a trapped mode while open so the engine's Escape ladder owns
     // its Escape (calling `handleCancelAction`, the same cancel its CANCEL_DIALOG
@@ -611,11 +611,11 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
     const richRows =
       mode === "choose" && actionButtons.some((b) => b.description || b.icon);
 
-    // ---- Focus language ([P14]/[P22]/[P23]) ----
+    // ---- Focus language ----
     // Author the controls into a focus group so Tab walks them, declare the arrow
     // plane (registered inside the trap's FocusModeScope by AlertSpatialOrder), and
     // seed the engine key view on the default control at open — the ring rests
-    // there and the default button promotes to its live/filled style ([P14]).
+    // there and the default button promotes to its live/filled style.
     // Danger keeps Return safe by defaulting to Cancel when present.
     const focusManager = useFocusManager();
     const buttonFocusGroup = React.useId();
@@ -742,18 +742,18 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
             data-slot="tug-alert"
             {...rest}
             // The alertdialog semantics AlertDialog used to provide, kept
-            // explicit on the plain Dialog primitive ([P13]): the role, and
+            // explicit on the plain Dialog primitive: the role, and
             // outside interactions never dismiss — the user must respond.
             role="alertdialog"
             onInteractOutside={(e) => e.preventDefault()}
             onMouseDown={suppressButtonFocusShift}
-            // The engine seeds the default button as the key view ([P14]); stop
+            // The engine seeds the default button as the key view; stop
             // Radix's own first-focusable walk so the two don't fight.
             onOpenAutoFocus={handleOpenAutoFocus}
-            // [P03] Suppress Radix's own Escape — the engine's Escape ladder owns
+            // Suppress Radix's own Escape — the engine's Escape ladder owns
             // it via the trap's `onEscapeDismiss` (above).
             onEscapeKeyDown={(e) => e.preventDefault()}
-            // [P06] The trap is the single close-focus DOM writer at teardown.
+            // The trap is the single close-focus DOM writer at teardown.
             onCloseAutoFocus={onCloseAutoFocus}
             onKeyDown={(e) => {
               // Cmd+. dismisses (macOS convention) — treat as cancel. Stays
@@ -765,7 +765,7 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
             }}
           >
             <FocusModeScope>
-            {/* The alert's own key sink ([P13]): Radix AlertDialog's trapped
+            {/* The alert's own key sink: Radix AlertDialog's trapped
                 FocusScope refocuses into itself whenever focus leaves it, so
                 the engine's park must land INSIDE the jail — the engine
                 always parks at the innermost mounted sink (see
@@ -918,9 +918,9 @@ interface AlertChoiceListProps {
 
 /**
  * The rich chooser's selectable row list. One item-container stop in the alert's
- * Tab walk ([P01]/[P03]): Tab lands the ring on the whole list, arrows move a
+ * Tab walk: Tab lands the ring on the whole list, arrows move a
  * movement cursor that live-commits the highlight, Space selects the cursor row,
- * and Enter bubbles to the ringed OK ([P24] — `commitOnEnter` off). Rows paint
+ * and Enter bubbles to the ringed OK (`commitOnEnter` off). Rows paint
  * the list idiom (`flush` `TugListRow`, the selection blue on the highlighted
  * row) rather than buttons — a click only highlights; OK commits. Mounts INSIDE
  * the alert's `FocusModeScope` (like `AlertSpatialOrder`) so its

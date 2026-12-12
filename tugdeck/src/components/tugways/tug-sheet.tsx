@@ -202,8 +202,8 @@ export { SHADE_HEIGHT_DOMAIN } from "./shade-height";
  *                    whose two halves differ because its two halves are
  *                    different events — it rises when the card opens and
  *                    settles when the card folds.
- *   - `"shade"`      NOT just a transition — a distinct panel geometry
- *                    ([P17]): full slot width, top-anchored, rendered IN
+ *   - `"shade"`      NOT just a transition — a distinct panel geometry:
+ *                    full slot width, top-anchored, rendered IN
  *                    PLACE (no pane-frame portal) inside a positioned
  *                    wrapper the consumer provides, with a bottom grabber
  *                    that drags the height fraction (persisted via
@@ -232,7 +232,7 @@ export type TugSheetPresentation =
   // For a surface that is not an arrival of its own. A picker that IS the card
   // it stands in has nothing to slide in over — the card's own arrival is the
   // motion, and a second slide on top of it is the beat the user reads as the
-  // surface being late ([P07]). The same on the way out: the card departs and
+  // surface being late. The same on the way out: the card departs and
   // takes the panel with it, so an exit animation here would be a panel
   // animating inside a frame that is itself fading.
   //
@@ -759,7 +759,7 @@ export function TugSheetTrigger({ asChild = true, children }: TugSheetTriggerPro
  * tone color — `"agent"` is the violet the Z4B agent chips carry, so the
  * permission/model/effort picker sheets read as agent surfaces.
  */
-export type TugSheetIconRole = Extract<TugTone, "muted" | "agent" | "accent" | "active" | "caution" | "danger" | "data" | "success">;
+export type TugSheetIconTone = Extract<TugTone, "muted" | "agent" | "accent" | "active" | "caution" | "danger" | "data" | "success">;
 
 /* ---------------------------------------------------------------------------
  * Exclusivity
@@ -833,7 +833,7 @@ export interface TugSheetFaceProps extends TugSheetPanelElementProps {
    * Color role for {@link icon}. Defaults to `"muted"`. Pass `"agent"` for the
    * Z4B picker sheets so the icon carries the agent tone.
    */
-  iconTone?: TugSheetIconRole;
+  iconTone?: TugSheetIconTone;
   /**
    * Optional description text (wired to aria-describedby).
    */
@@ -944,8 +944,8 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    */
   maxHostFraction?: number;
   /**
-   * Disposition toward an enclosing focus cycle on a **committed** close ([P15]
-   * generalized to sub-surfaces). `"retain"` (default) pops normally — the cycle
+   * Disposition toward an enclosing focus cycle on a **committed** close
+   * (generalized to sub-surfaces). `"retain"` (default) pops normally — the cycle
    * stays, focus returns to the originating stop. `"relinquish"` cascade-pops the
    * enclosing cycle so it exits to its resting destination. Honored only when
    * `getResult()` reports a committed value at close; a cancel always retains.
@@ -972,7 +972,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    */
   shadeAutoSize?: boolean;
   /**
-   * Which edge of the slot the `shade` presentation anchors to ([P17]).
+   * Which edge of the slot the `shade` presentation anchors to.
    * `"top"` (default) is the window-shade drop from the header; `"bottom"`
    * mirrors it — the shade is pinned to the slot's bottom edge (the top of
    * the Z2 status bar) and rises upward over the transcript, with a
@@ -982,7 +982,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    */
   shadeAnchor?: "top" | "bottom";
   /**
-   * Present the shade WITHOUT claiming focus ([P17] passive shade). The scrim
+   * Present the shade WITHOUT claiming focus (the passive shade). The scrim
    * and the transcript-inert modality still apply, but the shade installs no
    * focus trap, does not auto-focus its content on open, and restores nothing
    * on close — focus stays wherever it was (the live prompt entry below the
@@ -1036,7 +1036,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    * Selector (queried within the host pane chrome) for the element that goes
    * `inert` while the sheet is open. Defaults to `.tug-pane-body` — the
    * whole-pane-body modal contract. The `shade` presentation passes a
-   * narrower region ([P17]'s carve-out: the transcript slot, leaving the
+   * narrower region (the shade's carve-out: the transcript slot, leaving the
    * prompt entry live).
    */
   modalScopeSelector?: string;
@@ -1125,7 +1125,7 @@ export interface TugSheetPanelProps extends TugSheetFaceProps {
   /**
    * Wraps the header + body interior. The live sheet supplies its
    * `<ResponderScope>`; a caller with no chain to register into supplies
-   * nothing ([P09]).
+   * nothing.
    */
   wrapInterior?: (interior: React.ReactNode) => React.ReactNode;
   /** Rendered inside the panel box after the interior — the resize handles. */
@@ -1147,7 +1147,7 @@ export interface TugSheetPanelProps extends TugSheetFaceProps {
  *
  * It is one component because the height measured before a card commits and the
  * height the live sheet reports have to be the same box by construction rather
- * than by two authors keeping two trees in step ([P01]).
+ * than by two authors keeping two trees in step.
  */
 export function TugSheetPanel({
   panelRef,
@@ -1430,7 +1430,7 @@ export function TugSheetContent({
     [responderRef],
   );
 
-  // Engine focus trap ([P03]/[#cfrunloop-model]): push a trapped focus mode
+  // Engine focus trap ([#cfrunloop-model]): push a trapped focus mode
   // while the sheet is open so the Tab walk is scoped to the sheet and the key
   // view is captured at open and restored to the opener on dismiss. This is the
   // engine's logical scope, and it works *alongside* the Radix `FocusScope`
@@ -1443,7 +1443,7 @@ export function TugSheetContent({
   // focusables, so a form sheet relies on Radix to keep Tab inside it). The
   // sheet body is wrapped in `FocusModeScope` so any engine focusable inside it
   // joins this mode.
-  // Close disposition toward an enclosing focus cycle ([P15] generalized).
+  // Close disposition toward an enclosing focus cycle (generalized).
   // Resolved during render from the live close state: once `open` has flipped
   // false AND this was a committed close (`getResult()` reports a value) AND the
   // consumer asked to relinquish, the trap's pop relinquishes the enclosing cycle
@@ -1468,7 +1468,7 @@ export function TugSheetContent({
   // `mounted` becomes true when open goes true, and false only after the exit animation completes.
   const [mounted, setMounted] = useState(false);
   const { FocusModeScope } = useFocusTrap({
-    // Passive shade ([P17]): no trap — focus stays in the live prompt entry
+    // Passive shade: no trap — focus stays in the live prompt entry
     // below the shade, which is the message editor for the commit route.
     //
     // Active while the panel is ON SCREEN — open, or still exiting — not only
@@ -1480,7 +1480,7 @@ export function TugSheetContent({
     active: (open || mounted) && !shadePassive,
     closeDisposition: closeDispositionRef,
     deferDomFocusToTeardown: true,
-    // [P01] The engine's Escape ladder owns the sheet's Escape now: when the
+    // The engine's Escape ladder owns the sheet's Escape now: when the
     // sheet's trap is the top mode, the ladder calls this instead of the sheet's
     // own `handleKeyDown` Escape branch (deleted below). ⌘. stays chain-routed.
     onEscapeDismiss: requestCancel,
@@ -1529,7 +1529,7 @@ export function TugSheetContent({
   // where the panel is not. So the clamps re-run on the shown transition —
   // one forced read per OPEN sheet on a switch, which is rare and cheap.
   const layerShown = useSpaceLayerShown();
-  // The shade's own scrim element ([P17]); the enter/exit effects fade it in
+  // The shade's own scrim element; the enter/exit effects fade it in
   // step with the roll (out a beat sooner, so it reads as gone on landing).
   const shadeScrimRef = useRef<HTMLDivElement | null>(null);
 
@@ -1576,7 +1576,7 @@ export function TugSheetContent({
   // `tug-sheet.css` bottom-aligns the panel within it and caps its height to
   // that band.
   //
-  // Re-measured on four occasions and not one more ([B07], [P07]): on open,
+  // Re-measured on four occasions and not one more ([B07]): on open,
   // on window resize, once when the deck's settle ends, and when this pane's
   // workspace becomes the shown one. The fourth is not a new appetite for
   // measurement but the other side of the refusal below: a hidden workspace
@@ -1895,7 +1895,7 @@ export function TugSheetContent({
     }
     window.addEventListener("resize", measure);
     // The frame and the canvas are no longer watched, for the reason the
-    // bottom-anchor effect above states at length ([B07], [P07], [F06]): they
+    // bottom-anchor effect above states at length ([B07], [F06]): they
     // are the boxes a settle tweens, and this cap re-measured on every frame
     // of one. The settle's end is where that measure lives now.
     canvas.addEventListener(IMPOSER_SETTLE_END, measure);
@@ -2357,7 +2357,7 @@ export function TugSheetContent({
   // (multiple sheets, future modal-class surfaces sharing the chrome).
   // No-op fallback when no TugPane ancestor is in scope. [D18]
   useLayoutEffect(() => {
-    // The shade owns its own scrim element scoped to its slot ([P17]) —
+    // The shade owns its own scrim element scoped to its slot —
     // raising the whole-pane scrim would dim the live prompt entry.
     if (!open || presentation === "shade") return;
     paneScrim.show();
@@ -2442,7 +2442,7 @@ export function TugSheetContent({
   // (also used by `ControlBar`); the trigger capture below stays here
   // because focus-restore-on-close is sheet-specific.
   // The `modalScopeSelector` narrows the inert region below the whole pane
-  // body (the shade's transcript-only carve-out, [P17]).
+  // body (the shade's transcript-only carve-out).
   const paneBody = useMemo(
     () =>
       modalScopeSelector !== undefined
@@ -2459,7 +2459,7 @@ export function TugSheetContent({
   usePaneInert(shadeModeless ? null : paneBody, open);
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    // Escape is owned by the engine's Escape ladder ([P02]) via the trap's
+    // Escape is owned by the engine's Escape ladder via the trap's
     // `onEscapeDismiss` (= `requestCancel`); the sheet no longer handles it here.
     // ⌘. stays the force-dismiss chord, chain-routed exactly as before (#non-goals).
     if (isCancelChordEvent(e)) {
@@ -2469,7 +2469,7 @@ export function TugSheetContent({
   }
 
   function handleMountAutoFocus(e: Event) {
-    // Passive shade ([P17]): never claim focus on open — the composer below the
+    // Passive shade: never claim focus on open — the composer below the
     // shade keeps the caret. Stop Radix from focusing the first tabbable.
     if (shadePassive) {
       e.preventDefault();
@@ -2489,13 +2489,13 @@ export function TugSheetContent({
   }
 
   function handleUnmountAutoFocus(e: Event) {
-    // Passive shade ([P17]): the composer never lost focus, so there is nothing
+    // Passive shade: the composer never lost focus, so there is nothing
     // to restore — leave the caret where it is and stop Radix's trigger refocus.
     if (shadePassive) {
       e.preventDefault();
       return;
     }
-    // Relinquish disposition ([P15] generalized): the engine's
+    // Relinquish disposition (generalized): the engine's
     // `relinquishFocusMode` (fired by the trap's pop) is the single close-focus
     // authority — it exits the enclosing cycle to its resting destination. The
     // sheet must NOT also restore the opener (the chip), or it would race that
@@ -2531,7 +2531,7 @@ export function TugSheetContent({
     focusManager?.focusKeyView();
   }
 
-  // ---- Shade height fraction ([P17], ported from TugShade) ----
+  // ---- Shade height fraction (ported from TugShade) ----
   //
   // Persisted fraction via tugbank ([L02]); re-renders when any shade
   // sharing the key commits a new height. The drag writes the fraction
@@ -2582,7 +2582,7 @@ export function TugSheetContent({
 
   if (!mounted) return null;
 
-  // ---- Shade presentation ([P17]) — rendered in place, no portal ----
+  // ---- Shade presentation — rendered in place, no portal ----
   //
   // The consumer mounts this inside a positioned wrapper over the region
   // the shade covers (the Session card's view slot pane). The scrim fills
@@ -2717,8 +2717,7 @@ export function TugSheetContent({
             onMouseDown={suppressButtonFocusShift}
             // The responder scope wraps the header and body, inside the panel
             // box — where it has always been. It is passed in rather than
-            // built by the panel so a caller without a chain can leave it out
-            // ([P09]).
+            // built by the panel so a caller without a chain can leave it out.
             wrapInterior={(interior) => <ResponderScope>{interior}</ResponderScope>}
             trailing={
               /* Drag-resize handles (pane-style edge/corner strips). Absolutely
@@ -2846,9 +2845,9 @@ export interface ShowSheetOptions {
   icon?: React.ReactNode;
   /**
    * Color role for {@link icon}. Defaults to `"muted"`; pass `"agent"` for the
-   * Z4B picker sheets. See {@link TugSheetIconRole}.
+   * Z4B picker sheets. See {@link TugSheetIconTone}.
    */
-  iconTone?: TugSheetIconRole;
+  iconTone?: TugSheetIconTone;
   /** Optional description (wired to aria-describedby). */
   description?: string;
   /**
@@ -2952,7 +2951,7 @@ export interface ShowSheetOptions {
   cascadeTargetId?: string;
   /**
    * Disposition toward an enclosing focus cycle when this sheet is opened from a
-   * cycle stop and **commits** a value ([P15] generalized to sub-surfaces). Only
+   * cycle stop and **commits** a value (generalized to sub-surfaces). Only
    * a committed close (the `close(result)` promise resolves with a value) honors
    * it; a cancel always retains. Default `"retain"`.
    *

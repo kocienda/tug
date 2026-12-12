@@ -407,7 +407,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
     onCloseRef.current();
   }, []);
 
-  // Engine focus trap ([P04] / [Q02]): the hand-rolled editor context menu joins
+  // Engine focus trap ([Q02]): the hand-rolled editor context menu joins
   // the engine model for STACK PRESENCE + Escape arbitration only. It keeps the
   // editor focused for its whole lifecycle (items mousedown-preventDefault), so it
   // needs NO close-focus teardown writer — `onCloseAutoFocus` is unused and the

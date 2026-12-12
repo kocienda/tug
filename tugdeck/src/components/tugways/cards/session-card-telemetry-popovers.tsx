@@ -401,7 +401,7 @@ function TurnEntryPair({
  */
 function RequestPreview({ turn }: { turn: { messages: ReadonlyArray<Message> } }): React.ReactElement {
   return (
-    <TugLabel className="session-popover-row-request" mono emphasis="calm">
+    <TugLabel className="session-popover-row-request" mono volume="calm">
       {requestPreviewText(turn)}
     </TugLabel>
   );

@@ -56,7 +56,7 @@ import { CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
-import type { TugInlineDialogIconRole } from "@/components/tugways/tug-inline-dialog";
+import type { TugInlineDialogIconTone } from "@/components/tugways/tug-inline-dialog";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { LANDING_WORDS } from "@/components/tugways/cards/prompt-entry";
 import type { LandingMode, LandingSnapshot } from "@/lib/landing-mode";
@@ -236,7 +236,7 @@ function toneIcon(tone: ShadeNoticeTone): React.ReactElement {
 }
 
 /** Which `TugInlineDialog` icon tint a tone wears. */
-function iconToneForTone(tone: ShadeNoticeTone): TugInlineDialogIconRole {
+function iconToneForTone(tone: ShadeNoticeTone): TugInlineDialogIconTone {
   switch (tone) {
     case "danger":
       return "danger";

@@ -118,8 +118,8 @@ export interface TugValueInputProps
    */
   componentStatePreservationKey?: string;
 
-  // ---- Focus engine ([P02]) ----
-  /** Author this input into a focus group so Tab reaches it ([P02]). When set,
+  // ---- Focus engine ----
+  /** Author this input into a focus group so Tab reaches it. When set,
    *  the input registers as a Tab stop; arrows step the value (the input owns
    *  them natively, so the spatial plane yields). */
   focusGroup?: string;

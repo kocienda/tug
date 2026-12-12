@@ -8,7 +8,7 @@
 import React from "react";
 import { Tag, Info, AlertTriangle, Star, Folder } from "lucide-react";
 import { TugLabel } from "@/components/tugways/tug-label";
-import type { TugLabelEmphasis, TugLabelSize } from "@/components/tugways/tug-label";
+import type { TugLabelSize, TugLabelVolume } from "@/components/tugways/tug-label";
 import { TugInput } from "@/components/tugways/tug-input";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -24,7 +24,7 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
 const ALL_SIZES: TugLabelSize[] = ["sm", "md", "lg"];
 
-const ALL_EMPHASES: TugLabelEmphasis[] = ["shout", "strong", "normal", "proposal", "calm", "whisper"];
+const ALL_VOLUMES: TugLabelVolume[] = ["shout", "strong", "normal", "proposal", "calm", "whisper"];
 
 const LONG_TEXT =
   "This is a long label that demonstrates multiline text wrapping behavior when the content exceeds the available width of the container element";
@@ -54,13 +54,13 @@ export function GalleryLabel() {
 
       <TugSeparator />
 
-      {/* ---- Emphasis Variants ---- */}
+      {/* ---- Volumes ---- */}
       <div className="cg-section">
-        <TugLabel className="cg-section-title">TugLabel — Emphasis Variants</TugLabel>
+        <TugLabel className="cg-section-title">TugLabel — Volumes</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
-          {ALL_EMPHASES.map((emphasis) => (
-            <TugLabel key={emphasis} emphasis={emphasis}>
-              {`Emphasis: ${emphasis}`}
+          {ALL_VOLUMES.map((volume) => (
+            <TugLabel key={volume} volume={volume}>
+              {`Volume: ${volume}`}
             </TugLabel>
           ))}
         </div>
@@ -120,11 +120,11 @@ export function GalleryLabel() {
         <TugLabel className="cg-section-title">TugLabel — Multiline Wrapping</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
-            <TugLabel size="2xs" emphasis="calm">No maxLines — wraps freely:</TugLabel>
+            <TugLabel size="2xs" volume="calm">No maxLines — wraps freely:</TugLabel>
             <TugLabel>{LONG_TEXT}</TugLabel>
           </div>
           <div>
-            <TugLabel size="2xs" emphasis="calm">maxLines=2, no ellipsis:</TugLabel>
+            <TugLabel size="2xs" volume="calm">maxLines=2, no ellipsis:</TugLabel>
             <TugLabel maxLines={2} ellipsis="none">{LONG_TEXT}</TugLabel>
           </div>
         </div>
@@ -137,15 +137,15 @@ export function GalleryLabel() {
         <TugLabel className="cg-section-title">TugLabel — Ellipsis: End (CSS line-clamp)</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
-            <TugLabel size="2xs" emphasis="calm">maxLines=1:</TugLabel>
+            <TugLabel size="2xs" volume="calm">maxLines=1:</TugLabel>
             <TugLabel maxLines={1} ellipsis="end">{LONG_TEXT}</TugLabel>
           </div>
           <div>
-            <TugLabel size="2xs" emphasis="calm">maxLines=2:</TugLabel>
+            <TugLabel size="2xs" volume="calm">maxLines=2:</TugLabel>
             <TugLabel maxLines={2} ellipsis="end">{LONG_TEXT}</TugLabel>
           </div>
           <div>
-            <TugLabel size="2xs" emphasis="calm">maxLines=3:</TugLabel>
+            <TugLabel size="2xs" volume="calm">maxLines=3:</TugLabel>
             <TugLabel maxLines={3} ellipsis="end">{LONG_TEXT}</TugLabel>
           </div>
         </div>
@@ -158,11 +158,11 @@ export function GalleryLabel() {
         <TugLabel className="cg-section-title">TugLabel — Ellipsis: Start</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
-            <TugLabel size="2xs" emphasis="calm">File path, maxLines=1:</TugLabel>
+            <TugLabel size="2xs" volume="calm">File path, maxLines=1:</TugLabel>
             <TugLabel maxLines={1} ellipsis="start" icon={<Folder />}>{PATH_TEXT}</TugLabel>
           </div>
           <div>
-            <TugLabel size="2xs" emphasis="calm">Long text, maxLines=2:</TugLabel>
+            <TugLabel size="2xs" volume="calm">Long text, maxLines=2:</TugLabel>
             <TugLabel maxLines={2} ellipsis="start">{LONG_TEXT}</TugLabel>
           </div>
         </div>
@@ -175,11 +175,11 @@ export function GalleryLabel() {
         <TugLabel className="cg-section-title">TugLabel — Ellipsis: Middle</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "280px" }}>
           <div>
-            <TugLabel size="2xs" emphasis="calm">File path, maxLines=1:</TugLabel>
+            <TugLabel size="2xs" volume="calm">File path, maxLines=1:</TugLabel>
             <TugLabel maxLines={1} ellipsis="middle" icon={<Folder />}>{PATH_TEXT}</TugLabel>
           </div>
           <div>
-            <TugLabel size="2xs" emphasis="calm">Long text, maxLines=2:</TugLabel>
+            <TugLabel size="2xs" volume="calm">Long text, maxLines=2:</TugLabel>
             <TugLabel maxLines={2} ellipsis="middle">{LONG_TEXT}</TugLabel>
           </div>
         </div>

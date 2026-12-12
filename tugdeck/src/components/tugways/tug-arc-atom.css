@@ -1,6 +1,8 @@
 /* tug-arc-atom.css — the atom's seat. The pill itself is
    `session-identity.css`'s chip skin, reached through ArcSigil. */
 
+/* @tug-pairings: none — layout only; the atom's face is drawn by the pill it seats */
+
 .tug-arc-atom {
   display: inline-flex;
   align-items: center;

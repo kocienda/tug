@@ -52,7 +52,7 @@ export function GalleryTugPopupList() {
                 <TugPopupListItem
                   key={item.name}
                   indicator={item.done ? <CircleCheck size={12} /> : <Circle size={12} />}
-                  trailing={<TugLabel size="2xs" emphasis="calm">open</TugLabel>}
+                  trailing={<TugLabel size="2xs" volume="calm">open</TugLabel>}
                 >
                   <TugPopupListItemText primary={item.name} meta={item.meta} />
                 </TugPopupListItem>
@@ -84,7 +84,7 @@ export function GalleryTugPopupList() {
       <div className="cg-section">
         <TugLabel className="cg-section-title">kind="state", a grid with a summary</TugLabel>
         <div style={frameBox}>
-          <TugPopupListFrame kind="state" title="Session" footer={<TugLabel size="2xs" emphasis="calm">footer</TugLabel>}>
+          <TugPopupListFrame kind="state" title="Session" footer={<TugLabel size="2xs" volume="calm">footer</TugLabel>}>
             <TugPopupListGrid rows={GRID_ROWS} summary={GRID_SUMMARY} />
           </TugPopupListFrame>
         </div>

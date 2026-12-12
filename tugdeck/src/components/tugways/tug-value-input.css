@@ -63,7 +63,7 @@ body {
   border-color: var(--tugx-value-input-border-focus);
 }
 
-/* ---- Focus language — leaf behind-tint ([P01]) ----
+/* ---- Focus language — leaf behind-tint ----
    The value input IS the focusable, so the global leaf ring already wraps it. The
    leaf signature adds a faint action wash over the field's focus background on
    keyboard focus only (the [Q02] technique). No validation axis here, so it rides

@@ -54,7 +54,7 @@ export function GalleryTugStepRow() {
           <TugStepRow
             status="busy"
             label="With a body"
-            body={<TugLabel size="2xs" emphasis="calm">Body content sits under the label.</TugLabel>}
+            body={<TugLabel size="2xs" volume="calm">Body content sits under the label.</TugLabel>}
           />
         </ul>
       </div>

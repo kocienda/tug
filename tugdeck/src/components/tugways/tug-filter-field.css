@@ -17,6 +17,20 @@
  * and a distinct treatment on a selected row.
  */
 
+/* @tug-pairings {
+  --tug7-element-global-border-normal-accent-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                           | Role       | Context                                                        |
+ * |-------------------------------------------------|---------------------------------------------------|------------|----------------------------------------------------------------|
+ * | --tug7-element-global-border-normal-accent-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-filter-mark, ::highlight(tug-filter-mark) (background, 55% wash via --tugx-filter-mark-bg) |
+ *
+ * The matched text keeps the row's own colour over the translucent wash; its
+ * contrast is the row's pairing.
+ */
+
 .tug-filter-field {
   --tugx-filter-field-clear-inset: var(--tug-space-2xs);
   --tugx-filter-field-clear-width: 1.25rem;

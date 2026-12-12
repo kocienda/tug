@@ -53,7 +53,7 @@ export function GalleryTugEditorContextMenu() {
       <div className="cg-section">
         <TugLabel className="cg-section-title">Items, separator, section label</TugLabel>
         <div style={targetStyle} onContextMenu={onContextMenu}>
-          <TugLabel size="2xs" emphasis="calm">Right-click here</TugLabel>
+          <TugLabel size="2xs" volume="calm">Right-click here</TugLabel>
         </div>
         <TugEditorContextMenu open={at !== null} x={at?.x ?? 0} y={at?.y ?? 0} items={ITEMS} onClose={onClose} />
       </div>

@@ -130,7 +130,7 @@ export interface TugSlotProps
   /** Accessible label. Required on the interactive form. */
   "aria-label"?: string;
   /**
-   * Focus group the interactive slot is authored into ([P02]). A slot inside a
+   * Focus group the interactive slot is authored into. A slot inside a
    * list row registers into the row's descend scope, so ArrowRight onto the row
    * reaches it; without a group the slot is pointer-only and the keyboard cannot
    * see it at all. Ignored on the exemplar form, which is not a control.

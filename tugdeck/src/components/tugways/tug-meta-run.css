@@ -7,6 +7,19 @@
    Laws: [L20] owns `--tugx-meta-run-*`; [L17] every alias resolves to a base
    token in one hop. */
 
+/* @tug-pairings {
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role          | Context                                      |
+ * |------------------------------------------------|---------------------------------------------------|---------------|----------------------------------------------|
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | informational | .tug-meta-run (color, via --tugx-meta-run-text) |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-default-rest | decorative    | the run's rule (via --tugx-meta-run-rule)    |
+ */
+
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
 
 body {

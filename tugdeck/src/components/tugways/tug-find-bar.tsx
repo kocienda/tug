@@ -141,7 +141,7 @@ export interface TugFindBarProps
   initialQuery?: string;
   /**
    * Authors the bar's four controls — query field, option group, Previous,
-   * Next — into the host's Tab walk ([P02]), at `focusOrderBase + 0…3`. A find
+   * Next — into the host's Tab walk, at `focusOrderBase + 0…3`. A find
    * bar is a surface a keyboard user has to be able to *work*, not just type
    * into: the option toggles change what the query means and the ↑ / ↓ pair is
    * the gesture Return duplicates. Omitted by hosts that have not authored a
@@ -382,7 +382,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
         holdsKeyboard: () => {
           const root = barRootRef.current;
           if (root === null) return false;
-          // Two registers, because the engine uses two ([P01]): a caret in the
+          // Two registers, because the engine uses two: a caret in the
           // query field is real DOM focus (`dom-granted`), while a ring on the
           // options or the ↑ / ↓ pair is `engine-routed` and parks
           // `activeElement` on the key sink outside the bar — for those the

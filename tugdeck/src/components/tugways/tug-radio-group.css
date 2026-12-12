@@ -15,7 +15,7 @@
  * | --tug7-element-radio-border-normal-off-hover       | --tug7-surface-control-primary-ghost-action-rest            | control       | .tug-radio-indicator (border-color) on hover                         |
  * | --tug7-element-radio-border-normal-off-disabled    | --tug7-surface-control-primary-ghost-action-rest            | informational | .tug-radio-indicator (border-color) when disabled                    |
  * | --tug7-element-field-text-normal-label-rest        | --tug7-surface-global-primary-normal-default-rest           | content       | .tug-radio-group-label (color)                                       |
- * | --tug7-element-global-text-normal-default-rest     | --tug7-surface-control-primary-tinted-action-rest           | content       | a checked tile's label ([data-emphasis="tile"])                      |
+ * | --tug7-element-global-text-normal-default-rest     | --tug7-surface-control-primary-tinted-action-rest           | content       | a checked tile's label ([data-variant="tile"])                       |
  *
  * Note: Item label text pairings are declared in tug-button.css — TugButton owns its own styling.
  * The radio indicator renders on a ghost-action button surface (transparent bg, shared with TugButton).
@@ -36,7 +36,7 @@
 
 /* When the group is an engine focus stop it wears the ring on its own bounds;
    inset the rows so the hover / keyboard-cursor row fill has breathing room and
-   doesn't smash into the ring ([P03]). Scoped to focus stops so radio groups in
+   doesn't smash into the ring. Scoped to focus stops so radio groups in
    forms keep flush-left alignment. */
 .tug-radio-group[data-tug-focusable] {
   padding: var(--tug-space-xs) var(--tug-space-sm);
@@ -162,7 +162,7 @@
 
 
 /* ============================================================================
-   Tile emphasis ([data-emphasis="tile"])
+   Tile variant ([data-variant="tile"])
    ----------------------------------------------------------------------------
    A tile has no dot — the item's own content is the picture being chosen, and
    the checked mark is the tile itself: an accent outline over a tinted fill.
@@ -170,13 +170,13 @@
    changes its colour rather than its size and the row never shifts.
    ========================================================================= */
 
-.tug-radio-group[data-emphasis="tile"] [data-slot="tug-radio-item"] {
+.tug-radio-group[data-variant="tile"] [data-slot="tug-radio-item"] {
   border: 1px solid transparent;
   border-radius: var(--tug-radius-sm);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-radio-group[data-emphasis="tile"]
+.tug-radio-group[data-variant="tile"]
   [data-slot="tug-radio-item"][data-state="checked"] {
   border-color: var(--tugx-radio-on-color);
   background-color: var(--tug7-surface-control-primary-tinted-action-rest);
@@ -187,7 +187,7 @@
    so the ring reads alone. On a tile the checked fill IS the selection, so it
    has to survive the cursor landing on it — restate it one level more
    specific. */
-.tug-radio-group[data-emphasis="tile"]
+.tug-radio-group[data-variant="tile"]
   [data-slot="tug-radio-item"][data-state="checked"][data-key-cursor] {
   border-color: var(--tugx-radio-on-color);
   background-color: var(--tug7-surface-control-primary-tinted-action-rest);
@@ -213,15 +213,15 @@
 /* @tug-renders-on: --tug7-surface-control-primary-ghost-action-rest */
 /* Pointer hover paints a row fill so the mouse target reads clearly. The
  * keyboard movement cursor is NO LONGER a row fill — under the focus language
- * it is the role-resolved RING on the cursor item ([P02]: the ring survives
+ * it is the role-resolved RING on the cursor item (the ring survives
  * atop a selection fill where the former neutral tint could not). So this rule
  * is hover-only; the cursor's ring comes from the global `[data-key-cursor]`
  * rule in `focus-ring.css`. */
 .tug-radio-group [data-slot="tug-radio-item"]:hover:not(:disabled):not([data-disabled]) {
   background-color: var(--tugx-key-cursor-surface);
 }
-/* …but the item that currently holds the KEYBOARD cursor already wears the ring
-   ([P02]); a pointer hover must not stack its fill on top — the fill band's edge
+/* …but the item that currently holds the KEYBOARD cursor already wears the ring;
+   a pointer hover must not stack its fill on top — the fill band's edge
    under the ring reads as a spurious second ring. The keyboard cursor is
    authoritative, so suppress the hover fill on the cursor item (the ring is the
    cue). Higher specificity than the hover rule above, so it wins. */
@@ -245,7 +245,7 @@
 }
 
 /* ============================================================================
-   Focus language — item-group treatment ([P01]/[P02]/[P03])
+   Focus language — item-group treatment
    ----------------------------------------------------------------------------
    The group is ONE Tab stop, and the WHOLE of its keyboard mark is the ring on
    the cursor ITEM (the global `[data-key-cursor]` rule). The group shows
@@ -267,7 +267,7 @@
   outline: none;
 }
 
-/* Cursor ring = the LEAF focus treatment ([P02], "ring + gap"): the standard
+/* Cursor ring = the LEAF focus treatment ("ring + gap"): the standard
    role-blue ring just OUTSIDE the row with a thin gap (`outline-offset: 1px`),
    matching choice/option and a focused button. The row carries no fill (the
    selection is the dot), so the ring always reads against the row; the thin
@@ -281,7 +281,7 @@
    the movement cursor it would flip to the solid `filled-action` fill. That
    promotion is meant for a descended ghost ACCESSORY (a list-row trash icon),
    not a radio row: a radio's cursor treatment is the ring (above) and its
-   selection is the dot, never a row fill ([P02]; gallery focus-language §5/§9).
+   selection is the dot, never a row fill (gallery focus-language §5/§9).
    The solid fill drowned the white dot and read far too intense. Hold the row at
    its resting ghost surface so only the ring + dot mark it. Group-scoped
    (specificity 0,3,0) so it outranks the button promotion (0,2,0) without

@@ -7,6 +7,8 @@
    ([L06]); it sets no colour and scopes no tokens of its own ([L20]).
    ----------------------------------------------------------------------------- */
 
+/* @tug-pairings: none — layout only; the section label and rows it groups own their colour */
+
 /* `box-sizing: border-box` and `width: 100%` override `.tug-box`'s default
    `width: fit-content` so each group fills its column. */
 .tug-settings-group {

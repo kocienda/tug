@@ -300,7 +300,7 @@
    dead is a difference in kind rather than a few percent of alpha. The base
    rule's opacity still applies on top.
 
-   Scoped to this component ([P08]): moving `--tugx-control-disabled-opacity`
+   Scoped to this component: moving `--tugx-control-disabled-opacity`
    or the theme files would restyle every disabled control in the app and
    re-open the light-theme accent/danger collision under CVD. */
 .tug-button-filled-accent:disabled,
@@ -1728,7 +1728,7 @@ body {
    chip / marker ("here is the thing Return will do"), which is exactly what a
    badge is. `primary`-at-rest and `TugBadge tinted` are intentionally one
    visual language — keep any retoning within the tinted/badge family (or move
-   both together). See [P14] (#p14-primary-emphasis).
+   both together).
    ========================================================================== */
 
 /* --- primary-action: rests as the badge/tinted chip, engages to the action fill --- */

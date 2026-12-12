@@ -9,10 +9,8 @@
  *
  * **One element, every surface.** The Changes shade's file rows, the `/commit`
  * receipt, and a commit's hover roster all render this, so a mark cannot be
- * one width here and another tone there. Before this component the hover
- * painted its own `A`/`M`/`D`/`R` in its own four tones beside a file row
- * spelling the same commit `N`/`M`/`D` in three — the same file, two
- * alphabets, two inches apart.
+ * one width here and another tone there, and a file never reads in two
+ * alphabets on two surfaces side by side.
  *
  * **Decorative by construction.** The letter is `aria-hidden`: it is a second
  * reading of a status the row already states in its provenance text and its

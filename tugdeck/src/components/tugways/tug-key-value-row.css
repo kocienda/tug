@@ -4,6 +4,8 @@
  * wins without an override.
  */
 
+/* @tug-pairings: none — layout only; the key and value labels own their colour */
+
 :where(.tug-key-value-row) {
   display: contents;
 }

@@ -91,7 +91,7 @@ export const BlockFieldRow: React.FC<BlockFieldRowProps> = ({
   >
     <TugLabel
       size="sm"
-      emphasis="calm"
+      volume="calm"
       className="tool-block-field-row-key"
     >
       {`${label}:`}

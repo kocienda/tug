@@ -5,6 +5,8 @@
  * the same ≈3-row height the retired `TugTextarea rows={3}` did ([L20]).
  */
 
+/* @tug-pairings: none — layout only; the text editor it composes owns its colour */
+
 .tug-message-editor {
   /* Reserve a ≈3-row resting height even when empty (the substrate otherwise
      opens at one row). `1lh` resolves at the `.cm-scroller` use site, matching

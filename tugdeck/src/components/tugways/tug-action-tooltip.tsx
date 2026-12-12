@@ -5,8 +5,7 @@
  * phrase saying what the control does, and beside it the chord that does the
  * same thing without the mouse. The phrase is authored at the call site; the
  * chord is never authored anywhere — it is read from the keymap registry
- * through `commandShortcut`, the single renderer for a displayed shortcut
- * ([P11]).
+ * through `commandShortcut`, the single renderer for a displayed shortcut.
  *
  * That asymmetry is the whole point. A hand-written "⌃⌘M" in a tooltip is a
  * second statement of a fact the command table already holds, and it has

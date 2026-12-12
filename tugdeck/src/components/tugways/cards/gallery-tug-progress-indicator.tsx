@@ -44,7 +44,7 @@ import {
 } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import {
   TugProgressIndicator,
-  type TugProgressIndicatorRole,
+  type TugProgressIndicatorTone,
   type TugProgressIndicatorState,
   type TugProgressIndicatorVariant,
   type TugProgressIndicatorPhaseVisual,
@@ -59,7 +59,7 @@ const VARIANTS: ReadonlyArray<TugProgressIndicatorVariant> = [
   "pie",
 ];
 
-const ROLES: ReadonlyArray<TugProgressIndicatorRole> = [
+const ROLES: ReadonlyArray<TugProgressIndicatorTone> = [
   "inherit",
   "action",
   "agent",
@@ -337,7 +337,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
           <TugLabel className="cg-section-title">
             pulsing-dot — breathing dot, ring on the fall
           </TugLabel>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             The inner dot eases between 0.35 and full size over a 2s cycle,
             traveling the whole swing every time. The ring is not on its own
             clock: it is lit a few degrees before top dead center — 27% of the
@@ -348,7 +348,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
             pulse weight — sharp for long enough to be read as sharp, soft by
             the time it is leaving.
           </TugLabel>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             **One variant, two treatments.** Below is every size the app asks
             this glyph for, with the surface that asks. At 16px and under it is
             the previous glyph's geometry exactly — same 0.5 dot ratio, same
@@ -392,7 +392,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
               ))}
             </div>
           </div>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             **Every state change is a transition, never a cut.** A real one
             lands on a frame nobody chose — a tool call finishes mid-breath,
             with a ring halfway through its travel — and the glyph has to arrive
@@ -406,7 +406,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
             the same idea inverted: the breath starts at the phase whose pose the
             dot already holds, and picks it up mid-stride.
           </TugLabel>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             The destination, at the {RAIL_SIZE}px the Cards card actually asks for:
             the leading slot of a Sessions row, over the row's own two-line
             type. Beside it the scale reference — the real Z5 submit button, a
@@ -446,7 +446,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
               </div>
             </div>
           </div>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             The shape axis. Both marks are the same glyph on the same breath —
             the diamond is the whole glyph TURNED, mark and pulse together.
             Same FIGURE is the rule, and it is geometry rather than taste: the
@@ -495,7 +495,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
               />
             </GalleryCell>
           </div>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             The knobs, each shown as the shipped value against the one
             alternative that makes the case for it. The turn cell IS a separate
             keyframe block — the envelope's shape lives in the stops, since an
@@ -625,7 +625,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
           <TugLabel className="cg-section-title">
             Value readout — showValue (determinate)
           </TugLabel>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             `showValue` renders the determinate value as a muted percentage at
             the trailing end of the row. For the bar it sits to the right of the
             flexing track; pair with `label` for the canonical labeled bar.
@@ -674,7 +674,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
           <TugLabel className="cg-section-title">
             Phase — phaseLabels + phaseVisual
           </TugLabel>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             The caller passes a free-form `phase` plus a `phaseLabels` map and a
             `phaseVisual` mapper; explicit `role` / `state` props override the
             mapper's return.
@@ -704,7 +704,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
           <TugLabel className="cg-section-title">
             Layout — glyphPosition × labelAlign="center" width-stabilize
           </TugLabel>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             The label cell sizes to the widest `phaseLabels` entry
             ("Disconnected"); the active label centers within that width — no
             layout jitter when the phase flips.

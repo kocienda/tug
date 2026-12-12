@@ -530,7 +530,7 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
                 <TugLabel
                   className="tug-list-row-subtitle"
                   size="sm"
-                  emphasis="calm"
+                  volume="calm"
                   maxLines={descriptionMaxLines ?? 1}
                 >
                   {description}

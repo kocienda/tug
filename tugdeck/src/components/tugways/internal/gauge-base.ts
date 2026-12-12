@@ -21,7 +21,7 @@ import type { TugDensity } from "../tug-vocabulary";
 import {
   computeFillRatio,
   effectiveFillRole,
-  type GaugeFillRole,
+  type GaugeFillTone,
   type GaugeThresholds,
 } from "../gauge-math";
 
@@ -66,7 +66,7 @@ export interface GaugeReading {
   /** The clamped fill fraction, 0..1. */
   ratio: number;
   /** The fill tone after thresholds: the root's `data-tone`. */
-  role: GaugeFillRole;
+  role: GaugeFillTone;
   /** The formatter, defaulted. */
   display: (value: number) => string;
   /** `value`, formatted. */

@@ -44,7 +44,7 @@ export type TugLabelIconTone = Extract<TugTone, "accent" | "action" | "agent" | 
 export type TugLabelAlign = "start" | "center" | "end";
 
 /**
- * TugLabel emphasis — a volume scale for how loud the label speaks.
+ * TugLabel volume — how loud the label speaks.
  *
  * - `shout`: bold + ALL CAPS.
  * - `strong`: bold.
@@ -58,10 +58,10 @@ export type TugLabelAlign = "start" | "center" | "end";
  * `proposal`, `calm`, and `whisper` paint
  * `--tug7-element-global-text-normal-muted-rest`; `whisper` adds italic and
  * `proposal` adds small caps + letter-spacing on top. When `role` is also set,
- * the emphasis color wins (source order in the cascade), so reach for `role`
+ * the volume color wins (source order in the cascade), so reach for `role`
  * when a role-driven accent should show through.
  */
-export type TugLabelEmphasis = "calm" | "normal" | "proposal" | "shout" | "strong" | "whisper";
+export type TugLabelVolume = "calm" | "normal" | "proposal" | "shout" | "strong" | "whisper";
 
 /** TugLabel props. */
 export interface TugLabelProps extends Omit<React.ComponentPropsWithoutRef<"label">, "children"> {
@@ -89,14 +89,14 @@ export interface TugLabelProps extends Omit<React.ComponentPropsWithoutRef<"labe
    */
   role?: TugLabelRole;
   /**
-   * Emphasis variant — a volume scale from `shout` (loudest) to
+   * Volume — how loud the label speaks, from `shout` (loudest) to
    * `whisper` (quietest). `proposal`, `calm`, and `whisper` all paint
    * the muted text token; `whisper` adds italic and `proposal` adds
    * small caps + letter-spacing (compact caption look).
-   * @selector .tug-label-emphasis-calm | .tug-label-emphasis-whisper | .tug-label-emphasis-strong | .tug-label-emphasis-shout | .tug-label-emphasis-proposal
+   * @selector .tug-label-volume-calm | .tug-label-volume-whisper | .tug-label-volume-strong | .tug-label-volume-shout | .tug-label-volume-proposal
    * @default "normal"
    */
-  emphasis?: TugLabelEmphasis;
+  volume?: TugLabelVolume;
   /**
    * Use monospace font.
    * @selector .tug-label-mono
@@ -189,7 +189,7 @@ export const TugLabel = React.forwardRef<HTMLLabelElement, TugLabelProps>(
       htmlFor,
       size = "md",
       role,
-      emphasis = "normal",
+      volume = "normal",
       mono = false,
       align = "start",
       maxLines,
@@ -315,7 +315,7 @@ export const TugLabel = React.forwardRef<HTMLLabelElement, TugLabelProps>(
       "tug-label",
       `tug-label-size-${size}`,
       role !== undefined && `tug-label-role-${role}`,
-      emphasis !== "normal" && `tug-label-emphasis-${emphasis}`,
+      volume !== "normal" && `tug-label-volume-${volume}`,
       mono && "tug-label-mono",
       align !== "start" && `tug-label-align-${align}`,
       disabled && "tug-label-disabled",

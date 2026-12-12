@@ -37,7 +37,7 @@ export function GalleryFileChooser() {
             aria-label="Directory chooser demo"
           />
           </DirHost>
-          <TugLabel size="xs" emphasis="calm">{`value: ${dir === "" ? "(empty)" : dir}`}</TugLabel>
+          <TugLabel size="xs" volume="calm">{`value: ${dir === "" ? "(empty)" : dir}`}</TugLabel>
         </div>
       </div>
 
@@ -56,7 +56,7 @@ export function GalleryFileChooser() {
             aria-label="File chooser demo"
           />
           </FileHost>
-          <TugLabel size="xs" emphasis="calm">{`value: ${file === "" ? "(empty)" : file}`}</TugLabel>
+          <TugLabel size="xs" volume="calm">{`value: ${file === "" ? "(empty)" : file}`}</TugLabel>
         </div>
       </div>
     </div>

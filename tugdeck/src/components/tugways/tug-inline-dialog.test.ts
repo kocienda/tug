@@ -4,7 +4,7 @@
  * `TugInlineDialog` is a presentation primitive — its observable
  * behaviour is its prop-to-DOM mapping plus a small set of exported
  * helpers (`iconToneSlot`, `shouldRenderOptions`, the
- * `TUG_INLINE_DIALOG_ICON_ROLES` enumeration). Per project policy
+ * `TUG_INLINE_DIALOG_ICON_TONES` enumeration). Per project policy
  * (pure-logic `bun:test` + real-app tests; no fake-DOM render tests),
  * the suite pins those helpers exhaustively. The visual layout +
  * the radio-group integration with `TugDialogButton` are vetted in
@@ -14,7 +14,7 @@
  * Coverage:
  *  - `iconToneSlot` — every declared role maps to its
  *    `--tugx-idialog-icon-{role}-color` slot.
- *  - `TUG_INLINE_DIALOG_ICON_ROLES` lists exactly the five expected
+ *  - `TUG_INLINE_DIALOG_ICON_TONES` lists exactly the five expected
  *    roles in declaration order.
  *  - `shouldRenderOptions` — `undefined` / `[]` → false; non-empty
  *    array → true.
@@ -26,11 +26,11 @@
 import { describe, it, expect } from "bun:test";
 
 import {
-  TUG_INLINE_DIALOG_ICON_ROLES,
+  TUG_INLINE_DIALOG_ICON_TONES,
   iconToneSlot,
   inlineDialogLayout,
   shouldRenderOptions,
-  type TugInlineDialogIconRole,
+  type TugInlineDialogIconTone,
   type TugInlineDialogOption,
 } from "./tug-inline-dialog";
 
@@ -40,26 +40,26 @@ import {
 
 describe("iconToneSlot", () => {
   it("maps every declared icon role to its --tugx-idialog-icon-{role}-color slot", () => {
-    const expected: Record<TugInlineDialogIconRole, string> = {
+    const expected: Record<TugInlineDialogIconTone, string> = {
       default: "--tugx-idialog-icon-default-color",
       caution: "--tugx-idialog-icon-caution-color",
       danger:  "--tugx-idialog-icon-danger-color",
       success: "--tugx-idialog-icon-success-color",
       info:    "--tugx-idialog-icon-info-color",
     };
-    for (const role of TUG_INLINE_DIALOG_ICON_ROLES) {
+    for (const role of TUG_INLINE_DIALOG_ICON_TONES) {
       expect(iconToneSlot(role)).toBe(expected[role]);
     }
   });
 });
 
 // ---------------------------------------------------------------------------
-// TUG_INLINE_DIALOG_ICON_ROLES — enumeration contract
+// TUG_INLINE_DIALOG_ICON_TONES — enumeration contract
 // ---------------------------------------------------------------------------
 
-describe("TUG_INLINE_DIALOG_ICON_ROLES", () => {
+describe("TUG_INLINE_DIALOG_ICON_TONES", () => {
   it("enumerates exactly the five declared roles in stable order", () => {
-    expect(TUG_INLINE_DIALOG_ICON_ROLES).toEqual([
+    expect(TUG_INLINE_DIALOG_ICON_TONES).toEqual([
       "default",
       "caution",
       "danger",

@@ -405,7 +405,7 @@ export function AiConfigEditor({
 
         <div className="ai-config-channels">
           <div className="ai-config-channel ai-config-channel-model">
-            <TugLabel size="md" emphasis="proposal" className="ai-config-caption">
+            <TugLabel size="md" volume="proposal" className="ai-config-caption">
               Model
             </TugLabel>
             {/* The test hook rides the wrapper, not the list: `TugListView`
@@ -450,7 +450,7 @@ export function AiConfigEditor({
           </div>
 
           <div className="ai-config-channel">
-            <TugLabel size="md" emphasis="proposal" className="ai-config-caption">
+            <TugLabel size="md" volume="proposal" className="ai-config-caption">
               Effort
             </TugLabel>
             {/* The stepped track spans exactly the current model's levels, so
@@ -479,7 +479,7 @@ export function AiConfigEditor({
           </div>
 
           <div className="ai-config-channel">
-            <TugLabel size="md" emphasis="proposal" className="ai-config-caption">
+            <TugLabel size="md" volume="proposal" className="ai-config-caption">
               Mode
             </TugLabel>
             <TugChoiceGroup

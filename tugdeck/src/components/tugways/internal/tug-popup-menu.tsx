@@ -319,7 +319,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     setOpenImpl.current(next);
   }, []);
 
-  // Engine focus trap ([P04]): the menu joins the engine model exactly as the
+  // Engine focus trap: the menu joins the engine model exactly as the
   // popover did, replacing the old service-popup binding. The trap captures the key
   // view + first responder at push (the binding's `captureOnOpen` snapshot), its
   // external-pointerdown observer is the binding's outside-click predicate, and
@@ -603,7 +603,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
           sideOffset={sideOffset}
           data-testid={dataTestId}
           onCloseAutoFocus={onCloseAutoFocus}
-          // [P03] Suppress Radix's own Escape — the engine's Escape ladder owns
+          // Suppress Radix's own Escape — the engine's Escape ladder owns
           // it via the trap's `onEscapeDismiss` (controlled close).
           onEscapeKeyDown={(e) => e.preventDefault()}
         >

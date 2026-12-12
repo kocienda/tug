@@ -1265,7 +1265,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
   cursor: grabbing;
 }
 
-/* One-shot activation flash ([P04]): a Cards card session row click fronts the
+/* One-shot activation flash: a Cards card session row click fronts the
    bound card and pulses an accent ring around its border. The class is added
    on the frame of whoever draws the pane — the card's own page, which stands
    opaque over the shell's stand-in, or the shell for a card whose page failed

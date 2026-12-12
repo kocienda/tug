@@ -252,10 +252,10 @@ export interface TugSliderProps
    */
   componentStatePreservationKey?: string;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this slider is authored into ([P02]). When set, the slider's
+   * Focus group this slider is authored into. When set, the slider's
    * **thumb** registers as a focusable and becomes a single stop in the engine's
    * Tab walk; when omitted, the thumb stays a plain native focus stop. Supplied
    * by the surface that owns the Tab order.
@@ -310,10 +310,10 @@ export const TugSlider = React.forwardRef<HTMLDivElement, TugSliderProps>(
     const boxDisabled = useTugBoxDisabled();
     const effectiveDisabled = disabled || boxDisabled;
 
-    // Focus-engine registration ([P01]): the slider's thumb is the keyboard
+    // Focus-engine registration: the slider's thumb is the keyboard
     // target, so it (not the wrapper) registers as the focusable when a surface
-    // authors the slider into a focus group ([P02]). The engine lands the key
-    // view on the thumb and the ring paints on keyboard focus ([P05]); arrow
+    // authors the slider into a focus group. The engine lands the key
+    // view on the thumb and the ring paints on keyboard focus; arrow
     // keys step the value natively (Radix). The Root keeps `data-tug-focus="refuse"`
     // so clicking the track/thumb doesn't move the key view.
     const autoFocusId = useId();
@@ -323,7 +323,7 @@ export const TugSlider = React.forwardRef<HTMLDivElement, TugSliderProps>(
       order: focusOrder,
       policy: focusPolicy,
       register: focusGroup !== undefined,
-      // The slider is a value control ([P25] / [#seam-arrow-matrix]): it captures
+      // The slider is a value control ([#seam-arrow-matrix]): it captures
       // its value axis (Left / Right) so the spatial plane yields those to the
       // native step; the cross axis (Up / Down) is left to the navigator, leaving
       // spatially where the layout declares a neighbour. A leaf (`container: "none"`)

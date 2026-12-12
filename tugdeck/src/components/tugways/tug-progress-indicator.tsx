@@ -100,13 +100,13 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import {
   progressRoleFillToken,
-  type TugProgressIndicatorRole,
+  type TugProgressIndicatorTone,
 } from "@/lib/progress-role-token";
 import { useMotionHold } from "@/lib/motion-guard/registry";
 import { useOffscreenPause } from "@/lib/motion-guard/offscreen";
 import { composeRefs } from "@/components/tugways/compose-refs";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
-import { TugLabel, type TugLabelEmphasis } from "@/components/tugways/tug-label";
+import { TugLabel, type TugLabelVolume } from "@/components/tugways/tug-label";
 import { useTugBoxDisabled } from "./internal/tug-box-context";
 import { TugProgressRing } from "./internal/tug-progress-ring";
 import { TugProgressBar } from "./internal/tug-progress-bar";
@@ -133,7 +133,7 @@ export type TugProgressIndicatorVariant =
  * without importing this component; they are re-exported here for every
  * component caller.
  */
-export { progressRoleFillToken, type TugProgressIndicatorRole };
+export { progressRoleFillToken, type TugProgressIndicatorTone };
 
 export type TugProgressIndicatorState =
   | "running"
@@ -163,7 +163,7 @@ export type TugProgressIndicatorLabelAlign = "start" | "center";
  * fields returned here.
  */
 export interface TugProgressIndicatorPhaseVisual {
-  readonly tone?: TugProgressIndicatorRole;
+  readonly tone?: TugProgressIndicatorTone;
   readonly state?: TugProgressIndicatorState;
   readonly shape?: TugProgressIndicatorShape;
 }
@@ -195,7 +195,7 @@ export function defaultProgressValueLabel(value: number, max: number): string {
  */
 function buildFillStyle(
   _variant: TugProgressIndicatorVariant,
-  role: TugProgressIndicatorRole,
+  role: TugProgressIndicatorTone,
 ): React.CSSProperties {
   const token = progressRoleFillToken(role);
   return {
@@ -214,7 +214,7 @@ function buildFillStyle(
  *   completed → success  (green — finished)
  *   aborted   → danger   (red — canceled / errored)
  */
-function defaultRoleForState(state: TugProgressIndicatorState): TugProgressIndicatorRole {
+function defaultRoleForState(state: TugProgressIndicatorState): TugProgressIndicatorTone {
   switch (state) {
     case "running":
       return "action";
@@ -248,7 +248,7 @@ export interface TugProgressIndicatorProps
    * Omit for the theme's default accent tone (per-variant).
    * @selector [data-tone="<tone>"]
    */
-  tone?: TugProgressIndicatorRole;
+  tone?: TugProgressIndicatorTone;
 
   /**
    * Lifecycle state. `running` animates the variant's canonical
@@ -348,13 +348,12 @@ export interface TugProgressIndicatorProps
   label?: string;
 
   /**
-   * Optional `TugLabel` emphasis for the visible label. When omitted the
-   * label renders as a bare span (the historical default — inherits the
-   * host's type). When set, the active label is wrapped in a `TugLabel` at
-   * that emphasis (e.g. `proposal` for a muted small-caps caption). Opt-in,
-   * so existing callers are unaffected.
+   * Optional `TugLabel` volume for the visible label. When omitted the
+   * label renders as a bare span that inherits the host's type. When set,
+   * the active label is wrapped in a `TugLabel` at that volume (e.g.
+   * `proposal` for a muted small-caps caption).
    */
-  labelEmphasis?: TugLabelEmphasis;
+  labelVolume?: TugLabelVolume;
 
   /**
    * Where to render the visible label.
@@ -449,7 +448,7 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
       phaseLabels,
       phaseVisual,
       label,
-      labelEmphasis,
+      labelVolume,
       labelPosition = "inline",
       labelAlign = "start",
       glyphPosition = "left",
@@ -476,7 +475,7 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
       phase !== undefined && phaseVisual !== undefined ? phaseVisual(phase) : undefined;
     const effectiveState: TugProgressIndicatorState =
       state ?? phaseDerived?.state ?? "stopped";
-    const effectiveTone: TugProgressIndicatorRole =
+    const effectiveTone: TugProgressIndicatorTone =
       tone ?? phaseDerived?.tone ?? defaultRoleForState(effectiveState);
     // Shape resolves on the same ladder and defaults to the circle, so every
     // caller that has never heard of the axis keeps the glyph it had.
@@ -511,7 +510,7 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
     const fillStyle = buildFillStyle(variant, effectiveTone);
 
     // Tell the motion registry this glyph is moving, so the render-cost probe
-    // reads while it does ([D7], [P02]). The pulsing dot is excluded: it takes
+    // reads while it does ([D7]). The pulsing dot is excluded: it takes
     // its own hold, spanning live mode rather than the `running` prop, because
     // its emitter and its settle crossing both outlast `state === "running"`.
     useMotionHold(effectiveState === "running" && variant !== "pulsing-dot");
@@ -577,9 +576,9 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
             ))}
           </>
         )}
-        {labelEmphasis !== undefined ? (
+        {labelVolume !== undefined ? (
           <TugLabel
-            emphasis={labelEmphasis}
+            volume={labelVolume}
             className="tug-progress-indicator-label-active"
           >
             {visibleLabel}
@@ -621,7 +620,7 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
       >
         <TugLabel
           size="sm"
-          emphasis="calm"
+          volume="calm"
           className="tug-progress-indicator-value-ghost"
         >
           {formatValue(max, max)}
@@ -629,7 +628,7 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
         {valueText !== undefined ? (
           <TugLabel
             size="sm"
-            emphasis="calm"
+            volume="calm"
             className="tug-progress-indicator-value-active"
           >
             {valueText}

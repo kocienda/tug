@@ -330,7 +330,7 @@ export function DiffCardContent({ cardId }: { cardId: string }): React.ReactElem
   } else if (payload.no_repo) {
     body = (
       <div className="diff-card-notice" role="status">
-        <TugLabel emphasis="proposal" size="lg" align="center">
+        <TugLabel volume="proposal" size="lg" align="center">
           Not a git repository
         </TugLabel>
       </div>
@@ -338,7 +338,7 @@ export function DiffCardContent({ cardId }: { cardId: string }): React.ReactElem
   } else if (!hasFiles) {
     body = (
       <div className="diff-card-notice" role="status">
-        <TugLabel emphasis="proposal" size="lg" align="center">
+        <TugLabel volume="proposal" size="lg" align="center">
           No changes to show
         </TugLabel>
       </div>

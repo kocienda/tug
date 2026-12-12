@@ -986,7 +986,7 @@ export function SessionProjectPickerForm({
               title={trashAllTooltip}
             >
               <TugLabel
-                emphasis="proposal"
+                volume="proposal"
                 data-testid="session-card-picker-trash-all-label"
               >
                 {trashAllLabel}
@@ -1033,7 +1033,7 @@ export function SessionProjectPickerForm({
             {dirMissing && (
               <TugLabel
                 className="session-card-picker-dir-warning"
-                emphasis="calm"
+                volume="calm"
                 data-testid="session-card-picker-dir-warning"
               >
                 {createFailed

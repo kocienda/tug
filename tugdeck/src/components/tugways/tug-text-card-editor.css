@@ -123,9 +123,9 @@ body {
  * This block used to drop the ring outright, on the rule that a caret-bearing
  * editor is its own focus affordance. That still describes a caret-holding
  * editor, but it is mode OFF that arranges it now: no KBF, no
- * `data-key-view-kbd`, no ring ([P04]). The state left over is the parked
+ * `data-key-view-kbd`, no ring. The state left over is the parked
  * stop — blurred, caret-less — and it needs the ring, because there is no
- * caret to carry anything ([P12]). */
+ * caret to carry anything. */
 .tug-text-card-editor[data-key-view-kbd] {
   outline: none;
 }

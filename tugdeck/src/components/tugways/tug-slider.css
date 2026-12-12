@@ -174,7 +174,7 @@ body {
 }
 
 /* Focus indication is the app-owned focus-ring primitive (focus-ring.css), but
-   the slider wears the full LEAF signature ([P01]): a ring AND a faint
+   the slider wears the full LEAF signature: a ring AND a faint
    behind-tint on the *whole component*, not just the thumb. The thumb stays the
    keyboard target (Radix needs it focused for arrow stepping), so when it holds
    the key view we paint the app ring on the slider root — which wraps the track,
@@ -190,7 +190,7 @@ body {
   background-image: linear-gradient(var(--tugx-focus-tint), var(--tugx-focus-tint));
 }
 
-/* The thumb is the slider's "native fill" under the focus language ([P01]): on
+/* The thumb is the slider's "native fill" under the focus language: on
    keyboard focus it fills with the role color (default action) so the live
    control reads as solid + ringed, never just ringed. The local outline reset
    keeps the engine ring on the root, not the thumb. */

@@ -104,7 +104,7 @@
    (above); the keyboard-active ring is the app-owned primitive (focus-ring.css).
    There is no longer a separate ring focus-style. */
 
-/* ---- Focus language — leaf behind-tint ([P01]) ----
+/* ---- Focus language — leaf behind-tint ----
    Same leaf signature as tug-input: a faint wash over the field's focus
    background on keyboard focus only, riding the KEY axis (`--tugx-focus-wash`) so
    the fill colour matches the selection family while the ring carries the accent.
@@ -182,7 +182,7 @@
    ========================================================================= */
 
 /*
- * Validation maps onto the focus role axis ([P07]): invalid→danger,
+ * Validation maps onto the focus role axis: invalid→danger,
  * valid→success, warning→caution; the default rides the action default. Each
  * class repoints `--tugx-focus-ring` so the ring AND the derived behind-tint
  * follow the validation colour, and the border holds that colour at rest AND on
@@ -210,7 +210,7 @@
   border-color: var(--tug7-element-field-border-normal-caution-rest);
 }
 
-/* The validation border holds through focus too ([P07]) — overrides the plain
+/* The validation border holds through focus too — overrides the plain
    focus border above (equal specificity, authored later). */
 .tug-textarea-invalid:focus {
   border-color: var(--tug7-element-field-border-normal-danger-rest);

@@ -198,7 +198,7 @@ interface TugPopoverInternalContextValue {
   /** Close the popover. Called by chain action handlers and observeDispatch. */
   close: () => void;
   /**
-   * Close the popover AND re-emit `DISMISS_POPOVER` through the chain ([P05]).
+   * Close the popover AND re-emit `DISMISS_POPOVER` through the chain.
    * The engine's Escape ladder calls this (registered as the trap's
    * `onEscapeDismiss`) so an engine-initiated close resolves inner composites
    * exactly as a Radix-initiated one does.
@@ -206,7 +206,7 @@ interface TugPopoverInternalContextValue {
   closeAndEmit: () => void;
   /**
    * The popover's effective open state. The content shell drives its engine
-   * focus mode ([P02]) off this — pushing while open and popping the instant it
+   * focus mode off this — pushing while open and popping the instant it
    * flips false, so the opener's key view is restored promptly on close rather
    * than waiting for the exit animation to unmount the shell (the same
    * `active: open` shape `TugSheet` uses for its trap).
@@ -357,7 +357,7 @@ export const TugPopover = React.forwardRef<TugPopoverHandle, TugPopoverProps>(
       onOpenChangePropRef.current?.(false);
     }, []);
 
-    // [P05] Close AND re-emit the popover-scoped `DISMISS_POPOVER` through the
+    // Close AND re-emit the popover-scoped `DISMISS_POPOVER` through the
     // chain in one place. Inner composites (TugConfirmPopover's promise/callback
     // resolution, other `observeDispatch` consumers) listen to the chain, not to
     // Radix — so the emission must be close-path-invariant. Both the Radix/user
@@ -435,7 +435,7 @@ export const TugPopover = React.forwardRef<TugPopoverHandle, TugPopoverProps>(
     // unchanged because `observeDispatch` does not filter by action.
     function handleOpenChange(nextOpen: boolean) {
       if (!nextOpen) {
-        // Route through the shared close-and-emit helper ([P05]) so a Radix/user
+        // Route through the shared close-and-emit helper so a Radix/user
         // close (outside pointerdown) and an engine Escape dismiss resolve inner
         // composites identically.
         closeAndEmit();
@@ -773,7 +773,7 @@ export const TugPopoverContent = React.forwardRef<HTMLDivElement, TugPopoverCont
       active: ctx?.open ?? false,
       deferDomFocusToTeardown: true,
       spaceDismisses,
-      // [P01]/[P05] The engine's Escape ladder owns this surface's dismissal:
+      // The engine's Escape ladder owns this surface's dismissal:
       // when the popover's trap is the top mode, the ladder calls this to close
       // AND re-emit `DISMISS_POPOVER` (so inner composites resolve). Radix's own
       // Escape is suppressed below — the engine is the single arbiter.
@@ -835,7 +835,7 @@ export const TugPopoverContent = React.forwardRef<HTMLDivElement, TugPopoverCont
               e.preventDefault();
             }
           }}
-          // [P03] Suppress Radix's own Escape dismissal — the engine's Escape
+          // Suppress Radix's own Escape dismissal — the engine's Escape
           // ladder is the single arbiter and calls `onEscapeDismiss` (above).
           // Listener ordering can never matter again: Radix never acts on Escape.
           onEscapeKeyDown={(e) => e.preventDefault()}
@@ -908,7 +908,7 @@ function TugPopoverContentShell({
       if (contentEl instanceof HTMLElement) {
         contentEl.style.visibility = "hidden";
       }
-      // Close through the chain as every other dismiss does ([P05]): a
+      // Close through the chain as every other dismiss does: a
       // controlled composite (a confirm) has no `onOpenChange` and answers
       // only the chain's dismiss, so a bare `close()` left it open and
       // hidden, its owner waiting on an answer nobody could give.

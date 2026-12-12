@@ -4,14 +4,14 @@
  * TugPopupButton is a macOS-style popup button with a fixed visual identity:
  *   emphasis="outlined", role="option", ChevronDown trailing icon.
  *
- * These defaults are intentionally not configurable. [D04] Callers who need a
+ * These defaults are intentionally not configurable. Callers who need a
  * different trigger appearance use TugPopupMenu directly with their own trigger.
  *
  * Per [L11], TugPopupButton is a control: activating a menu item dispatches
  * the item's `action` (with its optional `value` as the payload) through
  * the responder chain. Menu items are typed against `TugAction`, so
- * misspellings are compile errors — the same precedent established by
- * `TugEditorContextMenu` in A1. Value-picker use cases share a single
+ * misspellings are compile errors, as they are in
+ * `TugEditorContextMenu`. Value-picker use cases share a single
  * action across all items (typically `"set-value"`) and differ by the
  * item's `value` field; semantic-action use cases can carry a different
  * action per item.
@@ -51,7 +51,6 @@
  *
  * ## Service-popup semantics via composition
  *
- * Per `tugplan-session-popup-bindings.md` [D08] (#popup-button-defaults),
  * TugPopupButton inherits the **service** popup role through
  * composition. Activating the trigger opens a Radix dropdown that
  * grabs DOM focus via `FocusScope`; on close, the engine focus trap
@@ -65,8 +64,7 @@
  * `onCloseAutoFocus` override: the trap owns close-focus
  * restoration. A consumer who needs custom close behavior calls
  * `manager.focusResponder(targetId)` directly inside the menu-item
- * handler before the menu closes (per Risk R02 in the popup-bindings
- * plan). Stacking a second `onCloseAutoFocus` on top of the binding
+ * handler before the menu closes. Stacking a second `onCloseAutoFocus` on top of the binding
  * is unsupported.
  *
  * The trigger-discipline correctness invariant is satisfied by the
@@ -78,10 +76,6 @@
  * the right place.
  *
  * Laws: [L11] controls emit actions, [L19] component authoring guide
- * Decisions: [D02] TugPopupMenu takes a single ReactNode trigger prop,
- *            [D04] TugPopupButton defaults are not configurable,
- *            [D08] TugPopupButton inherits service semantics through
- *                  TugPopupMenu (popup-bindings plan)
  *
  * ## Width-stabilized mode
  *
@@ -246,10 +240,10 @@ export interface TugPopupButtonProps<V extends TugPopupButtonPayload = never>
   /** data-testid forwarded to the menu content element. */
   "data-testid"?: string;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this popup's trigger is authored into ([P02]). When set, the
+   * Focus group this popup's trigger is authored into. When set, the
    * trigger registers as a focusable and becomes a single stop in the engine's
    * Tab walk; when omitted, the trigger stays a plain native focus stop. Supplied
    * by the surface that owns the Tab order. Forwarded verbatim to the underlying

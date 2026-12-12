@@ -69,7 +69,7 @@ export function GalleryTitleBar() {
     >
       <div className="cg-section">
         <TugLabel className="cg-section-title">Title Bar Demo</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">CardTitleBar in isolation: the width popup and the close button.</TugLabel>
+        <TugLabel size="2xs" volume="calm">CardTitleBar in isolation: the width popup and the close button.</TugLabel>
       </div>
 
       <TugSeparator />
@@ -79,7 +79,7 @@ export function GalleryTitleBar() {
         <TugLabel className="cg-section-title">Preview Controls</TugLabel>
         <TugBox variant="bordered" rounded="sm" style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
           <div className="cg-control-group">
-            <TugLabel size="2xs" emphasis="calm">Icon</TugLabel>
+            <TugLabel size="2xs" volume="calm">Icon</TugLabel>
             <TugPopupButton
               label={iconName || "None"}
               size="sm"
@@ -136,7 +136,7 @@ export function GalleryTitleBar() {
         </div>
 
         {lastEvent !== null && (
-          <TugLabel size="2xs" emphasis="calm" data-testid="gallery-title-bar-event-status">{`Last event: ${lastEvent}`}</TugLabel>
+          <TugLabel size="2xs" volume="calm" data-testid="gallery-title-bar-event-status">{`Last event: ${lastEvent}`}</TugLabel>
         )}
 
         <div style={{ marginTop: "8px" }}>

@@ -374,7 +374,7 @@ export const LogInspector: React.FC = () => {
           <div className="tug-devlog-source">
             <TugLabel
               size="3xs"
-              emphasis="calm"
+              volume="calm"
               className="tug-devlog-source-label"
             >
               Source
@@ -493,7 +493,7 @@ export const LogInspector: React.FC = () => {
           {visibleOrdered.length === 0 ? (
             <TugLabel
               size="xs"
-              emphasis="calm"
+              volume="calm"
               className="tug-devlog-empty"
             >
               {snapshot.entries.length === 0

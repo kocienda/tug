@@ -2981,5 +2981,23 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // The ring is the map's seal tone and only frames the sketch's letter.
   { element: "--tug7-element-tone-border-normal-data-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
 
+
+  // ---- tug-arc-track.css ----
+  // The strip's ticks are fills on the row: the active step and the active
+  // join. Its accessible name states the arc's place, so the fills are a
+  // second reading of it.
+  { element: "--tug7-surface-toggle-primary-normal-active-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "decorative" },
+  { element: "--tug7-surface-control-primary-normal-selected-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "decorative" },
+
+  // ---- tug-sparkline.css ----
+  { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-card-primary-normal-status-rest", role: "informational" },
+
+  // ---- tug-transcript-entry.css ----
+  // The speaker icon on the entry's header, which sits on the content surface.
+  // It is aria-hidden beside the identifier that names the speaker in words.
+  { element: "--tug7-element-tone-icon-normal-accent-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
+  { element: "--tug7-element-tone-icon-normal-active-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
+  { element: "--tug7-element-tone-icon-normal-data-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
+  { element: "--tug7-element-tone-icon-normal-success-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
 ];
 

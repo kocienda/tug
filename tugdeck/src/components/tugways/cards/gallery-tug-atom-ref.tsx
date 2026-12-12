@@ -34,7 +34,7 @@ export function GalleryTugAtomRef() {
         <TugLabel className="cg-section-title">Entity kinds</TugLabel>
         {ENTITIES.map(({ caption, entity }) => (
           <div key={caption} style={rowStyle}>
-            <TugLabel size="2xs" emphasis="calm">{caption}</TugLabel>
+            <TugLabel size="2xs" volume="calm">{caption}</TugLabel>
             <TugAtomRef entity={entity} />
           </div>
         ))}

@@ -7,6 +7,8 @@
  * path. NEVER `display: none` or `visibility: hidden` — both make an
  * element unfocusable, and the sink's entire job is to hold focus.
  */
+
+/* @tug-pairings: none — an invisible key target, nothing painted */
 .tug-key-sink {
   position: fixed;
   top: 0;

@@ -39,7 +39,7 @@
   align-items: stretch;
   /* A CONSTANT, controlled inter-segment gap — a fixed CSS length, so it never
      shifts on relayout (unlike the sub-pixel seams between gapless 1fr tracks)
-     and gives the OUTSIDE cursor ring ("ring + gap", [P02]) room to sit without
+     and gives the OUTSIDE cursor ring ("ring + gap") room to sit without
      smashing into the neighbor. The ghost route variant zeroes this (inline
      labels + pipes). */
   column-gap: 4px;
@@ -213,7 +213,7 @@
 /* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
 /* Pointer hover only. The keyboard movement cursor is the role-resolved RING on
  * the cursor segment (the global `[data-key-cursor]` rule in `focus-ring.css`),
- * not a background wash — [P02]: a ring survives atop the selection pill where
+ * not a background wash: a ring survives atop the selection pill where
  * the former neutral tint could not.
  *
  * The wash is the segment's OWN, not the cursor's. A cursor mark has to be
@@ -238,7 +238,7 @@
 }
 
 /* ============================================================================
-   Focus language — item-group treatment ([P01]/[P02]/[P03])
+   Focus language — item-group treatment
    ----------------------------------------------------------------------------
    The segmented control is ONE Tab stop, and the WHOLE of its keyboard mark is
    the ring on the cursor SEGMENT (global `[data-key-cursor]`). The track itself
@@ -263,7 +263,7 @@
   outline: none;
 }
 
-/* Cursor ring = the LEAF focus treatment ([P02], "ring + gap"): the standard
+/* Cursor ring = the LEAF focus treatment ("ring + gap"): the standard
    role-blue ring sitting just OUTSIDE the segment with a thin background-colored
    gap (`outline-offset: 1px`), exactly like a focused button. The gap is what
    lets it read atop a same-color selection pill — fill → thin track gap → role
@@ -422,11 +422,11 @@
 /* Hide pipe when either neighbor is active OR holds the keyboard cursor — the
    selection fill and the focus ring each own the seam, so a divider there would
    collide with the ring (or read as a dark line on the fill). The cursor ring
-   hides the divider exactly as the selection does ([P02]). */
+   hides the divider exactly as the selection does. */
 .tug-choice-group-segment[data-state="active"] + .tug-choice-group-segment::before,
 .tug-choice-group-segment + .tug-choice-group-segment[data-state="active"]::before,
 /* The cursor half is gated on KBF mode: `data-key-cursor` still marks POSITION
-   in mode OFF, but it paints nothing there ([P04]), and a seam hidden beside an
+   in mode OFF, but it paints nothing there, and a seam hidden beside an
    invisible cursor is just a missing divider. The active-state half above needs
    no gate — a selection fill is not a keyboard mark. */
 html[data-kbf] .tug-choice-group-segment[data-key-cursor] + .tug-choice-group-segment::before,

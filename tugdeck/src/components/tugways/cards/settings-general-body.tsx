@@ -335,7 +335,7 @@ export function SettingsGeneralBody() {
             />
             </DraftHost>
           </div>
-          <TugLabel size="sm" emphasis="calm" className="settings-general-hint">
+          <TugLabel size="sm" volume="calm" className="settings-general-hint">
             {missing
               ? "This folder doesn't exist yet — it will be created the first time it's needed."
               : "The fallback when no session card says otherwise: Open Quickly with nothing open, and the new-session path when there are no recent projects."}
@@ -360,7 +360,7 @@ export function SettingsGeneralBody() {
             />
             </BriefsHost>
           </div>
-          <TugLabel size="sm" emphasis="calm" className="settings-general-hint">
+          <TugLabel size="sm" volume="calm" className="settings-general-hint">
             Where a brief is written when you ask for one. Unset means briefs/
             inside the project; {"{project_dir}"} stands for the project.
           </TugLabel>
@@ -385,7 +385,7 @@ export function SettingsGeneralBody() {
               ]}
             />
           </div>
-          <TugLabel size="sm" emphasis="calm" className="settings-general-hint">
+          <TugLabel size="sm" volume="calm" className="settings-general-hint">
             How a text, file or diff card names its file. Project Relative
             writes the path from the open project it sits in; a file outside
             every open project keeps its full path.
@@ -411,7 +411,7 @@ export function SettingsGeneralBody() {
               }))}
             />
           </div>
-          <TugLabel size="sm" emphasis="calm" className="settings-general-hint">
+          <TugLabel size="sm" volume="calm" className="settings-general-hint">
             How long the pointer rests on something before its tooltip
             appears; Never turns tooltips off. Chart marks and Layout places
             answer sooner when this is longer than they wait on their own.
@@ -428,7 +428,7 @@ export function SettingsGeneralBody() {
               className="settings-general-notify-row"
               data-testid={`settings-notify-${event}-field`}
             >
-              <TugLabel size="sm" emphasis="strong">{label}</TugLabel>
+              <TugLabel size="sm" volume="strong">{label}</TugLabel>
               <div className="settings-general-notify-controls">
                 <TugChoiceGroup
                   size="sm"
@@ -465,7 +465,7 @@ export function SettingsGeneralBody() {
               {notifyTest !== null ? (
                 <div className="settings-general-notify-test" data-testid="settings-notify-test">
                   {notifyTest.map((sentence) => (
-                    <TugLabel key={sentence} size="sm" emphasis="calm" className="settings-general-hint">
+                    <TugLabel key={sentence} size="sm" volume="calm" className="settings-general-hint">
                       {sentence}
                     </TugLabel>
                   ))}
@@ -474,13 +474,13 @@ export function SettingsGeneralBody() {
             </div>
           ) : null}
           <div className="settings-general-notify-hints">
-            <TugLabel size="sm" emphasis="calm" className="settings-general-hint">
+            <TugLabel size="sm" volume="calm" className="settings-general-hint">
               Tug doesn’t bounce or notify while it’s the frontmost app.
             </TugLabel>
-            <TugLabel size="sm" emphasis="calm" className="settings-general-hint">
+            <TugLabel size="sm" volume="calm" className="settings-general-hint">
               Clicking a notification opens the card for that session.
             </TugLabel>
-            <TugLabel size="sm" emphasis="calm" className="settings-general-hint">
+            <TugLabel size="sm" volume="calm" className="settings-general-hint">
               macOS asks for permission when you turn a notification on. A Focus
               can silence notifications unless Tug is allowed in it.
             </TugLabel>

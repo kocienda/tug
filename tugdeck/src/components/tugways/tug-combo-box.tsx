@@ -167,7 +167,7 @@ export interface TugComboFieldProps
   portalContainer?: HTMLElement | null;
   disabled?: boolean;
   /**
-   * Author the field into a focus group ([P02]) — the standard `useFocusable`
+   * Author the field into a focus group — the standard `useFocusable`
    * opt-in. The focusable IS the `<input>` caret. The field consumes Tab only
    * while its list is open (Tab then accepts the highlight); closed, Tab leaves.
    */
@@ -175,8 +175,8 @@ export interface TugComboFieldProps
   /** Order within {@link focusGroup}. Defaults to 0. */
   focusOrder?: number;
   /**
-   * Author the menu-mode chevron into {@link focusGroup} as its own focus stop
-   * ([P02]), at this order. Omitted ⇒ the chevron stays a pointer-only
+   * Author the menu-mode chevron into {@link focusGroup} as its own focus stop,
+   * at this order. Omitted ⇒ the chevron stays a pointer-only
    * affordance outside the walk — which reads as "Tab skips it", so a host
    * that authors the field should author the chevron too. Only honored when
    * {@link focusGroup} is also set and {@link menuMode} renders the chevron.
@@ -321,7 +321,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
     // so the highlight stays put on the row being acted on).
     const itemsKey = useMemo(() => items.map((i) => i.value).join("\x00"), [items]);
 
-    // Standard focus-stop opt-in ([P02]). The focusable is the `<input>`, so
+    // Standard focus-stop opt-in. The focusable is the `<input>`, so
     // the engine lands the key view on the real caret. The field owns Tab iff
     // its list is open (Tab then accepts the highlighted item).
     const focusableId = useId();

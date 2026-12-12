@@ -732,7 +732,7 @@ function breathClock(el: HTMLElement): { phase: number; period: number } | null 
     if (typeof period !== "number" || period <= 0) continue;
     // `currentTime` is the clock the weld writes, so it is the clock the weld
     // is read back through. `getComputedTiming().progress` is the same number
-    // one indirection later and it was the phase source [P04] removed.
+    // one indirection later and it was the phase source the shared clock removed.
     const current = animation.currentTime;
     const ms = typeof current === "number" ? current : 0;
     return { phase: (((ms % period) + period) % period) / period, period };
@@ -743,13 +743,13 @@ function breathClock(el: HTMLElement): { phase: number; period: number } | null 
 /**
  * The weld itself: every `CSSAnimation` under `root` is given one identical
  * `startTime` — `document.timeline.currentTime - phase × period` — so all of
- * them read the same clock at the same offset ([P04]), whichever frame each
+ * them read the same clock at the same offset, whichever frame each
  * was created on.
  *
  * `getAnimations()` is both halves of the job: the call resolves style, which
  * is what CREATES the animations the gates (or the stylesheet) just declared,
  * and it hands back the objects to weld. So there is no flush here separate
- * from the read, and no forced layout anywhere in it ([P03]).
+ * from the read, and no forced layout anywhere in it.
  *
  * `period` is read from the effect rather than assumed, so
  * `--tugx-progress-pulsing-dot-drift` and any `--tug-timing` scaling are
@@ -823,7 +823,7 @@ function breathPhaseFor(
  * welds the breath to the flying ring, which means the breath starts at a phase
  * whose pose the dot is NOT standing at. There is no painted pose to read
  * there — the breath has not begun — so the pose has to be computed, and the
- * well then absorbs the discrepancy ([P05]).
+ * well then absorbs the discrepancy.
  *
  * It is deliberately NOT what the running→settled pin uses. That pin's whole
  * job is exactness, and this arithmetic is inexact twice over: it carries the
@@ -1108,7 +1108,7 @@ export const TugProgressPulsingDot = React.forwardRef<
   // welds the breath to the flying ring rather than waiting for it. The emitter
   // release invokes it (see releaseEmitter's onReleased).
   const emitReleasedRef = React.useRef<(() => void) | null>(null);
-  // The motion hold ([D7], [P02]). It spans LIVE MODE, not `data-breathing`:
+  // The motion hold ([D7]). It spans LIVE MODE, not `data-breathing`:
   // the emitter outlives the breath by design — `releaseEmitter` lets a lit
   // pulse finish its travel after the attribute is deleted — so a hold tied
   // to the attribute would disarm the render-cost probe with the ring still
@@ -1238,7 +1238,7 @@ export const TugProgressPulsingDot = React.forwardRef<
      * the root one identical `startTime`. That is the lock, expressed as
      * data: whatever frame each loop happened to be created on, and whichever
      * of them was already running, all three are afterwards reading the same
-     * clock at the same offset ([P04]).
+     * clock at the same offset.
      *
      * Writing a gate that is already set still starts nothing, and that is now
      * harmless rather than the file's one unrecoverable bug: the weld is
@@ -1390,7 +1390,7 @@ export const TugProgressPulsingDot = React.forwardRef<
       // ordinary way work resumes, since a pulse travels most of a cycle. The
       // ring is spoken for and cannot be restarted without cutting a pulse
       // that is entitled to finish, so the BREATH goes to the ring instead:
-      // welded to the clock the flying pulse is already on ([P05]).
+      // welded to the clock the flying pulse is already on.
       const flying =
         root.dataset.emitting !== undefined && emitTimerRef.current !== null;
       const ringClock = flying ? breathClock(ring) : null;

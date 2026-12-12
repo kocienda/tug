@@ -230,7 +230,7 @@ function HooksSheetBody({
         {ready ? (
           <SheetHeaderSummary className="hooks-sheet-summary">{hooksSummaryLine(total)}</SheetHeaderSummary>
         ) : null}
-        <TugLabel emphasis="calm" size="sm">
+        <TugLabel volume="calm" size="sm">
           Read-only — edit settings.json (or ask Claude) to add or change hooks.
         </TugLabel>
       </SheetHeaderText>

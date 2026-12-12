@@ -160,7 +160,7 @@ export function CommitBlock({ commit }: CommitBlockProps): React.ReactElement {
         <BlockDisclosure
           className="tugx-commit-disclosure"
           summary={
-            <TugLabel emphasis="proposal" size="2xs">
+            <TugLabel volume="proposal" size="2xs">
               {`${files!.length} ${files!.length === 1 ? "file" : "files"} changed`}
             </TugLabel>
           }

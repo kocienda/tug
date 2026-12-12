@@ -161,7 +161,7 @@ body {
   box-sizing: border-box;
 }
 
-/* ---- Focus language — box-scope ([P01]/[P02], #language-contract) ----
+/* ---- Focus language — box-scope (#language-contract) ----
    The alert is a compact rounded box with its own drop shadow. When the engine
    routes the key view to the box itself, override the global outline-based ring
    to a layout-free box-shadow ring that hugs the radius and LAYERS over the

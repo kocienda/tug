@@ -12,6 +12,20 @@
  * @module components/tugways/tug-sparkline
  */
 
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-status-rest | informational
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                        | Role          | Context                                                    |
+ * |------------------------------------------------|------------------------------------------------|---------------|------------------------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-status-rest | informational | .tug-sparkline (color; the trace and the tape draw in it)  |
+ *
+ * The per-channel `--activity-*` colours are a categorical palette each theme
+ * sets, not semantic colour, and carry no pairing of their own.
+ */
+
 .tug-sparkline {
   position: relative;
   display: block;
@@ -80,7 +94,7 @@
   pointer-events: none;
 }
 
-/* Dominant-channel tint ([P05]). When the caller supplies `getColorChannel`,
+/* Dominant-channel tint. When the caller supplies `getColorChannel`,
    the sample loop stamps `data-activity-channel`; the line/area inherit this
    `color` through `currentColor`. The `--activity-*` hues are per-theme
    tokens; an absent attribute keeps the muted default above. */

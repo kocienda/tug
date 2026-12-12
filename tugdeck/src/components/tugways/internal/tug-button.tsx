@@ -70,7 +70,7 @@ const DEFAULT_CONFIRMATION_DURATION_MS = 1500;
  * The resting look is the **badge treatment, deliberately**: `primary` rest
  * reuses the same `tinted` tokens as `TugBadge`, so a recommended-default at
  * rest reads as a labeled chip / marker rather than a pressed control. That
- * linkage is enshrined ([P14]) — keep `primary`-at-rest and `TugBadge tinted`
+ * linkage is enshrined — keep `primary`-at-rest and `TugBadge tinted`
  * as one visual language. See the primary section in `tug-button.css`.
  */
 export type TugButtonEmphasis = "filled" | "outlined" | "ghost" | "tinted" | "primary";
@@ -414,7 +414,7 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    */
   asChild?: boolean;
 
-  // ---- Focus engine ([P01], [P10]) ----
+  // ---- Focus engine ----
   //
   // The base button's focus has two independent axes, separated here (the
   // old `data-tug-focus="refuse"` fused them):
@@ -425,12 +425,12 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
   //       false → the button carries `data-tug-focus="refuse"`).
   //   (b) walk policy — is the button a stop in the app-authored Tab walk?
   //       It joins the walk only when a surrounding surface *authors* it into
-  //       a focus group ([P02]); `focusGroup` is that opt-in. Until then it is
+  //       a focus group; `focusGroup` is that opt-in. Until then it is
   //       a plain native focus stop (the global ring still paints on keyboard
   //       focus) and does not make the engine walk non-empty for its siblings.
 
   /**
-   * Focus group this button is authored into ([P02]). When set, the button
+   * Focus group this button is authored into. When set, the button
    * registers as a focusable and participates in the engine's Tab walk; when
    * omitted, the button is a native focus stop only. Supplied by the surface
    * that owns the Tab order, not hand-set per call site in app code.
@@ -648,9 +648,9 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   // useResponderChain() returns the manager or null (safe outside provider).
   // Needed for canHandle/validateAction queries and explicit-target dispatch.
   const manager = useResponderChain();
-  // Focus manager — owns the engine-projected `data-default-ring` ([P14]).
+  // Focus manager — owns the engine-projected `data-default-ring`.
   const focusManager = useFocusManager();
-  // The owning card ([P21]): the persistent default ring registers into THIS
+  // The owning card: the persistent default ring registers into THIS
   // card's focus context, so a (possibly background) card's dialog button never
   // pollutes the key card's default-ring stack. `null` outside a card host.
   const defaultRingCardId = useContext(CardIdContext);
@@ -728,18 +728,18 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   const confirmingRef = React.useRef(false);
   const timerRef = React.useRef<number | null>(null);
 
-  // ---- Focus-engine registration ([P01], [P10]) ----
+  // ---- Focus-engine registration ----
   //
   // A stable auto-id identifies this button to the focus engine. It registers
   // as a focusable only when a surrounding surface has authored it into a focus
-  // group ([P02]); `register: false` otherwise leaves it a plain native focus
+  // group; `register: false` otherwise leaves it a plain native focus
   // stop so an un-authored button never makes the engine's Tab walk non-empty
   // (which would suppress native Tab for its un-authored siblings). The
   // returned `focusableRef` writes `data-tug-focusable` so the engine can land
   // the key view on this button and paint the ring on keyboard focus.
   const autoFocusId = React.useId();
 
-  // ---- The popup-button key contract ([P01] behavior, `menuTrigger`) ----
+  // ---- The popup-button key contract (`menuTrigger`) ----
   //
   // "Is my menu up?" is read off the DOM rather than mirrored in React state:
   // Radix stamps `data-state` on the trigger, and that attribute IS the open
@@ -844,7 +844,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
     !effectiveDisabled &&
     !loading;
 
-  // The persistent default ring ([P14]) is the EXPLICIT declaration of "this
+  // The persistent default ring is the EXPLICIT declaration of "this
   // button is the scope's Return-home" — used when the keyboard rests on a
   // non-button control (a list / field / cursor) and when the emphasis-auto rule
   // doesn't pick the button a layout actually wants (e.g. a wizard's `outlined`
@@ -1278,7 +1278,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
       ref={setRefs}
       data-slot="tug-button"
       data-tug-focus={stealsFocusOnClick ? undefined : "refuse"}
-      data-tug-role={role}
+      data-role={role}
       data-min-width={minWidth}
       disabled={effectiveDisabled}
       role={htmlRole}

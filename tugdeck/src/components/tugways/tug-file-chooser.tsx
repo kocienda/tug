@@ -75,7 +75,7 @@ export interface TugFileChooserProps extends TugComboFieldProps {
   showBrowse?: boolean;
   /**
    * Author the native "Browse…" button into {@link focusGroup} as its own focus
-   * stop ([P02]), at this order. Omitted ⇒ the button stays outside the walk.
+   * stop, at this order. Omitted ⇒ the button stays outside the walk.
    * Only honored when {@link focusGroup} is also set.
    */
   browseFocusOrder?: number;
@@ -190,7 +190,7 @@ export const TugFileChooser = React.forwardRef<HTMLDivElement, TugFileChooserPro
         data-slot="tug-file-chooser-browse"
         disabled={disabled}
         onClick={browse}
-        // A leaf focus stop when the host authors a browse order ([P02]); the
+        // A leaf focus stop when the host authors a browse order; the
         // engine lands the key view on the button and Return / Space fires the
         // native picker through the button's own click path.
         focusGroup={browseFocusOrder !== undefined ? focusGroup : undefined}

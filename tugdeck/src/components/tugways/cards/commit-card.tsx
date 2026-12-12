@@ -213,7 +213,7 @@ function CommitRecord({
   if (record.no_repo) {
     return (
       <div className="commit-card-notice" role="status">
-        <TugLabel emphasis="proposal" size="lg" align="center">
+        <TugLabel volume="proposal" size="lg" align="center">
           Not a git repository
         </TugLabel>
       </div>
@@ -225,7 +225,7 @@ function CommitRecord({
     // says WHICH commit it could not find.
     return (
       <div className="commit-card-notice" role="status">
-        <TugLabel emphasis="proposal" size="lg" align="center">
+        <TugLabel volume="proposal" size="lg" align="center">
           No commit with this hash
         </TugLabel>
       </div>

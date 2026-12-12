@@ -86,7 +86,7 @@ import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordi
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 import {
   TugProgressIndicator,
-  type TugProgressIndicatorRole,
+  type TugProgressIndicatorTone,
   type TugProgressIndicatorState,
 } from "@/components/tugways/tug-progress-indicator";
 import { TugStepFraction } from "@/components/tugways/tug-step-fraction";
@@ -101,7 +101,7 @@ export { CELLS_UP_TO };
  * once the result is in. One glyph in one box, so a row's lead never changes
  * size as its unit lands.
  */
-const DOT: Record<RunUnitStatus, { role: TugProgressIndicatorRole; state: TugProgressIndicatorState }> = {
+const DOT: Record<RunUnitStatus, { role: TugProgressIndicatorTone; state: TugProgressIndicatorState }> = {
   pending: { role: "inherit", state: "stopped" },
   running: { role: "action", state: "running" },
   pass: { role: "success", state: "completed" },

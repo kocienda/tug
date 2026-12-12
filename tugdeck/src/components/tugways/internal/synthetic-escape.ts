@@ -1,6 +1,6 @@
 /**
  * synthetic-escape.ts — the marker for engine-originated synthetic Escape events
- * ([P03] of the engine-owned-Escape model).
+ * (the engine-owned Escape model).
  *
  * The uncontrolled Radix `ContextMenu` has no controlled `open` prop, so its only
  * programmatic close lever is a synthesized Escape keydown. When the engine's

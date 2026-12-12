@@ -65,7 +65,7 @@ import type { TugDensity } from "./tug-vocabulary";
 import React from "react";
 import { cn } from "@/lib/utils";
 import {
-  type GaugeFillRole,
+  type GaugeFillTone,
   type GaugeThresholds,
 } from "./gauge-math";
 import { gaugeReading, type TugGaugeBaseProps } from "./internal/gauge-base";
@@ -75,7 +75,7 @@ import { gaugeReading, type TugGaugeBaseProps } from "./internal/gauge-base";
 // ---------------------------------------------------------------------------
 
 /** Re-exports for source compat with consumers that import from here. */
-export type TugArcGaugeFillRole = GaugeFillRole;
+export type TugArcGaugeFillTone = GaugeFillTone;
 export type TugArcGaugeThresholds = GaugeThresholds;
 
 /**

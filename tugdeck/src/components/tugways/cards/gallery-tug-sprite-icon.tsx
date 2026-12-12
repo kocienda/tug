@@ -36,7 +36,7 @@ export function GalleryTugSpriteIcon() {
         <TugLabel className="cg-section-title">Sizes</TugLabel>
         {GLYPHS.map(({ name, node }) => (
           <div key={name} style={rowStyle}>
-            <TugLabel size="2xs" emphasis="calm">{name}</TugLabel>
+            <TugLabel size="2xs" volume="calm">{name}</TugLabel>
             {SIZES.map((size) => (
               <TugSpriteIcon key={size} name={name} node={node} size={size} />
             ))}

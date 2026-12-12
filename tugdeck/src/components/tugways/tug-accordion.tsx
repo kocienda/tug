@@ -75,12 +75,12 @@ import { useFocusManager } from "./use-focusable";
 import { FocusModeContext } from "./focus-manager";
 import type { FocusPolicy } from "./focus-manager";
 
-// ---- Focus engine context ([P01], [P02]) ----
+// ---- Focus engine context ----
 
 /**
  * Threads the engine state from `TugAccordion` (which owns the registration, the
  * movement cursor, and the descend wiring) down to each `TugAccordionItem`. The
- * accordion is one item-container stop ([P01]): Tab lands the ring on the
+ * accordion is one item-container stop: Tab lands the ring on the
  * accordion, arrows move a cursor over headers, Space toggles the cursor
  * section, and Enter **descends** into an open section's content (a pushed
  * non-trapped scope). Each item's content is wrapped in the section's own focus
@@ -239,10 +239,10 @@ export interface TugAccordionSharedProps
    */
   componentStatePreservationKey?: string;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this accordion is authored into ([P02]). When set, the accordion
+   * Focus group this accordion is authored into. When set, the accordion
    * registers as a **single item-container stop** in the engine's Tab walk: Tab
    * lands the ring on the accordion with the movement cursor on the first header,
    * Up/Down/Home/End move the cursor (replacing Radix's built-in arrow roving),
@@ -391,7 +391,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
       captureState: () => ({ value: effectiveValue }),
     });
 
-    // ---- Item-container keyboard ([P01], [P02], [P03]) ----
+    // ---- Item-container keyboard ----
     //
     // When authored into a focus group, the accordion is one stop in the engine
     // Tab walk: the ring stays on the accordion (never a header), a movement
@@ -669,7 +669,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
         )}
         {...rootProps}
         // The accordion root is the single Tab stop and the ring target when the
-        // engine owns the Tab order ([P03]); the cursor moves over the headers.
+        // engine owns the Tab order; the cursor moves over the headers.
         tabIndex={focusEngineActive ? 0 : rootProps.tabIndex}
         // When the engine owns the Tab order, our handler replaces Radix's arrow
         // roving (it `preventDefault`s, which skips Radix's composed handler);
@@ -770,7 +770,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
     // `data-tug-focus="refuse"` so a click toggles without stealing the key view.
     // A click parks the cursor on the header. The content is wrapped in the
     // section's own focus **mode** so its inner controls become the walk once the
-    // user descends ([P02]). Inert when the accordion is not in a focus group.
+    // user descends. Inert when the accordion is not in a focus group.
     const { focusEngineActive, scopeIdFor, notifyCursor, chevron, pressHeader } = useContext(
       AccordionFocusContext,
     );

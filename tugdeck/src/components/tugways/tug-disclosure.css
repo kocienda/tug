@@ -4,6 +4,8 @@
  * ink is inherited, and a caller's class on the root tints it.
  */
 
+/* @tug-pairings: none — layout only; the trigger and the content own their colour */
+
 .tug-disclosure {
   display: inline-flex;
   align-items: center;

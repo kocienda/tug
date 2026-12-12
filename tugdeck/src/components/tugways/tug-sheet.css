@@ -223,7 +223,7 @@ body {
      — labels, headers, and buttons should not be selectable. */
 }
 
-/* ---- Focus language — box-scope ([P01]/[P02], #language-contract) ----
+/* ---- Focus language — box-scope (#language-contract) ----
    The sheet is a large rounded box with its own drop shadow (and an internal
    scroll). When the engine routes the key view to the box itself, override the
    global outline-based ring to a layout-free box-shadow ring that hugs the
@@ -690,7 +690,7 @@ body[data-tug-motion="off"] .tug-sheet-content[data-tug-sheet-presentation] {
   min-width: 5rem;
 }
 
-/* ---- Shade presentation ([P17]) — ported from the retired TugShade ----
+/* ---- Shade presentation — ported from the retired TugShade ----
  *
  * The shade shares the pane's content surface so its body reads as card
  * ground, not a floating dialog; the scrim behind it (and its 1px edge
@@ -714,7 +714,7 @@ body {
 /* The shade's scrim: fills the consumer's positioned wrapper (the region
    the shade modalizes — the transcript slot), NOT the whole pane. Pointer
    dead zone over the covered region; everything outside the wrapper (the
-   prompt entry) stays live ([P17]). */
+   prompt entry) stays live. */
 /* @tug-renders-on: --tugx-pane-scrim-bg */
 .tug-sheet-shade-scrim {
   position: absolute;
@@ -766,7 +766,7 @@ body[data-tug-motion="off"] .tug-sheet-shade-scrim {
   will-change: transform, opacity;
 }
 
-/* Auto-size shade ([P17]): the content owns the height. `fit-content` still
+/* Auto-size shade: the content owns the height. `fit-content` still
    applies (declared above); the cap rises from the drag fraction to the full
    slot height, so a short body sizes small and a long one fills the transcript
    up to the Z2 status bar and scrolls inside. */
@@ -774,7 +774,7 @@ body[data-tug-motion="off"] .tug-sheet-shade-scrim {
   max-height: 100%;
 }
 
-/* Bottom-anchored shade ([P17]) — the mirror of the default top anchor: pinned
+/* Bottom-anchored shade — the mirror of the default top anchor: pinned
    to the slot's bottom edge (the top of the Z2 status bar) and rising upward
    over the transcript. The growth edge takes the "over" cue, so the border
    flips to the top. Geometry only [L06]; the rise/drop motion is the mirrored

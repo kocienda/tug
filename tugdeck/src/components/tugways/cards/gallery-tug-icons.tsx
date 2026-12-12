@@ -26,7 +26,7 @@ export function GalleryTugIcons() {
         <TugLabel className="cg-section-title">The glyph registry</TugLabel>
         {ENTRIES.map(([name, node]) => (
           <div key={name} style={rowStyle}>
-            <TugLabel size="2xs" emphasis="calm">{name}</TugLabel>
+            <TugLabel size="2xs" volume="calm">{name}</TugLabel>
             {SIZES.map((size) => (
               <TugSpriteIcon key={size} name={name} node={node} size={size} />
             ))}
@@ -41,7 +41,7 @@ export function GalleryTugIcons() {
         <div style={rowStyle}>
           <Operator size={16} />
           <Operator size={24} />
-          <TugLabel size="2xs" emphasis="calm">{"<Operator size={…} />"}</TugLabel>
+          <TugLabel size="2xs" volume="calm">{"<Operator size={…} />"}</TugLabel>
         </div>
       </div>
     </div>

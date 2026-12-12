@@ -531,7 +531,7 @@ function RewindSheetBody({
         </RewindCellContext.Provider>
 
         <div className="rewind-scope-row">
-          <TugLabel emphasis="proposal">Restore</TugLabel>
+          <TugLabel volume="proposal">Restore</TugLabel>
           <TugChoiceGroup
             items={scopeItems}
             value={effectiveScope}

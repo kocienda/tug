@@ -95,14 +95,14 @@ export interface TugTabBarProps extends Omit<React.ComponentPropsWithoutRef<"div
    */
   addable?: boolean;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this tab bar is authored into ([P02]). When set, the bar
+   * Focus group this tab bar is authored into. When set, the bar
    * registers as a **single item-container stop** in the engine's Tab walk: Tab
    * lands the behind-tint on the bar (never a leaf ring on the bar) with the
    * cursor ring on the active tab; arrows move the cursor **and switch the
-   * active view live** ([P08] automatic activation), so the cursor rides the
+   * active view live** (automatic activation), so the cursor rides the
    * active tab. When omitted, the tabs stay plain native focus stops. Supplied
    * by the surface that owns the Tab order (e.g. the enclosing pane).
    */
@@ -676,12 +676,12 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
   // attributes, returns structural-zone overflowTabs for dropdown rendering.
   const { overflowTabs } = useTabOverflow(barRef, cards, activeCardId, onOverflowChange);
 
-  // ---- Item-container keyboard ([P01], [P03]) — live commit ----
+  // ---- Item-container keyboard — live commit ----
   //
   // The bar is a single stop in the engine Tab walk; the bar wears the
   // behind-tint and a movement cursor traverses the visible tabs under the
-  // arrows. The tab bar is a **view switcher**, so it **commits live** ([P08],
-  // the ARIA-tabs "automatic activation" pattern): every arrow move switches the
+  // arrows. The tab bar is a **view switcher**, so it **commits live**
+  // (the ARIA-tabs "automatic activation" pattern): every arrow move switches the
   // active view as the cursor lands, so the cursor always rides the active tab —
   // you see the tab you move to, never a cursor stranded on an un-shown tab.
   // Space/Enter re-affirm the current tab. One focusable id for the whole bar.
@@ -715,7 +715,7 @@ export const TugTabBar = React.forwardRef<HTMLDivElement, TugTabBarProps>(functi
       const i = visibleTabEls().findIndex((el) => cardIdOf(el) === activeCardId);
       return i >= 0 ? i : 0;
     },
-    // Live ([P08]): every arrow move switches the active view; Space/Enter
+    // Live: every arrow move switches the active view; Space/Enter
     // re-affirm the current tab.
     onMove: (element) => {
       const id = cardIdOf(element);

@@ -31,7 +31,7 @@ export function GalleryTugJumpToBottomButton() {
         <div style={{ display: "flex", gap: "16px" }}>
           {(["true", "false"] as const).map((visible) => (
             <div key={visible} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-              <TugLabel size="2xs" emphasis="calm">{`data-visible="${visible}"`}</TugLabel>
+              <TugLabel size="2xs" volume="calm">{`data-visible="${visible}"`}</TugLabel>
               <div style={boxStyle}>
                 <TugJumpToBottomButton data-visible={visible} aria-label="Jump to latest" />
               </div>

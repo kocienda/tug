@@ -60,7 +60,7 @@ export function FixtureCycleDemo({ cardId }: { cardId: string }): React.ReactEle
       >
         <div className="fx-section">
           <TugLabel className="fx-section-title">Keyboard-focus-cycling</TugLabel>
-          <TugLabel size="2xs" emphasis="calm">
+          <TugLabel size="2xs" volume="calm">
             Click “Resting” to put the key view on it, then press ⌥⇥. Cycling
             seeds the ring on the commit-home; Tab wraps the stops; ⌥⇥ again
             returns the key view to “Resting”.

@@ -162,13 +162,13 @@ body {
  * focus, so a ring beside a live caret is an illegal state rather than a
  * redundancy. The first half of that is still true and is still how a
  * caret-holding editor looks — but it is enforced somewhere else now. Rings
- * exist iff KBF mode is engaged ([P04]), and a caret in an editor is mode OFF,
+ * exist iff KBF mode is engaged, and a caret in an editor is mode OFF,
  * which withholds `data-key-view-kbd` at projection. The find-bar query field
  * this block was written to stop ringing on ⌘F is a caret grant, so it never
  * gets the attribute and there is nothing left to suppress.
  *
  * What the axiom could not see is the state KBF restores: a stop the engine
- * MOVED to is parked — blurred, caret-less, ringed ([P12]). Suppressing the
+ * MOVED to is parked — blurred, caret-less, ringed. Suppressing the
  * ring here left that state with no visual at all, which is what the walk
  * through the composer looked like: the attribute landed and nothing painted.
  *

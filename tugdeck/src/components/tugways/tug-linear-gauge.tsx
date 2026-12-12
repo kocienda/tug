@@ -60,7 +60,7 @@ import {
   clampToDomain,
   computeFillRatio,
   effectiveFillRole,
-  type GaugeFillRole,
+  type GaugeFillTone,
   type GaugeThresholds,
 } from "./gauge-math";
 import { gaugeReading, type TugGaugeBaseProps } from "./internal/gauge-base";
@@ -70,18 +70,16 @@ import { gaugeReading, type TugGaugeBaseProps } from "./internal/gauge-base";
 // ---------------------------------------------------------------------------
 
 /**
- * Fill role — re-export of the shared {@link GaugeFillRole} so existing
- * call sites that imported `TugLinearGaugeFillRole` continue to work
- * without churn after the math helpers moved to `gauge-math.ts`.
+ * Fill tone — the shared {@link GaugeFillTone} under the gauge's own name.
  */
-export type TugLinearGaugeFillRole = GaugeFillRole;
+export type TugLinearGaugeFillTone = GaugeFillTone;
 
 /** Density mode — `compact` for chrome strips, `regular` for full faces. */
 export type TugLinearGaugeDensity = TugDensity;
 
 /**
  * Threshold fractions — re-export of the shared {@link GaugeThresholds}
- * for the same source-compat reason as {@link TugLinearGaugeFillRole}.
+ * under the gauge's own name, as {@link TugLinearGaugeFillTone} is.
  */
 export type TugLinearGaugeThresholds = GaugeThresholds;
 

@@ -664,7 +664,7 @@ export interface TugTextEditorProps
    */
   deferToDefaultButton?: boolean;
   /**
-   * Whether a surface above this editor has taken Return for its own ([P14]).
+   * Whether a surface above this editor has taken Return for its own.
    * When `true`, a plain Return defers to the pane's default button even under
    * `returnAction: "newline"` — the case the `submit` defer above cannot cover.
    *
@@ -892,10 +892,10 @@ export interface TugTextEditorProps
    */
   tabMovesFocus?: boolean;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this editor is authored into ([P02]). When set, the editor
+   * Focus group this editor is authored into. When set, the editor
    * registers as a stop in the engine's Tab / arrow walk under the SAME id as
    * its responder, so the key view resolves to the responder's focus contract
    * (`view.focus()`) and the route classifies as `dom-granted` — the caret
@@ -1185,7 +1185,7 @@ function buildExtensions(
 ): readonly Extension[] {
   return [
     history(),
-    // [P02] A secondary-click (right-click or macOS Control-click) over a ranged
+    // A secondary-click (right-click or macOS Control-click) over a ranged
     // selection must NOT move the caret — it opens the context menu, which acts on
     // the existing selection. CodeMirror's built-in pointer selection otherwise
     // dispatches a `select.pointer` transaction on mouseup that collapses the
@@ -1434,7 +1434,7 @@ const tabConsumeMarker = EditorView.updateListener.of((update) => {
 });
 
 /**
- * The `tabMovesFocus` counterpart ([P04]): tell the walk this surface RELEASES
+ * The `tabMovesFocus` counterpart: tell the walk this surface RELEASES
  * Tab, overruling the structural "a contentEditable owns Tab" default.
  *
  * A `contentAttributes` facet rather than an update listener, because this is a
@@ -2096,7 +2096,7 @@ export const TugTextEditor = React.forwardRef<TugTextEditorDelegate, TugTextEdit
       // routinely returned a button on a card that was not even on screen.
       return manager.peekDefaultButtonForOrigin(viewRef.current?.dom ?? null);
     }, [responderChainManager, deferToDefaultButton]);
-    // Whether a surface above this editor holds Return ([P14]). A thunk over
+    // Whether a surface above this editor holds Return. A thunk over
     // the live prop, read at keystroke time through the config ref below, so a
     // shade that opens after this editor mounted is seen by the very next key.
     const ownsReturn = useCallback(
@@ -2929,7 +2929,7 @@ export const TugTextEditor = React.forwardRef<TugTextEditorDelegate, TugTextEdit
       focus: () => viewRef.current?.focus(),
     });
 
-    // Focus-engine stop ([P02]), opt-in via `focusGroup`. Registered under the
+    // Focus-engine stop, opt-in via `focusGroup`. Registered under the
     // SAME id as the responder above, so the engine's key-view placement
     // resolves this editor's focus CONTRACT (`view.focus()`) rather than
     // walking the host for a tabbable child — and `classifyRoute` reads the
@@ -3041,7 +3041,7 @@ export const TugTextEditor = React.forwardRef<TugTextEditorDelegate, TugTextEdit
 
       // A session chip draws the session's DISPLAY title ([D141]), which is the
       // user's own name once they have set one — and a bake cannot subscribe to
-      // the store that holds it ([P14]). So a `/rename` comes in the same door
+      // the store that holds it. So a `/rename` comes in the same door
       // a theme switch does: regenerate, and every chip re-bakes against the
       // name the store now holds. Without this an editor holding a session atom
       // would sit showing the callsign of a session that has since been named,
@@ -3260,7 +3260,7 @@ export const TugTextEditor = React.forwardRef<TugTextEditorDelegate, TugTextEdit
           ref={composedHostRef}
           data-slot="tug-text-editor"
           data-focus-style={focusStyle}
-          // Authored into a focus group ([P02]) — i.e. this editor is a stop in
+          // Authored into a focus group — i.e. this editor is a stop in
           // the engine's walk and can become a ringed key view. Gates the
           // key-view ring treatment in the CSS, so an editor that is NOT a stop
           // (the prompt entry, a text card) keeps its own focus language

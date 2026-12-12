@@ -455,7 +455,7 @@ export interface TugListViewDataSource {
    * — the count of turns from the anchored turn (inclusive) down to the
    * newest loaded turn. The list view persists this in the saved anchor bag
    * so a cold resume can both size the replay window and re-find the anchored
-   * turn in a single turn quantity ([P06]).
+   * turn in a single turn quantity.
    *
    * Return `undefined` when the row does not map to a committed turn (an
    * in-flight or ghost row), or when the source has no turn concept. The list
@@ -540,7 +540,7 @@ export interface TugListViewDelegate {
    * (e.g. a toggle) and Enter (e.g. commit-and-advance) are different actions
    * routes them to separate callbacks. The list still commits its own selection
    * (`data-selected`) on the cursor row before invoking this. Omit it (or omit
-   * `commitOnEnter`) and Enter falls back to the [P24] bubble-to-default rule.
+   * `commitOnEnter`) and Enter falls back to the bubble-to-default rule.
    */
   onActivate?(index: number): void;
 }
@@ -711,7 +711,7 @@ const TugListRowWrapper = React.memo(function TugListRowWrapper({
     >
       {focusMode !== null ? (
         // The row's content joins the row's own focus mode, so its inner
-        // focusables become the walk once Enter descends ([P02]).
+        // focusables become the walk once Enter descends.
         <FocusModeContext.Provider value={focusMode}>{cell}</FocusModeContext.Provider>
       ) : (
         cell
@@ -818,7 +818,7 @@ export interface TugListViewHandle {
    *
    * It stands down when the user takes the scroller: a reveal is an
    * answer to a gesture, and the user moving the page is a newer gesture
-   * than the one that asked ([P07], `tuglaws/scroll-intent.md`).
+   * than the one that asked (`tuglaws/scroll-intent.md`).
    *
    * Out-of-range indices clamp to first / last, as `scrollToIndex` does.
    * An empty list settles `failed("empty")`.
@@ -940,7 +940,7 @@ export interface TugListViewHandle {
 
   /**
    * Step the **attached-list cursor** one row, for a text field that has
-   * declared this list as its attached list ([P08], Spec S02). The caret stays
+   * declared this list as its attached list (Spec S02). The caret stays
    * in the field; only this list's highlight moves.
    *
    * Distinct from the movement cursor in both gating and mark: it paints
@@ -1507,7 +1507,7 @@ export interface TugListViewProps<
    */
   onSelectionChange?: (index: number) => void;
 
-  // ---- Focus participation — the listbox model ([P01]/[P03]) ----
+  // ---- Focus participation — the listbox model ----
   //
   // When authored into a `focusGroup`, the list is ONE item-container stop in the
   // engine Tab walk (like TugAccordion / TugRadioGroup): Tab lands the ring on
@@ -1521,7 +1521,7 @@ export interface TugListViewProps<
   // container with native per-row focus stops (today's un-authored behavior).
 
   /**
-   * Focus group this list is authored into ([P02]). When set, the list registers
+   * Focus group this list is authored into. When set, the list registers
    * the scroll container as a single item-container stop and engages the cursor /
    * Space-select / Enter-descend model above. Supplied by the surface that owns
    * the Tab order. Mutually exclusive with {@link keyboardSubordinate} (which
@@ -1547,13 +1547,13 @@ export interface TugListViewProps<
   keyboardSubordinate?: boolean;
 
   /**
-   * Single-select keyboard model — the picker shape ([P01]/[P12]). When set
+   * Single-select keyboard model — the picker shape. When set
    * (and the list is authored into a {@link focusGroup}), the list is a
    * single-selected-row container: the **arrow / Home / End / Page** keys move
    * the cursor *and* commit selection on the landed row (selection follows the
    * cursor — no separate Space step), and the container does **not** consume
    * `Enter` — it declares the engine's single-select flag so Return falls through
-   * to the surface's default action ([P12], the `persistentDefaultRing` button).
+   * to the surface's default action (the `persistentDefaultRing` button).
    * On gaining the key view the list seeds the cursor + selection onto
    * {@link initialSelectedIndex} (the currently-active row) when given, else the
    * first selectable row, so there is always exactly one selected row and the
@@ -1686,7 +1686,7 @@ export interface TugListViewProps<
 
   /**
    * How **Enter** on the cursor row behaves when the list is authored into a
-   * {@link focusGroup} (the multi-select item-group shape, [P24]). By default an
+   * {@link focusGroup} (the multi-select item-group shape). By default an
    * item container does not consume Enter — it bubbles to the scope's default
    * button. Opt in here when the list IS the surface's commit-advance control:
    *
@@ -1718,7 +1718,7 @@ export interface TugListViewProps<
   activateOnDoubleClick?: boolean;
 
   /**
-   * Keys the consumer reserves for its own handling ([P04] captures). Each is a
+   * Keys the consumer reserves for its own handling (captures). Each is a
    * `KeyboardEvent.key` value (e.g. `" "` for Space). While the container holds
    * the key view, the engine's act-dispatch treats a listed key as captured —
    * it does NOT resolve it to select/act, so the key bubbles to the consumer's
@@ -1731,8 +1731,8 @@ export interface TugListViewProps<
   captureKeys?: readonly string[];
 
   /**
-   * Consumer key delegate on the engine's key-view channel ([P05] of
-   * keyboard-as-engine-state). Invoked while this list holds the key view,
+   * Consumer key delegate on the engine's key-view channel (the keyboard
+   * is engine state). Invoked while this list holds the key view,
    * AFTER the list's own movement keys decline the event — the delegated
    * replacement for a bubble-phase container `onKeyDown` around the list,
    * which never fires in engine-routed mode (keydown lands on the key
@@ -1744,7 +1744,7 @@ export interface TugListViewProps<
   onKeyViewKey?: (event: KeyboardEvent) => boolean;
 
   /**
-   * The pairing with the `TugFilterField` that trims this list ([P08]) — the
+   * The pairing with the `TugFilterField` that trims this list — the
    * same binding the field receives as `attachment`.
    *
    * Passing it declares the UPWARD half of the attached-list contract: while
@@ -2223,7 +2223,7 @@ function resolveSelectionIndex(
 }
 
 /**
- * The mark a settle freezes cell relevance against ([B07], [P07]).
+ * The mark a settle freezes cell relevance against ([B07]).
  *
  * `content-visibility: auto` resolves relevance against the viewport, and a
  * pane frame translating three slots carries its cells across that boundary
@@ -2391,7 +2391,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     ref,
   ) {
     // The listbox model engages only when the surface authored a `focusGroup`
-    // and the list is not subordinate to an external focus owner ([P01]/[P03]).
+    // and the list is not subordinate to an external focus owner.
     // A subordinate list (picker filter input owns focus) never self-registers.
     const focusEngineActive = focusGroup !== undefined && !keyboardSubordinate;
 
@@ -2581,7 +2581,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         options: { release: "drain-end" | "tail" },
       ) => void
     >(() => {});
-    // Diagnostics ([P08] of the eviction plan): how many commits fell
+    // Diagnostics: how many commits fell
     // back to rendering everything because the ledger was incomplete,
     // and whether the current commit is actually evicting. Published as
     // DOM attributes post-commit, never React state.
@@ -2616,7 +2616,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         scrollContainerRef.current = el;
         setScrollportEl(el);
         // Stamp the engine focusable onto the scroll container when the list is
-        // authored into a focus group ([P01]). A no-op (no `data-tug-focusable`)
+        // authored into a focus group. A no-op (no `data-tug-focusable`)
         // for un-authored / subordinate lists, since `useFocusable` only stamps
         // when `register` is true.
         engineFocusableRef.current?.(el);
@@ -3143,7 +3143,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     const itemCount = dataSource.numberOfItems();
 
     // Scroll geometry for the window, from what is KEPT rather than the
-    // live DOM ([P03] of the engine-time plan). A render reads ahead of
+    // live DOM. A render reads ahead of
     // its own commit's writes, so a live `scrollTop` or `clientHeight`
     // here made the list view's commit bracket, which reads after them, a
     // forced layout in every set-up.
@@ -3339,7 +3339,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       );
       // Anchor depth, invariant across a reload because the loaded window is
       // always bottom-contiguous. A turn-windowed source (the transcript)
-      // reports a **turn** depth ([P06]): one quantity sizes the resume
+      // reports a **turn** depth: one quantity sizes the resume
       // window and re-finds the anchored turn, with no row↔turn unit to
       // bridge. A non-turn source reports a row depth. Either is robust where
       // the raw `index` is not: a save with older content paged in (a deep
@@ -4318,7 +4318,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       const resolveHeldFrame = (): HTMLElement | null =>
         el.closest<HTMLElement>(HELD_FRAME_SELECTOR);
       // Both doors are split into a half that READS and a half that WRITES
-      // ([P03] of the engine-time plan), so the settle engine can read every
+      // so the settle engine can read every
       // interior in its read phase before it writes any: each list view's
       // read over the previous one's pins was a whole-document layout per
       // settled frame in the set-up. `measureCrossing` is every read a door
@@ -4493,7 +4493,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
           // Faithful restore ([recency P05], #step-6/#step-13). Relocate the
           // anchor against the freshly-loaded window, preferring the
           // canonical **turn** path: a turn-windowed source re-finds the
-          // anchored turn's first row by depth ([P06]); when the turn is not
+          // anchored turn's first row by depth; when the turn is not
           // yet paged in it returns null and we wait for a later commit. A
           // non-turn source uses a row depth (`total - rowDepth`); legacy
           // bags with neither fall back to the raw saved index.
@@ -4553,7 +4553,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         if (typeof ax.index !== "number" || typeof ax.offset !== "number") {
           return null;
         }
-        // A turn-windowed source persists `turnDepthFromEnd` ([P06]); a
+        // A turn-windowed source persists `turnDepthFromEnd`; a
         // non-turn source persists a row `depthFromEnd`. Either rides newer
         // bags; older/legacy bags carry neither → both undefined → resolver
         // falls back to the raw index.
@@ -5842,7 +5842,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         anchorIndex: live.index,
         anchorRowOffset: live.rowOffset,
         // The element under the top edge, read on the layout the reads above
-        // already flushed and before any write below ([P10]): the finer
+        // already flushed and before any write below: the finer
         // anchor a reflow's drain hold resolves first.
         element: captureElementAnchor(el),
       };
@@ -6826,7 +6826,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     dataSourceRef.current = dataSource;
 
     // -----------------------------------------------------------------------
-    // Focus engine — the listbox model ([P01]/[P03])
+    // Focus engine — the listbox model
     //
     // When authored into a `focusGroup`, the list is ONE item-container stop:
     // the scroll container registers as the engine focusable (the ring lands on
@@ -6972,7 +6972,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       reportCursor(-1);
     }, [reportCursor]);
 
-    // ---- The attached-list cursor ([P08]) ----
+    // ---- The attached-list cursor ----
     // A second, independent highlight for the case where a text field drives
     // this list from its own caret. It has its own index (the movement cursor's
     // belongs to the keyboard, which is elsewhere), its own mark, and none of
@@ -7160,7 +7160,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     );
     attachedFilterRef.current = attachedFilter;
 
-    // ---- Type-select: the shadowed half of the attached-list contract ([P08]) ----
+    // ---- Type-select: the shadowed half of the attached-list contract ----
     //
     // A printable key nothing else claimed is a request to FILTER, so it is
     // shadowed into the attached field — and the list keeps the keyboard. That
@@ -7505,12 +7505,12 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     });
 
     // The thin declaration the engine's act dispatch reads at Space/Enter/Escape
-    // ([P01]) — `currentItemDescendable` is evaluated live against the cursor row.
+    // — `currentItemDescendable` is evaluated live against the cursor row.
     // `commitOnEnter: "act"` only applies to a non-single-select, authored list
     // (the multi-select item-group shape); a single-select list owns Enter as
     // passthrough (Right descends), so the opt-in is suppressed there.
     const enterActs = commitOnEnter === "act" && !singleSelect;
-    // Keys the consumer reserves for its own handling ([P04] captures). While
+    // Keys the consumer reserves for its own handling (captures). While
     // the container holds the key view, the engine's act-dispatch yields these
     // to the DOM (they bubble to the consumer's own keydown) instead of
     // resolving them to select/act. The Jots list reserves Space so it can
@@ -7543,7 +7543,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
             ? "live"
             : "deferred",
         // Escape and Space are claimed only while the attached filter holds a
-        // query ([P08] type-select) — otherwise the act dispatch resolves them
+        // query (type-select) — otherwise the act dispatch resolves them
         // first and this delegate never sees them.
         //
         // **Escape**: the ladder above it (dismiss the sheet, fold the section)
@@ -7572,13 +7572,13 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
           ((k.key === "Escape" || k.key === " " || k.key === "Spacebar") &&
             (attachedFilterRef.current?.field()?.hasQuery() ?? false)),
         // A single-select list keeps select-on-arrow (the cursor IS the selection —
-        // a 7.5 picker idiom, intentionally excluded from the [P24] reversion):
+        // a 7.5 picker idiom, intentionally excluded from the Enter reversion):
         // `commit: "live"` moves the selection with the cursor, and a single-select
         // list never descends on ENTER (Right is its descend gesture, handled in
         // the movement-key listener), so Enter resolves to passthrough and reaches
         // the surface default. A multi/descendable list moves a cursor only; Enter
         // descends a navigable row, else (when `commitOnEnter: "act"`) acts on the
-        // cursor row via `onAct`, else bubbles to the scope default ([P24]).
+        // cursor row via `onAct`, else bubbles to the scope default.
         // `commitOnEnter: "act"` is the author saying what Enter means on THIS
         // list, so it outranks the descend default: the Jotss list opens
         // the jot on Enter, and adding a focusable accessory to its rows
@@ -7596,7 +7596,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         onDescend: descendCursorRow,
         // Chained last on purpose: the list's movement keys, then the
         // consumer's verbs, then type-select. Only a key nothing else wanted
-        // reaches the filter ([P08]).
+        // reaches the filter.
         onKey: (e: KeyboardEvent) =>
           handleListKeyRef.current(e) ||
           (onKeyViewKeyRef.current?.(e) ?? false) ||
@@ -7630,7 +7630,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     });
     engineFocusableRef.current = engineFocusable;
 
-    // Spatial-cursor handle ([P22] / [Q12]). When this list is authored into a
+    // Spatial-cursor handle ([Q12]). When this list is authored into a
     // `focusGroup`, the spatial navigator drives in-group arrows through this
     // handle — roving the movement cursor over the rows — instead of moving the
     // ring off to an adjacent grid node. Without it, a list that is also a node in
@@ -7661,15 +7661,15 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       rowFirstFocusableId,
       descendCursorRow,
     };
-    // The spatial navigator's view of this list ([P22] / [Q12]): the ring rests on
+    // The spatial navigator's view of this list ([Q12]): the ring rests on
     // the list as ONE node while an in-group arrow roves the movement cursor over
     // the rows, and only an arrow off the cursor's edge crosses onward — to a
     // declared seam where the author drew one, else to the liveliness net, which
-    // carries the ring into whatever the walk order puts after this list ([P01]).
+    // carries the ring into whatever the walk order puts after this list.
     // That is why the handle is unconditional: the edges are what make the list
     // traversable at all, and every engine-authored list wants them.
     //
-    // Vertical axis only ([P12]). A list is one column, which the resolver would
+    // Vertical axis only. A list is one column, which the resolver would
     // otherwise read as a 1-D run where ANY arrow steps the cursor — making
     // ArrowLeft mean "cursor up" on every full-width list in the app. Horizontal
     // arrows instead fall through to seam / ring / net. (ArrowRight still descends
@@ -7816,12 +7816,12 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       // The attached-list cursor rides the same per-commit re-projection, so a
       // row that windows in (or shifts index as the filter narrows) keeps its
       // highlight. Its own gate is only "is there one" — the keyboard is in the
-      // field, never in this list ([P08]).
+      // field, never in this list.
       if (attachedCursorIndexRef.current >= 0) projectAttachedCursor();
     });
 
     // Movement keys — delivered through the engine's key-view delegation
-    // channel (behavior `onKey`, [P05]/Spec S04) instead of an element
+    // channel (behavior `onKey`, Spec S04) instead of an element
     // keydown listener: in engine-routed mode keydown never enters this
     // subtree, so element delivery is structurally dead. The engine invokes
     // `onKey` when this list is the key view — and, via the descended-scope
@@ -7973,7 +7973,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       const total = dataSourceRef.current.numberOfItems();
       if (total === 0) return false;
       const cur = cursorIndexRef.current;
-      // Tree-style descend ([P02] disclosure model): Right enters a row whose
+      // Tree-style descend (the disclosure model): Right enters a row whose
       // content has navigable focusables, mirroring Enter — in BOTH selection
       // models. A single-select row stays a pick on Enter (never descends —
       // Return falls through to the surface default); Right is its one way
@@ -7993,7 +7993,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         );
       // Container-cursor arrows now reach the list through its spatial cursor
       // handle instead, which the navigator consumes before this delegate ever
-      // runs ([P02]) — and whose edges hand on to the liveliness net rather than
+      // runs — and whose edges hand on to the liveliness net rather than
       // clamping here. The arrow cases below stay as the delegate's backstop for
       // any path that bypasses the spatial plane; Home / End / Page have no
       // spatial counterpart and are only ever served here.
@@ -8053,7 +8053,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       if (next >= 0 && next !== cur) {
         moveCursorTo(next, true);
         // Selection follows the cursor — commit the landed row so there is no
-        // separate Space step ([P12] picker shape).
+        // separate Space step (the picker shape).
         if (commitOnMoveRef.current) selectCursorRow();
       } else if (next >= 0) scrollIndexIntoView(next, "nearest");
       // ⇧ + a movement key EXTENDS the multi-selection to the row the cursor
@@ -8107,7 +8107,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     //
     // What the caller does NEXT is the caller's, because the three gestures
     // that reach here mean different things about activation: a plain click
-    // selects AND fronts, a modifier click only selects ([P06] — building a
+    // selects AND fronts, a modifier click only selects (building a
     // selection by clicking would raise every card it touched), and Space only
     // selects (Enter is the activating key, and a list that acts on both has
     // no way to say "this one" without opening it).
@@ -8455,8 +8455,8 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         role={listRole}
         // A subordinate list adds no Tab stop of its own (the filter input owns
         // focus); an un-authored interactive list is a native focus stop at
-        // `0`. An ENGINE-authored list renders NO tabindex ([P08] of the
-        // keyboard-as-engine-state plan): the walk owns Tab and the ring is
+        // `0`. An ENGINE-authored list renders NO tabindex (the keyboard
+        // is engine state): the walk owns Tab and the ring is
         // engine-projected, so DOM focusability buys nothing — and any
         // tabindex'd container is still mouse-focusable, inviting mousedown
         // focus churn the watchdog then has to park. The same no-tabindex
@@ -8550,7 +8550,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
             //    tech reflect the state. The movement cursor already skips
             //    it via `isCursorableRow`.
             //  - An engine-authored or subordinate list renders NO tabindex
-            //    on its wrappers ([P08]): the movement cursor is the row
+            //    on its wrappers: the movement cursor is the row
             //    affordance, and `-1` wrappers are still mouse-focusable —
             //    pointless focus churn for the watchdog to park. The same
             //    applies to a read-only, un-authored listing

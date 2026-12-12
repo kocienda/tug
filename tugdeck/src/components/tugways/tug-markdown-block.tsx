@@ -46,7 +46,7 @@
  *
  *      A Message's text path (`turn.….message.….text`) has a sibling
  *      `.rendered` path where the ingest engine writes tugcast's render
- *      of the same text ([P06]). The block observes both, and every
+ *      of the same text. The block observes both, and every
  *      reconcile — the G1 render included — asks `chooseRenderedBlocks`
  *      first: a record's blocks are applied as they came, `"keep"`
  *      leaves the DOM alone until the first render lands, and `null`

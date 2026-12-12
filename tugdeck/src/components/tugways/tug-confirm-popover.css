@@ -35,7 +35,7 @@
 /* Two equal-width buttons, centered. The grid shrinks to its
    content (`align-self: center` + `width: max-content`), and two `1fr`
    columns over a content-sized grid resolve to the widest button's width — so
-   Cancel and Confirm always match, whatever the labels ([P06] width-stability
+   Cancel and Confirm always match, whatever the labels (width stability
    without per-button stabilization). */
 .tug-confirm-popover-actions {
   align-self: center;
@@ -51,7 +51,7 @@
    focus mode (see `tug-confirm-popover.tsx` / the pane-close confirm), so the
    engine drives `data-key-view-kbd` between them as Tab cycles — the global ring
    rule paints the role ring and each outlined button promotes to its filled role
-   style ([P06]). The fill follows the ring; no bespoke `:focus` rule needed. */
+   style. The fill follows the ring; no bespoke `:focus` rule needed. */
 
 /* Message label sits below actions (bottom side) or above (top side).
    Horizontal padding matches actions; vertical is tighter near actions. */

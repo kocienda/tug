@@ -464,7 +464,7 @@ export function SettingsSessionCardBody() {
                 editorSettings.returnKeyAction,
                 editorSettings.numpadEnterAction,
               ).map(({ key, effect }) => (
-                <TugLabel key={key} size="sm" emphasis="calm">
+                <TugLabel key={key} size="sm" volume="calm">
                   {`• ${key} ${effect}`}
                 </TugLabel>
               ))}
@@ -495,7 +495,7 @@ export function SettingsSessionCardBody() {
               data-testid="settings-keep-awake"
             />
           </div>
-          <TugLabel size="sm" emphasis="calm">
+          <TugLabel size="sm" volume="calm">
             Closing the lid still puts the Mac to sleep. A resume more than ten
             minutes late is not sent; its offer asks instead.
           </TugLabel>
@@ -552,7 +552,7 @@ export function SettingsSessionCardBody() {
               data-testid="settings-compact-floor"
             />
           ) : null}
-          <TugLabel size="sm" emphasis="calm">
+          <TugLabel size="sm" volume="calm">
             {arcChoices.length > 0
               ? "The lightest model /compact-then compacts on when the conversation's cache has gone cold. Lighter models keep less of the conversation."
               : "The model list becomes available after the first request to Claude."}
@@ -578,7 +578,7 @@ export function SettingsSessionCardBody() {
               data-testid="settings-arc-models"
             />
           ) : null}
-          <TugLabel size="sm" emphasis="calm">
+          <TugLabel size="sm" volume="calm">
             {arcChoices.length > 0
               ? "Run in New Session offers each checked model, always at its newest version."
               : "The model list becomes available after the first request to Claude."}

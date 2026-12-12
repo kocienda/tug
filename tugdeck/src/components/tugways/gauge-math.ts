@@ -35,7 +35,7 @@ import type { TugTone } from "./tug-vocabulary";
  * threshold-derived states; consumers do not set them directly via
  * the base-role prop. The derivation lives in `effectiveFillRole`.
  */
-export type GaugeFillRole = Extract<TugTone, "default" | "info" | "success" | "caution" | "danger">;
+export type GaugeFillTone = Extract<TugTone, "default" | "info" | "success" | "caution" | "danger">;
 
 /**
  * Threshold fractions (0..1, relative to the `[min, max]` domain).
@@ -105,7 +105,7 @@ export function effectiveFillRole(
   ratio: number,
   baseRole: "default" | "info" | "success",
   thresholds?: GaugeThresholds,
-): GaugeFillRole {
+): GaugeFillTone {
   if (thresholds?.danger !== undefined && ratio >= thresholds.danger) {
     return "danger";
   }

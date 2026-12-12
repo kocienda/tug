@@ -27,10 +27,10 @@ export function GalleryTugEntryShell() {
         <TugLabel className="cg-section-title">Every region</TugLabel>
         <div style={boxStyle}>
           <TugEntryShell
-            statusRow={<TugLabel size="2xs" emphasis="calm">status row</TugLabel>}
-            accessoryRow={<TugLabel size="2xs" emphasis="calm">accessory row</TugLabel>}
+            statusRow={<TugLabel size="2xs" volume="calm">status row</TugLabel>}
+            accessoryRow={<TugLabel size="2xs" volume="calm">accessory row</TugLabel>}
             toolbarLeading={<TugPushButton subtype="icon" size="sm" icon={<Paperclip />} aria-label="Attach" />}
-            toolbarCenter={<TugLabel size="2xs" emphasis="calm">toolbar centre</TugLabel>}
+            toolbarCenter={<TugLabel size="2xs" volume="calm">toolbar centre</TugLabel>}
             toolbarTrailing={<TugPushButton subtype="icon" size="sm" icon={<Send />} aria-label="Send" />}
           >
             <div style={inputStandIn}>

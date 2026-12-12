@@ -15,6 +15,8 @@
  * holds the taller value across every state that row can be in.
  */
 
+/* @tug-pairings: none — paints only its block surface; the dot, labels and gauge composed on it declare their own pairings */
+
 .tug-step-row {
   /* [L20] the row's own knobs. The height is at the point of use so a host can
      scope a taller row without reaching into this element. */

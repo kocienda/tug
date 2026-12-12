@@ -278,7 +278,7 @@ export function GalleryMutationTx() {
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section">
         <TugLabel className="cg-section-title">Mock Target Element</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">A positioned div whose CSS properties are mutated by the demos below. Commit keeps the final value; cancel restores the original.</TugLabel>
+        <TugLabel size="2xs" volume="calm">A positioned div whose CSS properties are mutated by the demos below. Commit keeps the final value; cancel restores the original.</TugLabel>
         <div className="cg-mutation-tx-stage" data-testid="mutation-tx-stage">
           <div
             ref={mockCardRef}
@@ -300,7 +300,7 @@ export function GalleryMutationTx() {
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section">
         <TugLabel className="cg-section-title">Cascade Reader Display</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">Updated via direct DOM writes during gestures — no React re-renders.</TugLabel>
+        <TugLabel size="2xs" volume="calm">Updated via direct DOM writes during gestures — no React re-renders.</TugLabel>
         <table className="cg-cascade-table" data-testid="cascade-reader-display">
           <tbody>
             <tr>
@@ -341,7 +341,7 @@ export function GalleryMutationTx() {
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section" data-testid="demo-color-input">
         <TugLabel className="cg-section-title">Demo 1 — Color Input (background-color)</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">The color picker dispatches begin on first input, change on subsequent inputs (intermediate picks), and commit on the change event (dialog closed). Cancel restores the original color.</TugLabel>
+        <TugLabel size="2xs" volume="calm">The color picker dispatches begin on first input, change on subsequent inputs (intermediate picks), and commit on the change event (dialog closed). Cancel restores the original color.</TugLabel>
         <div className="cg-mutation-tx-controls">
           <input
             type="color"
@@ -372,7 +372,7 @@ export function GalleryMutationTx() {
               });
             }}
           />
-          <TugLabel size="2xs" emphasis="calm">Pick a color to preview on the mock card</TugLabel>
+          <TugLabel size="2xs" volume="calm">Pick a color to preview on the mock card</TugLabel>
         </div>
       </div>
 
@@ -383,7 +383,7 @@ export function GalleryMutationTx() {
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section" data-testid="demo-hue-scrub">
         <TugLabel className="cg-section-title">Demo 2 — Hue Scrub (pointer drag)</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">Drag horizontally across the swatch to scrub the hue of the mock card's background-color. Release to commit; press Escape to cancel and restore the original color.</TugLabel>
+        <TugLabel size="2xs" volume="calm">Drag horizontally across the swatch to scrub the hue of the mock card's background-color. Release to commit; press Escape to cancel and restore the original color.</TugLabel>
         <div className="cg-mutation-tx-controls">
           <div
             className="cg-hue-swatch"
@@ -434,7 +434,7 @@ export function GalleryMutationTx() {
               }
             }}
           />
-          <TugLabel size="2xs" emphasis="calm">Drag to scrub hue · Esc to cancel</TugLabel>
+          <TugLabel size="2xs" volume="calm">Drag to scrub hue · Esc to cancel</TugLabel>
         </div>
       </div>
 
@@ -445,9 +445,9 @@ export function GalleryMutationTx() {
       {/* ------------------------------------------------------------------ */}
       <div className="cg-section" data-testid="demo-position-sliders">
         <TugLabel className="cg-section-title">Demo 3 — Position Sliders (left + top)</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">Two range sliders set the left and top inline styles of the mock card, demonstrating multi-property snapshotting. The transaction begins on pointerdown and commits on pointerup.</TugLabel>
+        <TugLabel size="2xs" volume="calm">Two range sliders set the left and top inline styles of the mock card, demonstrating multi-property snapshotting. The transaction begins on pointerdown and commits on pointerup.</TugLabel>
         <div className="cg-mutation-tx-slider-group">
-          <TugLabel size="2xs" emphasis="calm" htmlFor="slider-x">X (left)</TugLabel>
+          <TugLabel size="2xs" volume="calm" htmlFor="slider-x">X (left)</TugLabel>
           <input
             ref={sliderXRef}
             id="slider-x"
@@ -488,7 +488,7 @@ export function GalleryMutationTx() {
           />
         </div>
         <div className="cg-mutation-tx-slider-group">
-          <TugLabel size="2xs" emphasis="calm" htmlFor="slider-y">Y (top)</TugLabel>
+          <TugLabel size="2xs" volume="calm" htmlFor="slider-y">Y (top)</TugLabel>
           <input
             ref={sliderYRef}
             id="slider-y"

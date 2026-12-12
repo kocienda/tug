@@ -16,6 +16,25 @@
  * in `tug-code.css`.
  */
 
+/* @tug-pairings {
+  --tugx-syntax-comment  | --tugx-codeBlock-bg | informational
+  --tugx-syntax-quote    | --tugx-codeBlock-bg | informational
+  --tugx-syntax-operator | --tugx-codeBlock-bg | content
+} */
+
+/**
+ * @tug-pairings
+ * | Element                | Surface             | Role          | Context                                          |
+ * |------------------------|---------------------|---------------|--------------------------------------------------|
+ * | --tugx-syntax-comment  | --tugx-codeBlock-bg | informational | .tug-syn-comment (color)                         |
+ * | --tugx-syntax-quote    | --tugx-codeBlock-bg | informational | .tug-syn-quote (color)                           |
+ * | --tugx-syntax-operator | --tugx-codeBlock-bg | content       | .tug-syn-operator (color)                        |
+ *
+ * The `--tug-syntax-*` hues are the code palette `tug-code.css` owns, a
+ * categorical palette rather than semantic colour; this file declares the
+ * same pairings `tug-code.css` does.
+ */
+
 /* @tug-renders-on: --tugx-codeBlock-bg */
 .tug-syn-keyword { color: var(--tug-syntax-keyword); }
 /* @tug-renders-on: --tugx-codeBlock-bg */

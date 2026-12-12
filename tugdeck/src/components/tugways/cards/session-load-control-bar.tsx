@@ -150,7 +150,7 @@ function InkRestoreGapNotice({
       data-slot="session-transcript-ink-gap"
       data-missing={missing}
     >
-      <TugLabel emphasis="proposal" className="session-load-control-bar-label">
+      <TugLabel volume="proposal" className="session-load-control-bar-label">
         {`${missing.toLocaleString()} shell ${missing === 1 ? "row" : "rows"} not restored yet`}
       </TugLabel>
       <span className="session-load-control-bar-meta-sep" aria-hidden="true">
@@ -354,7 +354,7 @@ function ControlBarLoading({
         tone="action"
         state="running"
         label={label}
-        labelEmphasis="proposal"
+        labelVolume="proposal"
         glyphPosition="right"
         value={value}
         max={max}
@@ -457,7 +457,7 @@ function ControlBarMetadata({
           null
         ) : (
           <>
-            <TugLabel emphasis="proposal" className="session-load-control-bar-label">
+            <TugLabel volume="proposal" className="session-load-control-bar-label">
               {`Turns displayed: ${status.displayed.toLocaleString()} of ${status.total.toLocaleString()}`}
             </TugLabel>
             <span className="session-load-control-bar-meta-sep" aria-hidden="true">
@@ -466,7 +466,7 @@ function ControlBarMetadata({
             {status.hasOlder ? (
               <>
                 <TugLabel
-                  emphasis="proposal"
+                  volume="proposal"
                   className="session-load-control-bar-actions-label"
                 >
                   Load
@@ -482,7 +482,7 @@ function ControlBarMetadata({
                   {status.loadStep}
                 </TugPushButton>
                 <TugLabel
-                  emphasis="proposal"
+                  volume="proposal"
                   className="session-load-control-bar-actions-label"
                 >
                   more
@@ -490,7 +490,7 @@ function ControlBarMetadata({
               </>
             ) : (
               <TugLabel
-                emphasis="proposal"
+                volume="proposal"
                 className="session-load-control-bar-actions-label"
               >
                 All loaded

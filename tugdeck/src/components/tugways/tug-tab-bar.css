@@ -143,10 +143,10 @@ body {
 }
 
 /* ============================================================================
-   Focus language — item-group treatment ([P01]/[P02]/[P08])
+   Focus language — item-group treatment
    ----------------------------------------------------------------------------
    The tab bar is ONE Tab stop, and the WHOLE of its keyboard mark is the ring
-   on the cursor TAB. The bar commits live ([P08] automatic activation), so the
+   on the cursor TAB. The bar commits live (automatic activation), so the
    cursor always rides the active tab: the focused tab shows the cursor ring
    (keyboard is here) over its background fill (selection). The ring hugs the
    tab edges flush, so its bottom stroke lands exactly on the tab's bottom
@@ -172,7 +172,7 @@ body {
   outline: none;
 }
 
-/* Cursor tab ring — the item-group movement cursor ([P02]). The bar clips its
+/* Cursor tab ring — the item-group movement cursor. The bar clips its
    content (`overflow: hidden`, required by the tab collapse/overflow mechanism)
    and the tabs fill the bar's full height, so a normal OUTLINE ring is clipped
    top and bottom, and an *inset* outline (negative offset) floats a few px in

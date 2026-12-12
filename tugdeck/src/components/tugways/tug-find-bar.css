@@ -10,6 +10,17 @@
  * two flex spacers collapse into one run of leading space.
  */
 
+/* @tug-pairings {
+  --tug7-element-global-divider-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                           | Surface                                           | Role       | Context                          |
+ * |---------------------------------------------------|---------------------------------------------------|------------|----------------------------------|
+ * | --tug7-element-global-divider-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | decorative | the bar's top rule (border-top)  |
+ */
+
 .tug-find-bar {
   /* Same contrasting rule the status bar draws against the content above. */
   border-top: 1px solid var(--tug7-element-global-divider-normal-default-rest);

@@ -128,7 +128,7 @@ body {
   --tugx-list-row-pill-hover-border: var(--tug7-element-control-border-outlined-action-hover);
 
   /* Selection ramp — committed row selection is a WASH in the role color
-     ([P01]/[P03]: selection is the role-resolved blue, unified with the toggle
+     (selection is the role-resolved blue, unified with the toggle
      "on" / filled-action blue), not an opaque fill. The `selection` family's
      `quiet` siblings are that blue at three alpha rungs; the vibrant `selected`
      blue stays where it belongs, on the popup menus' small transient highlight.
@@ -201,8 +201,8 @@ body {
      fill is role-resolved to the live accessory through the theme's
      `selection … demoted` family — a danger trash murmurs red under its
      filled-danger button — so the row whispers what the descended control
-     will do. The role arms below repoint this one alias off the accessory's
-     `data-tug-role`; an un-roled accessory falls back to the
+     will do. The role arms below repoint this one alias off the accessory
+     button's `data-role`; an un-roled accessory falls back to the
      `plain-inactive` selection wash (the Mac "selection grays back when
      focus moves within" idiom). [L17] one-hop aliases. */
   --tugx-list-row-selected-demoted-bg: var(--tug7-surface-selection-primary-normal-plain-inactive);
@@ -667,10 +667,11 @@ body {
 
 /* Role-resolved arms: each repoints the demoted alias at the theme's
    role-hued demoted-selection wash, keyed off the descended accessory's
-   `data-tug-role` (stamped by TugButton) — emphasis-independent, so any
+   `data-role` (stamped by TugButton, and read on `.tug-button` alone, so a
+   switch or group in the trailing slot never arms them) — emphasis-independent, so any
    button emphasis in any role resolves the same way the focus-ring axis
    does. */
-.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing [data-tug-role="action"][data-key-view-kbd]) {
+.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing .tug-button[data-role="action"][data-key-view-kbd]) {
   --tugx-list-row-selected-demoted-bg: var(--tug7-surface-selection-primary-demoted-action-rest);
 }
 /* Danger is the exception: don't wash the whole row in a danger hue when a
@@ -678,18 +679,18 @@ body {
    a red button double-signals and reads as jarring. Instead drain the selection
    to gray: the theme's own selected fill with its chroma zeroed in OKLCH (same
    lightness + alpha, no hue). The lit-danger button carries the signal alone. */
-.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing [data-tug-role="danger"][data-key-view-kbd]) {
+.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing .tug-button[data-role="danger"][data-key-view-kbd]) {
   --tugx-list-row-selected-demoted-bg: oklch(
     from var(--tugx-list-row-selected-bg) l 0 h
   );
 }
-.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing [data-tug-role="accent"][data-key-view-kbd]) {
+.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing .tug-button[data-role="accent"][data-key-view-kbd]) {
   --tugx-list-row-selected-demoted-bg: var(--tug7-surface-selection-primary-demoted-accent-rest);
 }
-.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing [data-tug-role="data"][data-key-view-kbd]) {
+.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing .tug-button[data-role="data"][data-key-view-kbd]) {
   --tugx-list-row-selected-demoted-bg: var(--tug7-surface-selection-primary-demoted-data-rest);
 }
-.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing [data-tug-role="agent"][data-key-view-kbd]) {
+.tug-list-row[data-selected="true"]:has(.tug-list-row-trailing .tug-button[data-role="agent"][data-key-view-kbd]) {
   --tugx-list-row-selected-demoted-bg: var(--tug7-surface-selection-primary-demoted-agent-rest);
 }
 

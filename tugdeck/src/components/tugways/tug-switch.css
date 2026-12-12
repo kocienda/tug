@@ -81,12 +81,12 @@
   border-color: var(--tugx-toggle-on-hover-color);
 }
 
-/* ---- Focus language — leaf treatment ([P01]/[P02]) ----
+/* ---- Focus language — leaf treatment ----
    The switch is a LEAF: the whole component wears the ring + a faint behind-tint,
    while the "on" track fill is its native "selected" mark (already role-aware via
    `--tugx-toggle-on-color`). When a label is present the focusable track sits
    inside `.tug-switch-wrapper`, so the ring + tint move to the wrapper to enclose
-   the track AND the label ([P02] "whole component"), and the track's own global
+   the track AND the label ("whole component"), and the track's own global
    leaf ring is suppressed. A label-less switch keeps the global leaf ring on the
    track (rounded by the global ring-radius rule). Role-resolved via the shared
    `--tugx-focus-ring` / `--tugx-focus-tint` axis (default action). */

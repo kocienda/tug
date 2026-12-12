@@ -12,7 +12,7 @@
  * controlled-input round-trip. Because the substrate IS the editor, the
  * clipboard/undo responders (CUT / COPY / PASTE / SELECT_ALL / UNDO / REDO)
  * come for free through `TugTextEditor`'s own `useOptionalResponder`
- * registration ([L11], [P26]); the field wires none of its own.
+ * registration ([L11]); the field wires none of its own.
  *
  * ## The mirror reports the substrate, not a string
  *
@@ -36,7 +36,7 @@
  * transactions (restore carries no `userEvent`; clear carries the internal
  * `delete.tug-clear` marker, filtered out). This is what lets a consumer seed
  * a draft into a pristine field via `restoreState()` WITHOUT that seed reading
- * as a user edit — the [P28] pinning contract: a new draft streams in silently,
+ * as a user edit — the pinning contract: a new draft streams in silently,
  * the field pins only when the human actually edits it.
  *
  * Keys: `returnAction="newline"` (Enter inserts a newline — this is a
@@ -82,7 +82,7 @@ const DEFAULT_MAX_ROWS = 12;
 /**
  * Imperative surface a consumer drives: seed a draft into a pristine field
  * (`restoreState`) and empty it (`clear`). Both are PROGRAMMATIC — they do not
- * fire `onChange`, so seeding a draft never reads as a user edit (the [P28]
+ * fire `onChange`, so seeding a draft never reads as a user edit (the
  * pinning contract).
  */
 export interface TugMessageEditorHandle {
@@ -184,7 +184,7 @@ export interface TugMessageEditorProps
    */
   tabMovesFocus?: boolean;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
    * Focus group this field is authored into, forwarded to the substrate. When
@@ -266,7 +266,7 @@ export const TugMessageEditor = React.forwardRef<
   // The doc-mirror extension, captured at mount (the substrate reads
   // `extensions` once). Fires `onChange` only for genuine user edits — the
   // programmatic restore/clear paths carry no matching `userEvent`, so a
-  // seeded draft never reads as a user edit ([P28] pinning). `delete.tug-clear`
+  // seeded draft never reads as a user edit (pinning). `delete.tug-clear`
   // is the substrate's own `clear()` marker and is excluded explicitly.
   //
   // Host extensions ride along, snapshotted at mount for the same reason:

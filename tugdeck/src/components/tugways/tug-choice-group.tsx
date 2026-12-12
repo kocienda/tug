@@ -10,7 +10,7 @@
  *
  * Control semantics (L11): user activation dispatches a `selectValue` action
  * through the responder chain with the newly selected segment value and a stable
- * `sender` id. Keyboard follows the Tug model ([P01]): the group is one stop, a
+ * `sender` id. Keyboard follows the Tug model: the group is one stop, a
  * movement cursor traverses the segments under the arrows *without* committing,
  * and Space/Enter dispatch `selectValue` for the cursor segment (deferred
  * commit). A pointer click dispatches directly. Parent responders register a
@@ -206,10 +206,10 @@ export interface TugChoiceGroupProps
    */
   componentStatePreservationKey?: string;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group this choice group is authored into ([P02]). When set, the group
+   * Focus group this choice group is authored into. When set, the group
    * registers as a **single item-container stop** in the engine's Tab walk: Tab
    * lands the ring on the group with the movement cursor on the selected segment,
    * arrows move the cursor and Space/Enter select; when omitted, the segments
@@ -235,7 +235,7 @@ export interface TugChoiceGroupProps
    */
   reselect?: boolean;
   /**
-   * Keyboard commit timing ([P24]). `deferred` (default) keeps the law's
+   * Keyboard commit timing. `deferred` (default) keeps the law's
    * standard form-selector behavior — arrows rove a cursor, `Space` commits, so
    * navigating past options never mutates the value. `live` makes every arrow
    * move commit the cursor segment immediately (the {@link TugTabBar} model);
@@ -386,7 +386,7 @@ export const TugChoiceGroup = React.forwardRef<HTMLDivElement, TugChoiceGroupPro
       captureState: () => ({ value }),
     });
 
-    // ---- Item-container keyboard ([P01], [P03]) ----
+    // ---- Item-container keyboard ----
     //
     // One stop in the engine Tab walk; arrows move a movement cursor over the
     // enabled segments (the ring stays on the group), Space/Enter dispatch
@@ -416,12 +416,12 @@ export const TugChoiceGroup = React.forwardRef<HTMLDivElement, TugChoiceGroupPro
         const idx = enabledSegments().findIndex((s) => s.value === value);
         return idx >= 0 ? idx : 0;
       },
-      // Commit timing is [P24] by default (`deferred`): arrows move the cursor
+      // Commit timing is deferred by default (`deferred`): arrows move the cursor
       // only, Space commits the ringed segment, Enter bubbles to the scope
       // default. With `commit: "live"` (opt-in) every arrow move commits the
       // cursor segment via onMove — the TugTabBar model, for cheap/side-effect-
       // free choices. A cycle stop relinquishes on the Space commit via the
-      // mode's commit disposition ([P15]), not via a `deferCommit` flag.
+      // mode's commit disposition, not via a `deferCommit` flag.
       onSelect: (element) => {
         const next = element?.getAttribute("data-choice-value");
         if (next != null && (next !== value || reselect)) {

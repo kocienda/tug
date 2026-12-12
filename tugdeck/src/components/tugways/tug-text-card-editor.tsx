@@ -531,7 +531,7 @@ export interface TugTextCardEditorProps extends Omit<React.ComponentPropsWithout
    */
   onDocChanged?: () => void;
   /**
-   * Register the editor as a focus-engine stop in this group ([P02]).
+   * Register the editor as a focus-engine stop in this group.
    * Omit and the editor registers nothing — it is then reachable only by
    * click and by the card's own focus reclaim, never by Tab or by a ring.
    */
@@ -539,7 +539,7 @@ export interface TugTextCardEditorProps extends Omit<React.ComponentPropsWithout
   /** Order within {@link focusGroup}. Defaults to 0 (registration order breaks ties). */
   focusOrder?: number;
   /**
-   * The card's attachment strip ([P01]). The editor feeds it the buffer's text
+   * The card's attachment strip. The editor feeds it the buffer's text
    * source and the document's asset base — the two things only the editor
    * knows — and the card renders the tiles it publishes. Omit and no strip is
    * derived.
@@ -616,7 +616,7 @@ export const TugTextCardEditor = React.forwardRef<
   const anchorNavigateRef = useRef<(line: number) => void>(() => {});
   const openRelativeRef = useRef<(path: string) => void>(() => {});
   openRelativeRef.current = onOpenPath ?? (() => {});
-  // The document's asset base ([P02]): the draft home when the buffer carries a
+  // The document's asset base: the draft home when the buffer carries a
   // `draftId`, else the directory holding its path. It is resolved
   // asynchronously because a draft home lives under `data_dir()`, which is
   // per-instance and only the host can compute — and it is read through a ref
@@ -671,7 +671,7 @@ export const TugTextCardEditor = React.forwardRef<
    * Which document an attachment belongs to, read at gesture time ([L07]).
    * A draft id when the buffer has one, else its path — every document has one
    * or the other from its first keystroke, which is what removes the untitled
-   * precondition entirely ([P02]).
+   * precondition entirely.
    */
   const assetBaseDescriptor = useCallback((): AssetBaseDescriptor | null => {
     const snapshot = storeRef.current.getSnapshot();
@@ -681,7 +681,7 @@ export const TugTextCardEditor = React.forwardRef<
   }, []);
   /**
    * Report one file's failure where the user is already looking — the tile
-   * that stands for it ([P06]). There is no error vocabulary above this: a
+   * that stands for it. There is no error vocabulary above this: a
    * modal banner could only ever say *something* failed, while a tile names
    * the file and offers the retry.
    */
@@ -763,7 +763,7 @@ export const TugTextCardEditor = React.forwardRef<
   // (nothing ever registers), leaving `document.activeElement` — and every
   // content accelerator (⌘F, ⌘G, clipboard) — stranded on the previous
   // card. The active hook claims real DOM focus on the CM6 view; the
-  // resulting `focusin` promotes this editor's responder ([P21] closes the
+  // resulting `focusin` promotes this editor's responder (which closes the
   // loop). The inactive hook is deliberately a no-op: the text card's
   // deactivated-selection paint is unchanged from its long-standing
   // behavior, and the focus channel only needs the active half.
@@ -1217,7 +1217,7 @@ export const TugTextCardEditor = React.forwardRef<
             const at = view.state.selection.main.from;
             void (async () => {
               // No names: pasted image data has none, so the server mints a
-              // timestamped one where the write happens ([P11]).
+              // timestamped one where the write happens.
               const links = await linksForFiles(
                 base,
                 files,
@@ -1271,7 +1271,7 @@ export const TugTextCardEditor = React.forwardRef<
             // Store-driven reverts must NOT re-arm autosave; the stats
             // above still refresh for them.
             if (!isExternal) storeRef.current.noteEdit();
-            // The attachment strip is a projection of this text ([P01]). The
+            // The attachment strip is a projection of this text. The
             // call is a string compare and an idle-timer reset; the parse
             // itself never runs on the edit path.
             assetProjectionRef.current?.noteChanged();
@@ -1480,7 +1480,7 @@ export const TugTextCardEditor = React.forwardRef<
       // A column range is the only place a reference is narrower than a line:
       // a search ref knows exactly which characters matched. The wire's
       // offsets are 0-based and half-open WITHIN the line, so this is the one
-      // boundary that converts them to document positions ([P14]) — clamped,
+      // boundary that converts them to document positions — clamped,
       // because the file on disk may have moved on since the run.
       if (columns !== undefined && columns[1] > columns[0]) {
         const from = Math.min(line.from + Math.max(0, columns[0]), line.to);
@@ -2094,7 +2094,7 @@ export const TugTextCardEditor = React.forwardRef<
     focus: () => viewRef.current?.focus(),
   });
 
-  // Focus-engine stop ([P02]), opt-in via `focusGroup` — the same wiring the
+  // Focus-engine stop, opt-in via `focusGroup` — the same wiring the
   // prompt entry's editor uses. Registered under the SAME id as the responder
   // above, so the engine resolves this editor's focus CONTRACT
   // (`view.focus()`) instead of walking the host for a tabbable child, and

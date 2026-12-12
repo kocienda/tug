@@ -33,7 +33,7 @@
   grid-auto-columns: 1fr;
   align-items: stretch;
   /* A CONSTANT, controlled inter-item gap — a fixed CSS length that never shifts
-     on relayout and gives the OUTSIDE cursor ring ("ring + gap", [P02]) room to
+     on relayout and gives the OUTSIDE cursor ring ("ring + gap") room to
      sit without smashing into the neighbor. Matches tug-choice-group. Ghost
      zeroes it (inline labels). */
   column-gap: 4px;
@@ -147,7 +147,7 @@
 /* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
 /* Pointer hover only. The keyboard movement cursor is the role-resolved RING on
  * the cursor item (the global `[data-key-cursor]` rule in `focus-ring.css`),
- * not a background wash — [P02]: a ring survives atop the on-state fill where
+ * not a background wash: a ring survives atop the on-state fill where
  * the former neutral tint could not. */
 .tug-option-group-item:hover:not(:disabled):not([aria-disabled="true"]):not([data-state="on"]) {
   background-color: var(--tugx-key-cursor-surface);
@@ -155,12 +155,12 @@
 }
 
 /* ============================================================================
-   Focus language — item-group treatment ([P01]/[P02]/[P03])
+   Focus language — item-group treatment
    ----------------------------------------------------------------------------
    The option group is ONE Tab stop (a multi-select toolbar), and the WHOLE of
    its keyboard mark is the ring on the cursor ITEM (global
    `[data-key-cursor]`), which sits over the on-state fill of a selected item so
-   multi-select reads without an added checkmark ([P02]). The track shows
+   multi-select reads without an added checkmark. The track shows
    nothing: it is the key view, so the global leaf ring would stroke it, and a
    perimeter around the group just outside the ring on an item inside it reads
    as one mark drawn twice. Suppress it — see the fuller account in
@@ -173,7 +173,7 @@
   outline: none;
 }
 
-/* Cursor ring = the LEAF focus treatment ([P02], "ring + gap"): the standard
+/* Cursor ring = the LEAF focus treatment ("ring + gap"): the standard
    role-blue ring sitting just OUTSIDE the item with a thin background-colored gap
    (`outline-offset: 1px`), exactly like a focused button. The gap is what lets it
    read atop a same-color on-fill — fill → thin track gap → role ring — without a
@@ -315,11 +315,11 @@
 /* Hide pipe when a neighbor is on OR holds the keyboard cursor — the on-fill and
    the focus ring each own the seam, so a divider there would collide with the
    ring (or read as a dark line on the fill). The cursor ring hides the divider
-   exactly as the on-state does ([P02]). */
+   exactly as the on-state does. */
 .tug-option-group-item[data-state="on"] + .tug-option-group-item::before,
 .tug-option-group-item + .tug-option-group-item[data-state="on"]::before,
 /* The cursor half is gated on KBF mode, as its `tug-choice-group.css` twin is:
-   in mode OFF `data-key-cursor` marks position without painting ([P04]), and a
+   in mode OFF `data-key-cursor` marks position without painting, and a
    seam hidden beside an invisible cursor is just a missing divider. */
 html[data-kbf] .tug-option-group-item[data-key-cursor] + .tug-option-group-item::before,
 html[data-kbf] .tug-option-group-item + .tug-option-group-item[data-key-cursor]::before {

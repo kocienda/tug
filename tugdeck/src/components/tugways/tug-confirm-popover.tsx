@@ -333,13 +333,13 @@ export const TugConfirmPopover = React.forwardRef<
   // trapped inside the popover (you cannot escape to the host surface) and the
   // engine moves the key view (`data-key-view-kbd`) between Cancel/Confirm, which
   // drives each outlined button's promotion to its filled role style + ring
-  // ([P02]/[P06]) — the fill follows the ring. The default button is seeded with
+  // — the fill follows the ring. The default button is seeded with
   // the key view on open via a keyboard `place()`.
   const buttonFocusGroup = React.useId();
   const CANCEL_ORDER = 0;
   const CONFIRM_ORDER = 1;
 
-  // Arrow navigation over the button row ([P22] / [P23]): Cancel ↔ Confirm as both
+  // Arrow navigation over the button row: Cancel ↔ Confirm as both
   // a horizontal AND a vertical closed ring, so *any* arrow toggles between the two
   // buttons (moving the ring + DOM focus, driving fill-follows-ring) — the same Tab
   // walk the trap already cycles, now reachable by every arrow. A 2-choice
@@ -594,7 +594,7 @@ export const TugConfirmPopover = React.forwardRef<
   // by the button's stable `group:order` focus key), not a bare
   // `.focus()` — so the engine is the single owner, the ring rests on
   // the seed at open, and the default button promotes to its filled
-  // role style + ring (the live control, [P14]). `preventDefault()`
+  // role style + ring (the live control). `preventDefault()`
   // stops Radix's own first-focusable walk; the engine drives focus.
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
   const confirmButtonRef = React.useRef<HTMLButtonElement>(null);

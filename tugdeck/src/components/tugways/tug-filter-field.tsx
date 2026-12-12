@@ -120,7 +120,7 @@ export interface TugFilterFieldDelegate {
    */
   filterFieldDidRequestAdvance?(): void;
   /**
-   * Move the cursor of the list this field is attached to ([P08], Spec S02).
+   * Move the cursor of the list this field is attached to.
    *
    * Implementing it declares the **attached-list contract**: while the caret is
    * in this field, ↑/↓ drive that list's cursor and never leave the field — in
@@ -152,7 +152,7 @@ export interface TugFilterFieldProps
   /** The behavior contract. See {@link TugFilterFieldDelegate}. */
   delegate: TugFilterFieldDelegate;
   /**
-   * The pairing with the list this field trims ([P08]) — the same binding the
+   * The pairing with the list this field trims — the same binding the
    * list receives as `attachedFilter`. Passing it publishes this field as the
    * list's deputy text stop, so a character typed with the ring on the list
    * lands here. See `attached-filter.ts`.
@@ -199,7 +199,7 @@ export interface TugFilterFieldProps
    * @default false
    */
   disabled?: boolean;
-  /** Author the field into a focus group ([P02]); forwarded to `TugInput`. */
+  /** Author the field into a focus group; forwarded to `TugInput`. */
   focusGroup?: string;
   /** Order within {@link focusGroup}. */
   focusOrder?: number;
@@ -305,7 +305,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
     [syncEmptyAttribute],
   );
 
-  // ---- The shadowed half of the attached-list contract ([P08]) ----
+  // ---- The shadowed half of the attached-list contract ----
   //
   // The list writes the query through these while KEEPING the keyboard —
   // type-select, not a focus handoff. Each mutator drives the field's own
@@ -361,7 +361,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
     inputRef.current?.select();
   }, []);
 
-  // The attached list's highlight belongs to this caret ([P08]); when the caret
+  // The attached list's highlight belongs to this caret; when the caret
   // goes, so does the highlight — otherwise a list left behind keeps marking a
   // row nothing is about to act on.
   const onBlur = React.useCallback((): void => {
@@ -420,7 +420,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
         peekDefaultButton()?.click();
         return;
       }
-      // The attached list ([P08]): ↑/↓ drive its cursor and stay in the field.
+      // The attached list: ↑/↓ drive its cursor and stay in the field.
       // Unconditional on emptiness — that is the whole point of the contract,
       // and the reason the field can stop leaning on an ambient release rule.
       // A `false` return means the list had nowhere to go, so the key falls
@@ -465,7 +465,7 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
       data-empty={defaultValue === undefined || defaultValue === "" ? "true" : "false"}
       data-fill={fill ? "true" : undefined}
       // Declares the attached-list contract to the document arrow stages, which
-      // test containment from the focused input ([P08], Spec S02).
+      // test containment from the focused input.
       {...(delegate.attachedListMoveCursor !== undefined
         ? { [ATTACHED_LIST_ATTRIBUTE]: "" }
         : {})}

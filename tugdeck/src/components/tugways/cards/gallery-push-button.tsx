@@ -225,7 +225,7 @@ export function GalleryPushButton() {
           for the keyboard-promoted state. */}
       <div className="cg-section" data-testid="button-focus-demo">
         <TugLabel className="cg-section-title">Focus Language</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">
+        <TugLabel size="2xs" volume="calm">
           Tab to walk these. Each outlined button promotes to its filled role
           style + role ring on keyboard focus; the filled buttons keep their fill
           and gain the role ring. Both themes.
@@ -239,7 +239,7 @@ export function GalleryPushButton() {
           <TugPushButton emphasis="filled" role="action" focusGroup="gallery-button-focus" focusOrder={5} onClick={() => {}}>Filled action</TugPushButton>
           <TugPushButton emphasis="filled" role="danger" focusGroup="gallery-button-focus" focusOrder={6} onClick={() => {}}>Filled danger</TugPushButton>
         </div>
-        <TugLabel size="2xs" emphasis="calm">
+        <TugLabel size="2xs" volume="calm">
           A PRIMARY button (the recommended default of a sheet / dialog) rests at
           a quiet tint and promotes to the solid role fill only when engaged —
           hovered, or holding the keyboard key view. Tab onto it to watch the
@@ -259,7 +259,7 @@ export function GalleryPushButton() {
         <TugLabel className="cg-section-title">Preview Controls</TugLabel>
         <TugBox variant="bordered" rounded="sm" style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
           <div className="cg-control-group">
-            <TugLabel size="2xs" emphasis="calm">Emphasis</TugLabel>
+            <TugLabel size="2xs" volume="calm">Emphasis</TugLabel>
             <TugPopupButton
               label={previewEmphasis}
               size="sm"
@@ -272,7 +272,7 @@ export function GalleryPushButton() {
             />
           </div>
           <div className="cg-control-group">
-            <TugLabel size="2xs" emphasis="calm">Role</TugLabel>
+            <TugLabel size="2xs" volume="calm">Role</TugLabel>
             <TugPopupButton
               label={roleDropdownLabel}
               size="sm"
@@ -282,7 +282,7 @@ export function GalleryPushButton() {
           </div>
 
           <div className="cg-control-group">
-            <TugLabel size="2xs" emphasis="calm">Size</TugLabel>
+            <TugLabel size="2xs" volume="calm">Size</TugLabel>
             <TugPopupButton
               label={previewSize}
               size="sm"
@@ -402,12 +402,12 @@ export function GalleryPushButton() {
       {/* ---- Tinted emphasis ---- */}
       <div className="cg-section">
         <TugLabel className="cg-section-title">TugPushButton — Tinted emphasis (badge-parity chip style)</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">
+        <TugLabel size="2xs" volume="calm">
           A faint role-tinted wash behind role-colored text — the same look TugBadge uses. Reads as a quiet chip; supports the five semantic roles it shares with TugBadge (no `option`).
         </TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">text — all roles</TugLabel>
+            <TugLabel size="2xs" volume="calm">text — all roles</TugLabel>
             <div className="cg-variant-row" data-testid="button-tinted-row">
               {TINTED_ROLES.map((role) => (
                 <TugPushButton key={role} emphasis="tinted" role={role} size="md">
@@ -417,7 +417,7 @@ export function GalleryPushButton() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">icon + text — all roles</TugLabel>
+            <TugLabel size="2xs" volume="calm">icon + text — all roles</TugLabel>
             <div className="cg-variant-row">
               {TINTED_ROLES.map((role) => (
                 <TugPushButton
@@ -434,7 +434,7 @@ export function GalleryPushButton() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">tinted vs filled — same role, side by side</TugLabel>
+            <TugLabel size="2xs" volume="calm">tinted vs filled — same role, side by side</TugLabel>
             <div className="cg-variant-row">
               {(["accent", "action", "agent"] as TugButtonRole[]).map((role) => (
                 <React.Fragment key={role}>
@@ -446,7 +446,7 @@ export function GalleryPushButton() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">two-line status chips — tinted label-top (session-card parity)</TugLabel>
+            <TugLabel size="2xs" volume="calm">two-line status chips — tinted label-top (session-card parity)</TugLabel>
             <div className="cg-variant-row">
               {TWO_LINE_CHIPS.map((chip) => (
                 <TugPushButton
@@ -473,7 +473,7 @@ export function GalleryPushButton() {
         <TugLabel className="cg-section-title">TugPushButton — Two-line layouts (label-top / content-top)</TugLabel>
         <div className="cg-matrix">
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">label-top — caption above value, with leading icon</TugLabel>
+            <TugLabel size="2xs" volume="calm">label-top — caption above value, with leading icon</TugLabel>
             <div className="cg-variant-row" data-testid="button-label-top-row">
               {TWO_LINE_CHIPS.map((chip) => (
                 <TugPushButton
@@ -491,7 +491,7 @@ export function GalleryPushButton() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">content-top — value above caption</TugLabel>
+            <TugLabel size="2xs" volume="calm">content-top — value above caption</TugLabel>
             <div className="cg-variant-row" data-testid="button-content-top-row">
               {TWO_LINE_CHIPS.map((chip) => (
                 <TugPushButton
@@ -509,7 +509,7 @@ export function GalleryPushButton() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">label-top — no icon, across emphases</TugLabel>
+            <TugLabel size="2xs" volume="calm">label-top — no icon, across emphases</TugLabel>
             <div className="cg-variant-row">
               {(["filled", "outlined", "ghost", "tinted"] as TugButtonEmphasis[]).map((emphasis) => (
                 <TugPushButton
@@ -526,7 +526,7 @@ export function GalleryPushButton() {
             </div>
           </div>
           <div className="cg-subtype-block">
-            <TugLabel size="2xs" emphasis="calm">label-top — size ramp (two-line height scale)</TugLabel>
+            <TugLabel size="2xs" volume="calm">label-top — size ramp (two-line height scale)</TugLabel>
             <div className="cg-variant-row">
               <div className="cg-size-group">
                 {ALL_SIZES.map((size) => (
@@ -653,7 +653,7 @@ export function GalleryPushButton() {
       {/* ---- Confirmation feedback ---- */}
       <div className="cg-section">
         <TugLabel className="cg-section-title">TugPushButton — Confirmation feedback</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">
+        <TugLabel size="2xs" volume="calm">
           Click to enter the confirmed state — the icon/label swap for ~1.5s, then restore to rest. Appearance-zone state, driven by CSS, never React state ([L06]).
         </TugLabel>
         <div className="cg-variant-row">
@@ -692,7 +692,7 @@ export function GalleryPushButton() {
       {/* ---- Width-stabilized label ---- */}
       <div className="cg-section">
         <TugLabel className="cg-section-title">TugPushButton — Width-stabilized label</TugLabel>
-        <TugLabel size="2xs" emphasis="calm">
+        <TugLabel size="2xs" volume="calm">
           A view-toggle reserves the wider of its two labels, so clicking to flip the value never reflows its neighbour ([R01]).
         </TugLabel>
         <div className="cg-variant-row">
@@ -721,10 +721,10 @@ export function GalleryPushButton() {
         <div className="cg-matrix">
           {ALL_SUBTYPES.map((subtype) => (
             <div key={subtype} className="cg-subtype-block">
-              <TugLabel size="2xs" emphasis="calm">{`subtype: ${subtype}`}</TugLabel>
+              <TugLabel size="2xs" volume="calm">{`subtype: ${subtype}`}</TugLabel>
               {ALL_COMBOS.map(({ emphasis, role }) => (
                 <div key={`${emphasis}-${role}`} className="cg-variant-row">
-                  <TugLabel size="2xs" emphasis="calm">{`${emphasis}-${role}`}</TugLabel>
+                  <TugLabel size="2xs" volume="calm">{`${emphasis}-${role}`}</TugLabel>
                   <div className="cg-size-group">
                     {ALL_SIZES.map((size) => (
                       <SubtypeButton

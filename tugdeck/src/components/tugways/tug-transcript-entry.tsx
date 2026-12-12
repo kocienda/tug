@@ -244,7 +244,7 @@ const SPEAKER_ARIA_NOUN: Record<TurnSpeaker, string> = {
 };
 
 /**
- * A transcript entry's address ([P09]): the session-true turn it belongs
+ * A transcript entry's address: the session-true turn it belongs
  * to, who is speaking, and its 0-based ordinal *within* that turn among
  * same-kind rows. One address rides each attribution row. Durable across
  * reopen/paging — both components derive from the session's fixed JSONL,
@@ -278,7 +278,7 @@ export function formatSequenceNumber(n: number): string {
 }
 
 /**
- * Format a transcript address ([P09]) as `#{speaker}{turn}` with a
+ * Format a transcript address as `#{speaker}{turn}` with a
  * within-turn suffix when needed: `#u17` / `#a17` for the sole user/
  * assistant row of turn 17; `#u17.2`, `#a17.3` for steered messages or
  * extra assistant runs merged into the turn (`sub` 1, 2, … → `.2`, `.3`).

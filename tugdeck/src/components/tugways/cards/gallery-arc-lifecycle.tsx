@@ -664,7 +664,7 @@ function Stage({
 }): React.ReactElement {
   return (
     <section className="cg-arc-stage">
-      <TugLabel size="2xs" emphasis="calm" className="cg-arc-caption">
+      <TugLabel size="2xs" volume="calm" className="cg-arc-caption">
         {caption}
       </TugLabel>
       {children}
@@ -1158,7 +1158,7 @@ export function GalleryArcLifecycle(): React.ReactElement {
                   <span className="cg-arc-surface-name">{c.title}</span>
                   <TugLabel
                     size="2xs"
-                    emphasis="calm"
+                    volume="calm"
                     className="cg-arc-caption"
                   >
                     {c.caption}

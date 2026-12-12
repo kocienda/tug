@@ -267,7 +267,7 @@ export interface TugSparklineProps extends Omit<React.ComponentPropsWithoutRef<"
    */
   subscribeActivity: (wake: () => void) => () => void;
   /**
-   * Optional dominant-channel selector, sampled on each data event ([P05]).
+   * Optional dominant-channel selector, sampled on each data event.
    * Its return (a channel name, or null when idle) is stamped as
    * `data-activity-channel` on the container so theme CSS can tint the line by
    * what the session is doing; the caller owns hysteresis so the color doesn't
