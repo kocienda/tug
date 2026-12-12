@@ -30,13 +30,13 @@
  * rebind runs through the card's own `$` shell route, and the stopped arc is
  * three real arc log lines the feed folds into `entry.arc` on its next beat.
  *
- * @covers tugdeck/src/components/tugways/arc-lifecycle-mark.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-mark.css
- * @covers tugdeck/src/components/tugways/arc-phase-mark.tsx
- * @covers tugdeck/src/components/tugways/arc-phase-mark.css
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-mark.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-mark.css
+ * @covers tugdeck/src/components/arcs/arc-phase-mark.tsx
+ * @covers tugdeck/src/components/arcs/arc-phase-mark.css
  * @covers tugdeck/src/components/tugways/tug-step-fraction.tsx
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/session-identity-row.css
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.css
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
  * @covers tugdeck/src/lib/arc-session-index.ts
  * @covers tugdeck/src/lib/arc-meta-facts.ts

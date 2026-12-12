@@ -6,7 +6,7 @@
  * @module components/tugways/cards/repo-notice-copy
  */
 
-import { COMMAND_LINE_TOOLS_SIZE } from "@/components/tugways/configure-tug-copy";
+import { COMMAND_LINE_TOOLS_SIZE } from "@/components/chrome/configure-tug-copy";
 
 // Both surfaces that offer the Command Line Tools say the size out loud
 // ([D171]), and it is one number rather than two: a second declaration here

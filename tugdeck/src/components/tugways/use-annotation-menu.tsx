@@ -52,7 +52,7 @@ import React, { useCallback, useMemo, useRef } from "react";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
-import { SHA_DISPLAY_LEN } from "@/components/tugways/commit-sha-text";
+import { SHA_DISPLAY_LEN } from "@/components/tugways/tug-commit-sha-text";
 import type { ActionEvent, ActionHandlerResult } from "@/components/tugways/responder-chain";
 import type { TugEditorContextMenuEntry } from "@/components/tugways/tug-editor-context-menu";
 import { entityMenuItems } from "@/components/tugways/entity-menu-items";

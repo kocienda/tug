@@ -36,8 +36,8 @@
  * sentence "about 65 characters", which is one line in this pane exactly as
  * the floor's three words are.
  *
- * @covers tugdeck/src/components/tugways/session-masthead.css
- * @covers tugdeck/src/components/tugways/masthead-frame.css
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.css
+ * @covers tugdeck/src/components/chrome/masthead-frame.css
  * @covers tugdeck/src/components/tugways/tug-session-row.css
  */
 

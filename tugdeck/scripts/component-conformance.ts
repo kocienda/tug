@@ -32,6 +32,12 @@
  *  - **T03 prefix-placement.** Every `tug-*.tsx` under `components/tugways/`
  *    is a primitive. The `tug-` prefix promises a library component, so a
  *    feature file that wears it is in the wrong place or has the wrong name.
+ *  - **T04 tier.** A `.ts`/`.tsx` file at the top level of
+ *    `components/tugways/` is a primitive or its support module (`tug-*`), a
+ *    library hook (`use-*`), or one of the named infrastructure modules of
+ *    {@link INFRASTRUCTURE}. Anything else is a feature and lives beside the
+ *    feature that owns it. T04 takes no allowlist: {@link ratchet} refuses
+ *    an entry for it, so the top level cannot fill up again.
  *  - **V01 vocabulary.** A primitive takes the shared vocabulary of
  *    `tug-vocabulary.ts` rather than redeclaring it: no literal size union
  *    made only of `TugSize` members (`"sm" | "md" | "lg"`), no literal
@@ -90,6 +96,7 @@ export type RuleId =
   | "T01"
   | "T02"
   | "T03"
+  | "T04"
   | "C01"
   | "C02"
   | "C03"
@@ -245,6 +252,107 @@ export function checkPrefixPlacement(file: string): Violation[] {
       rule: "T03",
       path: file,
       detail: `${path.posix.basename(file)} wears the primitive prefix outside the primitive tier`,
+    },
+  ];
+}
+
+/**
+ * The infrastructure modules the library's top level holds beside its
+ * primitives and hooks, by family. Each is machinery a primitive or another
+ * library module is built on; a module that only features consume belongs to
+ * a feature.
+ */
+export const INFRASTRUCTURE: ReadonlySet<string> = new Set([
+  // The responder chain and its commands.
+  "action-vocabulary",
+  "responder-chain",
+  "responder-chain-provider",
+  "forwarded-keydown",
+  "modifier-latch",
+  "command-registry",
+  "seed-command-in-card",
+  // Focus and overlays.
+  "focus-act",
+  "focus-manager",
+  "focus-marks",
+  "focus-reveal",
+  "spatial-order",
+  "followed-card",
+  "pane-raise",
+  "overlay-motion",
+  "shade-height",
+  // Keybindings.
+  "chord-format",
+  "keybinding-map",
+  "keymap-registry",
+  "text-editing-keybindings",
+  // Find.
+  "find-flash",
+  "find-reveal",
+  "editor-find-engine",
+  "document-find-engine",
+  "transcript-find-highlighter",
+  "filter-highlight",
+  // Editor plumbing.
+  "editor-comments",
+  "editor-gremlins",
+  "editor-line-breaks",
+  "editor-quote-lines",
+  "editor-smart-quotes",
+  "editor-tab-key",
+  "gutter-line-selection",
+  "press-collapses-selection",
+  "selection-extension",
+  "selection-guard",
+  "spelling-actions",
+  "text-editing-menu",
+  "text-selection-adapter",
+  "prompt-insert-target",
+  // Theme and appearance.
+  "theme-accessibility",
+  "theme-live-snapshot",
+  "theme-pairings",
+  "tugcolor",
+  "mutation-transaction",
+  "style-cascade-reader",
+  // Annotation.
+  "annotation-scope",
+  "annotation-portals",
+  "chart-report-portals",
+  "commit-tip-portals",
+  "file-tip-portals",
+  "session-citation-portals",
+  "chart-ref-report",
+  "chart-report-row-registry",
+  "entity-tips",
+  "entity-menu-items",
+  // State preservation.
+  "component-state-preservation-registry",
+  // Shared list and drawing helpers.
+  "attached-filter",
+  "list-multi-select",
+  "block-reorder",
+  "rail-list-presentation",
+  "compose-refs",
+  "gauge-math",
+  "bulletin-icons",
+]);
+
+/**
+ * T04: a top-level `components/tugways/` module that is neither a primitive,
+ * a library hook nor named infrastructure. Tests are not modules.
+ */
+export function checkTier(file: string): Violation[] {
+  if (path.posix.dirname(file) !== TUGWAYS || !/\.tsx?$/.test(file)) return [];
+  const base = path.posix.basename(file);
+  if (/\.test\.tsx?$/.test(base)) return [];
+  const name = base.replace(/\.tsx?$/, "");
+  if (name.startsWith("tug-") || name.startsWith("use-") || INFRASTRUCTURE.has(name)) return [];
+  return [
+    {
+      rule: "T04",
+      path: file,
+      detail: `${base} is not a primitive, a library hook or named infrastructure; move it beside the feature that owns it`,
     },
   ];
 }
@@ -498,7 +606,6 @@ const HISTORY_MARKERS: { label: string; re: RegExp }[] = [
  */
 export const APPEARANCE_STATE: Record<string, string[]> = {
   [`${TUGWAYS}/tug-label.tsx`]: ["setTruncatedText"],
-  [`${TUGWAYS}/tug-textarea.tsx`]: ["setCharCount"],
   [`${TUGWAYS}/tug-combo-box.tsx`]: ["setActiveIndex", "setPos"],
 };
 
@@ -761,6 +868,7 @@ export function checkFile(file: string, source: string): Violation[] {
     ...checkInternalImport(file, source),
     ...checkPrimitiveStore(file, source),
     ...checkPrefixPlacement(file),
+    ...checkTier(file),
     ...checkStructure(file, source),
     ...checkVocabulary(file, source),
     ...checkVocabularyWinners(file, source),
@@ -813,6 +921,10 @@ export function ratchet(violations: Violation[], allowlist: Allowlist): string[]
   }
   for (const [rule, entries] of Object.entries(allowlist)) {
     for (const file of Object.keys(entries ?? {})) {
+      if (rule === "T04") {
+        problems.push(`T04 ${file}: the tier rule takes no allowlist; move the file instead`);
+        continue;
+      }
       if (!seen.has(`${rule} ${file}`)) {
         problems.push(`${rule} ${file}: allowlisted but no longer violates; remove the entry`);
       }

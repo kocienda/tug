@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { sketchKey } from "@/components/tugways/cycle-map-layout";
+import { sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import {
   cycleReadingMaxBlock,
   cycleSealDot,

@@ -13,7 +13,7 @@
   min-width: 0;
 }
 
-/* The sha pill sits inline after the route, on its own terms — `CommitShaText`
+/* The sha pill sits inline after the route, on its own terms — `TugCommitShaText`
    owns every pointer gesture on it. */
 .push-receipt-sha {
   white-space: nowrap;

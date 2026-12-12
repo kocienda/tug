@@ -28,8 +28,8 @@
  * covered elsewhere is not worth widening that file's fan-out for.
  * `arc_api.rs` is where this press's server-side decision actually lives.
  *
- * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
- * @covers tugdeck/src/components/tugways/arc-verb-row.css
+ * @covers tugdeck/src/components/arcs/arc-verb-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-verb-row.css
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/lib/arc-transport.ts
  * @covers tugdeck/src/lib/arc-verbs.ts

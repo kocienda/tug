@@ -93,7 +93,7 @@ import "./cycle-mapped.css";
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 
-import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
+import { NO_PICKS } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
 import { CYCLE_SHADE_TURN_MS } from "@/components/tugways/cycle-surface/cycle-adjust-model";
 import { CycleArcLine, CycleArcVerbs, type CycleArcOpenShows } from "@/components/tugways/cycle-surface/cycle-arc-line";
@@ -144,7 +144,7 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useArcRead } from "@/lib/arc-read-store";
 import { CardIdContext } from "@/lib/card-id-context";
-import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
+import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 

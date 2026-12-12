@@ -23,9 +23,9 @@
  * The two were one file until it outgrew the 20 s budget;
  * `update-tug-fixture.ts` holds what they share.
  *
- * @covers tugdeck/src/components/tugways/update-tug.tsx
- * @covers tugdeck/src/components/tugways/update-tug-rows.tsx
- * @covers tugdeck/src/components/tugways/update-tug.css
+ * @covers tugdeck/src/components/chrome/update-tug.tsx
+ * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.css
  * @covers tugdeck/src/components/chrome/update-pill.tsx
  * @covers tugdeck/src/components/chrome/update-pill.css
  * @covers tugdeck/src/components/tugways/tug-step-row.tsx

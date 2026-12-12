@@ -178,8 +178,8 @@ function working(): unknown[] {
     42_300,
     55_100,
   );
-  call("grep -n 'session-masthead-title' tugdeck/src/components/tugways/session-masthead.tsx", "Find the title's class", "688:          nameProps={{ className: \"session-masthead-title\" }}");
-  call("wc -l tugdeck/src/components/tugways/session-identity-row.tsx", "Count the row's lines", "    1180 tugdeck/src/components/tugways/session-identity-row.tsx");
+  call("grep -n 'session-masthead-title' tugdeck/src/components/tugways/cards/session-masthead.tsx", "Find the title's class", "688:          nameProps={{ className: \"session-masthead-title\" }}");
+  call("wc -l tugdeck/src/components/tugways/cards/session-identity-row.tsx", "Count the row's lines", "    1180 tugdeck/src/components/tugways/cards/session-identity-row.tsx");
   prose(
     "b",
     "The tape at the right is the sparkline: fifteen seconds of text, tokens, tool calls and subagents in quarter-second bins, " +
@@ -188,7 +188,7 @@ function working(): unknown[] {
     55_100,
     68_400,
   );
-  call("grep -c 'copy-session-' tugdeck/src/components/tugways/session-identity-menu.tsx", "Count the menu's copies", "5");
+  call("grep -c 'copy-session-' tugdeck/src/components/tugways/cards/session-identity-menu.tsx", "Count the menu's copies", "5");
   prose("c", "That is the whole of it: one row, resolved once, worn by the masthead, the picker and the Workspaces rail alike.", 68_400, 71_200);
   out.push({ type: "cost_update", total_cost_usd: 0.27, num_turns: 1, duration_ms: 9_100, duration_api_ms: 8_700, usage: usage(71_200), modelUsage: {}, ipc_version: IPC_VERSION });
   out.push({ type: "turn_complete", msg_id: msg("c"), seq: seq++, result: "success", ipc_version: IPC_VERSION });

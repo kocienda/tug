@@ -39,8 +39,8 @@
  * right press through the same capture.
  *
  * @covers tugdeck/src/lib/whole-entity-press.ts
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/session-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-menu.tsx
  */
 
 import { describe, expect, test } from "bun:test";

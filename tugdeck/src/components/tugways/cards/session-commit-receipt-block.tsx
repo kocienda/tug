@@ -24,20 +24,20 @@
 
 import type React from "react";
 
-import { CommitShaText } from "@/components/tugways/commit-sha-text";
-import { CommitMessage } from "@/components/tugways/commit-presentation";
+import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
+import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useChangesetAll } from "@/lib/changeset-all-store";
 import { markdownTextParts } from "@/components/tugways/tug-markdown-text";
-import { useCommitIdentityMenu } from "@/components/tugways/commit-identity-menu";
+import { useCommitIdentityMenu } from "@/components/tugways/cards/commit-identity-menu";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
 import { CommitChangesList } from "@/components/tugways/cards/session-changes/changes-list";
 import { useAnnotatedElement } from "@/components/tugways/annotation-scope";
 import { BlockChrome } from "../blocks/block-chrome";
 import { ToolBlockHistoryCollapse } from "../blocks/collapse-context";
-import "@/components/tugways/commit-presentation.css";
+import "@/components/tugways/cards/commit-presentation.css";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import {
   registerCommandBlock,
@@ -116,7 +116,7 @@ function CommitReceipt({
   // A commit subject names what it touched (`tugarc(annotator-perf): …`), and
   // the scope tag often IS a path. Annotated like the Bash header's command
   // line, whose `<code>` this mirrors. The sha beside it is deliberately NOT
-  // annotated — `CommitShaText` already owns every pointer gesture on it, and
+  // annotated — `TugCommitShaText` already owns every pointer gesture on it, and
   // the identity line around both owns the right-click.
   const subjectRef = useAnnotatedElement<HTMLElement>([subject]);
   const body = message.slice(subject.length).replace(/^\n+/, "").replace(/\s+$/, "");
@@ -144,7 +144,7 @@ function CommitReceipt({
         ref={menu.ref}
         onContextMenu={menu.onContextMenu}
       >
-        <CommitShaText
+        <TugCommitShaText
           sha={sha}
           menu={false}
           onActivate={() =>

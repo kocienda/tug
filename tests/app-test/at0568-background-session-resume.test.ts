@@ -39,7 +39,7 @@
  * surface the go-to item exists for. Any other door onto the same gesture
  * reaches the same registry handler this menu item does.
  *
- * @covers tugdeck/src/components/tugways/session-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-menu.tsx
  * @covers tugdeck/src/action-dispatch.ts
  * @covers tugdeck/src/lib/card-session-binding-store.ts
  * @covers tugdeck/src/lib/session-citation-store.ts

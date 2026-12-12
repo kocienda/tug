@@ -16,9 +16,9 @@
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/tugways/configure-tug.tsx
- * @covers tugdeck/src/components/tugways/configure-tug.css
- * @covers tugdeck/src/components/tugways/configure-tug-copy.ts
+ * @covers tugdeck/src/components/chrome/configure-tug.tsx
+ * @covers tugdeck/src/components/chrome/configure-tug.css
+ * @covers tugdeck/src/components/chrome/configure-tug-copy.ts
  */
 
 import { describe, expect, test } from "bun:test";

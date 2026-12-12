@@ -112,7 +112,7 @@ const TOKENS = {
   contentFgReadonly: "var(--tug7-element-field-text-normal-plain-readonly)",
   // Placeholder hint — CM6's stock theme paints `.cm-placeholder` a flat
   // `#888`; this is the theme's tinted placeholder token, the same one
-  // `tug-input` / `tug-textarea` paint `::placeholder` with.
+  // `tug-input` paints `::placeholder` with.
   placeholderFg: "var(--tug7-element-field-text-normal-placeholder-rest)",
   // Active selection bg / fg use the CSS `Highlight` / `HighlightText`
   // system colors directly (see `.cm-selectionBackground` and

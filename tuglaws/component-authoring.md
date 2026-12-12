@@ -37,6 +37,8 @@ Tugways has three tiers, and the directory a file sits in says which one it belo
 - **Building blocks** live in `components/tugways/internal/`. They are composed by primitives and imported only by primitives — never by a card, a feature or app code.
 - **Features** — anything bound to the app's data or to one surface — live outside the top level and do not take the `tug-` prefix: under `cards/`, `chrome/`, `body-kinds/` and their neighbours.
 
+Beside the primitives, the top level holds only library hooks (`use-{name}`) and the infrastructure the library is built on: the responder chain, focus, keybindings, find, editor plumbing, theme machinery, annotation and the like, each named in `INFRASTRUCTURE` in `tugdeck/scripts/component-conformance.ts`. The checker's tier rule refuses any other module there and takes no allowlist, so a feature module that lands at the top level fails the lint until it moves beside the feature that owns it.
+
 ```
 tugways/
   tug-push-button.tsx    ← primitive: app code uses this for standalone action buttons
@@ -1028,7 +1030,7 @@ When the target sits inside a sticky ancestor and the ancestor's pin regime flip
 **Reference implementations:**
 - `use-position-stable-click.ts` — the hook.
 - `outer-scrollport-context.tsx` — the context that publishes the scrollport node to descendants. `TugListView` publishes its scroll container automatically.
-- `body-kinds/affordances/` — **the block affordance library**. `BlockCopyButton` and `BlockFoldCue` encapsulate the action-row contract (position-stable click via the outer scrollport context, ghost typography, 2xs scale, focus-refuse, width-stabilize for Copy→Copied, disengage-follow-bottom event for fold) so block kinds compose them rather than re-implementing. Block-specific concerns (which clipboard text to compose, when the button is disabled, what aria-label to use) pass as props.
+- `body-kinds/affordances/` — **the block affordance library**. `BlockCopyButton` and `TugBlockFoldCue` encapsulate the action-row contract (position-stable click via the outer scrollport context, ghost typography, 2xs scale, focus-refuse, width-stabilize for Copy→Copied, disengage-follow-bottom event for fold) so block kinds compose them rather than re-implementing. Block-specific concerns (which clipboard text to compose, when the button is disabled, what aria-label to use) pass as props.
 - `file-block.tsx`, `diff-block.tsx`, `terminal-block.tsx` — composed from the affordance library. Copy / Fold-cue come from `body-kinds/affordances/`; the view-toggle on DiffBlock is a `TugChoiceGroup` (both segments visible via the ghost emphasis bracket frame). Adding a new body kind that needs Copy / a fold cue: import from `./affordances`, supply the block-specific bits, done.
 
 ### Emphasis × Role
@@ -1222,7 +1224,7 @@ Determine your component's category and apply the corresponding pattern:
 - Set `user-select: text` in the component's CSS
 - Handle `selectAll` in the responder registration
 - Handle `copy` (and `cut`/`paste` if editable)
-- Examples: `TugInput`, `TugTextarea`, `TugValueInput`, `TugMessageEditor`
+- Examples: `TugInput`, `TugValueInput`, `TugMessageEditor`
 
 **Copyable** (informational text the user might want to copy, but not directly select):
 - Do NOT set `user-select: text` — inherit `user-select: none`

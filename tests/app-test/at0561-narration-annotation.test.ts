@@ -71,8 +71,8 @@
  * `publishDigestFrame`, the same doors at0551 uses: no live Observer, and the
  * turn in flight is what makes the post the rung the ladder climbs to.
  *
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
  * @covers tugdeck/src/components/tugways/tug-markdown-block.tsx
  * @covers tugdeck/src/components/tugways/tug-session-row.css
  * @covers tugdeck/src/components/tugways/annotation-scope.tsx

@@ -21,7 +21,7 @@
 
 import type React from "react";
 
-import type { CommitMetaField } from "@/components/tugways/commit-presentation";
+import type { CommitMetaField } from "@/components/tugways/cards/commit-presentation";
 import type { GitLogCommit } from "@/lib/git-log-store";
 
 /** What a report hands a commit row. */

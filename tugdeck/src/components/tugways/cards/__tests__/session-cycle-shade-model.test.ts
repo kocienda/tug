@@ -12,7 +12,7 @@
 import { describe, expect, test } from "bun:test";
 
 import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
-import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { entryKey, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { cycleArcLookup, readCycle, type CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import type { CycleEntryWire, CycleWire, WorkspacesChangesetSnapshot } from "@/lib/changeset-types";
 

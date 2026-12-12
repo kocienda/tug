@@ -2,8 +2,6 @@
   "about": "The token lint's ratchet (scripts/audit-tokens.ts lint). Per violation type, per file under src/components/tugways/, how many violations the file is allowed. The lint reads the whole library and fails on a file with more violations of a type than listed (a new one) and on a file with fewer (a stale entry, to be lowered or removed), so the list can only shrink. Never raise a number or add a file: fix the new violation instead.",
   "violations": {
     "MISSING_ANNOTATION": {
-      "arc-lifecycle-line.css": 2,
-      "arc-step-list.css": 1,
       "blocks/block-header.css": 6,
       "blocks/block-notice.css": 1,
       "body-kinds/agent-transcript-block.css": 1,
@@ -14,7 +12,6 @@
       "body-kinds/file-block.css": 2,
       "body-kinds/image-block.css": 1,
       "body-kinds/terminal-block.css": 18,
-      "card-masthead.css": 2,
       "cards/about-card.css": 4,
       "cards/arc-picker-sheet.css": 4,
       "cards/attachment-preview.css": 2,
@@ -62,13 +59,11 @@
       "chrome/session-init-banner.css": 2,
       "chrome/session-permission-dialog.css": 1,
       "chrome/session-thinking-block.css": 3,
-      "commit-presentation.css": 6,
-      "configure-tug.css": 1,
+      "cards/commit-presentation.css": 6,
+      "cards/question-summary-list.css": 1,
       "entity-tips.css": 2,
       "internal/tug-activity-line.css": 1,
       "internal/tug-progress-pulsing-dot.css": 4,
-      "masthead-frame.css": 4,
-      "question-summary-list.css": 1,
       "tug-alert.css": 5,
       "tug-arc-gauge.css": 4,
       "tug-banner.css": 2,
@@ -101,17 +96,11 @@
       "tug-status-mark.css": 3,
       "tug-step-fraction.css": 2,
       "tug-text-card-editor.css": 3,
-      "tug-textarea.css": 5,
       "tug-tooltip.css": 1,
-      "tug-transcript-entry.css": 5,
-      "update-tug.css": 1
+      "tug-transcript-entry.css": 5
     },
     "MISSING_PAIRINGS_BLOCK": {
-      "arc-lifecycle-block.css": 1,
-      "arc-lifecycle-line.css": 1,
-      "arc-lifecycle-mark.css": 1,
-      "arc-step-list.css": 1,
-      "block-drop-caret.css": 1,
+      "tug-block-drop-caret.css": 1,
       "body-kinds/commit-block.css": 1,
       "cards/about-card.css": 1,
       "cards/arc-picker-sheet.css": 1,
@@ -148,9 +137,7 @@
       "cards/settings-session-card-body.css": 1,
       "cards/side-question-overlay.css": 1,
       "cards/usage-sheet.css": 1,
-      "configure-tug.css": 1,
-      "transcript-find.css": 1,
-      "update-tug.css": 1
+      "transcript-find.css": 1
     },
     "MULTI_HOP_ALIAS": {
       "body-kinds/chart-block.css": 2,
@@ -167,8 +154,6 @@
       "tug-text-card-editor.css": 2
     },
     "UNRESOLVED_PAIRING": {
-      "arc-lifecycle-line.css": 2,
-      "arc-step-list.css": 1,
       "blocks/block-header.css": 6,
       "blocks/block-notice.css": 1,
       "body-kinds/agent-transcript-block.css": 1,
@@ -179,7 +164,6 @@
       "body-kinds/file-block.css": 2,
       "body-kinds/image-block.css": 1,
       "body-kinds/terminal-block.css": 18,
-      "card-masthead.css": 2,
       "cards/about-card.css": 4,
       "cards/arc-picker-sheet.css": 4,
       "cards/attachment-preview.css": 2,
@@ -227,13 +211,11 @@
       "chrome/session-init-banner.css": 2,
       "chrome/session-permission-dialog.css": 1,
       "chrome/session-thinking-block.css": 3,
-      "commit-presentation.css": 6,
-      "configure-tug.css": 1,
+      "cards/commit-presentation.css": 6,
+      "cards/question-summary-list.css": 1,
       "entity-tips.css": 2,
       "internal/tug-activity-line.css": 1,
       "internal/tug-progress-pulsing-dot.css": 4,
-      "masthead-frame.css": 4,
-      "question-summary-list.css": 1,
       "tug-alert.css": 5,
       "tug-arc-gauge.css": 4,
       "tug-banner.css": 2,
@@ -266,10 +248,8 @@
       "tug-status-mark.css": 3,
       "tug-step-fraction.css": 2,
       "tug-text-card-editor.css": 3,
-      "tug-textarea.css": 5,
       "tug-tooltip.css": 1,
-      "tug-transcript-entry.css": 5,
-      "update-tug.css": 1
+      "tug-transcript-entry.css": 5
     }
   }
 }

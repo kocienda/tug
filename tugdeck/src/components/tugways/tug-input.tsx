@@ -12,8 +12,8 @@
  * handles the six standard editing actions (`cut`, `copy`, `paste`,
  * `selectAll`, `undo`, `redo`). See that hook's module docstring for
  * the execCommand-vs-Clipboard-API rationale, the two-phase dispatch
- * pattern, and the reason paste must run synchronously. TugTextarea
- * and TugValueInput consume the same hook.
+ * pattern, and the reason paste must run synchronously. TugValueInput
+ * consumes the same hook.
  *
  * ## No-provider tolerance
  *

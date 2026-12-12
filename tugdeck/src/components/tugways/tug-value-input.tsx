@@ -12,7 +12,7 @@
  * undo stack. Inside a `ResponderChainProvider` it registers as a
  * responder node and handles `cut` / `copy` / `paste` / `selectAll`
  * / `undo` / `redo` via the shared `useTextInputResponder` hook —
- * the same hook used by TugInput and TugTextarea. It also dispatches
+ * the same hook TugInput uses. It also dispatches
  * a `setValue` action with `phase: "discrete"` on every commit path
  * (blur, Enter, arrow key). Outside a provider, the input still
  * renders correctly with its full imperative editing cycle — the

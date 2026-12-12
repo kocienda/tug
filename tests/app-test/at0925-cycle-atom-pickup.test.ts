@@ -25,7 +25,7 @@
  * as a workspace so its cycles reach the card; S is bound to the same project
  * without a live session, so its submission is captured and sent to no model.
  *
- * @covers tugdeck/src/components/tugways/cycle-name-atom.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-name-atom.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx

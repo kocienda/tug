@@ -99,7 +99,7 @@ import {
 import {
   QuestionSummaryList,
   type QuestionSummaryRowData,
-} from "@/components/tugways/question-summary-list";
+} from "@/components/tugways/cards/question-summary-list";
 import type { ControlRequestForward } from "@/lib/code-session-store";
 
 import { BlockChrome } from "../../blocks/block-chrome";

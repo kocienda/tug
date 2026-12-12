@@ -1,7 +1,7 @@
 /* The Cards card — a pane-first mirror of the deck canvas, rendered as
    a TugListView of shared `TugListRow`s. The row chrome (padding, hover, the
    flush divider, selection fill, and the movement-cursor caret) comes from
-   `TugListRow` + `TugListView`, and the shell from `rail-card-shell.css`; this
+   `TugListRow` + `TugListView`, and the shell from `tug-rail-card-shell.css`; this
    file styles only the card's own face on that shell, the group headers, and
    the subrow indent. Tokens only ([L06]/[L20]). */
 

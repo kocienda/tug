@@ -100,7 +100,7 @@ import {
 // of one-line handles read by scanning — so they share one presentation. A
 // second copy here would be two lists disagreeing about what a row looks like.
 import { RAIL_LIST_PRESENTATION } from "@/components/tugways/rail-list-presentation";
-import { BlockDropCaret } from "@/components/tugways/block-drop-caret";
+import { TugBlockDropCaret } from "@/components/tugways/tug-block-drop-caret";
 import { useBlockReorder } from "@/components/tugways/block-reorder";
 import {
   useFocusable,
@@ -116,8 +116,8 @@ import {
   RAIL_CARD_CLASS,
   RAIL_CARD_CONTENT_CLASS,
   RAIL_CARD_LIST_WRAP_CLASS,
-  RailCardToolbar,
-} from "@/components/tugways/cards/rail-card-shell";
+  TugRailCardToolbar,
+} from "@/components/tugways/tug-rail-card-shell";
 import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
 import "./jots-card.css";
 
@@ -268,7 +268,7 @@ function JotsToolbar({
     [onQueryChange, filter],
   );
   return (
-    <RailCardToolbar className="jots-toolbar" data-testid="jots-toolbar">
+    <TugRailCardToolbar className="jots-toolbar" data-testid="jots-toolbar">
       <TugFilterField size="sm"
         key={populated ? "live" : "inert"}
         delegate={delegate}
@@ -290,7 +290,7 @@ function JotsToolbar({
         focusOrder={JOTS_ADD_FOCUS_ORDER}
         onClick={() => store.createJot(null)}
       />
-    </RailCardToolbar>
+    </TugRailCardToolbar>
   );
 }
 
@@ -1470,7 +1470,7 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
             ref={listWrapRef}
             data-filter-active={filtering ? "true" : undefined}
           >
-            <BlockDropCaret ref={caretRef} />
+            <TugBlockDropCaret ref={caretRef} />
             <JotsCellContext value={cellContext}>
               <TugListView<JotsDataSource>
                 ref={listRef}

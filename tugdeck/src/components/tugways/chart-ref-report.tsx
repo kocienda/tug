@@ -36,7 +36,7 @@
  * so nothing here may assume a mount is an opening.
  *
  * Composes the registered commit row, `SessionCitation`, `TugArcAtom`,
- * `TugCommitAtom`, `TugTooltip`, `BlockFoldCue`, `BlockCopyButton`,
+ * `TugCommitAtom`, `TugTooltip`, `TugBlockFoldCue`, `BlockCopyButton`,
  * `TugPushButton` and `TugIconButton`, each keeping its own tokens.
  *
  * Laws: [L02] the pages are read through `useSyncExternalStore`, [L06] the
@@ -56,10 +56,10 @@ import React from "react";
 import { X } from "lucide-react";
 
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { reportCommitRow } from "@/components/tugways/chart-report-row-registry";
-import type { CommitMetaField } from "@/components/tugways/commit-presentation";
+import type { CommitMetaField } from "@/components/tugways/cards/commit-presentation";
 import { fileTip } from "@/components/tugways/entity-tips";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
@@ -210,7 +210,7 @@ function PathRow({
         {record.commits !== null ? (
           <span className="tugx-chart-report-fact">{counted(record.commits, "commit")}</span>
         ) : null}
-        <BlockFoldCue
+        <TugBlockFoldCue
           collapsed={nested === null}
           onToggle={onToggle}
           collapsedLabel="Show commits"

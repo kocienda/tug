@@ -7,8 +7,8 @@
  * @module components/tugways/cycle-surface/cycle-surface-view
  */
 
-import type { CycleMapDot, CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-map";
-import { entryKey } from "@/components/tugways/cycle-map-layout";
+import type { CycleMapDot, CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
+import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 
 /**

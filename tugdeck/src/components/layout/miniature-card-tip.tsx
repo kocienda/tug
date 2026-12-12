@@ -42,7 +42,7 @@ import { TugNamedIcon } from "@/components/tugways/tug-named-icon";
 import { getRegistration } from "@/card-registry";
 import { deckSlotsOf, railMembersOf } from "@/deck-store-selectors";
 import type { DeckState } from "@/layout-tree";
-import { SessionPhaseDot } from "@/components/tugways/session-phase-dot";
+import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { cardIdentity } from "@/lib/card-identity";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
@@ -214,7 +214,7 @@ function SessionRows({
     <>
       {line !== title ? <span className="tugx-tip-meta">{line}</span> : null}
       <span className="tugx-tip-meta layout-tip-phase">
-        <SessionPhaseDot sessionId={sessionId} size={7} />
+        <TugSessionPhaseDot sessionId={sessionId} size={7} />
         <span>{SESSION_PHASE_LABELS[phase]}</span>
         {arc !== null ? (
           <span className="layout-tip-arc">{`· on arc ${arc.name}`}</span>

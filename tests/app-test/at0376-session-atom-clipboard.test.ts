@@ -45,7 +45,7 @@
  *      pixels: no ground where the shared atom family paints an opaque surface,
  *      and a dot where the family strokes a glyph (Spec S05). The dot is no
  *      longer IN the bitmap: the bake leaves its well unpainted and the
- *      editor's overlay layer seats the real `SessionPhaseDot` over it, so the
+ *      editor's overlay layer seats the real `TugSessionPhaseDot` over it, so the
  *      same claim is read off the live mark and the well it sits in. What the
  *      claim was always about — the pill is transparent and the mark is its
  *      only colour — is unchanged; the pixel moved.
@@ -77,7 +77,7 @@
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor/session-dot-layer.tsx
  * @covers tugdeck/src/components/tugways/use-copyable-text.tsx
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
  */
 
@@ -399,7 +399,7 @@ describe.skipIf(!SHOULD_RUN)("at0376 — the session atom on the clipboard", () 
         expect(face.markAlpha).toBeLessThan(16);
 
         // The mark itself, in the layer above the text. The chip records where
-        // its dot would have gone; the layer seats a real `SessionPhaseDot`
+        // its dot would have gone; the layer seats a real `TugSessionPhaseDot`
         // there. Centre-to-centre against the well is the whole registration
         // claim, read once the frame has rendered. The layer measures the
         // chip after the paste's frame, so the host is waited for before the

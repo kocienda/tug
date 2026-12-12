@@ -73,7 +73,7 @@
  * Laws: [L02] the lane takes its data as props from the view's
  * `useSyncExternalStore` reads; [L06] tone and state paint through CSS and
  * data attributes; [L19] the row composes `ArcLifecycleBlock` / `TugListRow`
- * / `BlockFoldCue` / `ArcVerbRow` rather than hand-rolling chrome.
+ * / `TugBlockFoldCue` / `ArcVerbRow` rather than hand-rolling chrome.
  *
  * @module components/tugways/cards/session-changes/session-changes-arc-lane
  */
@@ -83,12 +83,12 @@ import "./session-changes-arc-lane.css";
 import React, { useEffect, useRef, useState } from "react";
 
 import { TugListRow } from "@/components/tugways/tug-list-row";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
 import { SessionChangesArcDocuments } from "./session-changes-arc-documents";
 import { SessionChangesArcBrief } from "./session-changes-arc-brief";
 import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
-import { ArcLifecycleBlock } from "@/components/tugways/arc-lifecycle-block";
+import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
 import { arcBranchFacts } from "@/lib/arc-meta-facts";
 import { arcVerbs, discardConfirm, NO_JOIN_GATE } from "@/lib/arc-verbs";
@@ -101,12 +101,12 @@ import type { FollowedCardFacts } from "@/lib/arc-transport";
 import {
   ArcVerbRow,
   type ArcSurfaceVerbKind,
-} from "@/components/tugways/arc-verb-row";
+} from "@/components/arcs/arc-verb-row";
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import { compareArcEntries } from "@/lib/arc-order";
-import { ArcJoinRegister } from "@/components/tugways/arc-join-register";
+import { ArcJoinRegister } from "@/components/arcs/arc-join-register";
 import { staleAuditFacts } from "@/lib/arc-join-register";
 import { useChangesetJoinLand, useChangesetJoinResolve } from "@/lib/changeset-join-store";
 import { ARC_UNBOUND_LABEL, arcFrontedLabel } from "./changes-section-labels";
@@ -513,7 +513,7 @@ function ArcRow({
           model={model}
           stepTitle={entry.step_title ?? null}
           trailing={
-            <BlockFoldCue
+            <TugBlockFoldCue
               collapsed={!expanded}
               onToggle={(nextCollapsed) => onToggle(!nextCollapsed)}
               collapsedLabel="Expand arc"

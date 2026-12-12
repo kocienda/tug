@@ -20,7 +20,7 @@ import { describe, expect, test } from "bun:test";
 import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleWhenText } from "@/components/tugways/cycle-surface/cycle-read";
-import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { entryKey, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { cycleProposalAction, cycleProposalParams } from "@/lib/cycle-proposal";
 import type {
   CycleEntryWire,

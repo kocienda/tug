@@ -7,9 +7,9 @@
  * readers and the fixtures are `grab-dot-field-fixture.ts`.
  *
  * @covers tugdeck/src/components/tugways/tug-pane.css
- * @covers tugdeck/src/components/tugways/session-masthead.css
- * @covers tugdeck/src/components/tugways/card-masthead.css
- * @covers tugdeck/src/components/tugways/commit-masthead.css
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.css
+ * @covers tugdeck/src/components/chrome/card-masthead.css
+ * @covers tugdeck/src/components/tugways/cards/commit-masthead.css
  * @covers tugdeck/src/components/chrome/tug-pane.tsx
  * @covers tugdeck/src/components/tugways/tug-session-row.tsx
  * @family at0628-grab-dot-field

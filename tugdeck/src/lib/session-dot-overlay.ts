@@ -12,7 +12,7 @@
  * But a bake is a snapshot, and the session's phase dot is the one part of the
  * chip that has to move every frame. The split this module serves: the bake
  * paints everything EXCEPT the dot, and a CodeMirror layer above the content
- * places the real `SessionPhaseDot` over the gap. The pill's surface is already
+ * places the real `TugSessionPhaseDot` over the gap. The pill's surface is already
  * transparent, so the gap is an ABSENCE of paint rather than a punched hole —
  * nothing to composite through, and no halo where the two meet.
  *

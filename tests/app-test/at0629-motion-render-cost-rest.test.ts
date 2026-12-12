@@ -465,7 +465,7 @@ describe.skipIf(!SHOULD_RUN)("at0629 — the deck's own render cost", () => {
             breathing: dot === null ? null : dot.getAttribute('data-breathing'),
           };
         })()`);
-        // The chip's glyph is the same `SessionPhaseDot` and inherits the
+        // The chip's glyph is the same `TugSessionPhaseDot` and inherits the
         // split. Whether it BREATHES is a different question and not one this
         // deck can answer: the stub tugcode holds no live phase, so the note
         // records the reading rather than asserting one.

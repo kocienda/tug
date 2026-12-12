@@ -36,7 +36,7 @@
  * @covers tugdeck/src/components/tugways/overlay-motion.ts
  * @covers tugdeck/src/components/tugways/tug-alert.tsx
  * @covers tugdeck/src/components/tugways/tug-alert.css
- * @covers tugdeck/src/components/tugways/configure-tug.tsx
+ * @covers tugdeck/src/components/chrome/configure-tug.tsx
  */
 
 import { describe, expect, test } from "bun:test";

@@ -166,7 +166,7 @@ function HeaderTiming({
   );
 }
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { BlockStrip, type BlockAltitude } from "./block-strip";
 import {
   TOOL_CALL_PHASE_LABELS,
@@ -451,7 +451,7 @@ export const BlockHeader = React.forwardRef<
         </div>
       ) : null}
       {/* Copy + Expand are the two standard header affordances — icon-only
-          (the `icon` subtype of the shared `BlockCopyButton` / `BlockFoldCue`)
+          (the `icon` subtype of the shared `BlockCopyButton` / `TugBlockFoldCue`)
           and both at the `xs` scale so they read as a matched pair and stay
           quiet across a run of blocks. */}
       {hasCopy ? (
@@ -467,7 +467,7 @@ export const BlockHeader = React.forwardRef<
       ) : null}
       {actionsTrailing}
       {collapsible ? (
-        <BlockFoldCue
+        <TugBlockFoldCue
           collapsed={collapsed}
           onToggle={(next) => disclosure?.onToggle(next)}
           collapsedLabel="Expand"

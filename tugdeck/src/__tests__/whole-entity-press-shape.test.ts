@@ -136,8 +136,8 @@ describe("whole-entity-press shape guard", () => {
     // has drifted and the test is passing on an empty set.
     for (const hook of [
       "components/tugways/use-text-surface-context-menu.tsx",
-      "components/tugways/commit-identity-menu.tsx",
-      "components/tugways/session-identity-menu.tsx",
+      "components/tugways/cards/commit-identity-menu.tsx",
+      "components/tugways/cards/session-identity-menu.tsx",
       "components/tugways/use-copyable-text.tsx",
     ]) {
       expect(seen, `the guard sees ${hook}`).toContain(hook);
@@ -165,8 +165,8 @@ describe("whole-entity-press shape guard", () => {
   it("the four hooks import the primitive directly", () => {
     for (const hook of [
       "components/tugways/use-text-surface-context-menu.tsx",
-      "components/tugways/commit-identity-menu.tsx",
-      "components/tugways/session-identity-menu.tsx",
+      "components/tugways/cards/commit-identity-menu.tsx",
+      "components/tugways/cards/session-identity-menu.tsx",
       "components/tugways/use-copyable-text.tsx",
     ]) {
       const source = readFileSync(join(SRC_ROOT, hook), "utf8");

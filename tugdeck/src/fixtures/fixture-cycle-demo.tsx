@@ -32,7 +32,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { useResponder } from "@/components/tugways/use-responder";
-import { useCycleMode } from "@/components/tugways/use-cycle-mode";
+import { useCycleMode } from "@/components/tugways/cards/use-cycle-mode";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
 const CYCLE_GROUP = "gallery-cycle-stops";

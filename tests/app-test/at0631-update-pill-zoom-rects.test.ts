@@ -54,8 +54,8 @@
  * @covers tugdeck/src/components/chrome/zoom-rects.css
  * @covers tugdeck/src/components/chrome/update-pill.tsx
  * @covers tugdeck/src/components/chrome/update-pill.css
- * @covers tugdeck/src/components/tugways/update-tug.tsx
- * @covers tugdeck/src/components/tugways/update-tug.css
+ * @covers tugdeck/src/components/chrome/update-tug.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.css
  */
 
 import { describe, expect, test } from "bun:test";

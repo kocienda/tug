@@ -12,7 +12,7 @@ Origin: a design spike, since deleted, whose findings this document carries. Thi
 |---|---|---|
 | The eyebrow over a bucket of rows | `TugSectionLabel` | `--tugx-section-label-*` |
 | The small facts after a row's name | `TugMetaRun` / `TugMetaBullet` | `--tugx-meta-run-*` |
-| An arc's name, in either register | `TugArcAtom` (`ArcSigil` atom) | `--tugx-atom-*` |
+| An arc's name, in either register | `TugArcAtom` (`TugArcSigil` atom) | `--tugx-atom-*` |
 | What a collapsed arc is doing | `ArcLifecycleLine` (track · fraction · note · facts) | its own type and tones |
 
 This is not a style guideline that a careful author upholds. Before the extraction, `changes-list.css` and `session-changes-arc-lane.css` each spelled the eyebrow's five declarations in full, with a comment conceding the duplication was cheaper than a cross-import. That reasoning holds at two users and stops holding at the third. The components exist so that a fourth surface cannot get it wrong by being written carefully.
@@ -52,7 +52,7 @@ Proportional in a pill means somebody is on this. Monospace means nobody is. A r
 
 `bound_session` is **one session or none**: an arc is bound to at most one live card, so the register shows one atom or the caret run. Nothing invents a second.
 
-**The pill is never authored at the call site.** `ArcSigil atom` and `SessionIdentityView` both wear the settled session-atom skin, so radius, hairline, padding and size scale live in `session-identity.css` and change with it. An arc atom and a session atom are siblings by construction, not by two sets of numbers kept equal by hand. Copying those values into a new surface — even as a design proposal — is the specific mistake this paragraph exists to prevent.
+**The pill is never authored at the call site.** `TugArcSigil atom` and `SessionIdentityView` both wear the settled session-atom skin, so radius, hairline, padding and size scale live in `session-identity.css` and change with it. An arc atom and a session atom are siblings by construction, not by two sets of numbers kept equal by hand. Copying those values into a new surface — even as a design proposal — is the specific mistake this paragraph exists to prevent.
 
 The arc is **passed, not looked up**. A surface rendering the row already holds the fact; making the atom re-derive it from the changeset store would put something the row was built from behind a feed arriving.
 
@@ -60,7 +60,7 @@ The arc is **passed, not looked up**. A surface rendering the row already holds 
 
 A pill holds its text a border plus its own inline padding in from its edge. A pill that **leads a row**, set flush, makes its edge agree with the glyphs below while its text reads a step right of them. `TugArcAtom` takes back part of that inset — not all of it, because pulling the border to the glyph column aligns the text and misaligns every enclosure, and the enclosure is what a reader sees first.
 
-This applies to a pill in a row's leading slot, which is where `TugArcAtom` puts it. An arc atom rendered mid-line inside a content run is not leading anything and takes no outdent — reach for `ArcSigil atom` directly there.
+This applies to a pill in a row's leading slot, which is where `TugArcAtom` puts it. An arc atom rendered mid-line inside a content run is not leading anything and takes no outdent — reach for `TugArcSigil atom` directly there.
 
 The outdent is also why a row does not need a second mark saying the arc is unbound. The register already says it: proportional in a pill means somebody is on this, the mono caret run means nobody is, and on the Arcs card the eyebrow's right side says it a second way (a worker's atom, or nothing at all). A dashed-circle glyph ahead of the name once said it a third time and was removed for exactly that redundancy.
 

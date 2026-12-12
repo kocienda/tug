@@ -117,7 +117,7 @@ import {
 import { useResponderChain } from "../responder-chain-provider";
 import { useResponder } from "../use-responder";
 import { useFocusManager } from "../use-focusable";
-import { useCycleMode } from "../use-cycle-mode";
+import { useCycleMode } from "./use-cycle-mode";
 import { useCardDelegate, useCardLifecycle } from "@/lib/card-lifecycle";
 import { TUG_ACTIONS } from "../action-vocabulary";
 import { openAttachmentPath } from "@/lib/open-attachment";

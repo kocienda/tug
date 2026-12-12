@@ -1319,7 +1319,7 @@ export const MOTION_CARVE_OUTS: ReadonlyMap<string, string> = new Map([
   ["tugdeck/src/components/tugways/tug-menu.css", "[L14] Radix menus"],
   ["tugdeck/src/components/tugways/tug-popover.css", "[L14] Radix Popover"],
   ["tugdeck/src/components/tugways/tug-tooltip.css", "[L14] Radix Tooltip"],
-  ["tugdeck/src/components/tugways/update-tug.css", "[L14] Radix AlertDialog"],
+  ["tugdeck/src/components/chrome/update-tug.css", "[L14] Radix AlertDialog"],
   // The naming modal's zoom-in replaces the alert's entrance on the same
   // Radix content, as the update wizard's does, and Presence waits on its
   // `animationend` the same way.

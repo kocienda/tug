@@ -8,7 +8,6 @@
  * | Element                                          | Surface                                          | Role         | Context                              |
  * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
  * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .cg-section-title (color)            |
- * | --tug7-element-global-fill-normal-accentCool-rest (element-global-fill-normal-accentCool-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .cg-mutation-box (border)            |
  * | --tug7-element-global-fill-normal-accent-rest (element-global-fill-normal-accent-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content      | .cg-cascade-source (color)           |
  * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .cg-demo-button (color)              |
  * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content      | .cg-demo-button:hover (color)        |
@@ -87,35 +86,6 @@
   gap: 6px;
 }
 
-
-/* ============================================================================
-   Mutation Model Demo (Phase 4)
-   ========================================================================= */
-
-.cg-mutation-demo {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/**
- * Demo box: base styling uses --tug-* semantic tokens exclusively.
- * --demo-bg is set by useCSSVar (appearance-zone hook) to swap background.
- * .demo-highlighted is toggled by useDOMClass to add a highlight outline.
- * border-width is set by useDOMStyle to swap between 1px and 3px.
- */
-.cg-mutation-box {
-  width: 120px;
-  height: 60px;
-  background-color: var(--demo-bg, var(--tug7-surface-global-primary-normal-default-rest));
-  border: 1px solid var(--tug7-element-global-fill-normal-accentCool-rest);
-  border-radius: var(--tug-radius-sm);
-}
-
-.cg-mutation-box.demo-highlighted {
-  outline: 2px solid var(--tug7-element-global-fill-normal-accent-rest);
-  outline-offset: 2px;
-}
 
 /* ============================================================================
    TugTabBar Demo

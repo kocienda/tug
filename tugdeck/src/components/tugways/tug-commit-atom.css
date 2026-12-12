@@ -65,7 +65,7 @@
    pointer crossed it — so the two are decoupled here: the border move is what
    every commit pill does, and `data-interactive` buys only the cursor.
 
-   This is what retired `commit-sha-text.css`'s hover underline. A pill does
+   This is what retired `tug-commit-sha-text.css`'s hover underline. A pill does
    not take a text underline, and authoring the rollover on the ATOM rather
    than on one host is what makes every mount answer the same way, including
    the ones that component does not draw.

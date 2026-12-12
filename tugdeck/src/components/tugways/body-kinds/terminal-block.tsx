@@ -106,7 +106,7 @@ import { RETAINED_LINE_CAP } from "@/lib/terminal-line-cap";
 import {
   BlockActionsCluster,
   BlockCopyButton,
-  BlockFoldCue,
+  TugBlockFoldCue,
   useBlockFoldState,
 } from "./affordances";
 import { useFindTargetRegistration } from "@/components/tugways/blocks/find-target-registry";
@@ -820,15 +820,15 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
   // ---- Position-stable click infrastructure ---------------------------
   //
   // Position-stable click is now encapsulated inside the affordance
-  // components (BlockCopyButton, BlockFoldCue) — each calls
+  // components (BlockCopyButton, TugBlockFoldCue) — each calls
   // `useOuterScrollport` + `usePositionStableClick` internally. The
   // scrollport-level tail spacer combo (wired by session-card-transcript)
   // still applies: the spacer raises `maxScrollTop` so a collapse
   // doesn't hit a hard clamp, and the position-stable hook inside
-  // `BlockFoldCue` writes the exact `scrollTop` that holds the
+  // `TugBlockFoldCue` writes the exact `scrollTop` that holds the
   // cluster under the user's cursor across the height change.
 
-  // Fold-cue toggle callback. The `BlockFoldCue` affordance has
+  // Fold-cue toggle callback. The `TugBlockFoldCue` affordance has
   // already released the host scroller's follow-bottom lock and
   // routed the call through the position-stable wrapper. This
   // callback adds the one block-specific concern `useBlockFoldState`
@@ -848,7 +848,7 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
   // Fold-cue labels. Collapsed: the count of lines hidden below the
   // preview ("275 more lines") — the cue tells the reader what they
   // gain by expanding. Expanded: the verb "Collapse" — the cue tells
-  // them what the click does. Both are handed to `BlockFoldCue`,
+  // them what the click does. Both are handed to `TugBlockFoldCue`,
   // which renders the state's label and reserves the wider one's
   // width so toggling never resizes the button. `overThreshold`
   // gates the cue, so the collapsed label always has a real
@@ -876,7 +876,7 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
         getText={getCopyText}
       />
       {overThreshold ? (
-        <BlockFoldCue
+        <TugBlockFoldCue
           className="tugx-term-fold-cue"
           data-slot="terminal-fold-cue"
           collapsed={collapsed}

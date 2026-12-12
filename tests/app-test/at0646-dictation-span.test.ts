@@ -41,8 +41,8 @@
  * a new line. The earlier rule that moved them to a new line split a dictated
  * sentence off the list item the user was writing.
  *
- * @covers tugdeck/src/components/tugways/cards/dictation-button.tsx
- * @covers tugdeck/src/components/tugways/cards/dictation-button.css
+ * @covers tugdeck/src/components/tugways/tug-dictation-button.tsx
+ * @covers tugdeck/src/components/tugways/tug-dictation-button.css
  * @covers tugdeck/src/components/tugways/tug-text-editor/dictation-span.ts
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
  * @covers tugdeck/src/lib/dictation-store.ts

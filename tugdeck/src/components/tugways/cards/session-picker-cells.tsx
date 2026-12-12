@@ -84,7 +84,7 @@ import type {
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPath } from "@/components/tugways/tug-path";
-import { SessionIdentityRow } from "@/components/tugways/session-identity-row";
+import { SessionIdentityRow } from "@/components/tugways/cards/session-identity-row";
 import { TUG_SESSION_ROW_STACK_DOT_SIZE } from "@/components/tugways/tug-session-row";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 

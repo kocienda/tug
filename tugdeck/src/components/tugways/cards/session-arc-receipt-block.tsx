@@ -52,7 +52,7 @@ import { GitBranch } from "lucide-react";
 
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
 import { ToolBlockHistoryCollapse } from "@/components/tugways/blocks/collapse-context";
-import { ArcLifecycleBlock } from "@/components/tugways/arc-lifecycle-block";
+import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { arcTrackModel } from "@/components/tugways/tug-arc-track";
 import { formatDurationMs } from "@/lib/session-telemetry-format";
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";

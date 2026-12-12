@@ -544,7 +544,7 @@ The bleed at issue is **interaction** bleed — a surface in one Pane blocking w
 | `tugdeck/src/components/layout/flow-strip.tsx` | `FlowStrip` — the deck's arrangement drawn to scale under the Layout card's plan, at the plan's own rects; the go-to-slot press in both layouts (travel under flow, raise under fit), the scrub, and the veils over what the band does not show |
 | `tugdeck/src/components/layout/flow-strip.css` | The plan's box restated so the strip's field is the plan's field, the strip's two registers, and the drag gate that takes it out of the pointer's way |
 | `tugdeck/src/components/tugways/tug-slot-layout.tsx` | `TugSlotLayout` — a run of slots in three projections: the run, the scaled map the flow strip is, and a window over the run |
-| `tugdeck/src/components/tugways/card-slot-badge.tsx` | `CardSlotBadge` — the slot a card stands in, said on the card, and the picker that moves it there |
+| `tugdeck/src/components/chrome/card-slot-badge.tsx` | `CardSlotBadge` — the slot a card stands in, said on the card, and the picker that moves it there |
 | `tugdeck/src/components/cards/cards-row-slot.tsx` | `CardsRowSlot` — a Cards row's `CardSlotBadge`, fed from the deck view and moving the selection when the row is in one |
 | `tugdeck/src/components/tugways/action-vocabulary.ts` | `FOCUS_PANE`, `ADD_CARD_TO_ACTIVE_PANE`, `CLOSE`, ... |
 | `tugapp/Sources/AppDelegate.swift` | Swift menu definitions and IPC senders |

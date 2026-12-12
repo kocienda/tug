@@ -33,7 +33,7 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
- * @covers tugdeck/src/components/tugways/cycle-map.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/overlay/overlay-surface-drawer.ts

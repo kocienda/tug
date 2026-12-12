@@ -3,7 +3,7 @@
  * kinds.
  *
  * A body kind groups its resting affordances (`BlockCopyButton`,
- * `BlockFoldCue`, sort / view toggles) into one inline-flex row that
+ * `TugBlockFoldCue`, sort / view toggles) into one inline-flex row that
  * sits at the trailing edge of the block's header — or portals into a
  * host `BlockChrome`'s actions slot when the block is composed
  * `embedded`. This component is the single source of truth for that
@@ -41,7 +41,7 @@ import { cn } from "@/lib/utils";
 export interface BlockActionsClusterProps {
   /**
    * The affordances to group — typically a `<BlockCopyButton />`
-   * plus an optional `<BlockFoldCue />` / sort / view toggle.
+   * plus an optional `<TugBlockFoldCue />` / sort / view toggle.
    */
   children: React.ReactNode;
   /**

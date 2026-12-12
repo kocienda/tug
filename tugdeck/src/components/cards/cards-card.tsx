@@ -58,8 +58,8 @@ import {
   RAIL_CARD_CLASS,
   RAIL_CARD_CONTENT_CLASS,
   RAIL_CARD_LIST_WRAP_CLASS,
-  RailCardToolbar,
-} from "@/components/tugways/cards/rail-card-shell";
+  TugRailCardToolbar,
+} from "@/components/tugways/tug-rail-card-shell";
 import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
 import "./cards-card.css";
 
@@ -84,8 +84,8 @@ import {
 
 import { dispatchCommand } from "@/command-dispatch";
 import { useSpaceLayerShown } from "@/components/chrome/space-layer";
-import { BlockDropCaret } from "@/components/tugways/block-drop-caret";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockDropCaret } from "@/components/tugways/tug-block-drop-caret";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { useBlockReorder } from "@/components/tugways/block-reorder";
 import { RAIL_LIST_PRESENTATION } from "@/components/tugways/rail-list-presentation";
 import {
@@ -512,7 +512,7 @@ function placeOf(row: CardsRow): React.ReactNode {
 
 /** The group header: a cursorable row whose Space toggles the group's collapse.
  *  It composes `TugListRow` like every other row, and its fold wears the SAME
- *  affordance the rail cards' bands wear, at the same edge — a `BlockFoldCue`
+ *  affordance the rail cards' bands wear, at the same edge — a `TugBlockFoldCue`
  *  in the trailing slot, one size down. A rail whose two levels of fold looked
  *  and sat differently made the reader learn each one; one cue, always at the
  *  right, means learning it once. The leading column is the group's kind glyph
@@ -571,7 +571,7 @@ const GroupHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
         // The cue takes activation back, so a press on it activates this card
         // as it always has, in a parked workspace's group as in this one.
         <span className="cards-header-fold-scope" data-activate="">
-          <BlockFoldCue
+          <TugBlockFoldCue
             className="cards-header-fold"
             collapsed={row.collapsed}
             onToggle={() => ctx.onToggleGroup(row.spaceId, row.group)}
@@ -1769,7 +1769,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
         data-testid="cards-card-content"
         data-card-content=""
       >
-      <RailCardToolbar className="cards-toolbar" data-testid="cards-toolbar">
+      <TugRailCardToolbar className="cards-toolbar" data-testid="cards-toolbar">
         <TugFilterField size="sm"
           key={hasItems ? "live" : "inert"}
           delegate={filterDelegate}
@@ -1784,7 +1784,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
         />
         <CardsViewPicker />
         <NewSpaceButton cardId={cardId} />
-      </RailCardToolbar>
+      </TugRailCardToolbar>
       {!hasContent ? (
         // Empty label instead of the list — an empty `flex: 1` list would grow
         // and open a gap under the toolbar. "No matches" is the distinct
@@ -1798,7 +1798,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
           ref={listWrapRef}
           data-filter-active={filtering ? "true" : undefined}
         >
-          <BlockDropCaret ref={caretRef} />
+          <TugBlockDropCaret ref={caretRef} />
           <CardsCellContext value={cellContext}>
             {/* `inline` is load-bearing, not a preference. `useBlockReorder`
                 aborts a drag silently — no error, no log — if any key in the

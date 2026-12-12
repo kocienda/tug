@@ -33,7 +33,7 @@
  * @covers tugdeck/src/lib/code-session-store/use-session-phase.ts
  * @covers tugdeck/src/lib/code-session-store/session-phase-visual.ts
  * @covers tugdeck/src/lib/session-activity-line.ts
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
  * @covers tugdeck/src/components/cards/cards-session-cell.tsx
  * @covers tugrust/crates/tugcast/src/feeds/agent_supervisor/control/rows.rs
  */

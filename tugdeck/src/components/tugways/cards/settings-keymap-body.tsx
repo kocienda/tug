@@ -126,7 +126,7 @@ import { useAttachedFilter } from "../attached-filter";
 import { TugAlert, type TugAlertHandle } from "../tug-alert";
 import { TugBadge } from "../tug-badge";
 import { TugPushButton } from "../tug-push-button";
-import { useChordCapture } from "../use-chord-capture";
+import { useChordCapture } from "./use-chord-capture";
 import {
   buildKeymapListItems,
   buildKeymapRows,

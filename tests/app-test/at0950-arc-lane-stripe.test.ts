@@ -23,8 +23,8 @@
  * and the cycle both arrive on the account-global changeset aggregate.
  *
  * @covers tugdeck/src/lib/arc-lane.ts
- * @covers tugdeck/src/components/tugways/arc-lane-seal.tsx
- * @covers tugdeck/src/components/tugways/arc-lane-seal.css
+ * @covers tugdeck/src/components/arcs/arc-lane-seal.tsx
+ * @covers tugdeck/src/components/arcs/arc-lane-seal.css
  * @covers tugdeck/src/components/chrome/card-title-bar.tsx
  * @covers tugdeck/src/components/tugways/tug-pane.css
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx

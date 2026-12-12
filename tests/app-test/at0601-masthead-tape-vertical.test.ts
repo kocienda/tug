@@ -40,7 +40,7 @@
  * because that is the claim — the same place on the card, not merely the same
  * place relative to a line that itself moved.
  *
- * @covers tugdeck/src/components/tugways/session-masthead.css
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.css
  * @covers tugdeck/src/components/tugways/tug-session-row.css
  * @covers tugdeck/src/components/tugways/internal/tug-activity-line.css
  */

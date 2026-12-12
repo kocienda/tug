@@ -56,10 +56,10 @@
  * @covers tugdeck/src/components/arcs/arc-row-verbs.css
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/lib/document-arc-entry.ts
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-mark.tsx
- * @covers tugdeck/src/components/tugways/arc-step-list.tsx
- * @covers tugdeck/src/components/tugways/arc-step-list.css
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-mark.tsx
+ * @covers tugdeck/src/components/arcs/arc-step-list.tsx
+ * @covers tugdeck/src/components/arcs/arc-step-list.css
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.css
  * @covers tugdeck/src/lib/changeset-types.ts

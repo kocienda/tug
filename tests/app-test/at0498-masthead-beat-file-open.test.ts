@@ -28,9 +28,9 @@
  * runs the production parser and fold over bytes the wire would have carried.
  *
  * @covers tugdeck/src/components/tugways/use-annotation-clicks.ts
- * @covers tugdeck/src/components/tugways/beat-text.tsx
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/beat-text.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
  * @covers tugdeck/src/lib/beat-line/beat-file-target.ts
  */
 

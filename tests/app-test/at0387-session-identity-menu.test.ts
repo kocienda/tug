@@ -36,10 +36,10 @@
  * halves are driven through the menu on a Overview atom — a citation in foreign
  * context, which is the surface the item exists for.
  *
- * @covers tugdeck/src/components/tugways/session-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-menu.tsx
  * @covers tugdeck/src/action-dispatch.ts
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
  * @covers tugdeck/src/components/chrome/tug-pane.tsx
  * @covers tugdeck/src/components/tugways/tug-editor-context-menu.tsx

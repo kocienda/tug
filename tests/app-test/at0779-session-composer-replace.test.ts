@@ -33,7 +33,7 @@
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/tugways/composer-find-bar.tsx
+ * @covers tugdeck/src/components/tugways/tug-composer-find-bar.tsx
  * @covers tugdeck/src/components/tugways/editor-find-engine.ts
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx

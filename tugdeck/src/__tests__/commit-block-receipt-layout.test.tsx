@@ -22,7 +22,7 @@ import {
   CommitBlock,
   type CommitData,
 } from "@/components/tugways/body-kinds/commit-block";
-import { CommitMessage } from "@/components/tugways/commit-presentation";
+import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import { BlockDisclosure } from "@/components/tugways/blocks/block-bits/block-disclosure";
 
 const COMMIT: CommitData = {

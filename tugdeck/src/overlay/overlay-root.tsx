@@ -22,7 +22,7 @@ import { OpenQuicklyOverlay } from "../components/chrome/open-quickly-overlay";
 import { ZoomReadout } from "../components/chrome/zoom-readout";
 import { OverlayMarginCaps } from "./overlay-margin-caps";
 import { ErrorBoundary } from "../components/chrome/error-boundary";
-import { AppGates } from "../components/tugways/app-gates";
+import { AppGates } from "../components/chrome/app-gates";
 import { ResponderChainProvider } from "../components/tugways/responder-chain-provider";
 import { TugAlertProvider, useTugAlert } from "../components/tugways/tug-alert";
 import { setBulletinInsets, showBulletinHere, TugBulletinProvider } from "../components/tugways/tug-bulletin";

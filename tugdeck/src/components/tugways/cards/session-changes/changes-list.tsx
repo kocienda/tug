@@ -66,7 +66,7 @@ import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { DiffBlock } from "@/components/tugways/body-kinds/diff-block";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badges";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { fileTip } from "@/components/tugways/entity-tips";
@@ -955,7 +955,7 @@ export function ChangesFileRow({
                   label={`Open diff for ${file.path} in a card`}
                 />
               ) : null}
-              <BlockFoldCue
+              <TugBlockFoldCue
                 collapsed={!expanded}
                 onToggle={(nextCollapsed) => onToggle(!nextCollapsed)}
                 collapsedLabel="Expand diff"

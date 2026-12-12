@@ -49,7 +49,6 @@ import { useResponderForm } from "@/components/tugways/use-responder-form";
 import type { CardState } from "@/layout-tree";
 import { GalleryPushButton } from "./gallery-push-button";
 import { GalleryChainActions } from "./gallery-chain-actions";
-import { GalleryMutation } from "./gallery-mutation";
 import { GalleryTabBar } from "./gallery-tab-bar";
 import { GalleryDefaultButton } from "./gallery-default-button";
 import { GalleryTitleBar } from "./gallery-title-bar";
@@ -74,7 +73,6 @@ import { GalleryContextMenu } from "./gallery-context-menu";
 import { GalleryOptionGroup } from "./gallery-option-group";
 import { GalleryPopover } from "./gallery-popover";
 import { GalleryBox } from "./gallery-box";
-import { GalleryTextarea } from "./gallery-textarea";
 import { GallerySeparator } from "./gallery-separator";
 import { GalleryTugClamp } from "./gallery-tug-clamp";
 import { GalleryAccordion } from "./gallery-accordion";
@@ -623,16 +621,6 @@ export function registerGalleryCards(): void {
     componentId: "gallery-chain-actions",
     contentFactory: (_cardId) => <GalleryChainActions />,
     defaultMeta: { title: "Chain Actions", icon: "Zap", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.architecture,
-  });
-
-  registerCard({
-    componentId: "gallery-mutation",
-    contentFactory: (_cardId) => <GalleryMutation />,
-    defaultMeta: { title: "Mutation Model", icon: "GitBranch", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -1424,16 +1412,6 @@ export function registerGalleryCards(): void {
     sizePolicy: GALLERY_COMPLEX_SIZE,
     category: CATEGORIES.textInput,
     engineKind: "em",
-  });
-
-  registerCard({
-    componentId: "gallery-textarea",
-    contentFactory: (_cardId) => <GalleryTextarea />,
-    defaultMeta: { title: "TugTextarea", icon: "TextAlignStart", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.textInput,
   });
 
   registerCard({

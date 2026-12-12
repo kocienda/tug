@@ -22,8 +22,8 @@
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/components/chrome/logout.tsx
- * @covers tugdeck/src/components/tugways/configure-tug.tsx
- * @covers tugdeck/src/components/tugways/configure-tug-copy.ts
+ * @covers tugdeck/src/components/chrome/configure-tug.tsx
+ * @covers tugdeck/src/components/chrome/configure-tug-copy.ts
  * @covers tugdeck/src/lib/auth-store.ts
  */
 

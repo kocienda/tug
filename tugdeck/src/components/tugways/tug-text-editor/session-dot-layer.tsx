@@ -5,7 +5,7 @@
  * engine treats as an atom, and a bake is a snapshot. So the dot leaves the
  * bitmap: `tug-atom-img` paints every session chip with its dot omitted and
  * records the dot's centre on the `<img>` as two data attributes, and this
- * layer places the real `SessionPhaseDot` over the gap. The chip keeps its
+ * layer places the real `TugSessionPhaseDot` over the gap. The chip keeps its
  * img-grade caret walk, selection and delete, and the mark on it breathes and
  * changes with the session.
  *
@@ -47,7 +47,7 @@ import { EditorView, layer } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import type { LayerMarker, ViewUpdate } from "@codemirror/view";
 
-import { SessionPhaseDot } from "@/components/tugways/session-phase-dot";
+import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { atomPillMarkVars, atomRegisterMetrics } from "@/lib/atom-register";
@@ -93,7 +93,7 @@ const HOST_MISSING_ATTR = "data-missing";
  * already applies, read here off the same store.
  *
  *  - `"phase"` — the session is one this client holds, so the real
- *    `SessionPhaseDot` subscribes to it and breathes.
+ *    `TugSessionPhaseDot` subscribes to it and breathes.
  *  - `"missing"` — nothing on this machine answers for the reference. The pill
  *    forces an idle dot in its muted ink rather than reporting a phase it
  *    cannot know, and so does this.
@@ -521,7 +521,7 @@ export const sessionDotLayer: Extension = [
 ];
 
 /**
- * Mount a live `SessionPhaseDot` into each of the layer's hosts.
+ * Mount a live `TugSessionPhaseDot` into each of the layer's hosts.
  *
  * The one dot component the rest of the app uses, with its own phase
  * subscription and its own compositor-driven breath — so nothing about the
@@ -562,7 +562,7 @@ export function SessionDotPortals({
               aria-hidden
             />
           ) : (
-            <SessionPhaseDot sessionId={sessionId} size={box} />
+            <TugSessionPhaseDot sessionId={sessionId} size={box} />
           ),
           host,
           key,

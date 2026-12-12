@@ -5,8 +5,8 @@
  * `selectAll`, `undo`, `redo`), a right-click `TugEditorContextMenu`,
  * and responder-node registration for a single `<input>` or
  * `<textarea>` DOM element. One source of truth for every native text
- * input in the tugways suite — tug-input, tug-textarea, and
- * tug-value-input all consume this hook.
+ * input in the tugways suite — tug-input and tug-value-input both
+ * consume this hook.
  *
  * Why one hook and not three copies:
  *
@@ -803,8 +803,8 @@ export function useTextInputResponder<T extends TextInputLikeElement>({
     [TUG_ACTIONS.MOVE_WORD_FORWARD]: handleMoveWordForwardChain,
     [TUG_ACTIONS.MOVE_WORD_BACKWARD]: handleMoveWordBackwardChain,
   };
-  // `useOptionalResponder` (not `useResponder`) so the three consuming
-  // components — TugInput, TugTextarea, TugValueInput — can render
+  // `useOptionalResponder` (not `useResponder`) so the consuming
+  // components — TugInput, TugValueInput — can render
   // as a single component regardless of whether a ResponderChainProvider
   // is in scope. When the provider is absent, registration and the
   // `data-responder-id` attribute are skipped; when present, the

@@ -20,7 +20,7 @@
  * @covers tugdeck/src/components/tugways/cards/text-card-save-sheets.tsx
  * @covers tugdeck/src/lib/text-card-store.ts
  * @covers tugdeck/src/lib/text-card-save-text.ts
- * @covers tugdeck/src/components/tugways/card-masthead.tsx
+ * @covers tugdeck/src/components/chrome/card-masthead.tsx
  * @covers tugdeck/src/lib/file-io.ts
  * @covers tugdeck/src/components/chrome/tug-pane.tsx
  * @covers tugdeck/src/components/tugways/cards/text-card-status-bar.tsx

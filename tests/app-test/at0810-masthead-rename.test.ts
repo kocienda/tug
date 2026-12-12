@@ -27,11 +27,11 @@
  * read after a commit would then be a race against the refusal. That the name
  * survives onto a later segment is at0481's subject, not this file's.
  *
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/session-identity-menu.tsx
- * @covers tugdeck/src/components/tugways/session-name-editor.tsx
- * @covers tugdeck/src/components/tugways/session-name-editor.css
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-name-editor.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-name-editor.css
  * @covers tugdeck/src/lib/session-rename-mode-store.ts
  * @covers tugdeck/src/lib/session-rename-commit.ts
  */

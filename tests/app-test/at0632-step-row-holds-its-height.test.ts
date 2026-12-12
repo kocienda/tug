@@ -48,7 +48,7 @@
  * What is deliberately not walked here is the stalled sweep ([L33]): reaching it
  * means sitting out a wait horizon measured in minutes, and what it does to a row
  * — clear both content slots and the edge — is pinned on `deriveUpdateRows` in
- * `tugdeck/src/components/tugways/__tests__/update-tug-rows.test.ts`, where the
+ * `tugdeck/src/components/chrome/__tests__/update-tug-rows.test.ts`, where the
  * sweep's input is an argument.
  *
  * `[B##]` are `.tug/arcs/step-row-fixed-height/brief.md`. `at0612` pins what the
@@ -56,8 +56,8 @@
  *
  * @covers tugdeck/src/components/tugways/tug-step-row.tsx
  * @covers tugdeck/src/components/tugways/tug-step-row.css
- * @covers tugdeck/src/components/tugways/update-tug-rows.tsx
- * @covers tugdeck/src/components/tugways/update-tug.css
+ * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.css
  * @covers tugdeck/src/lib/transfer-rate.ts
  */
 

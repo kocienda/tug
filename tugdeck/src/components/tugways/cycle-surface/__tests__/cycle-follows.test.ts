@@ -18,7 +18,7 @@ import {
   sketchKey,
   type CycleMapRow,
   type CycleMapSource,
-} from "@/components/tugways/cycle-map-layout";
+} from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { NO_CYCLE_ARCS, readCycle } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf, cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
 

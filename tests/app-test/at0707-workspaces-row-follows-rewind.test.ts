@@ -21,7 +21,7 @@
  *     and the next turn on the fork does move it.
  *
  * @covers tugdeck/src/components/cards/cards-session-cell.tsx
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
  * @covers tugdeck/src/lib/card-session-binding-store.ts
  */
 

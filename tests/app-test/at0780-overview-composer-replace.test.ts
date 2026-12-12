@@ -22,7 +22,7 @@
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/components/overview/overview-card.tsx
- * @covers tugdeck/src/components/tugways/composer-find-bar.tsx
+ * @covers tugdeck/src/components/tugways/tug-composer-find-bar.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  */
 

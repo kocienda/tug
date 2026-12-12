@@ -28,10 +28,10 @@
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/lib/arc-join-register.ts
- * @covers tugdeck/src/components/tugways/arc-lifecycle-line.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-line.css
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
- * @covers tugdeck/src/components/tugways/arc-phase-mark.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-line.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-line.css
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/arcs/arc-phase-mark.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugrust/crates/tugarc-core/src/log.rs
  */

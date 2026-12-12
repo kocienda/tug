@@ -56,15 +56,15 @@ import type React from "react";
 
 import { GitMerge } from "lucide-react";
 
-import { CommitShaText } from "@/components/tugways/commit-sha-text";
-import { CommitMessage } from "@/components/tugways/commit-presentation";
+import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
+import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import { markdownTextParts } from "@/components/tugways/tug-markdown-text";
-import { useCommitIdentityMenu } from "@/components/tugways/commit-identity-menu";
+import { useCommitIdentityMenu } from "@/components/tugways/cards/commit-identity-menu";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
 import { CommitChangesList } from "@/components/tugways/cards/session-changes/changes-list";
 import { useAnnotatedElement } from "@/components/tugways/annotation-scope";
 import { SessionBoundary } from "@/components/tugways/cards/session-boundary";
-import { ArcLifecycleBlock } from "@/components/tugways/arc-lifecycle-block";
+import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import {
   ArcRecordBlock,
@@ -73,7 +73,7 @@ import {
 } from "./session-arc-receipt-block";
 import { BlockChrome } from "../blocks/block-chrome";
 import { ToolBlockHistoryCollapse } from "../blocks/collapse-context";
-import "@/components/tugways/commit-presentation.css";
+import "@/components/tugways/cards/commit-presentation.css";
 import {
   registerCommandBlock,
   type CommandBlockProps,
@@ -150,7 +150,7 @@ function JoinCommitReceipt({
   const subject = message.split("\n", 1)[0];
   // A squash subject names what it touched and the scope tag is often a path —
   // annotated like the commit receipt's subject, whose `<code>` this mirrors.
-  // The sha beside it is deliberately not annotated: `CommitShaText` owns every
+  // The sha beside it is deliberately not annotated: `TugCommitShaText` owns every
   // pointer gesture on it, and the identity line around both owns the
   // right-click.
   const subjectRef = useAnnotatedElement<HTMLElement>([subject]);
@@ -179,7 +179,7 @@ function JoinCommitReceipt({
         ref={menu.ref}
         onContextMenu={menu.onContextMenu}
       >
-        <CommitShaText
+        <TugCommitShaText
           sha={sha}
           menu={false}
           onActivate={() =>

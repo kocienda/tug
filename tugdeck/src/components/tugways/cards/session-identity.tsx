@@ -88,17 +88,17 @@ import React from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { EyeOff } from "lucide-react";
 
-import { ArcSigil } from "@/components/tugways/arc-sigil";
-import { ArcLaneSealOf } from "@/components/tugways/arc-lane-seal";
+import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
+import { ArcLaneSealOf } from "@/components/arcs/arc-lane-seal";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
-import { SessionPhaseDot } from "@/components/tugways/session-phase-dot";
+import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import {
   TugProgressIndicator,
   type TugProgressIndicatorPhaseVisual,
 } from "@/components/tugways/tug-progress-indicator";
 import { sessionTip } from "@/components/tugways/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
-import { useSessionIdentityMenu } from "@/components/tugways/session-identity-menu";
+import { useSessionIdentityMenu } from "@/components/tugways/cards/session-identity-menu";
 import { atomIdentityAttrs } from "@/lib/atom-identity-attrs";
 import { useCardIdForSession } from "@/lib/card-session-binding-store";
 import { isSessionResumable } from "@/lib/session-resume";
@@ -317,7 +317,7 @@ function SessionArcMarker({
   return (
     <>
       <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId} />
-      <ArcSigil
+      <TugArcSigil
         name={arc.name}
         slot="session-identity-arc"
         title={arcMarkerTitle(arc)}
@@ -495,7 +495,7 @@ export const SessionIdentityView = React.forwardRef<
               aria-hidden
             />
           ) : (
-            <SessionPhaseDot sessionId={identity.id} size={dotSize} />
+            <TugSessionPhaseDot sessionId={identity.id} size={dotSize} />
           )}
         </span>
       ) : null}
@@ -526,7 +526,7 @@ export const SessionIdentityView = React.forwardRef<
         {isMissing || arc === false ? null : arc !== undefined ? (
           <>
             <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId ?? null} />
-            <ArcSigil
+            <TugArcSigil
               name={arc.name}
               slot="session-identity-arc"
               title={arcMarkerTitle(arc)}

@@ -31,7 +31,7 @@
  * want the ground still; this one is the engine's, so it turns it back on.
  *
  * @covers tugdeck/src/components/tugways/cards/session-reaudit-block.tsx
- * @covers tugdeck/src/components/tugways/reaudit-rows.tsx
+ * @covers tugdeck/src/components/arcs/reaudit-rows.tsx
  * @covers tugdeck/src/lib/reaudit-row.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
  * @covers tugrust/crates/tugcast/src/feeds/base_motion.rs

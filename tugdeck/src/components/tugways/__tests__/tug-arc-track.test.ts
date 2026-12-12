@@ -24,7 +24,7 @@ import {
   type ArcTrackInput,
   type ArcTrackModel,
 } from "../tug-arc-track";
-import { arcPhaseWord } from "@/components/tugways/arc-phase-mark";
+import { arcPhaseWord } from "@/components/arcs/arc-phase-mark";
 import { ARC_JOIN_READY_CELL_WORD } from "@/lib/arc-join-register";
 import { reauditCellReading } from "@/lib/reaudit-row";
 import { PLANNED_KIND_SENTENCE } from "@/lib/arc-meta-facts";

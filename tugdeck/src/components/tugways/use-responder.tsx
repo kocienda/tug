@@ -209,7 +209,7 @@ export interface UseResponderResult {
  * silently degrade into a no-op at runtime.
  *
  * For leaf controls that must render in standalone previews and tests
- * without a chain provider (TugInput, TugTextarea, TugValueInput), use
+ * without a chain provider (TugInput, TugValueInput), use
  * {@link useOptionalResponder} instead. It has the same signature and
  * return shape but skips the registration step when the manager is
  * absent, so the component can participate in the chain when mounted

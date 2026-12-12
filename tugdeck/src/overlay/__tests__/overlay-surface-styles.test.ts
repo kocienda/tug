@@ -88,8 +88,8 @@ describe("overlay surface styles", () => {
   test("the ARC placard's head block is among them", () => {
     const listed = listedStyles();
     for (const path of [
-      "components/tugways/arc-lifecycle-block.css",
-      "components/tugways/arc-lifecycle-line.css",
+      "components/arcs/arc-lifecycle-block.css",
+      "components/arcs/arc-lifecycle-line.css",
       "components/tugways/tug-arc-atom.css",
       "components/tugways/tug-arc-track.css",
     ]) {

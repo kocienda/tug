@@ -74,12 +74,12 @@
  * common one: the row reads done, and *Install and Relaunch* is there and posts
  * `install` with no confirm in the way. That the install button is absent while
  * a turn exists, and comes back when the last one ends, is pinned on
- * `deriveUpdateRows` in `tugdeck/src/components/tugways/__tests__/update-tug-rows.test.ts`,
+ * `deriveUpdateRows` in `tugdeck/src/components/chrome/__tests__/update-tug-rows.test.ts`,
  * where the deck's answer is an argument [B08].
  *
- * @covers tugdeck/src/components/tugways/update-tug.tsx
- * @covers tugdeck/src/components/tugways/update-tug-rows.tsx
- * @covers tugdeck/src/components/tugways/update-tug.css
+ * @covers tugdeck/src/components/chrome/update-tug.tsx
+ * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.css
  * @covers tugdeck/src/components/chrome/update-pill.tsx
  * @covers tugdeck/src/components/chrome/update-pill.css
  * @covers tugdeck/src/components/tugways/tug-step-row.tsx

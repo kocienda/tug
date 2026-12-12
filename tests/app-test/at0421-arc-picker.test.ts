@@ -28,7 +28,7 @@
  * @covers tugdeck/src/lib/card-session-binding-store.ts
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-atom.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
  * @covers tugdeck/src/components/tugways/tug-meta-run.tsx
  */
 
@@ -175,7 +175,7 @@ describe.skipIf(!SHOULD_RUN)("AT0421: the /arc-bind picker", () => {
         // *unbound* reads on a picker whose whole job is to weigh who has
         // what.
         // Counted by ROW, not by element: `TugArcAtom` is a seat around a
-        // `ArcSigil` whose default slot is the same word, so a row holds two
+        // `TugArcSigil` whose default slot is the same word, so a row holds two
         // of them and an element count would say six where there are three.
         const identity = await app.body("A").evalJS<{ atomRows: number; workers: number }>(
           `(() => ({

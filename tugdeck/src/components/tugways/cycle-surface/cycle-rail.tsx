@@ -86,7 +86,7 @@ import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/internal/tug-popup-menu";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
+import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 
 /**

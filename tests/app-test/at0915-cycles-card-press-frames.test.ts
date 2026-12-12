@@ -41,7 +41,7 @@
  * @family at0915-cycles-card
  * @motion
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
- * @covers tugdeck/src/components/tugways/use-rail-fit.ts
+ * @covers tugdeck/src/components/arcs/use-rail-fit.ts
  * @covers tugdeck/src/components/tugways/tug-accordion.tsx
  * @covers tugdeck/src/components/tugways/tug-accordion.css
  */

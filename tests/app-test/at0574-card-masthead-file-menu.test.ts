@@ -30,8 +30,8 @@
  * chrome, so every press and every read goes through `app.body("A")`; only the
  * Escape that closes a menu is the app's.
  *
- * @covers tugdeck/src/components/tugways/file-identity-menu.tsx
- * @covers tugdeck/src/components/tugways/card-masthead.tsx
+ * @covers tugdeck/src/components/chrome/file-identity-menu.tsx
+ * @covers tugdeck/src/components/chrome/card-masthead.tsx
  */
 
 import { describe, expect, test } from "bun:test";

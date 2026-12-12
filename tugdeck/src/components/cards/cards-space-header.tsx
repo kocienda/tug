@@ -36,7 +36,7 @@
  *
  * Laws: [L02] every fact on the row comes from the data source's projection;
  * [L06] the active mark and the drop-target highlight are CSS on `data-*`;
- * [L19] the row composes `TugListRow` and the cue is a real `BlockFoldCue`;
+ * [L19] the row composes `TugListRow` and the cue is a real `TugBlockFoldCue`;
  * [L24] the rename draft is the field's own while it is open.
  *
  * **The theme swatch is the fourth thing on the row, and it is not a verb.**
@@ -55,7 +55,7 @@ import { Eye, EyeClosed, MoreHorizontal } from "lucide-react";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { TugBadge } from "@/components/tugways/tug-badge";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { type TugEditorContextMenuEntry } from "@/components/tugways/tug-editor-context-menu";
 import { usePointMenu } from "@/components/tugways/use-point-menu";
 import { TugInput } from "@/components/tugways/tug-input";
@@ -468,7 +468,7 @@ export const SpaceHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
               disabled: every workspace folds, the active one included, which
               is what makes the cue mean something to a person with one
               workspace ([B02]). */}
-          <BlockFoldCue
+          <TugBlockFoldCue
             className="cards-header-fold"
             collapsed={!row.expanded}
             onToggle={() => ctx.onToggleSpace(row.spaceId)}

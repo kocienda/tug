@@ -41,7 +41,7 @@
  * @covers tugrust/crates/tugcast-core/src/types.rs
  * @covers tugdeck/src/lib/changeset-types.ts
  * @covers tugdeck/src/lib/arc-session-index.ts
- * @covers tugdeck/src/components/tugways/arc-lifecycle-line.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-line.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugdeck/src/lib/arc-track-model.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx

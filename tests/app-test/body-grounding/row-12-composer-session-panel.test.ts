@@ -20,7 +20,7 @@
  * @family row-12-composer
  * @covers tugdeck/src/body/body-main.ts
  * @covers tugdeck/src/lib/body-shell.ts
- * @covers tugdeck/src/components/tugways/insert-picked-file.ts
+ * @covers tugdeck/src/components/tugways/cards/insert-picked-file.ts
  * @covers tugapp/Sources/BodyGeometry.swift
  */
 

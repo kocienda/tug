@@ -12,14 +12,14 @@
  * This is the *visual-clamp* sibling of the body-kind *logical-fold*
  * system. When hidden content must UNMOUNT for performance (huge files,
  * long terminal output) or must coordinate with the transcript scroller,
- * use `BlockFoldCue` + `useBlockFoldState` instead. Clamp keeps
+ * use `TugBlockFoldCue` + `useBlockFoldState` instead. Clamp keeps
  * everything mounted and only caps the visible height — the right tool when
  * the content is small but tall (a wrapped command, an error message, a
  * markdown blurb).
  *
  * The clamp window and reveal are driven by a `data-expanded` attribute +
  * CSS [L06]; React state only flips the toggle's icon/label (state-derived
- * structure, the same exemption `BlockFoldCue`'s chevron uses) and gates
+ * structure, the same exemption `TugBlockFoldCue`'s chevron uses) and gates
  * whether the toggle renders at all (a measured, structural decision). The
  * pixel cap is a measured layout constant the hook writes onto the content
  * node as `--tug-clamp-cap` — not an appearance toggle.

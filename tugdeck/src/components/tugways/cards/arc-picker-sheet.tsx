@@ -38,7 +38,7 @@ import React, { useMemo, useRef } from "react";
 
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
-import { ArcWorkerAtom } from "@/components/tugways/arc-lifecycle-block";
+import { ArcWorkerAtom } from "@/components/arcs/arc-lifecycle-block";
 import { TugMetaRun } from "@/components/tugways/tug-meta-run";
 import {
   TugListView,

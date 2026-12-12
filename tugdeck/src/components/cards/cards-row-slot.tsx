@@ -47,7 +47,7 @@ import { slotFactsIn, type SlotFacts } from "@/lib/slot-facts";
 import { slotCount } from "@/lib/layout-imposer";
 import type { DeckState } from "@/layout-tree";
 import { useStoreDerived } from "@/lib/use-store-derived";
-import { CardSlotBadge } from "@/components/tugways/card-slot-badge";
+import { CardSlotBadge } from "@/components/chrome/card-slot-badge";
 
 /** Where a card stands in one deck: whether that deck has places, and its slot. */
 interface RowPlace {

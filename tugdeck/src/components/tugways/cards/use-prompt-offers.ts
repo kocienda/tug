@@ -42,7 +42,7 @@ import React from "react";
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
-import { useSessionPromptInsertTarget } from "@/components/tugways/use-prompt-insert-target";
+import { useSessionPromptInsertTarget } from "@/components/tugways/cards/use-prompt-insert-target";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import { promptOfferFrames, promptOfferPress, syncPromptOfferFrame } from "@/lib/markdown/enhance-prompt-offer";
 

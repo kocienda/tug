@@ -36,10 +36,10 @@
  * @covers tugdeck/src/components/arcs/arcs-card.css
  * @covers tugdeck/src/components/arcs/arcs-card-registration.tsx
  * @covers tugdeck/src/components/tugways/followed-card.ts
- * @covers tugdeck/src/components/tugways/arc-sigil.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/tugways/tug-arc-sigil.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
  * @covers tugdeck/src/components/tugways/cards/session-changes/arc-row-menu.tsx
- * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-verb-row.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

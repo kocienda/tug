@@ -61,7 +61,7 @@
  * @covers tugdeck/src/components/tugways/cards/session-card.tsx
  * @covers tugdeck/src/components/tugways/keybinding-map.ts
  * @covers tugdeck/src/lib/commit-mode-controller.ts
- * @covers tugdeck/src/components/tugways/use-cycle-mode.tsx
+ * @covers tugdeck/src/components/tugways/cards/use-cycle-mode.tsx
  */
 
 import { describe, expect, test } from "bun:test";

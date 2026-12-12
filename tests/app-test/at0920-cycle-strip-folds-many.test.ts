@@ -35,13 +35,13 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
- * @covers tugdeck/src/components/tugways/cycle-map.tsx
- * @covers tugdeck/src/components/tugways/cycle-map-layout.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-layout.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
- * @covers tugdeck/src/components/tugways/cycle-waits.tsx
- * @covers tugdeck/src/components/tugways/cycle-waits.css
- * @covers tugdeck/src/components/tugways/cycle-waits-runs.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-waits.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-waits.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-waits-runs.ts
  * @covers tugdeck/src/lib/lazy/load-tuggraphics.ts
  */
 

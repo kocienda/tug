@@ -382,7 +382,7 @@ body {
   display: none;
 }
 
-/* The Expand/Collapse control is a `BlockFoldCue` (icon+text, its own
+/* The Expand/Collapse control is a `TugBlockFoldCue` (icon+text, its own
  * ChevronsDown/Up swap) — no header-owned chevron rule needed. */
 
 /* ---- Flow mode: the trailing cluster inside the detail column ---- */

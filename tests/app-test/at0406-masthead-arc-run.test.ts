@@ -43,7 +43,7 @@
  * directions and clips off both ends, and that mechanism has to stay in place
  * for the squeeze that does come.
  *
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
  * @covers tugdeck/src/lib/arc-session-index.ts
  * @covers tugdeck/src/lib/arc-review.ts

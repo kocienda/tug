@@ -49,7 +49,7 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugBadge } from "@/components/tugways/tug-badge";
 import { BlockStrip } from "@/components/tugways/blocks/block-strip";
 import { formatCount } from "@/components/tugways/blocks/tool-result-summary";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import {
   ChangesList,
   PopOutDiffButton,
@@ -70,7 +70,7 @@ import type { ArcJoinActions } from "./session-changes-arc-join";
 import { useChangesetLandingArcs } from "@/lib/changeset-join-store";
 import type { DiffDescriptor } from "@/lib/git-diff-store";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
-import { useCardTransportFacts } from "@/components/tugways/use-card-transport-facts";
+import { useCardTransportFacts } from "@/components/arcs/use-card-transport-facts";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { getConnection } from "@/lib/connection-singleton";
@@ -524,7 +524,7 @@ export function SessionChangesView({
           </TugPushButton>
         ) : null}
         {combinedKeys.length > 1 ? (
-          <BlockFoldCue
+          <TugBlockFoldCue
             collapsed={!allExpanded}
             onToggle={(nextCollapsed) =>
               setExpandedKeys(nextCollapsed ? new Set() : new Set(combinedKeys))

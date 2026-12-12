@@ -2653,7 +2653,7 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // simply never reached the contrast engine; they are grouped by the file
   // that declares them.
   // =========================================================================
-  // ---- card-masthead.css ----
+  // ---- ../chrome/card-masthead.css ----
   { element: "--tugx-pane-title-bar-icon-active", surface: "--tugx-pane-title-bar-bg-active", role: "control" },
 
   // ---- session-card-telemetry-popovers.css ----
@@ -2683,10 +2683,10 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // ---- tug-progress-spinner.css ----
   { element: "--tugx-progress-indicator-fill", surface: "--tug7-surface-global-primary-normal-default-rest", role: "control" },
 
-  // ---- masthead-frame.css ----
+  // ---- ../chrome/masthead-frame.css ----
   { element: "--tugx-pane-title-fg-active", surface: "--tugx-pane-title-bar-bg-active", role: "informational" },
 
-  // ---- session-masthead.css ----
+  // ---- cards/session-masthead.css ----
   { element: "--tug7-element-global-text-normal-muted-rest", surface: "--tug7-surface-global-primary-normal-overlay-rest", role: "informational" },
 
   // ---- tug-accordion.css ----
@@ -2800,7 +2800,7 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tug7-element-global-text-normal-caution-rest", surface: "--tug7-surface-global-primary-normal-overlay-rest", role: "control" },
   { element: "--tug7-element-global-text-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-overlay-rest", role: "control" },
 
-  // ---- cards/session-reaudit-block.css, reaudit-rows.css — the re-audit's status words and marks ----
+  // ---- cards/session-reaudit-block.css, ../arcs/reaudit-rows.css — the re-audit's status words and marks ----
   { element: "--tug7-element-global-text-normal-success-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
   { element: "--tug7-element-global-text-normal-caution-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
   { element: "--tug7-element-global-text-normal-danger-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
@@ -2858,12 +2858,9 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // ---- tug-switch.css ----
   { element: "--tug7-element-toggle-thumb-normal-plain-rest", surface: "--tugx-toggle-on-color", role: "control" },
 
-  // ---- settings-tab-view.css ----
+  // ---- tug-tab-view.css ----
   { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-selection-primary-normal-quiet-rest", role: "content", parentSurface: "--tug7-surface-global-primary-normal-default-rest" },
   { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-tab-primary-normal-plain-hover", role: "content", parentSurface: "--tug7-surface-tab-primary-normal-plain-inactive" },
-
-  // ---- tug-textarea.css ----
-  { element: "--tug7-element-field-text-normal-label-rest", surface: "--tug7-surface-field-primary-normal-plain-rest", role: "informational" },
 
   // ---- tug-tooltip.css ----
   { element: "--tugx-tooltip-fg", surface: "--tugx-tooltip-bg", role: "content" },
@@ -2931,7 +2928,7 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tug7-surface-toggle-primary-normal-off-hover", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },
   { element: "--tug7-surface-toggle-primary-normal-on-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },
 
-  // ---- cycle-map.css ----
+  // ---- cycle-surface/cycle-map.css ----
   //
   // Tiles and seals are raised chips; each one's border and mark take the
   // tone of how its entry stands. The wires, their heads and the elsewhere
@@ -2966,7 +2963,7 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tug7-element-global-text-normal-caution-rest", surface: "--tug7-surface-global-primary-normal-raised-rest", role: "informational" },
   { element: "--tug7-element-tone-border-normal-success-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "informational" },
 
-  // ---- cycle-waits.css ----
+  // ---- cycle-surface/cycle-waits.css ----
   //
   // A chip frames the number its tile wears on the map. The frame is
   // decorative: the number is what the chip says, and a met chip says so
@@ -2976,7 +2973,7 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // (The success border on the content ground is declared above as
   // informational by the cycle shade, which is the stricter role.)
 
-  // ---- cycle-seal.css ----
+  // ---- cycle-surface/cycle-seal.css ----
   //
   // The ring is the map's seal tone and only frames the sketch's letter.
   { element: "--tug7-element-tone-border-normal-data-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },

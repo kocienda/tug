@@ -14,13 +14,13 @@
  *    can't drift between body kinds.
  *  - `BlockCopyButton` — Copy → Copied controlled-confirmation
  *    flash, width-stabilized so the swap doesn't jostle siblings.
- *  - `BlockFoldCue` — chevron + count label, releases the host
+ *  - `TugBlockFoldCue` — chevron + count label, releases the host
  *    scroller's follow-bottom lock via `useScroller().disengage`
  *    before the toggle so a host `TugListView` drops its auto-pin.
  *  - `useBlockFoldState` — the state half of the fold feature:
  *    controlled / uncontrolled resolution, mount-in-saved-state,
  *    [A9] preservation, and the toggle. A body kind pairs it with
- *    `BlockFoldCue` and the expand / collapse axis is complete.
+ *    `TugBlockFoldCue` and the expand / collapse axis is complete.
  *
  * Adding a new affordance: create another component (or hook) in
  * this directory, follow the same "encapsulate the contract, expose
@@ -36,8 +36,8 @@ export type { BlockActionsClusterProps } from "./block-actions-cluster";
 export { BlockCopyButton, COPIED_FLASH_MS } from "./block-copy-button";
 export type { BlockCopyButtonProps } from "./block-copy-button";
 
-export { BlockFoldCue } from "./block-fold-cue";
-export type { BlockFoldCueProps } from "./block-fold-cue";
+export { TugBlockFoldCue } from "../../tug-block-fold-cue";
+export type { TugBlockFoldCueProps } from "../../tug-block-fold-cue";
 
 export { useBlockFoldState } from "./use-block-fold-state";
 export type {

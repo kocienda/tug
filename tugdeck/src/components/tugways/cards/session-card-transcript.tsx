@@ -190,7 +190,7 @@ import { selectionToTranscriptPlainSubstrate, selectionToTranscriptSubstrate } f
 import type { AnnotationContext } from "@/lib/annotator/types";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks";
-import { useSessionPromptInsertTarget } from "@/components/tugways/use-prompt-insert-target";
+import { useSessionPromptInsertTarget } from "@/components/tugways/cards/use-prompt-insert-target";
 import { attachSelectionExtension } from "@/components/tugways/selection-extension";
 import { TugJumpToBottomButton } from "@/components/tugways/tug-jump-to-bottom-button";
 import {

@@ -65,10 +65,10 @@ import "./cycle-arc-line.css";
 
 import React from "react";
 
-import { ArcLifecycleLine } from "@/components/tugways/arc-lifecycle-line";
-import { ArcStepItems } from "@/components/tugways/arc-step-list";
-import { CycleEntryMark } from "@/components/tugways/cycle-entry-mark";
-import { CycleMapTileFace } from "@/components/tugways/cycle-map";
+import { ArcLifecycleLine } from "@/components/arcs/arc-lifecycle-line";
+import { ArcStepItems } from "@/components/arcs/arc-step-list";
+import { CycleEntryMark } from "@/components/tugways/cycle-surface/cycle-entry-mark";
+import { CycleMapTileFace } from "@/components/tugways/cycle-surface/cycle-map";
 import { CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
@@ -91,8 +91,8 @@ import {
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { ArcSigil } from "@/components/tugways/arc-sigil";
-import { ArcLaneSeal } from "@/components/tugways/arc-lane-seal";
+import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
+import { ArcLaneSeal } from "@/components/arcs/arc-lane-seal";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -309,7 +309,7 @@ export function CycleArcLineFace({
         ) : atoms.arc !== undefined ? (
           <span className="tug-cycle-arc-name-run">
             <ArcLaneSeal n={entry.n} />
-            <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+            <TugArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
           </span>
         ) : null}
         <CycleArcMark entry={entry} />
@@ -478,7 +478,7 @@ export function CycleArcOpen({
             ) : atoms.arc !== undefined ? (
               <span className="tug-cycle-arc-name-run">
                 <ArcLaneSeal n={entry.n} />
-                <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+                <TugArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
               </span>
             ) : null}
             {hasLive ? (

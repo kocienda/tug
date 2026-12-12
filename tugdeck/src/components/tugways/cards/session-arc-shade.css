@@ -23,7 +23,7 @@
    shade is translated its own height down and out of sight.
 
    The buttons in the header and the arc's name are `TugPushButton` and
-   `ArcSigil`, styled by their own sheets. */
+   `TugArcSigil`, styled by their own sheets. */
 
 body {
   --tugx-arc-shade-bg: var(--tug7-surface-global-primary-normal-content-rest);

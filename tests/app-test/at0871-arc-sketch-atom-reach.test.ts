@@ -66,7 +66,7 @@ const SKETCH_TEXT = "the scratchy sketch says hello";
 const CARD = '[data-card-id="A"]';
 const USER_BODY = `${CARD} [data-testid="session-card-transcript-user-body"]`;
 /**
- * The arc pill's outer span, which carries the atom's identity. `ArcSigil`
+ * The arc pill's outer span, which carries the atom's identity. `TugArcSigil`
  * inside it wears the same slot, so the slot alone counts each pill twice.
  */
 const ARC_PILL = '[data-slot="tug-arc-atom"][data-atom-type="arc"]';

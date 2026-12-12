@@ -13,9 +13,9 @@
  *   external link takes**, read here at `window.open`, which the host answers
  *   with `NSWorkspace`. The stub is what keeps this file from opening a browser.
  *
- * @covers tugdeck/src/components/tugways/update-tug.tsx
- * @covers tugdeck/src/components/tugways/update-tug-rows.tsx
- * @covers tugdeck/src/components/tugways/update-tug.css
+ * @covers tugdeck/src/components/chrome/update-tug.tsx
+ * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.css
  * @covers tugdeck/src/components/tugways/tug-markdown-block.tsx
  * @covers tugdeck/src/components/tugways/tug-link.tsx
  * @covers tugdeck/src/overlay/overlay-main.ts

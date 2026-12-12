@@ -37,8 +37,8 @@
  */
 
 import { cycleLandedText, sameSession } from "@/components/tugways/cards/session-cycle-shade-model";
-import type { CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-map";
-import { entryKey, headsOf, sketchKey } from "@/components/tugways/cycle-map-layout";
+import type { CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
+import { entryKey, headsOf, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-model";
 import type {
   ArcChangesetEntry,

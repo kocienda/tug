@@ -51,10 +51,10 @@
  * @covers tugdeck/src/lib/whole-entity-press.ts
  * @covers tugdeck/src/lib/entity-selection-paint.ts
  * @covers tugdeck/src/components/tugways/use-text-surface-context-menu.tsx
- * @covers tugdeck/src/components/tugways/commit-identity-menu.tsx
- * @covers tugdeck/src/components/tugways/session-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-menu.tsx
  * @covers tugdeck/src/components/tugways/use-copyable-text.tsx
- * @covers tugdeck/src/components/tugways/commit-sha-text.tsx
+ * @covers tugdeck/src/components/tugways/tug-commit-sha-text.tsx
  * @covers tugdeck/src/components/tugways/tug-commit-atom.tsx
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
  * @covers tugdeck/src/components/tugways/cards/session-history/history-list.tsx

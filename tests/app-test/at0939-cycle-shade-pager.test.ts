@@ -34,7 +34,7 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-shade-pages.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
- * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-verb-row.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

@@ -41,7 +41,7 @@
  * @covers tugrust/crates/tugcast/src/main.rs
  * @covers tugapp/Sources/TugcastCauseLine.swift
  * @covers tugapp/Sources/AppDelegate.swift
- * @covers tugdeck/src/components/tugways/launch-health-notice.tsx
+ * @covers tugdeck/src/components/chrome/launch-health-notice.tsx
  * @covers tugdeck/src/lib/launch-health-store.ts
  */
 

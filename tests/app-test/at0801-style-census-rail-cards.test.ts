@@ -6,15 +6,15 @@
  * that is the card's one scroller, a content column inside it, a positioned
  * wrap for the reorder caret, a toolbar for the filter field (the Cards and
  * Jots copies byte-identical), and a `None` line one row high. Those now live
- * in `rail-card-shell.css`, with only each card's own extras left in its CSS,
+ * in `tug-rail-card-shell.css`, with only each card's own extras left in its CSS,
  * and the one claim worth pinning is that nothing a user can see moved. This
  * file reads a fixed property list off each part and compares it with the
  * baseline recorded before the CSS moved (`style-census/rail-cards.json`;
  * `TUG_STYLE_CENSUS_RECORD=1` rewrites it).
  *
  * @covers tests/app-test/_harness/style-census.ts
- * @covers tugdeck/src/components/tugways/cards/rail-card-shell.tsx
- * @covers tugdeck/src/components/tugways/cards/rail-card-shell.css
+ * @covers tugdeck/src/components/tugways/tug-rail-card-shell.tsx
+ * @covers tugdeck/src/components/tugways/tug-rail-card-shell.css
  * @covers tugdeck/src/components/cards/cards-card.css
  * @covers tugdeck/src/components/jots/jots-card.css
  * @covers tugdeck/src/components/arcs/arcs-card.css

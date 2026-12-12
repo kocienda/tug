@@ -5,7 +5,7 @@
  * This is the `note` variant of the block contract ([BlockVariant], [P07]):
  * it stamps `data-variant="note"`, adopts the shared `--tugx-block-*` chrome
  * surface, and wears the shared affordance cluster — the same `BlockCopyButton`
- * + `BlockFoldCue` the tool header uses, on the trailing edge. It keeps its own
+ * + `TugBlockFoldCue` the tool header uses, on the trailing edge. It keeps its own
  * identity (the "Thinking" label + collapsed preview + height-animated body)
  * and `--tugx-thinking-*` tones ([P08]) rather than rendering through
  * `BlockHeader` (note has no dot/verb/detail and a different body-collapse), so
@@ -67,7 +67,7 @@ import "./session-thinking-block.css";
 import React from "react";
 
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 
 import type { PropertyStore } from "@/lib/property-store";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
@@ -320,7 +320,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
       {/* Header adopts the shared block affordance pattern (refines [P07]):
           the identity (label + collapsed preview) sits on the left and stays
           click-to-toggle; the trailing cluster carries the same `BlockCopyButton`
-          + `BlockFoldCue` the tool header uses, on the RIGHT, at the `xs` scale.
+          + `TugBlockFoldCue` the tool header uses, on the RIGHT, at the `xs` scale.
           So note now reads and acts like every other block (Copy present, fold
           on the right) while keeping its label/preview identity. */}
       <div className="session-thinking-block-header">
@@ -356,7 +356,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
             aria-label="Copy thinking"
             data-slot="session-thinking-block-copy"
           />
-          <BlockFoldCue
+          <TugBlockFoldCue
             collapsed={collapsed}
             onToggle={handleFold}
             collapsedLabel="Expand"

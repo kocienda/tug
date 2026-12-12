@@ -49,8 +49,8 @@
  * @covers tugapp/Sources/MenuBarBuilder.swift
  * @covers tugapp/Sources/MenuStateSync.swift
  * @covers tugdeck/src/components/tugways/command-registry.ts
- * @covers tugdeck/src/components/tugways/update-tug.tsx
- * @covers tugdeck/src/components/tugways/configure-tug.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.tsx
+ * @covers tugdeck/src/components/chrome/configure-tug.tsx
  * @covers tugdeck/src/action-dispatch.ts
  */
 

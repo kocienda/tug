@@ -49,7 +49,7 @@
  * @covers tugdeck/src/components/cards/cards-row-slot.tsx
  * @covers tugdeck/src/components/cards/cards-row-slot.css
  * @covers tugdeck/src/components/cards/cards-slot-badge.css
- * @covers tugdeck/src/components/tugways/card-slot-badge.tsx
+ * @covers tugdeck/src/components/chrome/card-slot-badge.tsx
  */
 
 import { describe, expect, test } from "bun:test";

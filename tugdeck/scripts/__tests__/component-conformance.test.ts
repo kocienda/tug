@@ -16,6 +16,7 @@ import {
   checkPrimitiveStore,
   checkRootOrder,
   checkStructure,
+  checkTier,
   checkVocabulary,
   checkVocabularyWinners,
   delegateNoun,
@@ -122,6 +123,31 @@ describe("T03 prefix-placement", () => {
     expect(checkPrefixPlacement(`${TW}/internal/tug-button.tsx`)).toEqual([]);
     expect(checkPrefixPlacement(`${TW}/cards/attachment-preview.tsx`)).toEqual([]);
     expect(checkPrefixPlacement(`${TW}/__tests__/tug-bulletin-relay.test.tsx`)).toEqual([]);
+  });
+});
+
+describe("T04 tier", () => {
+  test("a feature file at the top level fails", () => {
+    const found = checkTier(`${TW}/session-masthead.tsx`);
+    expect(found).toHaveLength(1);
+    expect(found[0].rule).toBe("T04");
+  });
+
+  test("primitives, hooks, named infrastructure, tests and nested files pass", () => {
+    expect(checkTier(`${TW}/tug-badge.tsx`)).toEqual([]);
+    expect(checkTier(`${TW}/tug-vocabulary.ts`)).toEqual([]);
+    expect(checkTier(`${TW}/use-responder.tsx`)).toEqual([]);
+    expect(checkTier(`${TW}/focus-manager.ts`)).toEqual([]);
+    expect(checkTier(`${TW}/tug-pane-bulletin.test.ts`)).toEqual([]);
+    expect(checkTier(`${TW}/cards/session-masthead.tsx`)).toEqual([]);
+    expect(checkTier(`${TW}/theme-pairings.css`)).toEqual([]);
+  });
+
+  test("an allowlist entry for it is refused", () => {
+    const violations = checkTier(`${TW}/session-masthead.tsx`);
+    expect(ratchet(violations, { T04: { [`${TW}/session-masthead.tsx`]: "reason" } })).toEqual([
+      `T04 ${TW}/session-masthead.tsx: the tier rule takes no allowlist; move the file instead`,
+    ]);
   });
 });
 
@@ -244,8 +270,8 @@ describe("structure C01–C09", () => {
   });
 
   test("a named appearance setter in useState fails C09", () => {
-    const held = CONFORMING + "\nconst [charCount, setCharCount] = useState(0);";
-    expect(rulesOf(`${TW}/tug-textarea.tsx`, held.replaceAll("tug-x", "tug-textarea").replaceAll("TugX", "TugTextarea"))).toEqual(["C09"]);
+    const held = CONFORMING + "\nconst [activeIndex, setActiveIndex] = useState(0);";
+    expect(rulesOf(`${TW}/tug-combo-box.tsx`, held.replaceAll("tug-x", "tug-combo-box").replaceAll("TugX", "TugComboBox"))).toEqual(["C09"]);
     expect(rulesOf(`${TW}/tug-x.tsx`, held)).toEqual([]);
   });
 });
@@ -463,12 +489,12 @@ describe("G01 gallery", () => {
 });
 
 describe("ratchet", () => {
-  const violations = checkFile(`${TW}/session-masthead.tsx`, 'import "./internal/tug-button";');
+  const violations = checkFile(`${TW}/cards/session-masthead.tsx`, 'import "../internal/tug-button";');
 
   test("an allowlisted violation passes and an unlisted one fails", () => {
-    expect(ratchet(violations, { T01: { [`${TW}/session-masthead.tsx`]: "reason" } })).toEqual([]);
+    expect(ratchet(violations, { T01: { [`${TW}/cards/session-masthead.tsx`]: "reason" } })).toEqual([]);
     expect(ratchet(violations, {})).toEqual([
-      `T01 ${TW}/session-masthead.tsx: ${TW}/internal/tug-button`,
+      `T01 ${TW}/cards/session-masthead.tsx: ${TW}/internal/tug-button`,
     ]);
   });
 

@@ -56,7 +56,7 @@ import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { MiddleEllipsisPath } from "@/components/tugways/blocks/middle-ellipsis-path";
 import { BlockDisclosure } from "@/components/tugways/blocks/block-bits/block-disclosure";
-import { CommitMessage } from "@/components/tugways/commit-presentation";
+import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import {
   parseGitCommit,
   unquoteGitPath,

@@ -75,19 +75,19 @@
  * @covers tugdeck/src/lib/arc-file-clusters.ts
  * @covers tugdeck/src/lib/landing-message.ts
  * @covers tugdeck/src/components/tugways/cards/session-changes/arc-row-menu.tsx
- * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-verb-row.tsx
  * @covers tugdeck/src/lib/arc-verbs.ts
- * @covers tugdeck/src/components/tugways/use-card-transport-facts.ts
+ * @covers tugdeck/src/components/arcs/use-card-transport-facts.ts
  * @covers tugdeck/src/components/tugways/cards/session-changes/session-changes-view.tsx
  * @covers tugdeck/src/lib/changes-route-controller.ts
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-line.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-line.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugdeck/src/lib/document-arc-entry.ts
  * @covers tugdeck/src/components/tugways/tug-section-label.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/lib/arc-join-register.ts
- * @covers tugdeck/src/components/tugways/arc-join-register.tsx
+ * @covers tugdeck/src/components/arcs/arc-join-register.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -523,7 +523,7 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
              };
            })()`,
         );
-        // The name wears its caret and no chip: `ArcSigil`, the same component
+        // The name wears its caret and no chip: `TugArcSigil`, the same component
         // a bound session's identity atom composes. `textContent`, not
         // `innerText` — the run is an inline-flex of two spans, which
         // blockifies them and would put a line break between the sigil and

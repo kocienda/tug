@@ -26,7 +26,7 @@ import "./cycle-map-well.css";
 
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 
-import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-map";
+import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-surface/cycle-map";
 import { cycleMapLead } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";

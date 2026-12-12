@@ -98,9 +98,9 @@ import {
 import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugEntryShell } from "@/components/tugways/tug-entry-shell";
 import {
-  ComposerFindBar,
-  type ComposerFindBarHandle,
-} from "@/components/tugways/composer-find-bar";
+  TugComposerFindBar,
+  type TugComposerFindBarHandle,
+} from "@/components/tugways/tug-composer-find-bar";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
@@ -122,7 +122,7 @@ import { TugJumpToBottomButton } from "@/components/tugways/tug-jump-to-bottom-b
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useResponder } from "@/components/tugways/use-responder";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
-import { DictationButton } from "@/components/tugways/cards/dictation-button";
+import { TugDictationButton } from "@/components/tugways/tug-dictation-button";
 import {
   dictationStore,
   useDictationFace,
@@ -2091,7 +2091,7 @@ function OverviewComposer({
   // with the caret here and docked under the shell. Its session lives with
   // the bar, so closing it ends the search.
   const [findOpen, setFindOpen] = useState(false);
-  const findBarRef = useRef<ComposerFindBarHandle | null>(null);
+  const findBarRef = useRef<TugComposerFindBarHandle | null>(null);
   const findOpenRef = useRef(findOpen);
   findOpenRef.current = findOpen;
   const openFind = useCallback((): void => {
@@ -2615,7 +2615,7 @@ function OverviewComposer({
               send, tiles (Spec S06). Renders nothing when the rail has no card
               id, which is the rail put away. */}
           {composerCardId !== null && (
-            <DictationButton
+            <TugDictationButton
               composerId={composerCardId}
               cardId={composerCardId}
               target={overviewInsertTarget()}
@@ -2687,7 +2687,7 @@ function OverviewComposer({
       />
     </TugEntryShell>
     {findOpen ? (
-      <ComposerFindBar
+      <TugComposerFindBar
         ref={findBarRef}
         getView={getFindView}
         onClose={closeFind}

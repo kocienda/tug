@@ -80,7 +80,7 @@
  * @covers tugdeck/src/components/tugways/tug-sparkline.css
  * @covers tugdeck/src/lib/sparkline-instrument.ts
  * @covers tugdeck/src/lib/sparkline-host.ts
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
  */
 
 import { describe, expect, test } from "bun:test";

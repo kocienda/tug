@@ -18,7 +18,7 @@ import { describe, expect, test } from "bun:test";
 
 import golden from "@/__tests__/fixtures/workspaces-changeset-snapshot.golden.json";
 import { standInCycle } from "@/components/tugways/cards/session-cycle-shade-model";
-import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { entryKey, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type {
   ArcChangesetEntry,
   CycleEntryWire,

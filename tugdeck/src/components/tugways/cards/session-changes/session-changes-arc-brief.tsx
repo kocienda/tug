@@ -34,7 +34,7 @@
  *
  * Laws: [L02] props only; [L06] folds via data attributes; [L19] composes
  * `TugSectionLabel` / `ArcFoldRow` / `ChangesFileRow` / `DiffSummaryBadges` /
- * `BlockFoldCue` / `CommitMessage` / `Clamp`; [L26] a file row's diff body
+ * `TugBlockFoldCue` / `CommitMessage` / `Clamp`; [L26] a file row's diff body
  * mounts on expand and a refetch keeps it rather than remounting it.
  *
  * @module components/tugways/cards/session-changes/session-changes-arc-brief
@@ -48,8 +48,8 @@ import { AlignLeft, Folder, GitCommitHorizontal } from "lucide-react";
 import { Clamp } from "./clamp";
 import { TugSectionLabel } from "@/components/tugways/tug-section-label";
 import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badges";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
-import { CommitMessage } from "@/components/tugways/commit-presentation";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
+import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import {
   ArcRangeFileRow,
   PopOutDiffButton,
@@ -190,7 +190,7 @@ function ClusterRow({
               descriptor={scoped}
               label={`Open the ${dir} diff in a card`}
             />
-            <BlockFoldCue
+            <TugBlockFoldCue
               collapsed={!expanded}
               onToggle={onToggle}
               collapsedLabel="Expand"
@@ -359,7 +359,7 @@ export function SessionChangesArcBrief({
                       descriptor={wholeRange}
                       label={`Open the ${entry.display_name} arc diff in a card`}
                     />
-                    <BlockFoldCue
+                    <TugBlockFoldCue
                       collapsed={!filesOpen}
                       onToggle={(nextCollapsed) => setFilesOpen(!nextCollapsed)}
                       collapsedLabel="Expand"
@@ -421,7 +421,7 @@ export function SessionChangesArcBrief({
               }
               trailing={
                 <span className="arc-fold-trailing" onClick={(event) => event.stopPropagation()}>
-                  <BlockFoldCue
+                  <TugBlockFoldCue
                     collapsed={!roundsOpen}
                     onToggle={(nextCollapsed) => setRoundsOpen(!nextCollapsed)}
                     collapsedLabel="Expand"
@@ -488,7 +488,7 @@ export function SessionChangesArcBrief({
                 }
                 trailing={
                   <span className="arc-fold-trailing" onClick={(event) => event.stopPropagation()}>
-                    <BlockFoldCue
+                    <TugBlockFoldCue
                       collapsed={!bodyOpen}
                       onToggle={(nextCollapsed) => setBodyOpen(!nextCollapsed)}
                       collapsedLabel="Expand"

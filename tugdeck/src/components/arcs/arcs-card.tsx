@@ -109,20 +109,20 @@ import {
   RAIL_CARD_CLASS,
   RAIL_CARD_CONTENT_CLASS,
   RAIL_CARD_LIST_WRAP_CLASS,
-} from "@/components/tugways/cards/rail-card-shell";
+} from "@/components/tugways/tug-rail-card-shell";
 import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
 import "./arcs-card.css";
 
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
-import { ArcLifecycleBlock } from "@/components/tugways/arc-lifecycle-block";
+import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { openCitedSession } from "@/lib/session-open";
-import { ArcStepItems } from "@/components/tugways/arc-step-list";
+import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
 import { documentArcTrackModel } from "@/lib/document-arc-entry";
-import { ArcJoinRegisterView } from "@/components/tugways/arc-join-register";
-import { ArcVerbRow } from "@/components/tugways/arc-verb-row";
+import { ArcJoinRegisterView } from "@/components/arcs/arc-join-register";
+import { ArcVerbRow } from "@/components/arcs/arc-verb-row";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { toolCallPhaseVisual } from "@/lib/code-session-store/tool-call-phase-visual";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
@@ -186,7 +186,7 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleRailBody, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
-import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
+import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { CLOSED_PAGE_SIZE, closedCyclePagesStore, useClosedCyclePages } from "@/lib/closed-cycle-pages-store";
@@ -203,9 +203,9 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { useResponder } from "@/components/tugways/use-responder";
 import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
-import { useRailFit, type RailFitPort } from "@/components/tugways/use-rail-fit";
+import { useRailFit, type RailFitPort } from "@/components/arcs/use-rail-fit";
 import { flipReorder, useBlockReorder, type BlockReorderHandle } from "@/components/tugways/block-reorder";
-import { BlockDropCaret } from "@/components/tugways/block-drop-caret";
+import { TugBlockDropCaret } from "@/components/tugways/tug-block-drop-caret";
 
 /** The card's focus group — every stop it offers lives here. */
 const ARCS_FOCUS_GROUP = "arcs-card";
@@ -1247,7 +1247,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
           >
             {/* The reorder's container: the caret is placed within it. */}
             <div className={`${RAIL_CARD_LIST_WRAP_CLASS} arcs-list-wrap`} ref={listWrapRef}>
-              <BlockDropCaret ref={caretRef} />
+              <TugBlockDropCaret ref={caretRef} />
               <TugAccordion
                 type="multiple"
                 value={[...port.outer]}

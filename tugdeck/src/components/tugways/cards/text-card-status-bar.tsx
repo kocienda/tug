@@ -39,7 +39,7 @@ import { TugPopupButton, type TugPopupButtonItem } from "../tug-popup-button";
 import { TugPushButton } from "../tug-push-button";
 import { useResponderForm } from "../use-responder-form";
 import { TUG_ACTIONS } from "../action-vocabulary";
-import { DictationButton } from "./dictation-button";
+import { TugDictationButton } from "../tug-dictation-button";
 import type { PromptInsertTarget } from "../prompt-insert-target";
 import type { EditorStatsStore } from "@/lib/editor-stats-store";
 import type { LineEnding } from "@/lib/text-card-store";
@@ -210,7 +210,7 @@ export function TextCardStatusBar({
             their places either way. */}
         {dictation !== undefined ? (
           <div className="text-card-status-group text-card-status-group--dictation">
-            <DictationButton
+            <TugDictationButton
               composerId={dictation.id}
               cardId={dictation.id}
               target={dictation.target}

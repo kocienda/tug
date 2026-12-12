@@ -76,7 +76,7 @@
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
  * @covers tugdeck/src/components/tugways/cards/session-telemetry-cell.tsx
  * @covers tugdeck/src/components/tugways/cards/session-telemetry-cell.css
- * @covers tugdeck/src/components/tugways/arc-lifecycle-mark.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-mark.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugdeck/src/lib/arc-meta-facts.ts
  */

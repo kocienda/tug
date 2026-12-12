@@ -36,7 +36,7 @@
  * @covers tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-fold.css
  * @covers tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-lane.tsx
  * @covers tugdeck/src/components/tugways/cards/session-changes/session-changes-view.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
  * @covers tugdeck/src/lib/document-arc-entry.ts
  * @covers tugdeck/src/lib/arc-join-fold.ts
  * @covers tugdeck/src/lib/changes-route-controller.ts

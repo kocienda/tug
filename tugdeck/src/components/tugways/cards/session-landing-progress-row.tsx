@@ -52,7 +52,7 @@ import "./session-landing-progress-row.css";
 import React from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
-import { ArcJoinRegisterView } from "../arc-join-register";
+import { ArcJoinRegisterView } from "../../arcs/arc-join-register";
 import { BlockHeader } from "../blocks/block-header";
 import type { JoinModeController } from "@/lib/join-mode-controller";
 import { useChangesetPush } from "@/lib/changeset-verb-store";

@@ -4,7 +4,7 @@
  *
  * Markdown is rendered as sanitized HTML via `innerHTML`, not React, so
  * the per-block affordances every other block surface gets from React
- * components — `BlockActionsCluster`, `BlockCopyButton`, `BlockFoldCue`
+ * components — `BlockActionsCluster`, `BlockCopyButton`, `TugBlockFoldCue`
  * — are built here in the DOM instead. This module is the imperative-DOM
  * counterpart of those components: one header strip primitive, one copy
  * button, one fold cue, all styled (in `styles/tugx-md.css`) off the
@@ -19,7 +19,7 @@
  * frame; the CSS hides the `.tugx-md-chrome-body` and drops the header
  * divider while collapsed. The chevron direction is render-time DOM
  * structure (both glyphs painted, CSS shows the one matching
- * `data-collapsed`), matching `BlockFoldCue`'s structural icon swap.
+ * `data-collapsed`), matching `TugBlockFoldCue`'s structural icon swap.
  *
  * No listener cleanup is needed — when the parent block element is
  * replaced (the `el.innerHTML = ...` write the reconciler does on a
@@ -225,7 +225,7 @@ export function buildAsyncButton(opts: {
 
 /**
  * Build the icon-only fold cue — the imperative-DOM counterpart of
- * `BlockFoldCue subtype="icon"`. Markdown blocks default EXPANDED (no
+ * `TugBlockFoldCue subtype="icon"`. Markdown blocks default EXPANDED (no
  * `data-collapsed` on the frame), so the first click collapses; a block
  * whose body is not for reading (a figure's spec) passes `startCollapsed`
  * and the cue sets the attribute itself. The CSS

@@ -57,8 +57,8 @@
  * `card-slot-badge-fixture.ts`.
  *
  * @family at0462-card-slot-badge
- * @covers tugdeck/src/components/tugways/card-slot-badge.tsx
- * @covers tugdeck/src/components/tugways/card-slot-badge.css
+ * @covers tugdeck/src/components/chrome/card-slot-badge.tsx
+ * @covers tugdeck/src/components/chrome/card-slot-badge.css
  * @covers tugdeck/src/components/tugways/tug-slot.tsx
  * @covers tugdeck/src/components/chrome/tug-pane.tsx
  * @covers tugdeck/src/components/tugways/tug-pane.css

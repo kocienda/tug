@@ -29,7 +29,7 @@ function read(rel: string): string {
 
 const BLOCK_CSS = read("src/components/tugways/cards/blocks/ask-user-question-tool-block.css");
 const DIALOG_CSS = read("src/components/tugways/chrome/session-question-dialog.css");
-const ROWS_CSS = read("src/components/tugways/question-summary-list.css");
+const ROWS_CSS = read("src/components/tugways/cards/question-summary-list.css");
 const TOKENS_CSS = read("styles/tugx-block.css");
 
 /** The body of the first rule whose selector is exactly `selector`. */

@@ -21,7 +21,7 @@
  *
  * @covers tugdeck/src/lib/arc-join-press.ts
  * @covers tugdeck/src/lib/arc-verbs.ts
- * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-verb-row.tsx
  * @covers tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-lane.tsx
  */
 

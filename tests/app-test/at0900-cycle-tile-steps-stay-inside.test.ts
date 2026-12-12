@@ -21,9 +21,9 @@
  * The tiles' inner widths, the numbers' widths and the tracks' and implement
  * cells' widths are noted.
  *
- * @covers tugdeck/src/components/tugways/cycle-map.tsx
- * @covers tugdeck/src/components/tugways/cycle-map.css
- * @covers tugdeck/src/components/tugways/cycle-map-layout.ts
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-layout.ts
  * @covers tugdeck/src/components/tugways/tug-arc-track.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  */

@@ -17,8 +17,8 @@
  * between the pill and the wizard took a settle and a fade they had not.
  * `update-tug-fixture.ts` holds what the files share.
  *
- * @covers tugdeck/src/components/tugways/update-tug.tsx
- * @covers tugdeck/src/components/tugways/update-tug-rows.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.tsx
+ * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
  * @covers tugdeck/src/components/tugways/tug-step-row.tsx
  * @covers tugdeck/src/components/tugways/tug-step-row.css
  * @covers tugdeck/src/lib/update-store.ts

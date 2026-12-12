@@ -28,9 +28,9 @@
  * @covers tugdeck/src/lib/annotator/registry.ts
  * @covers tugdeck/src/lib/open-commit-in-card.ts
  * @covers tugdeck/src/lib/commit-card-open-registry.ts
- * @covers tugdeck/src/components/tugways/commit-sha-text.tsx
+ * @covers tugdeck/src/components/tugways/tug-commit-sha-text.tsx
  * @covers tugdeck/src/components/tugways/use-annotation-menu.tsx
- * @covers tugdeck/src/components/tugways/commit-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-identity-menu.tsx
  * @covers tugdeck/src/action-dispatch.ts
  * @covers tugdeck/src/lib/action-vocabulary.ts
  */

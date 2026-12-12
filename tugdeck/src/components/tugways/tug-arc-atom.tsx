@@ -1,7 +1,7 @@
 /**
  * TugArcAtom — work on a worktree, named in the one skin every surface wears.
  *
- * The atom is `ArcSigil atom`: the proportional session-atom pill, at the
+ * The atom is `TugArcSigil atom`: the proportional session-atom pill, at the
  * register its surface is in and no other size. There is no mono register and
  * no title-size run — who is working the arc is the worker atom standing
  * beside this one, which every surface already shows, so the typeface carries
@@ -11,7 +11,7 @@
  * worktree and come back through a join, and that is what the pill names; the
  * track beside it says how much of a life the work has.
  *
- * Laws: [L19] `.tsx`/`.css` pair, `data-slot`; [L20] composes `ArcSigil`.
+ * Laws: [L19] `.tsx`/`.css` pair, `data-slot`; [L20] composes `TugArcSigil`.
  *
  * @module components/tugways/tug-arc-atom
  */
@@ -22,7 +22,7 @@ import React from "react";
 
 import { cn } from "@/lib/utils";
 
-import { ArcSigil } from "./arc-sigil";
+import { TugArcSigil } from "./tug-arc-sigil";
 
 export interface TugArcAtomProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /** The arc's name. */
@@ -41,7 +41,7 @@ export const TugArcAtom = React.forwardRef<HTMLSpanElement, TugArcAtomProps>(fun
 ) {
   return (
     <span ref={ref} className={cn("tug-arc-atom", className)} data-slot="tug-arc-atom" {...rest}>
-      <ArcSigil name={name} nameContent={nameContent} slot={dataSlot} atom title={title} />
+      <TugArcSigil name={name} nameContent={nameContent} slot={dataSlot} atom title={title} />
     </span>
   );
 });

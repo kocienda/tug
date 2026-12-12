@@ -58,7 +58,7 @@
  * @covers tugdeck/src/lib/code-session-store/use-session-phase.ts
  * @covers tugdeck/src/lib/code-session-store/session-phase-visual.ts
  * @covers tugdeck/src/lib/arc-join-register.ts
- * @covers tugdeck/src/components/tugways/session-phase-dot.tsx
+ * @covers tugdeck/src/components/tugways/tug-session-phase-dot.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
  */
 
@@ -99,7 +99,7 @@ const ARC_VALUE = `${STATUS_BAR} [data-slot="session-telemetry-arc-value"]`;
 /**
  * The masthead's phase dot. It carries no phase key — it reads the visual
  * triple, and `data-phase` was dropped from it so a phase flip stops
- * invalidating its subtree (`session-phase-dot.tsx`). Ready is the one phase
+ * invalidating its subtree (`tug-session-phase-dot.tsx`). Ready is the one phase
  * that is `{ role: success, state: running }`, so that pair is the dot saying
  * Ready.
  */

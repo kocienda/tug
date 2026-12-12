@@ -16,7 +16,7 @@ Every component in a card falls into one of three categories, declared via the `
 | **Copyable** | `"copy"` | `user-select: none` | No effect | Not included in select-all | Context menu with Copy | No highlight |
 | **Chrome** | `"none"` or absent | `user-select: none` | No effect | Not included in select-all | "No Actions" fallback menu | No highlight |
 
-**Selectable** — text the user can directly select via keyboard or click-drag. Examples: rendered markdown (`TugMarkdownBlock`), tug-input, tug-textarea, tug-value-input, tug-prompt-input. These components set `user-select: text` and handle `selectAll` in the responder chain.
+**Selectable** — text the user can directly select via keyboard or click-drag. Examples: rendered markdown (`TugMarkdownBlock`), tug-input, tug-value-input, tug-prompt-input. These components set `user-select: text` and handle `selectAll` in the responder chain.
 
 **Copyable** — informational text the user might want to copy but should never directly select. Examples: labels with `copyable` prop, timestamps, status lines. These inherit `user-select: none`. The only way to copy is right-click → Copy from a context menu, which reads `el.textContent` directly — no DOM Selection, no highlight. Use the `useCopyableText` hook.
 
@@ -63,7 +63,7 @@ Controls (buttons, checkboxes, switches, sliders, etc.) refuse focus on click vi
 | TugOptionGroup items | Refuses focus on click |
 | TugTabBar tabs | Refuses focus on click |
 | TugRadioGroup items | Refuses focus on click (via TugButton) |
-| TugInput, TugTextarea, TugValueInput | **Accepts focus** — needs keyboard input |
+| TugInput, TugValueInput | **Accepts focus** — needs keyboard input |
 | TugPromptInput | **Accepts focus** — contentEditable |
 
 ## Focus State Preservation Attributes
@@ -110,7 +110,7 @@ only affects cold-boot restore.
 ## Form-control Value Preservation
 
 Native `<input>` and `<textarea>` controls (and the tug-* widgets that
-wrap them — `tug-input`, `tug-textarea`, `tug-value-input`) opt into
+wrap them — `tug-input`, `tug-value-input`) opt into
 value preservation by carrying `data-tug-state-key="<key>"` on the
 form-control element. The framework captures `.value` (plus selection
 range and scroll position where applicable) into the card's bag at
@@ -236,7 +236,7 @@ SelectionGuard and editing components' selection models are separate systems:
 |-----------|----------------|----------------------|
 | tug-markdown-block | Browser (DOM Selection) | Boundary enforcement only. Native `::selection` renders. |
 | tug-prompt-input | TugTextEngine | Boundary enforcement only. `data-tug-select="custom"` exempts from clipping. Native `::selection` renders. |
-| tug-input, tug-textarea, tug-value-input | Browser native | Boundary enforcement only. Native `::selection` renders. |
+| tug-input, tug-value-input | Browser native | Boundary enforcement only. Native `::selection` renders. |
 
 ---
 

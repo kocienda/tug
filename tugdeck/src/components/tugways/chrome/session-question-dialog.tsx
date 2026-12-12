@@ -194,7 +194,7 @@ import {
   QuestionSummaryList,
   type QuestionRowStatus,
   type QuestionSummaryRowData,
-} from "@/components/tugways/question-summary-list";
+} from "@/components/tugways/cards/question-summary-list";
 import { rowGridOrder, type SpatialOrder } from "@/components/tugways/spatial-order";
 import { useFocusManager } from "@/components/tugways/use-focusable";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
@@ -1928,7 +1928,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   // (cell ResizeObserver on the review-face swap, post-commit pin) slams the
   // view back to the bottom and Submit is gone again — the reason the first
   // version of this never worked. So we release follow-bottom FIRST (the same
-  // cooperative move BlockFoldCue makes), then scroll: with following off,
+  // cooperative move TugBlockFoldCue makes), then scroll: with following off,
   // `maybePinToBottom` is a no-op and the reveal holds.
   //
   // `block: "nearest"` is self-gating: it does nothing when the bar is already

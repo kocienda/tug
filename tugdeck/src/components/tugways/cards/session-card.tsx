@@ -131,7 +131,7 @@ import { PAID_LOGIN_REASON, confirmPaidLogin } from "@/lib/paid-login";
 import { noticeContent } from "./session-picker-notice-content";
 import { isTugMotionEnabled } from "@/lib/scale-timing";
 import { EditorView } from "@codemirror/view";
-import { useSessionPromptInsertTarget } from "@/components/tugways/use-prompt-insert-target";
+import { useSessionPromptInsertTarget } from "@/components/tugways/cards/use-prompt-insert-target";
 import {
   FOLD_CROSSING_ATTR,
   FOLD_CROSSING_END,
@@ -187,7 +187,7 @@ import { useResponderChain } from "../responder-chain-provider";
 import { useResponder } from "../use-responder";
 import { useCopyableButton } from "../use-copyable-text";
 import { useFocusManager } from "../use-focusable";
-import { useCycleMode } from "../use-cycle-mode";
+import { useCycleMode } from "./use-cycle-mode";
 import { rowGridOrder, type SpatialOrder } from "../spatial-order";
 import { useSpatialOrder } from "../use-spatial-order";
 import type { ActionEvent } from "../responder-chain";
@@ -205,9 +205,9 @@ import type {
 } from "@/lib/code-session-store";
 import { createFindSession } from "@/lib/create-find-session";
 import {
-  ComposerFindBar,
-  type ComposerFindBarHandle,
-} from "@/components/tugways/composer-find-bar";
+  TugComposerFindBar,
+  type TugComposerFindBarHandle,
+} from "@/components/tugways/tug-composer-find-bar";
 import {
   TugFindBar,
   findBarStopCount,
@@ -245,7 +245,7 @@ import {
 import { TransientNoticeController } from "./transient-notice-controller";
 import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
 import { claudeVersionStore } from "@/lib/claude-version-store";
-import { claudeTooOldTurnRefusal } from "@/components/tugways/configure-tug-copy";
+import { claudeTooOldTurnRefusal } from "@/components/chrome/configure-tug-copy";
 
 import { createStagedLanding, type StagedLanding } from "./staged-landing";
 import { ArcBindErrorNoticeController } from "./arc-bind-error-notice-controller";
@@ -275,7 +275,7 @@ import {
   transcriptToMarkdown,
 } from "@/lib/transcript-export";
 import { isPathPickerAvailable, pickPath } from "@/lib/native-path-picker";
-import { withInsertFilePath } from "../insert-picked-file";
+import { withInsertFilePath } from "./insert-picked-file";
 import {
   beginDirectoryChange,
   directoryChangeRefusal,
@@ -2131,7 +2131,7 @@ export function SessionCardBody({
   // it ends that search. ⌘F keeps meaning the transcript ([B04]); the two
   // bars search different documents and can be up together.
   const [composerFindOpen, setComposerFindOpen] = useState(false);
-  const composerFindBarRef = useRef<ComposerFindBarHandle | null>(null);
+  const composerFindBarRef = useRef<TugComposerFindBarHandle | null>(null);
   const composerFindOpenRef = useRef(composerFindOpen);
   composerFindOpenRef.current = composerFindOpen;
   const openComposerFind = useCallback(() => {
@@ -6485,7 +6485,7 @@ export function SessionCardBody({
               {composerFindOpen ? (
                 // Docked under the entry shell, in the same cycle scope, so its
                 // stops take their seat in the card's one Tab order.
-                <ComposerFindBar
+                <TugComposerFindBar
                   ref={composerFindBarRef}
                   getView={getComposerView}
                   onClose={closeComposerFind}

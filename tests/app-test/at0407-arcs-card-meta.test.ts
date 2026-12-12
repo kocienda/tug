@@ -9,13 +9,13 @@
  *
  * @covers tugdeck/src/components/arcs/arcs-card.tsx
  * @covers tugdeck/src/components/arcs/arcs-card.css
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.css
- * @covers tugdeck/src/components/tugways/arc-lifecycle-line.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-line.css
- * @covers tugdeck/src/components/tugways/arc-step-list.tsx
- * @covers tugdeck/src/components/tugways/arc-step-list.css
- * @covers tugdeck/src/components/tugways/body-kinds/affordances/block-fold-cue.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.css
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-line.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-line.css
+ * @covers tugdeck/src/components/arcs/arc-step-list.tsx
+ * @covers tugdeck/src/components/arcs/arc-step-list.css
+ * @covers tugdeck/src/components/tugways/tug-block-fold-cue.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.css
  * @covers tugdeck/src/components/tugways/tug-step-fraction.tsx

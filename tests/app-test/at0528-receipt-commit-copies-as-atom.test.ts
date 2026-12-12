@@ -46,8 +46,8 @@
  * path, and the chord reaches the pasteboard as it does for a user, with
  * nobody's screen.
  *
- * @covers tugdeck/src/components/tugways/commit-identity-menu.tsx
- * @covers tugdeck/src/components/tugways/session-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-identity-menu.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-menu.tsx
  * @covers tugdeck/src/lib/annotator/registry.ts
  * @covers tugdeck/src/components/tugways/tug-commit-atom.tsx
  * @covers tugdeck/src/components/tugways/cards/session-commit-receipt-block.tsx

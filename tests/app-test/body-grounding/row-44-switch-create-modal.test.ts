@@ -45,7 +45,7 @@
  * @motion
  * @covers tugdeck/src/deck-manager.ts
  * @covers tugdeck/src/spaces-store.ts
- * @covers tugdeck/src/components/tugways/app-gates.tsx
+ * @covers tugdeck/src/components/chrome/app-gates.tsx
  * @covers tugdeck/src/lib/body-make-ahead.ts
  * @covers tugapp/Sources/BodyStages.swift
  */

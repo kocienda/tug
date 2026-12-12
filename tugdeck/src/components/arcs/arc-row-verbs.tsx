@@ -27,15 +27,15 @@ import "./arc-row-verbs.css";
 
 import React, { useMemo, useState } from "react";
 
-import { ArcJoinRegisterView } from "@/components/tugways/arc-join-register";
-import { ArcVerbRow, type ArcSurfaceVerbKind } from "@/components/tugways/arc-verb-row";
+import { ArcJoinRegisterView } from "@/components/arcs/arc-join-register";
+import { ArcVerbRow, type ArcSurfaceVerbKind } from "@/components/arcs/arc-verb-row";
 import {
   replayDisabledReason,
   useArcRowMenu,
 } from "@/components/tugways/cards/session-changes/arc-row-menu";
 import { useFollowedCard } from "@/components/tugways/followed-card";
 import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
-import { useCardTransportFacts } from "@/components/tugways/use-card-transport-facts";
+import { useCardTransportFacts } from "@/components/arcs/use-card-transport-facts";
 import { dispatchCommand } from "@/command-dispatch";
 import { arcJoinRegister, staleAuditFacts } from "@/lib/arc-join-register";
 import { pressArcJoin, sessionEntryKey } from "@/lib/arc-join-press";

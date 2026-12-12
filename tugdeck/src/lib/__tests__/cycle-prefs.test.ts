@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { entryKey } from "@/components/tugways/cycle-map-layout";
+import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleRead, CycleReadAct } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { CYCLE_SEEN_DOMAIN, cycleSeenAfter, markCycleSeen, readCycleSeen } from "@/lib/cycle-seen-store";

@@ -12,7 +12,7 @@
  *
  * **The enclosure is borrowed, not authored.** This component sets no box, no
  * corner, no border, no padding and no state colour of its own: it wears
- * `tug-session-identity` at `data-tier="chip"`, exactly as `ArcSigil atom`
+ * `tug-session-identity` at `data-tier="chip"`, exactly as `TugArcSigil atom`
  * does, so the pill's numbers arrive from `session-identity.css`'s settled
  * skin through the same selectors a session citation is reached by. That is
  * what makes the three pills siblings by construction rather than by three sets
@@ -45,13 +45,13 @@
  * **The pill claims no gesture.** It renders presentationally and owns no
  * pointer handler, no `href` and no `title` — the host owns those, because a
  * commit is a copy target rather than a link and its hover is the entity tip in
- * a `TugTooltip`. `CommitShaText` and the Overview's wrapper span are where
+ * a `TugTooltip`. `TugCommitShaText` and the Overview's wrapper span are where
  * those live.
  *
  * Laws: [L06] appearance is CSS and inherited custom properties, never React
  *       state; [L15] no hex — the pill authors no rest colour and the label's
  *       quieted word takes a theme token; [L19] `.tsx`/`.css` pair with a
- *       `data-slot`; [L20] compose — the enclosure is `ArcSigil`'s borrowing
+ *       `data-slot`; [L20] compose — the enclosure is `TugArcSigil`'s borrowing
  *       rather than a third pill.
  *
  * @module components/tugways/tug-commit-atom

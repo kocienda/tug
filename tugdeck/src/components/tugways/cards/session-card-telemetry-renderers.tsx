@@ -129,7 +129,7 @@ import {
   type ScrollToRowHandler,
 } from "./session-card-telemetry-popovers";
 import { arcGlanceFraction } from "@/lib/arc-meta-facts";
-import { arcMarkFraction } from "@/components/tugways/arc-lifecycle-mark";
+import { arcMarkFraction } from "@/components/arcs/arc-lifecycle-mark";
 import {
   ARC_CELL_NONE_WORD,
   ARC_CELL_WIDEST_FRACTION,

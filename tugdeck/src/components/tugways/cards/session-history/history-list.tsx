@@ -54,7 +54,7 @@ import { useMemo, useState } from "react";
 import type React from "react";
 
 import { TugListRow } from "@/components/tugways/tug-list-row";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import {
   CommitCopyControl,
   CommitIdentityLine,
@@ -63,9 +63,9 @@ import {
   commitCopyText,
   formatCommitStamp,
   type CommitMetaField,
-} from "@/components/tugways/commit-presentation";
-import { SHA_DISPLAY_LEN } from "@/components/tugways/commit-sha-text";
-import { useCommitIdentityMenu } from "@/components/tugways/commit-identity-menu";
+} from "@/components/tugways/cards/commit-presentation";
+import { SHA_DISPLAY_LEN } from "@/components/tugways/tug-commit-sha-text";
+import { useCommitIdentityMenu } from "@/components/tugways/cards/commit-identity-menu";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
@@ -331,7 +331,7 @@ export function HistoryCommitRow({
                 }
                 subject={commit.subject}
               />
-              <BlockFoldCue
+              <TugBlockFoldCue
                 collapsed={!expanded}
                 onToggle={(nextCollapsed) => setExpanded(!nextCollapsed)}
                 collapsedLabel="Expand commit"

@@ -21,7 +21,7 @@
  *
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-popovers.tsx
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
- * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-verb-row.tsx
  * @covers tugdeck/src/lib/arc-verbs.ts
  * @covers tugdeck/src/lib/arc-transport.ts
  * @covers tugdeck/src/lib/arc-press-store.ts

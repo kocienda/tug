@@ -38,11 +38,11 @@
  * the tokens that produced them: a test that restated the tokens would pass on
  * the day the tokens drifted apart.
  *
- * @covers tugdeck/src/components/tugways/masthead-frame.css
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
- * @covers tugdeck/src/components/tugways/card-masthead.tsx
- * @covers tugdeck/src/components/tugways/card-masthead.css
+ * @covers tugdeck/src/components/chrome/masthead-frame.css
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
+ * @covers tugdeck/src/components/chrome/card-masthead.tsx
+ * @covers tugdeck/src/components/chrome/card-masthead.css
  */
 
 import { describe, expect, test } from "bun:test";

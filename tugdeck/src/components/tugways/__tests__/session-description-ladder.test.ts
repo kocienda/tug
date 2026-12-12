@@ -30,7 +30,7 @@ import {
   UNDESCRIBED,
   sessionActivity,
   sessionDescription,
-} from "@/components/tugways/session-identity-row";
+} from "@/components/tugways/cards/session-identity-row";
 import {
   arcTrackModel,
   type ArcTrackModel,

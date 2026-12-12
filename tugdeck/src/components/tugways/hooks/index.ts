@@ -1,25 +1,10 @@
 /**
- * Tugways DOM Utility Hooks -- Barrel Export
+ * Tugways Hooks -- Barrel Export
  *
- * Three appearance-zone hooks for zero-re-render DOM mutations.
+ * The library's card-data, property-store and selection hooks.
  *
  * **Governing rules:** [L24] three-zone architecture and [L01]-[L05]
- * structure-zone rules (in `tuglaws/tuglaws.md`); [D13] DOM utility hooks
- * for the appearance zone (in `tuglaws/design-decisions.md`).
- *
- * ## Usage
- *
- * ```tsx
- * import { useCSSVar, useDOMClass, useDOMStyle } from "@/components/tugways/hooks";
- *
- * function MyComponent() {
- *   const ref = useRef<HTMLDivElement>(null);
- *   useCSSVar(ref, "--tug7-element-global-fill-normal-accent-rest", isActive ? "var(--tug7-element-global-fill-normal-accent-rest)" : "var(--tug7-element-global-fill-normal-accentCool-rest)");
- *   useDOMClass(ref, "is-highlighted", isHighlighted);
- *   useDOMStyle(ref, "border-width", isThick ? "3px" : "1px");
- *   return <div ref={ref} />;
- * }
- * ```
+ * structure-zone rules (in `tuglaws/tuglaws.md`).
  *
  * ## Zone Classification Quick Reference
  *
@@ -28,7 +13,7 @@
  *
  * | Zone       | Mechanism                                     | Hooks / Tools                                         | Re-renders              |
  * |------------|-----------------------------------------------|-------------------------------------------------------|-------------------------|
- * | Appearance | CSS custom properties, CSS classes, DOM style | useCSSVar, useDOMClass, useDOMStyle, RAF + refs        | Never                   |
+ * | Appearance | CSS custom properties, CSS classes, DOM style | refs + direct DOM writes, RAF                          | Never                   |
  * | Local data | External mutable store + selective subscriptions | useSyncExternalStore, useState (local)              | Subscribing component only |
  * | Structure  | React state at the right ancestor level       | useState, useReducer, split contexts                  | The affected subtree    |
  *
@@ -48,9 +33,6 @@
  * @module hooks
  */
 
-export { useCSSVar } from "./use-css-var";
-export { useDOMClass } from "./use-dom-class";
-export { useDOMStyle } from "./use-dom-style";
 export { useCardData } from "./use-card-data";
 export { useSelectionBoundary } from "./use-selection-boundary";
 export { usePropertyStore, CardPropertyContext } from "./use-property-store";

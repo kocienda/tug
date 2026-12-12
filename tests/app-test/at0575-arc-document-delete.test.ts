@@ -31,7 +31,7 @@
  * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
  * @covers tugdeck/src/components/arcs/arc-row-verbs.css
  * @covers tugdeck/src/components/arcs/arcs-card.css
- * @covers tugdeck/src/components/tugways/arc-verb-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-verb-row.tsx
  * @covers tugdeck/src/lib/arc-verbs.ts
  * @covers tugdeck/src/lib/changeset-verb-store.ts
  * @covers tugrust/crates/tugarc-core/src/ops/discard.rs

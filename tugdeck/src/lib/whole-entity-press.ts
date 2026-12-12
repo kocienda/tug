@@ -38,7 +38,7 @@
  * handlers themselves). {@link useWholeEntityPress} binds both halves to a
  * host element with **native listeners**, for a hook whose menu opens on a
  * React `onContextMenu` and needs the settle to have run before that fires.
- * Native rather than React props on purpose: `CommitShaText` stops React
+ * Native rather than React props on purpose: `TugCommitShaText` stops React
  * propagation of `mousedown`/`mouseup`/`click`/`pointerdown` so a gesture on
  * a hash can't fold the History row out from under its own menu, and a React
  * `onMouseDown` on the claiming ancestor would therefore never fire. React 18

@@ -16,7 +16,7 @@
  *  - Recursion is bounded by `maxDepth` (default {@link AGENT_MAX_DEPTH}
  *    = 3). An `AgentTranscriptBlock` rendered past the cap
  *    (`depth > maxDepth`) starts *collapsed* — it shows only its
- *    header plus a "+N nested calls" `BlockFoldCue`. The user can
+ *    header plus a "+N nested calls" `TugBlockFoldCue`. The user can
  *    still expand it, but nothing auto-expands past the cap, so a
  *    pathologically deep input can never melt the layout. Collapse is
  *    logical UI state ([L06]) persisted through the [A9] axis.
@@ -49,7 +49,7 @@
  *  - [L06] collapse is logical state (which rows exist) → React state;
  *    hover colours are pure CSS.
  *  - [L11] owns no responder. Copy is a `BlockCopyButton`; the fold
- *    cue is a `BlockFoldCue` — both self-contained controls.
+ *    cue is a `TugBlockFoldCue` — both self-contained controls.
  *  - [L19] file pair (`.tsx` + `.css`), exported props interface,
  *    `data-slot="agent-transcript-body"` on the root, this docstring.
  *  - [L20] component-token sovereignty — owns `--tugx-agent-*`;
@@ -85,7 +85,7 @@ import type { ToolUseMessage } from "@/lib/code-session-store";
 import {
   BlockActionsCluster,
   BlockCopyButton,
-  BlockFoldCue,
+  TugBlockFoldCue,
   BlockFoldSuppressedContext,
   useBlockFoldState,
 } from "./affordances";
@@ -502,7 +502,7 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
   // top-level embedded transcript under a collapsible chrome drops it
   // (the chrome chevron is the single fold).
   const nestedFoldCue = foldSuppressed ? null : (
-    <BlockFoldCue
+    <TugBlockFoldCue
       collapsed={collapsed}
       onToggle={setCollapsed}
       collapsedLabel={composeNestedCallsLabel(nestedCallCount)}

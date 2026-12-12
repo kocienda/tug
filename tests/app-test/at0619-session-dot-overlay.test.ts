@@ -13,7 +13,7 @@
  *
  * So the dot left the bitmap. The bake paints the pill, its hairline and its
  * label and skips the dot, recording where it would have gone; a CodeMirror
- * layer above the content seats the real `SessionPhaseDot` over that well. The
+ * layer above the content seats the real `TugSessionPhaseDot` over that well. The
  * chip is byte-for-byte the `<img>` it always was, and the layer sits outside
  * `.cm-content` entirely.
  *
@@ -58,7 +58,7 @@
  *      reaches it.
  *
  * What this does NOT gate is the breath itself. The dot is the same
- * `SessionPhaseDot` every other surface mounts, so a session mid-turn breathes
+ * `TugSessionPhaseDot` every other surface mounts, so a session mid-turn breathes
  * here too — but a verdict the harness cannot settle means no chip here ever
  * reaches a live phase, and the claim that matters anyway is that the breath
  * runs on the COMPOSITOR: checked by freezing the page's main thread and
@@ -82,7 +82,7 @@
  * @covers tugdeck/src/components/tugways/tug-text-editor/session-dot-layer.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor/atom-decoration.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
- * @covers tugdeck/src/components/tugways/session-phase-dot.tsx
+ * @covers tugdeck/src/components/tugways/tug-session-phase-dot.tsx
  * @covers tugdeck/src/lib/code-session-store/use-session-phase.ts
  */
 
@@ -102,7 +102,7 @@ const COMPOSER = '[data-card-id="A"] [data-slot="tug-text-editor"] .cm-content';
 const LAYER = ".cm-tug-session-dot-layer";
 const HOST = ".cm-tug-session-dot-host";
 const CHIP = `${COMPOSER} img[data-atom-well-x]`;
-/** The masthead's own mark — a `SessionPhaseDot`, and the one this file reads. */
+/** The masthead's own mark — a `TugSessionPhaseDot`, and the one this file reads. */
 const MASTHEAD_DOT =
   '[data-slot="session-masthead"] [data-slot="tug-progress-indicator"]';
 
@@ -330,7 +330,7 @@ describe.skipIf(!SHOULD_RUN)("at0619 — the live dot in the composer chip", () 
         // what makes the inert dot a decision rather than an absence of one.
         //
         // Read off `data-state` / `data-tone` rather than `data-phase`: the
-        // masthead mark is a `SessionPhaseDot`, which carries the visual
+        // masthead mark is a `TugSessionPhaseDot`, which carries the visual
         // TRIPLE and no phase identifier, so the six keys a working session
         // flips between write nothing. The old reading asked `data-phase` for
         // `not.toBe("idle")` and kept passing on the `""` a missing attribute
@@ -556,7 +556,7 @@ describe.skipIf(!SHOULD_RUN)("at0619 — the live dot in the composer chip", () 
 
         // ---- F. Zero writes per phase. -----------------------------------
         //
-        // The masthead mark is a `SessionPhaseDot`. Opening a turn walks the
+        // The masthead mark is a `TugSessionPhaseDot`. Opening a turn walks the
         // session through `submitting` and `awaiting_first_token` at least,
         // and `streaming` once tokens arrive — separate phase keys, all
         // mapping to ONE visual triple. So the element should take exactly
@@ -564,7 +564,7 @@ describe.skipIf(!SHOULD_RUN)("at0619 — the live dot in the composer chip", () 
         //
         // Scoped to this one element rather than to every
         // `.tug-progress-indicator` on the page, deliberately. The Z2 STATE
-        // cell's flanking indicators are NOT `SessionPhaseDot`s — they take
+        // cell's flanking indicators are NOT `TugSessionPhaseDot`s — they take
         // the phase key and still carry `data-phase`, correctly, because that
         // cell's whole job is to name the phase. A document-wide observer
         // would record their writes and convict this dot of them.

@@ -321,7 +321,7 @@ export interface TugSessionRowProps
 
   /**
    * The glyph box `indicator` was built at — the same number the mount site
-   * hands `SessionPhaseDot`.
+   * hands `TugSessionPhaseDot`.
    *
    * Given, the row closes the title up against the ink that box actually
    * paints ({@link dotInkSlack}) instead of against the stylesheet's one-size

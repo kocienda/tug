@@ -67,8 +67,8 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.css
- * @covers tugdeck/src/components/tugways/cycle-seal.tsx
- * @covers tugdeck/src/components/tugways/cycle-entry-mark.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-seal.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-entry-mark.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

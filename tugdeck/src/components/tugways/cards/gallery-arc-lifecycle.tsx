@@ -54,27 +54,27 @@ import "./gallery-arc-lifecycle.css";
 
 import React from "react";
 
-import { ArcLifecycleBlock } from "@/components/tugways/arc-lifecycle-block";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import {
   ArcLifecycleLine,
-} from "@/components/tugways/arc-lifecycle-line";
+} from "@/components/arcs/arc-lifecycle-line";
 import {
   ArcLifecycleMark,
   arcMarkFraction,
-} from "@/components/tugways/arc-lifecycle-mark";
-import { ArcPhaseMark } from "@/components/tugways/arc-phase-mark";
-import { ArcJoinRegister } from "@/components/tugways/arc-join-register";
+} from "@/components/arcs/arc-lifecycle-mark";
+import { ArcPhaseMark } from "@/components/arcs/arc-phase-mark";
+import { ArcJoinRegister } from "@/components/arcs/arc-join-register";
 import { SessionChangesArcJoin } from "@/components/tugways/cards/session-changes/session-changes-arc-join";
 import { SessionChangesArcBrief } from "@/components/tugways/cards/session-changes/session-changes-arc-brief";
-import { ArcVerbRow } from "@/components/tugways/arc-verb-row";
+import { ArcVerbRow } from "@/components/arcs/arc-verb-row";
 import { arcVerbs, type ArcVerbSet, type ArcVerbSurface } from "@/lib/arc-verbs";
 
 import {
   arcBranchFacts,
   arcEntryGlanceFraction,
 } from "@/lib/arc-meta-facts";
-import { SessionIdentityRow } from "@/components/tugways/session-identity-row";
+import { SessionIdentityRow } from "@/components/tugways/cards/session-identity-row";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 
 import {
@@ -503,9 +503,9 @@ const BRIEF_FILES = (
     ["tugdeck/src/components/tugways/cards/prompt-entry.tsx", "M", 22, 64],
     ["tugdeck/src/components/tugways/cards/session-history/history-list.tsx", "M", 14, 41],
     ["tugdeck/src/components/tugways/cards/session-changes/changes-list.tsx", "M", 12, 37],
-    ["tugdeck/src/components/tugways/session-identity-row.tsx", "M", 9, 22],
+    ["tugdeck/src/components/tugways/cards/session-identity-row.tsx", "M", 9, 22],
     ["tugdeck/src/components/tugways/commit-row-menu.tsx", "D", 0, 96],
-    ["tugdeck/src/components/tugways/session-identity-menu.tsx", "D", 0, 84],
+    ["tugdeck/src/components/tugways/cards/session-identity-menu.tsx", "D", 0, 84],
     ["tugdeck/src/lib/annotation-registry.ts", "M", 88, 12],
     ["tugdeck/src/lib/annotation-menu-facts.ts", "A", 61, 0],
     ["tugdeck/src/lib/__tests__/annotation-registry.test.ts", "M", 74, 6],
@@ -703,7 +703,7 @@ function LineTrailingFrame(): React.ReactElement {
       model={arcTrackModelFromEntry(m.entry)}
       stepTitle={m.entry.step_title ?? null}
       lineTrailing={
-        <BlockFoldCue
+        <TugBlockFoldCue
           collapsed={collapsed}
           onToggle={setCollapsed}
           collapsedLabel="Expand"

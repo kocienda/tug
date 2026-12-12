@@ -25,10 +25,10 @@
  * @covers tugdeck/src/components/tugways/cards/session-history/session-history-view.tsx
  * @covers tugdeck/src/components/tugways/cards/session-changes/changes-list.tsx
  * @covers tugdeck/src/components/tugways/cards/session-history/history-list.tsx
- * @covers tugdeck/src/components/tugways/commit-presentation.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-presentation.tsx
  * @covers tugdeck/src/lib/commit-format.ts
- * @covers tugdeck/src/components/tugways/commit-sha-text.tsx
- * @covers tugdeck/src/components/tugways/commit-sha-text.css
+ * @covers tugdeck/src/components/tugways/tug-commit-sha-text.tsx
+ * @covers tugdeck/src/components/tugways/tug-commit-sha-text.css
  * @covers tugdeck/src/components/tugways/entity-tips.tsx
  * @covers tugdeck/src/components/tugways/entity-tips.css
  * @covers tugdeck/src/components/tugways/tug-status-mark.tsx

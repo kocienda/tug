@@ -25,8 +25,8 @@
 
 import type React from "react";
 
-import { CommitShaText } from "@/components/tugways/commit-sha-text";
-import { CommitMessage } from "@/components/tugways/commit-presentation";
+import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
+import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import { markdownTextParts } from "@/components/tugways/tug-markdown-text";
 import { useAnnotatedElement } from "@/components/tugways/annotation-scope";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
@@ -39,7 +39,7 @@ import {
 } from "./session-command-block-registry";
 import type { ShellExchangeMessage } from "@/lib/code-session-store/types";
 import { ShellExchangeBlock } from "./shell-exchange-block";
-import "@/components/tugways/commit-presentation.css";
+import "@/components/tugways/cards/commit-presentation.css";
 import { ReceiptHeader, ReceiptHeaderText } from "./receipt-header";
 import "./session-push-receipt-block.css";
 
@@ -137,7 +137,7 @@ function PushReceipt({
       </ReceiptHeaderText>
       {" "}
       <span className="push-receipt-sha">
-        <CommitShaText
+        <TugCommitShaText
           sha={after}
           onActivate={() => requestCommitCard({ root: cwd, sha: after }, {}, hostCardId)}
         />

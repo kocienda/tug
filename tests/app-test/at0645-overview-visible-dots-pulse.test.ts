@@ -37,7 +37,7 @@
  *
  * @covers tugdeck/src/lib/motion-guard/offscreen.ts
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
- * @covers tugdeck/src/components/tugways/session-phase-dot.tsx
+ * @covers tugdeck/src/components/tugways/tug-session-phase-dot.tsx
  * @covers tugdeck/src/components/overview/overview-card.tsx
  * @covers tugdeck/src/components/overview/use-overview-window.ts
  * @covers tugdeck/styles/tug.css

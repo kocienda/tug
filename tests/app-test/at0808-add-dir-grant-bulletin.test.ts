@@ -56,7 +56,7 @@
  *
  * @covers tugdeck/src/lib/directory-grant.ts
  * @covers tugdeck/src/components/tugways/tug-alert-sheet.tsx
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
  * @covers tugdeck/src/lib/permission-rules-store.ts
  */
 

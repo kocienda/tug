@@ -37,7 +37,7 @@
  *    lines, so the 80-line threshold catches the upper ~40% — long
  *    enough to scan-or-skip, short enough not to fold the average
  *    file.
- *  - The fold cue (`BlockFoldCue`) releases the host scroller's
+ *  - The fold cue (`TugBlockFoldCue`) releases the host scroller's
  *    follow-bottom lock via `useScroller().disengage` *before* the
  *    React state update. A host like `TugListView` publishes the
  *    `Scroller` façade and the call flips its `isFollowingBottom` to
@@ -132,7 +132,7 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import {
   BlockActionsCluster,
   BlockCopyButton,
-  BlockFoldCue,
+  TugBlockFoldCue,
   useBlockFoldState,
 } from "./affordances";
 
@@ -517,7 +517,7 @@ export const FileBlock: React.FC<FileBlockProps> = ({
   }, [embedded, chromeActionsTarget]);
 
   // Position-stable click is encapsulated inside each affordance
-  // (BlockCopyButton, BlockFoldCue) — they each call
+  // (BlockCopyButton, TugBlockFoldCue) — they each call
   // `useOuterScrollport` + `usePositionStableClick` internally
   // against their own button refs. The hook holds the click target
   // under the cursor for layout changes that don't shrink the
@@ -825,7 +825,7 @@ export const FileBlock: React.FC<FileBlockProps> = ({
     `tugx-file${langClass}` +
     (className === undefined ? "" : ` ${className}`);
 
-  // Fold cue label. Library-side affordance (`BlockFoldCue`) owns
+  // Fold cue label. Library-side affordance (`TugBlockFoldCue`) owns
   // the chevron, position-stable click, and follow-bottom release;
   // FileBlock just formats the count.
   const showCue = overThreshold;
@@ -852,7 +852,7 @@ export const FileBlock: React.FC<FileBlockProps> = ({
         getText={getFileText}
       />
       {showCue ? (
-        <BlockFoldCue
+        <TugBlockFoldCue
           className="tugx-file-fold-cue"
           data-slot="file-fold-cue"
           collapsed={collapsed}

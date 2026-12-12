@@ -65,7 +65,7 @@
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade-content.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
- * @covers tugdeck/src/components/tugways/cycle-map.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx

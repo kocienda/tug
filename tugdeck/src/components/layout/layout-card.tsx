@@ -222,7 +222,7 @@ import type { TugChoiceItem } from "@/components/tugways/tug-choice-group";
 import { useResponder } from "@/components/tugways/use-responder";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
+import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
 import {
   pageZoomRowLevels,
@@ -1752,7 +1752,7 @@ export function LayoutContent(
             data-slot="layout-card-mixer-label"
             className="layouts-mixer-caption"
           />
-          <BlockFoldCue
+          <TugBlockFoldCue
             collapsed={!mixerOpen}
             onToggle={toggleMixer}
             collapsedLabel="Expand"

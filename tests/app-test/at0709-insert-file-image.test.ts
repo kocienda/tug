@@ -45,7 +45,7 @@
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/tugways/insert-picked-file.ts
+ * @covers tugdeck/src/components/tugways/cards/insert-picked-file.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor/drop-extension.ts
  * @covers tugdeck/src/lib/native-path-picker.ts
  */

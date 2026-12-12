@@ -55,10 +55,10 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
 import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
 import type { CardMastheadPayload } from "@/lib/card-title-store";
-import { SessionMasthead } from "@/components/tugways/session-masthead";
-import { CardMasthead } from "@/components/tugways/card-masthead";
-import { CommitMasthead } from "@/components/tugways/commit-masthead";
-import { CardSlotBadge } from "@/components/tugways/card-slot-badge";
+import { SessionMasthead } from "@/components/tugways/cards/session-masthead";
+import { CardMasthead } from "@/components/chrome/card-masthead";
+import { CommitMasthead } from "@/components/tugways/cards/commit-masthead";
+import { CardSlotBadge } from "@/components/chrome/card-slot-badge";
 import type { SlotFacts } from "@/lib/slot-facts";
 import {
   TugSlotBadge,

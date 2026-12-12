@@ -94,7 +94,7 @@ import { usePositionStableClick } from "@/components/tugways/internal/use-positi
 import {
   BlockActionsCluster,
   BlockCopyButton,
-  BlockFoldCue,
+  TugBlockFoldCue,
   useBlockFoldState,
 } from "./affordances";
 import {
@@ -813,7 +813,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
   // The handler releases follow-bottom via `scroller.disengage`
   // BEFORE the state update so any host TugListView drops its
   // auto-pin lock — same contract the FileBlock / DiffBlock fold
-  // cues use through `BlockFoldCue`.
+  // cues use through `TugBlockFoldCue`.
   //
   // The `senderId` is `useId`-derived (gensym hygiene per
   // useResponderForm's docstring). A latest-ref carries
@@ -1147,7 +1147,7 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
         aria-label="Copy diff"
         getText={getCopyText}
       />
-      <BlockFoldCue
+      <TugBlockFoldCue
         className="tugx-diff-fold-cue"
         data-slot="diff-fold-cue"
         collapsed={collapsed}

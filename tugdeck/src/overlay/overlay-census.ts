@@ -52,13 +52,13 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "An app-modal. Reads the restore fold, which only the shell can compute over every card: `overlay.restoreGate`.",
   },
   {
-    module: "components/tugways/configure-tug.tsx",
+    module: "components/chrome/configure-tug.tsx",
     page: "overlay",
     how: "self-hosted",
     why: "An app-modal. Its auth, version, install and host-tools frames are tugcast broadcasts; the deck's work-card count is `deck.cards`, and its first session is `overlay.openFirstSession`.",
   },
   {
-    module: "components/tugways/update-tug.tsx",
+    module: "components/chrome/update-tug.tsx",
     page: "overlay",
     how: "relayed",
     why: "An app-modal. The host reports update state to the shell, which sends each snapshot on in order (`overlay.updateState`), beside the live-turn count (`overlay.liveTurns`); its asks go back as `overlay.updateAction`.",

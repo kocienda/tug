@@ -54,11 +54,11 @@
  * @covers tugdeck/src/lib/atom-register.ts
  * @covers tugdeck/src/components/tugways/cards/session-identity.css
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-block.css
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-block.css
  * @covers tugdeck/src/components/tugways/cards/session-arc-receipt-block.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-atom.tsx
- * @covers tugdeck/src/components/tugways/arc-sigil.tsx
+ * @covers tugdeck/src/components/tugways/tug-arc-sigil.tsx
  * @covers tugdeck/src/components/tugways/tug-commit-atom.tsx
  */
 
@@ -99,7 +99,7 @@ const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
  * The pill, by the class the skin's own rule is keyed on.
  *
  * NOT `[data-slot="tug-session-identity"]`: no arc surface answers to it.
- * `ArcSigil`'s wrapper carries no `data-slot` at all (the caller's slot rides
+ * `TugArcSigil`'s wrapper carries no `data-slot` at all (the caller's slot rides
  * the run inside), `TugCommitAtom` wears its own, and `SessionIdentityView`
  * spreads `{...rest}` after its slot, so a worker atom's slot overrides it.
  * The class is what every one of them shares, and it is what the pill's rule

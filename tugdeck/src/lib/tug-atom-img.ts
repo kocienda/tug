@@ -620,7 +620,7 @@ function sessionDotToken(value: string): string | null {
  *
  * `omitDot` is the one face that paints no mark at all, and only for the dot:
  * the session chip in the editor leaves its dot to the overlay layer, which
- * places the real `SessionPhaseDot` over the gap so the mark breathes and
+ * places the real `TugSessionPhaseDot` over the gap so the mark breathes and
  * follows the session instead of being a snapshot of one moment. The commit's
  * ring is never omitted — a commit has no state to report, so there is nothing
  * live to put there ([B01], [B04]).

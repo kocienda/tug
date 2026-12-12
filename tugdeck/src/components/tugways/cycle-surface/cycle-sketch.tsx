@@ -53,8 +53,8 @@ import "./cycle-sketch.css";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { recordBody } from "@/components/tugways/cards/session-arc-record";
-import { NO_PICKS } from "@/components/tugways/cycle-map-layout";
-import { CycleSeal } from "@/components/tugways/cycle-seal";
+import { NO_PICKS } from "@/components/tugways/cycle-surface/cycle-map-layout";
+import { CycleSeal } from "@/components/tugways/cycle-surface/cycle-seal";
 import {
   CYCLE_READING_WIDTH,
   cycleReadingMaxBlock,
@@ -77,7 +77,7 @@ import {
   type CycleRead,
   type CycleReadSketch,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { CycleWaits } from "@/components/tugways/cycle-waits";
+import { CycleWaits } from "@/components/tugways/cycle-surface/cycle-waits";
 import { TugPopover, TugPopoverAnchor, TugPopoverContent } from "@/components/tugways/tug-popover";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";

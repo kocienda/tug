@@ -54,7 +54,7 @@
  * @covers tugdeck/src/lib/dictation-bridge.ts
  * @covers tugdeck/src/components/tugways/command-registry.ts
  * @covers tugdeck/src/lib/action-vocabulary.ts
- * @covers tugdeck/src/components/tugways/cards/dictation-button.tsx
+ * @covers tugdeck/src/components/tugways/tug-dictation-button.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor/dictation-span.ts
  * @covers tugapp/Sources/DictationEngine.swift
  * @covers tugapp/Sources/SpeechAnalyzerRecognizer.swift

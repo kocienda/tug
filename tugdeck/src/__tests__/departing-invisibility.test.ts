@@ -55,7 +55,7 @@ const PICTURE_READERS: Record<string, number> = {
   "components/chrome/pane-stacking.ts": 1,
   // A departing card's place facts, slot badge and identity.
   "lib/pane-place-facts.ts": 2,
-  "components/tugways/card-slot-badge.tsx": 1,
+  "components/chrome/card-slot-badge.tsx": 1,
   "lib/card-identity.ts": 1,
 };
 

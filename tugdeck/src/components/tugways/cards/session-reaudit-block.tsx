@@ -35,7 +35,7 @@ import { useContext } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
-import { ReauditRows } from "@/components/tugways/reaudit-rows";
+import { ReauditRows } from "@/components/arcs/reaudit-rows";
 import { useArcForSession } from "@/lib/arc-session-index";
 import { CardIdContext } from "@/lib/card-id-context";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";

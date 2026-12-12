@@ -38,7 +38,7 @@ import {
   logoutConfirmMessage,
   logoutRemainingCopy,
   logoutUnavailableCopy,
-} from "@/components/tugways/configure-tug-copy";
+} from "@/components/chrome/configure-tug-copy";
 
 /**
  * No `claude_logout_result` within this window → treat the logout as failed.

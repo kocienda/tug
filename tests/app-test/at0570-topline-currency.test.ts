@@ -43,8 +43,8 @@
  *
  * @covers tugdeck/src/lib/overview-store.ts
  * @covers tugdeck/src/protocol.ts
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/session-masthead.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

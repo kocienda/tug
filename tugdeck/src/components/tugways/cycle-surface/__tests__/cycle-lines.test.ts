@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { entryKey } from "@/components/tugways/cycle-map-layout";
+import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import {
   CYCLE_RUNNING_LINES,
   cycleArcFootAtoms,

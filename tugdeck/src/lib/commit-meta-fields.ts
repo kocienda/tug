@@ -23,7 +23,7 @@ import { useCallback } from "react";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import type { TaggedValue } from "@/lib/tugbank-client";
-import type { CommitMetaField } from "@/components/tugways/commit-presentation";
+import type { CommitMetaField } from "@/components/tugways/cards/commit-presentation";
 
 export const COMMIT_META_DOMAIN = "dev.commit-meta";
 export const COMMIT_META_KEY = "history-row";

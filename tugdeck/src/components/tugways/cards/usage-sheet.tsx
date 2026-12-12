@@ -60,7 +60,7 @@ import type {
 } from "@/lib/usage-parse";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import { deriveSessionTotals } from "@/lib/code-session-store/telemetry";
-import { subscriptionLabel } from "@/components/tugways/configure-tug-copy";
+import { subscriptionLabel } from "@/components/chrome/configure-tug-copy";
 import { MODAL_REST_LINE } from "./modal-rest-line";
 
 /** Shared caution/danger fractions for the limit gauges. */

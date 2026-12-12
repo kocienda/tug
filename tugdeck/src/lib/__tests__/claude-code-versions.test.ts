@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { VALIDATED_CC_VERSION } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
-import { compareVersions, MIN_CLAUDE_CODE_VERSION } from "@/components/tugways/configure-tug-copy";
+import { compareVersions, MIN_CLAUDE_CODE_VERSION } from "@/components/chrome/configure-tug-copy";
 import { CLAUDE_CODE_FLOOR_VERSION, VALIDATED_CLAUDE_CODE_VERSION } from "@/lib/claude-code-versions";
 
 import { claudeCodeVersionDefines } from "../../../vite.config";

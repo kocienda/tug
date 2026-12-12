@@ -93,11 +93,11 @@ import {
   type TurnAddress,
 } from "@/components/tugways/tug-transcript-entry";
 import { TugLabel } from "@/components/tugways/tug-label";
-import { ArcStepItems } from "@/components/tugways/arc-step-list";
+import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import {
   ArcVerbRow,
   type ArcSurfaceVerbKind,
-} from "@/components/tugways/arc-verb-row";
+} from "@/components/arcs/arc-verb-row";
 import { TugConfirmPopover } from "@/components/tugways/tug-confirm-popover";
 import { arcVerbs, discardConfirm, type ArcVerbSet } from "@/lib/arc-verbs";
 import { pressArcJoin, sessionEntryKey } from "@/lib/arc-join-press";
@@ -169,10 +169,10 @@ import {
   type GoalState,
 } from "@/lib/code-session-store/select-goal";
 import { composeJobsCellSummary } from "@/lib/code-session-store/select-work";
-import { ArcLifecycleBlock } from "@/components/tugways/arc-lifecycle-block";
+import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import type { ArcSessionFact } from "@/lib/arc-session-index";
 import { reauditViewFromWire } from "@/lib/reaudit-row";
-import { ReauditRows } from "@/components/tugways/reaudit-rows";
+import { ReauditRows } from "@/components/arcs/reaudit-rows";
 import {
   formatReportLine,
   type ReportStore,

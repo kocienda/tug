@@ -14,7 +14,7 @@
  * @module components/tugways/cycle-surface/cycle-lines
  */
 
-import type { CycleMapDot } from "@/components/tugways/cycle-map";
+import type { CycleMapDot } from "@/components/tugways/cycle-surface/cycle-map";
 import type {
   CycleRead,
   CycleReadEntry,
@@ -22,7 +22,7 @@ import type {
   CycleReadSketch,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
-import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-waits-runs";
+import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-surface/cycle-waits-runs";
 import type { ArcRecord } from "@/lib/arc-read-store";
 import type { ArcTrackModel } from "@/lib/arc-track-model";
 

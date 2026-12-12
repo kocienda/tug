@@ -102,7 +102,7 @@ import {
 import {
   insertPickedFiles,
   withInsertFilePath,
-} from "@/components/tugways/insert-picked-file";
+} from "@/components/tugways/cards/insert-picked-file";
 import type { InlineCommandMatcher } from "@/lib/inline-command-ghost";
 import { formatAtomTextAsValues } from "@/lib/atom-text";
 import {
@@ -119,7 +119,7 @@ import {
 import { AttachmentPreview } from "./attachment-preview";
 import { TugChoiceGroup } from "@/components/tugways/tug-choice-group";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
-import { DictationButton } from "./dictation-button";
+import { TugDictationButton } from "../tug-dictation-button";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugActionTooltip } from "@/components/tugways/tug-action-tooltip";
@@ -157,7 +157,7 @@ import { getCardDeck } from "@/lib/deck-store-registry";
 import { logSessionLifecycle } from "@/lib/session-lifecycle-log";
 import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
 import { claudeVersionStore } from "@/lib/claude-version-store";
-import { claudeTooOldTurnRefusal } from "@/components/tugways/configure-tug-copy";
+import { claudeTooOldTurnRefusal } from "@/components/chrome/configure-tug-copy";
 import type { HistoryEntry } from "@/lib/prompt-history-store";
 import { subscribeAppendFailures } from "@/lib/prompt-history-api";
 import { DEFAULT_ROUTE } from "@/lib/route-constants";
@@ -181,7 +181,7 @@ import type { FindSession } from "@/lib/find-session";
 import type { TugFindBarHandle } from "@/components/tugways/tug-find-bar";
 import type { LandingKind, LandingMode } from "@/lib/landing-mode";
 import { useComposerDrop } from "@/components/tugways/use-composer-drop";
-import { useSessionPromptInsertTarget } from "@/components/tugways/use-prompt-insert-target";
+import { useSessionPromptInsertTarget } from "@/components/tugways/cards/use-prompt-insert-target";
 import {
   dictationStore,
   useDictationFace,
@@ -4464,7 +4464,7 @@ export const PromptEntry = React.forwardRef<
               depicts (Spec S06).
             */}
             {composerCardId !== null && (
-              <DictationButton
+              <TugDictationButton
                 composerId={composerCardId}
                 cardId={composerCardId}
                 target={insertTarget}

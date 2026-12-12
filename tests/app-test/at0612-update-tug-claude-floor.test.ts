@@ -32,9 +32,9 @@
  * row — the injected one or the machine's — every claim below except the
  * exact sentence holds, and the sentence is waited for rather than read once.
  *
- * @covers tugdeck/src/components/tugways/update-tug.tsx
- * @covers tugdeck/src/components/tugways/update-tug-rows.tsx
- * @covers tugdeck/src/components/tugways/claude-download-progress.tsx
+ * @covers tugdeck/src/components/chrome/update-tug.tsx
+ * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
+ * @covers tugdeck/src/components/chrome/claude-download-progress.tsx
  * @covers tugdeck/src/lib/claude-version-store.ts
  * @covers tugdeck/src/lib/update-store.ts
  */

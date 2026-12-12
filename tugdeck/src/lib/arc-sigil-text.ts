@@ -2,7 +2,7 @@
  * arc-sigil-text.ts — the arc sigil as characters, for the surfaces that have
  * no elements to put it in.
  *
- * `arc-sigil.tsx` is the markup: a run, its sigil, its name, rendered once so
+ * `tug-arc-sigil.tsx` is the markup: a run, its sigil, its name, rendered once so
  * that every React surface naming an arc names it the same way. Its own header
  * says why — two hand-rolled spellings of `^` + name is exactly how a rule
  * like that drifts. But one surface cannot use that component at all: the

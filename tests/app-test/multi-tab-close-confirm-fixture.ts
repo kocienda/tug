@@ -120,7 +120,7 @@ export function multiTabActiveDeckShape() {
   return {
     cards: [
       { id: "A", componentId: "gallery-input" as const, title: "TugInput", closable: true },
-      { id: "B", componentId: "gallery-textarea" as const, title: "TugTextarea", closable: true },
+      { id: "B", componentId: "gallery-value-input" as const, title: "TugValueInput", closable: true },
     ],
     panes: [
       {
@@ -147,7 +147,7 @@ export function inactiveMultiTabDeckShape() {
   return {
     cards: [
       { id: "A", componentId: "gallery-input" as const, title: "TugInput", closable: true },
-      { id: "B", componentId: "gallery-textarea" as const, title: "TugTextarea", closable: true },
+      { id: "B", componentId: "gallery-value-input" as const, title: "TugValueInput", closable: true },
       { id: "C", componentId: "gallery-input" as const, title: "Other", closable: true },
     ],
     panes: [
@@ -270,7 +270,7 @@ export function flowDeckShape() {
   return {
     cards: [
       { id: "A", componentId: "gallery-input" as const, title: "TugInput", closable: true },
-      { id: "B", componentId: "gallery-textarea" as const, title: "TugTextarea", closable: true },
+      { id: "B", componentId: "gallery-value-input" as const, title: "TugValueInput", closable: true },
       { id: "C", componentId: "hello" as const, title: "Card C", closable: true },
       { id: "D", componentId: "hello" as const, title: "Card D", closable: true },
       { id: "E", componentId: "hello" as const, title: "Card E", closable: true },

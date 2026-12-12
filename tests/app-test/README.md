@@ -99,7 +99,7 @@ A minority cannot work either way: a test whose keys must reach a second process
  * row-12-composer-session-panel.test.ts — …
  *
  * @foreground activation
- * @covers tugdeck/src/components/tugways/insert-picked-file.ts
+ * @covers tugdeck/src/components/tugways/cards/insert-picked-file.ts
  */
 ```
 

@@ -29,9 +29,9 @@
  * `defaultCollapsed` seed (line count over a cap, recursion past a
  * depth cap, …) and the optional controlled prop / notification.
  *
- * The companion affordance is `BlockFoldCue` — the chevron + label
+ * The companion affordance is `TugBlockFoldCue` — the chevron + label
  * button. A body kind pairs `useBlockFoldState` (state) with
- * `BlockFoldCue` (the control) and the fold feature is complete.
+ * `TugBlockFoldCue` (the control) and the fold feature is complete.
  *
  * Persisted shape. The hook owns the whole `{ collapsed: boolean }`
  * preservation bag for its key. A body kind that needs to persist
@@ -134,7 +134,7 @@ interface FoldPersistedState {
  * Resolve a body kind's expand / collapse state. See the module
  * header for the model. Returns the resolved `collapsed` flag and a
  * reference-stable `setCollapsed` toggle; the body kind hands
- * `setCollapsed` (or a wrapper around it) to its `BlockFoldCue`.
+ * `setCollapsed` (or a wrapper around it) to its `TugBlockFoldCue`.
  */
 export function useBlockFoldState(
   options: UseBlockFoldStateOptions,

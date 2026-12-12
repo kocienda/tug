@@ -35,7 +35,7 @@
  *    (inline `transform`, no transition — instant), computes the target index
  *    from the snapshotted midpoints, shifts the non-dragged siblings by the
  *    dragged's slot to close the vacated gap / open the target slot
- *    (`transition: transform ease`), and positions the `BlockDropCaret` in
+ *    (`transition: transform ease`), and positions the `TugBlockDropCaret` in
  *    the opened gap.
  *  - **pointerup** commits `setSectionOrder` only if the index changed, then
  *    FLIPs every section from its pre-commit visual into its committed slot
@@ -146,7 +146,7 @@ const CONTROL_SELECTOR = [
 export interface UseBlockReorderOptions {
   /** The list container (the blocks' offset parent, and the caret's). */
   containerRef: React.RefObject<HTMLDivElement | null>;
-  /** The persistently-mounted `BlockDropCaret` element to drive imperatively. */
+  /** The persistently-mounted `TugBlockDropCaret` element to drive imperatively. */
   caretRef: React.RefObject<HTMLDivElement | null>;
   /** The current visible block order (keys), read fresh at drag start. */
   getVisibleOrder: () => string[];

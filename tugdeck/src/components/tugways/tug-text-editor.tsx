@@ -1364,7 +1364,7 @@ function buildExtensions(
     regenCaretResync,
     // The session chip's phase dot, live. The bake leaves it unpainted and
     // records where it would have gone; this layer places the real
-    // `SessionPhaseDot` over the gap, so the mark breathes and follows the
+    // `TugSessionPhaseDot` over the gap, so the mark breathes and follows the
     // session while the chip stays the `<img>` WebKit treats as an atom. The
     // layer sits outside `.cm-content` and nothing in it runs per frame.
     sessionDotLayer,
@@ -1419,8 +1419,8 @@ function buildExtensions(
  *
  * A multi-line editor owns Tab whenever it is focused and editable (Tab indents;
  * the inline ghost / typeahead popup accept it when they are showing) — so the
- * marker tracks focus, not completion state. The single-line `tug-input` /
- * `tug-textarea` deliberately never set it, so Tab tabs out of those as forms
+ * marker tracks focus, not completion state. The single-line `tug-input`
+ * deliberately never sets it, so Tab tabs out of those as forms
  * expect. [L06] appearance-zone DOM write — never React state.
  */
 const tabConsumeMarker = EditorView.updateListener.of((update) => {
@@ -3312,7 +3312,7 @@ export const TugTextEditor = React.forwardRef<TugTextEditorDelegate, TugTextEdit
           />
         )}
         {/* The live dots for the session chips. No layout of its own — it
-            portals one `SessionPhaseDot` into each host `sessionDotLayer`
+            portals one `TugSessionPhaseDot` into each host `sessionDotLayer`
             drew, and renders `null` while there are none. */}
         <SessionDotPortals view={view} />
         {/* State-preservation registration. Conditional on

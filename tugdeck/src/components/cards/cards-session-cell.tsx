@@ -54,7 +54,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { CardsRowSlot } from "./cards-row-slot";
 import { CardsSlotBadge } from "./cards-slot-badge";
 import { groupRunKey } from "./cards-groups";
-import { SessionIdentityRow } from "@/components/tugways/session-identity-row";
+import { SessionIdentityRow } from "@/components/tugways/cards/session-identity-row";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import {
   NO_SLASH_COMMANDS,
@@ -69,7 +69,7 @@ import {
   TugSessionRow,
 } from "@/components/tugways/tug-session-row";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
-import { SessionActivitySparkline } from "@/components/tugways/session-activity-sparkline";
+import { SessionActivitySparkline } from "@/components/tugways/cards/session-activity-sparkline";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { useSeedPath } from "@/components/tugways/cards/session-picker-seed";
 import { projectLeafName } from "@/lib/session-identity";

@@ -50,7 +50,7 @@ import { TugLabel } from "@/components/tugways/tug-label";
 import {
   CommitRecordBody,
   useCommitFilesSnapshot,
-} from "@/components/tugways/commit-presentation";
+} from "@/components/tugways/cards/commit-presentation";
 import { useCardStatePreservation } from "@/components/tugways/use-card-state-preservation";
 import {
   getOpenCommitCard,

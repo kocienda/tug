@@ -15,9 +15,9 @@
  *
  * @covers tugdeck/src/components/cards/cards-data-source.ts
  * @covers tugdeck/src/components/cards/cards-session-cell.tsx
- * @covers tugdeck/src/components/tugways/session-identity-row.tsx
- * @covers tugdeck/src/components/tugways/arc-lifecycle-mark.tsx
- * @covers tugdeck/src/components/tugways/arc-phase-mark.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-identity-row.tsx
+ * @covers tugdeck/src/components/arcs/arc-lifecycle-mark.tsx
+ * @covers tugdeck/src/components/arcs/arc-phase-mark.tsx
  * @covers tugdeck/src/lib/arc-session-index.ts
  */
 

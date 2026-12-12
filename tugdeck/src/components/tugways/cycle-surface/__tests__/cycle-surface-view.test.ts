@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { entryKey, sketchKey } from "@/components/tugways/cycle-map-layout";
+import { entryKey, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleRead, CycleReadKeeper } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
 

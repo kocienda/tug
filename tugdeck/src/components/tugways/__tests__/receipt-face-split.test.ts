@@ -35,7 +35,7 @@ function read(rel: string): string {
   return readFileSync(join(TUGDECK, rel), "utf8");
 }
 
-const PRESENTATION_CSS = read("src/components/tugways/commit-presentation.css");
+const PRESENTATION_CSS = read("src/components/tugways/cards/commit-presentation.css");
 const COMMIT_RECEIPT_CSS = read(
   "src/components/tugways/cards/session-commit-receipt-block.css",
 );
