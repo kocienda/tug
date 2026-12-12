@@ -263,6 +263,9 @@ body {
   align-items: center;
   justify-content: space-between;
   width: 100%;
+  /* A flex item in its header: without this it will not shrink below its
+     content's width, so a long line overflows the row instead of eliding. */
+  min-width: 0;
   /* Anchor for the keyboard movement-cursor's leading-edge bar, below. */
   position: relative;
   padding: 0.75rem 0.75rem;
@@ -357,6 +360,8 @@ body {
 
 .tug-accordion-trigger-content {
   flex: 1;
+  /* Shrinks with the trigger, so a long line inside it can elide. */
+  min-width: 0;
   text-align: left;
 }
 
