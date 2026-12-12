@@ -61,7 +61,8 @@ const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const RAIL = ".arcs-section";
-const PIN = `${RAIL} [data-slot="cycle-surface-pin"]`;
+// The name line is the cycle section's sticky header.
+const PIN = `${RAIL} [data-slot="cycle-surface"] > .tug-accordion-header`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

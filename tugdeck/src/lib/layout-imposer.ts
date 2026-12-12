@@ -1375,6 +1375,49 @@ export function readSettleMs(el: HTMLElement): number {
     : IMPOSITION_SETTLE_MS;
 }
 
+/** What a section's animation runs on: its raw duration and its CSS easing. */
+export interface SectionMotion {
+  /** The duration before `--tug-timing`, in ms, as `TugAnimator` takes it. */
+  durationMs: number;
+  /** The CSS easing, as the section's `animation-timing-function` reads it. */
+  easing: string;
+}
+
+/** The probe {@link readSectionMotion} resolves the section's tokens on. */
+let sectionProbe: HTMLElement | null = null;
+
+/**
+ * The accordion section's motion as `el`'s page resolves it: the
+ * `--tugx-accordion-content-duration` and `--tugx-accordion-easing` tokens a
+ * `TugAccordion` section opens and closes on. Every page loads the accordion's
+ * stylesheet, the shell included, so a frame the shell moves for a section
+ * reads the same two tokens the section does, and they are one number to tune.
+ *
+ * The duration token is a `calc()` over `--tug-timing`, so it is resolved by
+ * the browser on a hidden probe and divided back by `timing` into the raw
+ * milliseconds a tween takes. Null when the tokens do not resolve.
+ */
+export function readSectionMotion(el: HTMLElement, timing: number): SectionMotion | null {
+  const doc = el.ownerDocument;
+  if (sectionProbe === null || sectionProbe.ownerDocument !== doc || !sectionProbe.isConnected) {
+    sectionProbe = doc.createElement("span");
+    sectionProbe.setAttribute("aria-hidden", "true");
+    sectionProbe.style.cssText =
+      "position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;" +
+      "transition-property:opacity;" +
+      "transition-duration:var(--tugx-accordion-content-duration);" +
+      "transition-timing-function:var(--tugx-accordion-easing);";
+    doc.body.appendChild(sectionProbe);
+  }
+  const style = getComputedStyle(sectionProbe);
+  const raw = style.transitionDuration.split(",")[0]?.trim() ?? "";
+  const scale = raw.endsWith("ms") ? 1 : raw.endsWith("s") ? 1000 : 0;
+  const value = Number.parseFloat(raw);
+  if (scale === 0 || !Number.isFinite(value) || value <= 0 || !(timing > 0)) return null;
+  const easing = style.transitionTimingFunction.split(/,(?![^(]*\))/)[0]?.trim() || "ease";
+  return { durationMs: (value * scale) / timing, easing };
+}
+
 /**
  * How far a frame rises as it arrives, in pixels.
  *

@@ -15,7 +15,7 @@
  * @covers tugdeck/src/components/tugways/arc-lifecycle-line.css
  * @covers tugdeck/src/components/tugways/arc-step-list.tsx
  * @covers tugdeck/src/components/tugways/arc-step-list.css
- * @covers tugdeck/src/components/tugways/body-kinds/affordances/block-fold-cue.tsx
+ * @covers tugdeck/src/components/tugways/tug-accordion.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.tsx
  * @covers tugdeck/src/components/tugways/tug-arc-track.css
  * @covers tugdeck/src/components/tugways/tug-step-fraction.tsx
@@ -49,6 +49,15 @@ import {
 } from "./arcs-card-fixture";
 
 const { projectDir, dataRoot } = withArcsCardScratch();
+
+/**
+ * A row is a section of the card's Arcs accordion, and its fold cue is the
+ * section's own chevron: the header's trigger.
+ */
+const itemOf = (arc: string): string => `${SECTION} .arcs-row:has([data-slot="arcs-row"][data-arc="${arc}"])`;
+const cueOf = (arc: string): string => `${itemOf(arc)} > .tug-accordion-header > .tug-accordion-trigger`;
+const PLAN_CUE = cueOf(PLAN_ARC);
+const PLAN_STEPS = `${itemOf(PLAN_ARC)} [data-slot="arcs-steps"]`;
 
 describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
   test(
@@ -89,15 +98,16 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
           lists: number;
         }>(
           `(() => {
-             const planned = document.querySelector(${JSON.stringify(PLAN_ROW)});
-             const bare = document.querySelector(${JSON.stringify(ROW)});
-             const cue = planned.querySelector('[data-slot="arcs-steps-fold"]');
-             const bareCue = bare.querySelector('[data-slot="arcs-steps-fold"]');
+             const planned = document.querySelector(${JSON.stringify(PLAN_ROW)}).closest(".tug-accordion-item");
+             const bare = document.querySelector(${JSON.stringify(ROW)}).closest(".tug-accordion-item");
+             const cueIn = (item) => item.querySelectorAll(":scope > .tug-accordion-header > .tug-accordion-trigger");
+             const cue = cueIn(planned)[0] ?? null;
+             const bareCue = cueIn(bare)[0] ?? null;
              return {
-               planned: planned.querySelectorAll('[data-slot="arcs-steps-fold"]').length,
-               bare: bare.querySelectorAll('[data-slot="arcs-steps-fold"]').length,
+               planned: cueIn(planned).length,
+               bare: cueIn(bare).length,
                bareDisabled: bareCue === null ? null : bareCue.hasAttribute("disabled"),
-               label: cue?.getAttribute("aria-label") ?? null,
+               label: (cue?.textContent ?? "").trim() || null,
                expanded: cue?.getAttribute("aria-expanded") ?? null,
                lists: planned.querySelectorAll('[data-slot="arcs-steps"]').length,
              };
@@ -125,9 +135,9 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
         );
 
         // ── The press ────────────────────────────────────────────────────
-        await kindBody(app, "dashes").click(`${PLAN_ROW} [data-slot="arcs-steps-fold"]`);
+        await kindBody(app, "dashes").click(PLAN_CUE);
         await kindBody(app, "dashes").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${PLAN_ROW} [data-slot="arcs-steps"]`)}) !== null`,
+          `document.querySelector(${JSON.stringify(PLAN_STEPS)}) !== null`,
           { timeoutMs: 10000 },
         );
 
@@ -138,8 +148,8 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
         }>(
           `(() => {
              const row = document.querySelector(${JSON.stringify(PLAN_ROW)});
-             const list = row.querySelector('[data-slot="arcs-steps"]');
-             const cue = row.querySelector('[data-slot="arcs-steps-fold"]');
+             const list = document.querySelector(${JSON.stringify(PLAN_STEPS)});
+             const cue = document.querySelector(${JSON.stringify(PLAN_CUE)});
              const cell = row
                .querySelector('[data-slot="tug-arc-track"]')
                ?.querySelector('[data-slot="tug-arc-track-cell"][data-phase="implement"]');
@@ -211,14 +221,14 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
         // Structure, not appearance: an arc nobody has opened costs no ledger
         // DOM at all, which is why this is a presence claim rather than a
         // visibility one.
-        await kindBody(app, "dashes").click(`${PLAN_ROW} [data-slot="arcs-steps-fold"]`);
+        await kindBody(app, "dashes").click(PLAN_CUE);
         await kindBody(app, "dashes").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${PLAN_ROW} [data-slot="arcs-steps"]`)}) === null`,
+          `document.querySelector(${JSON.stringify(PLAN_STEPS)}) === null`,
           { timeoutMs: 10000 },
         );
         const closedCue = await kindBody(app, "dashes").evalJS<string | null>(
           `document
-             .querySelector(${JSON.stringify(`${PLAN_ROW} [data-slot="arcs-steps-fold"]`)})
+             .querySelector(${JSON.stringify(PLAN_CUE)})
              ?.getAttribute("aria-expanded") ?? null`,
         );
         expect(closedCue).toBe("false");

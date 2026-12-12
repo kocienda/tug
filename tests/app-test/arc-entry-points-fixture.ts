@@ -36,7 +36,7 @@
  * band (`-replay-in-shade`) — with the corner lane asserted empty of it, which
  * is what makes the split a tested fact rather than a convention. One store
  * slot carries both, divided by the `entryKey` the press was stamped with.
- * `-row-opens-room` carries the first gesture.
+ * `-changes-opens-room` carries the first gesture.
  *
  * Everything is real: a scratch repository each file owns, real arcs, a real
  * base commit moving underneath them, and the real `changeset_replay`

@@ -234,8 +234,11 @@ describe.skipIf(!SHOULD_RUN)("AT0925: a cycle's name is where its atom is picked
           { timeoutMs: 30_000 },
         );
         await rail.click(`${RAIL} [data-slot="arcs-dropped-head"]`);
+        // The section opens at the press and animates to its height; a native
+        // press waits for it to stand, so the name is where it will stay.
         await rail.waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(ROW_NAME_SEL)}) !== null`,
+          `document.querySelector(${JSON.stringify(ROW_NAME_SEL)}) !== null &&
+           !document.querySelector('${RAIL} [data-slot="arcs-dropped"]').getAnimations({ subtree: true }).some((a) => a.playState === "running")`,
           { timeoutMs: 15_000 },
         );
         const openStamp = JSON.parse(await rail.evalJS<string>(stampJS(OPEN_NAME_SEL)));
@@ -272,10 +275,10 @@ describe.skipIf(!SHOULD_RUN)("AT0925: a cycle's name is where its atom is picked
         expect(labels).toContain("Copy Cycle Id");
         expect(
           await rail.evalJS<string | null>(
-            `document.querySelector(${JSON.stringify(ROW_SEL)}).getAttribute("aria-expanded")`,
+            `document.querySelector(${JSON.stringify(ROW_SEL)}).closest(".tug-accordion-item").getAttribute("data-state")`,
           ),
           "a right-click on the name does not open the row",
-        ).toBe("false");
+        ).toBe("closed");
 
         // ── 3. Copy as Atom puts the cycle atom on the pasteboard ────────
         const point = await rail.evalJS<{ x: number; y: number } | null>(

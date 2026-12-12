@@ -242,13 +242,14 @@ export function openArcRoom(boundSession: string | null): void {
 
 /**
  * The row an element sits in — the anchor every confirm hangs off: a loose
- * row's list cell, or a cycle's entry. Never the pressed control: the confirm
- * outlives the press, and a recycled cell would strand a popover hung off a
- * control inside it.
+ * row's section on the Cycles & Arcs card (`.arcs-row`), a list cell where a
+ * surface lists its arcs, or a cycle's entry. Never the pressed control: the
+ * confirm outlives the press, and a recycled cell would strand a popover hung
+ * off a control inside it.
  */
 export function cellOf(element: HTMLElement | null): HTMLElement | null {
   return (
-    (element?.closest('.tug-list-view-cell, [data-slot="cycle-surface-asset"]') as HTMLElement | null) ?? null
+    (element?.closest('.arcs-row, .tug-list-view-cell, [data-slot="cycle-surface-asset"]') as HTMLElement | null) ?? null
   );
 }
 

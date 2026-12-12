@@ -32,9 +32,11 @@ export interface WindowRail {
   readonly rails?: DeckImposition["rails"];
   /**
    * Session state that names the rail and rides with it while the deck holding
-   * it is shown, none of it serialized: the rail pane that was the deck's
-   * active pane, each side's strip offset, and the sheet floors, opening
-   * bids and rail asks keyed by a rail member's componentId.
+   * it is shown: the rail pane that was the deck's active pane, each side's
+   * strip offset, and the sheet floors, opening bids and rail asks keyed by a
+   * rail member's componentId. None of it is serialized but the rail asks,
+   * which a save writes beside the shares ({@link savedRail}): a fitted card
+   * comes back at the height it was left at, with the sections it stood for.
    */
   readonly activePaneId?: string;
   readonly railOffsets?: DeckState["railOffsets"];
@@ -178,7 +180,7 @@ function merged<T>(
   return { ...a, ...b };
 }
 
-/** The rail with its session-only fields dropped: what a save writes and a switch carries. */
+/** The rail with every session-only field dropped, its asks too: what a parked layer draws. A save writes {@link savedRail}. */
 export function lastingRail(rail: WindowRail): WindowRail {
   const {
     activePaneId: _a,
@@ -190,6 +192,19 @@ export function lastingRail(rail: WindowRail): WindowRail {
     ...lasting
   } = rail;
   return lasting;
+}
+
+/**
+ * What a save writes of the rail: {@link lastingRail} and the rail asks. A
+ * fitted card's ask is restored with the sections it was fitted to, so the
+ * card comes back as it was left; it stays beside the stored shares and is
+ * never written into them, so the hand's division is still what a sash drag
+ * set, and a member change at the next commit drops it as it always did
+ * (`sweptRailAsks`).
+ */
+export function savedRail(rail: WindowRail): WindowRail {
+  const lasting = lastingRail(rail);
+  return rail.railAsks !== undefined ? { ...lasting, railAsks: rail.railAsks } : lasting;
 }
 
 /** Whether `deck` holds any rail card. */

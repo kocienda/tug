@@ -16,10 +16,12 @@
  * Start, Drop, Drop All, Shelve, a session chip and a proposal's two buttons
  * do. A host that passes no handler for a press gets no control for it.
  *
- * Click, then adjust: under a host that passes an `adjust` port, a press
- * picks at once and what it opens and closes is held through the port for
- * the beat, so the drawing changes in the frame the host starts its one
- * movement.
+ * Click, then adjust, on the shade: under a host that passes an `adjust`
+ * port, a press picks at once and what it opens and closes is held through
+ * the port for the beat, so the drawing changes in the frame the host starts
+ * its one movement. On the card a cycle is a section of the card's
+ * accordion: what is open is the card's (`rail`), and a press changes it at
+ * once.
  *
  * Laws: [L02] reads no store but through hooks, [L19] component authoring
  *       guide, [L20] owns `--tugx-cycle-surface-*`, the measures both
@@ -33,10 +35,9 @@ import "./cycle-surface.css";
 import React from "react";
 
 import type { CycleAdjustPort } from "@/components/tugways/cycle-surface/cycle-adjust";
-import type { CycleLookHold } from "@/components/tugways/cycle-surface/cycle-look";
 import { CycleMapped } from "@/components/tugways/cycle-surface/cycle-mapped";
 import type { CycleProposalAnswer } from "@/components/tugways/cycle-surface/cycle-parts";
-import { CycleRail } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRail, CycleRailAlone, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
 import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 
 /** Which surface is drawing: the Session card's shade, or the sidebar card. */
@@ -77,15 +78,18 @@ export interface CycleSurfaceProps {
   /** Open the session a chip names. Absent, a chip is not pressable. */
   onOpenSession?: (session: string) => void;
   /**
-   * Told of every commit a press made that changed what is open, so the host
-   * can adjust its height a beat later. Absent, nothing is told.
+   * Told of every commit a press made that changed what is open, so the
+   * shade can adjust its height a beat later. Absent, nothing is told. The
+   * card takes none.
    */
   adjust?: CycleAdjustPort;
   /**
-   * The cycle's fold and map, when the sidebar card holds them. The shade
-   * takes none.
+   * What the sidebar card holds for the cycle: whether it is open, which of
+   * its arcs are, and whether its map is put away. The cycle is then a
+   * section of the card's accordion. Absent on the card's host, the cycle
+   * stands alone in an accordion of its own. The shade takes none.
    */
-  look?: CycleLookHold;
+  rail?: CycleRailHold;
 }
 
 /**
@@ -116,20 +120,17 @@ export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
       />
     );
   }
-  return (
-    <CycleRail
-      read={read}
-      seen={seen}
-      onSeen={onSeen}
-      {...(verbs !== undefined ? { verbs } : {})}
-      {...(onStart !== undefined ? { onStart } : {})}
-      {...(onProposal !== undefined ? { onProposal } : {})}
-      {...(onDrop !== undefined ? { onDrop } : {})}
-      {...(onDropAll !== undefined ? { onDropAll } : {})}
-      {...(onShelve !== undefined ? { onShelve } : {})}
-      {...(onOpenSession !== undefined ? { onOpenSession } : {})}
-      {...(adjust !== undefined ? { adjust } : {})}
-      {...(props.look !== undefined ? { look: props.look } : {})}
-    />
-  );
+  const parts = {
+    read,
+    seen,
+    onSeen,
+    ...(verbs !== undefined ? { verbs } : {}),
+    ...(onStart !== undefined ? { onStart } : {}),
+    ...(onProposal !== undefined ? { onProposal } : {}),
+    ...(onDrop !== undefined ? { onDrop } : {}),
+    ...(onDropAll !== undefined ? { onDropAll } : {}),
+    ...(onShelve !== undefined ? { onShelve } : {}),
+    ...(onOpenSession !== undefined ? { onOpenSession } : {}),
+  };
+  return props.rail !== undefined ? <CycleRail {...parts} hold={props.rail} /> : <CycleRailAlone {...parts} />;
 }

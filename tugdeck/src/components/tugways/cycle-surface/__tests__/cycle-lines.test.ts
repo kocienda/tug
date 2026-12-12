@@ -338,15 +338,13 @@ describe("the card's name line and its presses", () => {
     expect(cycleLedgerKeeps(hand, [])).toEqual([]);
   });
 
-  test("a plain press opens one arc alone; Shift opens beside the others, or closes them all", () => {
+  test("a press toggles that arc and nothing else", () => {
     const [a, b, c] = ["a", "b", "c"];
-    expect(cycleLedgerPress([], a, false)).toEqual([a]);
-    expect(cycleLedgerPress([a, b], c, false)).toEqual([c]);
-    expect(cycleLedgerPress([a], a, false)).toEqual([]);
-    expect(cycleLedgerPress([a, b], a, false)).toEqual([b]);
-    expect(cycleLedgerPress([a], b, true)).toEqual([a, b]);
-    expect(cycleLedgerPress([], a, true)).toEqual([a]);
-    expect(cycleLedgerPress([a, b, c], b, true)).toEqual([]);
+    expect(cycleLedgerPress([], a)).toEqual([a]);
+    expect(cycleLedgerPress([a, b], c)).toEqual([a, b, c]);
+    expect(cycleLedgerPress([a], a)).toEqual([]);
+    expect(cycleLedgerPress([a, b], a)).toEqual([b]);
+    expect(cycleLedgerPress([a, b, c], b)).toEqual([a, c]);
   });
 });
 
@@ -379,36 +377,31 @@ describe("the card's map: lines in hand and lines pressed open", () => {
     expect(numbers(cycleCardLines(cycle, ["e9", "sA"], "every"))).toEqual([2, 4]);
   });
 
-  test("a plain press on a closed tile opens that arc alone", () => {
-    expect(pressCycleCardTile(cycle, [], e1, false)).toEqual([e1]);
-    expect(pressCycleCardTile(cycle, [e1, e2], e5, false)).toEqual([e5]);
+  test("a press on a closed tile opens that arc beside the others", () => {
+    expect(pressCycleCardTile(cycle, [], e1)).toEqual([e1]);
+    expect(pressCycleCardTile(cycle, [e1, e2], e5)).toEqual([e1, e2, e5]);
   });
 
-  test("a plain press on an open arc's tile closes it: a line not in hand goes, a line in hand stays closed", () => {
-    const closed = pressCycleCardTile(cycle, [e1], e1, false);
+  test("a press on an open arc's tile closes it alone: a line not in hand goes, a line in hand stays closed", () => {
+    const closed = pressCycleCardTile(cycle, [e1], e1);
     expect(closed).toEqual([]);
     expect(numbers(cycleCardLines(cycle, closed, "every"))).toEqual([2, 4]);
-    const hand = pressCycleCardTile(cycle, [e2], e2, false);
-    expect(hand).toEqual([]);
-    expect(numbers(cycleCardLines(cycle, hand, "every"))).toEqual([2, 4]);
-  });
-
-  test("Shift on a closed tile opens it beside the others; Shift on an open tile closes them all", () => {
-    expect(pressCycleCardTile(cycle, [e1], e3, true)).toEqual([e1, e3]);
-    expect(pressCycleCardTile(cycle, [e1, e3, e4], e3, true)).toEqual([]);
+    const hand = pressCycleCardTile(cycle, [e2, e3], e2);
+    expect(hand).toEqual([e3]);
+    expect(numbers(cycleCardLines(cycle, hand, "every"))).toEqual([2, 3, 4]);
   });
 
   test("a press on a seal, or on a tile the cycle no longer holds, leaves the open arcs as they are", () => {
     const open = [e1, e2];
-    expect(pressCycleCardTile(cycle, open, "sA", false)).toBe(open);
-    expect(pressCycleCardTile(cycle, open, "e9", true)).toBe(open);
+    expect(pressCycleCardTile(cycle, open, "sA")).toBe(open);
+    expect(pressCycleCardTile(cycle, open, "e9")).toBe(open);
   });
 
   test("a press on a line follows the tile's rule", () => {
-    expect(pressCycleCardLine([], e2, false)).toEqual([e2]);
-    expect(pressCycleCardLine([e2], e2, false)).toEqual([]);
-    expect(pressCycleCardLine([e2], e4, true)).toEqual([e2, e4]);
-    expect(pressCycleCardLine([e2, e4], e4, true)).toEqual([]);
+    expect(pressCycleCardLine([], e2)).toEqual([e2]);
+    expect(pressCycleCardLine([e2], e2)).toEqual([]);
+    expect(pressCycleCardLine([e2], e4)).toEqual([e2, e4]);
+    expect(pressCycleCardLine([e2, e4], e4)).toEqual([e2]);
   });
 
   test("an arc that left the cycle is closed; nothing closed gives back the same array", () => {

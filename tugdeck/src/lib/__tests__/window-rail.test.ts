@@ -17,8 +17,10 @@ import {
   joinRail,
   lastingRail,
   migrateToWindowRail,
+  savedRail,
   splitRail,
 } from "../window-rail";
+import { deserialize, serialize } from "../../serialization";
 
 for (const componentId of ["wr-cards", "wr-layout"]) {
   registerCard({
@@ -152,6 +154,66 @@ describe("splitRail / joinRail", () => {
     validateDeckState(joined);
     expect(joined.cards.map((c) => c.id)).toEqual(["b-t1", "b-t2", "a-cards", "a-layout"]);
     expect(joined.activePaneId).toBe("b-p2");
+  });
+});
+
+describe("savedRail", () => {
+  const asks = { "wr-cards": { height: 400, members: ["wr-cards", "wr-layout"] } };
+  const withSession: DeckState = {
+    ...deck("a"),
+    railOffsets: { left: 12 },
+    sheetReservations: { "wr-cards": 200 },
+    openingBids: { "wr-layout": 150 },
+    railAsks: asks,
+  };
+
+  test("keeps a fitted card's ask beside the shares and drops every other session record", () => {
+    const { rail } = splitRail(withSession);
+    const saved = savedRail(rail);
+    expect(saved.railAsks).toEqual(asks);
+    expect(saved.railOffsets).toBeUndefined();
+    expect(saved.sheetReservations).toBeUndefined();
+    expect(saved.openingBids).toBeUndefined();
+    expect(saved.rails).toBe(rail.rails);
+  });
+
+  test("a save writes the ask and a relaunch reads it back, the shares untouched", () => {
+    const { deck: bare, rail } = splitRail(withSession);
+    const spaces: SpacesState = {
+      activeSpaceId: "s1",
+      spaces: [{ id: "s1", name: "One", deck: bare }],
+      rail: savedRail(rail),
+    };
+    const json = JSON.stringify(serialize(spaces));
+    const back = deserialize(json, 1600, 1000);
+    expect(back.rail?.railAsks).toEqual(asks);
+    expect(back.rail?.rails).toEqual(rail.rails);
+    const written = JSON.parse(json) as { rail: { imposition: { rails?: unknown } } };
+    expect(JSON.stringify(written.rail.imposition)).not.toContain("railAsks");
+  });
+
+  test("a malformed ask in a blob is dropped, a well-formed one kept", () => {
+    const { deck: bare, rail } = splitRail(withSession);
+    const blob = serialize({
+      activeSpaceId: "s1",
+      spaces: [{ id: "s1", name: "One", deck: bare }],
+      rail: lastingRail(rail),
+    }) as { rail: Record<string, unknown> };
+    blob.rail["railAsks"] = {
+      "wr-cards": { height: 400, members: ["wr-cards", "wr-layout"] },
+      "wr-layout": { height: -3, members: ["wr-cards", "wr-layout"] },
+      "wr-other": { height: 200, members: "wr-cards" },
+    };
+    const back = deserialize(JSON.stringify(blob), 1600, 1000);
+    expect(back.rail?.railAsks).toEqual(asks);
+  });
+
+  test("a blob with no ask restores none", () => {
+    const { deck: bare, rail } = splitRail(withSession);
+    const json = JSON.stringify(
+      serialize({ activeSpaceId: "s1", spaces: [{ id: "s1", name: "One", deck: bare }], rail: lastingRail(rail) }),
+    );
+    expect(deserialize(json, 1600, 1000).rail?.railAsks).toBeUndefined();
   });
 });
 

@@ -1606,13 +1606,17 @@ describe("a rail member's passing ask", () => {
     expect(railAsksWithout({ rb: asks.rb }, [...RAIL])).toBeUndefined();
   });
 
-  test("railRoomFor gives the rest, the room with every neighbour at its floor, and the height now", () => {
+  test("railRoomFor gives the rest, the room with every neighbour at its floor, the height now, and where the top holds", () => {
     registerRail();
-    expect(railRoomFor(railState(), "rb", RUN)).toEqual({ rest: 300, room: 700, now: 300, asked: false });
+    // The member below gives 200 before its floor, so rb's top holds up to 500.
+    expect(railRoomFor(railState(), "rb", RUN)).toEqual({ rest: 300, room: 700, now: 300, asked: false, below: 500, last: false });
     const asked = railState({ railAsks: { rb: { height: 450, members: [...RAIL] } } });
-    expect(railRoomFor(asked, "rb", RUN)).toEqual({ rest: 300, room: 700, now: 450, asked: true });
+    expect(railRoomFor(asked, "rb", RUN)).toEqual({ rest: 300, room: 700, now: 450, asked: true, below: 500, last: false });
     // The neighbours read the ask in their own `now`, and have no ask of their own.
-    expect(railRoomFor(asked, "rc", RUN)).toEqual({ rest: 300, room: 700, now: 150, asked: false });
+    // The last member has nothing below it: its every ask moves its top.
+    expect(railRoomFor(asked, "rc", RUN)).toEqual({ rest: 300, room: 700, now: 150, asked: false, below: 300, last: true });
+    // The first can grow into both members below before its top moves, up to its room.
+    expect(railRoomFor(railState(), "ra", RUN)?.below).toBe(700);
     // A card on no rail has no room to speak of.
     expect(railRoomFor(railState(), "card-ra", RUN)).toBeNull();
   });

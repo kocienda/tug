@@ -80,8 +80,9 @@ const START = `${FOOT} [data-slot="cycle-arc-verbs"] .tug-cycle-arc-start button
 const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
 const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 /** The Cycles & Arcs card's line for the ready entry, and the verbs in its foot. */
-const RAIL_LINE = '.arcs-section [data-slot="arcs-cycles"] [data-slot="cycle-arc-line"]';
-const RAIL_START = '.arcs-section [data-slot="arcs-cycles"] [data-slot="cycle-arc-verbs"] button';
+// An open cycle is a section of the card's accordion; a closed one's surface sits in the foot.
+const RAIL_LINE = '.arcs-section .tug-cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-line"]';
+const RAIL_START = '.arcs-section .tug-cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-verbs"] button';
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

@@ -56,6 +56,7 @@ import {
   wrapAsMainSpace,
 } from "./spaces";
 import { lastingRail, splitRail, type WindowRail } from "./lib/window-rail";
+import type { RailAsk } from "./layout-tree";
 import {
   clampSlot,
   isImpositionKind,
@@ -217,7 +218,11 @@ export function serialize(spaces: SpacesState): object {
   };
 }
 
-/** The window rail as a v4 deck body: its cards, its panes, and its imposition fields. */
+/**
+ * The window rail as a v4 deck body: its cards, its panes, and its imposition
+ * fields, and beside them — never inside the stored shares — a fitted card's
+ * rail ask, so the card comes back at the height it was left at.
+ */
 function serializeRail(rail: WindowRail): object {
   return {
     cards: rail.cards,
@@ -226,6 +231,7 @@ function serializeRail(rail: WindowRail): object {
       sidebars: rail.sidebars,
       ...(rail.rails !== undefined ? { rails: rail.rails } : {}),
     },
+    ...(rail.railAsks !== undefined ? { railAsks: rail.railAsks } : {}),
   };
 }
 
@@ -370,7 +376,29 @@ function parseSpaces(
     canvasWidth,
     canvasHeight,
   );
-  return { spaces, activeSpaceId, rail: lastingRail(splitRail(railDeck).rail) };
+  const rail = lastingRail(splitRail(railDeck).rail);
+  const railAsks = parseRailAsks((rawRail as Record<string, unknown>)["railAsks"]);
+  return { spaces, activeSpaceId, rail: railAsks !== undefined ? { ...rail, railAsks } : rail };
+}
+
+/**
+ * The rail asks a save wrote beside the rail: each a finite positive height
+ * and the members it was asked of, in order. An entry of any other shape is
+ * dropped; nothing here checks the members against the rail, because the
+ * first commit's sweep (`sweptRailAsks`) drops an ask whose rail has changed,
+ * and `railAllocationOf` ignores one until then.
+ */
+function parseRailAsks(raw: unknown): Readonly<Record<string, RailAsk>> | undefined {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const asks: Record<string, RailAsk> = {};
+  for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (entry === null || typeof entry !== "object") continue;
+    const { height, members } = entry as Record<string, unknown>;
+    if (typeof height !== "number" || !Number.isFinite(height) || height <= 0) continue;
+    if (!Array.isArray(members) || !members.every((m) => typeof m === "string")) continue;
+    asks[id] = { height, members: [...(members as string[])] };
+  }
+  return Object.keys(asks).length > 0 ? asks : undefined;
 }
 
 function parseDeckState(

@@ -211,6 +211,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         await openCycleOptions(rail, surface);
         expect((await cycleOptions(rail)).map((o) => o.label), "the menu offers the map, then Shelve, then Drop All…").toEqual([
           "Hide Map",
+          "Close All Arcs",
           "Shelve",
           "Drop All…",
         ]);

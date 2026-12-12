@@ -165,14 +165,13 @@ export function cycleLedgerKeeps(
 }
 
 /**
- * What a press on an arc's line leaves open in its cycle. A plain press opens
- * that arc alone, closing the others, or closes it if it was open. A press
- * with Shift opens it beside the others, or, on an open arc, closes them all.
+ * What a press on an arc's line leaves open in its cycle: that arc toggled,
+ * and nothing else. Nothing closes because something else opened, and no
+ * modifier changes the rule; closing every arc at once is the cycle menu's
+ * Close All Arcs.
  */
-export function cycleLedgerPress(open: readonly string[], key: string, extend: boolean): readonly string[] {
-  const was = open.includes(key);
-  if (extend) return was ? [] : [...open, key];
-  return was ? open.filter((k) => k !== key) : [key];
+export function cycleLedgerPress(open: readonly string[], key: string): readonly string[] {
+  return open.includes(key) ? open.filter((k) => k !== key) : [...open, key];
 }
 
 // ---------------------------------------------------------------------------
@@ -198,23 +197,21 @@ export function cycleCardLines(
 
 /**
  * What a press on a tile of the card's map leaves open in its cycle: the
- * ledger's rule ({@link cycleLedgerPress}) keyed by tile, with the map's
- * Shift. A plain press opens that arc alone or closes it; Shift opens it
- * beside the others or, on an open arc, closes them all. A key that is not
- * one of the cycle's entries (a seal's) leaves the open arcs as they are.
+ * ledger's rule ({@link cycleLedgerPress}) keyed by tile: that arc's line
+ * toggled, and nothing else. A key that is not one of the cycle's entries (a
+ * seal's) leaves the open arcs as they are.
  */
 export function pressCycleCardTile(
   read: Pick<CycleRead, "entries">,
   open: readonly string[],
   key: string,
-  shift: boolean,
 ): readonly string[] {
-  return read.entries.some((e) => e.key === key) ? cycleLedgerPress(open, key, shift) : open;
+  return read.entries.some((e) => e.key === key) ? cycleLedgerPress(open, key) : open;
 }
 
 /** What a press on an arc's line under the card's map leaves open: the tile's rule, on the line's arc. */
-export const pressCycleCardLine = (open: readonly string[], key: string, shift: boolean): readonly string[] =>
-  cycleLedgerPress(open, key, shift);
+export const pressCycleCardLine = (open: readonly string[], key: string): readonly string[] =>
+  cycleLedgerPress(open, key);
 
 /**
  * The open arcs the read still holds: an arc that left the cycle is closed.

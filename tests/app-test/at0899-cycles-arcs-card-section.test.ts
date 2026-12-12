@@ -37,13 +37,17 @@
  *   - the card has one vertical scroller: the card root is the only element
  *     inside it that can scroll up and down;
  *   - a second press on the tile closes the arc and takes its line away;
- *   - a press with Shift opens an arc beside the one open, each on its own
- *     line, and a press with Shift on an open arc closes them all;
+ *   - a press on another tile opens that arc beside the one open, each on
+ *     its own line, and the menu's Close All Arcs closes them all (a plain
+ *     press once opened one arc alone, and Shift was the way round it;
+ *     `briefs/cycles-card-accordion-brief.md` [B04], [B05], [B07]), and
+ *     Option-press on a line opens every line of the cycle, or on an open
+ *     one closes them all;
  *   - the name line leads with the ringed CYCLE badge;
  *   - the menu's Hide Map puts the map away and leaves the arc in hand's
  *     line, and Show Map brings it back;
- *   - a press on the name line folds the cycle to that line, map and lines
- *     put away, and a second press unfolds it.
+ *   - a press on the name line closes the cycle's section to that line, map
+ *     and lines put away, and a second press opens it.
  *
  * The cycle's own parts on the card are read into the `cycles-arcs-card`
  * style census once its row is opened.
@@ -53,6 +57,7 @@
  * @covers tugdeck/src/components/arcs/arcs-projection.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
+ * @covers tugdeck/src/components/tugways/tug-accordion.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.css
@@ -97,7 +102,8 @@ const CYCLE_NAME = "at0899-cycle";
 
 const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
-const PIN = `${SURFACE} [data-slot="cycle-surface-pin"]`;
+// The name line is the cycle section's sticky header.
+const PIN = `${SURFACE} > .tug-accordion-header`;
 const OPTIONS = cycleOptionsButton(SURFACE);
 const FOOT = `${SURFACE} [data-slot="cycle-rail-foot"]`;
 const MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
@@ -226,7 +232,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
              count: text(${JSON.stringify(`${PIN} [data-slot="cycle-surface-landed"]`)}),
              options: all(${JSON.stringify(OPTIONS)}).length,
              entries: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-asset") ?? ""),
-             states: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-state") ?? ""),
+             states: all(${JSON.stringify(ENTRIES)}).map((el) => el.getAttribute("data-entry-state") ?? ""),
              titles: all(${JSON.stringify(`${ENTRIES} [data-slot="cycle-arc-title"]`)}).map((el) => (el.textContent ?? "").trim()),
              open: all(${JSON.stringify(`${ENTRIES}[data-open="true"]`)}).map((el) => el.getAttribute("data-asset") ?? ""),
              sketchRows: all(${JSON.stringify(`${ASSETS}[data-kind="sketch"]`)}).length,
@@ -266,6 +272,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         await openCycleOptions(card, SURFACE);
         expect(await cycleOptions(card), "the menu offers the map, then Shelve and Drop All").toEqual([
           { id: "map", label: "Hide Map" },
+          { id: "close-arcs", label: "Close All Arcs" },
           { id: "shelve", label: "Shelve" },
           { id: "drop-all", label: "Drop All…" },
         ]);
@@ -418,21 +425,35 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         expect(folded.project, "the cycle still names its project").toBe(basename(projectDir()));
         expect(folded.foot, "and no row stands at its foot").toBe(0);
 
-        // ── Shift opens an arc beside the others, and on an open arc closes them all
+        // ── A press opens an arc beside the others; Close All Arcs closes them all
         const openOf = `Array.from(document.querySelectorAll(${JSON.stringify(`${ENTRIES}[data-open="true"]`)})).map((el) => el.getAttribute("data-asset")).join(",")`;
         await card.click(tileOf(2));
         await card.waitForCondition<boolean>(`${openOf} === "e2"`, { timeoutMs: 10000 });
-        await card.click(tileOf(3), { shiftKey: true });
+        await card.click(tileOf(3));
         await card.waitForCondition<boolean>(`${openOf} === "e2,e3"`, { timeoutMs: 10000 });
         const both = await card.evalJS<Glance>(readGlance);
-        note(`shift-opened: ${JSON.stringify(both)}`);
-        expect(both.entries, "a Shift press opens the arc beside the one open, each on its line").toEqual(["e1", "e2", "e3"]);
+        note(`opened beside: ${JSON.stringify(both)}`);
+        expect(both.entries, "a press opens the arc beside the one open, each on its line").toEqual(["e1", "e2", "e3"]);
         expect(both.open, "both arcs are open").toEqual(["e2", "e3"]);
-        await card.click(tileOf(2), { shiftKey: true });
+        await chooseCycleOption(card, SURFACE, "close-arcs");
         await card.waitForCondition<boolean>(`${openOf} === ""`, { timeoutMs: 10000 });
         const none = await card.evalJS<Glance>(readGlance);
-        expect(none.entries, "a Shift press on an open arc closes them all, back to the arc in hand").toEqual(["e1"]);
+        expect(none.entries, "Close All Arcs closes them all, back to the arc in hand").toEqual(["e1"]);
         expect(none.open, "nothing is open").toEqual([]);
+
+        // ── Option-press does every line of the cycle at once ──────────────
+        // The accelerator for the menu rows: on a closed line it opens every
+        // line of the cycle, and on an open one it closes them all.
+        const optionPress = (n: number): string =>
+          `document.querySelector(${JSON.stringify(lineOf(n))}).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true }))`;
+        await card.click(tileOf(2));
+        await card.waitForCondition<boolean>(`${openOf} === "e2"`, { timeoutMs: 10000 });
+        await card.evalJS<boolean>(optionPress(1));
+        await card.waitForCondition<boolean>(`${openOf} === "e1,e2"`, { timeoutMs: 10000 });
+        await card.evalJS<boolean>(optionPress(1));
+        await card.waitForCondition<boolean>(`${openOf} === ""`, { timeoutMs: 10000 });
+        const swept = await card.evalJS<Glance>(readGlance);
+        expect(swept.entries, "Option-press on an open line closes every line, back to the arc in hand").toEqual(["e1"]);
 
         // ── The badge, the map toggle, and the fold ────────────────────────
         const parts = `({ map: document.querySelectorAll(${JSON.stringify(MAP)}).length, lines: document.querySelectorAll(${JSON.stringify(ENTRIES)}).length })`;

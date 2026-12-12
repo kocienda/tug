@@ -76,6 +76,18 @@
   outline-offset: -2px;
 }
 
+/* On the card the line is the header of the arc's section: the face lays
+   out as the shade's line does, and the accordion draws the press, the
+   hover and the chevron. */
+.tug-cycle-arc-face {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-block: var(--tug-space-xs);
+}
+
 /* The number, left in its column, so its edge is the line's edge. A dot for
    something that needs the user stands beside it, inside the column. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
@@ -158,13 +170,16 @@
   white-space: nowrap;
 }
 
-.tug-cycle-arc[data-state="running"] .tug-cycle-arc-title {
+.tug-cycle-arc[data-state="running"] .tug-cycle-arc-title,
+.tug-cycle-arc[data-entry-state="running"] .tug-cycle-arc-title {
   font-weight: var(--tug-font-weight-semibold);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .tug-cycle-arc[data-state="joined"] .tug-cycle-arc-title,
 .tug-cycle-arc[data-state="waiting"] .tug-cycle-arc-title,
+.tug-cycle-arc[data-entry-state="joined"] .tug-cycle-arc-title,
+.tug-cycle-arc[data-entry-state="waiting"] .tug-cycle-arc-title,
 .tug-cycle-arc[data-muted] .tug-cycle-arc-title {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }

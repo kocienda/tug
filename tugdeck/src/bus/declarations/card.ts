@@ -423,7 +423,8 @@ export const cardRailAsk = defineSharedStore<number | null>({
 /**
  * A seated rail member's room, as the shell reads it (`CardDeck.railRoomOf`):
  * its height at rest, the most it could stand at with every neighbour at its
- * floor, its height now, and whether an ask of its stands. Null for a card
+ * floor, its height now, whether an ask of its stands, and where its top edge
+ * holds (`below`, `last`). Null for a card
  * that is not a seated member of a shared rail. Set beside `card.context`,
  * on every deck change and at a page's hello.
  */
@@ -431,7 +432,7 @@ export const cardRailRoom = defineSharedStore<RailRoom | null>({
   key: "card.railRoom",
   owner: "shell",
   scope: { card: true },
-  codec: nullable(obj({ rest: num, room: num, now: num, asked: bool })),
+  codec: nullable(obj({ rest: num, room: num, now: num, asked: bool, below: num, last: bool })),
   initial: null,
 });
 

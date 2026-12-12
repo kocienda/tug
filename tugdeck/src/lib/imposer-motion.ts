@@ -299,6 +299,65 @@ function solverFor(
   });
 }
 
+/** The CSS easing keywords, as their cubic-bézier control points. */
+const EASING_KEYWORDS: Record<string, readonly [number, number, number, number]> = {
+  linear: [0, 0, 1, 1],
+  ease: [0.25, 0.1, 0.25, 1],
+  "ease-in": [0.42, 0, 1, 1],
+  "ease-out": [0, 0, 0.58, 1],
+  "ease-in-out": [0.42, 0, 0.58, 1],
+};
+
+/** A CSS easing's control points: a keyword or `cubic-bezier(…)`, else `ease`. */
+function easingPoints(easing: string): readonly [number, number, number, number] {
+  const text = easing.trim().toLowerCase();
+  const keyword = EASING_KEYWORDS[text];
+  if (keyword !== undefined) return keyword;
+  const m = /^cubic-bezier\(\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^)]+)\)$/.exec(text);
+  if (m !== null) {
+    const p = [m[1], m[2], m[3], m[4]].map(Number.parseFloat);
+    if (p.every(Number.isFinite)) return [p[0], p[1], p[2], p[3]];
+  }
+  return EASING_KEYWORDS.ease;
+}
+
+/** One coordinate of a unit cubic bézier through (0,0), (a,·), (b,·), (1,1) at `t`. */
+function bezierAt(a: number, b: number, t: number): number {
+  const u = 1 - t;
+  return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t;
+}
+
+/**
+ * A CSS easing played as a curve of this module's form: progress samples
+ * evenly spaced in time over `durationMs`, so a call site that plays recipes
+ * under a `linear` keyword plays it the same way.
+ *
+ * It is what lets a frame in the shell move on the very clock a section in a
+ * card's page animates on: the section's `animation-timing-function` and
+ * duration are read off its tokens, and the frame plays them here. Sixty
+ * samples is the resolution the spring recipes carry.
+ */
+export function easingKeyframes(easing: string, durationMs: number): MotionCurve {
+  const [x1, y1, x2, y2] = easingPoints(easing);
+  const samples = 60;
+  const progress: number[] = [];
+  for (let i = 0; i <= samples; i += 1) {
+    const x = i / samples;
+    // Solve x(t) = x by bisection: x(t) is monotone for control x in [0, 1].
+    let lo = 0;
+    let hi = 1;
+    for (let k = 0; k < 24; k += 1) {
+      const mid = (lo + hi) / 2;
+      if (bezierAt(x1, x2, mid) < x) lo = mid;
+      else hi = mid;
+    }
+    progress.push(bezierAt(y1, y2, (lo + hi) / 2));
+  }
+  progress[0] = 0;
+  progress[samples] = 1;
+  return { progress, durationMs: Math.max(1, durationMs) };
+}
+
 /**
  * The normalized progress a curve had reached `elapsedMs` into its playback.
  *

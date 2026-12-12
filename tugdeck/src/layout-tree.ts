@@ -546,9 +546,11 @@ export interface DeckState {
    * commit that moves them drops it (`sweptRailAsks`, at every notify), so
    * the same members coming back in the same order never bring it back.
    *
-   * Session state only, and never serialized, for the reservation's reason:
-   * an ask answers a press in this session, and a restored one would hold a
-   * neighbour short for rows nobody has open.
+   * Saved with the window rail, beside its shares and never in them
+   * (`savedRail`), and restored at launch: the card's open sections are
+   * restored too, so the ask holds the neighbours short for rows that are
+   * open, as it did when it was left. A rail whose members changed while the
+   * app was closed drops it at the first commit (`sweptRailAsks`).
    *
    * Absent, rather than empty, when nobody is asking: the field goes away with
    * its last entry, so absence is the one reading of "no ask".

@@ -53,7 +53,8 @@
    its parts stand a section apart. The shade has the width, so its gutter
    is wider; nothing else differs. On both, an arc's number column holds
    the arc's tile. */
-.tug-cycle-rail {
+.tug-cycle-rail,
+.tug-cycle-rail-section {
   --tugx-cycle-surface-gutter: var(--tug-space-lg);
   /* An arc's line leads with the arc's tile, at the map's compact width
      (`CYCLE_MAP_MEASURES.compact.tileW`). */

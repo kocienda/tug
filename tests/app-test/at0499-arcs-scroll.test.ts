@@ -71,7 +71,8 @@ const ARC_NAMES = Array.from(
 const LAST_ARC = ARC_NAMES[ARC_NAMES.length - 1] ?? "";
 
 const CARD = '.arcs-section';
-const LIST = `${CARD} .tug-list-view.arcs-list`;
+// The loose arcs' list is the Arcs section's own accordion.
+const LIST = `${CARD} .tug-accordion.arcs-list`;
 const ROWS = `${CARD} [data-slot="arc-document-row"]`;
 const LAST_ROW = `${CARD} [data-slot="arc-document-row"][data-arc="${LAST_ARC}"]`;
 

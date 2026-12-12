@@ -19,7 +19,7 @@
 import { Subscribable } from "./lib/subscribable";
 import type { DeckState } from "./layout-tree";
 import { activeSpaceTheme, type SpaceRecord, type SpacesSnapshot, type SpacesState } from "./spaces";
-import { lastingRail, splitRail } from "./lib/window-rail";
+import { savedRail, splitRail } from "./lib/window-rail";
 import { preloadTheme } from "./contexts/theme-provider";
 
 export class SpacesStore extends Subscribable {
@@ -185,7 +185,7 @@ export class SpacesStore extends Subscribable {
   persistable(liveDeck: DeckState): SpacesState {
     const { deck: activeDeck, rail } = splitRail(liveDeck);
     return {
-      rail: lastingRail(rail),
+      rail: savedRail(rail),
       spaces: this.records.map((space) => ({
         id: space.id,
         name: space.name,

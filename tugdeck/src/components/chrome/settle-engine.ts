@@ -125,6 +125,7 @@ import {
   dispatchImposerSettleEnd,
 } from "@/lib/settle-notice";
 import {
+  easingKeyframes,
   motionForwardVelocityLimit,
   motionKeyframes,
   motionLaunchVelocity,
@@ -151,6 +152,7 @@ import {
   type SlotMode,
   IMPOSITION_SETTLE_MS,
   readSettleMs,
+  readSectionMotion,
   PANE_ENTER_RISE_PX,
   type SidebarSide,
 } from "@/lib/layout-imposer";
@@ -2782,14 +2784,26 @@ export function useSettleEngine({
     // recipe, so that at any instant exactly one kind of thing is moving.
     // Built lazily, because the everyday settle has no resize beat and a
     // curve nobody plays is a spring solved for nothing.
+    // Whether this settle's room beat is a rail ask's alone — a rail card
+    // fitting to a section — and so plays on the section's clock. Decided
+    // where the fused flag is, below, before any room beat is built.
+    let roomOnSection = false;
     const beatCurves: Partial<Record<BeatKind, MotionCurve>> = {};
     const beatCurve = (kind: BeatKind): MotionCurve => {
       const cached = beatCurves[kind];
       if (cached !== undefined) return cached;
-      const built = motionKeyframes(BEAT_RECIPE[kind], {
-        nominalMs: duration,
-        initialVelocity: beatLaunchVelocity(kind, launch),
-      });
+      // A rail ask's room beat is the frame fitting to a section a press
+      // opened or closed in the card, so it plays on the section's own
+      // duration and easing, read off the accordion's tokens: the frame's
+      // edge and the section's move as one, on one number to tune.
+      const section = kind === "room" && roomOnSection ? readSectionMotion(el, getTugTiming()) : null;
+      const built =
+        section !== null
+          ? easingKeyframes(section.easing, section.durationMs)
+          : motionKeyframes(BEAT_RECIPE[kind], {
+              nominalMs: duration,
+              initialVelocity: beatLaunchVelocity(kind, launch),
+            });
       beatCurves[kind] = built;
       return built;
     };
@@ -2992,6 +3006,7 @@ export function useSettleEngine({
     // The everyday arrangement change — neither arriving nor departing — is
     // never fused and keeps its shrink/move/grow partition exactly.
     const fused = hasArrival || hasDeparture;
+    roomOnSection = !fused && holdPlan.railAsked.size > 0 && holdPlan.survivors.size === 0;
     const traveled: Array<Record<string, number | string>> = [];
     // The frames this pass holds at their final height, announced to their
     // interiors once every hold is written, so what each reads is the

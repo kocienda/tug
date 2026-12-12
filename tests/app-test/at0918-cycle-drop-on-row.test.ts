@@ -180,7 +180,8 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         const readLines = `(() => Array.from(document.querySelectorAll(${JSON.stringify(ASSETS)})).map((el) => ({
           key: el.getAttribute("data-asset") ?? "",
           kind: el.getAttribute("data-kind"),
-          state: el.getAttribute("data-state"),
+          // The entry's state; on the card data-state is its section's, open or closed.
+          state: el.getAttribute("data-entry-state"),
           open: el.getAttribute("data-open") === "true",
           drop: el.querySelectorAll('[data-slot="cycle-surface-drop"] button').length,
           refused: (el.querySelector('[data-slot="cycle-surface-drop-refused"]')?.textContent ?? "").trim(),
@@ -255,7 +256,7 @@ describe.skipIf(!SHOULD_RUN)("AT0918: Drop stands with what it drops, and settle
         });
         await card.click(drop("e2"));
         await card.waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(row("e2"))})?.getAttribute("data-state") === "dropped"`,
+          `document.querySelector(${JSON.stringify(row("e2"))})?.getAttribute("data-entry-state") === "dropped"`,
           { timeoutMs: 10000 },
         );
         const afterEntry = await card.evalJS<Line[]>(readLines);

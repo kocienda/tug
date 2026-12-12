@@ -3,7 +3,8 @@
  *
  * The menu is a `TugPopupMenu`: its trigger opens on a real pointer press,
  * so it is pressed natively, and its items carry `data-item-id`. The ids
- * are the card's own: `map` (Hide Map / Show Map), `shelve` and `drop-all`.
+ * are the card's own: `map` (Hide Map / Show Map), `close-arcs` (Close All
+ * Arcs), `shelve` and `drop-all`.
  *
  * @module tests/app-test/cycle-rail-options-fixture
  */

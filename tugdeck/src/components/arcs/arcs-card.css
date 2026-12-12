@@ -19,44 +19,54 @@
   min-width: 0;
 }
 
-/* The `[data-slot]` is carried for the specificity, not for the match: the
-   padding this overrides is `tug-list-row.css`'s own shorthand, and equal
-   specificity would leave the winner to import order. */
-.arcs-row[data-slot] {
+/* ── The accordion ──────────────────────────────────────────────────────────
+   The card is one accordion of sections. Its headers stick to the top of the
+   scroller, painting the card's own ground, which the card publishes as the
+   ambient surface they read. */
+.arcs-accordion {
+  --tugx-ambient-surface: var(--tug7-surface-global-primary-normal-content-rest);
   min-width: 0;
-  /* Symmetric inline air, against `TugListRow`'s own asymmetry.
-
-     Every row reserves a leading focus gutter on top of its inline padding,
-     which is right for a list of labels: the text starts past the gutter and
-     the row's own edge is nowhere in the reading. An arc block is not a label
-     — it is two identities held apart by a hairline, and the eyebrow's ends
-     ARE its composition. With the trailing edge a gutter tighter than the
-     leading one, the worker atom sat nearer the row's edge than the arc pill
-     did, and the pair read as leaning. The end takes the gutter back. */
-  padding-inline-end: calc(
-    var(--tugx-list-row-padding-inline) + var(--tugx-list-row-indicator-gutter)
-  );
 }
 
-/* A row that opens nothing must not look as though it opens something.
-
-   Activation fronts the card working this arc and reveals its Changes shade,
-   so it only means anything for an arc whose worker has a card open here — and
-   the common case in a list of every arc in every project is a row with
-   nowhere to go. The flush row's own hover wash is the promise; the pointer
-   cursor is the invitation. An activatable row keeps both (they are
-   `tug-list-row.css`'s, not restated here); an inert row is quiet, because a
-   dead click on something that looked live is the failure this rule prevents.
-   A row that never invited the press owes no refusal ([L06]). */
-/* The `data-slot` is carried for the specificity, not for the match: the rule
-   it overrides is `tug-list-row.css`'s own flush hover, and equal specificity
-   would leave the winner to import order. */
-.arcs-row[data-slot="arcs-row"]:not([data-activatable="true"]):hover:not([data-disabled="true"]) {
-  background-color: transparent;
+/* A header's name for a reader, where its line is drawn beside the trigger
+   rather than in it: the trigger holds the chevron and these words. */
+.arcs-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.arcs-row[data-activatable="true"] {
-  cursor: pointer;
+/* Arcs, Shelved, Completed and Dropped: a header in the labels' small caps,
+   its title and its count, ruled off from what stands above it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-section-item > .tug-accordion-header {
+  padding-block: var(--tug-space-sm);
+  padding-inline: var(--tug-space-md);
+  border-top: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* A loose arc's row: the chevron, then the block and what stands under it.
+   The chevron stands on the block's first line, which the block's own air
+   puts a step down. */
+.arcs-row > .tug-accordion-header {
+  gap: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
+}
+
+.arcs-row > .tug-accordion-header > .tug-accordion-trigger {
+  padding-block-start: var(--tug-space-md);
 }
 
 .arcs-block {
@@ -174,42 +184,10 @@
   display: none;
 }
 
-/* ── Cycles ─────────────────────────────────────────────────────────────────
-   Each cycle is a `CycleSurface`, which draws itself and keeps its own tokens
-   ([L20]). What is here is the column the surfaces stand in, above the loose
-   arcs. */
-.arcs-cycles {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 /* ── Shelved ────────────────────────────────────────────────────────────────
-   The disclosure at the card's foot: a head that folds, and under it one row
-   per shelved cycle. It is the card's own, in the card's secondary voice: a
-   shelved cycle is out of view, and its row is where it is brought back. */
-.arcs-shelved {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border-top: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-}
-
-/* The head is the whole press: the chevron, the word and the count. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.arcs-shelved-head {
-  display: flex;
-  align-items: center;
-  gap: var(--tug-space-xs);
-  padding-block: var(--tug-space-sm);
-  padding-inline: var(--tug-space-md);
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
+   A section at the card's foot, closed at first, with one row per shelved
+   cycle. It is the card's own, in the card's secondary voice: a shelved
+   cycle is out of view, and its row is where it is brought back. */
 
 .arcs-shelved-title {
   font-size: var(--tug-font-size-2xs);
@@ -284,16 +262,20 @@
 }
 
 /* ── Completed and Dropped ──────────────────────────────────────────────────
-   The folds of closed cycles after Shelved. Each is the Shelved fold in its
-   head, its rule and its type; a row is a press that opens the cycle's whole
-   ledger beneath it, and carries no control. */
-.arcs-closed-item {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+   The sections of closed cycles after Shelved. Each is the Shelved section in
+   its header, its rule and its type; inside, each closed cycle is a section
+   whose header is its row and whose content is the cycle's whole ledger. */
+.arcs-closed-item > .tug-accordion-header {
+  gap: var(--tug-space-xs);
+  padding-inline: var(--tug-space-md);
 }
 
-/* The row is the whole press: its name, project, what landed and when. */
+.arcs-closed-item > .tug-accordion-header > .tug-accordion-trigger {
+  padding-block-start: var(--tug-space-xs);
+}
+
+/* The row: its name, project, what landed and when. A press on it off the
+   name opens the cycle. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .arcs-closed-row {
   display: flex;
@@ -301,19 +283,11 @@
   gap: var(--tug-space-2xs);
   min-width: 0;
   padding-block: var(--tug-space-xs);
-  padding-inline: var(--tug-space-md);
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
 .arcs-closed-ledger {
   min-width: 0;
-  padding-block-end: var(--tug-space-sm);
-  padding-inline: var(--tug-space-md);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */

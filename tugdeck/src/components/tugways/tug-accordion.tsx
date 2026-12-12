@@ -4,7 +4,25 @@
  * Wraps @radix-ui/react-accordion. Supports single and multiple open modes,
  * chevron rotation indicator, variant-driven border styles (separator, outline,
  * inset, plain), and TugBox disabled cascade. Animation uses CSS keyframes
- * with Radix's content-height variable.
+ * with Radix's content-height variable, timed by component tokens that scale
+ * with `--tug-timing`.
+ *
+ * ## Headers
+ *
+ * A header is the trigger (a Radix `<button>`) and, beside it, an optional
+ * `controls` cell for live controls — a menu, a verb row, an atom — which are
+ * never nested inside the button. A press anywhere on the header that is not on
+ * one of those controls toggles the section, so the whole row is the target.
+ * The chevron leads or trails (`chevron`); headers may stick to the top of the
+ * scroll container (`stickyHeaders`).
+ *
+ * ## Option-press
+ *
+ * On a multiple-open accordion, an Option-press on a header moves every sibling
+ * the way the pressed section moves — open all, or close all — as a macOS
+ * outline does. The rules live in `tug-accordion-press.ts`. A modifier is an
+ * accelerator, never the only door: a surface that offers bulk moves names them
+ * in its own menu.
  *
  * Per [L11], TugAccordion is a control: when the user expands or collapses
  * an item, it dispatches a `toggleSection` action through the responder
@@ -42,7 +60,8 @@ import React, {
   useState,
 } from "react";
 import * as Accordion from "@radix-ui/react-accordion";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { multiToggled, siblingsToggled, singleToggled } from "./tug-accordion-press";
 import { cn } from "@/lib/utils";
 import { useTugBoxDisabled } from "./internal/tug-box-context";
 import { useControlDispatch } from "./use-control-dispatch";
@@ -76,12 +95,21 @@ interface AccordionFocusContextValue {
   scopeIdFor: (value: string) => string;
   /** Move the cursor to a header (e.g. a pointer click). */
   notifyCursor: (value: string) => void;
+  /** Where the chevron sits. */
+  chevron: TugAccordionChevron;
+  /**
+   * Toggle a section from a header press. `allSiblings` (an Option-press) moves
+   * every sibling with it on a multiple-open accordion.
+   */
+  pressHeader: (value: string, allSiblings: boolean) => void;
 }
 
 const AccordionFocusContext = React.createContext<AccordionFocusContextValue>({
   focusEngineActive: false,
   scopeIdFor: () => "",
   notifyCursor: () => {},
+  chevron: "trailing",
+  pressHeader: () => {},
 });
 
 // ---- TugAccordion Props (discriminated union) ----
@@ -120,6 +148,9 @@ export interface TugAccordionMultipleProps {
 /** Border variant for the accordion. */
 export type TugAccordionVariant = "separator" | "outline" | "inset" | "plain";
 
+/** Where a header's chevron sits: after the line (default) or before it, as an outline's twist. */
+export type TugAccordionChevron = "trailing" | "leading";
+
 /** How much room a trigger takes: a padded row, or one line of its own text. */
 export type TugAccordionDensity = TugDensity;
 
@@ -143,6 +174,32 @@ export interface TugAccordionSharedProps
    * @default "regular"
    */
   density?: TugAccordionDensity;
+  /**
+   * Where each header's chevron sits. `leading` draws an outline's twist before
+   * the line — pointing right when closed, down when open — for an accordion
+   * whose headers carry controls at their trailing edge.
+   * @selector [data-chevron="leading"]
+   * @default "trailing"
+   */
+  chevron?: TugAccordionChevron;
+  /**
+   * Headers stick to the top of the nearest scroll container while their
+   * section scrolls under them. The header paints the ambient surface so the
+   * content passes beneath it. An `outline` or `inset` variant clips its
+   * items, which defeats sticking; use `separator` or `plain`.
+   * @selector [data-sticky-headers]
+   * @default false
+   */
+  stickyHeaders?: boolean;
+  /**
+   * The inset a section's content stands in. `regular` (default) pads it
+   * from the header and the edges; `none` draws it flush, for a host whose
+   * content lays out its own edges (a card of nested sections). This
+   * accordion's own sections only: a nested accordion chooses for itself.
+   * @selector [data-content-inset="none"]
+   * @default "regular"
+   */
+  contentInset?: "regular" | "none";
   /**
    * Disables all items. Merges with TugBox disabled cascade.
    * @selector [data-disabled]
@@ -222,6 +279,9 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
     const {
       variant = "separator",
       density = "regular",
+      chevron = "trailing",
+      stickyHeaders = false,
+      contentInset = "regular",
       disabled = false,
       senderId,
       className,
@@ -342,6 +402,8 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
     );
 
     // Enabled trigger headers in DOM order (each carries `data-accordion-value`).
+    // This accordion's own: a nested accordion's headers sit inside a section's
+    // content, in that section's focus mode, and are never this cursor's.
     const enabledTriggers = useCallback((): HTMLElement[] => {
       const root = rootRef.current;
       if (!root) return [];
@@ -349,6 +411,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
         root.querySelectorAll<HTMLElement>("[data-accordion-value]"),
       ).filter(
         (el) =>
+          el.closest(".tug-accordion") === root &&
           !(el as HTMLButtonElement).disabled &&
           el.getAttribute("aria-disabled") !== "true",
       );
@@ -368,20 +431,50 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
     const toggleSection = useCallback(
       (value: string) => {
         if (props.type === "single") {
-          handleSingleValueChange(effectiveValue === value ? "" : value);
+          handleSingleValueChange(singleToggled(effectiveValue as string, value));
         } else {
-          const arr = effectiveValue as string[];
-          handleMultiValueChange(
-            arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value],
-          );
+          handleMultiValueChange(multiToggled(effectiveValue as string[], value));
         }
       },
       [props.type, effectiveValue, handleSingleValueChange, handleMultiValueChange],
     );
 
+    // The sections of THIS accordion a press could open, in order — never a
+    // nested accordion's, which sit inside a section's content, and never a
+    // disabled section or one with nothing to open (`empty`).
+    const siblingValues = useCallback((): string[] => {
+      const root = rootRef.current;
+      if (!root) return [];
+      return Array.from(
+        root.querySelectorAll<HTMLElement>(".tug-accordion-item"),
+      )
+        .filter(
+          (el) =>
+            el.closest(".tug-accordion") === root &&
+            !el.hasAttribute("data-disabled") &&
+            !el.hasAttribute("data-empty"),
+        )
+        .map((el) => el.getAttribute("data-accordion-item-value") ?? "")
+        .filter((v) => v !== "");
+    }, []);
+
+    // A header press: one section, or (Option, multiple-open) every sibling.
+    const pressHeader = useCallback(
+      (value: string, allSiblings: boolean) => {
+        if (allSiblings && props.type === "multiple") {
+          handleMultiValueChange(
+            siblingsToggled(effectiveValue as string[], siblingValues(), value),
+          );
+          return;
+        }
+        toggleSection(value);
+      },
+      [props.type, effectiveValue, siblingValues, handleMultiValueChange, toggleSection],
+    );
+
     // The section content's first engine focusable (only present when open).
     const sectionFirstFocusable = useCallback((triggerEl: Element | null): Element | null => {
-      const item = triggerEl?.closest('[data-slot="tug-accordion-item"]');
+      const item = triggerEl?.closest(".tug-accordion-item");
       return item?.querySelector("[data-tug-focusable]") ?? null;
     }, []);
 
@@ -476,6 +569,8 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
       focusEngineActive,
       scopeIdFor,
       notifyCursor,
+      chevron,
+      pressHeader,
     };
 
     // Build Radix-compatible props with effectiveDisabled, our internal
@@ -523,6 +618,9 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
         ref={setRootRef}
         data-slot="tug-accordion"
         data-density={density === "compact" ? "compact" : undefined}
+        data-chevron={chevron === "leading" ? "leading" : undefined}
+        data-sticky-headers={stickyHeaders ? "" : undefined}
+        data-content-inset={contentInset === "none" ? "none" : undefined}
         className={cn(
           "tug-accordion",
           `tug-accordion-${variant}`,
@@ -549,6 +647,15 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
  * TugAccordionItem
  * ---------------------------------------------------------------------------*/
 
+/**
+ * What counts as a live control in a header's controls cell: a press that lands
+ * in one is that control's, and never toggles the section. A control that is
+ * not one of these elements opts in with `data-accordion-press="own"`.
+ */
+const HEADER_LIVE_CONTROL =
+  'button, a[href], input, select, textarea, [role="button"], [role="menuitem"], ' +
+  '[role="link"], [contenteditable="true"], [data-accordion-press="own"]';
+
 /** TugAccordionItem props. */
 export interface TugAccordionItemProps {
   /** Unique identifier for this item within the accordion. */
@@ -570,10 +677,46 @@ export interface TugAccordionItemProps {
   disabled?: boolean;
   /** Additional CSS class names. */
   className?: string;
+  /**
+   * The item's `data-slot`, for a host whose item is also one of its own
+   * named parts (a cycle, an arc line). The accordion finds its items by
+   * their `tug-accordion-item` class, never by this slot.
+   * @default "tug-accordion-item"
+   */
+  "data-slot"?: string;
+  /**
+   * Live controls drawn at the header's trailing edge, beside the trigger and
+   * never inside it — an options menu, a verb row, an atom. A press on one of
+   * them is the control's own; a press anywhere else on the header toggles the
+   * section.
+   * @selector [data-has-controls] on the header
+   */
+  controls?: React.ReactNode;
+  /**
+   * Which part of the header takes the row. `trigger` (default) gives the
+   * trigger the width and the controls their own size at the trailing edge;
+   * `controls` shrinks the trigger to its chevron and gives the controls the
+   * rest, for a header whose line is itself made of live parts (atoms, a verb
+   * row) that must not sit inside the trigger's button.
+   * @selector [data-fill="controls"] on the header
+   * @default "trigger"
+   */
+  fill?: "trigger" | "controls";
+  /**
+   * The section has nothing to open. The header keeps its chevron, dimmed, so
+   * every row's edge is the same, and a press on it does nothing; unlike
+   * `disabled`, the header's controls stay live and the row is not dimmed.
+   * @selector [data-empty] on the item and the header
+   * @default false
+   */
+  empty?: boolean;
 }
 
 export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionItemProps>(
-  function TugAccordionItem({ value, trigger, children, disabled, className, ...rest }, ref) {
+  function TugAccordionItem(
+    { value, trigger, children, disabled, className, controls, fill = "trigger", empty = false, ...rest },
+    ref,
+  ) {
     // Engine wiring, when the parent accordion is engine-driven. The trigger
     // carries `data-accordion-value` for the parent's DOM-query cursor, is never
     // a Tab stop (`tabIndex=-1` — the accordion root is the one stop), and keeps
@@ -581,7 +724,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
     // A click parks the cursor on the header. The content is wrapped in the
     // section's own focus **mode** so its inner controls become the walk once the
     // user descends ([P02]). Inert when the accordion is not in a focus group.
-    const { focusEngineActive, scopeIdFor, notifyCursor } = useContext(
+    const { focusEngineActive, scopeIdFor, notifyCursor, chevron, pressHeader } = useContext(
       AccordionFocusContext,
     );
     const triggerFocusProps = focusEngineActive
@@ -589,11 +732,44 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
           "data-accordion-value": value,
           "data-tug-focus": "refuse" as const,
           tabIndex: -1,
-          onClick: () => {
-            if (!disabled) notifyCursor(value);
-          },
         }
       : {};
+
+    // The trigger's press. A plain press is Radix's own toggle; an Option-press
+    // is taken here (`preventDefault` skips Radix's composed handler) and moves
+    // every sibling. Either way the engine cursor parks on the header.
+    const onTriggerClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (disabled || empty) return;
+      if (focusEngineActive) notifyCursor(value);
+      if (event.altKey) {
+        event.preventDefault();
+        pressHeader(value, true);
+      }
+    };
+
+    // A press on the header outside the trigger: on a live control it is the
+    // control's; anywhere else — the controls cell's own padding and gaps — it
+    // toggles, so the whole row is the target. A press in a control's portal (a
+    // menu opened from the header) bubbles here through React but is not on
+    // the header, so it is not a header press.
+    const onHeaderClick = (event: React.MouseEvent<HTMLHeadingElement>) => {
+      if (disabled || empty || event.defaultPrevented) return;
+      const target = event.target as Element;
+      const header = event.currentTarget;
+      if (!header.contains(target)) return;
+      if (target.closest(".tug-accordion-trigger") !== null) return;
+      const control = target.closest(HEADER_LIVE_CONTROL);
+      if (control !== null && header.contains(control)) return;
+      if (focusEngineActive) notifyCursor(value);
+      pressHeader(value, event.altKey);
+    };
+
+    const chevronMark =
+      chevron === "leading" ? (
+        <ChevronRight className="tug-accordion-chevron" aria-hidden="true" />
+      ) : (
+        <ChevronDown className="tug-accordion-chevron" aria-hidden="true" />
+      );
 
     const content = <div className="tug-accordion-content-inner">{children}</div>;
 
@@ -601,19 +777,38 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
       <Accordion.Item
         ref={ref}
         data-slot="tug-accordion-item"
+        data-accordion-item-value={value}
         value={value}
         disabled={disabled}
         className={cn("tug-accordion-item", className)}
+        data-empty={empty ? "" : undefined}
         {...rest}
       >
-        <Accordion.Header className="tug-accordion-header">
-          <Accordion.Trigger className="tug-accordion-trigger" {...triggerFocusProps}>
+        <Accordion.Header
+          className="tug-accordion-header"
+          data-has-controls={controls !== undefined ? "" : undefined}
+          data-fill={fill === "controls" ? "controls" : undefined}
+          data-empty={empty ? "" : undefined}
+          onClick={onHeaderClick}
+        >
+          <Accordion.Trigger
+            className="tug-accordion-trigger"
+            {...triggerFocusProps}
+            {...(empty ? { disabled: true } : {})}
+            onClick={onTriggerClick}
+          >
+            {chevron === "leading" ? chevronMark : null}
             <span className="tug-accordion-trigger-content">{trigger}</span>
-            <ChevronDown
-              className="tug-accordion-chevron"
-              aria-hidden="true"
-            />
+            {chevron === "leading" ? null : chevronMark}
           </Accordion.Trigger>
+          {controls !== undefined ? (
+            <div
+              className="tug-accordion-header-controls"
+              data-slot="tug-accordion-header-controls"
+            >
+              {controls}
+            </div>
+          ) : null}
         </Accordion.Header>
         <Accordion.Content className="tug-accordion-content">
           {focusEngineActive ? (

@@ -3,7 +3,9 @@
  *
  * Shows TugAccordion in all modes: single, multiple, default open, variants
  * (separator, outline, inset, plain), disabled (root and item-level), TugBox
- * disabled cascade, rich triggers with icons, and nested tugways components.
+ * disabled cascade, rich triggers with icons, nested tugways components, and
+ * outline headers: a leading chevron, live controls beside the trigger, sticky
+ * headers, and Option-press moving every sibling.
  *
  * @module components/tugways/cards/gallery-accordion
  */
@@ -20,6 +22,7 @@ import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { useFocusable } from "@/components/tugways/use-focusable";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
 
 // Shared text style for paragraph content inside accordion items
 const paraStyle: React.CSSProperties = {
@@ -65,6 +68,31 @@ function AccordionInnerAction() {
 }
 
 // ---------------------------------------------------------------------------
+// Outline headers
+// ---------------------------------------------------------------------------
+
+/**
+ * A live control in a header's controls cell: its press is its own and never
+ * toggles the section it sits beside.
+ */
+function HeaderCountControl({ testId }: { testId: string }) {
+  const [count, setCount] = useState(0);
+  return (
+    <TugPushButton
+      emphasis="ghost"
+      size="2xs"
+      data-testid={testId}
+      data-count={count}
+      onClick={() => setCount((c) => c + 1)}
+    >
+      Ping {count}
+    </TugPushButton>
+  );
+}
+
+const OUTLINE_SECTIONS = ["inbox", "drafts", "sent", "archive"] as const;
+
+// ---------------------------------------------------------------------------
 // GalleryAccordion
 // ---------------------------------------------------------------------------
 
@@ -82,16 +110,20 @@ export function GalleryAccordion() {
   // can prove Space expands the focused header.
   const [focusOpen, setFocusOpen] = useState<string>("");
 
+  // Outline Headers section — multiple-open, every sibling movable by Option.
+  const [outlineOpen, setOutlineOpen] = useState<string[]>(["inbox"]);
+
   const chainSingleId = useId();
   const chainMultiId = useId();
   const focusAccordionId = useId();
+  const outlineId = useId();
 
   const { ResponderScope, responderRef } = useResponderForm({
     toggleSectionSingle: {
       [chainSingleId]: setChainSingle,
       [focusAccordionId]: setFocusOpen,
     },
-    toggleSectionMulti: { [chainMultiId]: setChainMulti },
+    toggleSectionMulti: { [chainMultiId]: setChainMulti, [outlineId]: setOutlineOpen },
   });
 
   return (
@@ -130,6 +162,73 @@ export function GalleryAccordion() {
               <p style={paraStyle}>Third section body.</p>
             </TugAccordionItem>
           </TugAccordion>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Outline headers ---- */}
+      {/* A multiple-open accordion with a leading chevron, a live control at
+          each header's trailing edge, and sticky headers inside a short scroll
+          box. A press anywhere on a header but its control toggles that one
+          section; an Option-press opens or closes every sibling; a nested
+          accordion's headers stay in flow. */}
+      <div className="cg-section" data-testid="accordion-outline-demo">
+        <TugLabel className="cg-section-title">Outline Headers</TugLabel>
+        <div style={labelStyle}>
+          leading chevron · controls beside the trigger · sticky headers ·
+          Option-press opens or closes all · in archive: flush content, and a
+          row with nothing to open whose controls fill the line
+        </div>
+        <div style={{ maxWidth: "480px", height: "220px", overflowY: "auto" }}>
+          <TugAccordion
+            type="multiple"
+            variant="plain"
+            density="compact"
+            chevron="leading"
+            stickyHeaders
+            value={outlineOpen}
+            senderId={outlineId}
+            data-testid="gallery-accordion-outline"
+          >
+            {OUTLINE_SECTIONS.map((section) => (
+              <TugAccordionItem
+                key={section}
+                value={section}
+                trigger={section}
+                controls={<HeaderCountControl testId={`accordion-outline-control-${section}`} />}
+              >
+                {section === "archive" ? (
+                  <TugAccordion type="multiple" chevron="leading" density="compact" variant="plain" contentInset="none">
+                    <TugAccordionItem value="2025" trigger="2025">
+                      <p style={paraStyle}>Last year.</p>
+                    </TugAccordionItem>
+                    <TugAccordionItem value="2024" trigger="2024">
+                      <p style={paraStyle}>The year before.</p>
+                    </TugAccordionItem>
+                    <TugAccordionItem
+                      value="older"
+                      trigger="Older"
+                      fill="controls"
+                      empty
+                      controls={<HeaderCountControl testId="accordion-outline-control-older" />}
+                    >
+                      {null}
+                    </TugAccordionItem>
+                  </TugAccordion>
+                ) : (
+                  <>
+                    <p style={paraStyle}>The {section} section, long enough to scroll</p>
+                    <p style={paraStyle}>its header against the top of the box,</p>
+                    <p style={paraStyle}>where it sticks while the rows pass under it.</p>
+                  </>
+                )}
+              </TugAccordionItem>
+            ))}
+          </TugAccordion>
+        </div>
+        <div style={{ fontSize: "0.75rem", color: "var(--tug7-element-field-text-normal-label-rest)", marginTop: "8px" }}>
+          Open: <strong data-testid="accordion-outline-open">{outlineOpen.length === 0 ? "none" : outlineOpen.join(", ")}</strong>
         </div>
       </div>
 

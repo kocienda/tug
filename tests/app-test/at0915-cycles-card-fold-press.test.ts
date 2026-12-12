@@ -1,21 +1,27 @@
 /**
  * at0915-cycles-card-fold-press.test.ts — a fold at the Cycles & Arcs card's
- * foot is a press like any other on the card: it waits the beat, then fits
- * the card to what it then shows, in one movement, in both directions. It
- * stands beside `at0915-cycles-card-click-then-adjust`, which presses the
- * cycles, apart from it only so each file keeps inside its time budget.
+ * foot is a press like any other on the card: the section opens or closes at
+ * the press, and the card fits itself to what it then shows, in one movement,
+ * in both directions. It stands beside `at0915-cycles-card-click-then-adjust`,
+ * which presses the cycles, apart from it only so each file keeps inside its
+ * time budget.
+ *
+ * The fold used to wait the beat: the head showed the press at once and the
+ * rows followed at the beat's end. A press on the card now toggles its own
+ * section and nothing above it, so nothing waits
+ * (`briefs/cycles-card-accordion-brief.md` [B11]).
  *
  * The rail is two cards on the left, the Cycles & Arcs card over Jots at a
  * third of the run. The scratch project holds one cycle on the card and three
  * shelved, so the card ends in a folded Shelved disclosure whose rows, open,
  * stand the card well above its least height.
  *
- *   1. Open: a press on the Shelved head. For every frame inside the beat the
- *      card's height is what it was and the shelved row is not drawn; then the
- *      card moves once, to the height that shows the row, with nothing left
+ *   1. Open: a press on the Shelved header opens the section at once, and the
+ *      card moves once, to the height that shows the rows, with nothing left
  *      to scroll and no blank room under its content.
- *   2. Fold: a second press holds the beat, moves once, and the card stands at
- *      what it then shows, or at its own least height when that is more.
+ *   2. Fold: a second press closes it at once, the card moves once, and it
+ *      stands at what it then shows, or at its own least height when that is
+ *      more.
  *
  * Each press carries both rail cards on a crossing under a cover of their last
  * frame, and each cover is split at the card's scroller: its bottom edge rides
@@ -52,7 +58,6 @@ import {
   collectAdjustSamples,
   expectFrames,
   expectOneMovement,
-  pageBeatMs,
   type AdjustSample,
 } from "./cycle-adjust-probe";
 import { restoreSettled } from "./overlay-fixture";
@@ -217,42 +222,30 @@ async function expectSplitCovers(app: App, label: string): Promise<void> {
   }
 }
 
-/** For every frame inside the beat the card's height is its pre-press height. */
-function expectHeldForBeat(samples: readonly AdjustSample[], beatMs: number, label: string): void {
-  const before = samples.filter((s) => s.t < 0);
-  const pre = before[before.length - 1] ?? samples[0];
-  expect(pre, `${label}: a frame before the press`).toBeDefined();
-  const beat = samples.filter((s) => s.t >= 0 && s.t < beatMs);
-  expect(beat.length, `${label}: frames inside the beat`).toBeGreaterThan(0);
-  for (const s of beat) {
-    expect(Math.abs(s.height - pre!.height), `${label}: height at ${s.t} ms`).toBeLessThanOrEqual(0.5);
-  }
-}
-
-async function press(app: App, card: BodyApp, beatMs: number, label: string, rowsBefore: number): Promise<AdjustSample[]> {
+/** Press the Shelved header and read the card's one movement to what it then shows. */
+async function press(app: App, card: BodyApp, label: string, opening: boolean): Promise<AdjustSample[]> {
   await armAdjustRecorder(card, { host: CARD, map: SHELF, scroller: CARD });
   await card.click(SHELF_HEAD);
-  // Inside the beat the press shows on the head, and nothing it opens is drawn yet.
-  const early = await card.evalJS<{ expanded: string | null; rows: number }>(
-    `({ expanded: document.querySelector(${JSON.stringify(SHELF_HEAD)})?.getAttribute("aria-expanded") ?? null, rows: document.querySelectorAll(${JSON.stringify(SHELF_ROW)}).length })`,
+  // The press shows on the header, and the section opens or closes with it.
+  const early = await card.evalJS<{ expanded: string | null; state: string | null }>(
+    `({ expanded: document.querySelector(${JSON.stringify(SHELF_HEAD)})?.closest(".tug-accordion-trigger")?.getAttribute("aria-expanded") ?? null, state: document.querySelector(${JSON.stringify(SHELF)})?.getAttribute("data-state") ?? null })`,
   );
   note(`at0915 ${label} early`, JSON.stringify(early));
-  expect(early.expanded, `${label}: the head shows the press at once`).toBe(rowsBefore === 0 ? "true" : "false");
-  expect(early.rows, `${label}: what the press opens or folds waits for the beat`).toBe(rowsBefore);
-  await awaitAdjusted(card, CARD, beatMs);
+  expect(early.expanded, `${label}: the header shows the press at once`).toBe(opening ? "true" : "false");
+  expect(early.state, `${label}: and the section opens or closes at once, with no beat`).toBe(opening ? "open" : "closed");
+  await awaitAdjusted(card, CARD, 0);
   await railSettled(app);
   const samples = await collectAdjustSamples(card);
-  note(`at0915 ${label} card`, JSON.stringify(samples.filter((s) => s.t < beatMs + 700)));
+  note(`at0915 ${label} card`, JSON.stringify(samples.filter((s) => s.t < 1000)));
   expectFrames(samples);
-  expectHeldForBeat(samples, beatMs, label);
   expectOneMovement(samples, label);
   await expectSplitCovers(app, label);
   return samples;
 }
 
-describe.skipIf(!SHOULD_RUN)("AT0915: a fold on the Cycles & Arcs card waits the beat, then fits the card", () => {
+describe.skipIf(!SHOULD_RUN)("AT0915: a fold on the Cycles & Arcs card opens at the press and fits the card", () => {
   test(
-    "opening and folding the Shelved disclosure each hold for the beat and move the card once, to what it shows",
+    "opening and folding the Shelved section each change at the press and move the card once, to what it shows",
     async () => {
       const tugbankPath = mkSeededTugbank([]);
       const app = await launchTugApp({
@@ -275,16 +268,15 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a fold on the Cycles & Arcs card waits the
           timeoutMs: 30_000,
         });
         await railSettled(app);
-        const beatMs = await pageBeatMs(card);
         const rest = await arcsPaneHeight(app);
 
         // 1. Open.
-        await press(app, card, beatMs, "open", 0);
+        await press(app, card, "open", true);
         expect(await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(SHELF_ROW)}).length`), "the fold shows the shelved cycles").toBe(3);
         const opened = await expectFitted(app, card, "opened");
 
         // 2. Fold.
-        await press(app, card, beatMs, "fold", 3);
+        await press(app, card, "fold", false);
         expect(await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(SHELF_ROW)}).length`), "the fold is folded again").toBe(0);
         const folded = await expectFitted(app, card, "folded");
         note("at0915 heights", JSON.stringify({ rest, opened, folded }));

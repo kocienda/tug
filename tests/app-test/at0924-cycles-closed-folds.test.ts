@@ -142,7 +142,8 @@ const readCard = `(() => {
     if (!el) return null;
     const ledger = el.querySelector('[data-slot="arcs-closed-ledger"]');
     return {
-      open: el.querySelector('[data-slot="arcs-' + slot + '-head"]')?.getAttribute("aria-expanded") === "true",
+      // Each section and each closed cycle is an accordion section: its openness is the item's.
+      open: el.getAttribute("data-open") === "true",
       count: text(el.querySelector('[data-slot="arcs-' + slot + '-count"]')),
       rows: Array.from(el.querySelectorAll('[data-slot="arcs-closed-item"]')).map((item) => ({
         id: item.getAttribute("data-cycle") ?? "",
@@ -151,13 +152,14 @@ const readCard = `(() => {
         landed: text(item.querySelector('[data-slot="arcs-closed-landed"]')),
         when: text(item.querySelector('[data-slot="arcs-closed-when"]')),
         buttons: item.querySelector('[data-slot="arcs-closed-row"]')?.querySelectorAll("button").length ?? 0,
-        open: item.querySelector('[data-slot="arcs-closed-row"]')?.getAttribute("aria-expanded") === "true",
+        open: item.getAttribute("data-open") === "true",
       })),
       ledger: ledger
         ? {
             states: Array.from(ledger.querySelectorAll(".tug-cycle-map-tile")).map((a) => a.getAttribute("data-state") ?? ""),
             buttons: Array.from(ledger.querySelectorAll("button:not(.tug-cycle-map-tile):not(.tug-cycle-map-seal)")).map((b) => text(b)),
-            options: ledger.querySelectorAll('[data-slot="cycle-rail-options"]').length,
+            // The options menu stands on the closed cycle's row, its section's header.
+            options: el.querySelectorAll('[data-slot="arcs-closed-item"][data-open] [data-slot="cycle-rail-options"]').length,
             lines: ledger.querySelectorAll('[data-slot="cycle-surface-asset"][data-kind="entry"]').length,
             rest: ledger.querySelector('[data-slot="cycle-rail-rest"]')?.textContent ?? null,
           }
@@ -165,7 +167,7 @@ const readCard = `(() => {
     };
   };
   return {
-    cycles: Array.from(rail?.querySelectorAll('[data-slot="arcs-cycles"] [data-slot="cycle-surface"]') ?? []).map((el) => el.getAttribute("data-cycle") ?? ""),
+    cycles: Array.from(rail?.querySelectorAll('.tug-cycle-rail-section[data-slot="cycle-surface"]') ?? []).map((el) => el.getAttribute("data-cycle") ?? ""),
     folds: Array.from(rail?.querySelectorAll('[data-slot="arcs-shelved"], [data-slot="arcs-completed"], [data-slot="arcs-dropped"]') ?? []).map((el) => el.getAttribute("data-slot") ?? ""),
     completed: fold("completed"),
     dropped: fold("dropped"),
@@ -230,7 +232,7 @@ describe.skipIf(!SHOULD_RUN)("AT0924: closed cycles stand in Completed and Dropp
         expect(landed?.project.length ?? 0, "its project").toBeGreaterThan(0);
         expect(landed?.landed, "how much landed").toBe("1 of 1 landed");
         expect(landed?.when, "and when it closed").toMatch(/^closed \S/);
-        expect(landed?.buttons, "and no control of its own").toBe(0);
+        expect(landed?.buttons, "and no control of its own but its `…` menu, for the map").toBe(1);
         const dropped = listed.dropped?.rows[0];
         expect(listed.dropped?.rows.length, "Dropped has one row").toBe(1);
         expect(dropped?.id, "for the cycle where nothing landed").toBe(droppedId);

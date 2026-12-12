@@ -285,7 +285,7 @@ const CARD_DECK_EVIDENCE: { [K in keyof CardDeck]-?: Evidence<CardDeck> } = {
   },
   railRoomOf: async (d, { shell, flush }) => {
     expect(d.railRoomOf(CARD)).toBeNull();
-    const room = { rest: 300, room: 700, now: 450, asked: true };
+    const room = { rest: 300, room: 700, now: 450, asked: true, below: 500, last: false };
     cardRailRoom.on(shell.bus).setFor(CARD, room);
     await flush();
     expect(d.railRoomOf(CARD)).toEqual(room);

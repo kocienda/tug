@@ -11,8 +11,6 @@ import {
   CYCLE_MAP_FLOOR_PX,
   CycleAdjustBeat,
   cycleAdjustWant,
-  cycleFitHeight,
-  cycleFitScroll,
   cycleMapGive,
 } from "@/components/tugways/cycle-surface/cycle-adjust-model";
 
@@ -60,45 +58,6 @@ describe("cycleAdjustWant", () => {
       height: 600,
       whole: false,
     });
-  });
-});
-
-describe("a host that fits its content", () => {
-  test("everything it holds, when it has the room: nothing is cut", () => {
-    expect(cycleFitHeight(640, 900)).toBe(640);
-  });
-
-  test("everything it holds, below its rest alike, since all of it shows", () => {
-    expect(cycleFitHeight(150, 900)).toBe(150);
-  });
-
-  test("all its room when what it holds is more: never short of the room while something is hidden", () => {
-    expect(cycleFitHeight(1200, 500)).toBe(500);
-  });
-
-  test("it scrolls nowhere when it shows everything", () => {
-    expect(cycleFitScroll({ at: 80, content: 400, height: 400, top: 200, bottom: 380, inset: 40 })).toBe(0);
-  });
-
-  test("what was opened already shows: the scroll stays where it is", () => {
-    expect(cycleFitScroll({ at: 100, content: 1200, height: 500, top: 200, bottom: 500, inset: 40 })).toBe(100);
-  });
-
-  test("a bottom below the end comes up to it, and no further", () => {
-    expect(cycleFitScroll({ at: 0, content: 1200, height: 500, top: 300, bottom: 700, inset: 40 })).toBe(200);
-  });
-
-  test("a top above what is held over the scroller comes down to just under it", () => {
-    expect(cycleFitScroll({ at: 400, content: 1200, height: 500, top: 300, bottom: 500, inset: 40 })).toBe(260);
-  });
-
-  test("opened taller than the scroller: its top wins", () => {
-    expect(cycleFitScroll({ at: 0, content: 2000, height: 500, top: 300, bottom: 1400, inset: 40 })).toBe(260);
-  });
-
-  test("never past the end of what the scroller holds", () => {
-    expect(cycleFitScroll({ at: 900, content: 1200, height: 500, top: 100, bottom: 1200, inset: 0 })).toBe(100);
-    expect(cycleFitScroll({ at: 900, content: 1200, height: 500, top: 1100, bottom: 1200, inset: 0 })).toBe(700);
   });
 });
 

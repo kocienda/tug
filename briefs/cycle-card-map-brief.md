@@ -80,6 +80,8 @@ The point of the change is one drawing of a cycle at two sizes of host.
 
 A press on a line opens and closes it, with the same Shift rule. A press on a seal raises the sketch's reading beside the card, unchanged. A press in one cycle never closes an arc in another. The shade's one-line rules ([F03]) stay the shade's.
 
+*Reversed 2026-12-12 by `briefs/cycles-card-accordion-brief.md` [B04], [B05]: a press on a tile or a line toggles that arc and nothing else, and Shift means nothing. The plain press that closed the cycle's other arcs moved the pressed line, and the Shift that got round it was a rule nobody would guess. Closing every open arc of a cycle is now its menu's Close All Arcs, and Option-press on a line does every line of the cycle.*
+
 **[B04] Only the cycle's name line pins; the map scrolls with its cycle.** On the card the name line keeps holding the card's top while its cycle passes under it. The map is not part of the pin, unlike the shade ([F05]): a cycle with a tall wrapped map must not eat a short card.
 
 **[B05] Sketch seals move from the name line into the map.** The map draws every sketch as a seal, so the name line drops its seal row. Each sketch stays drawn once on the surface, per § One representation per asset.

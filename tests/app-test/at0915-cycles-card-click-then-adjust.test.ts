@@ -3,16 +3,19 @@
  * Cycles & Arcs card, which takes its height from the cards it shares a rail
  * with.
  *
- * A press inside the card never moves a member of its rail for a beat; then
- * the card makes one movement to the height of what it then shows, in both
- * directions: growing into the card below it when the press opened more
- * than it shows, and shrinking below the rail's division when the press
- * closed it to less, with no blank room left under its content. The height
- * is a passing ask of the shell and is never written to the stored shares; a
- * sash the hand drags drops it, no beat that no press started moves a seam,
- * and the next press fits the card again. With several cycles on the card, two
- * presses inside one beat end in one movement, sized for the cycle last
- * pressed. Every reading is taken frame by frame: a recorder in the shell
+ * A press inside the card changes what it shows at once, and the card makes
+ * one movement to the height of what it then shows, in both directions:
+ * growing into the card below it when the press opened more than it shows,
+ * and shrinking below the rail's division when the press closed it to less,
+ * with no blank room left under its content. The height is an ask of the
+ * shell and is never written to the stored shares; a sash the hand drags
+ * drops it, no time that no press started moves a seam, and the next press
+ * fits the card again. With several cycles on the card, two presses end in
+ * one movement, sized for the cycle last pressed. The card used to hold its
+ * rail still for a beat after each press; with the one-press rule nothing
+ * above a pressed header moves, so nothing waits
+ * (`briefs/cycles-card-accordion-brief.md` [B11]–[B13]). Every reading is
+ * taken frame by frame: a recorder in the shell
  * page reads every member's pane rect, and one in the card's page reads its
  * scroller (`cycle-adjust-probe.ts`).
  *
@@ -32,19 +35,18 @@
  * the second with a sketch and two. Each entry but the first carries a note,
  * so its opened arc is tall.
  *
- *   1. Open: a press on entry 3's tile in the first cycle. For every frame
- *      inside the beat each member's rect is what it was; then the Arcs pane
+ *   1. Open: a press on entry 3's tile in the first cycle. The Arcs pane
  *      grows in one run while its top holds, Jots moves no earlier than it,
  *      and the cycle shows entry 3 open on a line beside its arc in hand.
  *      The card shows everything it holds, the opened arc and the lines
  *      above and below it alike, with nothing scrolled out of sight and no
  *      blank room under its content. The stored shares are what they were.
- *   2. Close: a second press on that tile. Nothing moves for the beat, then
- *      the card shrinks in one movement to the height of its content, below
+ *   2. Close: a second press on that tile. The card shrinks in one movement
+ *      to the height of its content, below
  *      the rail's division, the cycle is back to its arc in hand, and the
  *      shares are still what they were.
- *   3. Two cycles: a press on a line in the first cycle and, inside the
- *      beat, one in the second end in one movement, after which the second
+ *   3. Two cycles: a press on a line in the first cycle and then one in the
+ *      second end in one movement, after which the second
  *      cycle's opened arc stands inside the scroller. Two more presses close
  *      them.
  *   4. The hand wins until the next press: after an adjustment, a sash drag
@@ -88,7 +90,6 @@ import {
   expectFrames,
   expectOneMovement,
   pageBeatMs,
-  type AdjustSample,
 } from "./cycle-adjust-probe";
 import { restoreSettled } from "./overlay-fixture";
 
@@ -114,7 +115,7 @@ const DRAG_PX = 40;
 const CARD = ".arcs-section";
 const surfaceOf = (cycleId: string): string => `${CARD} [data-slot="cycle-surface"][data-cycle="${cycleId}"]`;
 /** A cycle's name line: what stays put in the card while the cycle moves under it. */
-const pinOf = (cycleId: string): string => `${surfaceOf(cycleId)} [data-slot="cycle-surface-pin"]`;
+const pinOf = (cycleId: string): string => `${surfaceOf(cycleId)} > .tug-accordion-header`;
 /** An entry's tile on its cycle's map. */
 const tileOf = (cycleId: string, n: number): string =>
   `${surfaceOf(cycleId)} [data-slot="tug-cycle-map"] .tug-cycle-map-tile[data-key="e${n}"]`;
@@ -282,18 +283,11 @@ async function collectRailSamples(app: App, card: BodyApp): Promise<RailSample[]
 const sameRect = (a: Rect | undefined, b: Rect | undefined, tol = 0.5): boolean =>
   a !== undefined && b !== undefined && Math.abs(a.top - b.top) <= tol && Math.abs(a.height - b.height) <= tol;
 
-/** The beat held on the rail: every member's rect is its pre-press rect for every frame inside the beat. */
-function expectRailHeld(samples: readonly RailSample[], beatMs: number, label: string): Rail {
+/** The rail as it stood in the last frame before the press. */
+function railBefore(samples: readonly RailSample[], label: string): Rail {
   const before = samples.filter((s) => s.t < 0);
   const pre = (before[before.length - 1] ?? samples[0])?.members;
   expect(pre, `${label}: a frame before the press`).toBeDefined();
-  const beat = samples.filter((s) => s.t >= 0 && s.t < beatMs);
-  expect(beat.length, `${label}: frames inside the beat`).toBeGreaterThan(0);
-  for (const s of beat) {
-    for (const m of MEMBERS) {
-      expect(sameRect(s.members[m], pre![m]), `${label}: ${m} at ${s.t} ms stands at ${JSON.stringify(pre![m])}`).toBe(true);
-    }
-  }
   return pre!;
 }
 
@@ -325,23 +319,6 @@ function expectRailOneMovement(samples: readonly RailSample[], pre: Rail, label:
   const arcsAt = firstMove(samples, pre, "dashes");
   const jotsAt = firstMove(samples, pre, "jots");
   if (jotsAt >= 0) expect(jotsAt, `${label}: Jots moved before the Arcs pane started`).toBeGreaterThanOrEqual(arcsAt);
-}
-
-/**
- * The beat held in the card's page: its height is its pre-press height for
- * every frame inside the beat. The map's top is not read here, unlike the
- * shade's: on the card the press reveals the row under the pinned map at
- * once, by scrolling the card, so the map's top moves with that scroll.
- */
-function expectCardHeldForBeat(samples: readonly AdjustSample[], beatMs: number, label: string): void {
-  const before = samples.filter((s) => s.t < 0);
-  const pre = before[before.length - 1] ?? samples[0];
-  expect(pre, `${label}: a frame before the press`).toBeDefined();
-  const beat = samples.filter((s) => s.t >= 0 && s.t < beatMs);
-  expect(beat.length, `${label}: frames inside the beat`).toBeGreaterThan(0);
-  for (const s of beat) {
-    expect(Math.abs(s.height - pre!.height), `${label}: height at ${s.t} ms`).toBeLessThanOrEqual(0.5);
-  }
 }
 
 /** The shell's settle over, and the rail standing still for {@link STILL_MS}. */
@@ -439,9 +416,9 @@ async function pressAndRecord(
   return { card: cardSamples, rail };
 }
 
-describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a beat after a press", () => {
+describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail at a press", () => {
   test(
-    "it holds the rail still for the beat, makes one movement into the card below, returns on close, and the hand's sash wins",
+    "a press makes one movement into the card below, returns on close, and the hand's sash wins",
     async () => {
       const tugbankPath = mkSeededTugbank([]);
       const app = await launchTugApp({
@@ -486,9 +463,8 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
 
         // 1. Open: a press on a tile opens that arc on a line of its own.
         const opening = await pressAndRecord(app, card, [tileOf(cycleA, 3)], pinOf(cycleA), beatMs, "open");
-        expectCardHeldForBeat(opening.card, beatMs, "open, in the card");
         expectOneMovement(opening.card, "open, in the card");
-        const preOpen = expectRailHeld(opening.rail, beatMs, "open");
+        const preOpen = railBefore(opening.rail, "open");
         expectRailOneMovement(opening.rail, preOpen, "open");
         const opened = await railRead(app);
         note("at0915 opened", JSON.stringify(opened));
@@ -509,7 +485,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         // the rail's division.
         const closing = await pressAndRecord(app, card, [tileOf(cycleA, 3)], pinOf(cycleA), beatMs, "close");
         expectOneMovement(closing.card, "close, in the card");
-        const preClose = expectRailHeld(closing.rail.filter((s) => s.t < beatMs / 2), beatMs / 2, "close");
+        const preClose = railBefore(closing.rail, "close");
         expectRailOneMovement(closing.rail, preClose, "close");
         note("at0915 closed", JSON.stringify(await railRead(app)));
         expect(await linesOf(cycleA), "the cycle is back to its one arc in hand").toBe(1);
@@ -519,10 +495,10 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         expect(closed.jots!.height, "and the card below took what it freed").toBeGreaterThan(rest.jots!.height + EPSILON);
         expect(await railShares(app), "the stored shares are still untouched").toEqual(sharesAtRest);
 
-        // 3. Two cycles: two presses inside the beat, one movement, sized for the second.
+        // 3. Two cycles: two presses, one movement, sized for the second.
         const two = await pressAndRecord(app, card, [lineOf(cycleA, 1), lineOf(cycleB, 1)], pinOf(cycleB), beatMs, "two cycles");
         expectOneMovement(two.card, "two cycles, in the card");
-        const preTwo = expectRailHeld(two.rail.filter((s) => s.t < beatMs / 2), beatMs / 2, "two cycles");
+        const preTwo = railBefore(two.rail, "two cycles");
         expectRailOneMovement(two.rail, preTwo, "two cycles");
         expect(await rowInView(card, entryOf(cycleB, 1)), "the second cycle's opened arc stands inside the scroller").toBe(true);
         const openRows = await card.evalJS<string[]>(
@@ -548,7 +524,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail a 
         note("at0915 dragged", JSON.stringify({ dragged, shares: sharesDragged }));
         expect(dragged.dashes!.height - adjusted.dashes!.height, "the drag moved the sash it grabbed").toBeGreaterThan(DRAG_PX / 2);
         expect(sharesDragged, "the release wrote the hand's division from where the panes stood").not.toEqual(sharesAtRest);
-        // A press-free beat and more: nothing moves.
+        // A while with no press: nothing moves.
         await new Promise<void>((r) => setTimeout(r, beatMs + 700));
         const held = await railRead(app);
         for (const m of MEMBERS) {

@@ -6220,6 +6220,9 @@ export class DeckManager implements IDeckManagerStore {
     const { railAsks: _dropped, ...rest } = this.deckState;
     this.deckState = railAsks === undefined ? rest : { ...rest, railAsks };
     this.notify("setRailAsk");
+    // The ask is saved beside the rail's shares, so the fitted card comes
+    // back at this height with the sections it stood for.
+    this.scheduleSave();
   }
 
   /**

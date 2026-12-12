@@ -77,7 +77,8 @@ const CYCLE_NAME = "at0919-cycle";
 
 const RAIL = ".arcs-section";
 const SURFACE = `${RAIL} [data-slot="cycle-surface"]`;
-const PIN = `${RAIL} [data-slot="cycle-surface-pin"]`;
+// The name line is the cycle section's sticky header.
+const PIN = `${SURFACE} > .tug-accordion-header`;
 const NAME = `${PIN} [data-slot="cycle-surface-name"]`;
 const FOOT = `${SURFACE} [data-slot="cycle-rail-foot"]`;
 const CLOSE_SLOT = `${SURFACE} [data-slot="cycle-surface-drop-all"]`;
@@ -208,7 +209,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
         const atGlance = await header();
         note("at0919 at a glance", JSON.stringify(atGlance));
         expect(atGlance.states, "the map shows the first entry running and the second ready").toEqual(["running", "ready"]);
-        expect(await offered(), "a cycle with an arc running offers only the map").toEqual(["map"]);
+        expect(await offered(), "a cycle with an arc running offers only the map").toEqual(["map", "close-arcs"]);
         expect(atGlance.close, "so no Drop All").toEqual([]);
         expect(atGlance.foot, "and no row at its foot").toBe(false);
         const head = await rail.evalJS<{
@@ -223,7 +224,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
           tileTall: number;
         } | null>(
           `(() => {
-             const line = document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-asset"][data-state="running"] [data-slot="cycle-arc-line"]`)});
+             const line = document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-asset"][data-entry-state="running"] [data-slot="cycle-arc-line"]`)});
              const head = line?.querySelector('[data-slot="cycle-arc-head"]');
              const name = head?.querySelector('[data-slot="cycle-arc-title"]');
              const track = head?.querySelector('.tug-cycle-arc-mark[data-kind="track"]');
@@ -260,7 +261,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
         const landed = await header();
         note("at0919 landed", JSON.stringify(landed));
         expect(landed.states, "one entry landed, one never started").toEqual(["joined", "ready"]);
-        expect(await offered(), "the menu offers Shelve and Drop All after the map").toEqual(["map", "shelve", "drop-all"]);
+        expect(await offered(), "the menu offers Shelve and Drop All after the map").toEqual(["map", "close-arcs", "shelve", "drop-all"]);
         expect(landed.confirming, "and no confirm is up").toBe(false);
         expect(landed.landed, "the cycle's line counts what landed").toBe("1/2");
 

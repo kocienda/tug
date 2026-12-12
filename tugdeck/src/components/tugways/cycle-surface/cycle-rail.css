@@ -30,50 +30,44 @@
    declared; [L19] component authoring guide; [L20] reads the surface's
    measures. The map's placement on the gutter is `cycle-map-well.css`'s. */
 
-/* A cycle, on the card's ground: no box, and a hairline between one cycle
-   and the next. */
+/* A cycle, on the card's ground: a section of the card's accordion, with no
+   box and a hairline between one cycle and the next. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-rail-section + .tug-cycle-rail-section {
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* The cycle's header: the chevron and the badge, then the name line. It
+   holds the top of the card's scroller while the cycle passes under it (the
+   card's accordion has sticky headers), and it reaches the cycle's edges, so
+   a line's hover wash never shows beside it. */
+.tug-cycle-rail-section > .tug-accordion-header {
+  align-items: center;
+  gap: var(--tug-space-sm);
+  padding-inline: var(--tugx-cycle-surface-gutter);
+  padding-block: var(--tugx-cycle-surface-gutter) var(--tugx-cycle-surface-gap);
+}
+
+/* What the cycle shows when open: the keeper's line, the map, its lines. */
 .tug-cycle-rail {
   position: relative;
   display: flex;
   flex-direction: column;
+  gap: var(--tugx-cycle-surface-gap);
   min-width: 0;
   padding-inline: var(--tugx-cycle-surface-gutter);
   padding-block-end: var(--tugx-cycle-surface-gutter);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail + .tug-cycle-rail {
-  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-}
-
-/* The name line holds the top of the card's scroller while the cycle passes
-   under it; the map does not, so a tall map never eats a short card. The
-   sticky box is bounded by the cycle, so the hold ends where the cycle does.
-   Opaque, on the card's ground, because the cycle passes under it; it
-   reaches the cycle's edges, so a line's hover wash never shows beside it. */
-.tug-cycle-rail-pin {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: var(--tugx-cycle-surface-gap);
-  min-width: 0;
-  margin-inline: calc(-1 * var(--tugx-cycle-surface-gutter));
-  padding-inline: var(--tugx-cycle-surface-gutter);
-  padding-block: var(--tugx-cycle-surface-gutter) var(--tugx-cycle-surface-gap);
-  background-color: var(--tug7-surface-global-primary-normal-content-rest);
-}
-
-/* The name line: the badge, the name, the project, and the count and the
-   `…` options button at the trailing edge. A press on it, off that button,
-   folds the cycle to this line or unfolds it. */
+/* The name line: the name, the project, and the count and the `…` options
+   button at the trailing edge. A press on it, off its live parts, toggles
+   the cycle. */
 .tug-cycle-rail-head {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
-  cursor: pointer;
+  flex: 1 1 auto;
 }
 
 /* The ringed CYCLE badge that leads the name line: it says what the row is
@@ -125,14 +119,11 @@
   min-width: 0;
 }
 
-/* The `…` button for the cycle's options, at the trailing edge: it keeps
-   its size, and its own hit area reaches the gutter. */
 .tug-cycle-rail-options {
   flex: none;
   display: inline-flex;
   align-items: center;
   margin-inline-end: calc(-1 * var(--tug-space-xs));
-  cursor: default;
 }
 
 /* The count. */
@@ -150,13 +141,9 @@
   overflow-wrap: anywhere;
 }
 
-/* The arcs' lines, one under another, a gap below the map so the first arc
-   does not sit against it. */
+/* The arcs' lines, one under another, below the map. */
 .tug-cycle-rail-lines {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
-  margin-block-start: var(--tugx-cycle-surface-gap);
 }
 
 /* The one quiet sentence of a cycle with no arc left to land. */
@@ -173,7 +160,6 @@
   flex-direction: column;
   gap: var(--tug-space-2xs);
   min-width: 0;
-  padding-block-start: var(--tugx-cycle-surface-gap);
   font-size: var(--tug-font-size-xs);
 }
 

@@ -988,12 +988,21 @@ export function railAsksWithout(
  * or more members, where there is nothing to ask. On an overflow standing the
  * room equals the rest: a strip has nothing to give ([B09]), so only the map
  * gives there ([B04]).
+ *
+ * BELOW is the most it could stand at with its top edge where it rests: the
+ * rest plus what the members under it can give down to their floors, which
+ * is what {@link applyRailAsk} pays first. LAST says it is the rail's last
+ * member, whose every ask, up or down, is paid at its top edge. Together they
+ * tell a card whether a height would move its top, which is the edge its
+ * pressed header hangs from.
  */
 export interface RailRoom {
   readonly rest: number;
   readonly room: number;
   readonly now: number;
   readonly asked: boolean;
+  readonly below: number;
+  readonly last: boolean;
 }
 
 export function railRoomFor(
@@ -1010,12 +1019,19 @@ export function railRoomFor(
   const now = railAllocationOf(state, side, run);
   if (rest === null || now === null) return null;
   const restHeight = rest.heights[k];
+  const last = k === members.length - 1;
   let room = restHeight;
+  let below = restHeight;
   if (rest.standing === "shared") {
     const placed = placeMembers(state, "rail", members, state.imposition.rails?.[side]?.shares);
     const others = placed.reduce((sum, m, i) => (i === k ? sum : sum + m.floor), 0);
     const ceiling = placed[k]?.ceiling ?? Number.POSITIVE_INFINITY;
     room = Math.max(restHeight, Math.min(ceiling, rest.run - (members.length - 1) * rest.seam - others));
+    if (!last) {
+      let slack = 0;
+      for (let i = k + 1; i < members.length; i += 1) slack += Math.max(0, rest.heights[i] - (placed[i]?.floor ?? 0));
+      below = Math.min(room, restHeight + slack);
+    }
   }
   const ask = state.railAsks?.[componentId];
   return {
@@ -1023,6 +1039,8 @@ export function railRoomFor(
     room,
     now: now.heights[k],
     asked: ask !== undefined && sameMembers(ask.members, members),
+    below,
+    last,
   };
 }
 

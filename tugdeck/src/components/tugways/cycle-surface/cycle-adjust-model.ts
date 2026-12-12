@@ -77,8 +77,8 @@ export interface CycleAdjustWant {
  * Never less than the rest, except that a host whose
  * open row leads stands at what holds from that row to the end, so the row
  * comes to the top, below its rest when that is less: the rest comes back
- * when the row closes. A host that fits its content is not ruled here: see
- * `cycleFitHeight` and `cycleFitScroll`.
+ * when the row closes. A rail card that fits its content is not ruled here:
+ * see `lib/rail-fit-press`.
  */
 export function cycleAdjustWant(i: CycleAdjustInputs): CycleAdjustWant {
   if (!i.open) {
@@ -90,49 +90,6 @@ export function cycleAdjustWant(i: CycleAdjustInputs): CycleAdjustWant {
   }
   if (i.all <= i.room) return { height: Math.max(i.rest, i.all), whole: true };
   return { height: Math.min(i.room, Math.max(i.rest, i.pinned + i.span)), whole: false };
-}
-
-/**
- * The height of a host that fits its content, after any press: everything
- * its scroller holds when the host has the room for it, and all the room
- * when it has not. So the host shows everything whenever it can, never
- * stands short of its room while something is hidden, and stands below its
- * rest only when all it holds is being shown.
- */
-export function cycleFitHeight(content: number, room: number): number {
-  return Math.min(room, content);
-}
-
-/** What the scroll rule of a host that fits its content reads, in the scroller's px. */
-export interface CycleFitScrollInputs {
-  /** Where the scroller is scrolled to now. */
-  at: number;
-  /** Everything the scroller holds. */
-  content: number;
-  /** The height the scroller is moving to. */
-  height: number;
-  /** The top of what the press opened, in the scroller's content. */
-  top: number;
-  /** Its bottom. */
-  bottom: number;
-  /** Height held over the scroller's top, which the top must clear (a sticky pin). */
-  inset: number;
-}
-
-/**
- * Where a host that fits its content scrolls to after a press: nowhere when
- * it shows everything, and otherwise as little as brings what the press
- * opened into view. A bottom below the scroller's end comes up to it; a top
- * above what is held over the scroller's top comes down to just under it;
- * and when what was opened is taller than the scroller, its top wins.
- */
-export function cycleFitScroll(i: CycleFitScrollInputs): number {
-  const most = Math.max(0, i.content - i.height);
-  if (most === 0) return 0;
-  let to = i.at;
-  if (to < i.bottom - i.height) to = i.bottom - i.height;
-  if (to > i.top - i.inset) to = i.top - i.inset;
-  return Math.max(0, Math.min(most, to));
 }
 
 /**

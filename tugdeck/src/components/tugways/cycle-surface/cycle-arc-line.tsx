@@ -35,6 +35,11 @@
  *
  * A host that authors a Tab walk seats the line in it with `focus`.
  *
+ * The shade mounts the line as a button of its own (`CycleArcLine`). The
+ * sidebar card mounts it as a section of the cycle's arc accordion
+ * (`CycleArcItem`): the same face is the section's header, and what the arc
+ * opens to is its content, so a press toggles that arc and nothing else.
+ *
  * Both cycle surfaces mount this one part, so a feature added to an arc's
  * line or to what it opens appears on both. Which arcs have a line, which is
  * open, and when the opening shows are the surface's; the line draws what it
@@ -94,6 +99,7 @@ import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import { TugAccordionItem } from "@/components/tugways/tug-accordion";
 import { useFocusable } from "@/components/tugways/use-focusable";
 import { useArcRead, type ArcRecord } from "@/lib/arc-read-store";
 import type { ArcStep } from "@/lib/changeset-types";
@@ -192,25 +198,18 @@ export function CycleArcLine({
   const stopId = React.useId();
   useFocusable({ id: stopId, group: focus?.group ?? "", order: focus?.order ?? 0, register: focus !== undefined });
   const title = cycleLineTitle(entry);
-  const dot = cycleLineDot(read, seen, entry);
   // Every arc opens to its steps. A running one has them on the frame; any
   // other asks for its record, which for an ended arc is its archive. It is
   // asked for at the pick, so it is usually in hand when the opening shows.
   const arcName = entry.arc ?? entry.name;
   const record = useArcRead(read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
-  // The number is the arc's tile, as the map draws it. On the shade the
-  // arc's name is in the shade's head, so the line is the tile and then the
-  // session running the arc and the arc, over how it stands.
-  const shade = host === "shade";
   // The line is named by its number and its whole title, and a running line
   // by how its track reads too.
   const named =
     entry.state === "running" && entry.track !== null
       ? `${entry.n}. ${title}, ${arcReading(entry.track).word}`
       : `${entry.n}. ${title}`;
-  const tile = read.tiles.find((t) => t.n === entry.n);
-  const atoms = cycleArcFootAtoms(entry);
   return (
     <div
       className="tug-cycle-arc"
@@ -235,45 +234,7 @@ export function CycleArcLine({
         aria-label={named}
         onClick={(event) => onPress(entry.key, event.shiftKey)}
       >
-        <span className="tug-cycle-arc-number">
-          {tile !== undefined ? (
-            <CycleMapTileFace
-              tile={dot !== undefined ? { ...tile, dot } : tile}
-              hues={tile.from.map((letter) => read.hues.get(letter))}
-              chosen={picked}
-            />
-          ) : (
-            <>
-              {entry.n}
-              {dot !== undefined ? <span className="tug-cycle-arc-dot" data-kind={dot} aria-hidden="true" /> : null}
-            </>
-          )}
-        </span>
-        {/* The name and how the arc stands share the line, except a track,
-            which takes a row of its own under the name so the name has the
-            whole width. On the card the name is the arc's short title; on the
-            shade it is the session running the arc and the arc. */}
-        <span
-          className="tug-cycle-arc-head"
-          data-slot="cycle-arc-head"
-          data-stacked={cycleLineMark(entry).kind === "track" || undefined}
-        >
-          {!shade ? (
-            <TugTooltip content={title}>
-              <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
-                {cycleLineShortTitle(entry)}
-              </span>
-            </TugTooltip>
-          ) : atoms.session !== undefined ? (
-            <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
-          ) : atoms.arc !== undefined ? (
-            <span className="tug-cycle-arc-name-run">
-              <ArcLaneSeal n={entry.n} />
-              <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
-            </span>
-          ) : null}
-          <CycleArcMark entry={entry} />
-        </span>
+        <CycleArcLineFace entry={entry} read={read} host={host} seen={seen} chosen={picked} />
       </button>
       {open ? (
         <CycleArcOpen
@@ -287,6 +248,142 @@ export function CycleArcLine({
       ) : null}
     </div>
   );
+}
+
+/**
+ * What a line shows, on either host: the arc's tile, then its name and how it
+ * stands. The shade draws it in its line's button; the card, as the header of
+ * the arc's section.
+ */
+export function CycleArcLineFace({
+  entry,
+  read,
+  host,
+  seen,
+  chosen,
+}: {
+  entry: CycleReadEntry;
+  read: CycleRead;
+  host: CycleLinesHost;
+  seen: ReadonlySet<string>;
+  /** Whether the tile is drawn chosen: the arc is open, or picked on the shade. */
+  chosen: boolean;
+}): React.ReactElement {
+  const title = cycleLineTitle(entry);
+  const dot = cycleLineDot(read, seen, entry);
+  const tile = read.tiles.find((t) => t.n === entry.n);
+  const atoms = cycleArcFootAtoms(entry);
+  return (
+    <>
+      <span className="tug-cycle-arc-number">
+        {tile !== undefined ? (
+          <CycleMapTileFace
+            tile={dot !== undefined ? { ...tile, dot } : tile}
+            hues={tile.from.map((letter) => read.hues.get(letter))}
+            chosen={chosen}
+          />
+        ) : (
+          <>
+            {entry.n}
+            {dot !== undefined ? <span className="tug-cycle-arc-dot" data-kind={dot} aria-hidden="true" /> : null}
+          </>
+        )}
+      </span>
+      {/* The name and how the arc stands share the line, except a track,
+          which takes a row of its own under the name so the name has the
+          whole width. On the card the name is the arc's short title; on the
+          shade it is the session running the arc and the arc. */}
+      <span
+        className="tug-cycle-arc-head"
+        data-slot="cycle-arc-head"
+        data-stacked={cycleLineMark(entry).kind === "track" || undefined}
+      >
+        {host !== "shade" ? (
+          <TugTooltip content={title}>
+            <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
+              {cycleLineShortTitle(entry)}
+            </span>
+          </TugTooltip>
+        ) : atoms.session !== undefined ? (
+          <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
+        ) : atoms.arc !== undefined ? (
+          <span className="tug-cycle-arc-name-run">
+            <ArcLaneSeal n={entry.n} />
+            <ArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+          </span>
+        ) : null}
+        <CycleArcMark entry={entry} />
+      </span>
+    </>
+  );
+}
+
+/**
+ * One arc on the sidebar card: a section of its cycle's arc accordion, whose
+ * header is the arc's line and whose content is what the arc opens to. Must
+ * stand inside a `TugAccordion`; the cycle's accordion holds which are open.
+ *
+ * The item wears the line's own attributes — `data-asset` (the entry's key),
+ * `data-kind`, `data-entry-state`, `data-open` and `data-chosen` — beside
+ * the accordion's `data-state` (open or closed).
+ */
+export function CycleArcItem({
+  entry,
+  read,
+  seen,
+  open,
+}: {
+  entry: CycleReadEntry;
+  read: CycleRead;
+  seen: ReadonlySet<string>;
+  /** Whether the section is open, so its tile is drawn chosen. */
+  open: boolean;
+}): React.ReactElement {
+  return (
+    <TugAccordionItem
+      value={entry.key}
+      className="tug-cycle-arc"
+      data-slot="cycle-surface-asset"
+      data-host="rail"
+      data-asset={entry.key}
+      data-kind="entry"
+      data-entry-state={entry.state}
+      data-muted={cycleLineMuted(entry) || undefined}
+      data-open={open || undefined}
+      data-chosen={open || undefined}
+      trigger={
+        <span className="tug-cycle-arc-face" data-slot="cycle-arc-line" aria-label={cycleLineNamed(entry)}>
+          <CycleArcLineFace entry={entry} read={read} host="rail" seen={seen} chosen={open} />
+        </span>
+      }
+    >
+      <CycleArcItemOpen entry={entry} read={read} />
+    </TugAccordionItem>
+  );
+}
+
+/**
+ * What an open arc section holds. Mounted only while the section is open, so
+ * the arc's record is asked for while it is: a running arc has its steps on
+ * the frame, and any other reads its record, which for an ended arc is its
+ * archive.
+ */
+function CycleArcItemOpen({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement {
+  const arcName = entry.arc ?? entry.name;
+  const record = useArcRead(read.projectDir, arcName, entry.arcCreated, entry.state !== "running");
+  const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
+  return <CycleArcOpen entry={entry} read={read} host="rail" steps={steps} record={record} />;
+}
+
+/**
+ * A line's name for a reader: its number and whole title, and a running
+ * line's track reading too.
+ */
+function cycleLineNamed(entry: CycleReadEntry): string {
+  const title = cycleLineTitle(entry);
+  return entry.state === "running" && entry.track !== null
+    ? `${entry.n}. ${title}, ${arcReading(entry.track).word}`
+    : `${entry.n}. ${title}`;
 }
 
 export interface CycleArcOpenProps {

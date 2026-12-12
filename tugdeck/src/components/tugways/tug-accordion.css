@@ -17,6 +17,22 @@
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
 
+body {
+  /* How long a section takes to open or close, and the chevron to turn. Both
+     scale with `--tug-timing` through the motion token. A surface that moves
+     something in step with a section (a frame fitting to it) reads the same
+     two tokens, so there is one number to tune. */
+  --tugx-accordion-content-duration: var(--tug-motion-duration-moderate);
+  --tugx-accordion-chevron-duration: var(--tug-motion-duration-moderate);
+  --tugx-accordion-easing:           ease;
+  /* What a sticky header paints, so the section scrolls beneath it. The
+     host's ambient surface when it publishes one, else the app's default. */
+  --tugx-accordion-sticky-bg: var(
+    --tugx-ambient-surface,
+    var(--tug7-surface-global-primary-normal-default-rest)
+  );
+}
+
 /* ============================================================================
    Keyframe Animations
    ========================================================================= */
@@ -139,7 +155,102 @@
 
 .tug-accordion-header {
   display: flex;
+  align-items: center;
   margin: 0;
+}
+
+/* ---- Header with controls ----
+   The trigger and the controls cell share the row; the row as a whole is the
+   press target and the hover mark, so the wash spans the controls too. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-accordion-header[data-has-controls] {
+  cursor: pointer;
+  border-radius: 0.25rem;
+  transition: background-color 80ms ease;
+}
+
+/* @tug-renders-on: --tug7-surface-field-primary-normal-plain-hover */
+.tug-accordion-header[data-has-controls]:hover {
+  background-color: var(--tug7-surface-field-primary-normal-plain-hover);
+}
+
+.tug-accordion-header[data-has-controls] .tug-accordion-trigger:hover:not(:disabled):not([data-disabled]) {
+  background-color: transparent;
+}
+
+/* @tug-renders-on: --tug7-surface-field-primary-normal-plain-hover */
+.tug-accordion-header[data-has-controls]:hover .tug-accordion-trigger {
+  color: var(--tug7-element-field-text-normal-plain-rest);
+}
+
+.tug-accordion[data-density="compact"] .tug-accordion-header[data-has-controls] {
+  border-radius: 0;
+}
+
+/* ---- Controls cell ---- */
+
+.tug-accordion-header-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline-end: 0.75rem;
+}
+
+.tug-accordion[data-density="compact"] .tug-accordion-header-controls {
+  padding-inline-end: 0;
+}
+
+/* ---- Controls fill the row ----
+   The trigger shrinks to its chevron at the head of the line and the
+   controls take the rest, for a line made of live parts. */
+
+.tug-accordion-header[data-fill="controls"] {
+  align-items: flex-start;
+}
+
+.tug-accordion-header[data-fill="controls"] > .tug-accordion-trigger {
+  width: auto;
+  flex: none;
+}
+
+.tug-accordion-header[data-fill="controls"] > .tug-accordion-header-controls {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---- Nothing to open ----
+   The chevron stays, dimmed, so the row's edge matches its siblings'; the
+   row itself and its controls are untouched. */
+
+.tug-accordion-header[data-empty] {
+  cursor: default;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-accordion-header[data-empty]:hover {
+  background-color: transparent;
+}
+
+.tug-accordion-header[data-empty] .tug-accordion-trigger {
+  cursor: default;
+}
+
+.tug-accordion-header[data-empty] .tug-accordion-chevron {
+  opacity: var(--tugx-control-disabled-opacity);
+}
+
+/* ---- Sticky headers ----
+   Only this accordion's own headers stick (child combinators), so a nested
+   accordion keeps its headers in flow unless it asks for its own. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-accordion[data-sticky-headers] > .tug-accordion-item > .tug-accordion-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--tugx-accordion-sticky-bg);
 }
 
 /* ============================================================================
@@ -259,13 +370,27 @@
   width: 1rem;
   height: 1rem;
   color: var(--tug7-element-field-text-normal-placeholder-rest);
-  transition: transform 200ms ease;
+  transition: transform var(--tugx-accordion-chevron-duration) var(--tugx-accordion-easing);
   transform: rotate(0deg);
 }
 
 /* Rotate chevron 180° when the trigger is open — pure CSS, no React state [L06] */
 .tug-accordion-trigger[data-state="open"] .tug-accordion-chevron {
   transform: rotate(180deg);
+}
+
+/* ---- Leading chevron ----
+   An outline's twist before the line: it points right when closed and turns a
+   quarter to point down when open [L06]. Child combinators keep it to this
+   accordion's own headers. */
+
+.tug-accordion[data-chevron="leading"] > .tug-accordion-item > .tug-accordion-header > .tug-accordion-trigger {
+  justify-content: flex-start;
+  gap: 0.375rem;
+}
+
+.tug-accordion[data-chevron="leading"] > .tug-accordion-item > .tug-accordion-header > .tug-accordion-trigger[data-state="open"] > .tug-accordion-chevron {
+  transform: rotate(90deg);
 }
 
 /* ============================================================================
@@ -278,12 +403,12 @@
 
 /* Expand animation [L14] */
 .tug-accordion-content[data-state="open"] {
-  animation: tug-accordion-expand calc(200ms * var(--tug-timing, 1)) ease;
+  animation: tug-accordion-expand var(--tugx-accordion-content-duration) var(--tugx-accordion-easing);
 }
 
 /* Collapse animation [L14] */
 .tug-accordion-content[data-state="closed"] {
-  animation: tug-accordion-collapse calc(200ms * var(--tug-timing, 1)) ease;
+  animation: tug-accordion-collapse var(--tugx-accordion-content-duration) var(--tugx-accordion-easing);
 }
 
 /* ============================================================================
@@ -294,4 +419,12 @@
   padding: 0.25rem 0.75rem 0.75rem 0.75rem;
   font-size: 0.875rem;
   line-height: 1.5;
+}
+
+/* Flush content: the host lays out its own edges and type. Child
+   combinators keep it to this accordion's own sections. */
+.tug-accordion[data-content-inset="none"] > .tug-accordion-item > .tug-accordion-content > .tug-accordion-content-inner {
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
 }

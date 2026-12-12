@@ -12,6 +12,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  easingKeyframes,
   MAX_INITIAL_VELOCITY,
   motionDurationMs,
   motionForwardVelocityLimit,
@@ -367,5 +368,29 @@ describe("a measured launch rate", () => {
 
   test("a fade has no launch", () => {
     expect(motionLaunchVelocity("divide-join", NOMINAL, 5)).toBe(0);
+  });
+});
+
+describe("easingKeyframes", () => {
+  test("plays a CSS easing as samples evenly spaced in time, from 0 to exactly 1", () => {
+    const curve = easingKeyframes("ease", 200);
+    expect(curve.durationMs).toBe(200);
+    expect(curve.progress[0]).toBe(0);
+    expect(curve.progress[curve.progress.length - 1]).toBe(1);
+    for (let i = 1; i < curve.progress.length; i += 1) {
+      expect(curve.progress[i]).toBeGreaterThanOrEqual(curve.progress[i - 1]);
+    }
+  });
+
+  test("linear is a straight line, and ease is ahead of it halfway", () => {
+    expect(progressAt(easingKeyframes("linear", 100), 50)).toBeCloseTo(0.5, 3);
+    // CSS `ease` at x = 0.5 is about 0.8024.
+    expect(progressAt(easingKeyframes("ease", 100), 50)).toBeCloseTo(0.8024, 2);
+  });
+
+  test("reads cubic-bezier() as written, and an easing it cannot read as ease", () => {
+    const written = easingKeyframes("cubic-bezier(0.25, 0.1, 0.25, 1)", 100);
+    expect(written.progress).toEqual(easingKeyframes("ease", 100).progress);
+    expect(easingKeyframes("steps(4)", 100).progress).toEqual(easingKeyframes("ease", 100).progress);
   });
 });

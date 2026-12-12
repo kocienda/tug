@@ -2,81 +2,85 @@
  * arcs-card.tsx — the **Cycles & Arcs** card: every cycle and every arc in
  * every open project, in every state, always on.
  *
+ * The card is one accordion. Its sections, in order: each open cycle, Arcs
+ * (the arcs no cycle names and the waiting plans, with a count), Shelved,
+ * Completed and Dropped. Inside a cycle stand its map and an accordion of its
+ * arc lines; inside Arcs, an accordion of arc rows and plan rows; inside
+ * Completed and Dropped, an accordion of closed cycles, each the same cycle
+ * read-only. Every header is drawn alike: a leading chevron, the line, and
+ * its live parts; a row with nothing to open keeps its chevron, dimmed, so
+ * every row's edge is the same.
+ *
+ * **A press on a header toggles that section and nothing else.** Nothing
+ * closes because something else opened, and no modifier changes the rule. A
+ * press on a map tile toggles that arc's line by the same rule; a loose arc
+ * row's press toggles its steps, and its room is opened by its Changes verb.
+ * Bulk moves are named menu rows: the card's menu has Fold All, Hide All
+ * Maps, Show Shelved and Show Completed, and each cycle's menu has Close All
+ * Arcs. Option-press on a header opens or closes all its siblings, as a
+ * macOS outline does; it is the menu rows' accelerator, never the only door.
+ * The keyboard is the accordion's: Tab lands on it, arrows move, Space
+ * toggles, Return descends into an open section.
+ *
+ * **What is open is the card's, and it persists.** The card holds every
+ * accordion's open set (`arcs-open`) and takes each accordion's
+ * `toggleSection` on its responder; the whole of it is kept through
+ * component state preservation and restored at relaunch, beside the fitted
+ * height the shell keeps, so a view is arranged once.
+ *
+ * **A section opens or closes at once, in place, by the accordion's own
+ * animation,** and in the press's own frame the card sends the shell one
+ * fitted height (`useRailFit`): the height it will hold once the section has
+ * finished, paid from the card below first and then above. A toggle cannot
+ * move its own header, since a section's content is below it, so nothing
+ * waits a beat for the rail. With no room (the card alone on its rail, or
+ * loose) the card scrolls and nothing moves.
+ *
  * Cycles come first. Every cycle is one `CycleSurface`, the same mount point
  * the Session card's cycle shade uses, fed the same reading (`readCycle`)
- * with the session this card follows as its session; here it draws a ledger,
- * the cycle's own line over a line for each arc in hand, and a cycle of one
- * entry is a ledger like any other. The card adds the hosts' parts: which
- * keeper changes have been seen, and an opened arc's verbs. An arc a
- * cycle's entry names is drawn there and nowhere else. The arcs no cycle
- * names follow, drawn as they always were, and the rest of this comment is
- * about them.
+ * with the session this card follows as its session. The card adds the
+ * hosts' parts: which keeper changes have been seen, and an opened arc's
+ * verbs. An arc a cycle's entry names is drawn there and nowhere else.
  *
- * The card is a fixed address. It used to show only unbound arcs and to
- * vanish entirely at zero — and the coming and going was the wart: a surface
- * with no fixed place cannot be glanced at. Now the card is always there, every
- * arc is a row, and the empty state is one quiet line that costs ~24px and
- * buys the card its address.
+ * The card is a fixed address: always there, every arc a row, and the empty
+ * state one quiet line that costs ~24px and buys the card its address.
  *
- * Each arc is a two-line block in one grammar, the same grammar the Changes
- * shade's collapsed arc row wears:
+ * Each loose arc is a two-line block in one grammar, the same grammar the
+ * Changes shade's collapsed arc row wears:
  *
  *   [^arc-atom] ───────────────────────── [worker atom]
  *     track · glyph · fraction · note · divergence
  *
- * Every row is one `ArcLifecycleBlock`, the grammar every arc surface wears.
- * Its EYEBROW holds the identities and nothing else: the arc atom at the
- * left, the hairline, the "who" at the right — each bound worker as a mini
- * atom (no callsign, no arc run: the row already names both). The arc pill
- * wears no review tint here: that yellow is the WAITING color, and an arc is
- * not waiting for anyone. Beneath it, the lifecycle line carries everything
- * the arc is DOING, phase glyph included, and at ITS trailing edge stand the
- * row's controls — the transport, then the fold cue — in the block's
- * `lineTrailing` slot. They rode the eyebrow's end for a while, and at the
- * sidebar's width the two names paid for them in characters: every row
- * elided both pills. The eyebrow is the names' now, and the arc pill has
- * priority over the worker's when the two still cannot fit ([D200]).
+ * Every row is one `ArcLifecycleBlock`. Its EYEBROW holds the identities and
+ * nothing else: the arc atom at the left, the hairline, each bound worker as
+ * a mini atom at the right ([D200]). Beneath it the lifecycle line carries
+ * everything the arc is DOING. The block is the header's line, beside the
+ * chevron and outside the trigger's button, because its atoms are live.
  *
- * **And the row FOLDS to the arc's ledger.** An arc whose entry carries steps
- * wears the tool-call header's own `BlockFoldCue` at the line's end, and
+ * **The row opens to the arc's ledger.** An arc whose entry carries steps
  * opens over the plan's step rows — `ArcStepItems`, the very component the
  * `ARC` placard mounts, so the row and the placard cannot disagree about one
- * arc's steps ([D176]). The bit is held HERE, in `ArcsBody`, keyed by the arc's
- * owner key: a bit inside a cell would be lost the moment virtualization
- * recycled it or a changeset beat replaced the row, which on a card that
- * re-projects on every beat is a row folding itself shut while you read it.
- * The fold opens over the ledger AND over what is in the arc's way — the
- * warning and error sentences the line used to paint, which took their width
- * from the phase word beside them. The line carries a tone mark in their slot
- * now, and the sentences get a row each below the steps. A row with neither
- * a ledger nor a message draws the cue disabled — present, never absent, so
- * every row's chevron sits at the same edge — but a message alone is enough
- * to make a row expandable, because a mark whose text nobody can reach is
- * half a reading.
+ * arc's steps ([D176]). An arc with no steps keeps its chevron, dimmed.
  *
  * An arc with no branch yet — a brief being written, a plan being devised or
  * reviewed — is the SAME block, over the arc's own shape, with its track
  * model from `documentArcTrackModel` so a plan already under way reads
- * `implement` with the ledger's own counts. It carries neither the menu, which
- * is a live arc's, nor the fold, which reads a ledger a waiting document's
- * entry does not carry — only the transport, which is how paperwork becomes an
- * arc.
+ * `implement` with the ledger's own counts. It has nothing to open.
  *
  * `ChangesetAllStore` is the account-global snapshot, so this card is a
- * projection of it and nothing more. Rows key on the arc's **owner key**, which makes two
- * incarnations of a reused name distinct for free.
+ * projection of it and nothing more. Rows key on the arc's **owner key**,
+ * which makes two incarnations of a reused name distinct for free.
  *
  * The verbs stand under the block, in the one {@link ArcVerbRow} every arc
- * surface wears ([B01]): the arc's next step, then Changes — the row
- * activation's own destination, drawn as a button — then Bind or Unbind,
- * Replay and Discard. Bind mates an unbound arc to the card's followed card, or
+ * surface wears ([B01]): the arc's next step, then Changes — which opens the
+ * arc's room, the one destination a row has — then Bind or Unbind, Replay
+ * and Discard. Bind mates an unbound arc to the card's followed card, or
  * carries its refusal on the hover ([L31]); Unbind releases the bound card's
- * hold, so the binding verb reads the same here as on every other surface
- * ([B09]); Discard destroys the arc behind a confirm anchored to the row
- * element; Replay moves the arc's rounds onto a base that has advanced, on the
- * same terms for every row. The row's right-click stays as a second door onto
- * the same housekeeping verbs ([B08]), composed from the Changes shade's own
- * {@link useArcRowMenu} — never the only door.
+ * hold ([B09]); Discard destroys the arc behind a confirm anchored to the row
+ * element; Replay moves the arc's rounds onto a base that has advanced. The
+ * row's right-click stays as a second door onto the same housekeeping verbs
+ * ([B08]), composed from the Changes shade's own {@link useArcRowMenu} —
+ * never the only door.
  *
  * Both destructive verbs destroy the surface they are pressed on — the success
  * path, not an edge case — so Bind reports nothing locally: a refusal arrives on
@@ -84,31 +88,19 @@
  * outcome on its sibling.
  *
  * Rows are totally ordered: nearest-to-done first, then freshest first, then
- * by name. Stage leads because a `draft-ready` arc is one gesture from
- * landing; freshness is the tiebreak a person actually wants; name is the
- * final tiebreak rather than snapshot order, which is git-enumeration order.
+ * by name. Live work outranks waiting paperwork, so arcs come first and the
+ * plans in each project's docs directory follow. A plan row wears the same
+ * verb row: its next step is the transport — a server verb, never a composed
+ * `/tugplug:…` line — and a Start that has nowhere to land wears its reason
+ * and speaks it ([D178], [L31]).
  *
- * Beneath the arcs the card lists the **waiting paperwork**: plan
- * documents sitting in each project's configured docs directory, which the
- * aggregate now carries. The back half of the arc was already machine-visible —
- * an arc reads `implementing (i/N)`, the join arms itself, the shade summons —
- * while the front half was a file only `ls` could find. A plan row is the same
- * two-line block one tone quieter, and that is the whole of it.
- *
- * **A plan row wears the same verb row.** Its next step is the transport — a
- * server verb, never a composed `/tugplug:…` line — and a Start that has
- * nowhere to land wears its reason and speaks it ([D178], [L31]). Its Discard is
- * the documents' delete, the same act on an arc that has nothing else to lose
- * ([B07]), and a bound plan row offers Unbind as a live one does.
- *
- * Live work outranks waiting paperwork, so arcs come first and plans follow;
- * plans are listed for every open project, exactly as arcs are.
- *
- * Laws: [L02] the aggregate enters React through `useSyncExternalStore`;
- * [L06] tones are CSS on DOM attributes, never React state; [L19] rows compose
- * `TugListView` / `TugListRow` rather than hand-rolling list focus; [L20] the
- * blocks compose `ArcLifecycleBlock`, which owns the atom, the bound worker as
- * a mini atom when there is one, and the line.
+ * Laws: [L02] the aggregate and the saved open sets enter React through
+ * `useSyncExternalStore`; [L06] tones and openness are CSS on DOM attributes;
+ * [L11] every accordion's press reaches the card's responder as
+ * `toggleSection`; [L19] the sections compose `TugAccordion` rather than
+ * hand-rolling disclosure and focus; [L20] the blocks compose
+ * `ArcLifecycleBlock`, which owns the atom, the bound worker as a mini atom
+ * when there is one, and the line.
  *
  * @module components/arcs/arcs-card
  */
@@ -120,18 +112,9 @@ import {
 import { TugEmptyLine } from "@/components/tugways/tug-empty-line";
 import "./arcs-card.css";
 
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
-import { RAIL_LIST_PRESENTATION } from "@/components/tugways/rail-list-presentation";
 import { ArcLifecycleBlock } from "@/components/tugways/arc-lifecycle-block";
 import { openCitedSession } from "@/lib/session-open";
 import { ArcStepItems } from "@/components/tugways/arc-step-list";
@@ -139,22 +122,19 @@ import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
 import { documentArcTrackModel } from "@/lib/document-arc-entry";
 import { ArcJoinRegisterView } from "@/components/tugways/arc-join-register";
 import { ArcVerbRow } from "@/components/tugways/arc-verb-row";
-import { BlockFoldCue } from "@/components/tugways/body-kinds/affordances/block-fold-cue";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { toolCallPhaseVisual } from "@/lib/code-session-store/tool-call-phase-visual";
-import { TugListRow } from "@/components/tugways/tug-list-row";
-import { TugListView } from "@/components/tugways/tug-list-view";
-import type {
-  TugListViewCellProps,
-  TugListViewCellRenderer,
-  TugListViewDataSource,
-  TugListViewDelegate,
-} from "@/components/tugways/tug-list-view";
+import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
+import { multiToggled } from "@/components/tugways/tug-accordion-press";
 import {
   FollowedCardContext,
   useTrackFollowedCard,
 } from "@/components/tugways/followed-card";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
+import {
+  useComponentStatePreservation,
+  useSavedComponentState,
+} from "@/components/tugways/use-component-state-preservation";
 import { useChangesetAll } from "@/lib/changeset-all-store";
 import {
   documentArcIsBegun,
@@ -163,12 +143,29 @@ import {
   type ArcRow,
   type ArcsCardItem,
   type CycleEntryRows,
+  type DocumentArcRow,
 } from "./arcs-projection";
+import {
+  ARCS_OPEN_REST,
+  ARCS_OUTER,
+  ARCS_ROWS,
+  ARCS_SECTION,
+  closedSet,
+  cycleArcsSet,
+  cycleSection,
+  outerOpen,
+  parseArcsOpen,
+  setOf,
+  toggledOf,
+  withMapsHidden,
+  withOuterOpen,
+  withSet,
+  type ArcsOpen,
+} from "./arcs-open";
 import {
   arcRowWaiting,
   ArcVerbsHost,
   CycleEntryVerbs,
-  openArcRoom,
   PlanVerbRow,
   useArcJoinReading,
   useArcRowVerbs,
@@ -182,19 +179,10 @@ import {
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { CycleRail } from "@/components/tugways/cycle-surface/cycle-rail";
-import {
-  CYCLE_LOOKS_REST,
-  cycleLookOf,
-  withCycleLook,
-  withEveryCycleLook,
-  type CycleLook,
-  type CycleLooks,
-} from "@/components/tugways/cycle-surface/cycle-look";
+import { CycleRailBody, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CycleNameAtom } from "@/components/tugways/cycle-name-atom";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
-import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { CLOSED_PAGE_SIZE, closedCyclePagesStore, useClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type { ClosedCycle, ClosedMore, ShelvedCycle } from "./arcs-projection";
@@ -207,17 +195,16 @@ import { sessionLineStore } from "@/lib/session-line-store";
 import { getCardDeck } from "@/lib/deck-store-registry";
 import { paneTitleBarItemsStore } from "@/lib/pane-title-bar-items-store";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
+import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { useResponder } from "@/components/tugways/use-responder";
-import { layoutPxOf } from "@/lib/page-zoom-store";
 import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
-import {
-  useCycleAdjust,
-  type CycleAdjustHost,
-  type CycleAdjustPort,
-} from "@/components/tugways/cycle-surface/cycle-adjust";
+import { useRailFit, type RailFitPort } from "@/components/tugways/use-rail-fit";
 
 /** The card's focus group — every stop it offers lives here. */
 const ARCS_FOCUS_GROUP = "arcs-card";
+
+/** Where the card keeps what is open, in its preserved component state. */
+const ARCS_OPEN_KEY = "arcs-open";
 
 // ---------------------------------------------------------------------------
 // Projection
@@ -243,297 +230,167 @@ export { ARC_STAGE_RANK } from "@/lib/arc-order";
 export { arcRowWaiting, resolveBindTarget, type BindTarget } from "./arc-row-verbs";
 
 // ---------------------------------------------------------------------------
-// The list
+// The rows
 // ---------------------------------------------------------------------------
 
 /**
- * A flat, immutable list over one projection pass: the arcs no cycle names,
- * then the waiting paperwork. A new projection makes a new source; there is
- * no mutation to subscribe to.
- *
- * The view rides here because it is the host's: which arcs show their steps
- * is `ArcsBody`'s, and this source is how a cell reaches it. A bit inside a
- * cell would be lost the moment a changeset beat replaced the row.
+ * One loose arc: a section of the Arcs accordion whose header is the arc's
+ * block, its verbs, what its join is doing and what the wheel is waiting
+ * for, and whose content is the plan's ledger. The block and the verbs are
+ * live, so they stand beside the trigger rather than in it; a press anywhere
+ * on the header off them toggles the steps.
  */
-class CockpitRowsDataSource implements TugListViewDataSource {
-  constructor(
-    readonly items: readonly ArcsCardItem[],
-    /** The owner keys of the loose arcs whose fold is picked: the cue shows it at once. */
-    readonly picked: ReadonlySet<string>,
-    /** The owner keys of the loose arcs whose steps are drawn, at the beat's end. */
-    readonly expanded: ReadonlySet<string>,
-    /** Flip one arc's bit, by the same owner key the rows are identified by. */
-    readonly toggle: (ownerId: string) => void,
-  ) {}
-  numberOfItems(): number {
-    return this.items.length;
-  }
-  idForIndex(index: number): string {
-    return this.items[index]!.id;
-  }
-  kindForIndex(index: number): string {
-    return this.items[index]!.kind;
-  }
-  subscribe(): () => void {
-    return () => {};
-  }
-  getVersion(): unknown {
-    // The source itself: one instance per projection pass, so identity is
-    // exactly the version the list needs.
-    return this;
-  }
-}
-
-const ArcCell: TugListViewCellRenderer<CockpitRowsDataSource> = ({
-  index,
-  dataSource,
-}: TugListViewCellProps<CockpitRowsDataSource>) => {
-  const item = dataSource.items[index];
-  if (item?.kind !== "arc") return null;
-  return <ArcRowCell row={item.row} dataSource={dataSource} />;
-};
-
-/**
- * One arc's row, for a row that exists. The guard above stays in `ArcCell`
- * so every hook below runs on every render of this component: a hook after
- * an early return changes the hook order the render that flips it sees.
- */
-function ArcRowCell({
-  row,
-  dataSource,
-}: {
-  row: ArcRow;
-  dataSource: CockpitRowsDataSource;
-}): React.ReactElement {
+function ArcRowItem({ itemId, row, open }: { itemId: string; row: ArcRow; open: boolean }): React.ReactElement {
   const entry = row.entry;
   const worker = entry.bound_session ?? null;
-  // What a click on this row would do — and therefore what the row is allowed
-  // to look like. A row with no open worker card has no room to open, and a
-  // dead click on something that presented as live is the failure this
-  // attribute exists to prevent ([L06]: the pointer and hover treatment are
-  // CSS on this bit, never React state). An inert row never invited the press,
-  // so it owes no refusal.
+  // Whether the arc has a room to open: its Changes verb says so.
   const activatable = useWorkerCard(entry) !== null;
   const model = arcTrackModelFromEntry(entry);
-  // The ledger the row can fold open to, and whether it is open. An arc with a
-  // brief alone — or one still being devised — carries no steps. The cue is
-  // drawn either way and disabled when there is nothing to fold, so every row
-  // in the list ends at the same edge and the column never goes ragged.
+  // The ledger the row opens to. An arc with a brief alone — or one still
+  // being devised — carries no steps, and its chevron is drawn dimmed.
   const steps = entry.steps ?? [];
-  // The fold's hover, in the plural the count takes.
-  const foldWord = `${steps.length} step${steps.length === 1 ? "" : "s"}`;
-  const expanded = dataSource.picked.has(row.ownerId);
-  const drawn = dataSource.expanded.has(row.ownerId);
   // Every verb the arc offers, in the row under the block — and the same
   // housekeeping verbs again on the row's second button ([B08]).
   const verbs = useArcRowVerbs(row, activatable);
-  // What this arc's JOIN is doing. Read here, on the row: do not re-split it
-  // into a child — the row needs the reading to decide its own shape.
+  // What this arc's JOIN is doing.
   const register = useArcJoinReading(row);
   // A READY arc says so in the lifecycle line's own words, and draws no band
-  // ([P08]). The register's third line was chrome restating a settled fact one
-  // line below the line that could have carried it — and only for this one
-  // reading, which is why the override is scoped to `ready` and every other
-  // reading keeps its band untouched ([Q01]).
+  // ([P08]).
   const ready = register?.word === "ready";
   // What the wheel is waiting for on this arc's seat, if anything.
   const waiting = arcRowWaiting(entry.arc);
   return (
-    <TugListRow
+    <TugAccordionItem
+      value={itemId}
       className="arcs-row"
-      variant="flush"
-      density="compact"
-      data-slot="arcs-row"
-      data-arc={entry.display_name}
-      data-owner={row.ownerId}
-      // What this arc's join reads as, on the row itself. The register band
-      // below carries the same word in its own `data-word`, but a READY row
-      // draws no band at all — so the row is the one element that states the
-      // reading whichever shape it takes.
-      data-join-word={register?.word}
-      data-bound={worker !== null ? "true" : undefined}
-      data-activatable={activatable ? "true" : undefined}
-      onContextMenu={verbs.onContextMenu}
-    >
-      <span className="arcs-block">
-        {/* The arc's whole life in the one block: line one the identities,
-            line two the track, the phase glyph, the fraction, and the word.
-            The pill wears no review tint — that yellow
-            means WAITING, and an arc is not waiting for anyone.
-
-            Every row answers the same menu, held or not: Replay reaches a
-            bound arc on the same terms as an unbound one, and a menu that
-            came and went with the binding would be the section's old wart in
-            miniature. */}
-        <ArcLifecycleBlock
-          name={entry.display_name}
-          worker={worker}
-          model={model}
-          stepTitle={entry.step_title ?? null}
-          {...(ready && register !== null
-            ? {
-                note: register.line,
-                // The settled green dot the transcript already means `done`
-                // by, standing where the phase glyph stands. A ready arc is
-                // waiting on a person rather than on work, which no phase of
-                // the model says — so the host says it ([P06]).
-                mark: (
-                  <TugProgressIndicator
-                    variant="pulsing-dot"
-                    size={11}
-                    phase="success"
-                    phaseVisual={toolCallPhaseVisual}
-                    aria-label="Ready"
-                  />
-                ),
-              }
-            : {})}
-          // The cue rides the LINE's trailing slot rather than the eyebrow's:
-          // at the sidebar's width the eyebrow could not hold two names and a
-          // control, and the names were what elided. The verbs stand in their
-          // own row under the block.
-          lineTrailing={
-            <>
-              {/* The tool-call header's own cue, in the slot the block
-                  reserved for it: same icon pair, same `xs` icon-only shape,
-                  and the default scroll stabilization, because this list
-                  scrolls exactly as the transcript does. No `stopPropagation`
-                  and no selection guard — the list excuses any descendant that
-                  refuses focus, so a press here never picks the row.
-
-                  The hover names the fold in the count's own terms, because
-                  `subtype="icon"` means the chevron carries no label of its
-                  own and its direction is the only thing saying which way the
-                  press goes. An arc with no steps draws the cue DOM-disabled,
-                  which takes no pointer events — so that one row is the one
-                  with no bubble, and it is also the row with nothing to say
-                  beyond the emptiness the lifecycle line already states. */}
-              <BlockFoldCue
-                collapsed={!expanded}
-                onToggle={() => dataSource.toggle(row.ownerId)}
-                collapsedLabel="Expand"
-                expandedLabel="Collapse"
-                ariaLabelExpand={`Expand steps for arc ${entry.display_name}`}
-                ariaLabelCollapse={`Collapse steps for arc ${entry.display_name}`}
-                tooltip={expanded ? `Hide ${foldWord}` : `Show ${foldWord}`}
-                size="xs"
-                subtype="icon"
-                // Disabled when the fold would open over nothing at all.
-                disabled={steps.length === 0}
-                data-slot="arcs-steps-fold"
-              />
-            </>
-          }
-        />
-        {/* The verbs, under the block ([B01]): the next step, Changes, then
-            the housekeeping verbs at the trailing edge. */}
-        <span className="arcs-verb-row">
-          <ArcVerbRow
-            arc={entry.display_name}
-            verbs={verbs.set}
-            voice={verbs.voice}
-            onVerb={verbs.onVerb}
-            labels="on-hover"
-          />
+      fill="controls"
+      empty={steps.length === 0}
+      trigger={
+        <span className="arcs-sr">
+          {open ? `Hide steps for arc ${entry.display_name}` : `Show steps for arc ${entry.display_name}`}
         </span>
-        {verbs.menu}
-        {/* And what its JOIN is doing, in the one shared register — the same
-            sentence the shade and the composer show, because all three call
-            one derivation. Renders nothing until there is a join, and nothing
-            for a ready arc, which said it one line up. */}
-        {ready ? null : (
-          <span className="arcs-register">
-            <ArcJoinRegisterView register={register} altitude="section" />
+      }
+      controls={
+        <span
+          className="arcs-block"
+          data-slot="arcs-row"
+          data-arc={entry.display_name}
+          data-owner={row.ownerId}
+          // What this arc's join reads as, on the row itself: a READY row
+          // draws no band, so the row is the one element that states the
+          // reading whichever shape it takes.
+          data-join-word={register?.word}
+          data-bound={worker !== null ? "true" : undefined}
+          onContextMenu={verbs.onContextMenu}
+        >
+          <ArcLifecycleBlock
+            name={entry.display_name}
+            worker={worker}
+            model={model}
+            stepTitle={entry.step_title ?? null}
+            {...(ready && register !== null
+              ? {
+                  note: register.line,
+                  // The settled green dot the transcript already means `done`
+                  // by, standing where the phase glyph stands ([P06]).
+                  mark: (
+                    <TugProgressIndicator
+                      variant="pulsing-dot"
+                      size={11}
+                      phase="success"
+                      phaseVisual={toolCallPhaseVisual}
+                      aria-label="Ready"
+                    />
+                  ),
+                }
+              : {})}
+          />
+          {/* The verbs, under the block ([B01]): the next step, Changes, then
+              the housekeeping verbs at the trailing edge. */}
+          <span className="arcs-verb-row">
+            <ArcVerbRow
+              arc={entry.display_name}
+              verbs={verbs.set}
+              voice={verbs.voice}
+              onVerb={verbs.onVerb}
+              labels="on-hover"
+            />
           </span>
-        )}
-        {/* And what the wheel is waiting for, beneath the register: the one
-            sentence the runner composed, which no face can derive — the line
-            above says `implementing (i/N)` whether the boundary is moving or
-            held on a job launched two steps ago. */}
-        {waiting !== null ? (
-          <span className="arcs-waiting" data-slot="arcs-row-waiting">
-            {waiting}
-          </span>
-        ) : null}
-        {/* And, folded open, the plan's own ledger — the same component the
-            `ARC` placard mounts, so the row and the placard cannot disagree
-            about one arc's steps. Structure rather than appearance: the rows
-            mount while open and unmount when folded, so an arc nobody has
-            opened costs no ledger DOM at all. */}
-        {drawn && steps.length > 0 ? (
-          <span className="arcs-steps" data-slot="arcs-steps">
-            <ArcStepItems steps={steps} live={model.live} />
-          </span>
-        ) : null}
-      </span>
-    </TugListRow>
+          {verbs.menu}
+          {/* What its JOIN is doing, in the one shared register. Nothing for a
+              ready arc, which said it one line up. */}
+          {ready ? null : (
+            <span className="arcs-register">
+              <ArcJoinRegisterView register={register} altitude="section" />
+            </span>
+          )}
+          {waiting !== null ? (
+            <span className="arcs-waiting" data-slot="arcs-row-waiting">
+              {waiting}
+            </span>
+          ) : null}
+        </span>
+      }
+    >
+      {steps.length > 0 ? (
+        <span className="arcs-steps" data-slot="arcs-steps">
+          <ArcStepItems steps={steps} live={model.live} />
+        </span>
+      ) : null}
+    </TugAccordionItem>
   );
 }
 
 /**
- * A waiting plan document, in the section's own two-line grammar: an eyebrow
- * naming the document and carrying its affordances, over a meta line saying
- * what it is and how far it goes.
- *
- * The affordances are the verb row under the block ({@link PlanVerbRow}),
- * never row activation ([D142]): a plan row has no room to open, and pressing
- * anywhere on it must not start anything. Its first verb is the transport, and
- * pressing Start opens the arc on the followed card through the server's own
- * `arc_run`. The press names no kind: the server derives that from the arc's
- * documents at the opening ([D178] as amended, [P03]). A press that cannot land
- * is not disabled: it stays pressable and speaks its reason ([L31], [P07]).
- *
- * No fold cue beside either: [D176] left the plan rows out of the fold,
- * because the ledger a fold opens is one a waiting document's entry does not
- * carry.
+ * A waiting plan document, in the rows' own two-line grammar, with nothing
+ * to open: its chevron is dimmed. Its affordances are the verb row under the
+ * block ({@link PlanVerbRow}), never the row's press ([D142]).
  */
-const PlanCell: TugListViewCellRenderer<CockpitRowsDataSource> = ({
-  index,
-  dataSource,
-}: TugListViewCellProps<CockpitRowsDataSource>) => {
-  const item = dataSource.items[index];
-  if (item?.kind !== "plan") return null;
-  const row = item.row;
+function PlanRowItem({ itemId, row }: { itemId: string; row: DocumentArcRow }): React.ReactElement {
   const entry = row.entry;
   const begun = documentArcIsBegun(entry);
-  // The counted steps, never the composed ones: `arcTrackModelFromEntry` over
-  // the adapted entry would find no `steps` at all and read `review` for a
-  // plan already half walked.
+  // The counted steps, never the composed ones.
   const model = documentArcTrackModel(entry);
-  // The same wait, on the row a planned arc wears for the whole of devise and
-  // review — the stages where a seated tick most often decides nothing.
   const waiting = arcRowWaiting(entry.arc);
   return (
-    <TugListRow
+    <TugAccordionItem
+      value={itemId}
       className="arcs-row"
-      variant="flush"
-      density="compact"
-      data-slot="arc-document-row"
-      data-arc={entry.display_name}
-      data-review={entry.review}
-      data-begun={begun ? "true" : "false"}
+      fill="controls"
+      empty
+      trigger={<span className="arcs-sr">{`Plan ${entry.display_name}`}</span>}
+      controls={
+        <span
+          className="arcs-block"
+          data-slot="arc-document-row"
+          data-arc={entry.display_name}
+          data-review={entry.review}
+          data-begun={begun ? "true" : "false"}
+        >
+          <ArcLifecycleBlock name={entry.display_name} worker={entry.bound_session ?? null} model={model} />
+          <PlanVerbRow row={row} />
+          {waiting !== null ? (
+            <span className="arcs-waiting" data-slot="arcs-row-waiting">
+              {waiting}
+            </span>
+          ) : null}
+        </span>
+      }
     >
-      <span className="arcs-block">
-        <ArcLifecycleBlock
-          name={entry.display_name}
-          worker={entry.bound_session ?? null}
-          model={model}
-        />
-        <PlanVerbRow row={row} />
-        {waiting !== null ? (
-          <span className="arcs-waiting" data-slot="arcs-row-waiting">
-            {waiting}
-          </span>
-        ) : null}
-      </span>
-    </TugListRow>
+      {null}
+    </TugAccordionItem>
   );
-};
+}
 
-const ARC_CELL_RENDERERS = {
-  arc: ArcCell,
-  plan: PlanCell,
-};
+/** One row of the Arcs section. */
+function ArcsRowItem({ item, open }: { item: ArcsCardItem; open: boolean }): React.ReactElement {
+  return item.kind === "arc" ? (
+    <ArcRowItem itemId={item.id} row={item.row} open={open} />
+  ) : (
+    <PlanRowItem itemId={item.id} row={item.row} />
+  );
+}
+
 /**
  * The card's verb round trips, keyed by the card rather than by row: one
  * discard and one replay at a time is the right number, and the state lives in
@@ -572,163 +429,100 @@ function ArcsCycle({
   return <CycleSurface {...surface} read={read} host="rail" seen={seen} onSeen={markSeen} />;
 }
 
-/**
- * The nearest ancestor of `el` that scrolls up and down: on the card, its
- * root, which is the card's one scroller.
- */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  let scroller = el.parentElement;
-  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
-    scroller = scroller.parentElement;
-  }
-  return scroller;
+// ---------------------------------------------------------------------------
+// What is open
+// ---------------------------------------------------------------------------
+
+/** What the card changes about what is open, and how it fits itself to each change. */
+interface ArcsOpenPort {
+  open: ArcsOpen;
+  /** The outer sections drawn now, in order. */
+  sections: readonly string[];
+  /** The outer accordion's open sections. */
+  outer: readonly string[];
+  /** One accordion stands at `next`: an accordion's press, or a menu row. */
+  apply(sender: string, next: readonly string[]): void;
+  /** A nested accordion stands at `next`, from a press off its headers (a tile, a menu row). */
+  applySet(sender: string, next: readonly string[], subject: HTMLElement | null): void;
+  /** The maps of `ids` put away or shown. */
+  applyMaps(ids: readonly string[], hidden: boolean, subject: HTMLElement | null): void;
 }
 
-/**
- * Click, then adjust, for the whole card: one port every press on the card
- * goes through, the cycles' and the folds' and the loose arcs' alike.
- */
-function useArcsAdjust(cardId: string): CycleAdjustPort {
-  // The card is a member of a rail, and its height is the rail's division; a
-  // beat after a press that changes what the card shows it asks the shell
-  // for the height of what it then shows, and the shell pays it out of its
-  // neighbours' slack, the card below first, or gives what it frees back to
-  // them. The ask is never stored, and the card is told its room
-  // (`railRoomOf`) before it asks, so the scroll starts in the frame the rail
-  // starts to move. With no room (the card alone on its rail, or loose) the
-  // card scrolls and nothing moves. One port serves every press on the card:
-  // the subject is the element last pressed, so two presses inside one beat
-  // end in one movement.
-  //
-  // The chrome — the member's height less its scroller's — is read at the
-  // first settle from rest and kept while the adjustment stands: a frame
-  // still moving toward `room.now` would misread it. The hand wins: when the
-  // shell no longer holds the ask (a sash drag, Resize Sidebars to Fit, a
-  // change of members) the port forgets its adjustment and settles from the
-  // new rest.
-  const chromeRef = useRef<number | null>(null);
-  const adjustedRef = useRef(false);
-  const adjustHost = useMemo<CycleAdjustHost>(
-    () => ({
-      fits: true,
-      scroller: scrollerOf,
-      subjectTop: (surface, scroller) =>
-        layoutPxOf(surface.getBoundingClientRect().top - scroller.getBoundingClientRect().top) + scroller.scrollTop,
-      spans: (_surface, scroller) => {
-        const room = getCardDeck()?.railRoomOf(cardId) ?? null;
-        if (room === null) {
-          const height = scroller.clientHeight;
-          return { chrome: 0, rest: height, room: height };
-        }
-        if (!room.asked && adjustedRef.current) {
-          adjustedRef.current = false;
-          chromeRef.current = null;
-        }
-        if (chromeRef.current === null) chromeRef.current = Math.max(0, room.now - scroller.clientHeight);
-        return { chrome: chromeRef.current, rest: room.rest, room: Math.max(room.rest, room.room) };
-      },
-      grant: (height) => {
-        const deck = getCardDeck();
-        if (deck === null) return;
-        if (height === null) {
-          adjustedRef.current = false;
-          chromeRef.current = null;
-          deck.setRailAsk(ARCS_CARD_ID, null);
-          return;
-        }
-        adjustedRef.current = true;
-        deck.setRailAsk(ARCS_CARD_ID, height);
-      },
-    }),
-    [cardId],
+/** The section `value` of the accordion that dispatches as `sender`, inside `root`. */
+function itemOf(root: HTMLElement | null, sender: string, value: string | undefined): HTMLElement | null {
+  if (root === null || value === undefined) return null;
+  return root.querySelector<HTMLElement>(
+    `[data-accordion-sender="${CSS.escape(sender)}"] > .tug-accordion-item[data-accordion-item-value="${CSS.escape(value)}"]`,
   );
-  return useCycleAdjust(adjustHost);
 }
 
 /**
- * A press's two readings on the card, for a choice the card holds itself (a
- * fold, a loose arc's steps): what is picked shows at once on the control
- * pressed, and what is drawn follows at the beat's end, so the card's content
- * and its height change together and nothing moves under the pointer a beat
- * before the card makes room for it. `pick` takes the next value from the
- * one picked last, and names the element pressed as the subject.
+ * Every accordion's open set on the card, read back from what the card saved
+ * and saved again at every save the card makes, and the presses that change
+ * them. Each change fits the card in the press's frame through `fit`.
  */
-function useHeldChoice<T>(
-  initial: T,
-  adjust: CycleAdjustPort,
-): readonly [picked: T, drawn: T, pick: (next: (prev: T) => T, subject: HTMLElement | null) => void] {
-  const [picked, setPicked] = useState(initial);
-  const [drawn, setDrawn] = useState(initial);
-  const pickedRef = useRef(initial);
-  // One slot per choice: a later press of it inside the beat takes the
-  // earlier one's place, and a press of another choice runs too.
-  const slot = useRef({}).current;
-  const pick = useCallback(
-    (next: (prev: T) => T, subject: HTMLElement | null) => {
-      pickedRef.current = next(pickedRef.current);
-      setPicked(pickedRef.current);
-      adjust.hold(subject, () => setDrawn(pickedRef.current), slot);
+function useArcsOpen(sections: readonly string[], fit: RailFitPort, rootRef: React.RefObject<HTMLElement | null>): ArcsOpenPort {
+  const saved = useSavedComponentState<unknown>(ARCS_OPEN_KEY);
+  const [open, setOpen] = useState<ArcsOpen>(() => (saved === undefined ? ARCS_OPEN_REST : parseArcsOpen(saved)));
+  useComponentStatePreservation<ArcsOpen>({ componentStatePreservationKey: ARCS_OPEN_KEY, captureState: () => open });
+  // The latest of each, for presses that land between renders.
+  const openRef = useRef(open);
+  openRef.current = open;
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
+
+  const commit = useCallback((next: ArcsOpen): void => {
+    openRef.current = next;
+    setOpen(next);
+  }, []);
+
+  const apply = useCallback(
+    (sender: string, next: readonly string[]): void => {
+      const now = openRef.current;
+      if (sender === ARCS_OUTER) {
+        const was = outerOpen(now, sectionsRef.current);
+        commit(withOuterOpen(now, sectionsRef.current, next));
+        fit.press(itemOf(rootRef.current, sender, toggledOf(was, next)[0]));
+        return;
+      }
+      const was = setOf(now, sender);
+      commit(withSet(now, sender, next));
+      fit.press(itemOf(rootRef.current, sender, toggledOf(was, next)[0]));
     },
-    [adjust, slot],
+    [commit, fit, rootRef],
   );
-  return [picked, drawn, pick] as const;
-}
-
-/** Every cycle's fold and map on the card, and the two ways to change them. */
-interface CardCycleLooks {
-  picked: CycleLooks;
-  drawn: CycleLooks;
-  /** Change one cycle's look: its name line's press, its `…` menu's map item. */
-  pickOne(id: string, change: (look: CycleLook) => CycleLook, subject: HTMLElement | null): void;
-  /**
-   * Change every cycle in `ids` in one hold, so the card moves once for the
-   * whole press rather than once per cycle.
-   */
-  pickEvery(ids: readonly string[], change: (look: CycleLook) => CycleLook, subject: HTMLElement | null): void;
-}
-
-/**
- * Whether each cycle is folded and its map put away, held by the card and
- * keyed by cycle id, so a command for the whole card reaches every cycle.
- * One held choice for all of them: a press on any cycle is drawn at the
- * beat's end with whatever else was picked by then, and the card moves once.
- * A cycle with no entry stands at rest, which is how one arriving later shows.
- */
-function useCycleLooks(adjust: CycleAdjustPort): CardCycleLooks {
-  const [picked, drawn, pick] = useHeldChoice<CycleLooks>(CYCLE_LOOKS_REST, adjust);
-  return useMemo(
-    () => ({
-      picked,
-      drawn,
-      pickOne: (id, change, subject) => pick((prev) => withCycleLook(prev, id, change), subject),
-      pickEvery: (ids, change, subject) => pick((prev) => withEveryCycleLook(prev, ids, change), subject),
-    }),
-    [picked, drawn, pick],
+  const applySet = useCallback(
+    (sender: string, next: readonly string[], subject: HTMLElement | null): void => {
+      const was = setOf(openRef.current, sender);
+      commit(withSet(openRef.current, sender, next));
+      // A section the press opened is drawn by the time the fit reads, and is
+      // what it brings into view; otherwise the element pressed.
+      const opened = next.find((v) => !was.includes(v));
+      fit.press(opened === undefined ? subject : () => itemOf(rootRef.current, sender, opened) ?? subject);
+    },
+    [commit, fit, rootRef],
   );
+  const applyMaps = useCallback(
+    (ids: readonly string[], hidden: boolean, subject: HTMLElement | null): void => {
+      commit(withMapsHidden(openRef.current, ids, hidden));
+      fit.press(subject);
+    },
+    [commit, fit],
+  );
+  const outer = useMemo(() => outerOpen(open, sections), [open, sections]);
+  return { open, sections, outer, apply, applySet, applyMaps };
 }
 
-/** A fold the card holds for a section: picked, drawn, and the press. */
-type HeldFold = readonly [picked: boolean, open: boolean, pick: (next: (prev: boolean) => boolean, subject: HTMLElement | null) => void];
-
-/** What the card's menu reads and changes: its cycles' looks and its foot sections' folds. */
-interface ArcsMenu {
-  cycleIds: readonly string[];
-  looks: CardCycleLooks;
-  /** The Shelved section's fold, or `null` while nothing is shelved and the section is not drawn. */
-  shelved: HeldFold | null;
-  /** The Completed section's fold, or `null` while no cycle has completed. */
-  completed: HeldFold | null;
-}
-
-/** The element a press from the menu names as its beat's subject. */
-function menuSubject(slot: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+/** The element a press from the card's menu names as its fit's subject. */
+function menuSubject(root: HTMLElement | null, value: string | undefined): HTMLElement | null {
+  return itemOf(root, ARCS_OUTER, value);
 }
 
 /**
  * The card's own commands: a card-content responder in the card's page, and
  * the rows its title bar's `⋯` menu shows ([L25] — the chrome draws them; this
- * card only says they belong there).
+ * card only says they belong there). The responder also takes every
+ * accordion's `toggleSection` ([L11]): the card holds what is open.
  *
  * Resize to Fit stands the card at its content's height on its rail, once, by
  * the deck's `fitRailMember`, which drops any standing ask. It answers false
@@ -736,21 +530,27 @@ function menuSubject(slot: string): HTMLElement | null {
  * there is no division to write, and the row says why.
  *
  * Fold All and Hide All Maps set every cycle on the card at the press, in one
- * hold, and are not modes: a cycle that arrives later stands at rest. Show
- * Shelved and Show Completed change the same open state the sections' heads
- * change, and each is listed only while its section is drawn. Every row's
- * title names its next press, from the state this responder answers; the rows
- * are published again whenever that answer moves, so the title bar redraws.
+ * move, and are not modes: a cycle that arrives later stands open with its
+ * map. Show Shelved and Show Completed change the same open state the
+ * sections' headers change, and each is listed only while its section is
+ * drawn. Every row's title names its next press; the rows are published
+ * again whenever that answer moves, so the title bar redraws.
  */
-function useArcsCommands(cardId: string, menu: ArcsMenu): ReturnType<typeof useResponder> {
-  const { cycleIds, looks, shelved, completed } = menu;
+function useArcsCommands(
+  cardId: string,
+  cycleIds: readonly string[],
+  port: ArcsOpenPort,
+  rootRef: React.RefObject<HTMLElement | null>,
+): ReturnType<typeof useResponder> {
+  const { open, sections, outer, apply, applyMaps } = port;
+  const cycleSections = cycleIds.map(cycleSection);
   const hasCycles = cycleIds.length > 0;
-  const allFolded = hasCycles && cycleIds.every((id) => cycleLookOf(looks.picked, id).folded);
-  const allHidden = hasCycles && cycleIds.every((id) => cycleLookOf(looks.picked, id).mapHidden);
-  const hasShelved = shelved !== null;
-  const shelvedOpen = shelved?.[0] ?? false;
-  const hasCompleted = completed !== null;
-  const completedOpen = completed?.[0] ?? false;
+  const allFolded = hasCycles && cycleSections.every((s) => !outer.includes(s));
+  const allHidden = hasCycles && cycleIds.every((id) => open.mapsHidden.includes(id));
+  const hasShelved = sections.includes(ARCS_SECTION.shelved);
+  const shelvedOpen = outer.includes(ARCS_SECTION.shelved);
+  const hasCompleted = sections.includes(ARCS_SECTION.completed);
+  const completedOpen = outer.includes(ARCS_SECTION.completed);
   useLayoutEffect(() => {
     paneTitleBarItemsStore.set(cardId, [
       {
@@ -774,19 +574,26 @@ function useArcsCommands(cardId: string, menu: ArcsMenu): ReturnType<typeof useR
       [TUG_ACTIONS.RESIZE_TO_FIT]: () => {
         getCardDeck()?.fitRailMember(cardId);
       },
+      [TUG_ACTIONS.TOGGLE_SECTION]: (event: ActionEvent) => {
+        if (typeof event.sender !== "string") return;
+        const value = event.value;
+        if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) return;
+        apply(event.sender, value as string[]);
+      },
       [TUG_ACTIONS.TOGGLE_ALL_CYCLES_FOLDED]: () => {
         if (!hasCycles) return;
-        looks.pickEvery(cycleIds, (look) => ({ ...look, folded: !allFolded }), menuSubject("cycle-surface"));
+        const rest = outer.filter((s) => !cycleSections.includes(s));
+        apply(ARCS_OUTER, allFolded ? [...cycleSections, ...rest] : rest);
       },
       [TUG_ACTIONS.TOGGLE_ALL_CYCLE_MAPS]: () => {
         if (!hasCycles) return;
-        looks.pickEvery(cycleIds, (look) => ({ ...look, mapHidden: !allHidden }), menuSubject("cycle-surface"));
+        applyMaps(cycleIds, !allHidden, menuSubject(rootRef.current, cycleSections[0]));
       },
       [TUG_ACTIONS.TOGGLE_SHELVED]: () => {
-        shelved?.[2]((open) => !open, menuSubject("arcs-shelved"));
+        if (hasShelved) apply(ARCS_OUTER, multiToggled([...outer], ARCS_SECTION.shelved));
       },
       [TUG_ACTIONS.TOGGLE_COMPLETED]: () => {
-        completed?.[2]((open) => !open, menuSubject("arcs-completed"));
+        if (hasCompleted) apply(ARCS_OUTER, multiToggled([...outer], ARCS_SECTION.completed));
       },
     },
     validateAction: (action) => {
@@ -821,25 +628,37 @@ function useArcsCommands(cardId: string, menu: ArcsMenu): ReturnType<typeof useR
   });
 }
 
+// ---------------------------------------------------------------------------
+// The sections
+// ---------------------------------------------------------------------------
+
+/** A foot or Arcs section's header: its title and its count. */
+function SectionTitle({ slot, title, count }: { slot: string; title: string; count: React.ReactNode }): React.ReactElement {
+  return (
+    <span className="arcs-section-title" data-slot={`arcs-${slot}-head`}>
+      <span className="arcs-shelved-title">{title}</span>
+      <span className="arcs-shelved-count" data-slot={`arcs-${slot}-count`}>
+        {count}
+      </span>
+    </span>
+  );
+}
+
 /**
- * The card's cycles: one `CycleSurface` each, above the loose arcs. Mounted
- * only while there is a cycle.
+ * The card's open cycles: one section each, at the head of the card's
+ * accordion.
  */
 function ArcsCycles({
   cycles,
   dirs,
   rows,
-  adjust,
-  looks,
+  port,
 }: {
   cycles: readonly CycleRead[];
   dirs: ReadonlyMap<string, string>;
   rows: CycleEntryRows;
-  adjust: CycleAdjustPort;
-  looks: CardCycleLooks;
+  port: ArcsOpenPort;
 }): React.ReactElement {
-  const cyclesRef = useRef<HTMLDivElement | null>(null);
-
   // Start opens a new Session card on the cycle's project with the ready
   // entry's arc command in its prompt, unsent, on the deck's default model:
   // the user reads it, changes the model if they want, and presses Return.
@@ -872,45 +691,84 @@ function ArcsCycles({
     [rows],
   );
 
-  // The cycles stand outside the list, so they mount the layer that services
-  // a file atom's press themselves: the brief's atom in an open entry opens
-  // the brief.
-  useAnnotationClicks(cyclesRef, {});
-
   return (
-    <div className="arcs-cycles" data-slot="arcs-cycles" ref={cyclesRef}>
-      {cycles.map((read) => (
-        <ArcsCycle
-          key={read.id}
-          read={read}
-          adjust={adjust}
-          look={{
-            picked: cycleLookOf(looks.picked, read.id),
-            drawn: cycleLookOf(looks.drawn, read.id),
-            pick: (change, subject) => looks.pickOne(read.id, change, subject),
-          }}
-          verbs={verbsOf}
-          onOpenSession={openCitedSession}
-          onProposal={(letter, answer) => {
-            const dir = dirs.get(read.id);
-            if (dir !== undefined) sendCycleProposal(dir, read.id, letter, answer);
-          }}
-          onDrop={(item) => {
-            const dir = dirs.get(read.id);
-            if (dir !== undefined) sendCycleDrop(dir, read.id, item);
-          }}
-          onDropAll={() => {
-            const dir = dirs.get(read.id);
-            if (dir !== undefined) sendCycleDropAll(dir, read.id);
-          }}
-          onShelve={() => {
-            const dir = dirs.get(read.id);
-            if (dir !== undefined) sendCycleShelve(dir, read.id);
-          }}
-          onStart={(entry) => start(entry, read.projectDir || (dirs.get(read.id) ?? ""))}
-        />
-      ))}
-    </div>
+    <>
+      {cycles.map((read) => {
+        const section = cycleSection(read.id);
+        const arcsSender = cycleArcsSet(read.id);
+        const hold: CycleRailHold = {
+          section,
+          open: port.outer.includes(section),
+          arcs: setOf(port.open, arcsSender),
+          arcsSender,
+          onArcs: (next, subject) => port.applySet(arcsSender, next, subject),
+          mapHidden: port.open.mapsHidden.includes(read.id),
+          onMapHidden: (hidden, subject) => port.applyMaps([read.id], hidden, subject),
+          focusGroup: ARCS_FOCUS_GROUP,
+        };
+        return (
+          <ArcsCycle
+            key={read.id}
+            read={read}
+            rail={hold}
+            verbs={verbsOf}
+            onOpenSession={openCitedSession}
+            onProposal={(letter, answer) => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleProposal(dir, read.id, letter, answer);
+            }}
+            onDrop={(item) => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleDrop(dir, read.id, item);
+            }}
+            onDropAll={() => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleDropAll(dir, read.id);
+            }}
+            onShelve={() => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleShelve(dir, read.id);
+            }}
+            onStart={(entry) => start(entry, read.projectDir || (dirs.get(read.id) ?? ""))}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * The Arcs section: the arcs no cycle names, then the waiting paperwork, as
+ * an accordion of rows. Drawn only while it holds a row.
+ */
+function ArcsLoose({ items, port }: { items: readonly ArcsCardItem[]; port: ArcsOpenPort }): React.ReactElement {
+  const open = setOf(port.open, ARCS_ROWS);
+  return (
+    <TugAccordionItem
+      value={ARCS_SECTION.arcs}
+      className="arcs-section-item"
+      data-slot="arcs-loose"
+      data-section="arcs"
+      trigger={<SectionTitle slot="arcs" title="Arcs" count={items.length} />}
+    >
+      <TugAccordion
+        type="multiple"
+        value={[...open]}
+        senderId={ARCS_ROWS}
+        variant="plain"
+        density="compact"
+        chevron="leading"
+        contentInset="none"
+        focusGroup={ARCS_FOCUS_GROUP}
+        className="arcs-list"
+        data-slot="arcs-list"
+        data-accordion-sender={ARCS_ROWS}
+      >
+        {items.map((item) => (
+          <ArcsRowItem key={item.id} item={item} open={open.includes(item.id)} />
+        ))}
+      </TugAccordion>
+    </TugAccordionItem>
   );
 }
 
@@ -953,48 +811,42 @@ function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement 
 }
 
 /**
- * The Shelved disclosure at the card's foot: the one place the card lists a
- * cycle that is out of view. Mounted only while a cycle is shelved. It is
- * folded by default and shows its count; whether it is open is the card's
- * own view scope, as an arc's fold is, and closing the card forgets it.
+ * The Shelved section: the one place the card lists a cycle that is out of
+ * view. Drawn only while a cycle is shelved; it starts closed and shows its
+ * count.
  */
-function ArcsShelved({
-  shelved,
-  fold,
-}: {
-  shelved: readonly ShelvedCycle[];
-  fold: HeldFold;
-}): React.ReactElement {
-  // The head shows the press at once; the rows follow at the beat's end. The
-  // card holds the fold, so its menu's Show Shelved changes this same state.
-  const [picked, open, pick] = fold;
-  const rootRef = useRef<HTMLDivElement | null>(null);
+function ArcsShelved({ shelved, open }: { shelved: readonly ShelvedCycle[]; open: boolean }): React.ReactElement {
   return (
-    <div className="arcs-shelved" data-slot="arcs-shelved" data-open={open || undefined} ref={rootRef}>
-      <button
-        type="button"
-        className="arcs-shelved-head"
-        data-slot="arcs-shelved-head"
-        aria-expanded={picked}
-        onClick={() => pick((o) => !o, rootRef.current)}
-      >
-        <TugDisclosure expanded={picked} size={14} />
-        <span className="arcs-shelved-title">Shelved</span>
-        <span className="arcs-shelved-count" data-slot="arcs-shelved-count">{shelved.length}</span>
-      </button>
-      {open ? shelved.map((cycle) => <ArcsShelvedRow key={cycle.id} cycle={cycle} />) : null}
-    </div>
+    <TugAccordionItem
+      value={ARCS_SECTION.shelved}
+      className="arcs-section-item arcs-shelved"
+      data-slot="arcs-shelved"
+      data-section="shelved"
+      data-open={open || undefined}
+      trigger={<SectionTitle slot="shelved" title="Shelved" count={shelved.length} />}
+    >
+      {shelved.map((cycle) => (
+        <ArcsShelvedRow key={cycle.id} cycle={cycle} />
+      ))}
+    </TugAccordionItem>
   );
 }
 
 /**
- * A closed cycle, read-only, in the form every cycle on the card takes: its
- * name line, its map, and a line for each arc pressed open, every atom live
- * and no control. No Start, Drop, Drop All, Shelve, proposal answer or arc
- * verb is passed, so the cycle draws none and its name line has no chevron;
- * a closed cycle is a record, and nothing undrops.
+ * A closed cycle, read-only, as every cycle on the card is drawn: its map and
+ * a line for each arc pressed open, every atom live and no control. No Start,
+ * Drop, Drop All, Shelve, proposal answer or arc verb is passed, so the cycle
+ * draws none; a closed cycle is a record, and nothing undrops.
  */
-function ArcsClosedLedger({ cycle, adjust }: { cycle: ClosedCycle; adjust: CycleAdjustPort }): React.ReactElement {
+function ArcsClosedLedger({
+  cycle,
+  port,
+  mapHidden,
+}: {
+  cycle: ClosedCycle;
+  port: ArcsOpenPort;
+  mapHidden: boolean;
+}): React.ReactElement {
   const snapshot = useChangesetAll();
   const followedSession = useFollowedSessionId();
   const read = useMemo(
@@ -1008,116 +860,118 @@ function ArcsClosedLedger({ cycle, adjust }: { cycle: ClosedCycle; adjust: Cycle
   );
   const seen = useCycleSeen(cycle.id);
   const markSeen = useCallback((ids: readonly string[]) => markCycleSeen(cycle.id, ids), [cycle.id]);
+  const arcsSender = cycleArcsSet(cycle.id);
   return (
-    <div className="arcs-closed-ledger" data-slot="arcs-closed-ledger">
-      <CycleRail read={read} closed seen={seen} onSeen={markSeen} onOpenSession={openCitedSession} adjust={adjust} />
-    </div>
+    <CycleRailBody
+      read={read}
+      closed
+      seen={seen}
+      onSeen={markSeen}
+      onOpenSession={openCitedSession}
+      arcs={setOf(port.open, arcsSender)}
+      arcsSender={arcsSender}
+      onArcs={(next, subject) => port.applySet(arcsSender, next, subject)}
+      mapHidden={mapHidden}
+      focusGroup={ARCS_FOCUS_GROUP}
+    />
   );
 }
 
 /**
- * One closed cycle's row: its name, its project, how much landed and when it
- * closed. The row is the press, and it opens the cycle's ledger beneath it;
- * it carries no control of its own, since a closed cycle is reopened only by
- * new work and nothing undrops.
+ * One closed cycle: a section whose header is its name, its project, how
+ * much landed and when it closed, and whose content is the cycle's ledger.
+ * The header's live parts are the cycle's name and a `…` menu holding only
+ * the map item; a closed cycle is reopened only by new work, and nothing
+ * undrops.
  */
-function ArcsClosedRow({
+function ArcsClosedItem({
   cycle,
-  open,
-  picked,
-  onToggle,
-  adjust,
+  slot,
+  port,
 }: {
   cycle: ClosedCycle;
-  open: boolean;
-  picked: boolean;
-  onToggle: (id: string) => void;
-  adjust: CycleAdjustPort;
+  slot: "completed" | "dropped";
+  port: ArcsOpenPort;
 }): React.ReactElement {
+  const itemRef = useRef<HTMLDivElement | null>(null);
+  const mapHidden = port.open.mapsHidden.includes(cycle.id);
   return (
-    <div className="arcs-closed-item" data-slot="arcs-closed-item" data-cycle={cycle.id} data-open={open || undefined}>
-      <button
-        type="button"
-        className="arcs-closed-row"
-        data-slot="arcs-closed-row"
-        aria-expanded={picked}
-        onClick={() => onToggle(cycle.id)}
-      >
-        <span className="arcs-shelved-line">
-          <CycleNameAtom
-            className="arcs-shelved-name"
-            data-slot="arcs-closed-name"
-            id={cycle.id}
-            name={cycle.name}
-            projectDir={cycle.dir}
-          />
-          <span className="arcs-shelved-project" data-slot="arcs-closed-project" title={cycle.project}>
-            {cycle.project}
+    <TugAccordionItem
+      ref={itemRef}
+      value={cycle.id}
+      className="arcs-closed-item"
+      data-slot="arcs-closed-item"
+      data-cycle={cycle.id}
+      data-open={setOf(port.open, closedSet(slot)).includes(cycle.id) || undefined}
+      fill="controls"
+      trigger={<span className="arcs-sr">{`Cycle ${cycle.name}`}</span>}
+      controls={
+        <span className="arcs-closed-row" data-slot="arcs-closed-row">
+          <span className="arcs-shelved-line">
+            <CycleNameAtom
+              className="arcs-shelved-name"
+              data-slot="arcs-closed-name"
+              id={cycle.id}
+              name={cycle.name}
+              projectDir={cycle.dir}
+            />
+            <span className="arcs-shelved-project" data-slot="arcs-closed-project" title={cycle.project}>
+              {cycle.project}
+            </span>
+            <CycleRailOptions
+              name={cycle.name}
+              items={[{ id: "map", label: mapHidden ? "Show Map" : "Hide Map" }]}
+              onSelect={() => port.applyMaps([cycle.id], !mapHidden, itemRef.current)}
+            />
+          </span>
+          <span className="arcs-shelved-line">
+            <span className="arcs-shelved-landed" data-slot="arcs-closed-landed">{cycle.landedText}</span>
+            <span className="arcs-shelved-spacer" />
+            <span className="arcs-shelved-landed" data-slot="arcs-closed-when" title={cycle.closedAt}>
+              {`closed ${cycleWhenText(cycle.closedAt)}`}
+            </span>
           </span>
         </span>
-        <span className="arcs-shelved-line">
-          <span className="arcs-shelved-landed" data-slot="arcs-closed-landed">{cycle.landedText}</span>
-          <span className="arcs-shelved-spacer" />
-          <span className="arcs-shelved-landed" data-slot="arcs-closed-when" title={cycle.closedAt}>
-            {`closed ${cycleWhenText(cycle.closedAt)}`}
-          </span>
-        </span>
-      </button>
-      {open ? <ArcsClosedLedger cycle={cycle} adjust={adjust} /> : null}
-    </div>
+      }
+    >
+      <div className="arcs-closed-ledger" data-slot="arcs-closed-ledger">
+        <ArcsClosedLedger cycle={cycle} port={port} mapHidden={mapHidden} />
+      </div>
+    </TugAccordionItem>
   );
 }
 
 /**
- * A fold of closed cycles at the card's foot, Completed or Dropped: built as
- * Shelved is, folded by default with its count beside its title, and mounted
- * only while it has a cycle. Which rows are open, and whether the fold is,
- * is the card's own view scope; closing the card forgets it.
+ * A section of closed cycles at the card's foot, Completed or Dropped: built
+ * as Shelved is, closed at first with its count beside its title, and drawn
+ * only while it has a cycle. Inside, an accordion of the closed cycles.
  *
- * A fold shows twenty rows at a time and ends in Show More while it holds
- * more, or a project has closed cycles not yet read. A project can close
- * hundreds, so the frame sends its twenty most recent and the rest are read
- * a page at a time, one page ahead of the rows shown, so a press of Show
- * More draws rows already held and resizes the card with them at the beat.
- * The count is how many are held, with a `+` while some are not yet read.
+ * It shows twenty rows at a time and ends in Show More while it holds more,
+ * or a project has closed cycles not yet read. A project can close hundreds,
+ * so the frame sends its twenty most recent and the rest are read a page at
+ * a time, one page ahead of the rows shown, so a press of Show More draws
+ * rows already held. The count is how many are held, with a `+` while some
+ * are not yet read.
  */
 function ArcsClosed({
   slot,
   title,
   cycles,
   more,
-  adjust,
-  fold,
+  port,
 }: {
   slot: "completed" | "dropped";
   title: string;
   cycles: readonly ClosedCycle[];
   more: readonly ClosedMore[];
-  adjust: CycleAdjustPort;
-  /** The section's own fold, held by the card so its menu can reach it. */
-  fold: HeldFold;
+  port: ArcsOpenPort;
 }): React.ReactElement {
-  // The fold and each closed cycle's row show the press at once; what they
-  // open follows at the beat's end.
-  const [picked, open, pick] = fold;
-  const [pickedRows, opened, pickRow] = useHeldChoice<ReadonlySet<string>>(new Set(), adjust);
-  const [, shown, pickShown] = useHeldChoice(CLOSED_PAGE_SIZE, adjust);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const toggle = useCallback(
-    (id: string) => {
-      const row = rootRef.current?.querySelector<HTMLElement>(`[data-slot="arcs-closed-item"][data-cycle="${CSS.escape(id)}"]`);
-      pickRow((prev) => {
-        const next = new Set(prev);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }, row ?? rootRef.current);
-    },
-    [pickRow],
-  );
-  // An opened ledger's brief atom opens the brief, as it does in an open
-  // cycle; the fold mounts the layer itself because it stands outside both.
-  useAnnotationClicks(rootRef, {});
-  // Keep a page ahead of the rows shown: once the fold is open and holds
+  const open = port.outer.includes(slot);
+  const [shown, setShown] = useState(CLOSED_PAGE_SIZE);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const sender = closedSet(slot);
+  const openRows = setOf(port.open, sender);
+  // Keep a page ahead of the rows shown: once the section is open and holds
   // fewer than the next press would show, ask each project with cycles not
   // yet read for its next page. The store asks once per project at a time.
   useEffect(() => {
@@ -1128,42 +982,40 @@ function ArcsClosed({
   const pressMore = (): void => {
     // The subject is the last row showing, which stays where it is: the next
     // rows land under it, and the card grows for them when it has the room.
-    // The foot would not do, since the last page takes it away.
-    const rows = rootRef.current?.querySelectorAll<HTMLElement>(`[data-slot="arcs-closed-item"]`);
+    const rows = listRef.current?.querySelectorAll<HTMLElement>(".tug-accordion-item");
     const last = rows !== undefined && rows.length > 0 ? rows[rows.length - 1]! : null;
-    pickShown((n) => n + CLOSED_PAGE_SIZE, last ?? rootRef.current);
+    setShown((n) => n + CLOSED_PAGE_SIZE);
+    port.applySet(sender, openRows, last);
   };
   return (
-    <div
-      className="arcs-shelved arcs-closed"
+    <TugAccordionItem
+      value={slot}
+      className="arcs-section-item arcs-closed"
       data-slot={`arcs-${slot}`}
+      data-section={slot}
       data-open={open || undefined}
-      ref={rootRef}
+      trigger={<SectionTitle slot={slot} title={title} count={unread ? `${cycles.length}+` : cycles.length} />}
     >
-      <button
-        type="button"
-        className="arcs-shelved-head"
-        data-slot={`arcs-${slot}-head`}
-        aria-expanded={picked}
-        onClick={() => pick((o) => !o, rootRef.current)}
-      >
-        <TugDisclosure expanded={picked} size={14} />
-        <span className="arcs-shelved-title">{title}</span>
-        <span className="arcs-shelved-count" data-slot={`arcs-${slot}-count`}>{unread ? `${cycles.length}+` : cycles.length}</span>
-      </button>
-      {open
-        ? cycles.slice(0, shown).map((cycle) => (
-            <ArcsClosedRow
-              key={cycle.id}
-              cycle={cycle}
-              open={opened.has(cycle.id)}
-              picked={pickedRows.has(cycle.id)}
-              onToggle={toggle}
-              adjust={adjust}
-            />
-          ))
-        : null}
-      {open && (cycles.length > shown || unread) ? (
+      <div ref={listRef}>
+        <TugAccordion
+          type="multiple"
+          value={[...openRows]}
+          senderId={sender}
+          variant="plain"
+          density="compact"
+          chevron="leading"
+          contentInset="none"
+          focusGroup={ARCS_FOCUS_GROUP}
+          className="arcs-closed-list"
+          data-slot={`arcs-${slot}-list`}
+          data-accordion-sender={sender}
+        >
+          {cycles.slice(0, shown).map((cycle) => (
+            <ArcsClosedItem key={cycle.id} cycle={cycle} slot={slot} port={port} />
+          ))}
+        </TugAccordion>
+      </div>
+      {cycles.length > shown || unread ? (
         <div className="arcs-closed-more" data-slot={`arcs-${slot}-more`}>
           <TugPushButton
             size="2xs"
@@ -1176,9 +1028,13 @@ function ArcsClosed({
           </TugPushButton>
         </div>
       ) : null}
-    </div>
+    </TugAccordionItem>
   );
 }
+
+// ---------------------------------------------------------------------------
+// The card
+// ---------------------------------------------------------------------------
 
 function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   const snapshot = useChangesetAll();
@@ -1188,89 +1044,62 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
   // Here and elsewhere are read through the session's line, which moves on
   // its own beat.
   const lines = useSyncExternalStore(sessionLineStore.subscribe, sessionLineStore.getVersion);
-  // Closed cycles read past the frame's, a page at a time, by the folds.
+  // Closed cycles read past the frame's, a page at a time, by the sections.
   const pages = useClosedCyclePages();
   const projection = useMemo(
     () => projectArcsCard(snapshot, { session: followedSession }, pages),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `lines` is the invalidation key: here and elsewhere are read from the line store
     [snapshot, followedSession, lines, pages],
   );
-  // Which arcs are showing their steps. Card-local view scope: closing the
-  // card forgets every fold, which is the right lifetime for a reading. The
-  // set is keyed by the arc's owner key — the same key the list identifies its
-  // cells by — and it lives up here rather than in the cell because a cell
-  // recycled by virtualization, or replaced when a changeset beat recomputes
-  // the snapshot, would drop a bit held inside it, and a rail card that
-  // re-projects on every beat would be a row folding itself shut while you
-  // read it.
-  //
-  // Every press on the card goes through one port, so it waits the beat and
-  // then fits the card: the cue shows the press at once, and the steps are
-  // drawn at the beat's end.
-  const adjust = useArcsAdjust(cardId);
-  const looks = useCycleLooks(adjust);
-  // The foot sections' folds, held here so the card's menu changes the same
-  // state their heads do. Closing the card forgets them, as it does every fold.
-  const shelvedFold = useHeldChoice(false, adjust);
-  const completedFold = useHeldChoice(false, adjust);
-  const droppedFold = useHeldChoice(false, adjust);
-  const cycleIds = useMemo(() => projection.cycles.map((read) => read.id), [projection.cycles]);
-  const { ResponderScope, responderRef } = useArcsCommands(cardId, {
-    cycleIds,
-    looks,
-    shelved: projection.shelved.length > 0 ? shelvedFold : null,
-    completed: projection.completed.length > 0 ? completedFold : null,
-  });
-  const [picked, expanded, pickExpanded] = useHeldChoice<ReadonlySet<string>>(new Set(), adjust);
-  const toggle = useCallback(
-    (ownerId: string) => {
-      const row = document.querySelector<HTMLElement>(`[data-slot="arcs-row"][data-owner="${CSS.escape(ownerId)}"]`);
-      pickExpanded((prev) => {
-        const next = new Set(prev);
-        if (!next.delete(ownerId)) next.add(ownerId);
-        return next;
-      }, row);
-    },
-    [pickExpanded],
-  );
   const items = useMemo(() => listArcsCard(projection), [projection]);
-  const dataSource = useMemo(
-    () => new CockpitRowsDataSource(items, picked, expanded, toggle),
-    [items, picked, expanded, toggle],
-  );
-  // Whether the keyboard has a row to walk onto: the loose arcs and the
-  // paperwork. A card of cycles alone has surfaces and no list.
   const listed = items.length > 0;
+  const cycleIds = useMemo(() => projection.cycles.map((read) => read.id), [projection.cycles]);
+  // The outer sections drawn now, in order.
+  const sections = useMemo(
+    () => [
+      ...cycleIds.map(cycleSection),
+      ...(listed ? [ARCS_SECTION.arcs] : []),
+      ...(projection.shelved.length > 0 ? [ARCS_SECTION.shelved] : []),
+      ...(projection.completed.length > 0 ? [ARCS_SECTION.completed] : []),
+      ...(projection.dropped.length > 0 ? [ARCS_SECTION.dropped] : []),
+    ],
+    [cycleIds, listed, projection.shelved.length, projection.completed.length, projection.dropped.length],
+  );
 
-  // The opening key view lands on a real row, never on emptiness: an empty list
-  // is not a focus stop, and `useSeedKeyView` re-arms while the key is null, so
-  // the first arc to arrive takes the cursor ([P02]).
-  useSeedKeyView(listed ? `${ARCS_FOCUS_GROUP}:0` : null);
+  // The card's one scroller, which the fit reads and every press's subject
+  // is found in.
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  // Every press fits the card on its rail in the press's own frame: the
+  // height it will hold once the section has finished, which the shell pays
+  // from its neighbours, the card below first. The shell keeps the height
+  // beside the rail's shares, so it comes back with what is open.
+  const fit = useRailFit({
+    scroller: () => scrollerRef.current,
+    room: () => getCardDeck()?.railRoomOf(cardId) ?? null,
+    ask: (height) => getCardDeck()?.setRailAsk(ARCS_CARD_ID, height),
+  });
+  const port = useArcsOpen(sections, fit, scrollerRef);
+  const { ResponderScope, responderRef } = useArcsCommands(cardId, cycleIds, port, scrollerRef);
+  const setRoot = useCallback(
+    (el: HTMLDivElement | null) => {
+      scrollerRef.current = el;
+      (responderRef as (el: HTMLDivElement | null) => void)(el);
+    },
+    [responderRef],
+  );
 
-  // Activation opens the arc's ROOM: it fronts the card working the arc and
-  // reveals that card's Changes shade, which is where every decision about a
-  // arc already lives ([D152]). Navigation, never a verb — the mutating acts
-  // stay on the row's own buttons, because status is not a control ([D142]).
-  //
-  // Click and Enter are the same act here, unlike the Cards card's split:
-  // there, a click both selects and fronts, so the two doors differ. An arc row
-  // has one destination and no second meaning to give the keyboard.
-  //
-  // A row with no open worker card does nothing — and says so before the press
-  // rather than after, through the row's own activatable attribute.
-  const delegate = useMemo<TugListViewDelegate>(() => {
-    const activate = (index: number): void => {
-      const item = items[index];
-      // A plan row has no room to open.
-      if (item?.kind === "arc") openArcRoom(item.row.entry.bound_session ?? null);
-    };
-    return { onSelect: activate, onActivate: activate };
-  }, [items]);
+  // A file atom in an open arc opens the file: the brief's atom opens the
+  // brief, in an open cycle and a closed one alike.
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  useAnnotationClicks(contentRef, {});
+
+  // The opening key view lands on the card's accordion, never on emptiness:
+  // `useSeedKeyView` re-arms while the key is null, so the first section to
+  // arrive takes the cursor ([P02]).
+  useSeedKeyView(sections.length > 0 ? `${ARCS_FOCUS_GROUP}:0` : null);
 
   // The empty state keeps the card, reading exactly as every other rail card's
   // does: the shared word, centered, on one row's worth of height.
-  // An arc starts in a session card, so there is nothing to press here and no
-  // way in to name — the card is a fixed address to glance at, not a door.
   if (projection.empty) {
     return (
       <ResponderScope>
@@ -1278,7 +1107,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
           className={`${RAIL_CARD_CLASS} arcs-section`}
           data-slot="arcs-section"
           data-crossing-scroller=""
-          ref={responderRef as (el: HTMLDivElement | null) => void}
+          ref={setRoot}
         >
           <div
             className={`${RAIL_CARD_CONTENT_CLASS} arcs-card-content`}
@@ -1296,72 +1125,68 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
 
   return (
     <ResponderScope>
-    <div
-      className={`${RAIL_CARD_CLASS} arcs-section`}
-      data-slot="arcs-section"
-      // The card's one scroller, named for the host: a crossing's cover is
-      // split at its bottom, so the old face's bottom edge rides the moving
-      // edge instead of standing mid-card while the card grows.
-      data-crossing-scroller=""
-      ref={responderRef as (el: HTMLDivElement | null) => void}
-    >
-      {/* The host of every verb on the card: one armed confirm, anchored to
-          whichever row armed it, for the cycles' entries and the loose rows
-          alike. */}
-      <ArcVerbsHost verbKey={ARCS_VERB_KEY}>
-        {/* The content element ([B01]): everything the card draws, as one
-            in-flow column inside the scroller ([B02]). */}
-        <div
-          className={`${RAIL_CARD_CONTENT_CLASS} arcs-card-content`}
-          data-testid="arcs-card-content"
-          data-card-content=""
-        >
-          {projection.cycles.length > 0 ? (
-            <ArcsCycles
-              cycles={projection.cycles}
-              dirs={projection.dirs}
-              rows={projection.rows}
-              adjust={adjust}
-              looks={looks}
-            />
-          ) : null}
-          {listed ? (
-            <TugListView<CockpitRowsDataSource>
-              dataSource={dataSource}
-              delegate={delegate}
-              cellRenderers={ARC_CELL_RENDERERS}
-              scrollKey="dashes"
-              inline
-              rowLayout="flush"
+      <div
+        className={`${RAIL_CARD_CLASS} arcs-section`}
+        data-slot="arcs-section"
+        // The card's one scroller, named for the host: a crossing's cover is
+        // split at its bottom, so the old face's bottom edge rides the moving
+        // edge instead of standing mid-card while the card grows.
+        data-crossing-scroller=""
+        ref={setRoot}
+      >
+        {/* The host of every verb on the card: one armed confirm, anchored to
+            whichever row armed it, for the cycles' entries and the loose rows
+            alike. */}
+        <ArcVerbsHost verbKey={ARCS_VERB_KEY}>
+          {/* The content element ([B01]): the card's one accordion, as one
+              in-flow column inside the scroller ([B02]). */}
+          <div
+            className={`${RAIL_CARD_CONTENT_CLASS} arcs-card-content`}
+            data-testid="arcs-card-content"
+            data-card-content=""
+            ref={contentRef}
+          >
+            <TugAccordion
+              type="multiple"
+              value={[...port.outer]}
+              senderId={ARCS_OUTER}
+              variant="plain"
+              density="compact"
+              chevron="leading"
+              contentInset="none"
+              stickyHeaders
               focusGroup={ARCS_FOCUS_GROUP}
-              {...RAIL_LIST_PRESENTATION}
-              className="arcs-list"
-            />
-          ) : null}
-          {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} fold={shelvedFold} /> : null}
-          {projection.completed.length > 0 ? (
-            <ArcsClosed
-              slot="completed"
-              title="Completed"
-              cycles={projection.completed}
-              more={projection.closedMore}
-              adjust={adjust}
-              fold={completedFold}
-            />
-          ) : null}
-          {projection.dropped.length > 0 ? (
-            <ArcsClosed
-              slot="dropped"
-              title="Dropped"
-              cycles={projection.dropped}
-              more={projection.closedMore}
-              adjust={adjust}
-              fold={droppedFold}
-            />
-          ) : null}
-        </div>
-      </ArcVerbsHost>
-    </div>
+              className="arcs-accordion"
+              data-slot="arcs-accordion"
+              data-accordion-sender={ARCS_OUTER}
+            >
+              {projection.cycles.length > 0 ? (
+                <ArcsCycles cycles={projection.cycles} dirs={projection.dirs} rows={projection.rows} port={port} />
+              ) : null}
+              {listed ? <ArcsLoose items={items} port={port} /> : null}
+              {projection.shelved.length > 0 ? <ArcsShelved shelved={projection.shelved} open={port.outer.includes(ARCS_SECTION.shelved)} /> : null}
+              {projection.completed.length > 0 ? (
+                <ArcsClosed
+                  slot="completed"
+                  title="Completed"
+                  cycles={projection.completed}
+                  more={projection.closedMore}
+                  port={port}
+                />
+              ) : null}
+              {projection.dropped.length > 0 ? (
+                <ArcsClosed
+                  slot="dropped"
+                  title="Dropped"
+                  cycles={projection.dropped}
+                  more={projection.closedMore}
+                  port={port}
+                />
+              ) : null}
+            </TugAccordion>
+          </div>
+        </ArcVerbsHost>
+      </div>
     </ResponderScope>
   );
 }
