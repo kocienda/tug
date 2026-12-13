@@ -561,7 +561,7 @@ export function checkStateKey(file: string, source: string): Violation[] {
 }
 
 /** The type names a file's `forwardRef<…>` calls expose. */
-function forwardRefTypes(source: string): string[] {
+export function forwardRefTypes(source: string): string[] {
   return [...codeOf(source).matchAll(/\bforwardRef<\s*([\w.]+)/g)].map((m) => m[1]);
 }
 
@@ -861,7 +861,7 @@ export function checkGuide(markdown: string): string[] {
  * The source with every comment blanked to spaces, newlines kept, so an
  * offset into it is an offset into the file and a line number reads true.
  */
-function blankComments(source: string): string {
+export function blankComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
     .replace(/(^|\s)\/\/.*$/gm, (m, lead: string) => lead + " ".repeat(m.length - lead.length));
@@ -1085,7 +1085,7 @@ export function checkGallery(files: { path: string; source: string }[]): Violati
 
 // `export { … } from "x"` and `export type { … } from "x"`, with the names in
 // the braces captured.
-const NAMED_REEXPORT_RE = /^[ \t]*export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/gm;
+export const NAMED_REEXPORT_RE = /^[ \t]*export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/gm;
 
 /**
  * A primitive's source read together with the module its props live in.
