@@ -31,6 +31,7 @@ import type React from "react";
 
 import { registerCard, type CardSizePolicy } from "@/card-registry";
 import { SpikeHome, spikeComponentId } from "./spike-home";
+import { spike as sessionEmblemsSpike } from "./spike-session-emblems";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -89,6 +90,7 @@ export { spikeComponentId };
  * then add its `import` above and its entry here.
  */
 export const SPIKES: readonly SpikeDef[] = byTitle([
+  sessionEmblemsSpike,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */

@@ -1,0 +1,253 @@
+/* ============================================================================
+   Session Emblems Spike
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                          | Role          | Context                                   |
+ * |--------------------------------------------------|--------------------------------------------------|---------------|-------------------------------------------|
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .sp-emblem-label, .sp-emblem-name (color) |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-emblem-callsign (color)               |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | content       | .sp-emblem[data-ground="raised"] (color)  |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-lockup, .sp-lockup-atom, .sp-lockup-masthead-title, .sp-lockup-prose (color) |
+ * | --tug7-element-tone-border-normal-data-rest (element-tone-border-normal-data-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | decorative    | .sp-lockup (border-color) |
+ */
+
+/* ---- The emblem in its ring --------------------------------------------- */
+
+/* The ring, its edge and its hues are `TugSeal`'s. This sizes the ring and
+   the picture inside it, which is drawn at 1em of the seal's font size.
+   Written compounded onto `.tug-seal` so it does not ride bundle order. */
+.tug-seal.sp-emblem {
+  --tugx-seal-size: 22px;
+  --tugx-seal-font-size: 13px;
+}
+
+.tug-seal.sp-emblem[data-size="16"] {
+  --tugx-seal-size: 16px;
+  --tugx-seal-font-size: 10px;
+}
+
+.tug-seal.sp-emblem[data-size="18"] {
+  --tugx-seal-size: 18px;
+  --tugx-seal-font-size: 11px;
+}
+
+.tug-seal.sp-emblem[data-size="24"] {
+  --tugx-seal-size: 24px;
+  --tugx-seal-font-size: 15px;
+}
+
+.tug-seal.sp-emblem[data-size="26"] {
+  --tugx-seal-size: 26px;
+  --tugx-seal-font-size: 16px;
+}
+
+.tug-seal.sp-emblem[data-size="28"] {
+  --tugx-seal-size: 28px;
+  --tugx-seal-font-size: 17px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-seal.sp-emblem[data-ground="raised"] {
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* ---- Layout ------------------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-emblem-label {
+  font-size: 11px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  user-select: none;
+}
+
+.sp-emblem-families {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px 28px;
+}
+
+.sp-emblem-family,
+.sp-emblem-block,
+.sp-emblem-near-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-emblem-row {
+  display: flex;
+  gap: 6px;
+}
+
+.sp-emblem-row[data-wrap="true"] {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.sp-emblem-named {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  inline-size: 56px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-emblem-name {
+  font-size: 10px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  white-space: nowrap;
+}
+
+.sp-emblem-crowd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sp-emblem-near {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 20px 28px;
+}
+
+/* ---- The identity line -------------------------------------------------- */
+
+.sp-emblem-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sp-emblem-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-emblem-callsign {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* ---- The lockup --------------------------------------------------------- */
+
+/* The capsule: one stadium outline in the seal's own edge. The dot's box and
+   the glyph are each centred on their end's semicircle. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup {
+  --sp-lockup-h: 24px;
+  --sp-lockup-glyph: 15px;
+  --sp-lockup-edge: 1.5px;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  block-size: var(--sp-lockup-h);
+  gap: 2px;
+  padding-inline-start: calc((var(--sp-lockup-h) - 16px) / 2 - var(--sp-lockup-edge));
+  padding-inline-end: calc((var(--sp-lockup-h) - var(--sp-lockup-glyph)) / 2 - var(--sp-lockup-edge));
+  border: var(--sp-lockup-edge) solid var(--tug7-element-tone-border-normal-data-rest);
+  border-radius: 999px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-lockup[data-height="26"] {
+  --sp-lockup-h: 26px;
+  --sp-lockup-glyph: 16px;
+}
+
+.sp-lockup-dot {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.sp-lockup-emblem {
+  display: inline-flex;
+  flex: none;
+  font-size: var(--sp-lockup-glyph);
+}
+
+/* ---- The lockup's tables ------------------------------------------------ */
+
+.sp-lockup-grid {
+  display: grid;
+  grid-template-columns: 36px repeat(6, 64px);
+  align-items: center;
+  justify-items: center;
+  padding-block: 4px;
+}
+
+.sp-lockup-grid-height {
+  justify-self: start;
+}
+
+.sp-lockup-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---- The lockup in place ------------------------------------------------ */
+
+.sp-lockup-masthead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup-masthead-title {
+  font-size: 15px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* A mock of the session atom's skin: the same height, edge and inset as the
+   chip tier in `session-identity.css`, so the emblem is judged in the room a
+   real atom has. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup-atom {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: var(--tugx-atom-height, 22px);
+  gap: 4px;
+  padding-inline: 6px 9px;
+  border: 1px solid color-mix(in oklab, currentcolor 30%, transparent);
+  border-radius: 999px;
+  vertical-align: middle;
+  font-size: 13px;
+  line-height: normal;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* The emblem and the name, set tight: in an atom the emblem says which
+   session, so it belongs to the name, and the dot keeps its distance. 0
+   touched and 3px floated; 1px is the gap that reads as one word. */
+.sp-lockup-atom-named {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.sp-lockup-atom-emblem {
+  display: inline-flex;
+  font-size: 14px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup-prose {
+  margin: 0;
+  max-inline-size: 560px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
