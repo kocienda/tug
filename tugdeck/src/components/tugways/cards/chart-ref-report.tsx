@@ -214,8 +214,8 @@ function PathRow({
           open={nested !== null}
           onOpenChange={(open) => onToggle(!open)}
           collapsedLabel="Show commits"
-          ariaLabelExpand={`Show the commits touching ${record.path}`}
-          ariaLabelCollapse={`Hide the commits touching ${record.path}`}
+          collapsedAriaLabel={`Show the commits touching ${record.path}`}
+          expandedAriaLabel={`Hide the commits touching ${record.path}`}
           size="2xs"
           subtype="icon"
           stabilizeScroll={false}

@@ -1543,7 +1543,7 @@ body {
    Trailing Icon (dropdown chevron, etc.)
    ========================================================================= */
 
-.tug-button-trailing-icon {
+.tug-button-trailing {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;

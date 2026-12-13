@@ -472,8 +472,8 @@ export const BlockHeader = React.forwardRef<
           onOpenChange={(open) => disclosure?.onToggle(!open)}
           collapsedLabel="Expand"
           expandedLabel="Collapse"
-          ariaLabelExpand={`Expand ${ariaSubject} tool call`}
-          ariaLabelCollapse={`Collapse ${ariaSubject} tool call`}
+          collapsedAriaLabel={`Expand ${ariaSubject} tool call`}
+          expandedAriaLabel={`Collapse ${ariaSubject} tool call`}
           size="xs"
           subtype="icon"
           disabled={disclosure?.disabled === true}

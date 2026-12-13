@@ -84,7 +84,7 @@ export interface TugMetaRunProps extends React.ComponentPropsWithoutRef<"span"> 
    * Draw the hairline that divides the facts from the name before them on
    * the same line. Off is for a run that has a line of its own (under a bar,
    * under a title), where there is no name on the line to divide it from.
-   * @selector [data-lead="none"]
+   * @selector [data-show-rule="false"]
    * @default true
    */
   showRule?: boolean;
@@ -125,7 +125,7 @@ export const TugMetaRun = React.forwardRef<HTMLSpanElement, TugMetaRunProps>(fun
       data-slot={dataSlot}
       {...rest}
       data-fit={fit}
-      data-lead={showRule ? "rule" : "none"}
+      data-show-rule={showRule ? undefined : "false"}
       data-size={size}
       data-separator={present !== null ? "bullet" : separator}
     >

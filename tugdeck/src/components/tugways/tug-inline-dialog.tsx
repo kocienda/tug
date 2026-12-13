@@ -350,8 +350,8 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
         </span>
         {hasLeadingActions ? (
           <div
-            className="tug-inline-dialog-leading-actions"
-            data-slot="tug-inline-dialog-leading-actions"
+            className="tug-inline-dialog-leading"
+            data-slot="tug-inline-dialog-leading"
           >
             {leading}
           </div>

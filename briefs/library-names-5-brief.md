@@ -50,6 +50,7 @@ Paths are under `tugdeck/src/components/tugways/`. Read from the census and the 
 ## Open Questions {#open-questions}
 
 - **How far the checker can verify [B03].** Matching an attribute to the prop that writes it is easy where the prop is written straight to `data-<name>`, and hard where a component computes an attribute. The arc says which it checks and leaves the rest to review.
+  - *Settled in the arc:* the checker reads an attribute written straight from a declared prop, `data-<name>={<prop>}`, and passes the prop's own name, a name ending in it (`data-row-state` for `state`), and a part prop's last words on its own part (`data-gap` for `headerGap`); `data-slot`, `data-testid` and the shared `data-tug-state-key` are hooks no prop names. A computed attribute is review's. Of [B01]'s part-last shapes it refuses `ariaLabel<Part>`, `className<Part>` and `testId<Part>`; `label<Part>` is review's, because `label` is itself a part whose own settings (`labelAlign`, `labelVolume`) read `label<What>`, and the spelling alone cannot tell the two apart.
 
 ---
 

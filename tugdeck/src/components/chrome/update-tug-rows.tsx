@@ -71,7 +71,7 @@ export type RowKey =
  *
  * It is spelled the same as the row's own {@link RowKey} because it is the
  * same thing twice: this row is its press, and one spelling in the DOM is what
- * `data-step` and `data-testid` both end up carrying.
+ * `data-step-key` and `data-testid` both end up carrying.
  */
 export const STOP_WORK = "stop-work";
 

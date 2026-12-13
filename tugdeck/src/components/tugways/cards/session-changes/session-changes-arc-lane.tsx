@@ -517,8 +517,8 @@ function ArcRow({
               open={expanded}
               onOpenChange={(open) => onToggle(open)}
               collapsedLabel="Expand arc"
-              ariaLabelExpand={`Show details for arc ${entry.display_name}`}
-              ariaLabelCollapse={`Hide details for arc ${entry.display_name}`}
+              collapsedAriaLabel={`Show details for arc ${entry.display_name}`}
+              expandedAriaLabel={`Hide details for arc ${entry.display_name}`}
               size="2xs"
               subtype="icon"
               stabilizeScroll={false}

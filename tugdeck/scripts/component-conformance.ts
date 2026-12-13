@@ -19,8 +19,8 @@
  *  - A **primitive module** is a `.ts`/`.tsx` file directly inside
  *    `components/tugways/tug-<name>/`, the directory a primitive too large
  *    for one file is split into. It is the primitive's own code, so the
- *    rules that read what a primitive imports and declares (T01, V01, V02,
- *    V03, L11, D01, R01, R02) read it as they read the entry; the
+ *    rules that read what a primitive imports and declares (T01, V01–V05,
+ *    L11, D01, R01, R02) read it as they read the entry; the
  *    structure rules (C01–C09), G01 and T02 read the entry alone.
  *  - An import specifier is **resolved** before any rule reads it: a relative
  *    specifier against the importing file, `@/` against `tugdeck/src`. A
@@ -88,13 +88,32 @@
  *    `accessory`/`controls`/`trailingContent`/`actions` for `trailing`, a
  *    boolean `commitOnEnter`, a literal `columns`, a label's or radio
  *    group's `emphasis`, `title` as an icon button's tooltip, an
- *    array `options` for `items` and `selectedOption` for `value`. An
+ *    array `options` for `items`, `selectedOption` for `value` and
+ *    `iconSlot` for `icon`. An
  *    exported item type (`Tug…Item`, `…Step`, `…Segment`) is read the same
  *    way ({@link ITEM_VOCABULARY_WINNERS}): `hint` for `description`, `key`
  *    for `id`, `status` for `state`, and a `Tug…Option` name for `Tug…Item`.
  *  - **V03 state-preservation key.** No `…Props` interface of a primitive
  *    names its saved-state key anything but `componentStatePreservationKey`
  *    ({@link STATE_KEY_SPELLINGS}).
+ *  - **V04 part props.** A prop that addresses one part of a component is
+ *    the part's name followed by what it sets (`expandedAriaLabel`,
+ *    `inputClassName`, `openTestId`), so no `…Props` interface of a
+ *    primitive declares the part last: `ariaLabel<Part>`, `className<Part>`
+ *    or `testId<Part>` ({@link partLastProp}). `label<Part>` is left to
+ *    review: `label` is a part too, and its own settings (`labelAlign`,
+ *    `labelVolume`) read the same way, so the spelling cannot tell the two
+ *    apart. `testIdPrefix`, a prefix for every part's hook, is not a part.
+ *  - **V05 attribute names.** A `data-*` attribute a primitive writes
+ *    straight from one of its props, `data-<name>={<prop>}`, takes the
+ *    prop's name ({@link attributeMatchesProp}): `data-show-rule` for
+ *    `showRule`, or a name ending in it (`data-row-state` for `state`), or,
+ *    on the part a part prop addresses, the prop's last words (`data-gap`
+ *    for `headerGap`). `data-slot`, `data-testid` and `data-tug-state-key`
+ *    are hooks no prop names and are not read. An attribute computed from a prop —
+ *    `data-show-rule={showRule ? undefined : "false"}`, a value resolved
+ *    through a default — cannot be matched to its prop by reading, and is
+ *    left to review.
  *  - **L11 callbacks.** No exported `…Props` interface of a primitive
  *    declares a callback for a command ({@link ACTION_CALLBACKS}); a command
  *    travels the responder chain. `onClick` is not on the list: a press
@@ -191,6 +210,8 @@ export type RuleId =
   | "V01"
   | "V02"
   | "V03"
+  | "V04"
+  | "V05"
   | "L11"
   | "D01"
   | "D02"
@@ -620,6 +641,8 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   // a node is a slot and keeps its name.
   { name: "status", winner: "state", type: /^(?!(?:React\.)?ReactNode\b)/ },
   { name: "borderless", winner: "showBorder" },
+  // A node in the icon's place is still the `icon`, whatever draws it.
+  { name: "iconSlot", winner: "icon" },
 ];
 
 /**
@@ -691,6 +714,76 @@ export function checkStateKey(file: string, source: string): Violation[] {
     }
   }
   return [...found].map((detail) => ({ rule: "V03", path: file, detail }));
+}
+
+/** What a part prop may set after its part's name, and the root's plain spelling of each. */
+const PART_PROP_WHATS = ["ariaLabel", "className", "testId"];
+
+/** A suffix after a part-prop word that names no part. */
+const NOT_A_PART = new Set(["Prefix"]);
+
+/**
+ * The part-first spelling of a prop that puts its part last
+ * (`ariaLabelExpand` → `expandAriaLabel`), or null when the name does not.
+ */
+export function partLastProp(name: string): string | null {
+  for (const what of PART_PROP_WHATS) {
+    const m = new RegExp(`^${what}([A-Z]\\w*)$`).exec(name);
+    if (m === null || NOT_A_PART.has(m[1])) continue;
+    const part = m[1].charAt(0).toLowerCase() + m[1].slice(1);
+    return `${part}${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+  }
+  return null;
+}
+
+/** V04: a primitive declares a part prop with the part last. */
+export function checkPartProps(file: string, source: string): Violation[] {
+  if (!readsAsPrimitive(file)) return [];
+  const found = new Set<string>();
+  for (const decl of propsDeclarations(source)) {
+    const winner = partLastProp(decl.name);
+    if (winner !== null) {
+      found.add(`a props interface declares \`${decl.name}\`, the part last; a part prop is \`${winner}\``);
+    }
+  }
+  return [...found].map((detail) => ({ rule: "V04", path: file, detail }));
+}
+
+/** `showRule` → `show-rule`. */
+function kebab(name: string): string {
+  return name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+}
+
+/**
+ * Whether `data-<attribute>` is a name the prop that writes it may take: the
+ * prop's own, one ending in it, or the prop's last words (a part prop on its
+ * part).
+ */
+export function attributeMatchesProp(attribute: string, prop: string): boolean {
+  const k = kebab(prop);
+  return attribute === k || attribute.endsWith(`-${k}`) || k.endsWith(`-${attribute}`);
+}
+
+/**
+ * The hooks no prop names: `data-slot` and `data-testid`, which every element
+ * takes, and `data-tug-state-key`, the state-preservation hook the card host
+ * and the focus manager read off whatever element carries it.
+ */
+const HOOK_ATTRIBUTES = new Set(["slot", "testid", "tug-state-key"]);
+
+/** V05: a primitive writes a prop straight to a `data-*` attribute of another name. */
+export function checkAttributeNames(file: string, source: string): Violation[] {
+  if (!readsAsPrimitive(file)) return [];
+  const props = new Set(propsDeclarations(source).map((d) => d.name));
+  const found = new Set<string>();
+  for (const m of codeOf(source).matchAll(/\bdata-([a-z][a-z0-9-]*)=\{\s*([A-Za-z_]\w*)\s*\}/g)) {
+    const [, attribute, prop] = m;
+    if (HOOK_ATTRIBUTES.has(attribute) || !props.has(prop)) continue;
+    if (!attributeMatchesProp(attribute, prop)) {
+      found.add(`\`data-${attribute}\` is written from \`${prop}\`; it takes the prop's name, \`data-${kebab(prop)}\``);
+    }
+  }
+  return [...found].map((detail) => ({ rule: "V05", path: file, detail }));
 }
 
 /** The type names a file's `forwardRef<…>` calls expose. */
@@ -1156,6 +1249,8 @@ export function checkFile(file: string, source: string): Violation[] {
     ...checkVocabulary(file, source),
     ...checkVocabularyWinners(file, source),
     ...checkStateKey(file, source),
+    ...checkPartProps(file, source),
+    ...checkAttributeNames(file, source),
     ...checkCallbacks(file, source),
     ...checkHandleName(file, source),
     ...checkDelegateMethods(file, source),
@@ -1278,7 +1373,7 @@ export const NAMED_REEXPORT_RE = /^[ \t]*export\s+(?:type\s+)?\{([^}]*)\}\s*from
  *
  * A component split into parts may declare `Tug<Name>Props` in a module of
  * its own and re-export it (`export type { TugXProps } from "./tug-x/types"`).
- * The props rules — C01, C02, V01–V03, L11 — read the props where they are
+ * The props rules — C01, C02, V01–V04, L11 — read the props where they are
  * declared, and a split must not take them out of reach, so the module that
  * re-export names is appended to the primitive's source. Any other file, a
  * primitive that declares its props itself, or a re-export from a module the
@@ -1352,7 +1447,7 @@ export function checkPartsStore(file: string, sources: Map<string, string>): Vio
 }
 
 /** The rules that read a primitive's props, which {@link withPropsModule} keeps in reach. */
-const PROPS_RULES = new Set<RuleId>(["C01", "C02", "V01", "V02", "V03", "L11"]);
+const PROPS_RULES = new Set<RuleId>(["C01", "C02", "V01", "V02", "V03", "V04", "L11"]);
 
 /** Every rule over the whole tree: the per-file rules and G01. */
 export function checkTree(files: { path: string; source: string }[]): Violation[] {

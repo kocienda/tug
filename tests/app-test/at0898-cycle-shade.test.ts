@@ -498,7 +498,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
              const open = list.querySelector('[data-slot="cycle-arc-open"]');
              return {
                session: dot === null ? null : centre(dot),
-               steps: Array.from(open.querySelectorAll(".arc-step-list-item .tug-popup-list-item-lead > *")).map(centre),
+               steps: Array.from(open.querySelectorAll(".arc-step-list-item .tug-popup-list-item-leading > *")).map(centre),
              };
            })()`,
         );

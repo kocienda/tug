@@ -435,7 +435,7 @@
   padding: var(--tug-space-xs) var(--tug-space-sm);
 }
 
-.tug-popup-list-item-lead {
+.tug-popup-list-item-leading {
   display: inline-flex;
   align-items: center;
   /* Center the indicator within the first text line's box (~15px at
@@ -448,7 +448,7 @@
   min-width: 0;
 }
 
-.tug-popup-list-item-action {
+.tug-popup-list-item-trailing {
   display: inline-flex;
   align-items: flex-start;
 }
@@ -469,7 +469,7 @@
 }
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
-.tug-popup-list-item-meta {
+.tug-popup-list-item-description {
   display: inline-flex;
   align-items: baseline;
   gap: var(--tug-space-xs);

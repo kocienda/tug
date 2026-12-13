@@ -30,7 +30,7 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "at0930-shell-key-info";
 const SETUP = '[data-slot="configure-tug"]';
-const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step="signin"]`;
+const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step-key="signin"]`;
 const SHELL_NOTE = `${SIGNIN_ROW} [data-testid="configure-tug-shell-auth-note"]`;
 const INFO_BUTTON = `${SIGNIN_ROW} [data-testid="configure-tug-info-button"]`;
 const INFO = '[data-testid="configure-tug-info"]';

@@ -576,8 +576,8 @@ const GroupHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
             onOpenChange={() => ctx.onToggleGroup(row.spaceId, row.group)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
-            ariaLabelExpand={`Expand ${title}`}
-            ariaLabelCollapse={`Collapse ${title}`}
+            collapsedAriaLabel={`Expand ${title}`}
+            expandedAriaLabel={`Collapse ${title}`}
             size="2xs"
             subtype="icon"
             focusGroup={ROW_ACTION_FOCUS_GROUP}

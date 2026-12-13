@@ -362,8 +362,8 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
             onOpenChange={(open) => handleFold(!open)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
-            ariaLabelExpand="Expand thinking"
-            ariaLabelCollapse="Collapse thinking"
+            collapsedAriaLabel="Expand thinking"
+            expandedAriaLabel="Collapse thinking"
             size="xs"
             subtype="icon"
             data-slot="session-thinking-block-fold"

@@ -63,7 +63,7 @@ import {
 const FLOOR = "99.0.0";
 const INSTALLED = "2.1.200";
 
-const CLAUDE_ROW = `${STEP_ROWS}[data-step="update-claude"]`;
+const CLAUDE_ROW = `${STEP_ROWS}[data-step-key="update-claude"]`;
 const CLAUDE_DETAIL = `(function () {
   var el = document.querySelector(${JSON.stringify(`${CLAUDE_ROW} .tug-step-row-detail`)});
   return el === null ? "" : (el.textContent || "").trim();

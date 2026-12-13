@@ -474,8 +474,8 @@ export const SpaceHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
             onOpenChange={() => ctx.onToggleSpace(row.spaceId)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
-            ariaLabelExpand={`Expand ${row.name}`}
-            ariaLabelCollapse={`Collapse ${row.name}`}
+            collapsedAriaLabel={`Expand ${row.name}`}
+            expandedAriaLabel={`Collapse ${row.name}`}
             size="2xs"
             subtype="icon"
             data-slot="cards-space-fold"

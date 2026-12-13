@@ -523,8 +523,8 @@ export function SessionChangesView({
             }
             collapsedLabel="Expand all"
             expandedLabel="Collapse all"
-            ariaLabelExpand="Expand all files"
-            ariaLabelCollapse="Collapse all files"
+            collapsedAriaLabel="Expand all files"
+            expandedAriaLabel="Collapse all files"
             size="xs"
             subtype="icon"
             stabilizeScroll={false}

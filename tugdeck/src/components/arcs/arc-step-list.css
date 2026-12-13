@@ -41,7 +41,7 @@
 
 /* Set on the row rather than on its primary line so the lead column's
    `calc(1lh)` box grows with the text and keeps the dot centred on line one. */
-.arc-step-list-item .tug-popup-list-item-lead {
+.arc-step-list-item .tug-popup-list-item-leading {
   justify-content: center;
   inline-size: var(--tugx-arc-step-lead-width);
 }

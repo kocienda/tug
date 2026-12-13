@@ -154,7 +154,7 @@ async function rowBoxes(app: App): Promise<{ key: string; height: number }[]> {
        document.querySelectorAll(${JSON.stringify(STEP_ROWS)}),
        function (r) {
          return {
-           key: r.getAttribute("data-step"),
+           key: r.getAttribute("data-step-key"),
            height: r.getBoundingClientRect().height,
          };
        }
@@ -218,7 +218,7 @@ async function detailLines(app: App): Promise<DetailLine[]> {
          range.selectNodeContents(el);
          var text = range.getBoundingClientRect();
          return {
-           key: r.getAttribute("data-step"),
+           key: r.getAttribute("data-step-key"),
            height: el.getBoundingClientRect().height,
            lineHeight: parseFloat(cs.lineHeight),
            width: text.width,
@@ -427,7 +427,7 @@ describe.skipIf(!SHOULD_RUN)("AT0632: a step row holds its height", () => {
         }>(
           `(function () {
              var row = document.querySelector(
-               ${JSON.stringify(STEP_ROWS)} + '[data-step="download"]'
+               ${JSON.stringify(STEP_ROWS)} + '[data-step-key="download"]'
              );
              var edge = row.querySelector(".tug-step-row-edge");
              var r = row.getBoundingClientRect();

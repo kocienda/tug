@@ -1758,8 +1758,8 @@ export function LayoutContent(
             onOpenChange={(open) => toggleMixer(!open)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
-            ariaLabelExpand="Show the layout options"
-            ariaLabelCollapse="Hide the layout options"
+            collapsedAriaLabel="Show the layout options"
+            expandedAriaLabel="Hide the layout options"
             tooltip={mixerOpen ? "Hide the layout options" : "Show the layout options"}
             size="2xs"
             subtype="icon"

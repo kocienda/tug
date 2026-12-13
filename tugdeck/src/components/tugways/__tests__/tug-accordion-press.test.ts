@@ -88,9 +88,9 @@ describe("the stylesheet", () => {
     expect(css).toContain("background-color: var(--tugx-accordion-sticky-bg);");
   });
 
-  test("a header with controls is one press target and one hover wash", () => {
-    expect(css).toContain(".tug-accordion-header[data-has-controls] {\n  cursor: pointer;");
-    expect(css).toContain(".tug-accordion-header[data-has-controls]:hover {");
+  test("a header with a trailing cell is one press target and one hover wash", () => {
+    expect(css).toContain(".tug-accordion-header[data-has-trailing] {\n  cursor: pointer;");
+    expect(css).toContain(".tug-accordion-header[data-has-trailing]:hover {");
   });
 
   test("flush content drops the inset on this accordion's own sections only", () => {

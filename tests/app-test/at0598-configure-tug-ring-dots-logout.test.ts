@@ -41,7 +41,7 @@ const SID = "at0598-configure-tug-ring-dots-logout";
 const SETUP = '[data-slot="configure-tug"]';
 const ACTIVE_ROW = `${SETUP} .configure-tug-step[data-state="active"]`;
 const ACTIVE_DOT = `${ACTIVE_ROW} [data-state]`;
-const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step="signin"]`;
+const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step-key="signin"]`;
 const SIGNIN_BUTTON = `${SIGNIN_ROW} [data-slot="tug-push-button"]`;
 const SETUP_DONE = `${SETUP} .tug-alert-actions [data-slot="tug-push-button"]`;
 const ALERT = '[data-slot="tug-alert"]';
@@ -116,10 +116,10 @@ describe.skipIf(!SHOULD_RUN)("AT0598: ConfigureTug's ring, dots, and Log Out…"
             `${SETUP} [data-default-ring]`,
           )})).map(function (n) {
             var row = n.closest(".configure-tug-step");
-            return (row === null ? "done-button" : row.getAttribute("data-step")) + ":" + n.textContent;
+            return (row === null ? "done-button" : row.getAttribute("data-step-key")) + ":" + n.textContent;
           }))`),
         ) as string[];
-        const activeStep = await overlay.evalJS<string | null>(attr(ACTIVE_ROW, "data-step"));
+        const activeStep = await overlay.evalJS<string | null>(attr(ACTIVE_ROW, "data-step-key"));
         note(`at0598 ringed: ${JSON.stringify(ringed)}; active row: ${activeStep}`);
         expect(ringed.length, "exactly one button wears the ring").toBe(1);
         expect(ringed[0].startsWith(`${activeStep}:`), "the active row's button wears it").toBe(true);

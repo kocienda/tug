@@ -16,6 +16,8 @@ import {
   checkDelegateMethods,
   checkHandleName,
   checkStateKey,
+  checkPartProps,
+  checkAttributeNames,
   checkFile,
   checkGuide,
   checkGallery,
@@ -603,6 +605,51 @@ describe("V03 state-preservation key", () => {
     const source = "export interface TugXContentProps {\n  persistKey?: string;\n}";
     expect(checkStateKey(`${TW}/tug-x/x-content.tsx`, source)).toHaveLength(1);
     expect(checkStructure(`${TW}/tug-x/x-content.tsx`, source)).toEqual([]);
+  });
+});
+
+describe("V04 part props", () => {
+  test("a part prop with the part last is refused, with its part-first spelling", () => {
+    const source =
+      "export interface TugXProps {\n  ariaLabelExpand: string;\n  classNameInput?: string;\n  testIdDismiss?: string;\n}";
+    expect(checkPartProps(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "a props interface declares `ariaLabelExpand`, the part last; a part prop is `expandAriaLabel`",
+      "a props interface declares `classNameInput`, the part last; a part prop is `inputClassName`",
+      "a props interface declares `testIdDismiss`, the part last; a part prop is `dismissTestId`",
+    ]);
+  });
+
+  test("the part first, the root's plain spellings, a test-id prefix and the label's own settings pass", () => {
+    const won =
+      "export interface TugXProps {\n  expandedAriaLabel: string;\n  inputClassName?: string;\n  dismissTestId?: string;\n  className?: string;\n  testIdPrefix?: string;\n  labelAlign?: string;\n  labelVolume?: string;\n}";
+    expect(checkPartProps(`${TW}/tug-x.tsx`, won)).toEqual([]);
+  });
+
+  test("feature code is not read", () => {
+    const source = "export interface XProps {\n  ariaLabelExpand: string;\n}";
+    expect(checkPartProps(`${TW}/cards/x.tsx`, source)).toEqual([]);
+  });
+});
+
+describe("V05 attribute names", () => {
+  const props = "export interface TugXProps {\n  showRule?: boolean;\n  state?: string;\n  headerGap?: string;\n  stepKey?: string;\n}\n";
+
+  test("a prop written straight to an attribute of another name is refused", () => {
+    const source = `${props}const x = <li data-step={stepKey} data-lead={showRule} />;`;
+    expect(checkAttributeNames(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "`data-step` is written from `stepKey`; it takes the prop's name, `data-step-key`",
+      "`data-lead` is written from `showRule`; it takes the prop's name, `data-show-rule`",
+    ]);
+  });
+
+  test("the prop's name, a name ending in it, a part prop's last words and the hooks pass", () => {
+    const source = `${props}const x = <li data-show-rule={showRule} data-row-state={state} data-gap={headerGap} data-testid={stepKey} />;`;
+    expect(checkAttributeNames(`${TW}/tug-x.tsx`, source)).toEqual([]);
+  });
+
+  test("a computed value and a local that is no prop are left to review", () => {
+    const source = `${props}const lead = "x";\nconst x = <li data-lead={showRule ? undefined : "false"} data-mark={lead} />;`;
+    expect(checkAttributeNames(`${TW}/tug-x.tsx`, source)).toEqual([]);
   });
 });
 

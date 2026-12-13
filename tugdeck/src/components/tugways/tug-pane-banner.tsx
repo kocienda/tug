@@ -80,16 +80,16 @@ export interface TugPaneBannerProps extends TugBannerBaseProps {
    * through React.
    */
   message: React.ReactNode;
-  /** Optional icon element for the strip (most useful for status kind); sized to 16px. */
-  icon?: React.ReactNode;
   /**
-   * Optional custom node rendered in place of the Lucide icon. When
-   * provided, the strip uses this node and ignores `icon`. Use for
-   * indicators that need their own animation or composition — e.g. a
-   * `TugProgressIndicator` spinner — that a static Lucide glyph can't express.
-   * The node should be sized to fit the 16px icon slot.
+   * Optional icon for the strip (most useful for status kind), drawn in a
+   * 16px slot. Usually a Lucide glyph (`<TriangleAlert />`), which is given
+   * the slot's size. Any other node fits the slot too — an indicator with
+   * its own animation or composition, such as a `TugProgressIndicator`:
+   * an element that sets its own `size` keeps it, so pass the size that
+   * fits the slot. The strip's label and message carry its meaning, so
+   * the icon is hidden from assistive technology.
    */
-  iconSlot?: React.ReactNode;
+  icon?: React.ReactNode;
   /**
    * Optional icon element rendered in the detail panel (error kind only).
    * Sized large (48px) on the left of the TugAlert-style layout.
@@ -106,6 +106,18 @@ export interface TugPaneBannerProps extends TugBannerBaseProps {
  * TugPaneBanner
  * ---------------------------------------------------------------------------*/
 
+/**
+ * The strip's icon at the slot's 16px: a glyph is given the size, and an
+ * element that already sets its own `size` (an indicator sized to the slot)
+ * is left as it is.
+ */
+function stripIcon(icon: React.ReactNode): React.ReactNode {
+  if (React.isValidElement<{ size?: unknown }>(icon) && icon.props.size !== undefined) {
+    return icon;
+  }
+  return sizedIcon(icon, 16);
+}
+
 export const TugPaneBanner = React.forwardRef<HTMLDivElement, TugPaneBannerProps>(
   function TugPaneBanner(
     {
@@ -115,7 +127,6 @@ export const TugPaneBanner = React.forwardRef<HTMLDivElement, TugPaneBannerProps
       label,
       message,
       icon,
-      iconSlot,
       detailIcon,
       detailTitle,
       children,
@@ -154,7 +165,7 @@ export const TugPaneBanner = React.forwardRef<HTMLDivElement, TugPaneBannerProps
     // Stable renderable props through the exit animation. When the
     // parent flips `visible` from true → false, it commonly drops
     // the matching content props at the same render — message, icon,
-    // iconSlot, label, detail children, footer — either because it
+    // label, detail children, footer — either because it
     // consolidated to "no banner" (nothing left to say) or because
     // the kind transitioned. If we honor the new (empty) props
     // mid-exit, the strip's content vanishes in one frame and the
@@ -168,7 +179,6 @@ export const TugPaneBanner = React.forwardRef<HTMLDivElement, TugPaneBannerProps
       label,
       message,
       icon,
-      iconSlot,
       detailIcon,
       detailTitle,
       children,
@@ -181,7 +191,6 @@ export const TugPaneBanner = React.forwardRef<HTMLDivElement, TugPaneBannerProps
         label,
         message,
         icon,
-        iconSlot,
         detailIcon,
         detailTitle,
         children,
@@ -195,7 +204,6 @@ export const TugPaneBanner = React.forwardRef<HTMLDivElement, TugPaneBannerProps
           label,
           message,
           icon,
-          iconSlot,
           detailIcon,
           detailTitle,
           children,
@@ -450,11 +458,9 @@ export const TugPaneBanner = React.forwardRef<HTMLDivElement, TugPaneBannerProps
     // Shared strip markup used by both variants.
     const strip = (
       <div ref={stripRef} className="tug-pane-banner-strip">
-        {r.iconSlot !== undefined ? (
-          <span className="tug-pane-banner-icon">{r.iconSlot}</span>
-        ) : r.icon ? (
+        {r.icon ? (
           <span className="tug-pane-banner-icon" aria-hidden="true">
-            {sizedIcon(r.icon, 16)}
+            {stripIcon(r.icon)}
           </span>
         ) : null}
         {r.label && <span className="tug-pane-banner-label">{r.label}</span>}

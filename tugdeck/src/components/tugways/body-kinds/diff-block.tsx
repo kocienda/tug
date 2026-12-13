@@ -1154,8 +1154,8 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
         open={!collapsed}
         onOpenChange={(open) => setCollapsed(!open)}
         collapsedLabel={cueLabel}
-        ariaLabelCollapse="Collapse diff"
-        ariaLabelExpand="Expand diff"
+        expandedAriaLabel="Collapse diff"
+        collapsedAriaLabel="Expand diff"
       />
     </>
   );

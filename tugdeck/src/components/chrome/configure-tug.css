@@ -11,7 +11,7 @@
  * those three on the same ~10px margins the one-line rows keep, and held
  * constant across choose / creating / failed / chosen so the panel never hops
  * as the step settles. */
-.configure-tug-step[data-step="project-dir"] {
+.configure-tug-step[data-step-key="project-dir"] {
   --tugx-step-row-h: 104px;
 }
 
@@ -24,7 +24,7 @@
   min-width: 0;
 }
 
-.configure-tug-step[data-step="project-dir"] .tug-step-row-body {
+.configure-tug-step[data-step-key="project-dir"] .tug-step-row-body {
   margin-top: var(--tug-space-sm);
   gap: var(--tug-space-md);
 }

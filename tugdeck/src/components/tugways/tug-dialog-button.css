@@ -28,7 +28,7 @@
  *
  * Tuglaw cross-check:
  *  - [L06] appearance via DOM attributes (`data-mode`, `data-role`,
- *    `data-selected`, `data-selection-style`) + CSS, not React state.
+ *    `data-selected`, `data-selected-glyph`) + CSS, not React state.
  *  - [L17] every `--tugx-dialog-button-*` slot resolves to a
  *    `--tug7-*` / `--tug-*` base token in one hop.
  *  - [L19] component-authoring guide — file pair, module docstring,

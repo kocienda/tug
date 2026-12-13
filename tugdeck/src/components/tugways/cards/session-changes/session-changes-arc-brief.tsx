@@ -187,8 +187,8 @@ function ClusterRow({
               open={expanded}
               onOpenChange={onToggle}
               collapsedLabel="Expand"
-              ariaLabelExpand={`Show the files under ${dir}`}
-              ariaLabelCollapse={`Hide the files under ${dir}`}
+              collapsedAriaLabel={`Show the files under ${dir}`}
+              expandedAriaLabel={`Hide the files under ${dir}`}
               size="2xs"
               subtype="icon"
               stabilizeScroll={false}
@@ -348,8 +348,8 @@ export function SessionChangesArcBrief({
                       open={filesOpen}
                       onOpenChange={setFilesOpen}
                       collapsedLabel="Expand"
-                      ariaLabelExpand="Show the changed files"
-                      ariaLabelCollapse="Hide the changed files"
+                      collapsedAriaLabel="Show the changed files"
+                      expandedAriaLabel="Hide the changed files"
                       size="2xs"
                       subtype="icon"
                       stabilizeScroll={false}
@@ -411,8 +411,8 @@ export function SessionChangesArcBrief({
                     open={roundsOpen}
                     onOpenChange={setRoundsOpen}
                     collapsedLabel="Expand"
-                    ariaLabelExpand="Show the rounds"
-                    ariaLabelCollapse="Hide the rounds"
+                    collapsedAriaLabel="Show the rounds"
+                    expandedAriaLabel="Hide the rounds"
                     size="2xs"
                     subtype="icon"
                     stabilizeScroll={false}
@@ -471,8 +471,8 @@ export function SessionChangesArcBrief({
                       open={bodyOpen}
                       onOpenChange={setBodyOpen}
                       collapsedLabel="Expand"
-                      ariaLabelExpand="Show the full message"
-                      ariaLabelCollapse="Hide the full message"
+                      collapsedAriaLabel="Show the full message"
+                      expandedAriaLabel="Hide the full message"
                       size="2xs"
                       subtype="icon"
                       stabilizeScroll={false}

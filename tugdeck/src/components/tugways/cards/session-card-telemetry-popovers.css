@@ -804,7 +804,7 @@
   overflow-wrap: anywhere;
 }
 
-[data-slot="session-arc-popover-body"] .tug-popup-list-item-lead {
+[data-slot="session-arc-popover-body"] .tug-popup-list-item-leading {
   justify-content: center;
   inline-size: var(--tugx-arc-popover-lead-width);
 }

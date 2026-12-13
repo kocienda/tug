@@ -54,14 +54,14 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "at0441-configure-tug-git-row";
 const SETUP = '[data-slot="configure-tug"]';
-const GIT_ROW = `${SETUP} .configure-tug-step[data-step="host-tools"]`;
+const GIT_ROW = `${SETUP} .configure-tug-step[data-step-key="host-tools"]`;
 const GIT_LABEL = `${GIT_ROW} .tug-step-row-label`;
 const GIT_DETAIL = `${GIT_ROW} .tug-step-row-detail`;
 const GIT_ACTION = `${GIT_ROW} .tug-step-row-action`;
 // The secondary CTA renders before the primary, so the first button in the
 // action slot is Skip / Recheck and the last is Install / Retry.
 const GIT_SECONDARY = `${GIT_ACTION} [data-slot="tug-push-button"]:first-child`;
-const INSTALL_ROW = `${SETUP} .configure-tug-step[data-step="install"]`;
+const INSTALL_ROW = `${SETUP} .configure-tug-step[data-step-key="install"]`;
 
 /** A `host_tools_result` for a machine with no git at all. */
 const NO_GIT_RESULT = {

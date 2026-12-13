@@ -47,7 +47,7 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 
 const SETUP = '[data-slot="configure-tug"]';
-const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step="signin"]`;
+const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step-key="signin"]`;
 const SIGNIN_BUTTON = `${SIGNIN_ROW} [data-slot="tug-push-button"]`;
 const SETUP_DONE = `${SETUP} .tug-alert-actions [data-slot="tug-push-button"]`;
 const ALERT = '[data-slot="tug-alert"]';

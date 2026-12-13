@@ -730,19 +730,20 @@ export interface TugAccordionItemProps {
    * never inside it — an options menu, a verb row, an atom. A press on one of
    * them is the control's own; a press anywhere else on the header toggles the
    * section.
-   * @selector [data-has-controls] on the header
+   * @selector [data-has-trailing] on the header
    */
   trailing?: React.ReactNode;
   /**
    * Which part of the header takes the row. `trigger` (default) gives the
-   * trigger the width and the controls their own size at the trailing edge;
-   * `controls` shrinks the trigger to its chevron and gives the controls the
-   * rest, for a header whose line is itself made of live parts (atoms, a verb
-   * row) that must not sit inside the trigger's button.
-   * @selector [data-fill="controls"] on the header
+   * trigger the width and the {@link trailing} cell its own size at the
+   * trailing edge; `trailing` shrinks the trigger to its chevron and gives
+   * the trailing cell the rest, for a header whose line is itself made of
+   * live parts (atoms, a verb row) that must not sit inside the trigger's
+   * button.
+   * @selector [data-fill="trailing"] on the header
    * @default "trigger"
    */
-  fill?: "trigger" | "controls";
+  fill?: "trigger" | "trailing";
   /**
    * The section has nothing to open. The header keeps its chevron, dimmed, so
    * every row's edge is the same, and a press on it does nothing; unlike
@@ -833,8 +834,8 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
       >
         <Accordion.Header
           className="tug-accordion-header"
-          data-has-controls={trailing !== undefined ? "" : undefined}
-          data-fill={fill === "controls" ? "controls" : undefined}
+          data-has-trailing={trailing !== undefined ? "" : undefined}
+          data-fill={fill === "trailing" ? "trailing" : undefined}
           data-empty={empty ? "" : undefined}
           onClick={onHeaderClick}
         >
@@ -850,8 +851,8 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
           </Accordion.Trigger>
           {trailing !== undefined ? (
             <div
-              className="tug-accordion-header-controls"
-              data-slot="tug-accordion-header-controls"
+              className="tug-accordion-header-trailing"
+              data-slot="tug-accordion-header-trailing"
             >
               {trailing}
             </div>

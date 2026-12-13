@@ -1263,7 +1263,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         {iconNode}
         {labelNode}
         {trailing && (
-          <span className="tug-button-trailing-icon" aria-hidden="true">
+          <span className="tug-button-trailing" aria-hidden="true">
             {trailing}
           </span>
         )}
@@ -1309,7 +1309,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
             {iconNode}
             {wrappedLabel}
             {trailing && (
-              <span className="tug-button-trailing-icon" aria-hidden="true">
+              <span className="tug-button-trailing" aria-hidden="true">
                 {trailing}
               </span>
             )}
@@ -1322,7 +1322,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
           <>
             {wrappedLabel}
             {trailing && (
-              <span className="tug-button-trailing-icon" aria-hidden="true">
+              <span className="tug-button-trailing" aria-hidden="true">
                 {trailing}
               </span>
             )}

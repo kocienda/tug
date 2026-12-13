@@ -219,7 +219,7 @@ alternates: React.ReactNode[]
 - component: `TugAccordion`
 - ref: `HTMLDivElement`
 - data-slot: `tug-accordion`
-- other slots: `tug-accordion-header-controls`, `tug-accordion-item`
+- other slots: `tug-accordion-header-trailing`, `tug-accordion-item`
 
 ### TugAccordionItemProps
 
@@ -231,7 +231,7 @@ disabled?: boolean
 className?: string
 "data-slot"?: string
 trailing?: React.ReactNode
-fill?: "trigger" | "controls"
+fill?: "trigger" | "trailing"
 empty?: boolean
 onPointerDown?: React.PointerEventHandler<HTMLDivElement>
 ```
@@ -483,8 +483,8 @@ open: boolean
 onOpenChange: (open: boolean) => void
 collapsedLabel: string
 expandedLabel?: string
-ariaLabelCollapse: string
-ariaLabelExpand: string
+collapsedAriaLabel: string
+expandedAriaLabel: string
 "data-slot"?: string
 size?: Extract<TugSize, "2xs" | "xs">
 subtype?: "icon-text" | "icon"
@@ -1052,7 +1052,7 @@ accent?: boolean
 - component: `TugInlineDialog`
 - ref: `HTMLDivElement`
 - data-slot: `tug-inline-dialog`
-- other slots: `tug-inline-dialog-actions`, `tug-inline-dialog-body`, `tug-inline-dialog-footer`, `tug-inline-dialog-items`, `tug-inline-dialog-leading-actions`, `tug-inline-dialog-row`
+- other slots: `tug-inline-dialog-actions`, `tug-inline-dialog-body`, `tug-inline-dialog-footer`, `tug-inline-dialog-items`, `tug-inline-dialog-leading`, `tug-inline-dialog-row`
 
 ### TugInlineDialogProps extends `Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "title">`
 
@@ -1502,7 +1502,6 @@ name: string | null | undefined
 label?: string
 message: React.ReactNode
 icon?: React.ReactNode
-iconSlot?: React.ReactNode
 detailIcon?: React.ReactNode
 detailTitle?: string
 ```

@@ -198,7 +198,7 @@ body {
 }
 
 /* Leading-edge action cluster — typically wizard nav (Back / Next). */
-.tug-inline-dialog-leading-actions {
+.tug-inline-dialog-leading {
   flex: 0 0 auto;
   display: flex;
   gap: var(--tugx-idialog-actions-gap);

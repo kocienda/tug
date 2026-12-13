@@ -285,7 +285,7 @@ function ArcRowItem({ itemId, row, open }: { itemId: string; row: ArcRow; open: 
     <TugAccordionItem
       value={itemId}
       className="arcs-row"
-      fill="controls"
+      fill="trailing"
       empty={steps.length === 0}
       trigger={
         <span className="arcs-sr">
@@ -378,7 +378,7 @@ function PlanRowItem({ itemId, row }: { itemId: string; row: DocumentArcRow }): 
     <TugAccordionItem
       value={itemId}
       className="arcs-row"
-      fill="controls"
+      fill="trailing"
       empty
       trigger={<span className="arcs-sr">{`Plan ${entry.display_name}`}</span>}
       trailing={
@@ -994,7 +994,7 @@ function ArcsClosedItem({
       data-slot="arcs-closed-item"
       data-cycle={cycle.id}
       data-open={setOf(port.open, closedSet(slot)).includes(cycle.id) || undefined}
-      fill="controls"
+      fill="trailing"
       trigger={<span className="arcs-sr">{`Cycle ${cycle.name}`}</span>}
       trailing={
         <span className="arcs-closed-row" data-slot="arcs-closed-row">

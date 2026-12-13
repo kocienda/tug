@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 
 /** One row of the wizard's checklist. */
 export interface TugWizardStep {
-  /** The row's identity, written to `data-step`. */
+  /** The row's identity, written to `data-step-key`. */
   id: string;
   state: TugStepRowState;
   label: string;

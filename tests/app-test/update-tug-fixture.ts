@@ -301,7 +301,7 @@ export async function stepKeys(app: App): Promise<string[]> {
   return ui(app).evalJS<string[]>(
     `Array.prototype.map.call(
        document.querySelectorAll(${JSON.stringify(STEP_ROWS)}),
-       function (r) { return r.getAttribute("data-step"); }
+       function (r) { return r.getAttribute("data-step-key"); }
      )`,
   );
 }
@@ -311,7 +311,7 @@ export async function checkDetail(app: App): Promise<string> {
   return ui(app).evalJS<string>(
     `(function () {
        var row = document.querySelector(
-         ${JSON.stringify(STEP_ROWS)} + '[data-step="check"]'
+         ${JSON.stringify(STEP_ROWS)} + '[data-step-key="check"]'
        );
        var el = row && row.querySelector(".tug-step-row-detail");
        return el ? (el.textContent || "").trim() : "";

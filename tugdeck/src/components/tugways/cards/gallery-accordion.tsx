@@ -207,7 +207,7 @@ export function GalleryAccordion() {
                     <TugAccordionItem
                       value="older"
                       trigger="Older"
-                      fill="controls"
+                      fill="trailing"
                       empty
                       trailing={<HeaderCountControl testId="accordion-outline-control-older" />}
                     >

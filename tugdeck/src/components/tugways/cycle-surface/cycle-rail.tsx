@@ -460,7 +460,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
       // A section the card can carry by its header.
       data-section-moves={hold.onPointerDown !== undefined ? "" : undefined}
       onPointerDown={hold.onPointerDown}
-      fill="controls"
+      fill="trailing"
       trigger={
         <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-rail-kind" data-slot="cycle-rail-kind">
           Cycle

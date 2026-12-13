@@ -883,8 +883,8 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
           onOpenChange={(open) => handleFoldToggle(!open)}
           collapsedLabel={cueCollapsedLabel}
           expandedLabel="Collapse"
-          ariaLabelCollapse="Collapse terminal output"
-          ariaLabelExpand="Expand terminal output"
+          expandedAriaLabel="Collapse terminal output"
+          collapsedAriaLabel="Expand terminal output"
         />
       ) : null}
     </>

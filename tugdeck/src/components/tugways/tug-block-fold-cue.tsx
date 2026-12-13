@@ -46,8 +46,11 @@
  *  - `expandedLabel` — the label shown while expanded. Optional;
  *    defaults to `collapsedLabel`. Pass it only when the expanded
  *    state reads differently (e.g. the verb "Collapse").
- *  - `ariaLabelCollapse` / `ariaLabelExpand` — verb pairs for
- *    screen readers ("Collapse file" / "Expand file", etc.).
+ *  - `collapsedAriaLabel` / `expandedAriaLabel` — the accessible name
+ *    for each state, pairing with `collapsedLabel` / `expandedLabel`:
+ *    each labels the state it is named for, so it says what a press
+ *    from that state does ("Expand file" while collapsed, "Collapse
+ *    file" while expanded).
  *
  * Laws: [L03] `usePositionStableClick` honors the layout-effect
  *       registration contract internally; [L06] the chevron icon
@@ -128,10 +131,18 @@ export interface TugBlockFoldCueProps
    * never resizes it.
    */
   expandedLabel?: string;
-  /** ARIA label when the click would collapse the block (expanded → collapsed). */
-  ariaLabelCollapse: string;
-  /** ARIA label when the click would expand the block (collapsed → expanded). */
-  ariaLabelExpand: string;
+  /**
+   * Accessible name while the block is COLLAPSED, pairing with
+   * {@link collapsedLabel}. It says what a press does from that state
+   * ("Expand file").
+   */
+  collapsedAriaLabel: string;
+  /**
+   * Accessible name while the block is EXPANDED, pairing with
+   * {@link expandedLabel}. It says what a press does from that state
+   * ("Collapse file").
+   */
+  expandedAriaLabel: string;
   /**
    * Optional `data-slot` for per-block test selectors. Falls back
    * to `"block-fold-cue"` when omitted; consumers typically pass
@@ -210,8 +221,8 @@ export function TugBlockFoldCue({
   onOpenChange,
   collapsedLabel,
   expandedLabel,
-  ariaLabelCollapse,
-  ariaLabelExpand,
+  collapsedAriaLabel,
+  expandedAriaLabel,
   "data-slot": dataSlot = "block-fold-cue",
   size = "2xs",
   subtype = "icon-text",
@@ -298,7 +309,7 @@ export function TugBlockFoldCue({
       focusGroup={focusGroup}
       focusOrder={focusOrder}
       aria-expanded={!collapsed}
-      aria-label={collapsed ? ariaLabelExpand : ariaLabelCollapse}
+      aria-label={collapsed ? collapsedAriaLabel : expandedAriaLabel}
       onClick={() => (stabilizeScroll ? stableClick(handleClick) : handleClick())}
       widthStabilize={
         subtype === "icon" || visibleLabel === offStateLabel

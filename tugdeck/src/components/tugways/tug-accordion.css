@@ -159,38 +159,39 @@ body {
   margin: 0;
 }
 
-/* ---- Header with controls ----
-   The trigger and the controls cell share the row; the row as a whole is the
-   press target and the hover mark, so the wash spans the controls too. */
+/* ---- Header with a trailing cell ----
+   The trigger and the trailing cell share the row; the row as a whole is the
+   press target and the hover mark, so the wash spans the trailing controls
+   too. */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-accordion-header[data-has-controls] {
+.tug-accordion-header[data-has-trailing] {
   cursor: pointer;
   border-radius: 0.25rem;
   transition: background-color 80ms ease;
 }
 
 /* @tug-renders-on: --tug7-surface-field-primary-normal-plain-hover */
-.tug-accordion-header[data-has-controls]:hover {
+.tug-accordion-header[data-has-trailing]:hover {
   background-color: var(--tug7-surface-field-primary-normal-plain-hover);
 }
 
-.tug-accordion-header[data-has-controls] .tug-accordion-trigger:hover:not(:disabled):not([data-disabled]) {
+.tug-accordion-header[data-has-trailing] .tug-accordion-trigger:hover:not(:disabled):not([data-disabled]) {
   background-color: transparent;
 }
 
 /* @tug-renders-on: --tug7-surface-field-primary-normal-plain-hover */
-.tug-accordion-header[data-has-controls]:hover .tug-accordion-trigger {
+.tug-accordion-header[data-has-trailing]:hover .tug-accordion-trigger {
   color: var(--tug7-element-field-text-normal-plain-rest);
 }
 
-.tug-accordion[data-density="compact"] .tug-accordion-header[data-has-controls] {
+.tug-accordion[data-density="compact"] .tug-accordion-header[data-has-trailing] {
   border-radius: 0;
 }
 
-/* ---- Controls cell ---- */
+/* ---- Trailing cell ---- */
 
-.tug-accordion-header-controls {
+.tug-accordion-header-trailing {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -198,24 +199,24 @@ body {
   padding-inline-end: 0.75rem;
 }
 
-.tug-accordion[data-density="compact"] .tug-accordion-header-controls {
+.tug-accordion[data-density="compact"] .tug-accordion-header-trailing {
   padding-inline-end: 0;
 }
 
-/* ---- Controls fill the row ----
+/* ---- The trailing cell fills the row ----
    The trigger shrinks to its chevron at the head of the line and the
-   controls take the rest, for a line made of live parts. */
+   trailing cell takes the rest, for a line made of live parts. */
 
-.tug-accordion-header[data-fill="controls"] {
+.tug-accordion-header[data-fill="trailing"] {
   align-items: flex-start;
 }
 
-.tug-accordion-header[data-fill="controls"] > .tug-accordion-trigger {
+.tug-accordion-header[data-fill="trailing"] > .tug-accordion-trigger {
   width: auto;
   flex: none;
 }
 
-.tug-accordion-header[data-fill="controls"] > .tug-accordion-header-controls {
+.tug-accordion-header[data-fill="trailing"] > .tug-accordion-header-trailing {
   flex: 1 1 auto;
   min-width: 0;
 }

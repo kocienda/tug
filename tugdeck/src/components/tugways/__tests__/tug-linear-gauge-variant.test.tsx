@@ -33,13 +33,13 @@ describe("TugLinearGauge — variant", () => {
   });
 });
 
-describe("TugMetaRun — lead", () => {
-  it("leads with the rule by default and with nothing when asked", () => {
-    expect(renderToStaticMarkup(<TugMetaRun parts={[<span key="a">a</span>]} />)).toContain(
-      'data-lead="rule"',
+describe("TugMetaRun — showRule", () => {
+  it("draws the rule by default and marks the run when the rule is off", () => {
+    expect(renderToStaticMarkup(<TugMetaRun parts={[<span key="a">a</span>]} />)).not.toContain(
+      "data-show-rule",
     );
     expect(
       renderToStaticMarkup(<TugMetaRun showRule={false} parts={[<span key="a">a</span>]} />),
-    ).toContain('data-lead="none"');
+    ).toContain('data-show-rule="false"');
   });
 });

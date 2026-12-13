@@ -33,8 +33,8 @@ export function GalleryTugBlockFoldCue() {
               onOpenChange={(open) => setTextCollapsed(!open)}
               collapsedLabel="Show output"
               expandedLabel="Hide output"
-              ariaLabelExpand="Show the output"
-              ariaLabelCollapse="Hide the output"
+              collapsedAriaLabel="Show the output"
+              expandedAriaLabel="Hide the output"
               size={size}
               subtype="icon-text"
               stabilizeScroll={false}
@@ -44,8 +44,8 @@ export function GalleryTugBlockFoldCue() {
               onOpenChange={(open) => setIconCollapsed(!open)}
               collapsedLabel="Expand"
               expandedLabel="Collapse"
-              ariaLabelExpand="Expand steps"
-              ariaLabelCollapse="Collapse steps"
+              collapsedAriaLabel="Expand steps"
+              expandedAriaLabel="Collapse steps"
               size={size}
               subtype="icon"
               stabilizeScroll={false}
@@ -62,8 +62,8 @@ export function GalleryTugBlockFoldCue() {
           open={false}
           onOpenChange={() => {}}
           collapsedLabel="Show output"
-          ariaLabelExpand="Show the output"
-          ariaLabelCollapse="Hide the output"
+          collapsedAriaLabel="Show the output"
+          expandedAriaLabel="Hide the output"
           size="xs"
           stabilizeScroll={false}
           disabled

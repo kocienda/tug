@@ -21,7 +21,7 @@ interface TugListRowWrapperProps {
   id: string;
   kind: string;
   parity: TugListViewStripeParity;
-  roleAttr: string | undefined;
+  cellRole: string | undefined;
   selected: boolean;
   enabled: boolean;
   live: boolean;
@@ -52,7 +52,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
   id,
   kind,
   parity,
-  roleAttr,
+  cellRole,
   selected,
   enabled,
   live,
@@ -79,7 +79,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
         data-tug-list-cell-index={index}
         data-tug-list-cell-kind={kind}
         data-row-parity={parity}
-        data-list-cell-role={roleAttr}
+        data-list-cell-role={cellRole}
         data-selected={selectedAttr}
         data-disabled={disabledAttr}
         aria-disabled={enabled ? undefined : true}
@@ -108,7 +108,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
       data-tug-list-cell-index={index}
       data-tug-list-cell-kind={kind}
       data-row-parity={parity}
-      data-list-cell-role={roleAttr}
+      data-list-cell-role={cellRole}
       data-selected={selectedAttr}
       data-disabled={disabledAttr}
       data-cv-live={live ? "" : undefined}

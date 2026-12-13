@@ -507,8 +507,8 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
       collapsedLabel={composeNestedCallsLabel(nestedCallCount)}
-      ariaLabelCollapse="Collapse subagent transcript"
-      ariaLabelExpand="Expand subagent transcript"
+      expandedAriaLabel="Collapse subagent transcript"
+      collapsedAriaLabel="Expand subagent transcript"
       data-slot="agent-transcript-fold-cue"
       className="tugx-agent-fold-cue"
     />

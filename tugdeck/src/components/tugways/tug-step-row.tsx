@@ -107,7 +107,7 @@ export function tugStepRowDotVisual(
 }
 
 export interface TugStepRowProps extends Omit<React.ComponentPropsWithoutRef<"li">, "children"> {
-  /** Written to `data-step`, so a host or a test can address one row. */
+  /** Written to `data-step-key`, so a host or a test can address one row. */
   stepKey?: string;
   state: TugStepRowState;
   label: string;
@@ -160,7 +160,7 @@ export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(funct
       className={cn("tug-step-row", className)}
       data-slot="tug-step-row"
       {...rest}
-      data-step={stepKey}
+      data-step-key={stepKey}
       data-state={state}
       data-density={density === "compact" ? "compact" : undefined}
       data-detail={detailPlacement === "trailing" ? "trailing" : undefined}

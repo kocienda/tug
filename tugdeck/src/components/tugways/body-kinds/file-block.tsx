@@ -858,8 +858,8 @@ export const FileBlock: React.FC<FileBlockProps> = ({
           open={!collapsed}
           onOpenChange={(open) => setCollapsed(!open)}
           collapsedLabel={cueLabel}
-          ariaLabelCollapse="Collapse file"
-          ariaLabelExpand="Expand file"
+          expandedAriaLabel="Collapse file"
+          collapsedAriaLabel="Expand file"
         />
       ) : null}
     </>

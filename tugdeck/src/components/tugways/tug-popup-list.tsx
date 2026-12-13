@@ -433,10 +433,10 @@ export const TugPopupListItem = React.forwardRef<
       className={cn("tug-popup-list-item", className)}
       {...rest}
     >
-      <span className="tug-popup-list-item-lead">{indicator ?? null}</span>
+      <span className="tug-popup-list-item-leading">{indicator ?? null}</span>
       <div className="tug-popup-list-item-body">{children}</div>
       {trailing !== undefined && trailing !== null ? (
-        <span className="tug-popup-list-item-action">{trailing}</span>
+        <span className="tug-popup-list-item-trailing">{trailing}</span>
       ) : null}
     </div>
   );
@@ -464,7 +464,7 @@ export function TugPopupListItemText({
     >
       <span className="tug-popup-list-item-primary">{primary}</span>
       {description !== undefined ? (
-        <span className="tug-popup-list-item-meta">{description}</span>
+        <span className="tug-popup-list-item-description">{description}</span>
       ) : null}
     </div>
   );

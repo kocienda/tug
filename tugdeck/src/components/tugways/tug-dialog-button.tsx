@@ -35,7 +35,7 @@
  *
  * Laws:
  *  - [L06] appearance via DOM attributes (`data-role`, `data-selected`,
- *    `data-mode`, `data-selection-style`) + CSS, not React state. The
+ *    `data-mode`, `data-selected-glyph`) + CSS, not React state. The
  *    primitive owns no React state — props drive attributes drive
  *    paint.
  *  - [L17] every `--tugx-dialog-button-*` slot resolves to a
@@ -298,7 +298,7 @@ export const TugDialogButton = React.forwardRef<
       data-mode={mode}
       data-role={resolvedRole}
       data-selected={mode === "choice" ? (selected ? "true" : "false") : undefined}
-      data-selection-style={resolvedSelectionStyle ?? undefined}
+      data-selected-glyph={resolvedSelectionStyle ?? undefined}
       // An ARIA role passes through the base to the DOM; with none, the base
       // takes the colour domain as its theming role and leaves the element a
       // native button. `data-role` above carries the domain either way.

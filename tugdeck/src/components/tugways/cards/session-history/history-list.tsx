@@ -345,8 +345,8 @@ export function HistoryCommitRow({
                 open={expanded}
                 onOpenChange={setExpanded}
                 collapsedLabel="Expand commit"
-                ariaLabelExpand={`Show detail for ${commit.subject}`}
-                ariaLabelCollapse={`Hide detail for ${commit.subject}`}
+                collapsedAriaLabel={`Show detail for ${commit.subject}`}
+                expandedAriaLabel={`Hide detail for ${commit.subject}`}
                 size="2xs"
                 subtype="icon"
                 stabilizeScroll={false}

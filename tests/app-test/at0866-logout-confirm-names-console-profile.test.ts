@@ -34,7 +34,7 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "at0866-logout-confirm-names-console-profile";
 const SETUP = '[data-slot="configure-tug"]';
-const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step="signin"]`;
+const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step-key="signin"]`;
 const SIGNIN_LABEL = `${SIGNIN_ROW} .tug-step-row-label`;
 const SIGNIN_DETAIL = `${SIGNIN_ROW} .tug-step-row-detail`;
 const SIGNIN_BUTTON = `${SIGNIN_ROW} [data-slot="tug-push-button"]`;
