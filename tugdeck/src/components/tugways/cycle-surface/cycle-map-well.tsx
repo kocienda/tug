@@ -27,7 +27,7 @@ import "./cycle-map-well.css";
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 
 import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-surface/cycle-map";
-import { cycleMapLead } from "@/components/tugways/cycle-surface/cycle-lines";
+import { cycleMapLead, cycleMapShelvesOf } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
 
@@ -70,6 +70,8 @@ export function CycleMapWell({
   // follows, and the corner dot for a change nobody has opened, a proposal
   // waiting or a brief gone stale.
   const { tiles, sketches } = useMemo(() => cycleMapMarks(read, seen), [read, seen]);
+  // The entries with no brief, on their shelves under the graph.
+  const shelves = useMemo(() => cycleMapShelvesOf(read), [read]);
 
   // Read from the marks' own placement, which is inline, so nothing is laid
   // out to learn it. The map wraps to its width on its own, a frame after
@@ -102,6 +104,7 @@ export function CycleMapWell({
         className="tug-cycle-surface-map"
         tiles={tiles}
         sketches={sketches}
+        shelves={shelves}
         wrap
         size={size}
         chosen={chosen}

@@ -19,6 +19,7 @@ import type { CycleEntryWire, CycleWire, WorkspacesChangesetSnapshot } from "@/l
 import {
   chooseCycle,
   cycleCellReading,
+  cycleCellWidestFace,
   clampCycleShadeFrac,
   cycleShadeHeightKey,
   cycleShadeForm,
@@ -213,5 +214,24 @@ describe("the cell's reading", () => {
 
   test("no cycle has no cycle fraction, whatever the arc", () => {
     expect(cycleCellReading(null)).toBeNull();
+  });
+
+  test("unbriefed entries stand beside the fraction as +N, with the full words in the label", () => {
+    const promise = { text: "the CSS pass", brief: "briefs/direction.md" };
+    const promised = cycle(
+      [entry(1, "joined"), entry(2, "unbriefed", { brief: "", promise }), entry(3, "unbriefed", { brief: "", promise })],
+      { landed: 1 },
+    );
+    expect(cycleCellReading(promised)).toEqual({
+      text: "1/1 +2",
+      label: `cycle ${promised.name}, 1 of 1 landed, 2 to brief`,
+    });
+  });
+
+  test("the box is sized for the reading's own shape, so +N beside the fraction never moves it", () => {
+    expect(cycleCellWidestFace(null)).toBe("0/0");
+    expect(cycleCellWidestFace({ text: "1/4", label: "" })).toBe("0/0");
+    expect(cycleCellWidestFace({ text: "3/3 +14", label: "" })).toBe("0/0 +00");
+    expect(cycleCellWidestFace({ text: "Small", label: "", shelved: true })).toBe("0/0");
   });
 });

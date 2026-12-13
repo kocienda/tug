@@ -19,6 +19,12 @@
  * word under the pointer, and Drop on an arc that has not started. An arc
  * with no steps yet says where it stands in one sentence instead.
  *
+ * An unbriefed entry has no arc and no brief, so it opens to its sentence,
+ * then named rows saying where it came from (`Promised by`, `Group`,
+ * `after`), then the command that briefs it, as text that can be copied.
+ * Its verbs are Brief and Brief in a new session at the leading edge, and
+ * Drop at the trailing edge.
+ *
  * On both hosts the line's number is the arc's tile, drawn as the map draws
  * it (`CycleMapTileFace`), and beside it the same two lines: on the card the
  * arc's short name over its track, and on the shade, which names the arc in
@@ -70,10 +76,12 @@ import { ArcLifecycleLine } from "@/components/arcs/arc-lifecycle-line";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import { CycleEntryMark } from "@/components/tugways/cycle-surface/cycle-entry-mark";
 import { CycleMapTileFace } from "@/components/tugways/cycle-surface/cycle-map";
-import { CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
+import { CycleBriefButtons, CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
+  cycleArcPromiseRows,
   cycleArcStandsWords,
+  cycleBriefCommand,
   cycleLineDot,
   cycleLineMark,
   cycleLineMuted,
@@ -202,7 +210,7 @@ export function CycleArcLine({
   // Every arc opens to its steps. A running one has them on the frame; any
   // other asks for its record, which for an ended arc is its archive. It is
   // asked for at the pick, so it is usually in hand when the opening shows.
-  const arcName = entry.arc ?? entry.name;
+  const arcName = cycleArcRecordName(entry);
   const record = useArcRead(read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   // The line is named by its number and its whole title, and a running line
@@ -374,10 +382,17 @@ export function CycleArcItem({
  * archive.
  */
 function CycleArcItemOpen({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement {
-  const arcName = entry.arc ?? entry.name;
-  const record = useArcRead(read.projectDir, arcName, entry.arcCreated, entry.state !== "running");
+  const record = useArcRead(read.projectDir, cycleArcRecordName(entry), entry.arcCreated, entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   return <CycleArcOpen entry={entry} read={read} host="rail" steps={steps} record={record} />;
+}
+
+/**
+ * The name an arc's record is asked for by. An unbriefed entry has no arc,
+ * so it asks for none.
+ */
+function cycleArcRecordName(entry: CycleReadEntry): string | undefined {
+  return entry.state === "unbriefed" ? undefined : (entry.arc ?? entry.name);
 }
 
 /**
@@ -413,12 +428,14 @@ export interface CycleArcOpenProps {
  * edge, the host's as icons that open into their words under the pointer and
  * Drop after them on an arc that has not started, and the next step (Start
  * on a ready arc, or the host's Stop or Resume) alone at the trailing edge.
- * Nothing at all when the arc has no verb. The sidebar card draws it at the
- * foot of an opened arc; the shade pins it in its own foot, for the arc in
- * hand.
+ * An unbriefed entry's row is led by Brief and Brief in a new session, with
+ * Drop at the trailing edge. Nothing at all when the arc has no verb. The
+ * sidebar card draws it at the foot of an opened arc; the shade pins it in
+ * its own foot, for the arc in hand.
  */
 export function CycleArcVerbs({
   entry,
+  read,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
@@ -428,9 +445,11 @@ export function CycleArcVerbs({
   const hosted = verbRow !== null && verbRow !== undefined && verbRow !== false;
   const start = entry.state === "ready" && onStart !== undefined;
   const drop = cycleMayDrop(entry) && onDrop !== undefined;
-  if (!start && !hosted && !drop) return null;
+  const brief = entry.state === "unbriefed";
+  if (!start && !hosted && !drop && !brief) return null;
   return (
-    <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs">
+    <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs" data-lead={brief || undefined}>
+      {brief ? <CycleBriefButtons entry={entry} read={read} /> : null}
       {hosted ? <div className="tug-cycle-arc-verbs-host">{verbRow}</div> : null}
       {drop ? (
         <span className="tug-cycle-arc-drop" data-slot="cycle-surface-drop">
@@ -467,6 +486,7 @@ export function CycleArcOpen({
   const shade = host === "shade";
   const atoms = cycleArcFootAtoms(entry);
   const briefName = "path" in atoms.brief ? (atoms.brief.path.split("/").pop() ?? atoms.brief.path) : null;
+  const promised = cycleArcPromiseRows(entry);
   return (
     <div className="tug-cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
       {shows.steps ? (
@@ -512,6 +532,9 @@ export function CycleArcOpen({
       {shows.links || shows.verbs ? (
         <div className="tug-cycle-arc-foot" data-slot="cycle-arc-foot">
           {!shows.links ? null : (
+            promised.length > 0 ? (
+              <CycleArcPromise entry={entry} read={read} rows={promised} />
+            ) : (
             // The arc and its session are named above, so the brief stands
             // alone, bare: a size smaller, and cut in the middle so its
             // `-brief.md` end stays in view.
@@ -530,6 +553,7 @@ export function CycleArcOpen({
                 <span className="tug-cycle-surface-quiet">{"name" in atoms.brief ? atoms.brief.name : ""}</span>
               )}
             </div>
+            )
           )}
           {/* The verbs, a row of their own, where the host does not pin them. */}
           {shows.verbs ? <CycleArcVerbs entry={entry} read={read} /> : null}
@@ -542,6 +566,53 @@ export function CycleArcOpen({
           {refusal}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/** A file a named row opens, set as an opened arc sets its brief: bare, a size smaller, cut in the middle. */
+function CycleArcFileAtom({ file }: { file: { path: string } | { name: string } }): React.ReactElement {
+  if (!("path" in file)) return <span className="tug-cycle-surface-quiet">{file.name}</span>;
+  return (
+    <TugAtomRef
+      entity={{ kind: "file", path: file.path }}
+      label={
+        <TugLabel size="xs" maxLines={1} ellipsis="middle">
+          {file.path.split("/").pop() ?? file.path}
+        </TugLabel>
+      }
+    />
+  );
+}
+
+/**
+ * What an unbriefed entry names in place of its brief: where it came from,
+ * as named rows, and the command that briefs it, as text that can be copied,
+ * so the next step is written down even where no button stands.
+ */
+function CycleArcPromise({
+  entry,
+  read,
+  rows,
+}: {
+  entry: CycleReadEntry;
+  read: CycleRead;
+  rows: ReturnType<typeof cycleArcPromiseRows>;
+}): React.ReactElement {
+  const command = cycleBriefCommand(read, entry);
+  return (
+    <div className="tug-cycle-arc-promise" data-slot="cycle-arc-promise">
+      <dl className="tug-cycle-arc-named">
+        {rows.map((row) => (
+          <React.Fragment key={row.name}>
+            <dt>{row.name}</dt>
+            <dd>{"brief" in row ? <CycleArcFileAtom file={row.brief} /> : row.text}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+      <TugLabel className="tug-cycle-arc-command" data-slot="cycle-arc-brief-command" size="xs" mono>
+        {command.text}
+      </TugLabel>
     </div>
   );
 }

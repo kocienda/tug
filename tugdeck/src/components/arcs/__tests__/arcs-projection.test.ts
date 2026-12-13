@@ -229,6 +229,18 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     expect(projection.shelved.map((s) => s.id)).toEqual(["3f9a1c2e"]);
     expect(projection.empty).toBe(false);
   });
+
+  test("a shelved cycle's row counts the scoped work, and beside it what still needs a brief", () => {
+    const promised = {
+      ...GOLDEN_CYCLE,
+      shelved: "2026-11-30T09:00:00Z",
+      entries: [
+        ...GOLDEN_CYCLE.entries,
+        { ...GOLDEN_CYCLE.entries[3]!, n: 9, state: "unbriefed" as const, promise: { text: "the motion pass", brief: "briefs/roadmap-brief.md" } },
+      ],
+    };
+    expect(projectArcsCard(withCycles([promised]), NOBODY).shelved[0]!.landedText).toBe("1 of 4 landed, 1 to brief");
+  });
 });
 
 describe("projectArcsCard — closed cycles", () => {
@@ -265,6 +277,17 @@ describe("projectArcsCard — closed cycles", () => {
     expect(projection.cycles.map((c) => c.id)).toEqual(
       projectArcsCard(DATA, NOBODY).cycles.map((c) => c.id),
     );
+  });
+
+  test("a closed cycle's row counts the scoped work, and beside it what still needs a brief", () => {
+    const base = closedCycle("0000c001", "Share Turns", 1, "2026-11-20T10:00:00Z");
+    const promised: CycleWire = {
+      ...base,
+      entries: [...base.entries, { ...base.entries[3]!, n: 9, state: "unbriefed" }],
+      unbriefed: 1,
+    };
+    const projection = projectArcsCard(withClosed([promised]), NOBODY);
+    expect(projection.completed[0]!.landedText).toBe(`1 of ${GOLDEN_CYCLE.entries.length} landed, 1 to brief`);
   });
 
   test("both folds are newest closed first", () => {

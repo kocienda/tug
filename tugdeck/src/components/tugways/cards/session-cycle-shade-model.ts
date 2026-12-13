@@ -176,10 +176,12 @@ export function sameSession(
 }
 
 /**
- * What an entry is called on every surface: its brief's title, else the
- * brief's file name when the title is not on the wire. Never the arc's name.
+ * What an entry is called on every surface: an unbriefed entry's promised
+ * work, since it has no brief; else its brief's title, else the brief's file
+ * name when the title is not on the wire. Never the arc's name.
  */
 export function cycleEntryHeadline(entry: CycleEntryWire): string {
+  if (entry.promise !== undefined) return entry.promise.text;
   if (entry.brief_title !== undefined && entry.brief_title !== "") return entry.brief_title;
   const cut = entry.brief.lastIndexOf("/");
   return cut === -1 ? entry.brief : entry.brief.slice(cut + 1);
@@ -192,6 +194,29 @@ export function cycleEntryHeadline(entry: CycleEntryWire): string {
 /** "2 of 5 landed". */
 export function cycleLandedText(landed: number, total: number): string {
   return `${landed} of ${total} landed`;
+}
+
+/**
+ * A cycle's counts, from the wire: how many joined, how many entries are the
+ * scoped work (every one but the unbriefed, a dropped one included), and how
+ * many are unbriefed, counted beside it and never in it.
+ */
+export function cycleWireCounts(cycle: Pick<CycleWire, "entries" | "landed" | "unbriefed">): {
+  landed: number;
+  total: number;
+  unbriefed: number;
+} {
+  const unbriefed = cycle.unbriefed ?? cycle.entries.filter((e) => e.state === "unbriefed").length;
+  return { landed: cycle.landed, total: cycle.entries.length - unbriefed, unbriefed };
+}
+
+/**
+ * "2 of 5 landed", and, when entries still need a brief, ", 14 to brief":
+ * the words a row or a screen reader gives the count.
+ */
+export function cycleCountText(counts: { landed: number; total: number; unbriefed: number }): string {
+  const landed = cycleLandedText(counts.landed, counts.total);
+  return counts.unbriefed > 0 ? `${landed}, ${counts.unbriefed} to brief` : landed;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,11 +239,23 @@ export interface CycleCellReading {
 }
 
 /**
- * The widest cycle fraction the cell sizes its box for. Digits are
- * `tabular-nums`, so the shape is what matters; a cycle past nine entries
- * reads wider, and no cycle has one.
+ * The narrowest face the cell sizes the cycle's half of its box for: a
+ * fraction of one digit each side. `cycleCellWidestFace` widens it to the
+ * reading's own shape.
  */
 export const CYCLE_CELL_WIDEST_FRACTION = "0/0";
+
+/**
+ * The face the cell sizes the cycle's half of its box for: the reading's own
+ * shape with every digit a zero, so `3/3 +14` reserves `0/0 +00`. Digits are
+ * `tabular-nums`, so the arc's half changing beside it never moves the box
+ * ([D168]); a shelved cycle, which reads its name, sizes for the fraction.
+ */
+export function cycleCellWidestFace(reading: CycleCellReading | null): string {
+  if (reading === null || reading.shelved === true) return CYCLE_CELL_WIDEST_FRACTION;
+  const face = reading.text.replace(/\d/g, "0");
+  return face.length > CYCLE_CELL_WIDEST_FRACTION.length ? face : CYCLE_CELL_WIDEST_FRACTION;
+}
 
 /**
  * What joins the cell's two readings, as `0/3 : 2/5`: a colon with a
@@ -230,16 +267,19 @@ export const CYCLE_ARC_JOINER = "\u00a0:\u00a0";
 
 /**
  * The cycle's reading for the cycle a card shows, or null with no cycle: its
- * fraction, or for a shelved cycle its name.
+ * fraction of the scoped work, with `+N` beside it when N entries still need
+ * a brief (`3/3 +14`, the full words in its label), or for a shelved cycle
+ * its name.
  */
 export function cycleCellReading(cycle: CycleWire | null): CycleCellReading | null {
   if (cycle === null || cycle.entries.length === 0) return null;
   if (cycle.shelved !== undefined) {
     return { text: cycle.name, label: `cycle ${cycle.name}, shelved`, shelved: true };
   }
-  const total = cycle.entries.length;
+  const counts = cycleWireCounts(cycle);
+  const fraction = `${counts.landed}/${counts.total}`;
   return {
-    text: `${cycle.landed}/${total}`,
-    label: `cycle ${cycle.name}, ${cycleLandedText(cycle.landed, total)}`,
+    text: counts.unbriefed > 0 ? `${fraction} +${counts.unbriefed}` : fraction,
+    label: `cycle ${cycle.name}, ${cycleCountText(counts)}`,
   };
 }

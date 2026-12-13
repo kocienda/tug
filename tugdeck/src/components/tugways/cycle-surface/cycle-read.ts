@@ -37,9 +37,15 @@
  * @module components/tugways/cycle-surface/cycle-read
  */
 
-import { cycleLandedText, sameSession } from "@/components/tugways/cards/session-cycle-shade-model";
+import { cycleCountText, sameSession } from "@/components/tugways/cards/session-cycle-shade-model";
 import type { CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
-import { entryKey, headsOf, sketchKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
+import {
+  cycleMapShelves,
+  entryKey,
+  headsOf,
+  sketchKey,
+  type CycleMapShelfGroup,
+} from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-model";
 import type {
   ArcChangesetEntry,
@@ -47,6 +53,7 @@ import type {
   CycleActWire,
   CycleEntryState,
   CycleEntryWire,
+  CyclePromiseWire,
   CycleSketchWire,
   CycleSubjectWire,
   CycleWire,
@@ -81,6 +88,10 @@ export interface CycleReadEntry {
   brief: string;
   /** Its brief's absolute path, present only while the file is on disk: what a file link opens. */
   briefPath?: string;
+  /** What a brief promised, present exactly on an unbriefed entry: the work and the brief that promised it. */
+  promise?: CycleReadPromise;
+  /** The group a person gave the entry, a short label. */
+  group?: string;
   /** Every entry it waits on, by number, as the record holds them. */
   waits: readonly number[];
   /** The waits still open: on an entry the cycle holds that has not joined. */
@@ -109,6 +120,18 @@ export interface CycleReadEntry {
   track: ArcTrackModel | null;
   /** A running entry's steps, from its arc row. Empty without a ledger. */
   steps: readonly ArcStep[];
+}
+
+/** What a brief promised for an unbriefed entry. */
+export interface CycleReadPromise {
+  /** The promised work, in the promising brief's words. */
+  text: string;
+  /** The promising brief's path, relative to the project. */
+  brief: string;
+  /** The promising brief's absolute path, present only while the file is on disk. */
+  briefPath?: string;
+  /** The promising brief's title, when the wire carries it. */
+  briefTitle?: string;
 }
 
 /** One place something was written from: a turn of a session, and what was said there. */
@@ -221,6 +244,12 @@ export interface CycleReadKeeper {
   run?: CycleReadRun;
 }
 
+/** One shelf of entries with no brief, as the map draws it and its heading reads it. */
+export interface CycleReadShelf extends CycleMapShelfGroup {
+  /** The key the shelf is drawn under: its group, or the shelf of none. */
+  key: string;
+}
+
 /** The one reading every cycle surface draws: the rows, the tiles and the seals. */
 export interface CycleRead {
   /** The cycle's id: the key a surface holds its view of the cycle under. */
@@ -243,7 +272,7 @@ export interface CycleRead {
   total: number;
   /** How many entries are unbriefed, counted beside `total`. */
   unbriefed: number;
-  /** "2 of 5 landed". */
+  /** "2 of 5 landed", and ", 14 to brief" when entries still need a brief: the count's words. */
   landedText: string;
   /** Every entry is settled: joined or dropped. */
   atRest: boolean;
@@ -253,6 +282,12 @@ export interface CycleRead {
   sketches: readonly CycleReadSketch[];
   /** The map's tiles: one per entry. */
   tiles: readonly CycleMapTile[];
+  /**
+   * The shelves the entries with no brief stand on, under the map's graph:
+   * one per group and one for those with none, in the order of each shelf's
+   * first member. Empty when every entry has a brief.
+   */
+  shelves: readonly CycleReadShelf[];
   /** The map's seals: one per sketch. */
   seals: readonly CycleMapSketch[];
   /**
@@ -373,14 +408,24 @@ function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWai
     case "ready":
       return entry.note ?? "Ready to start";
     case "waiting":
+      return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Not ready");
     case "unbriefed":
-      return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Waiting");
+      return "Needs a brief";
   }
 }
 
 /** What an entry is called on a tile: its own name when it has one, then its brief's title. */
 function calledOf(entry: CycleReadEntry): string {
   return entry.label !== undefined ? `${entry.label} · ${entry.title}` : entry.title;
+}
+
+function readPromise(wire: CyclePromiseWire): CycleReadPromise {
+  return {
+    text: wire.text,
+    brief: wire.brief,
+    ...(wire.brief_path !== undefined ? { briefPath: wire.brief_path } : {}),
+    ...(wire.brief_title !== undefined && wire.brief_title !== "" ? { briefTitle: wire.brief_title } : {}),
+  };
 }
 
 function readEntry(
@@ -405,6 +450,8 @@ function readEntry(
     ...(name !== undefined ? { name } : {}),
     brief: entry.brief,
     ...(entry.brief_path !== undefined ? { briefPath: entry.brief_path } : {}),
+    ...(entry.promise !== undefined ? { promise: readPromise(entry.promise) } : {}),
+    ...(entry.group !== undefined && entry.group !== "" ? { group: entry.group } : {}),
     waits: entry.waits,
     openWaits,
     from: entry.from ?? [],
@@ -709,7 +756,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
     landed,
     total,
     unbriefed,
-    landedText: cycleLandedText(landed, total),
+    landedText: cycleCountText({ landed, total, unbriefed }),
     atRest: total > 0 && entries.every((e) => e.state === "joined" || e.state === "dropped"),
     entries,
     sketches,
@@ -717,13 +764,17 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       n: e.n,
       waits: e.waits,
       from: e.from,
-      // An unbriefed entry is drawn as waiting: it waits on its brief.
-      state: e.state === "unbriefed" ? "waiting" : e.state,
+      state: e.state,
       ...(e.where === "elsewhere" ? { elsewhere: true } : {}),
       ...(e.track !== null ? { track: e.track } : {}),
       label: `${calledOf(e)} · ${e.sentence}`,
     })),
     seals: sketches.map((s) => ({ letter: s.letter, want: s.want !== "" ? s.want : `Sketch ${s.letter}` })),
+    shelves: cycleMapShelves(
+      entries
+        .filter((e) => e.state === "unbriefed")
+        .map((e) => ({ n: e.n, openWaits: e.openWaits, ...(e.group !== undefined ? { group: e.group } : {}) })),
+    ).map((shelf) => ({ ...shelf, key: shelf.group === null ? "shelf:" : `shelf:${shelf.group}` })),
     keys,
     heads: new Map(sketches.map((s) => [s.letter, headsOf(s.letter, sources)])),
     hues,

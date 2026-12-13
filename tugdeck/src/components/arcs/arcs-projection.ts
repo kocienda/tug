@@ -27,7 +27,7 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { compareArcEntries } from "@/lib/arc-order";
 import { projectCycles } from "@/lib/cycle-store";
-import { cycleLandedText } from "@/components/tugways/cards/session-cycle-shade-model";
+import { cycleCountText, cycleWireCounts } from "@/components/tugways/cards/session-cycle-shade-model";
 import type { ClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type {
   ArcChangesetEntry,
@@ -255,7 +255,7 @@ export interface ShelvedCycle {
   project: string;
   /** The checkout the cycle belongs to: what an unshelve names. */
   dir: string;
-  /** How much has landed: "1 of 4 landed". */
+  /** How much has landed of the scoped work, and how many still need a brief: "1 of 4 landed, 14 to brief". */
   landedText: string;
 }
 
@@ -267,7 +267,7 @@ export interface ClosedCycle {
   project: string;
   /** The checkout the cycle belongs to. */
   dir: string;
-  /** How much landed: "1 of 2 landed". */
+  /** How much landed of the scoped work, and how many still need a brief: "1 of 2 landed, 3 to brief". */
   landedText: string;
   /** When the cycle closed: the latest time any of its entries settled. */
   closedAt: string;
@@ -370,7 +370,7 @@ export function projectArcsCard(
           name: cycle.name,
           project: project.display_name,
           dir: cycle.project_dir,
-          landedText: cycleLandedText(cycle.landed, cycle.entries.length),
+          landedText: cycleCountText(cycleWireCounts(cycle)),
         });
         continue;
       }
@@ -404,7 +404,7 @@ export function projectArcsCard(
         name: cycle.name,
         project: project.display_name,
         dir: cycle.project_dir,
-        landedText: cycleLandedText(cycle.landed, cycle.entries.length),
+        landedText: cycleCountText(cycleWireCounts(cycle)),
         // A server that sends closed cycles sends when each closed; the
         // record's last change stands in for one that does not.
         closedAt: cycle.closed_at ?? cycle.updated,

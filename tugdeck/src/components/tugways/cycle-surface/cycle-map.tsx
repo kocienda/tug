@@ -37,6 +37,13 @@
  *     wait on and one wire out to each thing that waits on them. The block
  *     takes the columns its row has left before it adds rows. Its tiles are
  *     the same tiles, with the same press, tooltip and dot.
+ *   - **Shelves.** An entry with no brief yet is no part of the graph: it
+ *     cannot start, and the graph's first column means it can. A host that
+ *     gives `shelves` has those entries drawn under the graph, each shelf the
+ *     block's quiet frame under its heading, its marks in number order on a
+ *     grid as wide as the host's columns, with no wire in or out. Each mark
+ *     is the tile's shape on a dotted edge with its number in the muted ink,
+ *     and presses, takes the chosen ring and joins the walk like any tile.
  *
  * The map owns its horizontal overflow and its ground; the host owns the
  * chrome around it (padding, well, hairline, radius) through its own class.
@@ -80,6 +87,7 @@ import {
   cycleMapFollows,
   cycleMapGeometry,
   cycleMapRows,
+  cycleMapShelfGeometry,
   drawCycleMapWires,
   entryKey,
   layoutCycleMap,
@@ -92,8 +100,8 @@ import { useFocusable } from "../use-focusable";
 import { TugTooltip } from "../tug-tooltip";
 import { TugSeal } from "../tug-seal";
 
-/** How an entry stands: the cycle record's five words. */
-export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting";
+/** How an entry stands: the cycle record's six words. */
+export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed";
 
 /**
  * The corner dot a tile or a seal wears: `fresh` for a change to it nobody
@@ -109,7 +117,7 @@ export interface CycleMapTile {
   waits: readonly number[];
   /** The letters of every sketch this entry came from. */
   from: readonly string[];
-  /** @selector .tug-cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting"] */
+  /** @selector .tug-cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed"] */
   state: CycleMapTileState;
   /**
    * Running in another session: a dot on the tile's corner.
@@ -158,9 +166,25 @@ export interface CycleMapSketch {
   dot?: CycleMapDot;
 }
 
+/** One shelf of entries with no brief, drawn under the graph. */
+export interface CycleMapShelf {
+  /** The shelf's own key, stable while its group stands. */
+  key: string;
+  /** What the shelf is headed: its group, how many, and whether in any order. */
+  heading: string;
+  /** The numbers of the tiles it holds, in the order they are drawn. */
+  members: readonly number[];
+}
+
 export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "onClick"> {
   tiles: readonly CycleMapTile[];
   sketches: readonly CycleMapSketch[];
+  /**
+   * The shelves of entries with no brief: each member's tile stands on its
+   * shelf under the graph, and not in it. Absent, every tile is in the graph.
+   * @selector .tug-cycle-map-shelf
+   */
+  shelves?: readonly CycleMapShelf[];
   /**
    * The measures the map is drawn at.
    * @selector .tug-cycle-map[data-size="full" | "compact"]
@@ -245,7 +269,7 @@ function seriesOf(hue: number | undefined): number | undefined {
 }
 
 export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function CycleMap(
-  { tiles, sketches, size = "full", wrap = false, chosen, onPress, onClear, focus, className, ...rest },
+  { tiles, sketches, shelves, size = "full", wrap = false, chosen, onPress, onClear, focus, className, ...rest },
   ref,
 ) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -271,10 +295,19 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   // its links from this, never from the sketches that happen to be on it.
   const follows = useMemo(() => cycleMapFollows(sketches), [sketches]);
 
+  // The tiles on a shelf stand under the graph, and the graph is drawn
+  // without them, so no wire runs to or from one.
+  const shelved = useMemo(() => new Set((shelves ?? []).flatMap((s) => s.members)), [shelves]);
+  const graphed = useMemo(
+    () => (shelved.size === 0 ? tiles : tiles.filter((t) => !shelved.has(t.n))),
+    [tiles, shelved],
+  );
+  const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
+
   const rows = useMemo(() => {
     const byLetter = new Map(sketches.map((s) => [s.letter, s]));
     return cycleMapRows(
-      tiles,
+      graphed,
       sketches.map((s) => s.letter),
       follows,
       cols,
@@ -284,7 +317,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
       sketches: row.sketches.map((letter) => byLetter.get(letter)!),
       carried: new Set(row.carried),
     }));
-  }, [tiles, sketches, follows, cols, size]);
+  }, [graphed, sketches, follows, cols, size]);
 
   // The bar along a tile's foot: each want the entry came from, once. It is
   // read off the whole cycle's record of the entry, since a row drops the
@@ -361,6 +394,20 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           barsOf={barsOf}
           onPress={onPress}
           onPoint={point}
+        />
+      ))}
+      {(shelves ?? []).map((shelf, i) => (
+        <CycleMapShelfPlane
+          key={shelf.key}
+          plane={rows.length + i}
+          stops={focus !== undefined ? { ...focus, id: stopId } : undefined}
+          shelf={shelf}
+          tiles={shelf.members.map((n) => byN.get(n)).filter((t): t is CycleMapTile => t !== undefined)}
+          cols={cols}
+          size={size}
+          chosen={chosen}
+          barsOf={barsOf}
+          onPress={onPress}
         />
       ))}
     </div>
@@ -523,45 +570,165 @@ function CycleMapPlane({
           );
         }
         const tile = byN.get(box.n)!;
-        const key = entryKey(tile.n);
-        const bars = barsOf.get(tile.n) ?? [];
-        const stop = stopOf(key);
         return (
-          <TugTooltip key={box.n} content={tile.label}>
-            <TugPressable
-              className="tug-cycle-map-tile"
-              data-key={key}
-              data-state={tile.state}
-              data-chosen={chosen.has(key) || undefined}
-              data-elsewhere={tile.elsewhere === true || undefined}
-              data-tug-focusable={stop?.id}
-              stealsFocusOnClick
-              aria-label={`${tile.n}, ${tile.label}`}
-              style={place}
-              onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
-              onPointerEnter={() => onPoint(tile.n)}
-              onPointerLeave={() => onPoint(null)}
-            >
-              {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}
-              <span className="tug-cycle-map-tile-number">{tile.n}</span>
-              <span className="tug-cycle-map-tile-mark">
-                <TileMark tile={tile} />
-              </span>
-              {bars.length > 0 ? (
-                <span className="tug-cycle-map-tile-wants" aria-hidden="true">
-                  {bars.map((hue) => (
-                    <span key={hue} data-hue={hue} />
-                  ))}
-                </span>
-              ) : null}
-              {tile.dot !== undefined ? (
-                <span className="tug-cycle-map-dot" data-kind={tile.dot} aria-hidden="true" />
-              ) : null}
-            </TugPressable>
-          </TugTooltip>
+          <MapTile
+            key={box.n}
+            tile={tile}
+            place={place}
+            chosen={chosen}
+            bars={barsOf.get(tile.n) ?? []}
+            stop={stopOf(entryKey(tile.n))}
+            group={stops?.group}
+            onPress={onPress}
+            onPoint={onPoint}
+          />
         );
       })}
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * CycleMapShelfPlane
+ * ---------------------------------------------------------------------------*/
+
+/**
+ * One shelf under the graph: its heading, the block's frame, and its tiles on
+ * a grid as wide as the host's columns. No wire runs in or out, so no tile on
+ * it lights one.
+ */
+function CycleMapShelfPlane({
+  shelf,
+  tiles,
+  cols,
+  size,
+  chosen,
+  barsOf,
+  onPress,
+  plane,
+  stops,
+}: {
+  shelf: CycleMapShelf;
+  /** The shelf's tiles, in its order. */
+  tiles: readonly CycleMapTile[];
+  plane: number;
+  stops: (CycleMapFocus & { id: string }) | undefined;
+  cols: number | null;
+  size: CycleMapSize;
+  chosen: ReadonlySet<string>;
+  barsOf: ReadonlyMap<number, readonly number[]>;
+  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
+}): React.ReactElement {
+  const geometry = useMemo(
+    () => cycleMapShelfGeometry(tiles.map((t) => t.n), cols, size),
+    [tiles, cols, size],
+  );
+  const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
+  const { head, frame } = geometry;
+  return (
+    <div
+      className="tug-cycle-map-plane tug-cycle-map-shelf"
+      data-slot="cycle-map-shelf"
+      data-filtering={chosen.size > 1 || undefined}
+      style={{ minWidth: geometry.width, height: geometry.height }}
+    >
+      <div className="tug-cycle-map-shelf-head" style={{ left: head.left, top: head.top, height: head.height }}>
+        {shelf.heading}
+      </div>
+      <div
+        className="tug-cycle-map-block"
+        data-slot="cycle-map-shelf-frame"
+        aria-hidden
+        style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
+      />
+      {geometry.boxes.map((box) => {
+        const tile = byN.get(box.n)!;
+        const key = entryKey(tile.n);
+        return (
+          <MapTile
+            key={box.n}
+            tile={tile}
+            place={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+            chosen={chosen}
+            bars={barsOf.get(tile.n) ?? []}
+            stop={
+              stops !== undefined
+                ? { id: `${stops.id}:${plane}:${key}`, order: stops.order + cycleMapMarkOrder(plane, box.top, box.left) }
+                : undefined
+            }
+            group={stops?.group}
+            onPress={onPress}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * MapTile
+ * ---------------------------------------------------------------------------*/
+
+/**
+ * One entry's tile on the map, in the graph or on a shelf: its number, its
+ * mark, a bar for each want it came from, its corner dot, and, when the host
+ * seats the map, its stop in the walk.
+ */
+function MapTile({
+  tile,
+  place,
+  chosen,
+  bars,
+  stop,
+  group,
+  onPress,
+  onPoint,
+}: {
+  tile: CycleMapTile;
+  place: React.CSSProperties;
+  chosen: ReadonlySet<string>;
+  bars: readonly number[];
+  /** Its stop's id and order, when the host seats the map. */
+  stop: { id: string; order: number } | undefined;
+  /** The focus group its stop joins. */
+  group: string | undefined;
+  onPress: (key: string, shift: boolean, el: HTMLElement) => void;
+  /** The tile the pointer is on, for a tile with wires into it. */
+  onPoint?: (n: number | null) => void;
+}): React.ReactElement {
+  const key = entryKey(tile.n);
+  return (
+    <TugTooltip content={tile.label}>
+      <TugPressable
+        className="tug-cycle-map-tile"
+        data-key={key}
+        data-state={tile.state}
+        data-chosen={chosen.has(key) || undefined}
+        data-elsewhere={tile.elsewhere === true || undefined}
+        data-tug-focusable={stop?.id}
+        stealsFocusOnClick
+        aria-label={`${tile.n}, ${tile.label}`}
+        style={place}
+        onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
+        {...(onPoint !== undefined
+          ? { onPointerEnter: () => onPoint(tile.n), onPointerLeave: () => onPoint(null) }
+          : {})}
+      >
+        {stop !== undefined && group !== undefined ? <MapStop id={stop.id} group={group} order={stop.order} /> : null}
+        <span className="tug-cycle-map-tile-number">{tile.n}</span>
+        <span className="tug-cycle-map-tile-mark">
+          <TileMark tile={tile} />
+        </span>
+        {bars.length > 0 ? (
+          <span className="tug-cycle-map-tile-wants" aria-hidden="true">
+            {bars.map((hue) => (
+              <span key={hue} data-hue={hue} />
+            ))}
+          </span>
+        ) : null}
+        {tile.dot !== undefined ? <span className="tug-cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
+      </TugPressable>
+    </TugTooltip>
   );
 }
 

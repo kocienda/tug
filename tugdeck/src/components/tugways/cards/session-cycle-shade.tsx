@@ -50,7 +50,7 @@ import { cycleArcLookup, readCycle, type CycleReadEntry } from "@/components/tug
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { cycleLandedText } from "./session-cycle-shade-model";
+import { cycleCountText, cycleWireCounts } from "./session-cycle-shade-model";
 import { sendCycleProposal, type CycleProposalAnswer } from "@/lib/cycle-proposal";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { ARC_COMMAND, arcCommandArgs, entryStatedArc } from "@/lib/arc-statement";
@@ -85,7 +85,7 @@ export function SessionShelvedCycle({ cycle }: { cycle: CycleWire }): React.Reac
       </div>
       <div className="session-cycle-shelved-line">
         <span className="session-cycle-shelved-landed" data-slot="session-cycle-shelved-landed">
-          {cycleLandedText(cycle.landed, cycle.entries.length)}
+          {cycleCountText(cycleWireCounts(cycle))}
         </span>
         <span className="session-cycle-shelved-spacer" />
         <TugPushButton size="xs" subtype="text" emphasis="outlined" onClick={unshelve}>

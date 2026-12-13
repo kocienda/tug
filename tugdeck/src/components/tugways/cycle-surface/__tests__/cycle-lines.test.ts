@@ -9,7 +9,9 @@ import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import {
   CYCLE_RUNNING_LINES,
   cycleArcFootAtoms,
+  cycleArcPromiseRows,
   cycleArcStandsWords,
+  cycleBriefCommand,
   cycleArcsInHand,
   cycleCardKeeps,
   cycleCardLines,
@@ -24,6 +26,7 @@ import {
   cycleLineTitle,
   cycleMapLead,
   cycleNoArcWords,
+  cycleShelfHeading,
   CYCLE_SHADE_REST,
   CYCLE_SHADE_REST_OPEN,
   cycleShadeRest,
@@ -117,6 +120,12 @@ describe("cycleArcsInHand on the card", () => {
     expect(cycleArcsInHand(readOf([entry(1, "joined"), entry(2, "dropped")]), "rail")).toEqual([]);
     expect(cycleArcsInHand(readOf([]), "rail")).toEqual([]);
   });
+
+  test("an unbriefed entry is never in hand, on either host", () => {
+    const read = readOf([entry(1, "joined"), entry(4, "unbriefed"), entry(5, "unbriefed")]);
+    expect(cycleArcsInHand(read, "rail")).toEqual([]);
+    expect(cycleArcsInHand(read, "shade")).toEqual([]);
+  });
 });
 
 describe("cycleArcsInHand on the shade", () => {
@@ -139,11 +148,39 @@ describe("cycleArcsInHand on the shade", () => {
 
 describe("cycleNoArcWords", () => {
   test("a cycle that is only a sketch says no arc has come yet", () => {
-    expect(cycleNoArcWords({ total: 0 })).toBe("No arc yet");
+    expect(cycleNoArcWords({ total: 0, entries: [] })).toBe("No arc yet");
   });
 
   test("a cycle whose arcs are all settled says nothing is left to land", () => {
-    expect(cycleNoArcWords({ total: 2 })).toBe("Nothing left to land. A sketch has no arc yet.");
+    expect(cycleNoArcWords({ total: 2, entries: [entry(1, "joined"), entry(2, "dropped")] })).toBe(
+      "Nothing left to land. A sketch has no arc yet.",
+    );
+  });
+
+  test("a cycle left with unbriefed entries says how many need a brief, and pick any when the order is open", () => {
+    const open = [entry(1, "joined"), entry(2, "unbriefed"), entry(3, "unbriefed", { openWaits: [1] })];
+    expect(cycleNoArcWords({ total: 1, entries: open })).toBe("Nothing is ready. 2 entries need a brief; pick any.");
+    const ordered = [entry(2, "unbriefed"), entry(3, "unbriefed", { openWaits: [2] })];
+    expect(cycleNoArcWords({ total: 0, entries: ordered })).toBe("Nothing is ready. 2 entries need a brief.");
+    expect(cycleNoArcWords({ total: 1, entries: [entry(1, "joined"), entry(2, "unbriefed")] })).toBe(
+      "Nothing is ready. 1 entry needs a brief.",
+    );
+  });
+});
+
+describe("cycleShelfHeading", () => {
+  test("a group's shelf says its label, how many need a brief, and any order when that holds", () => {
+    expect(cycleShelfHeading({ group: "Rename stages", members: [4, 5, 6, 7, 8], anyOrder: true })).toBe(
+      "Rename stages · 5 to brief · any order",
+    );
+    expect(cycleShelfHeading({ group: "Rename stages", members: [4, 5], anyOrder: false })).toBe(
+      "Rename stages · 2 to brief",
+    );
+  });
+
+  test("a shelf of one says nothing of order, and the shelf of none is To brief", () => {
+    expect(cycleShelfHeading({ group: "CSS", members: [9], anyOrder: true })).toBe("CSS · 1 to brief");
+    expect(cycleShelfHeading({ group: null, members: [4, 7], anyOrder: true })).toBe("To brief · 2 · any order");
   });
 });
 
@@ -213,8 +250,17 @@ describe("cycleLineMark", () => {
     });
   });
 
-  test("a waiting arc with no wait open says Waiting", () => {
-    expect(cycleLineMark(entry(2, "waiting", { waits: [1] }))).toEqual({ kind: "words", text: "Waiting" });
+  test("a waiting arc with no wait open says its note, else Not ready, and never a bare Waiting", () => {
+    expect(cycleLineMark(entry(2, "waiting", { waits: [1] }))).toEqual({ kind: "words", text: "Not ready" });
+    expect(cycleLineMark(entry(2, "waiting", { note: "after the release" }))).toEqual({
+      kind: "words",
+      text: "after the release",
+    });
+  });
+
+  test("an unbriefed entry says it needs a brief, whatever it waits on", () => {
+    expect(cycleLineMark(entry(5, "unbriefed"))).toEqual({ kind: "words", text: "Needs a brief" });
+    expect(cycleLineMark(entry(5, "unbriefed", { openWaits: [4] }))).toEqual({ kind: "words", text: "Needs a brief" });
   });
 });
 
@@ -256,7 +302,11 @@ describe("cycleArcStandsWords", () => {
     expect(cycleArcStandsWords(entry(4, "waiting", { waits: [1, 2, 3], openWaits: [2, 3] }), 0, undefined)).toBe(
       "Waits on 2, 3.",
     );
-    expect(cycleArcStandsWords(entry(4, "waiting", { waits: [1] }), 0, undefined)).toBe("Waiting.");
+    expect(cycleArcStandsWords(entry(4, "waiting", { waits: [1] }), 0, undefined)).toBe("Not ready.");
+  });
+
+  test("an unbriefed entry says it has no brief and what makes it ready", () => {
+    expect(cycleArcStandsWords(entry(4, "unbriefed"), 0, undefined)).toBe("No brief yet. Brief it to make it ready.");
   });
 
   test("a joined arc says nothing until its record answers", () => {
@@ -302,6 +352,35 @@ describe("cycleArcFootAtoms", () => {
   });
 });
 
+describe("what an unbriefed entry opens to", () => {
+  const promise = { text: "the motion pass", brief: "briefs/roadmap-brief.md", briefPath: "/p/briefs/roadmap-brief.md" };
+
+  test("it names the brief that promised it, its group and what it waits on", () => {
+    const e = entry(5, "unbriefed", { promise, group: "Rename stages", waits: [3, 4], openWaits: [4] });
+    expect(cycleArcPromiseRows(e)).toEqual([
+      { name: "Promised by", brief: { path: "/p/briefs/roadmap-brief.md" } },
+      { name: "Group", text: "Rename stages" },
+      { name: "after", text: "3, 4" },
+    ]);
+  });
+
+  test("with no group and no waits it names only the promising brief, by name when it is not on disk", () => {
+    const e = entry(5, "unbriefed", { promise: { text: "the motion pass", brief: "briefs/roadmap-brief.md" } });
+    expect(cycleArcPromiseRows(e)).toEqual([{ name: "Promised by", brief: { name: "briefs/roadmap-brief.md" } }]);
+  });
+
+  test("an entry with a brief names no promise", () => {
+    expect(cycleArcPromiseRows(entry(5, "ready", { promise }))).toEqual([]);
+    expect(cycleArcPromiseRows(entry(5, "unbriefed"))).toEqual([]);
+  });
+
+  test("the button and the printed command are one composition", () => {
+    const command = cycleBriefCommand({ id: "7a1b2c3d" }, entry(4, "unbriefed"));
+    expect(command).toEqual({ name: "brief", args: "7a1b2c3d/4", text: "/brief 7a1b2c3d/4" });
+    expect(command.text).toBe(`/${command.name} ${command.args}`);
+  });
+});
+
 describe("where a dot goes", () => {
   const entries = [
     entry(1, "joined"),
@@ -324,9 +403,10 @@ describe("where a dot goes", () => {
 });
 
 describe("the card's name line and its presses", () => {
-  test("the count is how many landed of how many there are", () => {
-    expect(cycleCountWords({ landed: 3, total: 4 })).toBe("3/4");
-    expect(cycleCountWords({ landed: 0, total: 0 })).toBe("0/0");
+  test("the count is how many landed of the scoped work, and how many need a brief beside it", () => {
+    expect(cycleCountWords({ landed: 3, total: 4, unbriefed: 0 })).toBe("3/4");
+    expect(cycleCountWords({ landed: 0, total: 0, unbriefed: 0 })).toBe("0/0");
+    expect(cycleCountWords({ landed: 3, total: 3, unbriefed: 14 })).toBe("3/3 · 14 to brief");
   });
 
   test("an open arc stays open while it has a line, and closes when it loses it", () => {

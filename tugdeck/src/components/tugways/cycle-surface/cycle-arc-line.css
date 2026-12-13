@@ -11,7 +11,7 @@
  * | Element                                        | Surface                                           | Role          | Context |
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | -line, -title (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -number, -words, a joined, waiting or dropped -title (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -number, -words, a joined, waiting or dropped -title, -named dt (color) |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -line:focus-visible (outline) |
@@ -304,6 +304,57 @@
 
 .tug-cycle-arc-verbs:has(> .tug-cycle-arc-start) > .tug-cycle-arc-verbs-host {
   flex: 0 1 auto;
+}
+
+/* An unbriefed entry's row is led by its next step, Brief, with Brief in a
+   new session smaller beside it, and Drop goes to the trailing edge. */
+.tug-cycle-arc-verbs[data-lead] {
+  justify-content: flex-start;
+}
+
+.tug-cycle-arc-verbs[data-lead] > .tug-cycle-arc-drop {
+  margin-inline-start: auto;
+}
+
+.tug-cycle-arc-brief-verbs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+.tug-cycle-arc-brief-here,
+.tug-cycle-arc-brief-new {
+  display: inline-flex;
+}
+
+/* Where an unbriefed entry came from: named rows, name and value, then the
+   command that briefs it. */
+.tug-cycle-arc-promise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tugx-cycle-surface-gap, var(--tug-space-xs));
+  min-width: 0;
+}
+
+.tug-cycle-arc-named {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--tug-space-sm);
+  row-gap: var(--tug-space-2xs);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--tug-font-size-xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.tug-cycle-arc-named > dt {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.tug-cycle-arc-named > dd {
+  margin: 0;
+  min-width: 0;
 }
 
 /* ---- The shade: the line is the arc's tile, its lockup and its track -------

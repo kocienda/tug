@@ -50,14 +50,14 @@
  * | Element                                        | Surface                                          | Role          | Context                                                         |
  * |------------------------------------------------|--------------------------------------------------|---------------|-----------------------------------------------------------------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile (color)                                     |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile[data-state="waiting" | "dropped"] (color, border-color), [data-chosen] tile and seal (outline) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile[data-state="waiting" | "dropped" | "unbriefed"] (color, border-color), [data-chosen] tile and seal (outline) |
  * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="ready"] > .tug-cycle-map-tile-mark (color)         |
  * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] > .tug-cycle-map-tile-mark (color)        |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="ready"] tile (border-color)                        |
  * | --tug7-element-tone-border-normal-active-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="running"] tile (border-color)                      |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] tile (border-color)                       |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background)         |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill)            |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .tug-cycle-map-shelf-head (color) |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-met] (stroke, fill)                    |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill)                 |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill)                    |
@@ -66,7 +66,7 @@
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .tug-cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), on the shade's ground |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .tug-cycle-map-shelf-head (color), on the shade's ground |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
@@ -126,6 +126,27 @@
   border: 1px solid var(--tugx-block-hairline);
   border-radius: var(--tugx-cycle-map-block-radius, 10px);
   pointer-events: none;
+}
+
+/* A shelf: the entries with no brief, under the graph. It stands as wide as
+   the map, so its heading can run past its frame; the heading is one line,
+   cut short with an ellipsis where the map is narrower still. */
+.tug-cycle-map-shelf {
+  width: 100%;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.tug-cycle-map-shelf-head {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: var(--tugx-cycle-map-shelf-head-size, var(--tug-font-size-xs));
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--tugx-block-text-color-muted);
 }
 
 /* Wrapped: one plane per row of the run, one under another. */
@@ -258,6 +279,7 @@
    back, and stays pressable so more can be added. */
 .tug-cycle-map-plane[data-filtering] > .tug-cycle-map-wires,
 .tug-cycle-map-plane[data-filtering] > .tug-cycle-map-block,
+.tug-cycle-map-plane[data-filtering] > .tug-cycle-map-shelf-head,
 .tug-cycle-map-plane[data-filtering] > .tug-cycle-map-tile:not([data-chosen]),
 .tug-cycle-map-plane[data-filtering] > .tug-cycle-map-seal:not([data-chosen]) {
   opacity: var(--tugx-cycle-map-fade, 0.35);
@@ -303,6 +325,16 @@
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .tug-cycle-map-tile[data-state="waiting"] {
+  border-color: var(--tugx-block-text-color-muted);
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* Needs a brief: the tile's shape on a dotted edge, its number in the muted
+   ink, and no mark. Dotted is no other tile's edge: a dropped one is dashed
+   and crossed, and the dotted line elsewhere is a link between seals. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-cycle-map-tile[data-state="unbriefed"] {
+  border-style: dotted;
   border-color: var(--tugx-block-text-color-muted);
   color: var(--tugx-block-text-color-muted);
 }

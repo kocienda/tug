@@ -28,6 +28,8 @@ import {
   cycleMapCols,
   cycleMapGapLanes,
   cycleMapRows,
+  cycleMapShelfGeometry,
+  cycleMapShelves,
   cycleMapWidthOf,
   cycleMapWireScale,
   cycleMapWireSource,
@@ -1220,5 +1222,67 @@ describe("cycle-map-layout — the pen draws the wires", () => {
     expect(drawn.slice(1).every((w) => w !== null)).toBe(true);
     // Each drawn wire is still its own stroke's, read back by index.
     drawn.slice(1).forEach((w, k) => expect(w!.origin.slice(0, 2)).toEqual([...g.strokes[k + 1]!.points[0]!]));
+  });
+});
+
+describe("the shelves of entries with no brief", () => {
+  it("makes one shelf per group and one for none, each in number order, in the order of its first member", () => {
+    const shelves = cycleMapShelves([
+      { n: 9, openWaits: [], group: "CSS" },
+      { n: 4, openWaits: [] },
+      { n: 6, openWaits: [], group: "CSS" },
+      { n: 5, openWaits: [], group: "Rename stages" },
+      { n: 7, openWaits: [] },
+    ]);
+    expect(shelves.map((s) => [s.group, s.members])).toEqual([
+      [null, [4, 7]],
+      ["Rename stages", [5]],
+      ["CSS", [6, 9]],
+    ]);
+  });
+
+  it("is in any order only while no member waits on another member", () => {
+    const [free] = cycleMapShelves([
+      { n: 4, openWaits: [2] },
+      { n: 5, openWaits: [] },
+    ]);
+    expect(free!.anyOrder).toBe(true);
+    const [ordered] = cycleMapShelves([
+      { n: 4, openWaits: [] },
+      { n: 5, openWaits: [4] },
+    ]);
+    expect(ordered!.anyOrder).toBe(false);
+  });
+
+  it("makes no shelf for nothing", () => {
+    expect(cycleMapShelves([])).toEqual([]);
+  });
+
+  it("lays a shelf's marks on the host's columns at the map's pitch, under its heading, on a block's frame", () => {
+    const d = CYCLE_MAP_MEASURES.compact;
+    const g = cycleMapShelfGeometry([4, 5, 6, 7, 8], 3, "compact");
+    const top = d.pad + d.shelfHead + d.blockPad;
+    expect(g.boxes.map((b) => [b.n, b.left, b.top])).toEqual([
+      [4, d.pad, top],
+      [5, d.pad + d.colW, top],
+      [6, d.pad + 2 * d.colW, top],
+      [7, d.pad, top + d.rowH],
+      [8, d.pad + d.colW, top + d.rowH],
+    ]);
+    expect(g.boxes.every((b) => b.width === d.tileW && b.height === d.tileH && !b.seal)).toBe(true);
+    expect(g.width).toBe(cycleMapWidthOf(3, [], "compact"));
+    expect(g.frame).toEqual({
+      left: d.pad - d.blockPad,
+      top: top - d.blockPad,
+      width: 2 * d.colW + d.tileW + 2 * d.blockPad,
+      height: d.rowH + d.tileH + 2 * d.blockPad,
+    });
+    expect(g.head.top).toBe(d.pad);
+    expect(g.height).toBe(top + d.rowH + d.tileH + d.pad);
+  });
+
+  it("stands every mark on one line on a map that does not wrap", () => {
+    const g = cycleMapShelfGeometry([1, 2, 3], null, "full");
+    expect(new Set(g.boxes.map((b) => b.top)).size).toBe(1);
   });
 });

@@ -27,6 +27,12 @@
  * entries it heads. Inside the layout a seal is a negative number, so it
  * never meets an entry's; no caller sees that number.
  *
+ * An entry that has no brief yet stands outside the graph, on a shelf under
+ * it (`cycleMapShelves`): the graph's first column means "can start now",
+ * which is false of such an entry. Each group of them is one shelf, the fan
+ * block's frame with a heading, holding its marks in number order with no
+ * wire in or out. The fan rule above applies to briefed entries only.
+ *
  * Everything here is pure. `layoutCycleMap` works in whole-number columns and
  * rows, `cycleMapGeometry` turns those into pixels at one of the two sizes,
  * `cycleMapRows` cuts a long run into rows a host's width can hold and says
@@ -771,6 +777,8 @@ export interface CycleMapMeasures {
   pad: number;
   /** How far a block's frame stands out from its tiles. */
   blockPad: number;
+  /** How tall a shelf's heading stands above its frame. */
+  shelfHead: number;
   /**
    * A wire's measures: how far past a gap's left edge its first lane
    * stands, the pitch from one lane to the next, and the length of the
@@ -784,8 +792,8 @@ export interface CycleMapMeasures {
 }
 
 export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
-  full: { colW: 108, rowH: 58, tileW: 64, tileH: 42, pad: 10, blockPad: 4, lead: 6, pitch: 6, head: 9 },
-  compact: { colW: 68, rowH: 38, tileW: 44, tileH: 28, pad: 6, blockPad: 3, lead: 4, pitch: 3.5, head: 6.5 },
+  full: { colW: 108, rowH: 58, tileW: 64, tileH: 42, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
+  compact: { colW: 68, rowH: 38, tileW: 44, tileH: 28, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
 };
 
 /**
@@ -1077,6 +1085,103 @@ export function drawCycleMapWires(
   );
   if (again.status === "done") keep.forEach((i, k) => (drawn[i] = again.wires[k] ?? null));
   return drawn;
+}
+
+// ---------------------------------------------------------------------------
+// Shelves
+// ---------------------------------------------------------------------------
+
+/** What the shelves read of an entry with no brief: its number, its waits and its group. */
+export interface CycleMapShelfSource {
+  n: number;
+  /** The waits still open, by number. */
+  openWaits: readonly number[];
+  /** The group a person gave it, absent for none. */
+  group?: string;
+}
+
+/** One shelf: the entries with no brief in one group, or in none. */
+export interface CycleMapShelfGroup {
+  /** The group's label, or null for the entries with none. */
+  group: string | null;
+  /** In number order. */
+  members: readonly number[];
+  /** No member waits on another member: they can be briefed in any order. */
+  anyOrder: boolean;
+}
+
+/**
+ * The shelves for a cycle's entries with no brief: one per group, holding
+ * its members in number order, and one for the entries with no group. A
+ * shelf stands in the order of its first member, so the order is fixed by
+ * the record and never by a group's name; an empty shelf is not made.
+ */
+export function cycleMapShelves(sources: readonly CycleMapShelfSource[]): CycleMapShelfGroup[] {
+  const groups = new Map<string | null, CycleMapShelfSource[]>();
+  for (const s of [...sources].sort((a, b) => a.n - b.n)) {
+    const key = s.group !== undefined && s.group !== "" ? s.group : null;
+    const list = groups.get(key);
+    if (list === undefined) groups.set(key, [s]);
+    else list.push(s);
+  }
+  return [...groups.entries()]
+    .map(([group, list]) => {
+      const held = new Set(list.map((s) => s.n));
+      return {
+        group,
+        members: list.map((s) => s.n),
+        anyOrder: list.every((s) => s.openWaits.every((n) => !held.has(n))),
+      };
+    })
+    .sort((a, b) => a.members[0]! - b.members[0]!);
+}
+
+/** Where one shelf is drawn: its heading, its frame, and each mark on it. */
+export interface CycleMapShelfGeometry {
+  width: number;
+  height: number;
+  /** The heading's top-left corner and height; it runs as wide as the host allows. */
+  head: { left: number; top: number; height: number };
+  /** The fan block's frame, outset around the marks. */
+  frame: { left: number; top: number; width: number; height: number };
+  boxes: readonly CycleMapBox[];
+}
+
+/**
+ * A shelf in pixels at one size: its heading on the first line, then its
+ * marks on a grid as many across as the host's `cols` holds (all of them on
+ * a map that does not wrap), each a tile's size at the map's column and row
+ * pitch, on a frame the size of a block's around them.
+ */
+export function cycleMapShelfGeometry(
+  members: readonly number[],
+  cols: number | null,
+  size: CycleMapSize,
+): CycleMapShelfGeometry {
+  const d = CYCLE_MAP_MEASURES[size];
+  const across = Math.max(1, Math.min(members.length, cols ?? members.length));
+  const down = Math.max(1, Math.ceil(members.length / across));
+  const top = d.pad + d.shelfHead + d.blockPad;
+  const tall = (down - 1) * d.rowH + d.tileH;
+  return {
+    width: cycleMapWidthOf(across, [], size),
+    height: top + tall + d.pad,
+    head: { left: d.pad - d.blockPad, top: d.pad, height: d.shelfHead },
+    frame: {
+      left: d.pad - d.blockPad,
+      top: top - d.blockPad,
+      width: (across - 1) * d.colW + d.tileW + d.blockPad * 2,
+      height: tall + d.blockPad * 2,
+    },
+    boxes: members.map((n, k) => ({
+      n,
+      seal: false,
+      left: d.pad + (k % across) * d.colW,
+      top: top + Math.floor(k / across) * d.rowH,
+      width: d.tileW,
+      height: d.tileH,
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------

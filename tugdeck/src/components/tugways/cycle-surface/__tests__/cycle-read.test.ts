@@ -356,7 +356,7 @@ describe("entries and tiles", () => {
     expect(readCycle(titled, ctx()).entries[2]!.title).toBe("Harden the arc");
   });
 
-  test("an unbriefed entry is titled by its promise, drawn as waiting, and counted beside the scoped work", () => {
+  test("an unbriefed entry is titled by its promise, says it needs a brief, and is counted beside the scoped work", () => {
     const promise = { text: "the motion pass", brief: "briefs/direction.md", brief_title: "Direction" };
     const small = cycle([
       entry(1, "joined"),
@@ -364,13 +364,22 @@ describe("entries and tiles", () => {
       entry(3, "unbriefed", { brief: "", promise: { ...promise, text: "the CSS pass" }, group: "CSS" }),
     ]);
     const read = readCycle(small, away());
-    expect([read.landed, read.total, read.unbriefed, read.landedText]).toEqual([1, 1, 2, "1 of 1 landed"]);
+    expect([read.landed, read.total, read.unbriefed, read.landedText]).toEqual([1, 1, 2, "1 of 1 landed, 2 to brief"]);
     expect(read.entries.map((e) => [e.title, e.sentence])).toEqual([
       ["1.md", "Joined"],
-      ["the motion pass", "Waiting"],
-      ["the CSS pass", "Waiting"],
+      ["the motion pass", "Needs a brief"],
+      ["the CSS pass", "Needs a brief"],
     ]);
-    expect(read.tiles.map((t) => t.state)).toEqual(["joined", "waiting", "waiting"]);
+    expect(read.entries[1]!.promise).toEqual({ text: "the motion pass", brief: "briefs/direction.md", briefTitle: "Direction" });
+    expect([read.entries[1]!.group, read.entries[2]!.group]).toEqual([undefined, "CSS"]);
+    expect(read.entries[0]!.promise).toBeUndefined();
+    expect(read.tiles.map((t) => t.state)).toEqual(["joined", "unbriefed", "unbriefed"]);
+    expect(read.tiles[1]!.label).toBe("the motion pass · Needs a brief");
+    expect(read.shelves).toEqual([
+      { key: "shelf:", group: null, members: [2], anyOrder: true },
+      { key: "shelf:CSS", group: "CSS", members: [3], anyOrder: true },
+    ]);
+    expect(readCycle(cycle([entry(1, "joined")]), away()).shelves).toEqual([]);
     expect(read.atRest).toBe(false);
   });
 

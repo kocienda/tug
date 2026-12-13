@@ -138,7 +138,7 @@ import {
   arcCellWord,
 } from "@/components/tugways/tug-arc-track";
 import { useArcForSession } from "@/lib/arc-session-index";
-import { CYCLE_ARC_JOINER, CYCLE_CELL_WIDEST_FRACTION, cycleCellReading } from "./session-cycle-shade-model";
+import { CYCLE_ARC_JOINER, cycleCellReading, cycleCellWidestFace } from "./session-cycle-shade-model";
 import { useSessionCycle } from "./use-session-cycle";
 import { arcCellReadingWord, reauditCellReading } from "@/lib/reaudit-row";
 import { clearSessionGaps, useSessionGaps } from "@/lib/report-gaps-store";
@@ -1956,12 +1956,12 @@ export const SessionTelemetryStatusRow = React.forwardRef<
               data-widest={
                 cycleReading === null
                   ? ARC_CELL_WIDEST_WORD
-                  : `${CYCLE_CELL_WIDEST_FRACTION}${CYCLE_ARC_JOINER}${ARC_CELL_WIDEST_WORD}`
+                  : `${cycleCellWidestFace(cycleReading)}${CYCLE_ARC_JOINER}${ARC_CELL_WIDEST_WORD}`
               }
               data-widest-alt={
                 cycleReading === null
                   ? ARC_CELL_WIDEST_FRACTION
-                  : `${CYCLE_CELL_WIDEST_FRACTION}${CYCLE_ARC_JOINER}${ARC_CELL_WIDEST_FRACTION}`
+                  : `${cycleCellWidestFace(cycleReading)}${CYCLE_ARC_JOINER}${ARC_CELL_WIDEST_FRACTION}`
               }
             >
               {cycleReading === null ? (
