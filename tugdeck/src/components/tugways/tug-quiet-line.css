@@ -5,6 +5,11 @@
   --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-content-rest | content
 } */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-line-box — the host's own row height (tuglaws/type-alignment.md)
+ */
+
 /**
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context                                      |

@@ -8,6 +8,11 @@
    directly from `styles/tugx-md.css`'s declarations.
 */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-md-block-padding-x — the block's inline padding in its host
+ */
+
 /**
  * tug-markdown-block.css — `TugMarkdownBlock` natural-flow renderer.
  *

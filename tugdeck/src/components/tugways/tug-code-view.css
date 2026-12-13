@@ -12,6 +12,12 @@
    UI chrome.
 */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-block-code-font-size — the shared block utility's code size
+ * @knob --tugx-block-code-line-height — the shared block utility's code line height
+ */
+
 /**
  * tug-code-view.css — token slots and host-wrapper rules for the
  * read-only CM6 viewer.

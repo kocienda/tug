@@ -20,7 +20,9 @@
  * The DEBUG spike (`body/spike-page.ts`, `TestHarness/SpikeBodyHandlers.swift`)
  * and the harness (`TestHarness/`) are exempt by name: they read pages and
  * run experiments with their own handlers, and carry no message of the
- * product.
+ * product. So is the GPU canary (`GpuCanary.swift`), which loads a page of
+ * its own in a web view of its own to judge whether the Mac can draw, and
+ * reads the one pixel that page posts back: no deck page, no host message.
  *
  * @covers tugdeck/src/host/channel.ts
  * @covers tugapp/Sources/HostChannel.swift
@@ -98,6 +100,7 @@ const CHANNEL = "tugdeck/src/host/channel.ts";
 const HOST_DIR = "tugdeck/src/host/";
 const SPIKE_PAGE = "tugdeck/src/body/spike-page.ts";
 const HOST_CHANNEL = "tugapp/Sources/HostChannel.swift";
+const GPU_CANARY = "tugapp/Sources/GpuCanary.swift";
 
 describe("no hand-made host channel", () => {
   test("the scan reads both trees", () => {
@@ -114,7 +117,7 @@ describe("no hand-made host channel", () => {
   });
 
   test("the host reads a message's body only in its one dispatcher", () => {
-    expect(hits(HOST, /\bmessage\.body\b/, [HOST_CHANNEL])).toEqual([]);
+    expect(hits(HOST, /\bmessage\.body\b/, [HOST_CHANNEL, GPU_CANARY])).toEqual([]);
   });
 
   test("only host/ defines a __tugBridge member", () => {
@@ -146,6 +149,8 @@ describe("no hand-made host channel", () => {
       "InstanceAdoption.swift",
       // IOKit's power-source descriptions (`IOPSGetPowerSourceDescription`), read for the battery's charge while keep-awake is held.
       "KeepAwake.swift",
+      // The GPU canary's own page, which posts back the pixel it read; not the deck's channel.
+      "GpuCanary.swift",
     ].map((name) => `tugapp/Sources/${name}`);
     expect(NOT_HOST_MESSAGES.every((rel) => HOST.some(({ path }) => relative(CHECKOUT, path) === rel))).toBe(true);
     expect(hits(HOST, /\[String:\s*Any\]/, NOT_HOST_MESSAGES)).toEqual([]);

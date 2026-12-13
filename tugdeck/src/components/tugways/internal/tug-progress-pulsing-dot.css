@@ -6,6 +6,11 @@
    (see its rule). Both ends of the split are tones the parent already pairs:
    the fill it injects, and the currentColor an `inherit` role resolves to. */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-progress-pulsing-dot-emit-reach — how far the pulse reaches
+ */
+
 /**
  * Internal glyph for TugProgressIndicator's `pulsing-dot` variant.
  *

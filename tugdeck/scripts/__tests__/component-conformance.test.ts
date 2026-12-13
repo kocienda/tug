@@ -4,8 +4,15 @@ import path from "path";
 import { describe, expect, test } from "bun:test";
 
 import {
+  baselineStaleness,
+  bornClean,
   checkCallbacks,
+  checkConsumerCss,
+  checkNewPrimitiveTests,
+  coversOf,
+  primitiveOf,
   checkPartsStore,
+  checkRawControls,
   checkDelegateMethods,
   checkHandleName,
   checkStateKey,
@@ -36,6 +43,8 @@ import {
   restSpreadTags,
   withPropsModule,
 } from "../component-conformance";
+import type { ReachSite } from "../component-reach";
+import type { TokenSite } from "../component-tokens";
 
 const TW = "tugdeck/src/components/tugways";
 
@@ -790,6 +799,186 @@ describe("ratchet", () => {
     expect(bad("reason")).toEqual(refusal);
     expect(bad({ count: 0, reason: "reason" })).toEqual(refusal);
     expect(bad({ count: 1, reason: "" })).toEqual(refusal);
+  });
+});
+
+describe("U01 raw-control", () => {
+  const FEATURE = `${TW}/cards/some-card.tsx`;
+
+  test("counts each raw control a feature file writes, with its line", () => {
+    const source = `export function X() {
+  return (
+    <div>
+      <button type="button" onClick={go}>Go</button>
+      <input
+        value={v}
+      />
+      <textarea/>
+      <select>{options}</select>
+      <div role="button" tabIndex={0} />
+      <span role={"button"} />
+    </div>
+  );
+}`;
+    expect(checkRawControls(FEATURE, source).map((v) => v.detail)).toEqual([
+      "raw <button> at line 4",
+      "raw <input> at line 5",
+      "raw <textarea> at line 8",
+      "raw <select> at line 9",
+      'hand-made role="button" at line 10',
+      'hand-made role="button" at line 11',
+    ]);
+  });
+
+  test("prose that names a control is not one, and the lines after it still count true", () => {
+    const source = `/**
+ * The field is a TugInput, not a bare \`<input>\`.
+ */
+// a <button> would be wrong here
+export const X = () => <button />;`;
+    expect(checkRawControls(FEATURE, source).map((v) => v.detail)).toEqual(["raw <button> at line 5"]);
+  });
+
+  test("a component whose name begins like a control is not one", () => {
+    expect(checkRawControls(FEATURE, "const x = <buttonish /> && <inputs />;")).toEqual([]);
+  });
+
+  test("the library, a gallery card, a test and a .ts file are not feature code", () => {
+    const source = "export const X = () => <button />;";
+    for (const file of [
+      `${TW}/tug-button.tsx`,
+      `${TW}/internal/tug-pressable.tsx`,
+      `${TW}/tug-sheet/sheet-root.tsx`,
+      `${TW}/use-thing.tsx`,
+      `${TW}/cards/gallery-tug-button.tsx`,
+      `${TW}/cards/__tests__/some-card.test.tsx`,
+      `${TW}/cards/some-card.test.tsx`,
+      `${TW}/cards/some-card.ts`,
+    ]) {
+      expect(checkRawControls(file, source)).toEqual([]);
+    }
+  });
+
+  test("feature directories outside tugways are feature code", () => {
+    expect(checkRawControls("tugdeck/src/components/chrome/pane-tab-bar.tsx", "<button />")).toHaveLength(1);
+  });
+
+  test("runs as one of the per-file rules", () => {
+    expect(checkFile(`${TW}/cards/some-card.tsx`, "<button />").map((v) => v.rule)).toEqual(["U01"]);
+  });
+});
+
+describe("U02 reach and U03 library-token", () => {
+  const site = (kind: ReachSite["kind"], line: number): ReachSite => ({
+    file: `${TW}/cards/some-card.css`,
+    line,
+    selector: `.some-card .tug-badge-label`,
+    kind,
+    targets: kind === "reach" || kind === "placement" ? ["tug-badge"] : [],
+  });
+  const token = (library: boolean, knob: boolean, line: number): TokenSite => ({
+    file: `${TW}/cards/some-card.css`,
+    line,
+    selector: ".some-card",
+    token: "--tugx-list-row-pressed-bg",
+    value: "red",
+    library,
+    knob,
+  });
+
+  test("true reach counts, placement and the features' own selectors do not", () => {
+    const found = checkConsumerCss([site("reach", 3), site("placement", 7), site("own", 9), site("prefix", 11)], []);
+    expect(found).toEqual([
+      { rule: "U02", path: `${TW}/cards/some-card.css`, detail: "`.some-card .tug-badge-label` at line 3 reaches into tug-badge" },
+    ]);
+  });
+
+  test("an override counts, a knob and a feature's own token do not", () => {
+    const found = checkConsumerCss([], [token(true, false, 2), token(true, true, 4), token(false, false, 6)]);
+    expect(found.map((v) => [v.rule, v.detail])).toEqual([
+      ["U03", "`--tugx-list-row-pressed-bg` at line 2 overrides a library token that is no knob"],
+    ]);
+  });
+
+  test("each is held per file by the ratchet at its starting count", () => {
+    const found = checkConsumerCss([site("reach", 3), site("reach", 5)], [token(true, false, 2)]);
+    const file = `${TW}/cards/some-card.css`;
+    const allowlist = {
+      U02: { [file]: { count: 2, reason: "a starting count" } },
+      U03: { [file]: { count: 1, reason: "a starting count" } },
+    };
+    expect(ratchet(found, allowlist)).toEqual([]);
+    expect(ratchet([...found, ...checkConsumerCss([site("reach", 9)], [])], allowlist)).toEqual([
+      `U02 ${file}: 3 violations where the allowlist records 2; fix what was added (\`.some-card .tug-badge-label\` at line 3 reaches into tug-badge; \`.some-card .tug-badge-label\` at line 5 reaches into tug-badge; \`.some-card .tug-badge-label\` at line 9 reaches into tug-badge)`,
+    ]);
+    expect(ratchet(found.slice(1), allowlist)).toEqual([
+      `U02 ${file}: 1 violations where the allowlist records 2; lower the count to 1`,
+    ]);
+  });
+});
+
+describe("born clean", () => {
+  const OLD = `${TW}/tug-badge.tsx`;
+  const NEW = `${TW}/tug-gizmo.tsx`;
+  const baseline = new Set([OLD, `${TW}/internal/tug-button.tsx`]);
+  const entry = { count: 1, reason: "a debt" };
+
+  test("a file belongs to its primitive: itself, or the split primitive whose directory holds it", () => {
+    expect(primitiveOf(NEW)).toBe(NEW);
+    expect(primitiveOf(`${TW}/internal/tug-gizmo-part.tsx`)).toBe(`${TW}/internal/tug-gizmo-part.tsx`);
+    expect(primitiveOf(`${TW}/tug-gizmo/gizmo-model.ts`)).toBe(NEW);
+    expect(primitiveOf(`${TW}/cards/gizmo-card.tsx`)).toBeNull();
+    expect(primitiveOf(`${TW}/use-gizmo.ts`)).toBeNull();
+  });
+
+  test("a baseline primitive's entries are its debts, and stand", () => {
+    expect(bornClean({ C06: { [OLD]: entry }, T01: { [`${TW}/cards/some-card.tsx`]: entry } }, baseline)).toEqual([]);
+  });
+
+  test("a new primitive may hold no entry under any rule, nor may a module of one", () => {
+    const allowlist = {
+      C06: { [NEW]: entry },
+      T02: { [`${TW}/tug-gizmo/gizmo-model.ts`]: entry },
+      N01: { [`${TW}/internal/tug-widget.tsx`]: entry },
+    };
+    expect(bornClean(allowlist, baseline)).toEqual([
+      `C06 ${NEW}: is a new primitive, and a new primitive is born clean; fix the violation rather than listing it`,
+      `N01 ${TW}/internal/tug-widget.tsx: is a new primitive, and a new primitive is born clean; fix the violation rather than listing it`,
+      `T02 ${TW}/tug-gizmo/gizmo-model.ts: belongs to the new primitive ${NEW}, and a new primitive is born clean; fix the violation rather than listing it`,
+    ]);
+  });
+
+  test("a baseline entry whose primitive is gone must be removed", () => {
+    expect(baselineStaleness(baseline, [{ path: OLD }, { path: NEW }])).toEqual([
+      `baseline ${TW}/internal/tug-button.tsx: names no primitive in the tree; remove it from component-baseline.json`,
+    ]);
+  });
+
+  test("a new primitive no app-test covers is an N01; a covered one and a baseline one are not", () => {
+    const files = [{ path: OLD }, { path: NEW }, { path: `${TW}/tug-widget.tsx` }, { path: `${TW}/cards/gizmo-card.tsx` }];
+    const covered = new Set([`${TW}/tug-widget.tsx`]);
+    expect(checkNewPrimitiveTests(files, baseline, covered)).toEqual([
+      { rule: "N01", path: NEW, detail: "a new primitive no app-test `@covers`" },
+    ]);
+  });
+
+  test("covers are read from a test's @covers lines", () => {
+    const source = `/**
+ * @covers ${NEW}
+ * @covers tugdeck/src/lib/gizmo-store.ts
+ */
+const s = "@covers not-a-line";`;
+    expect(coversOf(source)).toEqual([NEW, "tugdeck/src/lib/gizmo-store.ts"]);
+  });
+
+  test("the checked-in baseline is sorted, has no repeat, and names only primitives", () => {
+    const repo = path.resolve(import.meta.dir, "../../..");
+    const { primitives } = JSON.parse(fs.readFileSync(path.join(repo, "tugdeck/scripts/component-baseline.json"), "utf8")) as {
+      primitives: string[];
+    };
+    expect(primitives).toEqual([...primitives].sort());
+    expect(new Set(primitives).size).toBe(primitives.length);
+    expect(primitives.every((p) => primitiveOf(p) === p)).toBe(true);
   });
 });
 

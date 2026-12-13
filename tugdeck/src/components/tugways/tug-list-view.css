@@ -4,6 +4,16 @@
   --tugx-list-view-frame-color | --tug7-surface-global-primary-normal-default-rest | decorative
 } */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-list-view-padding-block — the list's block inset
+ * @knob --tugx-list-view-padding-block-start — the list's top inset alone
+ * @knob --tugx-list-view-padding-block-end — the list's bottom inset alone
+ * @knob --tugx-list-view-padding-inline — the list's inline inset
+ * @knob --tugx-list-view-row-gap — the gap between rows
+ * @knob --tugx-list-view-scroll-padding-end — the room kept past the last row when scrolling
+ */
+
 /**
  * tug-list-view.css — TugListView windowed list primitive.
  *

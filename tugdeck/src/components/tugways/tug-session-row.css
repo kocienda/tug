@@ -22,6 +22,12 @@
  *    internals.
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-session-row-leading-inset — the indicator's inset, set against the host's own furniture
+ * @knob --tugx-session-identity-row-pad — the block padding of a row that carries a description
+ */
+
 /* @tug-pairings {
   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content
   --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | informational

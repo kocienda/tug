@@ -46,6 +46,17 @@
  * owned surface (the fill).
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-list-row-padding-block — the rows' density, block axis
+ * @knob --tugx-list-row-padding-inline — the rows' density, inline axis
+ * @knob --tugx-list-row-glyph-column — the leading glyph column, for a host whose options are the control
+ * @knob --tugx-list-row-glyph-size — the radio and checkbox glyph's size
+ * @knob --tugx-list-row-radio-dot-size — the radio's center dot
+ * @knob --tugx-list-row-checkmark-size — the checkbox's mark
+ * @knob --tugx-ambient-surface — the surface a host paints, published for rows that composite against it
+ */
+
 /* @tug-pairings {
   --tugx-list-row-text                 | --tugx-list-row-pill-rest-bg      | content
   --tugx-list-row-pill-rest-border     | --tugx-list-row-pill-rest-bg      | control

@@ -45,9 +45,9 @@
 
 import path from "path";
 
-import { codeOf } from "./component-conformance";
+import { codeOf, inLibrary } from "./component-conformance";
 
-const TUGWAYS = "tugdeck/src/components/tugways";
+export { inLibrary };
 
 /**
  * The properties a placement may set: where a library root sits in its
@@ -105,16 +105,6 @@ const PLACEMENT = new Set(PLACEMENT_PROPERTIES);
 /** Whether a stylesheet is the library's: top level, `internal/`, or a `tug-<name>/` directory. */
 export function isLibraryStylesheet(file: string): boolean {
   return file.endsWith(".css") && inLibrary(file);
-}
-
-/** Whether a file lives where the library does: top level, `internal/`, or a `tug-<name>/` directory. */
-export function inLibrary(file: string): boolean {
-  const dir = path.posix.dirname(file);
-  return (
-    dir === TUGWAYS ||
-    dir === `${TUGWAYS}/internal` ||
-    (path.posix.dirname(dir) === TUGWAYS && path.posix.basename(dir).startsWith("tug-"))
-  );
 }
 
 /** One declaration of a rule. */

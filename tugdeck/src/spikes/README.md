@@ -2,7 +2,7 @@
 
 A **spike** is an exploratory design surface on the deck. It is where you try a layout, a typography question, a new card shape, or a comparison between two treatments — against real components, with none of it being a commitment.
 
-A spike is not a component demo. The Component Gallery (`components/tugways/cards/gallery-registrations.tsx`) is the home for exemplary uses of established `Tug*` components: it shows proper usage and the range of an API, and every card in it is meant to be read as documentation. A spike shows an idea. If a spike settles into a permanent showcase of a shipping component, it has graduated and belongs in the gallery.
+A spike is not a component demo. The Component Gallery (`components/tugways/cards/gallery-registrations.tsx`) is the home for exemplary uses of established `Tug*` components: it shows proper usage and the range of an API, and every card in it is meant to be read as documentation. A spike shows an idea. A spike whose design the user confirms graduates into the library, and the component it becomes gets its gallery page then; how is [`tuglaws/library-use.md`](../../../tuglaws/library-use.md#5-graduation-is-the-one-way-in).
 
 A spike is also not a test fixture. A card whose only consumer is the app-test harness lives in `tugdeck/src/fixtures/`.
 
@@ -73,7 +73,7 @@ Compose existing `Tug*` components rather than hand-rolling equivalents ([L20]) 
 
 Two exits, both good:
 
-- **Graduate it.** Component work moves to `components/tugways/`, durable findings move to `tuglaws/`, and the spike file is deleted. A settled spike kept as permanent furniture is just a gallery card in the wrong room.
+- **Graduate it.** Only once the user has confirmed the design. How a component enters the library has one home, [`tuglaws/library-use.md`](../../../tuglaws/library-use.md#5-graduation-is-the-one-way-in) ([L43]), and the spike file is deleted when it does. A settled spike kept as permanent furniture is just a gallery card in the wrong room.
 - **Delete it.** Remove the file and its two registry lines. A spike nobody is exploring any more is not documentation of anything.
 
 One after-effect worth knowing: deleting a spike that is open in somebody's saved layout means that pane is dropped on next launch, with a `[DeckManager] filterRegisteredCards: dropping card …` console warning. That is correct behavior — `filterDeckStateByRegistration` removes cards whose componentId no longer resolves and then removes panes left empty — but a pane vanishing is worth having been told about rather than discovering.

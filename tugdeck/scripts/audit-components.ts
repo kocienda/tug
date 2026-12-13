@@ -28,7 +28,9 @@
  * `component-reach.ts`: every feature selector that names a `tug-` class,
  * sorted as not reach, placement or true reach. `--tokens` prints the token
  * report of `component-tokens.ts`: every `--tugx-*` token feature CSS assigns,
- * the features' own told from the library's, with each library token's sites.
+ * the features' own told from the library's and a ruled knob from an override,
+ * with each library token's sites. Every run also refuses an `@knob` tag that
+ * rules a token its stylesheet does not name.
  *
  * Usage: bun run scripts/audit-components.ts [--write-surface | --props | --reach | --tokens]
  */
@@ -36,23 +38,38 @@
 import fs from "fs";
 import path from "path";
 
-import { type Allowlist, checkGuide, checkTree, ratchet } from "./component-conformance";
+import {
+  type Allowlist,
+  baselineStaleness,
+  bornClean,
+  checkConsumerCss,
+  checkGuide,
+  checkNewPrimitiveTests,
+  checkTree,
+  coversOf,
+  ratchet,
+} from "./component-conformance";
 import { census, propNames, renderPropNames, renderSurface, SURFACE_FILE, surfaceStaleness } from "./component-census";
 import { isLibraryStylesheet, reachSites, renderReach } from "./component-reach";
-import { libraryTokens, renderTokens, tokenSites } from "./component-tokens";
+import { libraryTokens, renderTokens, staleKnobs, tokenSites } from "./component-tokens";
 
 const TUGDECK = path.resolve(import.meta.dir, "..");
 const REPO = path.dirname(TUGDECK);
 const SRC = path.join(TUGDECK, "src");
 const ALLOWLIST = path.join(import.meta.dir, "component-conformance-allowlist.json");
+const BASELINE = path.join(import.meta.dir, "component-baseline.json");
+const APP_TESTS = path.join(REPO, "tests/app-test");
 const GUIDE = path.join(REPO, "tuglaws/component-authoring.md");
 const SURFACE = path.join(TUGDECK, SURFACE_FILE);
 
 function walk(dir: string, out: string[], ext = /\.tsx?$/): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full, out, ext);
-    else if (ext.test(entry.name)) out.push(full);
+    if (entry.isDirectory()) {
+      if (entry.name !== "node_modules") walk(full, out, ext);
+    } else if (ext.test(entry.name)) {
+      out.push(full);
+    }
   }
   return out;
 }
@@ -66,6 +83,10 @@ const allowlist = JSON.parse(fs.readFileSync(ALLOWLIST, "utf8")) as Allowlist;
 const files = walk(SRC, []).map(read);
 const primitives = census(files);
 const surface = renderSurface(primitives);
+const stylesheets = walk(SRC, [], /\.css$/).map(read);
+const names = primitives.map((p) => path.posix.basename(p.path, ".tsx"));
+const reach = reachSites(stylesheets, new Map(files.map((f) => [f.path, f.source])), names);
+const tokens = tokenSites(stylesheets);
 
 if (process.argv.includes("--props")) {
   console.log(renderPropNames(propNames(primitives)));
@@ -73,16 +94,12 @@ if (process.argv.includes("--props")) {
 }
 
 if (process.argv.includes("--reach")) {
-  const stylesheets = walk(SRC, [], /\.css$/).map(read);
-  const names = primitives.map((p) => path.posix.basename(p.path, ".tsx"));
-  const sites = reachSites(stylesheets, new Map(files.map((f) => [f.path, f.source])), names);
-  console.log(renderReach(sites, stylesheets.filter((s) => !isLibraryStylesheet(s.path)).length));
+  console.log(renderReach(reach, stylesheets.filter((s) => !isLibraryStylesheet(s.path)).length));
   process.exit(0);
 }
 
 if (process.argv.includes("--tokens")) {
-  const stylesheets = walk(SRC, [], /\.css$/).map(read);
-  console.log(renderTokens(tokenSites(stylesheets), libraryTokens(stylesheets)));
+  console.log(renderTokens(tokens, libraryTokens(stylesheets)));
   process.exit(0);
 }
 
@@ -92,12 +109,21 @@ if (process.argv.includes("--write-surface")) {
   process.exit(0);
 }
 
-const violations = checkTree(files);
+const baseline = new Set((JSON.parse(fs.readFileSync(BASELINE, "utf8")) as { primitives: string[] }).primitives);
+const covered = new Set(walk(APP_TESTS, [], /\.test\.ts$/).flatMap((f) => coversOf(fs.readFileSync(f, "utf8"))));
+const violations = [
+  ...checkTree(files),
+  ...checkConsumerCss(reach, tokens),
+  ...checkNewPrimitiveTests(files, baseline, covered),
+];
 const checkedIn = fs.existsSync(SURFACE) ? fs.readFileSync(SURFACE, "utf8") : null;
 const problems = [
   ...ratchet(violations, allowlist),
+  ...bornClean(allowlist, baseline),
+  ...baselineStaleness(baseline, files),
   ...checkGuide(fs.readFileSync(GUIDE, "utf8")),
   ...surfaceStaleness(checkedIn, surface),
+  ...staleKnobs(stylesheets),
 ];
 
 if (problems.length > 0) {

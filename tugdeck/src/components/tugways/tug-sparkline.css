@@ -12,6 +12,11 @@
  * @module components/tugways/tug-sparkline
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-sparkline-line-alpha — the line's opacity
+ */
+
 /* @tug-pairings {
   --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-status-rest | informational
 } */

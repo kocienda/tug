@@ -15,6 +15,12 @@
  * holds the taller value across every state that row can be in.
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-step-row-h — a taller row, scoped by its host
+ * @knob --tugx-block-surface — the block surface the row paints
+ */
+
 /* @tug-pairings: none — paints only its block surface; the dot, labels and gauge composed on it declare their own pairings */
 
 .tug-step-row {

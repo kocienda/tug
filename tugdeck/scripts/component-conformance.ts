@@ -114,12 +114,45 @@
  *    report its state after the spread, so a caller cannot falsify them; one
  *    written before it is silently replaced by a caller's attribute of the
  *    same name.
+ *  - **U01 raw-control.** Feature code — a `.tsx` outside the library
+ *    ({@link inLibrary}), a gallery card and a test — writes no raw control
+ *    the library draws: no `<button>`, `<input>`, `<textarea>` or `<select>`
+ *    element and no hand-made `role="button"`. A need a primitive answers is
+ *    met by composing it (`tuglaws/library-use.md`, search first).
+ *  - **U02 reach.** No feature stylesheet holds a selector of true reach, as
+ *    `component-reach.ts` sorts them: one that styles a library component's
+ *    inside rather than seating its root. Placement is not counted. A gap is
+ *    closed in the primitive, never around it.
+ *  - **U03 library-token.** No feature stylesheet assigns a library token
+ *    that is not a knob, as `component-tokens.ts` rules them: a knob is one
+ *    its owner offers with an `@knob` line, and any other library token set
+ *    from outside is an override of a value the library sets for itself.
+ *    U02 and U03 read stylesheets, so they are {@link checkConsumerCss}'s.
+ *  - **N01 new-primitive-test.** A primitive outside the baseline
+ *    ({@link primitiveOf}, `component-baseline.json`) is named by an
+ *    `@covers` line in at least one real-app test under `tests/app-test/`.
+ *    That is the whole of what a checker can honestly verify of "a test that
+ *    mounts it": a pure-logic test has no DOM to mount anything in, and
+ *    whether the covering app-test really mounts the primitive, rather than
+ *    passing near it, is the reviewer's, not the checker's.
  *  - **G01 gallery.** Every top-level primitive has exactly one gallery page:
  *    one `cards/gallery-*.tsx` whose header docblock declares it with an
  *    `@shows tug-<name>` line ({@link showsOf}). A primitive no page shows,
  *    one two pages show, and an `@shows` naming no top-level primitive fail.
  *    It reads the whole tree, so it is {@link checkTree}'s, not
  *    {@link checkFile}'s.
+ *
+ * **Born clean.** `component-baseline.json` records the primitives the
+ * library held when the library-use law (`tuglaws/library-use.md`) was laid
+ * in. Every other primitive is new, and a new primitive is born clean:
+ * {@link bornClean} refuses an allowlist entry, under any rule, for a
+ * primitive outside the baseline or a module of one, so its violations are
+ * fixed rather than recorded. The list may only shrink: an entry naming no
+ * primitive in the tree must be removed ({@link baselineStaleness}), and an
+ * entry added to it is a review's to refuse, since no tool can tell an added
+ * line from one that was always there. The census snapshot
+ * (`component-surface.md`) is not the baseline: it is regenerated whenever a
+ * primitive changes, so a new primitive would enter it on its first commit.
  *
  * A primitive split into parts may declare its `Tug<Name>Props` in a module
  * it re-exports them from; {@link checkTree} reads that module as part of the
@@ -129,6 +162,9 @@
  */
 
 import path from "path";
+
+import type { ReachSite } from "./component-reach";
+import type { TokenSite } from "./component-tokens";
 
 export type RuleId =
   | "T01"
@@ -154,6 +190,10 @@ export type RuleId =
   | "R01"
   | "R02"
   | "R03"
+  | "U01"
+  | "U02"
+  | "U03"
+  | "N01"
   | "G01";
 
 export interface Violation {
@@ -176,6 +216,16 @@ export type Allowlist = Partial<Record<RuleId, Record<string, AllowlistEntry>>>;
 const SRC = "tugdeck/src";
 const TUGWAYS = `${SRC}/components/tugways`;
 const INTERNAL = `${TUGWAYS}/internal`;
+
+/** Whether a file lives where the library does: top level, `internal/`, or a `tug-<name>/` directory. */
+export function inLibrary(file: string): boolean {
+  const dir = path.posix.dirname(file);
+  return (
+    dir === TUGWAYS ||
+    dir === INTERNAL ||
+    (path.posix.dirname(dir) === TUGWAYS && path.posix.basename(dir).startsWith("tug-"))
+  );
+}
 
 /** A top-level primitive: `components/tugways/tug-*.tsx`. */
 export function isTopLevelPrimitive(file: string): boolean {
@@ -1027,6 +1077,59 @@ export function checkFile(file: string, source: string): Violation[] {
     ...checkHandleName(file, source),
     ...checkDelegateMethods(file, source),
     ...checkRootOrder(file, source),
+    ...checkRawControls(file, source),
+  ];
+}
+
+// A raw control's opening tag, and a hand-made button role in any of the
+// spellings JSX takes.
+const RAW_CONTROL_RE = /<(button|input|textarea|select)(?=[\s/>])/g;
+const BUTTON_ROLE_RE = /\brole\s*=\s*(?:"button"|'button'|\{\s*["']button["']\s*\})/g;
+
+/**
+ * U01: the raw controls a feature `.tsx` writes, one violation per element,
+ * each named with its line. Comments are blanked line for line first, so
+ * prose that names a `<button>` is not one and the lines still count true.
+ */
+export function checkRawControls(file: string, source: string): Violation[] {
+  if (!file.endsWith(".tsx") || inLibrary(file) || isGalleryCard(file)) return [];
+  if (file.split("/").includes("__tests__") || file.endsWith(".test.tsx")) return [];
+  const code = source
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+    .replace(/(^|\s)\/\/.*$/gm, (m, lead: string) => lead + " ".repeat(m.length - lead.length));
+  const lineAt = (index: number) => code.slice(0, index).split("\n").length;
+  const out: Violation[] = [];
+  for (const m of code.matchAll(RAW_CONTROL_RE)) {
+    out.push({ rule: "U01", path: file, detail: `raw <${m[1]}> at line ${lineAt(m.index ?? 0)}` });
+  }
+  for (const m of code.matchAll(BUTTON_ROLE_RE)) {
+    out.push({ rule: "U01", path: file, detail: `hand-made role="button" at line ${lineAt(m.index ?? 0)}` });
+  }
+  return out;
+}
+
+/**
+ * U02 and U03 over the feature stylesheets, from the sites the reach and
+ * token reports already sort: each true-reach selector is a U02, each
+ * assignment of a library token that is not a knob a U03. The sites are
+ * passed in, so this module reads no stylesheet and imports neither report.
+ */
+export function checkConsumerCss(reach: ReachSite[], tokens: TokenSite[]): Violation[] {
+  return [
+    ...reach
+      .filter((s) => s.kind === "reach")
+      .map((s) => ({
+        rule: "U02" as const,
+        path: s.file,
+        detail: `\`${s.selector}\` at line ${s.line} reaches into ${s.targets.join(", ")}`,
+      })),
+    ...tokens
+      .filter((s) => s.library && !s.knob)
+      .map((s) => ({
+        rule: "U03" as const,
+        path: s.file,
+        detail: `\`${s.token}\` at line ${s.line} overrides a library token that is no knob`,
+      })),
   ];
 }
 
@@ -1184,6 +1287,65 @@ export function checkTree(files: { path: string; source: string }[]): Violation[
     ...files.flatMap((f) => checkPartsStore(f.path, sources)),
     ...checkGallery(files),
   ];
+}
+
+/**
+ * The primitive a file belongs to: a primitive is its own, a module under a
+ * split primitive's `tug-<name>/` directory belongs to `tug-<name>.tsx`, and
+ * any other file belongs to none.
+ */
+export function primitiveOf(file: string): string | null {
+  if (isPrimitive(file)) return file;
+  if (isPrimitiveModule(file)) return `${path.posix.dirname(file)}.tsx`;
+  return null;
+}
+
+/**
+ * Born clean: one problem for each allowlist entry, under any rule, whose
+ * file is a primitive outside the baseline or a module of one. The existing
+ * entries are debts of the old library; a new primitive's are a choice.
+ */
+export function bornClean(allowlist: Allowlist, baseline: ReadonlySet<string>): string[] {
+  const problems: string[] = [];
+  for (const [rule, entries] of Object.entries(allowlist)) {
+    for (const file of Object.keys(entries ?? {})) {
+      const primitive = primitiveOf(file);
+      if (primitive === null || baseline.has(primitive)) continue;
+      const of = primitive === file ? "is a new primitive" : `belongs to the new primitive ${primitive}`;
+      problems.push(`${rule} ${file}: ${of}, and a new primitive is born clean; fix the violation rather than listing it`);
+    }
+  }
+  return problems.sort();
+}
+
+/** Each baseline entry that names no primitive in the tree, which the list must lose. */
+export function baselineStaleness(baseline: Iterable<string>, files: { path: string }[]): string[] {
+  const present = new Set(files.map((f) => f.path).filter(isPrimitive));
+  return [...baseline]
+    .filter((p) => !present.has(p))
+    .sort()
+    .map((p) => `baseline ${p}: names no primitive in the tree; remove it from component-baseline.json`);
+}
+
+/** The paths named on `@covers` lines in a test's source. */
+export function coversOf(source: string): string[] {
+  return [...source.matchAll(/^\s*\*?\s*@covers\s+(\S+)\s*$/gm)].map((m) => m[1]);
+}
+
+/**
+ * N01: every primitive outside the baseline is named by an `@covers` line
+ * in a real-app test. `covered` holds every path the app-tests cover.
+ */
+export function checkNewPrimitiveTests(
+  files: { path: string }[],
+  baseline: ReadonlySet<string>,
+  covered: ReadonlySet<string>,
+): Violation[] {
+  return files
+    .map((f) => f.path)
+    .filter((p) => isPrimitive(p) && !baseline.has(p) && !covered.has(p))
+    .sort()
+    .map((p) => ({ rule: "N01" as const, path: p, detail: "a new primitive no app-test `@covers`" }));
 }
 
 /**

@@ -7,6 +7,11 @@
    of use so an ancestor can retune them without fighting a local declaration.
    ----------------------------------------------------------------------------- */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-tab-view-list-width — the tab list's width
+ */
+
 .tug-tab-view {
   display: flex;
   flex-direction: row;

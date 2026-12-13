@@ -2,6 +2,13 @@
  *   --tug7-element-control-text-tinted-action-rest   | --tug7-surface-global-primary-normal-default-rest | control       | .tug-slot-badge (color)
  * } */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md). The
+ * palette is not a knob: `tone` is its door.
+ * @knob --tugx-slot-badge-width — the badge's width in its host
+ * @knob --tugx-slot-badge-height — the badge's height in its host
+ */
+
 /**
  * @tug-pairings
  * | Element                                           | Surface                                           | Role          | Context                                            |

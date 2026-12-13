@@ -29,6 +29,12 @@
   --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
 } */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-seal-size — the ring's size
+ * @knob --tugx-seal-font-size — the mark's size inside it
+ */
+
 /**
  * @tug-pairings
  * | Element                                                        | Surface                                           | Role       | Context                                          |

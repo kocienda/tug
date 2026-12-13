@@ -5,6 +5,12 @@
  * keyframes and closed-state rules — stays in `tug-alert.css`. This file holds
  * what only the panel's parameters ask for. [L06] [L20] */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-zoom-surface-delay — when the zoom's surface fades in
+ * @knob --tugx-zoom-surface-fade — how long it takes
+ */
+
 /* `width="wide"`: the setup wizards' 560px column. */
 .tug-alert-content.tug-modal-panel[data-width="wide"] {
   max-width: 560px;

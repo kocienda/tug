@@ -2,6 +2,11 @@
  * tug-step-fraction.css — the counters' type and tones.
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-step-fraction-font-size — the fraction's size on its host line
+ */
+
 /* @tug-pairings {
   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | informational
   --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-default-rest | informational

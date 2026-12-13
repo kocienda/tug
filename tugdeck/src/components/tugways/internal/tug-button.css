@@ -2,6 +2,11 @@
    Base Button
    ========================================================================= */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-button-option-face-ink — the outlined-option face's ink
+ */
+
 /* @tug-pairings {
   --tug7-element-control-text-ghost-action-confirmed   | --tug7-surface-control-primary-ghost-action-confirmed   | control
   --tug7-element-control-icon-ghost-action-confirmed   | --tug7-surface-global-primary-normal-default-rest       | control

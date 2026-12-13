@@ -59,6 +59,11 @@
  * --tug7-element-field-text-normal-label-rest | --tug7-surface-global-primary-normal-default-rest | content
  * } */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-badge-height — a shorter box for one instance, its size's type kept
+ */
+
 /**
  * @tug-pairings
  * | Element                                          | Surface                                          | Role         | Context                              |

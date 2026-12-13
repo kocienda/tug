@@ -23,6 +23,7 @@ laws = [
   "tuglaws/design-decisions.md",
   "tuglaws/pane-model.md",
   "tuglaws/component-authoring.md",
+  "tuglaws/library-use.md",
 ]
 
 # The models the server-driven arc runs each stage on. Declaring one is a

@@ -47,8 +47,9 @@ The laws this checkout declares under `[tugtool.arc]` `laws`:
 - [design-decisions.md](design-decisions.md) — the numbered decisions, `[D##]`, which a plan's `[D##]` citations name.
 - [pane-model.md](pane-model.md) — the Deck → Pane → Card hierarchy.
 - [component-authoring.md](component-authoring.md) — the component author's checklist.
+- [library-use.md](library-use.md) — how feature code uses the component library and how a component enters it, [L43].
 
-**Which code they govern.** Before writing or materially changing code under `tugdeck/src/components/tugways/` or `tugdeck/src/components/chrome/` — hooks, components, CardHost plumbing, portal and registry wiring — read all four, and name the laws the change touches in the round's commit body (e.g. "upholds [L02] via `useSyncExternalStore`; [L22] via direct store observation"). Not required for Rust, Swift, plugin, or pure documentation changes.
+**Which code they govern.** Before writing or materially changing code under `tugdeck/src/components/tugways/` or `tugdeck/src/components/chrome/` — hooks, components, CardHost plumbing, portal and registry wiring — read all five, and name the laws the change touches in the round's commit body (e.g. "upholds [L02] via `useSyncExternalStore`; [L22] via direct store observation"). Not required for Rust, Swift, plugin, or pure documentation changes.
 
 **The review's cross-check** names laws such as `[L02]`, `[L22]`, `[L27]`, `[L28]`, and for tugdeck / tugways work it is mandatory. A plan that moves appearance through React state, or reads external state without `useSyncExternalStore`, is wrong regardless of how well it reads.
 

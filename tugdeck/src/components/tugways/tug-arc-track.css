@@ -43,6 +43,16 @@
 
    Laws: [L06] state is data-*; [L20] owns `--tugx-arc-track-*`. */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-arc-track-cell-w — a stage cell's width, for a host with less room
+ * @knob --tugx-arc-track-cell-h — a stage cell's height
+ * @knob --tugx-arc-track-steps-w — the implement cell's width
+ * @knob --tugx-arc-track-gap — the gap between cells
+ * @knob --tugx-arc-track-tick-gap — the gap between step ticks, which a small host tightens
+ * @knob --tugx-arc-track-out — the room kept after a track that does not end its row
+ */
+
 /* @tug-pairings {
   --tug7-element-global-border-normal-muted-rest       | --tug7-surface-global-primary-normal-default-rest | informational
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-default-rest | informational

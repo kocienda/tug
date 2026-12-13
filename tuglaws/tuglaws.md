@@ -200,6 +200,10 @@ Tokens producing visible marks (text, icons, borders) are *elements* (`--tug7-el
 
 When component A composes component B, A's CSS references only A-scoped tokens (e.g., `radio` for TugRadioGroup) and B's CSS references only B-scoped tokens (e.g., `control` for TugButton). A never overrides, aliases, or references B's tokens. B's appearance remains independently tunable per theme. The seven-slot `component` slot is the ownership boundary. [L15, L18, L19]
 
+### L43. Feature code composes the library, and a component enters it only by graduation. {#l43}
+
+A need a primitive answers is met by composing that primitive, never by a hand-made copy. When a primitive nearly fits, the primitive changes, with its new prop spelled from the vocabulary table; feature code seats a library root and does not restyle its inside or assign a library token that is not a sanctioned `@knob`. When nothing fits, the new shape is explored in a spike from primitives, and it enters the library only by graduation, which the user confirms: its tier, its name and vocabulary props, a named sibling whose usage model it matches, a gallery page, a test that mounts it, and no allowlist entry of its own. The conformance checker counts raw controls (U01), true reach (U02) and token overrides (U03) per file under a ratchet that only falls, and holds a new primitive born clean, gallery-shown (G01) and covered by an app-test (N01); what it cannot read is reviewed. The long form, with each clause's check and a worked example, is [library-use.md](library-use.md). [L19, L20]
+
 ---
 
 ## Paths

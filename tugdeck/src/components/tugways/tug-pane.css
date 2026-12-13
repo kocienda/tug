@@ -3,6 +3,11 @@
    Component Token Definitions
    ========================================================================= */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-session-masthead-extra-line — the height a session masthead adds to the pane's chrome
+ */
+
 /* @tug-pairings {
  *   --tug7-element-global-border-normal-default-rest       | --tug7-surface-global-primary-normal-default-rest          | informational | .tug-pane-chrome (border)
  *   --tug7-element-card-text-normal-title-active           | --tug7-surface-card-primary-normal-titlebar-active         | content       | .tug-pane[data-focused="true"] .tug-pane-title (color)
