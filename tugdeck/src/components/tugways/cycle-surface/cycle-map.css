@@ -107,8 +107,14 @@
   --tugx-cycle-map-block-radius: 8px;
 }
 
+/* A plane is always drawn at its geometry's height. On a wrapped map it is a
+   flex item of a column a host may cap (`.tug-cycle-surface-map`), and its
+   marks are all absolute, so it has no content height to hold it: allowed to
+   shrink, the planes would squeeze onto one another instead of letting the
+   capped map scroll. */
 .tug-cycle-map-plane {
   position: relative;
+  flex: none;
 }
 
 /* A block: the quiet frame behind a fan's tiles, the edge its wires end on.
