@@ -78,6 +78,7 @@
 		AA0000010000000000001A01 /* PageLoadStallWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000001A00 /* PageLoadStallWatch.swift */; };
 		AA0000010000000000001A02 /* PageLoadStallWatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000001A01 /* PageLoadStallWatchTests.swift */; };
 		AA0000010000000000001A03 /* PageLoadStallReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000001A02 /* PageLoadStallReading.swift */; };
+		AA0000010000000000001A04 /* GpuCanary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000001A03 /* GpuCanary.swift */; };
 		AA00000100000000000000F3 /* OpenableFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000200000000000000F2 /* OpenableFiles.swift */; };
 		AA00000100000000000000F4 /* OpenableFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000200000000000000F2 /* OpenableFiles.swift */; };
 		AA00000100000000000000F5 /* OpenableFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000200000000000000F3 /* OpenableFilesTests.swift */; };
@@ -209,6 +210,7 @@
 		AA0000020000000000001A00 /* PageLoadStallWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLoadStallWatch.swift; sourceTree = "<group>"; };
 		AA0000020000000000001A01 /* PageLoadStallWatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLoadStallWatchTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000001A02 /* PageLoadStallReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLoadStallReading.swift; sourceTree = "<group>"; };
+		AA0000020000000000001A03 /* GpuCanary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpuCanary.swift; sourceTree = "<group>"; };
 		AA00000200000000000000F2 /* OpenableFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenableFiles.swift; sourceTree = "<group>"; };
 		AA00000200000000000000F3 /* OpenableFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenableFilesTests.swift; sourceTree = "<group>"; };
 		AA00000200000000000000F4 /* ExportChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportChoice.swift; sourceTree = "<group>"; };
@@ -304,6 +306,7 @@
 				CA11AE020000000000000002 /* KeepAwakeDecision.swift */,
 				AA0000020000000000001A00 /* PageLoadStallWatch.swift */,
 				AA0000020000000000001A02 /* PageLoadStallReading.swift */,
+				AA0000020000000000001A03 /* GpuCanary.swift */,
 				AA00000200000000000000F2 /* OpenableFiles.swift */,
 				AA00000200000000000000F4 /* ExportChoice.swift */,
 				AA0000020000000000000E20 /* LaunchHandoff.swift */,
@@ -525,6 +528,7 @@
 				CA11AE010000000000000002 /* KeepAwakeDecision.swift in Sources */,
 				AA0000010000000000001A00 /* PageLoadStallWatch.swift in Sources */,
 				AA0000010000000000001A03 /* PageLoadStallReading.swift in Sources */,
+				AA0000010000000000001A04 /* GpuCanary.swift in Sources */,
 				AA00000100000000000000F3 /* OpenableFiles.swift in Sources */,
 				AA00000100000000000000F6 /* ExportChoice.swift in Sources */,
 				AA0000010000000000000E20 /* LaunchHandoff.swift in Sources */,

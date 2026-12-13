@@ -95,30 +95,102 @@ final class PageLoadStallWatchTests: XCTestCase {
     }
 
     /// The incident this was written from: the launch's load overran, and
-    /// the content process died under it.
-    func testAnOverrunThenATerminationIsAWedge() {
+    /// the content process died under it. Two hangs only ask the canary;
+    /// the canary's failure is the wedge.
+    func testAnOverrunThenATerminationAsksTheCanary() {
         var watch = PageLoadStallWatch()
         watch.navigationStarted(at: 0)
         _ = watch.budgetElapsed(forNavigationStartedAt: 0, at: budget)
         let event = watch.contentProcessTerminated(at: 15)
-        check("the second hang is the wedge", event.verdict == .wedged, "\(event)")
+        check("the second hang asks the canary", event.verdict == .needsCanary, "\(event)")
+        check("and is not yet a wedge", !watch.isWedged)
+        check("a failed canary is the wedge", watch.canaryFinished(passed: false, at: 20) == .wedged)
         check("and it holds", watch.isWedged)
     }
 
-    func testTwoTerminationsInTheWindowAreAWedge() {
+    func testTwoTerminationsInTheWindowAskTheCanary() {
         var watch = PageLoadStallWatch()
         check("the first is suspected", watch.contentProcessTerminated(at: 100).verdict == .suspect)
-        check("the second is the wedge", watch.contentProcessTerminated(at: 130).verdict == .wedged)
+        check("the second asks the canary", watch.contentProcessTerminated(at: 130).verdict == .needsCanary)
+        check("which alone can wedge", watch.canaryFinished(passed: false, at: 135) == .wedged)
     }
 
     /// The recovery reload is a freshly spawned page; that it stalls too is
-    /// what says the stall is the machine's.
-    func testAFreshPageThatAlsoOverrunsIsAWedge() {
+    /// what makes the machine worth asking about.
+    func testAFreshPageThatAlsoOverrunsAsksTheCanary() {
         var watch = PageLoadStallWatch()
         _ = watch.contentProcessTerminated(at: 100)
         watch.navigationStarted(at: 101)
         let event = watch.budgetElapsed(forNavigationStartedAt: 101, at: 101 + budget)
-        check("the reload's overrun is the wedge", event.verdict == .wedged, "\(event)")
+        check("the reload's overrun asks the canary", event.verdict == .needsCanary, "\(event)")
+        check("a failed canary is the wedge", watch.canaryFinished(passed: false, at: 115) == .wedged)
+    }
+
+    func testASecondHangAsksTheCanaryOnce() {
+        var watch = PageLoadStallWatch()
+        _ = watch.contentProcessTerminated(at: 0)
+        check("the second asks", watch.contentProcessTerminated(at: 5).verdict == .needsCanary)
+        check("a third while it runs asks nothing more", watch.contentProcessTerminated(at: 6).verdict == .suspect)
+        check("the canary is pending", watch.canaryPending)
+    }
+
+    func testAPassingCanaryClearsTheHangs() {
+        var watch = PageLoadStallWatch()
+        _ = watch.contentProcessTerminated(at: 0)
+        _ = watch.contentProcessTerminated(at: 5)
+        check("a pass is healthy", watch.canaryFinished(passed: true, at: 7) == .healthy)
+        check("nothing is held", !watch.isHolding)
+        check("the next hang is only a suspicion", watch.contentProcessTerminated(at: 10).verdict == .suspect)
+        check("and a canary nobody asked for changes nothing", watch.canaryFinished(passed: false, at: 11) == nil)
+        check("so there is no wedge", !watch.isWedged)
+    }
+
+    func testAFailingCanaryIsAWedge() {
+        var watch = PageLoadStallWatch()
+        _ = watch.contentProcessTerminated(at: 0)
+        _ = watch.contentProcessTerminated(at: 5)
+        check("a failure is the wedge", watch.canaryFinished(passed: false, at: 15) == .wedged)
+        check("it holds", watch.isWedged && watch.isHolding)
+        check("and later hangs stay wedged", watch.contentProcessTerminated(at: 20).verdict == .wedged)
+    }
+
+    func testTheWatchHoldsReloadsWhileTheCanaryRuns() {
+        var watch = PageLoadStallWatch()
+        _ = watch.contentProcessTerminated(at: 0)
+        check("one hang holds nothing", !watch.isHolding)
+        _ = watch.contentProcessTerminated(at: 5)
+        check("the canary holds reloads", watch.isHolding && !watch.isWedged)
+        watch.clearWedge()
+        check("trying again releases the hold", !watch.isHolding)
+    }
+
+    // MARK: The canary's verdict
+
+    func testACanaryThatCompletesEveryStageInTimePasses() {
+        var progress = GpuCanaryProgress()
+        progress.loaded()
+        progress.drew(pixel: GpuCanaryProgress.expectedPixel)
+        progress.snapshotted(ok: true)
+        let outcome = progress.result(elapsed: 0.4, deadline: 10)
+        check("all stages pass", outcome.passed && outcome.failedStage == nil, "\(outcome)")
+    }
+
+    func testACanaryWithNoCanvasFailsAtTheCanvas() {
+        var progress = GpuCanaryProgress()
+        progress.loaded()
+        progress.drew(pixel: [0, 0, 0, 0])
+        progress.snapshotted(ok: true)
+        let outcome = progress.result(elapsed: 10, deadline: 10)
+        check("a wrong pixel is a missing canvas", !outcome.passed && outcome.failedStage == .canvas, "\(outcome)")
+    }
+
+    func testACanaryPastItsDeadlineFailsAtTheLastStage() {
+        var progress = GpuCanaryProgress()
+        progress.loaded()
+        progress.drew(pixel: GpuCanaryProgress.expectedPixel)
+        progress.snapshotted(ok: true)
+        let outcome = progress.result(elapsed: 12, deadline: 10)
+        check("too late is a failure at the snapshot", !outcome.passed && outcome.failedStage == .snapshot, "\(outcome)")
     }
 
     func testALateFinishCountsItsOverrunOnce() {
@@ -149,6 +221,7 @@ final class PageLoadStallWatchTests: XCTestCase {
         var watch = PageLoadStallWatch()
         _ = watch.contentProcessTerminated(at: 0)
         _ = watch.contentProcessTerminated(at: 5)
+        _ = watch.canaryFinished(passed: false, at: 15)
         watch.navigationStarted(at: 60)
         _ = watch.navigationFinished(at: 60.3)
         check("a healthy load says the service recovered", !watch.isWedged)
@@ -158,6 +231,7 @@ final class PageLoadStallWatchTests: XCTestCase {
         var watch = PageLoadStallWatch()
         _ = watch.contentProcessTerminated(at: 0)
         _ = watch.contentProcessTerminated(at: 5)
+        _ = watch.canaryFinished(passed: false, at: 15)
         watch.clearWedge()
         check("the wedge is forgotten", !watch.isWedged)
         check("and one more hang is only suspected", watch.contentProcessTerminated(at: 10).verdict == .suspect)

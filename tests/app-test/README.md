@@ -138,22 +138,123 @@ Either way it is a red: it prints as `fail`, and its line gives the reason
 (`stopped at 20s`, `over the 20s budget`). The results ledger also reads a `[STALLED]` row —
 the old `[WEDGED]` — as a machine state, neither a red nor a duration,
 and the recipe writes one for each file that did not pass in a run it
-stopped on a wedged GPU service.
+stopped because its GPU canary failed.
 
-### A wedged GPU service stops the run
+### A suspected GPU stall is tested, and only a failed canary stops the run
 
 When macOS's shared WebKit GPU service wedges, every app that shows web
-content stalls with it until the Mac restarts. The recipe asks
-`scripts/gpu-health.ts` before the batch and after each file: an
-instance's page-load stall reading (an app-test instance writes it into
-`TUG_APPTEST_STALL_DIR`, a directory under
-`~/Library/Application Support/Tug/apptest-stalls/` that outlives the run
-and is removed when empty), or two WebKit GPU processes declared
-unresponsive in the unified log, is a wedge. The run then launches nothing
-more, lets the files already running finish, prints `VERDICT: STOPPED`
-with the reason, and records the run `STOPPED` with that reason; its
-files that did not pass are recorded `[STALLED]`, and the ones never
-launched are not recorded. `TUG_APPTEST_GPU_CHECK=0` turns the check off.
+content stalls with it. But a stalled load or a hung GPU process does not
+prove it: WebKit kills and relaunches a GPU process that hangs for its own
+reasons, and the machine is fine afterwards. So the recipe asks
+`scripts/gpu-health.ts` before the batch and after each file, and what it
+finds only makes the machine **suspect**: an instance's page-load stall
+reading (an app-test instance writes it into `TUG_APPTEST_STALL_DIR`, a
+directory under `~/Library/Application Support/Tug/apptest-stalls/` that
+outlives the run and is removed when empty), or any WebKit GPU process
+declared unresponsive in the unified log since the last judgement.
+
+A suspect prints `==> GPU suspect: …`, holds launches, lets the files
+already running finish, and runs the **canary**: `tug-gpu-canary`
+(`tugapp/tuggpucanary/`, built on demand by
+`tugrust/scripts/compile-gpu-canary.sh`), a tiny page in a fresh process
+that must load, fill a canvas and read a pixel back, and snapshot, inside
+10 s. A healthy machine passes in about a third of a second. The app runs
+the same canary (`tugapp/Sources/GpuCanary.swift`) before it ever tells a
+user to restart.
+
+- **Pass** — `==> GPU canary passed in <ms> ms; resuming.` The run goes on,
+  and the evidence the canary answered is not judged again.
+- **Could not run** (helper missing or crashed) — printed, and the run
+  resumes: a check that cannot run never stops a run.
+- **Fail** — not yet a stop. The recipe reads the stage the stall was stuck
+  in from the hung GPU process's own log (`coreaudio`, `metal`, `ipc` or
+  `unknown`; the 2026-12-13 stalls sat in CoreAudio HAL plug-in
+  registration) and repairs in place, running the canary again after each
+  rung; a pass at any rung resumes the run:
+  1. **Kill leftover app-test GPU processes** — only those an app-test
+     instance is charged to, read through `tug-gpu-canary --list-gpu`;
+     never a Liven shoot's (`apptest-shoot-*`) and never another app's.
+  2. **Restart `coreaudiod`**, only when the stall sat in CoreAudio and at
+     most once per run: macOS asks for an administrator password (the
+     prompt says why, and that audio drops out for a moment) and launchd
+     relaunches `coreaudiod`. No privilege is stored. A declined prompt, or
+     one nobody answers within 120 s, stops the run naming
+     `sudo killall coreaudiod` to run by hand.
+
+  A canary that still fails when no rung is left stops the run: it
+  launches nothing more, prints `VERDICT: STOPPED` naming the stage the
+  stall was stuck in, and records the run `STOPPED` with the reason (which
+  names the canary's stage and the rungs tried); its files that did not
+  pass are recorded `[STALLED]`, and the ones never launched are not
+  recorded.
+
+`TUG_APPTEST_GPU_CHECK=0` turns the check off. Four seams test the cycle
+without a real stall: `TUG_APPTEST_GPU_FORCE_SUSPECT=1` makes the first
+check after the first retired file read suspect,
+`TUG_GPU_CANARY_FORCE=fail:<stage>` makes the helper report that failure
+without drawing, `TUG_APPTEST_GPU_FORCE_STAGE=<stage>` replaces the stall
+stage read from the log, and `TUG_APPTEST_OSASCRIPT=<path>` replaces
+`osascript` so the prompt can be declined by a stub.
+
+Every suspect cycle leaves a reading of its own in the stall directory,
+`suspect-<UTC>/reading.json` (`gpu-health.ts reading`, printed as
+`==> GPU reading: <path>`): the hung GPU processes with the stage each one's
+log places it in and its last 20 lines, the cycle's canary and the rungs it
+tried, `coreaudiod`'s log over the window (`coreaudiod.txt`), whether Audio
+Hijack and SoundSource were running, the HAL plug-ins installed and their
+versions, and the load. Samples ride beside it. While the batch runs,
+`scripts/gpu-watch.ts` streams the GPU processes' log and samples one it sees
+stalled in CoreAudio setup (silent a full second after a CoreAudio line, where
+a healthy process spends 25–70 ms), at most three a run, into the stall
+directory's `gpu-samples/`, and the reading copies the ones taken in its
+window; `TUG_APPTEST_GPU_WATCH=0` turns it off. `coreaudiod` and
+`WindowServer` can only be sampled as root, so the `coreaudiod` rung's root
+script samples both into the reading before it restarts the daemon; without
+the prompt the reading records them as null, "needs root".
+
+#### What the stress script found
+
+`scripts/gpu-stress.ts` starts `--n` canaries at the same instant,
+`--rounds` times, optionally with one `/usr/bin/yes` per core (`--load`),
+under the app-test gate, and records each round, with the machine's
+condition, to `~/Library/Application Support/Tug/apptest-stalls/stress/`;
+`--summary` prints a row per condition. On 2026-12-13, with Audio Hijack and
+SoundSource running and the ARK and Parrot HAL plug-ins installed:
+
+| Condition | Canaries | Timed out | GPU processes declared unresponsive | Set up CoreAudio | Slowest pass | Load |
+|---|---|---|---|---|---|---|
+| 8 at once, idle, 3 rounds | 24 | 0 | 0 | 24 of 24 | 737 ms | 6 |
+| 30 at once, every core busy, 6 rounds | 180 | 0 | 0 | 180 of 180 | 2.1 s | 25 on 16 cores (the first run's three rounds read 6, taken before the load had climbed) |
+
+- **Every canary's GPU process set up CoreAudio**, though the page plays no
+  sound: a web view's GPU process registers the HAL plug-ins as it starts,
+  whatever it shows. So every app-test launch passes through the stage the
+  2026-12-13 stalls sat in, and so does every Safari tab's GPU process.
+- **Neither condition reproduced a stall.** Thirty simultaneous starts at a
+  load of 25 slowed the canary about threefold (median 0.6 s idle, 1.7 s
+  loaded) and stayed far inside its 10 s deadline. The 2026-12-13 stalls came
+  at a load near 40 beside `rustc`, so load and simultaneous starts alone, at
+  these levels, are not the trigger; a run with Audio Hijack and SoundSource
+  quit fills the rows that would say whether they are part of it.
+- **Simultaneous starts did not raise timeouts at equal load**: there were
+  none to raise. So the load hold adds no gap between launches.
+
+### An overloaded machine holds launches
+
+Before each launch the recipe asks `scripts/load-hold.ts` whether the
+machine is too busy for another instance: it holds while a build (`rustc`,
+`cargo`, `swift-frontend`, `clang`, `ld`, `xcodebuild`) is running and the
+one-minute load is at least twice the core count, or while the load alone is
+at least two and a half times it. It prints
+`==> holding launches: load 41.0 on 16 cores beside rustc; waiting for it to
+ease (up to 600s).` once, re-asks every 5 s, and prints
+`==> load eased after <s>s; launching.` when it goes. Files already running
+are left alone. A hold that lasts `TUG_APPTEST_LOAD_HOLD_MAX_SECS` (600)
+launches one file and asks again, so a machine that never eases slows a run
+and never stops it. The factors were measured on 16 cores: a core-tier run
+beside an ordinary working day peaked at a load of 28, well under the
+threshold of 40, while the 2026-12-13 stalls came at 40 beside `rustc`.
+`TUG_APPTEST_LOAD_HOLD=0` turns the hold off.
 
 ### Concurrency: one invocation at a time
 
@@ -260,6 +361,10 @@ arc-UI one.
 | `TUG_APPTEST_SELECTION`   | How the run was selected (`changed` \| `all` \| `core` \| `explicit`), recorded in the results ledger. Exported by the delegating recipes; absent, the runner records what the invocation looks like. |
 | `TUG_APPTEST_RESULTS_DB`  | Point the results ledger at another file. Test-isolation only — the real record is machine-global under `~/Library/Application Support/Tug/`. |
 | `TUG_REPO_UNIVERSE`       | The checkout arc verbs resolve inside. Exported by the recipe as the invoking checkout; a test should read it through `universeRoot()` rather than setting it. |
+| `TUG_APPTEST_GPU_CHECK=0` | Turn off the GPU suspect check and its canary — see "A suspected GPU stall is tested" above. |
+| `TUG_APPTEST_GPU_WATCH=0` | Turn off the in-run sampler of GPU processes stalled in CoreAudio setup. |
+| `TUG_APPTEST_LOAD_HOLD=0` | Never hold launches for load — see "An overloaded machine holds launches" above. |
+| `TUG_APPTEST_LOAD_HOLD_MAX_SECS` | The longest one load hold lasts before a file launches anyway (600 unless set). |
 
 ### Reading the output
 

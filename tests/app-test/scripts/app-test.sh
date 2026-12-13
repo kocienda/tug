@@ -303,6 +303,18 @@ tugrust/target/debug/tugtool host sweep --yes --quiet || true
 find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'tug-scratch-*' -exec rm -rf {} + 2>/dev/null || true
 find "$HOME/.claude/projects" -maxdepth 1 -name '*tug-scratch-*' -exec rm -rf {} + 2>/dev/null || true
 
+# The GPU watcher (`scripts/gpu-watch.ts`, started below once the batch is
+# about to launch) is a process meant to outlive the call that started it, so
+# every way out of this recipe stops it. It also stops itself once this shell
+# is gone.
+GPU_WATCH_PIDFILE=""
+stop_gpu_watch() {
+    if [ -n "$GPU_WATCH_PIDFILE" ] && [ -f "$GPU_WATCH_PIDFILE" ]; then
+        kill "$(cat "$GPU_WATCH_PIDFILE")" 2>/dev/null || true
+        rm -f "$GPU_WATCH_PIDFILE"
+    fi
+    return 0
+}
 TMPOUT="$(mktemp -t app-test.XXXXXX)"
 # shellcheck disable=SC2317,SC2329  # invoked by the trap below
 cleanup() {
@@ -311,6 +323,9 @@ cleanup() {
     # separately-running app-debug session continue unaffected
     # (and `instance stop` is identity-checked, so a recycled PID
     # is never signalled).
+    # The recipe has moved into tests/app-test by the time this runs,
+    # and the paths below are the repository root's.
+    cd "$REPO_ROOT" 2>/dev/null || true
     while read -r ID; do
         case "$ID" in "${TUG_APPTEST_ID_PREFIX}-"*)
             tugrust/target/debug/tugtool host instance stop "$ID" --timeout 2 >/dev/null 2>&1 || true ;;
@@ -325,6 +340,7 @@ cleanup() {
     # stopped apptest instances left behind, so a run leaves nothing.
     tugrust/target/debug/tugtool host sweep --yes --quiet || true
     rm -f "$TMPOUT"
+    stop_gpu_watch
 }
 trap cleanup EXIT INT TERM
 
@@ -447,6 +463,8 @@ fi
 # HTTP request, tugcast clears the pending entry, and the dialog's Escape is
 # all that is left to tidy — and take the handoff files with it. Harmless
 # when the answer already landed: the pid is reaped and the files are gone.
+# A trap replaces the one before it, so this one runs the recipe's own
+# `cleanup` too; without it the teardown above never ran at exit.
 # shellcheck disable=SC2317,SC2329  # invoked by the trap below
 cleanup_pending_ask() {
     [ -n "${TUG_APPTEST_ASK_PID:-}" ] && kill "$TUG_APPTEST_ASK_PID" 2>/dev/null
@@ -455,7 +473,7 @@ cleanup_pending_ask() {
         2>/dev/null
     return 0
 }
-trap cleanup_pending_ask EXIT INT TERM
+trap 'cleanup_pending_ask; cleanup' EXIT INT TERM
 
 # Collect the answer to the question raised before the gate. Called just
 # before the first screen-taking test, so the background run has already had
@@ -960,59 +978,246 @@ fi
 
 # The machine's GPU service, asked about before anything launches and again
 # as files finish (`scripts/gpu-health.ts`). When macOS's shared WebKit GPU
-# service wedges it stays wedged until a reboot, every app that shows web
-# content stalls with it, and a runner that keeps launching instances onto it
-# makes it worse and records a batch of reds that say nothing about the code.
-# So at the first wedge the run launches nothing more, lets the files already
-# running finish, and is recorded STOPPED with the reason; its files that did
-# not pass are recorded STALLED, a machine state and not a red.
+# service wedges, every app that shows web content stalls with it, and a
+# runner that keeps launching instances onto it makes it worse and records a
+# batch of reds that say nothing about the code.
 #
-# The evidence is an instance's own page-load stall reading, which an
-# app-test instance writes into TUG_APPTEST_STALL_DIR (forwarded to it like
-# every TUG* variable), or the unified log's GPU-hang signature. The
-# directory outlives the run and the reboot the wedge needs, so a stopped
-# run's readings are still there to read; an empty one is removed at the end.
-# TUG_APPTEST_GPU_CHECK=0 turns the check off.
+# The evidence only ever makes the machine suspect: an instance's own
+# page-load stall reading, which an app-test instance writes into
+# TUG_APPTEST_STALL_DIR (forwarded to it like every TUG* variable), or the
+# unified log's GPU-hang signature, which WebKit also writes for a GPU process
+# it killed and relaunched while the machine was fine. A suspect holds
+# launches, lets the files already running finish, and runs the canary: the
+# `tug-gpu-canary` helper, a tiny page in a fresh process that must load,
+# draw a canvas and snapshot inside a deadline (the same canary the app runs).
+# A pass resumes the run and moves the judged-since mark, so the evidence it
+# answered is not judged again; a canary that cannot run is printed and the
+# run resumes, because a check that cannot run never stops a run. Only a
+# failed canary stops the run: it launches nothing more and is recorded
+# STOPPED with the reason, and its files that did not pass are recorded
+# STALLED, a machine state and not a red.
+#
+# The stall directory outlives the run, so a stopped run's readings are still
+# there to read; an empty one is removed at the end. TUG_APPTEST_GPU_CHECK=0
+# turns the check off. TUG_APPTEST_GPU_FORCE_SUSPECT=1 makes the first check
+# after the first retired file read suspect, a seam for testing the cycle.
+#
+# Each suspect cycle leaves a reading of its own in the stall directory,
+# `suspect-<UTC>/reading.json` (`gpu-health.ts reading`): the hung GPU
+# processes with the stage their logs place them in, the canaries and the
+# rungs, coreaudiod's log, the audio apps and HAL plug-ins, the load, and any
+# samples. The coreaudiod rung's root script samples coreaudiod and
+# WindowServer into it before the restart. While the batch runs,
+# `scripts/gpu-watch.ts` samples a GPU process it sees stalled in CoreAudio
+# setup into `gpu-samples/`, at most three a run; TUG_APPTEST_GPU_WATCH=0
+# turns it off.
 GPU_CHECK="${TUG_APPTEST_GPU_CHECK:-1}"
+export TUG_GPU_CANARY_BIN="$REPO_ROOT_FAST/tugrust/target/debug/tug-gpu-canary"
+if [ "$GPU_CHECK" != 0 ] && [ "${#FILES[@]}" -gt 0 ]; then
+    if ! bash "$REPO_ROOT_FAST/tugrust/scripts/compile-gpu-canary.sh" "$TUG_GPU_CANARY_BIN" >/dev/null 2>&1; then
+        echo "==> the GPU canary helper did not compile; a suspect will resume unjudged."
+    fi
+fi
 if [ -z "${TUG_APPTEST_STALL_DIR:-}" ]; then
     TUG_APPTEST_STALL_DIR="$HOME/Library/Application Support/Tug/apptest-stalls/$(date -u +%Y-%m-%dT%H-%M-%SZ)-${WTSLUG}"
 fi
 export TUG_APPTEST_STALL_DIR
 HALT_REASON=""
+GPU_SUSPECT=""
+GPU_WHY=""
+GPU_FAIL_STAGE=""
+GPU_STALL_STAGE=""
+GPU_HAND=""
+COREAUDIOD_ASKED=""
+GPU_SINCE="$(( $(date +%s) - 600 ))"
+GPU_FORCE_SUSPECT="${TUG_APPTEST_GPU_FORCE_SUSPECT:-}"
 gpu_health() {
     bun scripts/gpu-health.ts "$@" 2>/dev/null || echo ok
 }
-# Halt at the first wedge. `$1` is the position of the file that just
-# retired: the instances' readings are read every time, and the log only
-# after a file that did not pass, which is how a wedge first shows.
-check_halt() {
+# Read the evidence since the judged-since mark. `$1` is the position of the
+# file that just retired: the instances' readings are read every time, and
+# the log only after a file that did not pass, which is how a stall first
+# shows. A suspect is only marked here; `settle_gpu` answers it before the
+# next launch.
+check_gpu() {
     [ -n "$HALT_REASON" ] && return 0
-    [ "$GPU_CHECK" = 0 ] && return 1
+    [ "$GPU_CHECK" = 0 ] && return 0
+    [ -n "$GPU_SUSPECT" ] && return 0
     local row status line
-    row="$(cat "$RUNDIR/f$1.row" 2>/dev/null)"
-    status="${row%%:*}"
-    case "$status" in
-        PASS|SKIP) line="$(gpu_health --no-log --stall-dir "$TUG_APPTEST_STALL_DIR")" ;;
-        *) line="$(gpu_health --since "$START_EPOCH" --stall-dir "$TUG_APPTEST_STALL_DIR")" ;;
-    esac
+    if [ "$GPU_FORCE_SUSPECT" = 1 ]; then
+        GPU_FORCE_SUSPECT=""
+        line=$'suspect\tforced by TUG_APPTEST_GPU_FORCE_SUSPECT'
+    else
+        row="$(cat "$RUNDIR/f$1.row" 2>/dev/null)"
+        status="${row%%:*}"
+        case "$status" in
+            PASS|SKIP) line="$(gpu_health --no-log --since "$GPU_SINCE" --stall-dir "$TUG_APPTEST_STALL_DIR")" ;;
+            *) line="$(gpu_health --since "$GPU_SINCE" --stall-dir "$TUG_APPTEST_STALL_DIR")" ;;
+        esac
+    fi
     case "$line" in
-        wedged*)
-            HALT_REASON="${line#*$'\t'}"
-            echo "==> STOPPING: the GPU service is wedged — ${HALT_REASON}. Launching nothing more; the files already running finish."
-            return 0 ;;
+        suspect*)
+            GPU_SUSPECT=1
+            GPU_WHY="${line#*$'\t'}"
+            echo "==> GPU suspect: ${GPU_WHY}. Holding launches; running the canary when the running files finish." ;;
     esac
-    return 1
+    return 0
+}
+gpu_canary() {
+    bun scripts/gpu-health.ts canary --deadline 10 2>/dev/null || printf 'unknown\tgpu-health.ts did not run\n'
+}
+# Run the canary and act on it. A pass, or a canary that could not run,
+# resumes and moves the judged-since mark. A failure walks the repair ladder
+# before it stops anything (`gpu-health.ts rung`): first kill the GPU
+# processes app-test instances are charged to; then, only when the stall sat
+# in CoreAudio and the prompt has not been raised this run, ask for the
+# administrator password and restart coreaudiod; the canary runs again after
+# each rung, and a pass at any rung resumes. Only a canary that still fails
+# when no rung is left stops the run, naming the canary's stage and the
+# stage the stall was stuck in, read from the hung GPU process's own log.
+# A declined or unanswered prompt stops at once, naming the command to run
+# by hand. `$1` prefixes the stop's reason. TUG_APPTEST_GPU_FORCE_STAGE
+# replaces the stall stage read from the log, a seam for testing the ladder.
+run_canary_cycle() {
+    local line ms gpu_pid stall="" tried="" done_text="" rung out n since="$GPU_SINCE" why="$GPU_WHY" reading_dir
+    local -a canaries=() rungs=()
+    reading_dir="$TUG_APPTEST_STALL_DIR/suspect-$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+    [ -e "$reading_dir" ] && reading_dir="${reading_dir}-$$-${RANDOM}"
+    line="$(gpu_canary)"
+    while :; do
+        canaries+=(--canary "$line")
+        case "$line" in
+            pass*)
+                ms="$(printf '%s' "$line" | cut -f2)"
+                echo "==> GPU canary passed in ${ms} ms${done_text:+ after ${done_text}}; resuming."
+                GPU_SINCE="$(date +%s)"
+                break ;;
+            fail*) ;;
+            *)
+                echo "==> GPU canary could not run (${line#*$'\t'}); resuming."
+                GPU_SINCE="$(date +%s)"
+                break ;;
+        esac
+        GPU_FAIL_STAGE="$(printf '%s' "$line" | cut -f2)"
+        gpu_pid="$(printf '%s' "$line" | cut -f4)"
+        if [ -z "$stall" ]; then
+            if [ -n "${TUG_APPTEST_GPU_FORCE_STAGE:-}" ]; then
+                stall="$TUG_APPTEST_GPU_FORCE_STAGE"
+            else
+                case "$gpu_pid" in
+                    ''|-) out="$(bun scripts/gpu-health.ts stage --since "$GPU_SINCE" 2>/dev/null)" ;;
+                    *) out="$(bun scripts/gpu-health.ts stage --since "$GPU_SINCE" --pid "$gpu_pid" 2>/dev/null)" ;;
+                esac
+                stall="$(printf '%s' "$out" | cut -f1)"
+                [ -n "$stall" ] || stall=unknown
+            fi
+            GPU_STALL_STAGE="$stall"
+        fi
+        rung="$(bun scripts/gpu-health.ts rung --stage "$stall" --tried "${tried}${COREAUDIOD_ASKED:+,coreaudiod}" 2>/dev/null)" || rung=stop
+        case "$rung" in
+            kill-gpu)
+                tried="${tried:+$tried,}kill-gpu"
+                out="$(bun scripts/gpu-health.ts recover kill-gpu 2>/dev/null)" || out=$'unknown\tgpu-health.ts did not run'
+                case "$out" in
+                    killed*) n="$(printf '%s' "$out" | cut -f2)" ;;
+                    *) n=0; echo "==> could not tell which GPU processes are app-test's (${out#*$'\t'})." ;;
+                esac
+                rungs+=(--rung "kill-gpu=${out//$'\t'/ }")
+                echo "==> GPU canary failed at ${GPU_FAIL_STAGE} (stall stage: ${stall}); killed ${n} leftover app-test GPU process(es); trying again."
+                done_text="${done_text:+$done_text and }killing leftover app-test GPU processes" ;;
+            coreaudiod)
+                tried="${tried:+$tried,}coreaudiod"
+                COREAUDIOD_ASKED=1
+                echo "==> GPU canary failed at ${GPU_FAIL_STAGE} (stall stage: ${stall}); asking for an administrator password to restart coreaudiod (up to 120 s)."
+                out="$(bun scripts/gpu-health.ts recover coreaudiod --deadline 120 --reading-dir "$reading_dir" 2>/dev/null)" || out=$'unknown\tgpu-health.ts did not run'
+                rungs+=(--rung "coreaudiod=${out//$'\t'/ }")
+                case "$out" in
+                    declined|timeout)
+                        GPU_HAND=1
+                        HALT_REASON="${1}the canary page could not draw (failed at ${GPU_FAIL_STAGE}) and the password prompt was ${out/timeout/not answered}; the stall was stuck in ${stall}; restart coreaudiod by hand with: sudo killall coreaudiod"
+                        echo "==> STOPPING: ${HALT_REASON}. Launching nothing more."
+                        break ;;
+                    done) ;;
+                    *) echo "==> restarting coreaudiod did not run (${out#*$'\t'}); trying the canary again." ;;
+                esac
+                done_text="${done_text:+$done_text and }restarting coreaudiod" ;;
+            *)
+                HALT_REASON="${1}the canary page could not draw (failed at ${GPU_FAIL_STAGE}) after ${done_text:-no repair}; the stall was stuck in ${stall}"
+                echo "==> STOPPING: ${HALT_REASON}. Launching nothing more."
+                break ;;
+        esac
+        line="$(gpu_canary)"
+    done
+    GPU_SUSPECT=""
+    GPU_WHY=""
+    out="$(bun scripts/gpu-health.ts reading --dir "$reading_dir" --since "$since" --why "$why" "${canaries[@]}" ${rungs[@]+"${rungs[@]}"} 2>/dev/null)" || out=""
+    case "$out" in
+        wrote*) echo "==> GPU reading: ${out#*$'\t'}" ;;
+    esac
+}
+# Answer a suspect before the next launch: wait for every running file of the
+# pool to retire (collecting each as usual), then run the canary. Outside the
+# pool nothing is running, so this only runs the cycle.
+settle_gpu() {
+    [ -n "$GPU_SUSPECT" ] || return 0
+    [ -n "$HALT_REASON" ] && return 0
+    local drained
+    while [ "${pool_running:-0}" -gt 0 ]; do
+        read -r drained <&3
+        collect_file "$drained"
+        pool_running=$((pool_running - 1))
+    done
+    run_canary_cycle ""
 }
 if [ "$GPU_CHECK" != 0 ] && [ "${#FILES[@]}" -gt 0 ]; then
     gpu_line="$(gpu_health --last 10m --stall-dir "$TUG_APPTEST_STALL_DIR")"
     case "$gpu_line" in
-        wedged*)
-            HALT_REASON="before the batch: ${gpu_line#*$'\t'}"
-            echo "==> NOT STARTING: the GPU service is wedged — ${gpu_line#*$'\t'}." ;;
         suspect*)
-            echo "==> GPU health: ${gpu_line#*$'\t'} in the last 10 minutes; starting, and stopping at a second." ;;
+            echo "==> GPU suspect: ${gpu_line#*$'\t'} in the last 10 minutes. Running the canary before the batch."
+            GPU_SUSPECT=1
+            run_canary_cycle "before the batch: "
+            [ -n "$HALT_REASON" ] && echo "==> NOT STARTING." ;;
     esac
 fi
+if [ "$GPU_CHECK" != 0 ] && [ "${TUG_APPTEST_GPU_WATCH:-1}" != 0 ] && [ "${#FILES[@]}" -gt 0 ] && [ -z "$HALT_REASON" ]; then
+    # Started in a subshell so it is not one of this shell's jobs: the pool's
+    # `wait` must not wait on it.
+    GPU_WATCH_PIDFILE="$RUNDIR/gpu-watch.pid"
+    ( bun scripts/gpu-watch.ts --stall-dir "$TUG_APPTEST_STALL_DIR" --parent "$$" >/dev/null 2>&1 &
+      echo $! > "$GPU_WATCH_PIDFILE" )
+fi
+
+# Launches wait while the machine is overloaded (`scripts/load-hold.ts`): a
+# build beside a run, or a load far past the core count, is what bunched the
+# GPU processes up on 2026-12-13. Asked before each launch; while it says
+# hold, re-asked every 5 s, for at most TUG_APPTEST_LOAD_HOLD_MAX_SECS (600)
+# at a time, after which one file launches and it is asked again, so a
+# machine that never eases slows a run and never stops it. Files already
+# running are left alone. TUG_APPTEST_LOAD_HOLD=0 turns it off.
+LOAD_HOLD="${TUG_APPTEST_LOAD_HOLD:-1}"
+LOAD_HOLD_MAX="${TUG_APPTEST_LOAD_HOLD_MAX_SECS:-600}"
+wait_for_load() {
+    [ "$LOAD_HOLD" = 0 ] && return 0
+    [ -n "$HALT_REASON" ] && return 0
+    local line started waited
+    line="$(bun scripts/load-hold.ts 2>/dev/null)" || return 0
+    case "$line" in hold*) ;; *) return 0 ;; esac
+    started="$(date +%s)"
+    echo "==> holding launches: ${line#*$'\t'}; waiting for it to ease (up to ${LOAD_HOLD_MAX}s)."
+    while :; do
+        sleep 5
+        waited=$(( $(date +%s) - started ))
+        line="$(bun scripts/load-hold.ts 2>/dev/null)" || line=go
+        case "$line" in
+            hold*) ;;
+            *) echo "==> load eased after ${waited}s; launching."; return 0 ;;
+        esac
+        if [ "$waited" -ge "$LOAD_HOLD_MAX" ]; then
+            echo "==> load held ${LOAD_HOLD_MAX}s; launching one file and asking again."
+            return 0
+        fi
+    done
+}
 
 START_EPOCH="$(date +%s)"
 [ -n "$PROGRESS" ] && [ -z "$HALT_REASON" ] && echo "==> running ${#FILES[@]} file(s), $JOBS at a time; each reports as it finishes."
@@ -1039,9 +1244,11 @@ if [ "${#BG_QUEUE[@]}" -gt 0 ]; then
             read -r done_pos <&3
             collect_file "$done_pos"
             pool_running=$((pool_running - 1))
-            check_halt "$done_pos"
+            check_gpu "$done_pos"
         fi
+        settle_gpu
         [ -n "$HALT_REASON" ] && break
+        wait_for_load
         pool_seq=$((pool_seq + 1))
         (
             export TUG_APPTEST_ID_PREFIX="${TUG_APPTEST_ID_PREFIX}-f${pool_seq}"
@@ -1056,7 +1263,7 @@ if [ "${#BG_QUEUE[@]}" -gt 0 ]; then
         read -r done_pos <&3
         collect_file "$done_pos"
         pool_running=$((pool_running - 1))
-        check_halt "$done_pos"
+        check_gpu "$done_pos"
     done
     wait
     exec 3<&-
@@ -1069,11 +1276,13 @@ pos=${#BG_QUEUE[@]}
 # The motion tail, strictly one at a time and at an unscaled budget: alone,
 # a motion file has the machine its frame bars were sized for.
 for f in ${MOTION_QUEUE[@]+"${MOTION_QUEUE[@]}"}; do
+    settle_gpu
     [ -n "$HALT_REASON" ] && break
+    wait_for_load
     TUG_APPTEST_TIMEOUT_SCALE=1 run_one_file "$f" "$pos"
     reap_stragglers
     collect_file "$pos"
-    check_halt "$pos"
+    check_gpu "$pos"
     pos=$((pos + 1))
 done
 pos=$(( ${#BG_QUEUE[@]} + ${#MOTION_QUEUE[@]} ))
@@ -1081,6 +1290,7 @@ pos=$(( ${#BG_QUEUE[@]} + ${#MOTION_QUEUE[@]} ))
 # The screen-takers, strictly one at a time. The decision resolves here,
 # after every background file has already run.
 for f in ${FG_QUEUE[@]+"${FG_QUEUE[@]}"}; do
+    settle_gpu
     [ -n "$HALT_REASON" ] && break
     resolve_foreground_decision
     if [ "$FG_DECISION" = "skip" ]; then
@@ -1093,13 +1303,19 @@ for f in ${FG_QUEUE[@]+"${FG_QUEUE[@]}"}; do
         pos=$((pos + 1))
         continue
     fi
+    wait_for_load
     TUG_APPTEST_TIMEOUT_SCALE=1 run_one_file "$f" "$pos"
     reap_stragglers
     collect_file "$pos"
-    check_halt "$pos"
+    check_gpu "$pos"
     pos=$((pos + 1))
     sleep 0.3
 done
+
+# A suspect raised by the last files to retire has no launch ahead of it to
+# answer it, so it is answered here; nothing is running.
+settle_gpu
+stop_gpu_watch
 
 END_EPOCH="$(date +%s)"
 ELAPSED=$((END_EPOCH - START_EPOCH))
@@ -1330,7 +1546,7 @@ for p in ${RED_POS[@]+"${RED_POS[@]}"}; do
     red_history="$(history_line "$f" | sed 's/^ *history: //')"
     [ -n "$red_history" ] && unit_report amend app-test "${f%.test.ts}" --slot "$p" --history "$red_history"
 done
-unit_report finish app-test "${HALT_REASON:+stopped on a wedged GPU service; }$files_passed passed, $((files_failed + files_errored + files_overtime)) failed, $files_stalled stalled"
+unit_report finish app-test "${HALT_REASON:+stopped: GPU canary failed (${GPU_STALL_STAGE}); }$files_passed passed, $((files_failed + files_errored + files_overtime)) failed, $files_stalled stalled"
 
 # The JSON document, when asked for. It is serialized from the SAME arrays
 # the summary above renders — never by re-parsing the printed text — so the
@@ -1542,8 +1758,13 @@ stall_clause=""
 [ "$files_stalled" -gt 0 ] && stall_clause="; $files_stalled stalled"
 [ "$files_overtime" -gt 0 ] && stall_clause="$stall_clause; $files_overtime over the ${BUDGET_SECS}s budget"
 if [ -n "$HALT_REASON" ]; then
-    printf 'VERDICT: STOPPED  (the GPU service is wedged; %d/%d files green, %d not launched; restart the Mac and run again)\n' \
-        "$files_passed" "$files_ran" "${#NOT_LAUNCHED[@]}"
+    if [ -n "$GPU_HAND" ]; then
+        remedy="run sudo killall coreaudiod, or restart the Mac, and run again"
+    else
+        remedy="restart the Mac and run again"
+    fi
+    printf 'VERDICT: STOPPED  (the GPU canary failed after in-place recovery, stuck in %s; %d/%d files green, %d not launched; %s)\n' \
+        "$GPU_STALL_STAGE" "$files_passed" "$files_ran" "${#NOT_LAUNCHED[@]}" "$remedy"
     exit 1
 elif [ "$files_failed" -eq 0 ] && [ "$files_errored" -eq 0 ] && [ -z "$stall_clause" ]; then
     printf 'VERDICT: PASS  (%d/%d files green%s; %d/%d tests passed)\n' \

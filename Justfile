@@ -1931,6 +1931,8 @@ build-app:
     echo "==> [1/5] Rust debug binaries"
     report_phase 0
     (cd tugrust && cargo build -p tugcast -p tugexec -p tugtool -p tugrelaunch -p tugbank)
+    # The app-test runner's GPU canary helper, checkout-only (never bundled).
+    bash tugrust/scripts/compile-gpu-canary.sh tugrust/target/debug/tug-gpu-canary
     bash tugrust/scripts/compile-tugcode.sh tugrust/target/debug/tugcode
     bash tugrust/scripts/compile-tugembed.sh tugrust/target/debug/tugembed
 

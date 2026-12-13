@@ -1172,16 +1172,18 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     // MARK: - The GPU-wedge notice
 
     /// Say that the Mac's graphics service is stuck, and stop loading into
-    /// it. Tug cannot clear the state — only a restart of the Mac does — so
-    /// the notice names the remedy rather than leaving a frozen splash or a
+    /// it. Mounted only when the canary failed — hangs alone ask the canary
+    /// and never reach here — so the notice names the stage the canary page
+    /// stopped at and the remedy, rather than leaving a frozen splash or a
     /// blank window for the user to puzzle over. In the splash while the
     /// launch is still waiting; over the deck once the interface is up.
-    private func mountWedgeNotice() {
+    private func mountWedgeNotice(failedStage: GpuCanaryStage) {
         guard !wedgeNoticeMounted else { return }
         wedgeNoticeMounted = true
         webView.stopLoading()
         TugLog.error("stall", "graphics service wedged — not reloading; notice shown", [
             TugLog.field("during", spinnerView != nil ? "launch" : "session"),
+            TugLog.field("stage", failedStage.rawValue),
         ])
 
         let title = NSTextField(labelWithString: "The Mac's graphics service is stuck.")
@@ -1189,9 +1191,10 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         title.alignment = .center
 
         let detail = NSTextField(wrappingLabelWithString:
-            "The macOS service that draws web content has stopped responding. "
-            + "It is not only Tug: Safari and other apps may not draw pages either. "
-            + "Tug cannot clear this, and restarting the Mac does. "
+            "A small test page could not draw (it stopped at the \(failedStage.rawValue) stage), "
+            + "so the macOS service that draws web content is not responding. "
+            + "Safari and other apps may not draw pages either. "
+            + "Restarting the Mac clears it. "
             + "A reading of what the machine was doing has been saved."
         )
         detail.font = NSFont.systemFont(ofSize: 12)
@@ -1248,8 +1251,8 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     }
 
     /// Take the notice down, forget the evidence, and load the interface
-    /// again. A service that is still stuck says so again after two more
-    /// hangs; one that recovered loads.
+    /// again. A service that is still stuck asks the canary again after two
+    /// more hangs; one that recovered loads.
     @objc private func retryAfterWedge() {
         wedgeNoticeMounted = false
         pageLoadStallWatch.clearWedge()
@@ -2379,13 +2382,43 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     }
 
     /// Act on what the stall watch made of a navigation event: take the
-    /// reading it asked for, and on a wedge stop loading and say so.
+    /// reading it asked for, and on a second hang ask the canary.
     private func handleStallEvent(_ event: PageLoadStallEvent) {
         if let trigger = event.reading {
             takeStallReading(trigger)
         }
-        if event.verdict == .wedged {
-            mountWedgeNotice()
+        if event.verdict == .needsCanary {
+            runWedgeCanary()
+        }
+    }
+
+    /// Ask the canary whether the graphics service is stuck. While it runs
+    /// the watch holds reloads; a pass loads the interface again, and only a
+    /// failure mounts the notice.
+    private func runWedgeCanary() {
+        TugLog.warn("stall", "two hangs in the window — running the GPU canary")
+        GpuCanary.run(deadline: GpuCanary.defaultDeadline) { [weak self] result in
+            guard let self else { return }
+            TugLog.warn("stall", "GPU canary finished", [
+                TugLog.field("result", result.outcome.passed ? "pass" : "fail"),
+                TugLog.field("stage", result.outcome.failedStage?.rawValue ?? "-"),
+                TugLog.field("ms", Int(result.outcome.elapsed * 1000)),
+                TugLog.field("detail", result.detail),
+            ])
+            let verdict = self.pageLoadStallWatch.canaryFinished(
+                passed: result.outcome.passed,
+                at: CFAbsoluteTimeGetCurrent()
+            )
+            switch verdict {
+            case .healthy?:
+                if let url = self.interfaceRetryURL() {
+                    self.loadURL(url)
+                }
+            case .wedged?:
+                self.mountWedgeNotice(failedStage: result.outcome.failedStage ?? .snapshot)
+            default:
+                break
+            }
         }
     }
 
@@ -2609,12 +2642,13 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         if bodies?.webContentProcessDidTerminate(webView) == true { return }
         // A content process dying under a navigation is the other face of a
         // wedged GPU service; read the machine before the reload adds to it.
-        // A second hang inside the window is the wedge itself, and a reload
-        // into a stuck graphics service only adds to its load.
+        // A second hang inside the window asks the canary, and while it runs
+        // — or once it has failed — a reload into a graphics service that may
+        // be stuck only adds to its load.
         handleStallEvent(pageLoadStallWatch.contentProcessTerminated(at: CFAbsoluteTimeGetCurrent()))
-        if pageLoadStallWatch.isWedged {
-            NSLog("MainWindow: WebContent process terminated with the graphics service wedged — not reloading")
-            TugLog.error("webview", "WebContent process terminated with the graphics service wedged — not reloading")
+        if pageLoadStallWatch.isHolding {
+            NSLog("MainWindow: WebContent process terminated while the GPU canary runs or has failed — not reloading")
+            TugLog.error("webview", "WebContent process terminated while the GPU canary runs or has failed — not reloading")
             return
         }
         let now = Date()

@@ -13,17 +13,21 @@ import Foundation
 // does get: a navigation running past its budget, and a content process
 // terminating while a navigation is in flight.
 //
-// The same signals decide the wedge. One hang — one overrun, or one
-// terminated content process — only raises suspicion, because WebKit can
-// recover from one and today's single reload is the right answer to it. A
-// second within the window, with no healthy load between them, is a wedge:
-// the machine's graphics service is stuck, a reload only adds to its load,
-// and the honest act is to stop and say so.
+// The same signals make the machine suspect, and never more. One hang —
+// one overrun, or one terminated content process — is recovered from by
+// today's single reload. A second within the window, with no healthy load
+// between them, asks the canary: a tiny page in a fresh web view that must
+// load, draw a canvas and read a pixel back, and snapshot, inside a deadline
+// (`GpuCanary`). Hangs alone are not proof — WebKit kills and relaunches a
+// GPU process that stalls for its own reasons, and the machine is fine — so
+// only a canary that fails is a wedge: then the graphics service is stuck, a
+// reload only adds to its load, and the honest act is to stop and say so.
+// While the canary runs the window reloads nothing.
 //
 // This type is the whole decision and nothing else — no clock, no timer,
 // no IO — so it is tested over plain numbers. The window feeds it the
 // navigation's events with the time they happened, takes a reading when it
-// says to, and stops reloading when it says the service is wedged.
+// says to, runs the canary when it asks, and stops reloading while it holds.
 
 /// What made the watch ask for a reading.
 enum PageLoadStallTrigger: Equatable {
@@ -59,7 +63,9 @@ enum GpuWedgeVerdict: Equatable {
     case healthy
     /// One hang since the last healthy load: recover as usual.
     case suspect
-    /// A second hang inside the window: stop reloading and say so.
+    /// A second hang inside the window: hold reloads and run the canary.
+    case needsCanary
+    /// The canary failed: stop reloading and say so.
     case wedged
 }
 
@@ -114,6 +120,14 @@ struct PageLoadStallWatch {
     /// into by the next termination.
     private(set) var isWedged = false
 
+    /// Whether a canary was asked for and has not finished. Hangs while it
+    /// runs ask for no second one.
+    private(set) var canaryPending = false
+
+    /// Whether the window must not reload: the service is wedged, or the
+    /// canary deciding whether it is has not finished.
+    var isHolding: Bool { isWedged || canaryPending }
+
     init(budget: TimeInterval = PageLoadStallWatch.loadBudget, window: TimeInterval = PageLoadStallWatch.wedgeWindow) {
         self.budget = budget
         self.window = window
@@ -142,11 +156,29 @@ struct PageLoadStallWatch {
         return PageLoadStallEvent(reading: fire(.finishedLate(elapsed: elapsed)), verdict: verdict)
     }
 
-    /// Forget the hangs and the wedge: the user asked to try again, or a
-    /// healthy load said it is over. The next hang only raises suspicion.
+    /// Forget the hangs, the canary and the wedge: the user asked to try
+    /// again, or a healthy load said it is over. The next hang only raises
+    /// suspicion.
     mutating func clearWedge() {
         hangs = []
         isWedged = false
+        canaryPending = false
+    }
+
+    /// The canary the watch asked for finished. A pass clears the hangs, so
+    /// the next one is only a suspicion again; a failure is the wedge. A
+    /// canary whose question was already settled — a healthy load or a
+    /// retry cleared the watch while it ran — changes nothing and returns
+    /// `nil`.
+    mutating func canaryFinished(passed: Bool, at now: TimeInterval) -> GpuWedgeVerdict? {
+        guard canaryPending else { return nil }
+        canaryPending = false
+        if passed {
+            hangs = []
+            return .healthy
+        }
+        isWedged = true
+        return .wedged
     }
 
     /// The navigation failed. A failure is not a stall — the launch screen
@@ -177,18 +209,83 @@ struct PageLoadStallWatch {
         return PageLoadStallEvent(reading: fire(.terminatedDuringLoad(elapsed: now - started)), verdict: verdict)
     }
 
-    /// Count a hang, and say what the hangs inside the window add up to.
+    /// Count a hang, and say what the hangs inside the window add up to:
+    /// a second asks the canary once, and only the canary's failure wedges.
     private mutating func hang(at now: TimeInterval) -> GpuWedgeVerdict {
         hangs = hangs.filter { now - $0 <= window }
         hangs.append(now)
-        if hangs.count >= 2 { isWedged = true }
-        return isWedged ? .wedged : .suspect
+        if isWedged { return .wedged }
+        if canaryPending { return .suspect }
+        if hangs.count >= 2 {
+            canaryPending = true
+            return .needsCanary
+        }
+        return .suspect
     }
 
     private mutating func fire(_ trigger: PageLoadStallTrigger) -> PageLoadStallTrigger? {
         guard !incidentRead else { return nil }
         incidentRead = true
         return trigger
+    }
+}
+
+/// The stages a GPU canary passes through, in order. `rawValue` is the name
+/// the helper prints and the runner reads.
+enum GpuCanaryStage: String, CaseIterable, Equatable {
+    /// The page finished loading.
+    case load
+    /// The page filled a canvas and read its pixel back through the GPU
+    /// process, and the pixel was right.
+    case canvas
+    /// A snapshot of the web view came back.
+    case snapshot
+}
+
+/// How one canary went.
+struct GpuCanaryOutcome: Equatable {
+    var passed: Bool
+    /// The first stage that did not complete, or `nil` on a pass.
+    var failedStage: GpuCanaryStage?
+    var elapsed: TimeInterval
+}
+
+/// The canary's progress through its stages, apart from the web view that
+/// drives it, so the verdict is tested over plain values.
+struct GpuCanaryProgress: Equatable {
+    /// The pixel the canary page fills its canvas with, as RGBA bytes.
+    static let expectedPixel = [0, 128, 255, 255]
+
+    private(set) var done: Set<GpuCanaryStage> = []
+    /// The pixel the page read back, when it posted one.
+    private(set) var pixel: [Int]?
+
+    mutating func loaded() { done.insert(.load) }
+
+    mutating func drew(pixel: [Int]) {
+        self.pixel = pixel
+        if pixel == GpuCanaryProgress.expectedPixel { done.insert(.canvas) }
+    }
+
+    mutating func snapshotted(ok: Bool) {
+        if ok { done.insert(.snapshot) }
+    }
+
+    /// The first stage not yet complete, in order.
+    var firstMissing: GpuCanaryStage? {
+        GpuCanaryStage.allCases.first { !done.contains($0) }
+    }
+
+    /// The verdict: a pass only when every stage completed inside the
+    /// deadline. A canary that finished its stages too late fails at the last.
+    func result(elapsed: TimeInterval, deadline: TimeInterval) -> GpuCanaryOutcome {
+        if let missing = firstMissing {
+            return GpuCanaryOutcome(passed: false, failedStage: missing, elapsed: elapsed)
+        }
+        if elapsed > deadline {
+            return GpuCanaryOutcome(passed: false, failedStage: GpuCanaryStage.allCases.last, elapsed: elapsed)
+        }
+        return GpuCanaryOutcome(passed: true, failedStage: nil, elapsed: elapsed)
     }
 }
 

@@ -38,7 +38,7 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 
 const CARD = "A";
-const INPUT = 'input[readonly][value="Read-only with value"]';
+const INPUT = 'input[value="Validation: valid"]';
 const MENU = '[data-slot="tug-editor-context-menu"]';
 const LOOK_UP = `${MENU} [data-item-action="look-up-in-dictionary"]`;
 
@@ -61,11 +61,11 @@ function oneCard() {
   };
 }
 
-/** Select "value" inside the read-only input, so the menu has a word to define. */
+/** Select "valid" inside the gallery's valid input, so the menu has a five-letter word to define. */
 const SELECT_WORD = `(function () {
   var input = document.querySelector(${JSON.stringify(INPUT)});
   if (input === null) return false;
-  var at = input.value.indexOf("value");
+  var at = input.value.indexOf("valid");
   input.scrollIntoView({ block: "center" });
   input.focus();
   input.setSelectionRange(at, at + 5);
