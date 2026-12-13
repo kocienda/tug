@@ -419,9 +419,9 @@ export function GalleryTugLinearGauge(): React.ReactElement {
           slow step, which reads caution from its first millisecond.
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "28rem" }}>
-          <TugLinearGauge face="rail" min={0} max={1000} value={420} aria-hidden />
-          <TugLinearGauge face="rail" min={0} max={1000} value={610} fillTone="info" aria-hidden />
-          <TugLinearGauge face="rail" min={0} max={1000} value={880} thresholds={{ caution: 0 }} aria-hidden />
+          <TugLinearGauge variant="rail" min={0} max={1000} value={420} aria-hidden />
+          <TugLinearGauge variant="rail" min={0} max={1000} value={610} fillTone="info" aria-hidden />
+          <TugLinearGauge variant="rail" min={0} max={1000} value={880} thresholds={{ caution: 0 }} aria-hidden />
         </div>
       </div>
     </div>

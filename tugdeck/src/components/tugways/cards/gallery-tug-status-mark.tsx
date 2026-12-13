@@ -28,7 +28,7 @@ function Row({ statuses }: { statuses: string[] }) {
     <div style={rowStyle}>
       {statuses.map((status) => (
         <span key={status} style={cellStyle}>
-          <TugStatusMark status={status} />
+          <TugStatusMark state={status} />
           <TugLabel size="2xs" volume="calm">{JSON.stringify(status)}</TugLabel>
         </span>
       ))}

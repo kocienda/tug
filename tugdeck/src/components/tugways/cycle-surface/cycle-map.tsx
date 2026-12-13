@@ -511,7 +511,7 @@ function CycleMapPlane({
                 style={place}
                 onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
               >
-                <TugSeal shape="tile" hue={seriesOf(sketch?.hue)} className="tug-cycle-map-seal-face">
+                <TugSeal variant="tile" hue={seriesOf(sketch?.hue)} className="tug-cycle-map-seal-face">
                   {letter}
                 </TugSeal>
                 {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}

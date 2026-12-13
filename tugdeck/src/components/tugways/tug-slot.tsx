@@ -6,7 +6,7 @@
  * its number centered. It is never ghosted — a slot with no card in it is still
  * a card-shaped rectangle, because an invisible slot stops evoking a pane.
  *
- * Three resting looks, on the `state` axis:
+ * Three resting looks, on the `variant` axis:
  *
  *  - `"rest"` — the position is empty. A quiet tinted card.
  *  - `"outlined"` — a card is here, but it is not the one on top.
@@ -51,13 +51,13 @@ import type { TugButtonEmphasis, TugButtonRole } from "./internal/tug-button";
  * ---------------------------------------------------------------------------*/
 
 /** A slot's resting look — what the position currently holds. */
-export type TugSlotState = "rest" | "outlined" | "filled";
+export type TugSlotVariant = "rest" | "outlined" | "filled";
 
 /** Slot size. `sm` is the in-row control; `md` is the exemplar. */
 export type TugSlotSize = Extract<TugSize, "sm" | "md">;
 
 /** The `TugButton` emphasis each resting look composes. */
-const STATE_EMPHASIS: Record<TugSlotState, TugButtonEmphasis> = {
+const VARIANT_EMPHASIS: Record<TugSlotVariant, TugButtonEmphasis> = {
   // Tinted, not ghost: an empty slot still paints a card-shaped surface.
   rest: "tinted",
   outlined: "outlined",
@@ -72,9 +72,9 @@ const SLOT_ROLE: TugButtonRole = "action";
 export type TugSlotForm = "exemplar" | "control";
 
 /**
- * The one class a slot of `form` paints `state` through.
+ * The one class a slot of `form` paints `variant` through.
  *
- * A slot's `data-state` is the fact; this is the look. It lives here because
+ * A slot's `data-variant` is the fact; this is the look. It lives here because
  * which class carries a resting look is `TugSlot`'s own knowledge: the exemplar
  * span wears this file's vocabulary, and the control form wears the compound
  * emphasis × role class `TugButton` composes — taken from that component rather
@@ -83,10 +83,10 @@ export type TugSlotForm = "exemplar" | "control";
  * `TugSlotLayout` calls this when it projects live looks onto children it
  * rendered. Nothing outside the pair should need it.
  */
-export function tugSlotLookClass(state: TugSlotState, form: TugSlotForm): string {
+export function tugSlotLookClass(variant: TugSlotVariant, form: TugSlotForm): string {
   return form === "exemplar"
-    ? `tug-slot-exemplar-${state}`
-    : tugButtonEmphasisClass(STATE_EMPHASIS[state], SLOT_ROLE);
+    ? `tug-slot-exemplar-${variant}`
+    : tugButtonEmphasisClass(VARIANT_EMPHASIS[variant], SLOT_ROLE);
 }
 
 /* ---------------------------------------------------------------------------
@@ -99,10 +99,10 @@ export interface TugSlotProps
   number: number;
   /**
    * Resting look.
-   * @selector [data-state="rest"] | [data-state="outlined"] | [data-state="filled"]
+   * @selector [data-variant="rest"] | [data-variant="outlined"] | [data-variant="filled"]
    * @default "rest"
    */
-  state?: TugSlotState;
+  variant?: TugSlotVariant;
   /**
    * Size.
    * @selector .tug-slot-size-sm | .tug-slot-size-md
@@ -148,7 +148,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
   function TugSlot(
     {
       number,
-      state = "rest",
+      variant = "rest",
       size = "md",
       action,
       value,
@@ -172,18 +172,15 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
         <span
           ref={ref as React.Ref<HTMLSpanElement>}
           data-slot="tug-slot"
-          className={cn(classes, `tug-slot-exemplar-${state}`)}
+          className={cn(classes, `tug-slot-exemplar-${variant}`)}
           {...rest}
           data-exemplar="true"
           aria-hidden="true"
-          /* AFTER the spread, and that is the point. `data-state` is the slot's
-             own fact — the one `TugSlotLayout` projects onto and every test
-             reads the arrangement from — and a wrapper composing BEHAVIOR onto
-             this element must not be able to overwrite it. Radix's
-             `Popover.Trigger` stamps its own `data-state="open"|"closed"` on
-             whatever it is given, which silently turned a slot's resting look
-             into the popup's open state on the one mount that wears both. */
-          data-state={state}
+          /* AFTER the spread, and that is the point. `data-variant` is the
+             slot's own fact — the one `TugSlotLayout` projects onto and every
+             test reads the arrangement from — and a wrapper composing BEHAVIOR
+             onto this element must not be able to overwrite it. */
+          data-variant={variant}
         >
           {number}
         </span>
@@ -194,7 +191,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
       <TugButton
         ref={ref as React.Ref<HTMLButtonElement>}
         subtype="text"
-        emphasis={STATE_EMPHASIS[state]}
+        emphasis={VARIANT_EMPHASIS[variant]}
         role={SLOT_ROLE}
         size="2xs"
         rounded="none"
@@ -210,7 +207,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
         {...(rest as Record<string, unknown>)}
         /* See the exemplar branch: the fact outranks anything a wrapper spreads
            over it. */
-        data-state={state}
+        data-variant={variant}
       >
         {number}
       </TugButton>

@@ -1100,7 +1100,7 @@ size?: TugInputSize
 validation?: TugInputValidation
 focusStyle?: "background" | "ring"
 emphasis?: TugInputEmphasis
-borderless?: boolean
+showBorder?: boolean
 componentStatePreservationKey?: string
 focusGroup?: string
 focusOrder?: number
@@ -1175,7 +1175,7 @@ iconTone?: TugLabelIconTone
 ### TugLinearGaugeProps extends `TugGaugeBaseProps`
 
 ```ts
-face?: TugLinearGaugeFace
+variant?: TugLinearGaugeVariant
 ```
 
 ## tug-link
@@ -1404,7 +1404,7 @@ lineWrap?: boolean
 markdownTextStyling?: boolean
 fontSize?: string
 disabled?: boolean
-borderless?: boolean
+showBorder?: boolean
 focusStyle?: TugTextEditorFocusStyle
 tabMovesFocus?: boolean
 focusGroup?: string
@@ -1454,7 +1454,7 @@ shortenNextExit(ms: number): void
 ```ts
 open: boolean
 exit?: "fade" | "none"
-chrome?: "alert" | "plain"
+variant?: "alert" | "plain"
 role?: "alertdialog" | "dialog"
 overlayClassName?: string
 overlaySlot?: string
@@ -1638,7 +1638,7 @@ children?: React.ReactNode
 ```ts
 title?: string
 icon?: React.ReactNode
-kind?: TugPopupListKind
+variant?: TugPopupListVariant
 footer?: React.ReactNode
 layout?: TugPopupListLayout
 ```
@@ -1745,7 +1745,7 @@ open: () => void
 ### TugPressableProps extends `Omit<TugButtonProps, "unstyled" | "emphasis" | "size" | "rounded" | "minWidth" | "onClick">`
 
 ```ts
-look?: TugPressableLook
+variant?: TugPressableVariant
 onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void
 ```
 
@@ -1805,8 +1805,8 @@ pressed?: boolean
 ```ts
 icon: React.ReactNode
 label?: React.ReactNode
-subject?: React.ReactNode
-meta?: React.ReactNode
+description?: React.ReactNode
+detail?: React.ReactNode
 tone?: TugQuietLineTone
 ```
 
@@ -1897,7 +1897,7 @@ children?: React.ReactNode
 
 ```ts
 hue?: number
-shape?: TugSealShape
+variant?: TugSealVariant
 "data-slot"?: string
 ```
 
@@ -2274,7 +2274,7 @@ focusPolicy?: FocusPolicy
 
 ```ts
 number: number
-state?: TugSlotState
+variant?: TugSlotVariant
 size?: TugSlotSize
 action?: TugAction
 value?: unknown
@@ -2314,14 +2314,14 @@ tone?: TugSlotBadgeTone
 
 ```ts
 element: HTMLSpanElement | null
-setStates(states: readonly TugSlotState[]): void
+setVariants(variants: readonly TugSlotVariant[]): void
 ```
 
 ### TugSlotLayoutProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "onSelect" | "children">`
 
 ```ts
 count: number
-states?: readonly TugSlotState[]
+variants?: readonly TugSlotVariant[]
 action?: TugAction
 senderId?: string
 disabled?: boolean
@@ -2398,7 +2398,7 @@ children?: React.ReactNode
 ### TugStatusMarkProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-status: string
+state: string
 ```
 
 ## tug-step-fraction
@@ -2426,7 +2426,7 @@ total: number
 
 ```ts
 stepKey?: string
-status: TugStepRowStatus
+state: TugStepRowState
 label: string
 detail?: ReactNode
 body?: ReactNode
@@ -2587,7 +2587,7 @@ paintMirrorAsInactive(publish: (range: Range | null) => void, state?: TugTextEdi
 ```ts
 className?: string
 focusStyle?: TugTextEditorFocusStyle
-borderless?: boolean
+showBorder?: boolean
 suppressCardEngineHooks?: boolean
 returnAction?: InputAction
 numpadEnterAction?: InputAction

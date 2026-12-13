@@ -151,7 +151,7 @@ describe.skipIf(!SHOULD_RUN)("AT0817: an app-modal leaves by its exit and frees 
         await openSetup(app, overlay);
         expect(
           await overlay.evalJS<string | null>(
-            `document.querySelector(${JSON.stringify(SIGNIN_ROW)})?.getAttribute("data-status") ?? null`,
+            `document.querySelector(${JSON.stringify(SIGNIN_ROW)})?.getAttribute("data-state") ?? null`,
           ),
           "this test needs a logged-in machine",
         ).toBe("done");

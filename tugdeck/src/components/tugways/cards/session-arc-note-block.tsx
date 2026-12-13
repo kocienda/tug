@@ -151,7 +151,7 @@ export function ArcNoteLine({
       <TugQuietLine
         icon={<Glyph size={16} aria-hidden="true" />}
         label={head}
-        subject={
+        description={
           subject !== null ? <span data-tugx-findable="">{subject}</span> : undefined
         }
         tone="primary"

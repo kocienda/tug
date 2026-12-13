@@ -177,15 +177,15 @@ body {
 
 /* ---- Borderless ---- */
 
-.tug-text-editor[data-borderless] {
+.tug-text-editor[data-show-border="false"] {
   border-color: transparent;
 }
 
-.tug-text-editor[data-borderless]:hover:not([data-focused]):not([data-disabled]):not([data-readonly]) {
+.tug-text-editor[data-show-border="false"]:hover:not([data-focused]):not([data-disabled]):not([data-readonly]) {
   border-color: transparent;
 }
 
-.tug-text-editor[data-borderless][data-focused][data-focus-style="background"] {
+.tug-text-editor[data-show-border="false"][data-focused][data-focus-style="background"] {
   border-color: transparent;
 }
 
@@ -334,7 +334,7 @@ body {
  * by source order. The outline is unaffected (borderless doesn't
  * touch outline). */
 /* @tug-renders-on: --tug7-surface-field-primary-normal-plain-rest */
-.tug-text-editor[data-borderless][data-drop-active] {
+.tug-text-editor[data-show-border="false"][data-drop-active] {
   border-color: var(--tug7-element-highlight-stroke-normal-drop-rest);
 }
 

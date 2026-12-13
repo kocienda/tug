@@ -19,7 +19,7 @@
   cursor: pointer;
 }
 
-:where(.tug-pressable[data-look="link"]) {
+:where(.tug-pressable[data-variant="link"]) {
   text-align: start;
   vertical-align: baseline;
 }

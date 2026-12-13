@@ -1120,7 +1120,7 @@ const QuestionFreeText: React.FC<QuestionFreeTextProps> = ({
         deferToDefaultButton={false}
         // The field wears the substrate's own frame (the standalone form),
         // not a borderless embed in someone else's well.
-        borderless={false}
+        showBorder
         lineWrap
         maxRows={FREE_TEXT_MAX_ROWS}
         // Tab belongs to the dialog's cycle, not to indentation: the action
@@ -2265,7 +2265,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         onSubmit={respondDecline}
         placeholder="Type your reply to Claude…"
         fontSize="var(--tugx-question-field-size)"
-        borderless={false}
+        showBorder
         lineWrap
         maxRows={10}
         tabMovesFocus

@@ -10,11 +10,11 @@
 
 import React from "react";
 
-import { TugSlot, type TugSlotSize, type TugSlotState } from "@/components/tugways/tug-slot";
+import { TugSlot, type TugSlotSize, type TugSlotVariant } from "@/components/tugways/tug-slot";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
-const STATES: TugSlotState[] = ["rest", "outlined", "filled"];
+const VARIANTS: TugSlotVariant[] = ["rest", "outlined", "filled"];
 const SIZES: TugSlotSize[] = ["sm", "md"];
 
 const rowStyle: React.CSSProperties = { display: "flex", gap: "8px", alignItems: "center" };
@@ -27,8 +27,8 @@ export function GalleryTugSlot() {
           <div className="cg-section">
             <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`size="${size}"`}</TugLabel>
             <div style={rowStyle}>
-              {STATES.map((state, i) => (
-                <TugSlot key={state} number={i} state={state} size={size} aria-label={`Slot ${i + 1}, ${state}`} />
+              {VARIANTS.map((variant, i) => (
+                <TugSlot key={variant} number={i} variant={variant} size={size} aria-label={`Slot ${i + 1}, ${variant}`} />
               ))}
             </div>
           </div>
@@ -39,8 +39,8 @@ export function GalleryTugSlot() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={rowStyle}>
-          {STATES.map((state, i) => (
-            <TugSlot key={state} number={i} state={state} disabled aria-label={`Slot ${i + 1}, disabled`} />
+          {VARIANTS.map((variant, i) => (
+            <TugSlot key={variant} number={i} variant={variant} disabled aria-label={`Slot ${i + 1}, disabled`} />
           ))}
         </div>
       </div>

@@ -423,7 +423,7 @@ export function ModalInputDialog({
       // The consumer mounts the dialog only while open; its own fade
       // (`closeWith`) runs before the unmount, so the panel adds none.
       exit="none"
-      chrome="plain"
+      variant="plain"
       role="dialog"
       // The engine's Escape ladder, ⌘. and `cancelDialog` all run the same
       // fade-then-dismiss. `kbf: false` is the typing-first carve-out: the

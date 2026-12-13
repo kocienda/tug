@@ -226,7 +226,7 @@ function SessionBeatHistory({
     <TugPopupListFrame
       ref={frameRef}
       title="Recent beats"
-      kind="item"
+      variant="item"
       className="session-beat-history"
       data-slot="session-beat-history"
     >
@@ -505,7 +505,7 @@ function TelemetryFolderLink({
   return (
     <TugPressable
       ref={lineRef}
-      look="link"
+      variant="link"
       className="session-masthead-telemetry-directory"
       data-path={path}
       title={note === undefined ? path : `${path}\n${note}`}
@@ -1115,7 +1115,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
         <TugPopoverContent side="bottom" align="end" sideOffset={8} showArrow>
           <TugPopupListFrame
             title="Session Summary"
-            kind="item"
+            variant="item"
             className="session-masthead-telemetry"
             data-slot="session-masthead-telemetry"
           >

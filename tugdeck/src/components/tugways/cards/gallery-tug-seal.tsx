@@ -37,9 +37,9 @@ export function GalleryTugSeal() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tile</TugLabel>
         <div style={ROW}>
-          <TugSeal shape="tile">A</TugSeal>
+          <TugSeal variant="tile">A</TugSeal>
           {HUES.map((hue) => (
-            <TugSeal key={hue} shape="tile" hue={hue}>
+            <TugSeal key={hue} variant="tile" hue={hue}>
               {String.fromCharCode(64 + hue)}
             </TugSeal>
           ))}

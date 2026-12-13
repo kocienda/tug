@@ -218,12 +218,12 @@ export interface TugTextEditorProps
    */
   focusStyle?: TugTextEditorFocusStyle;
   /**
-   * Suppress the host wrapper's border. For embedding in compound
+   * Draw the host wrapper's border. Set `false` for embedding in compound
    * components where the parent owns the border treatment.
-   * @default false
-   * @selector .tug-text-editor[data-borderless]
+   * @default true
+   * @selector .tug-text-editor[data-show-border="false"]
    */
-  borderless?: boolean;
+  showBorder?: boolean;
   /**
    * Do NOT register this editor's `paintMirrorAsActive` engine hooks with the
    * enclosing card. Set for a TRANSIENT, in-list editor (e.g. the Jots card jot

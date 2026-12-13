@@ -78,7 +78,7 @@ const badgesInPage = (skipStandIns: boolean): string => `(function () {
     return {
       paneId: pane === null ? "" : pane.getAttribute("data-pane-id"),
       digit: chip === null ? "" : chip.textContent,
-      state: chip === null ? "" : chip.getAttribute("data-state"),
+      variant: chip === null ? "" : chip.getAttribute("data-variant"),
     };
   });
 })()`;
@@ -107,8 +107,8 @@ export async function chromeCards(app: App): Promise<Map<string, string>> {
  */
 export async function readBadges(
   app: App,
-): Promise<{ paneId: string; digit: string; state: string }[]> {
-  type Badge = { paneId: string; digit: string; state: string };
+): Promise<{ paneId: string; digit: string; variant: string }[]> {
+  type Badge = { paneId: string; digit: string; variant: string };
   const out: Badge[] = [...(await app.evalJS<Badge[]>(badgesInPage(true)))];
   for (const [paneId, cardId] of await chromeCards(app)) {
     for (const b of await app.body(cardId).evalJS<Badge[]>(badgesInPage(false))) out.push({ ...b, paneId });

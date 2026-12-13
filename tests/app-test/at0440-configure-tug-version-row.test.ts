@@ -222,7 +222,7 @@ describe.skipIf(!SHOULD_RUN)("AT0440: the install row reports its version", () =
         const cta = await overlay.evalJS<string>(text(INSTALL_CTA));
         const hasCheck = await overlay.evalJS<boolean>(present(INSTALL_CHECK));
         const status = await overlay.evalJS<string>(
-          `document.querySelector(${JSON.stringify(INSTALL_ROW)}).getAttribute("data-status")`,
+          `document.querySelector(${JSON.stringify(INSTALL_ROW)}).getAttribute("data-state")`,
         );
         note(`at0440 too-old row: ${JSON.stringify({ detail, cta, status })}`);
 

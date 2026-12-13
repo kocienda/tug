@@ -14,11 +14,11 @@
 import React from "react";
 
 import { TugSlotLayout } from "@/components/tugways/tug-slot-layout";
-import type { TugSlotState } from "@/components/tugways/tug-slot";
+import type { TugSlotVariant } from "@/components/tugways/tug-slot";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
-const STATES: TugSlotState[] = ["rest", "filled", "outlined", "rest"];
+const VARIANTS: TugSlotVariant[] = ["rest", "filled", "outlined", "rest"];
 const SPANS = [
   { left: 0, width: 0.2 },
   { left: 0.2, width: 0.5 },
@@ -29,9 +29,9 @@ export function GalleryTugSlotLayout() {
   return (
     <div className="cg-content" data-testid="gallery-tug-slot-layout">
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Run — count and states</TugLabel>
-        <TugSlotLayout count={4} states={STATES} size="md" />
-        <TugSlotLayout count={4} states={STATES} size="sm" />
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Run — count and variants</TugLabel>
+        <TugSlotLayout count={4} variants={VARIANTS} size="md" />
+        <TugSlotLayout count={4} variants={VARIANTS} size="sm" />
       </div>
 
       <TugSeparator />
@@ -39,7 +39,7 @@ export function GalleryTugSlotLayout() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Map — spans drawn to scale</TugLabel>
         <div style={{ width: "320px" }}>
-          <TugSlotLayout count={3} states={["rest", "filled", "rest"]} spans={SPANS} />
+          <TugSlotLayout count={3} variants={["rest", "filled", "rest"]} spans={SPANS} />
         </div>
       </div>
 
@@ -51,7 +51,7 @@ export function GalleryTugSlotLayout() {
           <TugSlotLayout
             key={centre}
             count={8}
-            states={Array.from({ length: 8 }, (_, i): TugSlotState => (i === centre ? "filled" : "rest"))}
+            variants={Array.from({ length: 8 }, (_, i): TugSlotVariant => (i === centre ? "filled" : "rest"))}
             window={{ centre, size: 3 }}
           />
         ))}

@@ -2,7 +2,7 @@
  * gallery-tug-quiet-line.tsx — `TugQuietLine` demo tab for the Component
  * Gallery.
  *
- * Shows the three tones, and the label / subject / meta slots alone and
+ * Shows the three tones, and the label / description / detail slots alone and
  * together.
  *
  * @shows tug-quiet-line
@@ -29,7 +29,7 @@ export function GalleryTugQuietLine() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tones</TugLabel>
         {TONES.map(({ tone, icon, label }) => (
-          <TugQuietLine key={tone} tone={tone} icon={icon} label={label} subject={`tone="${tone}"`} />
+          <TugQuietLine key={tone} tone={tone} icon={icon} label={label} description={`tone="${tone}"`} />
         ))}
       </div>
 
@@ -41,13 +41,13 @@ export function GalleryTugQuietLine() {
         <TugQuietLine
           icon={<Terminal size={16} />}
           label="Completed"
-          subject="bun test src/lib — a long subject wraps below the first row rather than pushing the label"
-          meta="exit 0 · 4.2s"
+          description="bun test src/lib — a long description wraps below the first row rather than pushing the label"
+          detail="exit 0 · 4.2s"
         />
         <TugQuietLine
           tone="danger"
           icon={<CircleX size={16} />}
-          subject="An error row carries its whole message in the subject slot"
+          description="An error row carries its whole message in the description slot"
         />
       </div>
     </div>

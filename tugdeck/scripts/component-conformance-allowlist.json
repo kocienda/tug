@@ -245,12 +245,6 @@
       "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
     }
   },
-  "V02": {
-    "tugdeck/src/components/tugways/tug-quiet-line.tsx": {
-      "count": 2,
-      "reason": "`subject` and `meta` are two slots, the muted text after the label and a second line, and the table removes both in favour of one `description`; which takes it and what the other is called waits on a ruling"
-    }
-  },
   "L11": {
     "tugdeck/src/components/tugways/tug-popup-menu.tsx": {
       "count": 1,

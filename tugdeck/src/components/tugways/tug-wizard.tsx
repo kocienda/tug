@@ -24,14 +24,14 @@ import "./tug-wizard.css";
 import React from "react";
 import { CircleCheck } from "lucide-react";
 import { TugModalPanel, type TugModalPanelHandle, type TugModalPanelProps } from "./tug-modal-panel";
-import { TugStepRow, type TugStepRowStatus } from "./tug-step-row";
+import { TugStepRow, type TugStepRowState } from "./tug-step-row";
 import { cn } from "@/lib/utils";
 
 /** One row of the wizard's checklist. */
 export interface TugWizardStep {
   /** The row's identity, written to `data-step`. */
   id: string;
-  status: TugStepRowStatus;
+  state: TugStepRowState;
   label: string;
   /** The row's secondary line (TugStepRow's `detail`). */
   description?: React.ReactNode;
@@ -73,7 +73,7 @@ export const TugWizard = React.forwardRef<TugModalPanelHandle, TugWizardProps>(
               key={step.id}
               className={cn("tug-wizard-step", step.className)}
               stepKey={step.id}
-              status={step.status}
+              state={step.state}
               label={step.label}
               detail={step.description}
               body={step.body}

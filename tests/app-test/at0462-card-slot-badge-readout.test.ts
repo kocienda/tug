@@ -87,7 +87,7 @@ describe.skipIf(!SHOULD_RUN)("at0462 — the card's slot badge", () => {
         const badges = await readBadges(app);
         note(
           `three-up: ${badges
-            .map((b) => `${b.paneId}=${b.digit}/${b.state}`)
+            .map((b) => `${b.paneId}=${b.digit}/${b.variant}`)
             .join(" ")}`,
         );
 
@@ -97,7 +97,7 @@ describe.skipIf(!SHOULD_RUN)("at0462 — the card's slot badge", () => {
           "the digit is the pane's own slot, one-based",
         ).toEqual(["p1:1", "p2:2", "p3:3"]);
         expect(
-          badges.map((b) => b.state),
+          badges.map((b) => b.variant),
           "a card at rest wears no accent at all — `rest`, never `outlined`",
         ).toEqual(["rest", "rest", "rest"]);
 

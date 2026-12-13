@@ -139,10 +139,10 @@ export interface TugModalPanelProps
   /** @default "fade" — the overlays' shared exit over the content and the scrim. */
   exit?: "fade" | "none";
   /** @default "alert" — `tug-alert-overlay`/`tug-alert-content`; `plain` applies neither. */
-  chrome?: "alert" | "plain";
+  variant?: "alert" | "plain";
   /** @default "alertdialog" */
   role?: "alertdialog" | "dialog";
-  /** Class for the scrim, beside the chrome's. */
+  /** Class for the scrim, beside the variant's. */
   overlayClassName?: string;
   /** `data-slot` for the scrim. */
   overlaySlot?: string;
@@ -199,7 +199,7 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
     {
       open,
       exit = "fade",
-      chrome = "alert",
+      variant = "alert",
       role = "alertdialog",
       overlayClassName,
       overlaySlot,
@@ -503,7 +503,7 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
           <Dialog.Overlay
             ref={setScrim}
             className={cn(
-              chrome === "alert" && "tug-alert-overlay",
+              variant === "alert" && "tug-alert-overlay",
               zoom?.scrim && "tug-modal-panel-scrim",
               overlayClassName,
             )}
@@ -512,7 +512,7 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
           <Dialog.Content
             ref={setContent}
             className={cn(
-              chrome === "alert" && "tug-alert-content",
+              variant === "alert" && "tug-alert-content",
               "tug-modal-panel",
               className,
             )}

@@ -162,7 +162,7 @@ import { TugPushButton } from "../tugways/tug-push-button";
 import { TugIconButton } from "../tugways/tug-icon-button";
 import { TugPopover, TugPopoverContent, TugPopoverTrigger } from "../tugways/tug-popover";
 import { TugFileChooser, useFileChooserHost } from "../tugways/tug-file-chooser";
-import { type TugStepRowStatus } from "../tugways/tug-step-row";
+import { type TugStepRowState } from "../tugways/tug-step-row";
 import { TugWizard, TugWizardStepCheck, type TugWizardStep } from "../tugways/tug-wizard";
 import { TugProgressIndicator } from "../tugways/tug-progress-indicator";
 import {
@@ -178,7 +178,7 @@ const SESSION_FORCE_SETUP: "claude_missing" | "logged_out" | "open_session" | fa
   false;
 
 /** The shared row's status vocabulary, under the name this file reads by. */
-type StepStatus = TugStepRowStatus;
+type StepStatus = TugStepRowState;
 
 /**
  * How long to wait on a browser sign-in before offering a re-try (ms). Generous
@@ -340,7 +340,7 @@ function wizardStep({
     ) : null;
   return {
     id: stepKey,
-    status,
+    state: status,
     label,
     description: detail,
     body: body?.(returnHome),

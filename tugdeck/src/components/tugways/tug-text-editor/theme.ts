@@ -80,7 +80,7 @@
  * `1lh` row used only as the caret layer's per-row height ruler.
  *
  * Host-wrapper styling (rest/hover/focus border, focus-style variants,
- * borderless modifier, disabled state) lives in `tug-text-editor.css` so it
+ * hidden-border modifier, disabled state) lives in `tug-text-editor.css` so it
  * participates in `audit-tokens lint`.
  *
  * Laws: [L06] appearance via CSS, [L15] token-driven control states,

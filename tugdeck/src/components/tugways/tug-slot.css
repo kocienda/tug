@@ -81,10 +81,10 @@
 /* ---------------------------------------------------------------------------
  * The resting look, and the knobs that re-pair it
  *
- * `rest` is the state a slot wears when it is simply part of an arrangement,
+ * `rest` is the variant a slot wears when it is simply part of an arrangement,
  * and both forms wear it the same: the exemplar span and the control button at
  * `rest` are one rectangle, so one rule paints them. It is keyed on
- * `[data-state]` — the fact both forms carry — rather than on either form's
+ * `[data-variant]` — the fact both forms carry — rather than on either form's
  * look class, which is also what puts it above the emphasis class `TugButton`
  * composes and lets the two agree without either restating the other.
  *
@@ -101,7 +101,7 @@
  * before, so every existing mount is unchanged to the pixel.
  * ---------------------------------------------------------------------------*/
 
-.tug-slot[data-state="rest"] {
+.tug-slot[data-variant="rest"] {
   background-color: var(
     --tugx-slot-rest-bg,
     var(--tug7-surface-control-primary-tinted-action-rest)
@@ -121,7 +121,7 @@
    the control tint it was moved off — on the strip, the accent that mount is
    specifically forbidden. An exemplar never matches these; it has no pointer
    states to begin with. */
-.tug-slot[data-state="rest"]:hover:not(:disabled):not([aria-disabled="true"]) {
+.tug-slot[data-variant="rest"]:hover:not(:disabled):not([aria-disabled="true"]) {
   background-color: var(
     --tugx-slot-rest-bg-hover,
     var(--tug7-surface-control-primary-tinted-action-hover)
@@ -136,7 +136,7 @@
   );
 }
 
-.tug-slot[data-state="rest"]:is(:active, [data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-slot[data-variant="rest"]:is(:active, [data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(
     --tugx-slot-rest-bg-active,
     var(--tug7-surface-control-primary-tinted-action-active)
@@ -154,8 +154,8 @@
 /* ---------------------------------------------------------------------------
  * Exemplar form
  *
- * The inert `<span>` gets the resting paint of the emphasis its state names,
- * so an exemplar slot and a control slot at the same state are the same
+ * The inert `<span>` gets the resting paint of the emphasis its variant names,
+ * so an exemplar slot and a control slot at the same variant are the same
  * rectangle. There are no hover / pressed rules here on purpose: an exemplar
  * does not respond, and the surface it sits on owns the hover.
  *

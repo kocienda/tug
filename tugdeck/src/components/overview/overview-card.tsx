@@ -2664,7 +2664,7 @@ function OverviewComposer({
         }}
         className="overview-composer-field"
         data-testid="overview-composer-field"
-        borderless
+        showBorder={false}
         lineWrap
         markdownTextStyling
         maxRows={8}

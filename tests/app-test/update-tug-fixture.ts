@@ -291,7 +291,7 @@ export async function stepStatuses(app: App): Promise<string[]> {
   return ui(app).evalJS<string[]>(
     `Array.prototype.map.call(
        document.querySelectorAll(${JSON.stringify(STEP_ROWS)}),
-       function (r) { return r.getAttribute("data-status"); }
+       function (r) { return r.getAttribute("data-state"); }
      )`,
   );
 }

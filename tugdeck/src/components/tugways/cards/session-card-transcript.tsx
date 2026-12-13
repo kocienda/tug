@@ -1165,7 +1165,7 @@ const ShellTurnCell = React.memo(function ShellTurnCell({
             {timestamp !== undefined && timestamp !== "" ? timestamp : null}
             {timestamp !== undefined && timestamp !== "" ? " • " : null}
             <TugPressable
-              look="link"
+              variant="link"
               className="session-card-transcript-shell-cwd"
               title={`Show in Finder: ${message.cwd}`}
               aria-label={`Open ${message.cwd} in Finder`}
@@ -1580,7 +1580,7 @@ function runMarkerIcon(variant: "plumbing" | "empty", label: string): React.Reac
  * "Scheduled a wake-up") or the `empty` placeholder for a blank turn.
  * The Voice-3 quiet-line register: a leading glyph + the phrase. The
  * plumbing phrase is short (rides the nowrap `label` slot); the empty
- * placeholder is a full sentence (rides the wrapping `subject` slot).
+ * placeholder is a full sentence (rides the wrapping `description` slot).
  */
 const TranscriptRunMarker: React.FC<{
   variant: "plumbing" | "empty";
@@ -1595,7 +1595,7 @@ const TranscriptRunMarker: React.FC<{
     <TugQuietLine
       icon={runMarkerIcon(variant, label)}
       label={variant === "empty" ? undefined : label}
-      subject={variant === "empty" ? label : undefined}
+      description={variant === "empty" ? label : undefined}
       tone="quiet"
     />
   </div>
@@ -1697,7 +1697,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
           >
             <TugQuietLine
               icon={<AlarmClock size={16} aria-hidden="true" />}
-              subject={
+              description={
                 <TugMarkdownBlock
                   key={`md-${message.text.length}`}
                   initialText={message.text}

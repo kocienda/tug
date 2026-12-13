@@ -30,7 +30,7 @@ import {
 } from "../update-tug-rows";
 import { NO_LIVE_TURNS, type LiveTurnsSnapshot } from "@/lib/live-turns-store";
 import type { UpdateRenderSnapshot, UpdateStage } from "@/lib/update-store";
-import type { TugStepRowStatus } from "../../tugways/tug-step-row";
+import type { TugStepRowState } from "../../tugways/tug-step-row";
 
 /** Every stage the host can report, so a crossing can be exhaustive. */
 const STAGES: UpdateStage[] = [
@@ -278,7 +278,7 @@ describe("update-tug-rows: the install is never offered while a turn exists ([B0
 describe("update-tug-rows: the host's rows are unmoved", () => {
   it("walks Check and Download through the stages as before", () => {
     const expected: Array<
-      [UpdateStage, TugStepRowStatus, TugStepRowStatus]
+      [UpdateStage, TugStepRowState, TugStepRowState]
     > = [
       ["idle", "active", "pending"],
       ["checking", "busy", "pending"],

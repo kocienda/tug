@@ -109,18 +109,18 @@ describe.skipIf(!SHOULD_RUN)("at0462 — the card's slot badge", () => {
         // land before measuring anything geometric.
         await wait(400);
 
-        const chips = await page.evalJS<{ digits: string[]; states: string[] }>(
+        const chips = await page.evalJS<{ digits: string[]; variants: string[] }>(
           `(function () {
             var chips = Array.prototype.slice.call(
               document.querySelectorAll(${JSON.stringify(PICKER_CHIPS)})
             );
             return {
               digits: chips.map(function (el) { return el.textContent; }),
-              states: chips.map(function (el) { return el.getAttribute("data-state"); }),
+              variants: chips.map(function (el) { return el.getAttribute("data-variant"); }),
             };
           })()`,
         );
-        note(`picker: ${chips.digits.join("")} ${chips.states.join(",")}`);
+        note(`picker: ${chips.digits.join("")} ${chips.variants.join(",")}`);
 
         // The popup is a thing to PRESS, so it is neither cramped nor bitten
         // by the bubble it sits in. `TugPopover` pads nothing — its usual
@@ -175,7 +175,7 @@ describe.skipIf(!SHOULD_RUN)("at0462 — the card's slot badge", () => {
         // Accent lives here and nowhere else: a live selection inside an open
         // popup, not a card's resting state.
         expect(
-          chips.states,
+          chips.variants,
           "the card's own place is filled; the rest rest",
         ).toEqual(["filled", "rest", "rest"]);
 
@@ -242,7 +242,7 @@ describe.skipIf(!SHOULD_RUN)("at0462 — the card's slot badge", () => {
               document.querySelectorAll(${JSON.stringify(PICKER_CHIPS)})
             );
             var filledIndex = chips.findIndex(function (c) {
-              return c.getAttribute("data-state") === "filled";
+              return c.getAttribute("data-variant") === "filled";
             });
             function centre(el) {
               var r = el.getBoundingClientRect();

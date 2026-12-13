@@ -61,7 +61,7 @@
  *    condenses to `Rejected` + a one-line parameter summary with the
  *    full paragraph in the tooltip — see
  *    {@link composeTaskInlineErrorRow}; any other error text rides the
- *    subject slot verbatim.
+ *    description slot verbatim.
  *
  * Why muted-icon, not role-colored. An earlier draft proposed
  * `role="action"` for Created / Started and `role="success"` for
@@ -435,7 +435,7 @@ const TaskInlineRow: React.FC<RowProps> = ({ baseProps, tasks }) => {
         <TugQuietLine
           icon={<CircleAlert size={MARKER_ICON_SIZE} aria-hidden="true" />}
           label={label}
-          subject={subjectNode}
+          description={subjectNode}
           tone="danger"
         />
       </div>
@@ -457,7 +457,7 @@ const TaskInlineRow: React.FC<RowProps> = ({ baseProps, tasks }) => {
       <TugQuietLine
         icon={markerIcon(state)}
         label={verb}
-        subject={subject.length > 0 ? subject : undefined}
+        description={subject.length > 0 ? subject : undefined}
         tone="primary"
       />
     </div>
@@ -581,7 +581,7 @@ const TaskInlineRunRow: React.FC<RunRowProps> = ({ baseProps, tasks }) => {
       <TugQuietLine
         icon={markerIcon(state)}
         label={composeTaskRunLabel(verb, members.length)}
-        subject={
+        description={
           detail.length > 0 ? (
             <TugTooltip content={detail} side="bottom">
               <span data-slot="task-inline-tool-block-run-detail">{detail}</span>

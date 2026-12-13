@@ -92,7 +92,7 @@ export function commitTip(facts: CommitTipFacts): React.ReactNode {
           <span className="tugx-tip-roster">
             {roster.entries.map((entry) => (
               <React.Fragment key={entry.path}>
-                <TugStatusMark status={entry.mark} />
+                <TugStatusMark state={entry.mark} />
                 <span className="tugx-tip-roster-path">{entry.path}</span>
                 <span className="tugx-tip-roster-counts">
                   <DiffSummaryBadges

@@ -891,11 +891,11 @@
 }
 /* The wake-trigger chip's text renders through `TugMarkdownBlock` so a
    background-agent answer formats as real markdown. It rides the quiet
-   line's `subject` slot (an inline run), so make it a block, give it full
+   line's `description` slot (an inline run), so make it a block, give it full
    row width, and cancel the primitive's stand-alone horizontal padding —
    the quiet line's icon gutter already provides the indent. Color stays
-   the muted subject tone the slot inherits. */
-.session-card-transcript-wake-trigger .tug-quiet-line-subject:has(
+   the muted description tone the slot inherits. */
+.session-card-transcript-wake-trigger .tug-quiet-line-description:has(
     > .session-card-transcript-wake-trigger-md
   ) {
   display: block;
@@ -931,7 +931,7 @@
   align-items: flex-start;
   gap: var(--tugx-quiet-line-gap);
 }
-.session-card-transcript-notice .tug-quiet-line-subject:has(
+.session-card-transcript-notice .tug-quiet-line-description:has(
     > .session-card-transcript-notice-md
   ) {
   display: block;

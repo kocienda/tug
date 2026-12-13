@@ -166,7 +166,7 @@ import {
 } from "@/components/layout/layout-miniature";
 import { useMiniatureGestures } from "@/components/layout/use-miniature-gestures";
 import { useMiniatureWindowDrag } from "@/components/layout/use-miniature-window-drag";
-import type { TugSlotState } from "@/components/tugways/tug-slot";
+import type { TugSlotVariant } from "@/components/tugways/tug-slot";
 import type { LayoutPlace } from "@/components/layout/layout-places";
 import { dispatchCommand } from "@/command-dispatch";
 import { getAllRegistrations, getRegistration } from "@/card-registry";
@@ -817,7 +817,7 @@ function CommittedFlowStrip({
       store,
     ): {
       count: number;
-      states: readonly TugSlotState[] | undefined;
+      variants: readonly TugSlotVariant[] | undefined;
       travel: FlowStripTravel | null;
     } | null => {
       if (deck === null || store === null) return null;
@@ -846,7 +846,7 @@ function CommittedFlowStrip({
       return {
         count,
         travel,
-        states:
+        variants:
           marked === undefined
             ? undefined
             : Array.from({ length: count }, (_, slot) =>
@@ -861,7 +861,7 @@ function CommittedFlowStrip({
       count={instrument.count}
       spans={spans}
       rails={rails}
-      states={instrument.states}
+      variants={instrument.variants}
       travel={instrument.travel}
       onPreview={onPreview}
       onGoTo={onGoTo}

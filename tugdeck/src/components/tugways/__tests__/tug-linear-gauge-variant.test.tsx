@@ -1,5 +1,5 @@
 /**
- * TugLinearGauge's two faces, and TugMetaRun's lead.
+ * TugLinearGauge's two variants, and TugMetaRun's lead.
  *
  * A rail is a line with no readout: the time popover's step rows read it by
  * its length alone, so a readout appearing under every step would be a
@@ -14,18 +14,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TugLinearGauge } from "../tug-linear-gauge";
 import { TugMetaRun } from "../tug-meta-run";
 
-describe("TugLinearGauge — face", () => {
-  it("draws its readout on the bar face", () => {
+describe("TugLinearGauge — variant", () => {
+  it("draws its readout on the bar variant", () => {
     const html = renderToStaticMarkup(<TugLinearGauge value={3} min={0} max={10} />);
-    expect(html).toContain('data-face="bar"');
+    expect(html).toContain('data-variant="bar"');
     expect(html).toContain("tug-linear-gauge-readout");
   });
 
-  it("draws no readout on the rail face, at any density", () => {
+  it("draws no readout on the rail variant, at any density", () => {
     const html = renderToStaticMarkup(
-      <TugLinearGauge face="rail" density="regular" value={3} min={0} max={10} />,
+      <TugLinearGauge variant="rail" density="regular" value={3} min={0} max={10} />,
     );
-    expect(html).toContain('data-face="rail"');
+    expect(html).toContain('data-variant="rail"');
     expect(html).toContain('data-density="compact"');
     expect(html).not.toContain("tug-linear-gauge-readout");
     expect(html).not.toContain("tug-linear-gauge-ticks");

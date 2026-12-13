@@ -82,13 +82,16 @@
  *    declares a spelling the guide's Prop Vocabulary table removed in favour
  *    of a winner ({@link VOCABULARY_WINNERS}): `selectionStyle` for
  *    `selectedGlyph`, `position` for `placement`, `subject`/`meta`/`hint` for
- *    `description`, `accessory`/`controls`/`trailingContent`/`actions` for
- *    `trailing`, a boolean `commitOnEnter`, a literal `columns`, a label's or
- *    radio group's `emphasis`, `title` as an icon button's tooltip, an
+ *    `description` (`meta` for `detail` on `TugQuietLine`), the frame words
+ *    `look`/`face`/`chrome`/`shape`/`kind` and the slot's `state` for
+ *    `variant`, `status` for `state`, `borderless` for `showBorder`,
+ *    `accessory`/`controls`/`trailingContent`/`actions` for `trailing`, a
+ *    boolean `commitOnEnter`, a literal `columns`, a label's or radio
+ *    group's `emphasis`, `title` as an icon button's tooltip, an
  *    array `options` for `items` and `selectedOption` for `value`. An
  *    exported item type (`Tug…Item`, `…Step`, `…Segment`) is read the same
  *    way ({@link ITEM_VOCABULARY_WINNERS}): `hint` for `description`, `key`
- *    for `id`, and a `Tug…Option` name for `Tug…Item`.
+ *    for `id`, `status` for `state`, and a `Tug…Option` name for `Tug…Item`.
  *  - **V03 state-preservation key.** No `…Props` interface of a primitive
  *    names its saved-state key anything but `componentStatePreservationKey`
  *    ({@link STATE_KEY_SPELLINGS}).
@@ -557,13 +560,17 @@ export interface VocabularyWinner {
   winner: string;
   type?: RegExp;
   file?: string;
+  /** A file the entry does not apply to, where another entry names the winner. */
+  except?: string;
 }
 
 export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   { name: "selectionStyle", winner: "selectedGlyph" },
   { name: "position", winner: "placement", type: /"(top|bottom)/ },
   { name: "subject", winner: "description" },
-  { name: "meta", winner: "description" },
+  { name: "meta", winner: "description", except: `${TUGWAYS}/tug-quiet-line.tsx` },
+  // `TugQuietLine`'s second line of facts is a `detail`, as `TugStepRow`'s is.
+  { name: "meta", winner: "detail", file: `${TUGWAYS}/tug-quiet-line.tsx` },
   { name: "hint", winner: "description" },
   { name: "qualifier", winner: "description" },
   // The table removes `detail` on `TugInlineAlert` alone: `TugStepRow` keeps it
@@ -598,6 +605,21 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   // item's identity is the control's `value`.
   { name: "options", winner: "items", type: /ReadonlyArray|\[\]/ },
   { name: "selectedOption", winner: "value" },
+  // The look has two words: `layout` arranges the parts, and `variant` is the
+  // treatment of the frame or which drawing is shown. `kind` stays where it
+  // names what the content is, and `shape` on the progress indicator stays as
+  // the geometry of the mark its `variant` draws.
+  { name: "look", winner: "variant", file: `${TUGWAYS}/tug-pressable.tsx` },
+  { name: "face", winner: "variant", file: `${TUGWAYS}/tug-linear-gauge.tsx` },
+  { name: "chrome", winner: "variant", file: `${TUGWAYS}/tug-modal-panel.tsx` },
+  { name: "shape", winner: "variant", file: `${TUGWAYS}/tug-seal.tsx` },
+  { name: "kind", winner: "variant", file: `${TUGWAYS}/tug-popup-list.tsx` },
+  { name: "state", winner: "variant", file: `${TUGWAYS}/tug-slot.tsx` },
+  { name: "states", winner: "variants", file: `${TUGWAYS}/tug-slot-layout.tsx` },
+  // The condition of what a component shows is `state`; a `status` that takes
+  // a node is a slot and keeps its name.
+  { name: "status", winner: "state", type: /^(?!(?:React\.)?ReactNode\b)/ },
+  { name: "borderless", winner: "showBorder" },
 ];
 
 /**
@@ -610,6 +632,7 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
 export const ITEM_VOCABULARY_WINNERS: VocabularyWinner[] = [
   { name: "hint", winner: "description" },
   { name: "key", winner: "id" },
+  { name: "status", winner: "state" },
 ];
 
 /** Opens each exported item type, capturing its name. */
@@ -637,6 +660,7 @@ export function checkVocabularyWinners(file: string, source: string): Violation[
     for (const w of VOCABULARY_WINNERS) {
       if (w.name !== decl.name) continue;
       if (w.file !== undefined && w.file !== file) continue;
+      if (w.except !== undefined && w.except === file) continue;
       if (w.type !== undefined && !w.type.test(decl.type)) continue;
       found.add(`a props interface declares \`${w.name}\` where the vocabulary says \`${w.winner}\``);
     }

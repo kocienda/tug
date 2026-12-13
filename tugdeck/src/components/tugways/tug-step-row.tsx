@@ -6,7 +6,7 @@
  * The shape is ConfigureTug's, lifted whole so there is one row rather than a
  * copy per surface: a fixed-height rounded plinth on the transcript's block
  * surface ([D106]), the dot riding the label's baseline, the detail line
- * indented clear of the dot, and a pending row dimmed. The status→dot mapping
+ * indented clear of the dot, and a pending row dimmed. The state→dot mapping
  * is the row's own ([D02]/[D106]) — `active` is the user's turn and does not
  * breathe, only `busy` does — so every checklist in the app says "waiting",
  * "working", "failed" and "done" the same way.
@@ -53,11 +53,11 @@ import {
 } from "./tug-progress-indicator";
 
 /**
- * A step's lifecycle status, encoded by the left-hand pulsing dot ([D106]):
+ * A step's lifecycle state, encoded by the left-hand pulsing dot ([D106]):
  * `pending` (dimmed), `active` (the user's turn — a CTA shows), `busy` (an
  * async action in flight), `error` (failed — a retry CTA shows), `done`.
  */
-export type TugStepRowStatus =
+export type TugStepRowState =
   | "pending"
   | "active"
   | "busy"
@@ -77,15 +77,15 @@ export type TugStepRowDensity = TugDensity;
 /** Where the detail goes: under the label, or at the end of its line. */
 export type TugStepRowDetailPlacement = "below" | "trailing";
 
-/** Map a step status onto the dot's tone + state ([D02]/[D106]). */
+/** Map a step's state onto the dot's tone + state ([D02]/[D106]). */
 export function tugStepRowDotVisual(
-  status: TugStepRowStatus,
+  state: TugStepRowState,
   busyTone: TugProgressIndicatorTone = "agent",
 ): {
   tone: TugProgressIndicatorTone;
   state: TugProgressIndicatorState;
 } {
-  switch (status) {
+  switch (state) {
     case "pending":
       return { tone: "inherit", state: "stopped" };
     case "active":
@@ -109,7 +109,7 @@ export function tugStepRowDotVisual(
 export interface TugStepRowProps extends Omit<React.ComponentPropsWithoutRef<"li">, "children"> {
   /** Written to `data-step`, so a host or a test can address one row. */
   stepKey?: string;
-  status: TugStepRowStatus;
+  state: TugStepRowState;
   label: string;
   /**
    * The line under the label. A node rather than a string so a host whose
@@ -139,7 +139,7 @@ export interface TugStepRowProps extends Omit<React.ComponentPropsWithoutRef<"li
 export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(function TugStepRow(
   {
     stepKey,
-    status,
+    state,
     label,
     detail,
     body,
@@ -153,7 +153,7 @@ export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(funct
   },
   ref,
 ) {
-  const { tone, state } = tugStepRowDotVisual(status, busyTone);
+  const { tone, state: dotState } = tugStepRowDotVisual(state, busyTone);
   return (
     <li
       ref={ref}
@@ -161,7 +161,7 @@ export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(funct
       data-slot="tug-step-row"
       {...rest}
       data-step={stepKey}
-      data-status={status}
+      data-state={state}
       data-density={density === "compact" ? "compact" : undefined}
       data-detail={detailPlacement === "trailing" ? "trailing" : undefined}
     >
@@ -171,7 +171,7 @@ export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(funct
             variant="pulsing-dot"
             size={density === "compact" ? TUG_STEP_ROW_COMPACT_DOT_SIZE : TUG_STEP_ROW_DOT_SIZE}
             tone={tone}
-            state={state}
+            state={dotState}
             className="tug-step-row-dot"
             aria-hidden
           />

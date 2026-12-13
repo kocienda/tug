@@ -30,15 +30,15 @@ import { cn } from "@/lib/utils";
 
 export interface TugStatusMarkProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /**
-   * The file's status in any vocabulary — a word (`modified`), a porcelain
+   * The file's state in any vocabulary — a word (`modified`), a porcelain
    * code (`??`, ` M`), or a bare letter. Resolved by {@link statusMark}.
    */
-  status: string;
+  state: string;
 }
 
 export const TugStatusMark = React.forwardRef<HTMLSpanElement, TugStatusMarkProps>(
-  function TugStatusMark({ status, className, ...rest }, ref) {
-    const mark = statusMark(status);
+  function TugStatusMark({ state, className, ...rest }, ref) {
+    const mark = statusMark(state);
     return (
       <span
         ref={ref}

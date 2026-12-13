@@ -9,9 +9,9 @@
  *   .tug-popup-list-item               [lead | text | action] item row
  *   .tug-popup-list-footer             summary + action cluster
  *
- * `data-kind` on the frame selects width caps and row rhythm per popup
+ * `data-variant` on the frame selects width caps and row rhythm per popup
  * family; all geometry is carried by the `--tugx-popup-list-*` slots so
- * a kind (or a composing component) retunes rhythm with one override.
+ * a variant (or a composing component) retunes rhythm with one override.
  *
  * @tug-pairings {
  *   --tug7-element-global-text-normal-muted-rest    | --tug7-surface-global-primary-normal-overlay-rest | content
@@ -39,13 +39,13 @@
    ========================================================================= */
 
 .tug-popup-list {
-  /* Geometry slots — retuned per data-kind below. */
+  /* Geometry slots — retuned per data-variant below. */
   --tugx-popup-list-row-h: 22px;
   --tugx-popup-list-visible-rows: 10;
   --tugx-popup-list-scroll-gutter: 12px;
 
   padding: var(--tug-space-md);
-  /* The per-kind min/max caps below are the popup's VISIBLE width —
+  /* The per-variant min/max caps below are the popup's VISIBLE width —
      without this the frame's padding rides outside them. */
   box-sizing: border-box;
   display: flex;
@@ -85,25 +85,25 @@
    what decides how much of each request line the reader gets before
    the ellipsis; the min keeps a short-prompt session from collapsing
    into a sliver. */
-.tug-popup-list[data-kind="log"] {
+.tug-popup-list[data-variant="log"] {
   min-width: 440px;
   max-width: 760px;
 }
 
-.tug-popup-list[data-kind="state"] {
+.tug-popup-list[data-variant="state"] {
   --tugx-popup-list-row-h: 18px;
   min-width: 380px;
   max-width: 520px;
 }
 
-.tug-popup-list[data-kind="item"] {
+.tug-popup-list[data-variant="item"] {
   --tugx-popup-list-row-h: 24px;
   --tugx-popup-list-visible-rows: 12;
   min-width: 340px;
   max-width: 520px;
 }
 
-.tug-popup-list[data-kind="wide"] {
+.tug-popup-list[data-variant="wide"] {
   min-width: 400px;
   max-width: 500px;
 }
@@ -219,7 +219,7 @@
 
 /* Flush: inline, with no inset of the list's own. The host has a margin
    policy and the list takes it: the frame gives up its padding and its
-   per-kind width caps, and an item row gives up its padding at the sides, so
+   per-variant width caps, and an item row gives up its padding at the sides, so
    a row's leading mark starts on the edge the host laid the list on. The
    rows keep their rhythm top to bottom. */
 .tug-popup-list[data-layout="flush"] {
@@ -234,7 +234,7 @@
 
 /* Fill: a list set into a surface that gives it a width and a height limit,
    such as a reading's shade. It takes the whole width it is given, with no
-   per-kind width caps; it is not cut at a row count; and the popover's
+   per-variant width caps; it is not cut at a row count; and the popover's
    height guard does not apply. It grows to the parent's limit, and past it
    the frame is the parent's shrinking child and the list scroller the
    frame's, so the title, a log's summary and the footer stay in place while
@@ -266,7 +266,7 @@
 }
 
 /* A log carries a summary under its rows as well as a footer. */
-.tug-popup-list[data-layout="fill"][data-kind="log"] {
+.tug-popup-list[data-layout="fill"][data-variant="log"] {
   --tugx-popup-list-fill-chrome: 8rem;
 }
 

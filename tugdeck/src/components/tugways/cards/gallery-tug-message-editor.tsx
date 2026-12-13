@@ -61,7 +61,7 @@ export function GalleryTugMessageEditor() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">borderless, and disabled</TugLabel>
         <div style={{ ...boxStyle, display: "flex", flexDirection: "column", gap: "8px" }}>
-          <TugMessageEditor value="A borderless editor." borderless aria-label="Borderless message editor" />
+          <TugMessageEditor value="A borderless editor." aria-label="Borderless message editor" />
           <TugMessageEditor value="A disabled editor." disabled aria-label="Disabled message editor" />
         </div>
       </div>

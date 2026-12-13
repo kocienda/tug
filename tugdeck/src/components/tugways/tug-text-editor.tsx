@@ -138,7 +138,7 @@ export const TugTextEditor = React.forwardRef<TugTextEditorHandle, TugTextEditor
     {
       className,
       focusStyle = DEFAULT_FOCUS_STYLE,
-      borderless = false,
+      showBorder = true,
       suppressCardEngineHooks = false,
       returnAction = DEFAULT_RETURN_ACTION,
       numpadEnterAction = DEFAULT_NUMPAD_ENTER_ACTION,
@@ -462,7 +462,7 @@ export const TugTextEditor = React.forwardRef<TugTextEditorHandle, TugTextEditor
           // (the prompt entry, a text card) keeps its own focus language
           // untouched.
           data-focus-stop={focusGroup !== undefined ? "true" : undefined}
-          data-borderless={borderless ? "" : undefined}
+          data-show-border={showBorder ? undefined : "false"}
           data-disabled={disabled ? "" : undefined}
           // Reflect soft-wrap onto the host so the CSS can pin the
           // scroller's horizontal overflow in wrap mode (hung trailing

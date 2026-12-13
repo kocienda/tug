@@ -124,15 +124,15 @@
 
 /* ---- Borderless ---- */
 
-.tug-input[data-borderless] {
+.tug-input[data-show-border="false"] {
   border-color: transparent;
 }
 
-.tug-input[data-borderless]:hover:not(:disabled):not(:read-only):not(:focus) {
+.tug-input[data-show-border="false"]:hover:not(:disabled):not(:read-only):not(:focus) {
   border-color: transparent;
 }
 
-.tug-input[data-borderless]:focus {
+.tug-input[data-show-border="false"]:focus {
   border-color: transparent;
 }
 

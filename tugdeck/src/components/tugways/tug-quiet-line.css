@@ -15,8 +15,8 @@
  * | Element                                        | Surface                                          | Role          | Context                                      |
  * |------------------------------------------------|--------------------------------------------------|---------------|----------------------------------------------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line-label (color, primary tone)  |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line-subject / -icon (color)      |
- * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .tug-quiet-line-meta / -icon (color, quiet)  |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line-description / -icon (color) |
+ * | --tug7-element-global-text-normal-subtle-rest  | --tug7-surface-global-primary-normal-content-rest | informational | .tug-quiet-line-detail / -icon (color, quiet) |
  * | --tug7-element-global-text-normal-danger-rest  | --tug7-surface-global-primary-normal-content-rest | content       | .tug-quiet-line[data-tone="danger"] (color)  |
  */
 
@@ -24,17 +24,17 @@
  * tug-quiet-line.css — the shared Voice-3 event row.
  *
  * Layout: `[icon] [content column]`. The content column carries the
- * label + subject as ONE inline flow on row 1 (`head`) and the meta on a
+ * label + description as ONE inline flow on row 1 (`head`) and the detail on a
  * second line — a right-aligned trailing value reads as unenclosed drift
- * on a line with no frame, so the meta lives inside the column instead.
+ * on a line with no frame, so the detail lives inside the column instead.
  *
  * The head is a text block rather than a flex pair, and that is the whole
- * of how a long subject sets: it wraps back to the head's own left edge.
- * A flex pair made the subject a second column, so every line after the
+ * of how a long description sets: it wraps back to the head's own left edge.
+ * A flex pair made the description a second column, so every line after the
  * first began at the label's far edge — on a narrow card, most of the row
  * given up to a margin holding nothing. The head's line box is the
  * tool-call header's (`sm * 1.6`), so a single-line row reads centered
- * beside the icon and a wrapped subject keeps the icon on row 1.
+ * beside the icon and a wrapped description keeps the icon on row 1.
  *
  * Tone is carried by the `--tugx-quiet-line-*` alias family ([L20]): the
  * base rules read the aliases, and each `data-tone` re-points them. Only
@@ -52,8 +52,8 @@ body {
   --tugx-quiet-line-icon-color: var(--tug7-element-global-text-normal-muted-rest);
   --tugx-quiet-line-label-color: var(--tug7-element-global-text-normal-default-rest);
   --tugx-quiet-line-label-weight: var(--tug-font-weight-semibold);
-  --tugx-quiet-line-subject-color: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-quiet-line-meta-color: var(--tug7-element-global-text-normal-subtle-rest);
+  --tugx-quiet-line-description-color: var(--tug7-element-global-text-normal-muted-rest);
+  --tugx-quiet-line-detail-color: var(--tug7-element-global-text-normal-subtle-rest);
 }
 
 .tug-quiet-line {
@@ -75,8 +75,8 @@ body {
   color: var(--tugx-quiet-line-icon-color);
 }
 
-/* The content column, right of the icon gutter. Row 1 = label + subject;
-   the meta drops to a second line aligned under the label. */
+/* The content column, right of the icon gutter. Row 1 = label + description;
+   the detail drops to a second line aligned under the label. */
 .tug-quiet-line-main {
   flex: 1 1 auto;
   min-width: 0;
@@ -86,8 +86,8 @@ body {
 
 .tug-quiet-line-head {
   min-width: 0;
-  /* One text flow, not two columns. The label and the subject are inline
-     runs in the same block, so a subject that wraps returns to the head's
+  /* One text flow, not two columns. The label and the description are inline
+     runs in the same block, so a description that wraps returns to the head's
      own left edge instead of hanging under the column the label opened.
      The line box is the tool-call header's, set once here rather than on
      each run. */
@@ -102,27 +102,27 @@ body {
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-quiet-line-subject {
-  color: var(--tugx-quiet-line-subject-color);
+.tug-quiet-line-description {
+  color: var(--tugx-quiet-line-description-color);
   overflow-wrap: break-word;
 }
 
 /* The gap between the two runs, spent only when both are present — an
-   inline label with a trailing margin would widen a subject-less row's
+   inline label with a trailing margin would widen a description-less row's
    box for nothing. */
-.tug-quiet-line-label + .tug-quiet-line-subject {
+.tug-quiet-line-label + .tug-quiet-line-description {
   margin-left: var(--tugx-quiet-line-gap);
 }
 
 /* The second line — exit code, elapsed, token count. Sits under the
    label (inside the content column), quiet + tabular. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-quiet-line-meta {
+.tug-quiet-line-detail {
   align-self: flex-start;
   margin-top: var(--tug-space-2xs);
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
-  color: var(--tugx-quiet-line-meta-color);
+  color: var(--tugx-quiet-line-detail-color);
 }
 
 /* Quiet tone — one step below a task step: a lighter label in the muted
@@ -133,11 +133,11 @@ body {
   --tugx-quiet-line-label-weight: var(--tug-font-weight-medium);
 }
 
-/* Danger tone — the one place color is spent: glyph + label + subject
+/* Danger tone — the one place color is spent: glyph + label + description
    the true red (the canonical error-text token, not the soft tone-surface
    pink). */
 .tug-quiet-line[data-tone="danger"] {
   --tugx-quiet-line-icon-color: var(--tug7-element-global-text-normal-danger-rest);
   --tugx-quiet-line-label-color: var(--tug7-element-global-text-normal-danger-rest);
-  --tugx-quiet-line-subject-color: var(--tug7-element-global-text-normal-danger-rest);
+  --tugx-quiet-line-description-color: var(--tug7-element-global-text-normal-danger-rest);
 }

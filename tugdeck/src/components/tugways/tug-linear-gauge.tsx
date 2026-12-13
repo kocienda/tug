@@ -99,14 +99,14 @@ export interface TugLinearGaugeProps extends TugGaugeBaseProps {
    * `"rail"` is a 3px borderless line with no readout, for a quantity that
    * sits under a row's text as a proportion and is read by its length alone
    * (a step's share of a session's time). A rail ignores `density`.
-   * @selector [data-face="rail"]
+   * @selector [data-variant="rail"]
    * @default "bar"
    */
-  face?: TugLinearGaugeFace;
+  variant?: TugLinearGaugeVariant;
 }
 
-/** {@link TugLinearGauge}'s two faces. */
-export type TugLinearGaugeFace = "bar" | "rail";
+/** {@link TugLinearGauge}'s two variants. */
+export type TugLinearGaugeVariant = "bar" | "rail";
 
 // ---------------------------------------------------------------------------
 // Tick generation for the detailed density
@@ -164,7 +164,7 @@ export const TugLinearGauge = React.forwardRef<
     formatValue,
     density = "compact",
     fillTone = "default",
-    face = "bar",
+    variant = "bar",
     className,
     ...rest
   }: TugLinearGaugeProps,
@@ -202,8 +202,8 @@ export const TugLinearGauge = React.forwardRef<
       data-slot="tug-linear-gauge"
       className={cn("tug-linear-gauge", className)}
       {...rest}
-      data-density={face === "rail" ? "compact" : density}
-      data-face={face}
+      data-density={variant === "rail" ? "compact" : density}
+      data-variant={variant}
       data-tone={role}
       role="meter"
       aria-valuemin={min}
@@ -211,7 +211,7 @@ export const TugLinearGauge = React.forwardRef<
       aria-valuenow={value}
       aria-valuetext={ariaValueText}
     >
-      {density === "regular" && face === "bar" ? (
+      {density === "regular" && variant === "bar" ? (
         <DetailedTicks />
       ) : null}
       <div className="tug-linear-gauge-track">
@@ -220,13 +220,13 @@ export const TugLinearGauge = React.forwardRef<
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
-      {density === "regular" && face === "bar" ? (
+      {density === "regular" && variant === "bar" ? (
         <div className="tug-linear-gauge-hilo">
           <span className="tug-linear-gauge-lo">{display(min)}</span>
           <span className="tug-linear-gauge-hi">{display(max)}</span>
         </div>
       ) : null}
-      {face === "bar" ? (
+      {variant === "bar" ? (
         <div className="tug-linear-gauge-readout">
           <span className="tug-linear-gauge-value" style={valueStyle}>
             {valueText}

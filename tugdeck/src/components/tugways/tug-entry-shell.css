@@ -160,7 +160,7 @@ body {
   --tugx-entry-shell-editor-surface: var(--tugx-entry-shell-focus);
 }
 
-/* Drop the field border outright. `borderless` only zeroes its COLOR, leaving
+/* Drop the field border outright. `showBorder={false}` only zeroes its COLOR, leaving
    a 1px transparent ring that revealed the wrapper's own (field-rest)
    background as a faint hairline around the now shell-surface editor. Zeroing
    the width removes the ring entirely; states only ever set border-color, so

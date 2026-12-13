@@ -7,7 +7,7 @@
  * carries no meaning of its own; past eight the caller wraps, and the mark is
  * what keeps two same-hued seals apart. With no hue the edge is the data tone.
  *
- * Two shapes:
+ * Two variants:
  *
  * - `ring` (default): a fixed circle around the mark, in the host's ink, on the
  *   host's ground. It leads a row or sits in a run of text.
@@ -17,7 +17,7 @@
  * Presentational and not pressable. A host that presses wraps it; the row or
  * the press is the control.
  *
- * Laws: [L06] hue and shape are `data-*`, never React state; [L16] pairings
+ * Laws: [L06] hue and variant are `data-*`, never React state; [L16] pairings
  *       declared; [L19] component authoring guide; [L20] owns `--tugx-seal-*`.
  *
  * @module components/tugways/tug-seal
@@ -29,8 +29,8 @@ import React from "react";
 
 import { cn } from "@/lib/utils";
 
-/** {@link TugSeal}'s two shapes. */
-export type TugSealShape = "ring" | "tile";
+/** {@link TugSeal}'s two variants. */
+export type TugSealVariant = "ring" | "tile";
 
 export interface TugSealProps extends React.ComponentPropsWithoutRef<"span"> {
   /**
@@ -40,16 +40,16 @@ export interface TugSealProps extends React.ComponentPropsWithoutRef<"span"> {
    */
   hue?: number;
   /**
-   * @selector [data-shape="ring"] | [data-shape="tile"]
+   * @selector [data-variant="ring"] | [data-variant="tile"]
    * @default "ring"
    */
-  shape?: TugSealShape;
+  variant?: TugSealVariant;
   /** The seal's `data-slot`. Defaults to `"tug-seal"`. */
   "data-slot"?: string;
 }
 
 export const TugSeal = React.forwardRef<HTMLSpanElement, TugSealProps>(function TugSeal(
-  { hue, shape = "ring", "data-slot": dataSlot = "tug-seal", className, children, ...rest },
+  { hue, variant = "ring", "data-slot": dataSlot = "tug-seal", className, children, ...rest },
   ref,
 ) {
   return (
@@ -59,7 +59,7 @@ export const TugSeal = React.forwardRef<HTMLSpanElement, TugSealProps>(function 
       className={cn("tug-seal", className)}
       {...rest}
       data-hue={hue}
-      data-shape={shape}
+      data-variant={variant}
     >
       {children}
     </span>

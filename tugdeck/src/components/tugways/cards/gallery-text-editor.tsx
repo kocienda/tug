@@ -118,9 +118,9 @@ const FOCUS_STYLE_CHOICES: TugSegmentedControlItem[] = [
   { value: "ring", label: "Ring" },
 ];
 
-const BORDERLESS_CHOICES: TugSegmentedControlItem[] = [
-  { value: "false", label: "Bordered" },
-  { value: "true", label: "Borderless" },
+const SHOW_BORDER_CHOICES: TugSegmentedControlItem[] = [
+  { value: "true", label: "Bordered" },
+  { value: "false", label: "Borderless" },
 ];
 
 const RETURN_ACTION_CHOICES: TugSegmentedControlItem[] = [
@@ -373,7 +373,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
 
   // ---- Focus / border (existing) ----
   const [focusStyle, setFocusStyle] = useState<TugTextEditorFocusStyle>("background");
-  const [borderless, setBorderlessFlag] = useState<boolean>(false);
+  const [showBorder, setShowBorder] = useState<boolean>(true);
 
   // ---- Behavior props ----
   const [returnAction, setReturnAction] = useState<InputAction>("newline");
@@ -599,7 +599,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
   // `useId()` slots so dispatches resolve through the responder
   // chain by id, not by closure capture.
   const focusId = React.useId();
-  const borderlessId = React.useId();
+  const showBorderId = React.useId();
   const returnId = React.useId();
   const enterId = React.useId();
   const growId = React.useId();
@@ -618,7 +618,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
   const { ResponderScope, responderRef } = useResponderForm({
     selectValue: {
       [focusId]: (v: string) => setFocusStyle(v as TugTextEditorFocusStyle),
-      [borderlessId]: (v: string) => setBorderlessFlag(v === "true"),
+      [showBorderId]: (v: string) => setShowBorder(v === "true"),
       [returnId]: (v: string) => setReturnAction(v as InputAction),
       [enterId]: (v: string) => setEnterAction(v as InputAction),
       [growId]: (v: string) => setGrowDirection(v as "up" | "down"),
@@ -713,7 +713,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
                 growDirection={growDirection}
                 disabled={disabled}
                 focusStyle={focusStyle}
-                borderless={borderless}
+                showBorder={showBorder}
                 returnAction={returnAction}
                 numpadEnterAction={enterAction}
                 completionDirection={completionDirection}
@@ -903,10 +903,10 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
             <div className="gallery-text-editor-row-cell">
               <span className="gallery-text-editor-row-label">Border</span>
               <TugSegmentedControl
-                items={BORDERLESS_CHOICES}
-                value={borderless ? "true" : "false"}
-                senderId={borderlessId}
-                componentStatePreservationKey="borderless"
+                items={SHOW_BORDER_CHOICES}
+                value={showBorder ? "true" : "false"}
+                senderId={showBorderId}
+                componentStatePreservationKey="showBorder"
                 size="sm"
               />
             </div>

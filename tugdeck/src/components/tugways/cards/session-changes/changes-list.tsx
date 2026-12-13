@@ -948,7 +948,7 @@ export function ChangesFileRow({
           // Every row folds its diff open on a click, so the hover is an
           // affordance the reader is meant to see.
           hover="raised"
-          leading={<TugStatusMark status={file.git_status} />}
+          leading={<TugStatusMark state={file.git_status} />}
           trailing={
             <span
               className="tug-changes-list-row-trailing"

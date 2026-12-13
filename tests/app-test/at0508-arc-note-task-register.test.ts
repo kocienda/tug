@@ -92,7 +92,7 @@ const READ_ROW = `function(root){
   if (root === null) return null;
   var name = root.querySelector('.session-arc-note-name');
   var label = root.querySelector('.tug-quiet-line-label');
-  var subject = root.querySelector('.tug-quiet-line-subject');
+  var subject = root.querySelector('.tug-quiet-line-description');
   var icon = root.querySelector('.tug-quiet-line-icon');
   var svg = icon === null ? null : icon.querySelector('svg');
   var glyph = svg === null ? null : (svg.getAttribute('class') || '')

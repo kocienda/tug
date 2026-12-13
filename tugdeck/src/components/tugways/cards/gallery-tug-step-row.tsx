@@ -14,12 +14,12 @@ import React from "react";
 import {
   TugStepRow,
   type TugStepRowDensity,
-  type TugStepRowStatus,
+  type TugStepRowState,
 } from "@/components/tugways/tug-step-row";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
-const STATUSES: TugStepRowStatus[] = ["pending", "active", "busy", "paused", "error", "done"];
+const STATES: TugStepRowState[] = ["pending", "active", "busy", "paused", "error", "done"];
 const DENSITIES: TugStepRowDensity[] = ["regular", "compact"];
 
 const listStyle: React.CSSProperties = { listStyle: "none", margin: 0, padding: 0 };
@@ -30,16 +30,16 @@ export function GalleryTugStepRow() {
       {DENSITIES.map((density) => (
         <React.Fragment key={density}>
           <div className="cg-section">
-            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`Statuses — density="${density}"`}</TugLabel>
+            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`States — density="${density}"`}</TugLabel>
             <ul style={listStyle}>
-              {STATUSES.map((status) => (
+              {STATES.map((state) => (
                 <TugStepRow
-                  key={status}
-                  stepKey={status}
-                  status={status}
+                  key={state}
+                  stepKey={state}
+                  state={state}
                   density={density}
-                  label={`Step in status "${status}"`}
-                  detail={status === "error" ? "the checkpoint failed" : undefined}
+                  label={`Step in state "${state}"`}
+                  detail={state === "error" ? "the checkpoint failed" : undefined}
                 />
               ))}
             </ul>
@@ -51,10 +51,10 @@ export function GalleryTugStepRow() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Detail placement and body</TugLabel>
         <ul style={listStyle}>
-          <TugStepRow status="done" label="Detail below" detail="0c503efdb" detailPlacement="below" />
-          <TugStepRow status="done" label="Detail trailing" detail="0c503efdb" detailPlacement="trailing" />
+          <TugStepRow state="done" label="Detail below" detail="0c503efdb" detailPlacement="below" />
+          <TugStepRow state="done" label="Detail trailing" detail="0c503efdb" detailPlacement="trailing" />
           <TugStepRow
-            status="busy"
+            state="busy"
             label="With a body"
             body={<TugLabel size="2xs" volume="calm">Body content sits under the label.</TugLabel>}
           />

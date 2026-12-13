@@ -5,8 +5,8 @@
  * the assistant's prose: task updates (Created / Started / Completed), a
  * background command finishing, a scheduled wake, an agent completing, a
  * plumbing tool running. This is the shared register for all of them: a
- * leading state icon, a label, a muted subject, and an optional trailing
- * meta on a second line (exit code, elapsed, tokens). One row per event,
+ * leading state icon, a label, a muted description, and an optional trailing
+ * detail on a second line (exit code, elapsed, tokens). One row per event,
  * sharing the tool-call header's line geometry so a run of notices reads
  * in the transcript's row rhythm without a card.
  *
@@ -39,14 +39,14 @@ export interface TugQuietLineProps
   icon: React.ReactNode;
   /**
    * The bold verb / notice ("Completed", "Background command completed").
-   * Omit for a row whose whole message rides the subject slot (the error
-   * row). `white-space: nowrap` — long text belongs in `subject`.
+   * Omit for a row whose whole message rides the description slot (the error
+   * row). `white-space: nowrap` — long text belongs in `description`.
    */
   label?: React.ReactNode;
-  /** The muted detail after the label. Wraps below row 1 when long. */
-  subject?: React.ReactNode;
+  /** The muted text after the label. Wraps below row 1 when long. */
+  description?: React.ReactNode;
   /** Optional second line — exit code, elapsed time, token count. */
-  meta?: React.ReactNode;
+  detail?: React.ReactNode;
   /**
    * Emphasis register.
    * @selector [data-tone="primary"] | [data-tone="quiet"] | [data-tone="danger"]
@@ -57,7 +57,7 @@ export interface TugQuietLineProps
 
 export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
   function TugQuietLine(
-    { icon, label, subject, meta, tone = "quiet", className, ...rest },
+    { icon, label, description, detail, tone = "quiet", className, ...rest },
     ref,
   ) {
     return (
@@ -76,12 +76,12 @@ export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
             {label !== undefined && label !== null ? (
               <span className="tug-quiet-line-label">{label}</span>
             ) : null}
-            {subject !== undefined && subject !== null ? (
-              <span className="tug-quiet-line-subject">{subject}</span>
+            {description !== undefined && description !== null ? (
+              <span className="tug-quiet-line-description">{description}</span>
             ) : null}
           </div>
-          {meta !== undefined && meta !== null ? (
-            <span className="tug-quiet-line-meta">{meta}</span>
+          {detail !== undefined && detail !== null ? (
+            <span className="tug-quiet-line-detail">{detail}</span>
           ) : null}
         </div>
       </div>

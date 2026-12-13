@@ -498,6 +498,56 @@ describe("V02 vocabulary winners", () => {
     expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, won)).toEqual([]);
   });
 
+  test("a frame word, a condition word and a hidden border fail under variant, state and showBorder", () => {
+    const frames: [string, string][] = [
+      ["tug-pressable.tsx", "look"],
+      ["tug-linear-gauge.tsx", "face"],
+      ["tug-modal-panel.tsx", "chrome"],
+      ["tug-seal.tsx", "shape"],
+      ["tug-popup-list.tsx", "kind"],
+      ["tug-slot.tsx", "state"],
+    ];
+    for (const [file, name] of frames) {
+      const source = `export interface TugXProps {\n  ${name}?: "a" | "b";\n}`;
+      expect(checkVocabularyWinners(`${TW}/${file}`, source).map((v) => v.detail)).toEqual([
+        `a props interface declares \`${name}\` where the vocabulary says \`variant\``,
+      ]);
+      // The word stays where it is not the frame: `kind` on the state line,
+      // `shape` on the progress indicator, `state` on a list row.
+      expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source)).toEqual([]);
+    }
+    const layout = "export interface TugSlotLayoutProps {\n  states?: Record<string, string>;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-slot-layout.tsx`, layout).map((v) => v.detail)).toEqual([
+      "a props interface declares `states` where the vocabulary says `variants`",
+    ]);
+    const condition = "export interface TugXProps {\n  status?: TugXStatus;\n  borderless?: boolean;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, condition).map((v) => v.detail)).toEqual([
+      "a props interface declares `status` where the vocabulary says `state`",
+      "a props interface declares `borderless` where the vocabulary says `showBorder`",
+    ]);
+    // A `status` that takes a node is a slot, and keeps its name.
+    const slot = "export interface TugXProps {\n  status?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, slot)).toEqual([]);
+    const bareSlot = "export interface TugXProps {\n  status?: ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, bareSlot)).toEqual([]);
+    const step = "export interface TugXStep {\n  id: string;\n  status: string;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, step).map((v) => v.detail)).toEqual([
+      "`TugXStep` declares `status` where the vocabulary says `state`",
+    ]);
+    const won = "export interface TugXProps {\n  variant?: \"a\";\n  state?: string;\n  showBorder?: boolean;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, won)).toEqual([]);
+  });
+
+  test("the quiet line's second line fails under detail, and its detail passes", () => {
+    const old = "export interface TugQuietLineProps {\n  subject?: React.ReactNode;\n  meta?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-quiet-line.tsx`, old).map((v) => v.detail)).toEqual([
+      "a props interface declares `subject` where the vocabulary says `description`",
+      "a props interface declares `meta` where the vocabulary says `detail`",
+    ]);
+    const won = "export interface TugQuietLineProps {\n  description?: React.ReactNode;\n  detail?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-quiet-line.tsx`, won)).toEqual([]);
+  });
+
   test("an inline dialog's options and selectedOption fail under items and value", () => {
     const source =
       "export interface TugXProps {\n  options?: ReadonlyArray<TugXItem>;\n  selectedOption?: string;\n}";
@@ -515,7 +565,7 @@ describe("V02 vocabulary winners", () => {
     const source = [
       "export interface TugXOption {\n  value: string;\n  label: string;\n}",
       "export interface TugXMenuItem {\n  id: string;\n  /** hint: the old name */\n  hint?: string;\n}",
-      "export interface TugXStep {\n  key: string;\n  status: TugStepRowStatus;\n}",
+      "export interface TugXStep {\n  key: string;\n  state: TugStepRowState;\n}",
     ].join("\n");
     expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
       "an item type is named `TugXOption` where the vocabulary says `TugXItem`",

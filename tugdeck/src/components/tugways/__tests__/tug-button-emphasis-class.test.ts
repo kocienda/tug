@@ -74,9 +74,9 @@ describe("tugSlotLookClass", () => {
   });
 
   test("the two forms never share a class", () => {
-    for (const state of ["rest", "outlined", "filled"] as const) {
-      expect(tugSlotLookClass(state, "exemplar")).not.toBe(
-        tugSlotLookClass(state, "control"),
+    for (const variant of ["rest", "outlined", "filled"] as const) {
+      expect(tugSlotLookClass(variant, "exemplar")).not.toBe(
+        tugSlotLookClass(variant, "control"),
       );
     }
   });

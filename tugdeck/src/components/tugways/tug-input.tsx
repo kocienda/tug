@@ -90,11 +90,12 @@ export interface TugInputProps
    */
   emphasis?: TugInputEmphasis;
   /**
-   * Remove visible border. For embedding in compound components
-   * where the parent owns the border treatment.
-   * @default false
+   * Draw the field's border. Set `false` for embedding in compound
+   * components where the parent owns the border treatment.
+   * @default true
+   * @selector .tug-input[data-show-border="false"]
    */
-  borderless?: boolean;
+  showBorder?: boolean;
   /**
    * Opt into DOM-authority state preservation. When set, the rendered `<input>`
    * carries `data-tug-state-key={componentStatePreservationKey}`. CardHost's save path
@@ -187,7 +188,7 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
       validation = "default",
       focusStyle = "background",
       emphasis = "filled",
-      borderless = false,
+      showBorder = true,
       componentStatePreservationKey,
       className,
       disabled,
@@ -261,7 +262,7 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
           {...rest}
           data-focus-style={focusStyle}
           data-emphasis={emphasis}
-          data-borderless={borderless || undefined}
+          data-show-border={showBorder ? undefined : "false"}
           data-tug-state-key={componentStatePreservationKey}
           aria-invalid={validation === "invalid" ? "true" : undefined}
           onContextMenu={handleContextMenu}

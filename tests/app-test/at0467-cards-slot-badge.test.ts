@@ -360,7 +360,7 @@ describe.skipIf(!SHOULD_RUN)("at0467 — the Cards row's slot badge", () => {
                  '.cards-list [data-testid="cards-row-slot"] [data-testid="card-slot-badge"]',
                ).length,
                litChips: document.querySelectorAll(
-                 '.cards-list [data-testid="cards-row-slot"] [data-slot="tug-slot"]:not([data-state="rest"])',
+                 '.cards-list [data-testid="cards-row-slot"] [data-slot="tug-slot"]:not([data-variant="rest"])',
                ).length,
                stackInkIsRow: getComputedStyle(stack).color === getComputedStyle(stack.parentElement).color,
                badgeWidth: first.querySelector('[data-testid="card-slot-badge"]').getBoundingClientRect().width,

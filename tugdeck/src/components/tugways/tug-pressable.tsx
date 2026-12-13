@@ -10,7 +10,7 @@
  * `<button>`: `onClick`, `type`, `tabIndex`, `aria-*` and a site's own
  * `data-slot` pass through as written.
  *
- * Two looks:
+ * Two variants:
  *  - `bare` (default) — a hit target that draws its own face; the reset and
  *    nothing more.
  *  - `link` — a press set in running text: the reset, aligned to the start
@@ -20,7 +20,7 @@
  * wins over it and a site keeps exactly the layout it had.
  *
  * Laws:
- *  - [L06] appearance via the `data-look` attribute and CSS, never React
+ *  - [L06] appearance via the `data-variant` attribute and CSS, never React
  *    state.
  *  - [L19] component authoring guide — file pair, module docstring,
  *    exported props interface, `data-slot="tug-pressable"` on the root
@@ -43,16 +43,16 @@ import { cn } from "@/lib/utils";
 import { TugButton, type TugButtonProps } from "./internal/tug-button";
 
 /** How a press sits in its surroundings — see the module docstring. */
-export type TugPressableLook = "bare" | "link";
+export type TugPressableVariant = "bare" | "link";
 
 export interface TugPressableProps
   extends Omit<TugButtonProps, "unstyled" | "emphasis" | "size" | "rounded" | "minWidth" | "onClick"> {
   /**
-   * The press's look: `bare` for a hit target that draws its own face, `link`
+   * The press's variant: `bare` for a hit target that draws its own face, `link`
    * for a press set in running text.
    * @default "bare"
    */
-  look?: TugPressableLook;
+  variant?: TugPressableVariant;
   /**
    * The press, with its event — the shape a raw `<button>`'s `onClick` has,
    * so a site reading `shiftKey` or `currentTarget` moves over unchanged.
@@ -61,7 +61,7 @@ export interface TugPressableProps
 }
 
 export const TugPressable = React.forwardRef<HTMLButtonElement, TugPressableProps>(
-  function TugPressable({ look = "bare", className, onClick, ...rest }, ref) {
+  function TugPressable({ variant = "bare", className, onClick, ...rest }, ref) {
     return (
       <TugButton
         ref={ref}
@@ -69,7 +69,7 @@ export const TugPressable = React.forwardRef<HTMLButtonElement, TugPressableProp
         type="button"
         data-slot="tug-pressable"
         {...rest}
-        data-look={look}
+        data-variant={variant}
         className={cn("tug-pressable", className)}
         onClick={
           onClick === undefined

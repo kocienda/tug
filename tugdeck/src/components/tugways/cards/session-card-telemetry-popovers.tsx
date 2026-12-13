@@ -320,7 +320,7 @@ function TurnNumberButton({
   }
   return (
     <TugPressable
-      look="link"
+      variant="link"
       className="session-popover-row-turn"
       data-slot="session-popover-row-turn"
       aria-label={`Scroll the transcript to entry ${addressText}`}
@@ -1059,7 +1059,7 @@ function SessionTimeBody({
     </TugPopupListFooter>
   ) : undefined;
   return (
-    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
+    <TugPopupListFrame variant="log" layout="fill" footer={footer}>
       {hasAnyRows ? <SessionTimeStrip reading={reading} showAway={nonInk >= 2} /> : null}
       <TugPopupListGrid
         rows={rows}
@@ -1244,7 +1244,7 @@ function ArcStepBar({
 }): React.ReactElement {
   return (
     <TugLinearGauge
-      face="rail"
+      variant="rail"
       className="session-time-arc-bar"
       data-projected={tone === "projected" ? "true" : undefined}
       value={scaleMs > 0 ? ms : 0}
@@ -1585,7 +1585,7 @@ function ArcTimeBody({
     </TugPopupListFooter>
   );
   return (
-    <TugPopupListFrame kind="log" layout="fill" footer={footer}>
+    <TugPopupListFrame variant="log" layout="fill" footer={footer}>
       <ArcTimeStrip reading={reading} />
       <TugPopupListGrid rows={rows} summary={summary} empty={<EmptyTranscriptBody />} />
     </TugPopupListFrame>
@@ -1670,7 +1670,7 @@ export function ContextPopoverContent({
 }): React.ReactElement {
   if (breakdown === null) {
     return (
-      <TugPopupListFrame kind="wide" layout="fill">
+      <TugPopupListFrame variant="wide" layout="fill">
         <TugPopupListEmpty>
           Session-init breakdown not yet recorded.
         </TugPopupListEmpty>
@@ -1678,7 +1678,7 @@ export function ContextPopoverContent({
     );
   }
   return (
-    <TugPopupListFrame kind="wide" layout="fill">
+    <TugPopupListFrame variant="wide" layout="fill">
       <ContextBreakdownBody
         segments={breakdown.segments}
         contextMax={breakdown.contextMax}
@@ -1800,7 +1800,7 @@ export function StateChangeLogPopoverContent({
 }): React.ReactElement {
   if (rows.length === 0) {
     return (
-      <TugPopupListFrame kind="state" layout="fill">
+      <TugPopupListFrame variant="state" layout="fill">
         <TugPopupListEmpty data-slot="session-popover-empty-state-changes">
           No state changes recorded yet.
         </TugPopupListEmpty>
@@ -1812,7 +1812,7 @@ export function StateChangeLogPopoverContent({
 
   return (
     <TugPopupListFrame
-      kind="state"
+      variant="state"
       layout="fill"
       footer={
         <TugPopupListFooter>
@@ -2489,7 +2489,7 @@ export function JobsPopoverContent({
   );
   if (!hasGoal && !hasJobs && !hasDark) {
     return (
-      <TugPopupListFrame kind="item" layout="fill">
+      <TugPopupListFrame variant="item" layout="fill">
         {liveRun}
         <TugPopupListEmpty form="word">None</TugPopupListEmpty>
       </TugPopupListFrame>
@@ -2572,7 +2572,7 @@ export function JobsPopoverContent({
 
   return (
     <TugPopupListFrame
-      kind="item"
+      variant="item"
       layout="fill"
       footer={
         <TugPopupListFooter summary={composeJobsCellSummary(counts, goal)}>
@@ -2766,7 +2766,7 @@ export function ArcPopoverContent({
     return (
       // No placard class: the list is set as any other arc's steps are on the
       // host that asked for it.
-      <TugPopupListFrame kind="item" layout="flush">
+      <TugPopupListFrame variant="item" layout="flush">
         {/* The rows' own box: the step under way is revealed in the host's scroller from it. */}
         <div ref={scrollerRef} data-slot="session-arc-ledger">
           {reauditBlock}
@@ -2777,7 +2777,7 @@ export function ArcPopoverContent({
   }
   return (
     <TugPopupListFrame
-      kind="item"
+      variant="item"
       className="session-arc-popover"
       layout={layout}
       footer={

@@ -4780,7 +4780,7 @@ export const PromptEntry = React.forwardRef<
         >
             <TugTextEditor
               ref={bindTextEditor}
-              borderless
+              showBorder={false}
               // Auto-height: opens at the host's `--tug-text-editor-min-height`
               // (the Session card sets 200px), grows with content up to its
               // height cap, then scrolls. The cap is `maxRows` rows by

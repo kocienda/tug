@@ -494,7 +494,7 @@ export function CycleArcOpen({
               <div className="tug-cycle-arc-steps" data-slot="cycle-surface-steps">
                 {/* The rows stand in the list's scroller, as they do in the
                     shade's live ledger, so both are set in the same face. */}
-                <TugPopupListFrame kind="item" layout="flush">
+                <TugPopupListFrame variant="item" layout="flush">
                   <TugPopupListScroller>
                     <ArcStepItems steps={steps} live={entry.state === "running"} />
                   </TugPopupListScroller>

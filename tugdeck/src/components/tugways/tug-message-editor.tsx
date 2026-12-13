@@ -4,10 +4,10 @@
  *
  * One CM6 field for short authored messages (the Changeset card's
  * commit-message composer is the first consumer; the question wizard's answer
- * and reply fields are the standalone-frame form, `borderless={false}` plus a
+ * and reply fields are the standalone-frame form, `showBorder` plus a
  * `focusGroup` stop). It composes the substrate
  * exactly as {@link TugFindBar} composes it for its query field: a
- * `borderless`, `preserveState={false}` mount with an
+ * `showBorder={false}`, `preserveState={false}` mount with an
  * `EditorView.updateListener` that mirrors the document text back out — no
  * controlled-input round-trip. Because the substrate IS the editor, the
  * clipboard/undo responders (CUT / COPY / PASTE / SELECT_ALL / UNDO / REDO)
@@ -166,13 +166,13 @@ export interface TugMessageEditorProps
   /** Read-only + non-editable when true. */
   disabled?: boolean;
   /**
-   * Suppress the substrate's own field frame. `true` (the default) is the
+   * Draw the substrate's own field frame. `false` (the default) is the
    * embedded form: the consumer's surrounding well owns the border, as the
-   * Changeset composer's does. Set `false` for a standalone field that should
+   * Changeset composer's does. Set `true` for a standalone field that should
    * wear the substrate's field border + focus treatment — the same frame the
-   * retired `TugTextarea` drew. @default true
+   * retired `TugTextarea` drew. @default false
    */
-  borderless?: boolean;
+  showBorder?: boolean;
   /**
    * Focus indication style for the field frame, forwarded to the substrate.
    * @default "background"
@@ -238,7 +238,7 @@ export const TugMessageEditor = React.forwardRef<
     markdownTextStyling,
     fontSize,
     disabled = false,
-    borderless = true,
+    showBorder = false,
     focusStyle,
     tabMovesFocus = false,
     focusGroup,
@@ -346,7 +346,7 @@ export const TugMessageEditor = React.forwardRef<
       {...rest}
       data-testid={dataTestid}
       aria-label={ariaLabel}
-      borderless={borderless}
+      showBorder={showBorder}
       focusStyle={focusStyle}
       suppressCardEngineHooks={suppressCardEngineHooks}
       preserveState={false}

@@ -266,7 +266,7 @@ function CardSlotBadgeFor({
               className="card-slot-badge-button"
               icon={
                 <span className="card-slot-badge-chip">
-                  <TugSlot number={held + 1} state="rest" size="sm" />
+                  <TugSlot number={held + 1} variant="rest" size="sm" />
                 </span>
               }
               aria-label={`In position ${held + 1} — move this card`}
@@ -353,7 +353,7 @@ function CardSlotBadgeFor({
             className="tug-slot-layout-popup"
             data-testid="card-slot-badge-picker"
             count={count}
-            states={Array.from({ length: count }, (_, slot) =>
+            variants={Array.from({ length: count }, (_, slot) =>
               slot === held ? "filled" : "rest",
             )}
             focusGroup={BADGE_SLOT_FOCUS_GROUP}

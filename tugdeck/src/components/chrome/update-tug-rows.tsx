@@ -43,7 +43,7 @@ import {
   type UpdateRenderSnapshot,
   type UpdateStage,
 } from "@/lib/update-store";
-import type { TugStepRowStatus } from "../tugways/tug-step-row";
+import type { TugStepRowState } from "../tugways/tug-step-row";
 import { TugProgressIndicator } from "../tugways/tug-progress-indicator";
 import {
   ClaudeDownloadBar,
@@ -168,7 +168,7 @@ export function isOfferedStage(stage: UpdateStage): boolean {
 export interface RowModel {
   key: RowKey;
   label: string;
-  status: TugStepRowStatus;
+  status: TugStepRowState;
   detail?: ReactNode;
   /**
    * The row's stacking control slot, under the detail line. No row of this

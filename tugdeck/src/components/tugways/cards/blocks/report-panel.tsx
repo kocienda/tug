@@ -91,7 +91,7 @@ import {
   type TugProgressIndicatorState,
 } from "@/components/tugways/tug-progress-indicator";
 import { TugStepFraction } from "@/components/tugways/tug-step-fraction";
-import { TugStepRow, type TugStepRowStatus } from "@/components/tugways/tug-step-row";
+import { TugStepRow, type TugStepRowState } from "@/components/tugways/tug-step-row";
 import { useMotionHold } from "@/lib/motion-guard";
 
 export { CELLS_UP_TO };
@@ -131,7 +131,7 @@ const WORD: Record<RunUnitStatus, string> = {
   unreported: "no report",
 };
 
-const STEP_STATUS: Record<RunUnitStatus, TugStepRowStatus> = {
+const STEP_STATUS: Record<RunUnitStatus, TugStepRowState> = {
   pending: "pending",
   running: "busy",
   pass: "done",
@@ -333,7 +333,7 @@ function PhaseSteps({ units, nowMs }: { units: readonly RunUnit[]; nowMs: number
         return (
           <TugStepRow
             key={`${u.index ?? 0}-${u.name}`}
-            status={STEP_STATUS[u.status]}
+            state={STEP_STATUS[u.status]}
             label={u.name}
             density="compact"
             detailPlacement="trailing"

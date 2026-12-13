@@ -118,7 +118,7 @@ import {
 } from "@/lib/layout-imposer";
 import { TugSlotLayout } from "@/components/tugways/tug-slot-layout";
 import type { TugSlotLayoutHandle } from "@/components/tugways/tug-slot-layout";
-import type { TugSlotState } from "@/components/tugways/tug-slot";
+import type { TugSlotVariant } from "@/components/tugways/tug-slot";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
@@ -174,7 +174,7 @@ export interface FlowStripProps {
    * say it in neutral ink; this says which card the reader is IN — a live
    * selection, which is precisely what the accent is for.
    */
-  states?: readonly TugSlotState[];
+  variants?: readonly TugSlotVariant[];
   /** Flow's live half, or `null` under fit. */
   travel: FlowStripTravel | null;
   /** Draw the strip at `offset` without committing it — the per-frame half of
@@ -195,7 +195,7 @@ export function FlowStrip({
   count,
   spans,
   rails,
-  states,
+  variants,
   travel,
   onPreview,
   onGoTo,
@@ -434,7 +434,7 @@ export function FlowStrip({
           data-testid="flow-strip-map"
           count={count}
           spans={spans}
-          states={states}
+          variants={variants}
           size="sm"
           action={TUG_ACTIONS.SELECT_SLOT}
           slotLabel={(slot) => `Go to slot ${slot + 1}`}

@@ -102,7 +102,7 @@ describe.skipIf(!SHOULD_RUN)("AT0866: the logout confirm names a Console profile
         await overlay.waitForCondition<boolean>(
           `(function () {
             var row = document.querySelector(${JSON.stringify(SIGNIN_ROW)});
-            return row !== null && row.getAttribute("data-status") === "done";
+            return row !== null && row.getAttribute("data-state") === "done";
           })()`,
           { timeoutMs: 20_000 },
         );

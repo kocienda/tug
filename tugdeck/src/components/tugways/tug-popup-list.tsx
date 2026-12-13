@@ -21,7 +21,7 @@
  *
  * Scrolling is owned by {@link TugPopupListScroller}: every list caps
  * its visible height at `--tugx-popup-list-visible-rows` ×
- * `--tugx-popup-list-row-h` (both settable per `data-kind` in CSS) and
+ * `--tugx-popup-list-row-h` (both settable per `data-variant` in CSS) and
  * scrolls the remainder. The scroller optionally sticks to the bottom
  * for append-only logs.
  *
@@ -46,8 +46,8 @@ import { useMeasure } from "./use-measure";
  * TugPopupListFrame
  * ---------------------------------------------------------------------------*/
 
-/** Width / rhythm variant for a popup list. @selector [data-kind="<kind>"] */
-export type TugPopupListKind = "log" | "state" | "item" | "wide";
+/** Width / rhythm variant for a popup list. @selector [data-variant="<variant>"] */
+export type TugPopupListVariant = "log" | "state" | "item" | "wide";
 
 /** Where a popup list is laid out. @selector [data-layout="<layout>"] */
 export type TugPopupListLayout = "popup" | "inline" | "flush" | "fill";
@@ -71,10 +71,10 @@ export interface TugPopupListFrameProps
    * Width / rhythm variant. `log` is the narrow tabular default;
    * `state` is the denser state-log; `item` fits leading-dot item
    * rows; `wide` fits gauge + legend bodies.
-   * @selector [data-kind="log"] | [data-kind="state"] | [data-kind="item"] | [data-kind="wide"]
+   * @selector [data-variant="log"] | [data-variant="state"] | [data-variant="item"] | [data-variant="wide"]
    * @default "log"
    */
-  kind?: TugPopupListKind;
+  variant?: TugPopupListVariant;
   /**
    * Footer content rendered below the body, above nothing — supply a
    * {@link TugPopupListFooter}. Omitted, no footer chrome renders.
@@ -101,7 +101,7 @@ export interface TugPopupListFrameProps
 /**
  * Popup-list panel: optional title header, body, optional footer. The
  * frame owns the popup's typography (mono, tabular numerals) and its
- * per-kind width caps; it renders no background — the popover surface
+ * per-variant width caps; it renders no background — the popover surface
  * underneath owns that. Omit `title` for a headerless frame (the
  * composing {@link SessionPlacard} supplies the header instead).
  */
@@ -109,7 +109,7 @@ export const TugPopupListFrame = React.forwardRef<
   HTMLDivElement,
   TugPopupListFrameProps
 >(function TugPopupListFrame(
-  { title, icon, kind = "log", footer, layout = "popup", className, children, ...rest },
+  { title, icon, variant = "log", footer, layout = "popup", className, children, ...rest },
   ref,
 ) {
   return (
@@ -118,7 +118,7 @@ export const TugPopupListFrame = React.forwardRef<
       data-slot="tug-popup-list"
       className={cn("tug-popup-list", className)}
       {...rest}
-      data-kind={kind}
+      data-variant={variant}
       data-layout={layout}
     >
       {title !== undefined ? (
@@ -161,7 +161,7 @@ export interface TugPopupListScrollerProps
 /**
  * The shared scroll surface for a popup-list body. Caps visible
  * height at `--tugx-popup-list-visible-rows` × `--tugx-popup-list-row-h`
- * (set per `data-kind` on the frame) and scrolls the remainder;
+ * (set per `data-variant` on the frame) and scrolls the remainder;
  * horizontal overflow is pinned shut so long content ellipsizes
  * instead of widening the popup. Carries the shared right-edge
  * scrollbar gutter.

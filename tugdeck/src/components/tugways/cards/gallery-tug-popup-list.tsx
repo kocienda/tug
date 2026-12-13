@@ -46,9 +46,9 @@ export function GalleryTugPopupList() {
   return (
     <div className="cg-content" data-testid="gallery-tug-popup-list">
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">kind="item"</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">variant="item"</TugLabel>
         <div style={frameBox}>
-          <TugPopupListFrame kind="item" title="Documents" icon={<FileText size={14} />}>
+          <TugPopupListFrame variant="item" title="Documents" icon={<FileText size={14} />}>
             <TugPopupListScroller>
               {ITEMS.map((item) => (
                 <TugPopupListItem
@@ -67,9 +67,9 @@ export function GalleryTugPopupList() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">kind="log", sticking to the bottom</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">variant="log", sticking to the bottom</TugLabel>
         <div style={frameBox}>
-          <TugPopupListFrame kind="log" title="Activity">
+          <TugPopupListFrame variant="log" title="Activity">
             <TugPopupListScroller stickToBottom>
               {LOG.map((line) => (
                 <TugPopupListItem key={line}>
@@ -84,9 +84,9 @@ export function GalleryTugPopupList() {
       <TugSeparator />
 
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">kind="state", a grid with a summary</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">variant="state", a grid with a summary</TugLabel>
         <div style={frameBox}>
-          <TugPopupListFrame kind="state" title="Session" footer={<TugLabel size="2xs" volume="calm">footer</TugLabel>}>
+          <TugPopupListFrame variant="state" title="Session" footer={<TugLabel size="2xs" volume="calm">footer</TugLabel>}>
             <TugPopupListGrid rows={GRID_ROWS} summary={GRID_SUMMARY} />
           </TugPopupListFrame>
         </div>

@@ -39,7 +39,7 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "at0598-configure-tug-ring-dots-logout";
 const SETUP = '[data-slot="configure-tug"]';
-const ACTIVE_ROW = `${SETUP} .configure-tug-step[data-status="active"]`;
+const ACTIVE_ROW = `${SETUP} .configure-tug-step[data-state="active"]`;
 const ACTIVE_DOT = `${ACTIVE_ROW} [data-state]`;
 const SIGNIN_ROW = `${SETUP} .configure-tug-step[data-step="signin"]`;
 const SIGNIN_BUTTON = `${SIGNIN_ROW} [data-slot="tug-push-button"]`;
@@ -145,7 +145,7 @@ describe.skipIf(!SHOULD_RUN)("AT0598: ConfigureTug's ring, dots, and Log Out…"
 
         // 3. Log Out… raises the confirm over the wizard; Cancel returns to it.
         expect(
-          await overlay.evalJS<string | null>(attr(SIGNIN_ROW, "data-status")),
+          await overlay.evalJS<string | null>(attr(SIGNIN_ROW, "data-state")),
           "this test needs a logged-in machine",
         ).toBe("done");
         expect((await overlay.evalJS<string>(text(SIGNIN_BUTTON))).trim()).toBe("Log Out…");
@@ -166,7 +166,7 @@ describe.skipIf(!SHOULD_RUN)("AT0598: ConfigureTug's ring, dots, and Log Out…"
         await overlay.waitForCondition<boolean>(`!(${present(ALERT)})`, { timeoutMs: 8000 });
         expect(await overlay.evalJS<boolean>(present(SETUP)), "Cancel returns to the wizard").toBe(true);
         expect(
-          await overlay.evalJS<string | null>(attr(SIGNIN_ROW, "data-status")),
+          await overlay.evalJS<string | null>(attr(SIGNIN_ROW, "data-state")),
           "Cancel leaves the login alone",
         ).toBe("done");
 

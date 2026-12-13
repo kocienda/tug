@@ -47,7 +47,7 @@ export function GalleryTugPressable() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Link — a press in running text</TugLabel>
         <TugLabel>
           A press that acts rather than navigates reads as text:{" "}
-          <TugPressable look="link" style={{ textDecoration: "underline" }} onClick={() => setPressed("open the folder")}>
+          <TugPressable variant="link" style={{ textDecoration: "underline" }} onClick={() => setPressed("open the folder")}>
             open the folder
           </TugPressable>{" "}
           in the Finder.

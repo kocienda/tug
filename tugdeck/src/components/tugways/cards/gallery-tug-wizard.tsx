@@ -24,14 +24,14 @@ export function GalleryTugWizard() {
   const steps: TugWizardStep[] = [
     {
       id: "install",
-      status: "done",
+      state: "done",
       label: "Install the tools",
       description: "Version 2.4 is installed.",
       action: <TugWizardStepCheck />,
     },
     {
       id: "connect",
-      status: connected ? "done" : "active",
+      state: connected ? "done" : "active",
       label: "Connect your account",
       description: connected ? "Connected." : "Opens a browser to sign in.",
       action: connected ? (
@@ -44,7 +44,7 @@ export function GalleryTugWizard() {
     },
     {
       id: "open",
-      status: "pending",
+      state: "pending",
       label: "Open your first project",
       description: "Available once you are connected.",
     },
