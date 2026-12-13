@@ -28,7 +28,9 @@
  *    `lib/…-store…`, `deck-store-registry` or `connection-singleton`. The
  *    environment stores — `page-zoom-store`, `tug-dev-log-store/…`,
  *    `property-store`, `card-modal-hold-store` — are not app domain and do
- *    not make a primitive a feature.
+ *    not make a primitive a feature. A primitive split into parts is read
+ *    with them: a store a module under its own directory imports
+ *    ({@link ownParts}) is charged to the primitive.
  *  - **T03 prefix-placement.** Every `tug-*.tsx` under `components/tugways/`
  *    is a primitive. The `tug-` prefix promises a library component, so a
  *    feature file that wears it is in the wrong place or has the wrong name.
@@ -86,6 +88,10 @@
  *  - **G01 gallery.** Some `cards/gallery-*.tsx` imports every top-level
  *    primitive. It reads the whole tree, so it is {@link checkTree}'s, not
  *    {@link checkFile}'s.
+ *
+ * A primitive split into parts may declare its `Tug<Name>Props` in a module
+ * it re-exports them from; {@link checkTree} reads that module as part of the
+ * primitive ({@link withPropsModule}), so the props rules still reach them.
  *
  * @module scripts/component-conformance
  */
@@ -461,7 +467,7 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
 ];
 
 /** Every spelling of a saved-state key but the winner. */
-export const STATE_KEY_SPELLINGS = ["persistKey", "preserveState", "scrollKey", "heightLedgerKey"];
+export const STATE_KEY_SPELLINGS = ["persistKey", "scrollKey", "heightLedgerKey"];
 
 /** Each `name?: type` declared at a props interface's top level. */
 function propsDeclarations(source: string): { name: string; type: string }[] {
@@ -900,9 +906,84 @@ export function checkGallery(files: { path: string; source: string }[]): Violati
     .map((f) => ({ rule: "G01", path: f.path, detail: "no gallery card imports it" }));
 }
 
+// `export { … } from "x"` and `export type { … } from "x"`, with the names in
+// the braces captured.
+const NAMED_REEXPORT_RE = /^[ \t]*export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/gm;
+
+/**
+ * A primitive's source read together with the module its props live in.
+ *
+ * A component split into parts may declare `Tug<Name>Props` in a module of
+ * its own and re-export it (`export type { TugXProps } from "./tug-x/types"`).
+ * The props rules — C01, C02, V01–V03, L11 — read the props where they are
+ * declared, and a split must not take them out of reach, so the module that
+ * re-export names is appended to the primitive's source. Any other file, a
+ * primitive that declares its props itself, or a re-export from a module the
+ * tree does not hold, is returned unchanged.
+ */
+export function withPropsModule(file: string, source: string, sources: Map<string, string>): string {
+  if (!isPrimitive(file)) return source;
+  const name = `${componentName(file)}Props`;
+  for (const m of source.matchAll(NAMED_REEXPORT_RE)) {
+    if (!new RegExp(`\\b${name}\\b`).test(m[1])) continue;
+    const resolved = resolveSpecifier(file, m[2]);
+    if (resolved === null) continue;
+    const module = sources.get(`${resolved}.ts`) ?? sources.get(`${resolved}.tsx`);
+    if (module !== undefined) return `${source}\n${module}`;
+  }
+  return source;
+}
+
+/**
+ * The modules a top-level primitive is made of: those under its own
+ * directory (`tug-x/` beside `tug-x.tsx`) that it imports, and the ones
+ * those import in turn, each once. Empty for anything else.
+ */
+export function ownParts(file: string, sources: Map<string, string>): string[] {
+  if (!isTopLevelPrimitive(file)) return [];
+  const dir = `${file.replace(/\.tsx$/, "")}/`;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const visit = (from: string, source: string): void => {
+    for (const target of resolvedImports(from, source)) {
+      if (!target.startsWith(dir) || seen.has(target)) continue;
+      seen.add(target);
+      const part = sources.has(`${target}.ts`) ? `${target}.ts` : `${target}.tsx`;
+      const partSource = sources.get(part);
+      if (partSource === undefined) continue;
+      out.push(part);
+      visit(part, partSource);
+    }
+  };
+  visit(file, sources.get(file) ?? "");
+  return out;
+}
+
+/**
+ * T02 through a primitive's parts: a domain store one of its {@link ownParts}
+ * imports is the primitive's reach, so splitting a primitive cannot take a
+ * store out of the rule's sight. Each store is charged once, and not at all
+ * when the primitive's own file already imports it.
+ */
+export function checkPartsStore(file: string, sources: Map<string, string>): Violation[] {
+  const own = new Set(resolvedImports(file, sources.get(file) ?? ""));
+  const found = new Set<string>();
+  for (const part of ownParts(file, sources)) {
+    for (const target of resolvedImports(part, sources.get(part) ?? "")) {
+      if (isDomainStore(target) && !own.has(target)) found.add(target);
+    }
+  }
+  return [...found].map((target) => ({ rule: "T02", path: file, detail: target }));
+}
+
 /** Every rule over the whole tree: the per-file rules and G01. */
 export function checkTree(files: { path: string; source: string }[]): Violation[] {
-  return [...files.flatMap((f) => checkFile(f.path, f.source)), ...checkGallery(files)];
+  const sources = new Map(files.map((f) => [f.path, f.source]));
+  return [
+    ...files.flatMap((f) => checkFile(f.path, withPropsModule(f.path, f.source, sources))),
+    ...files.flatMap((f) => checkPartsStore(f.path, sources)),
+    ...checkGallery(files),
+  ];
 }
 
 /**

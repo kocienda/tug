@@ -91,7 +91,7 @@ body {
   /* Find-UI chrome lives outside TugCodeView — the composing
    * component (`FileBlock`) renders the input, navigation buttons,
    * and option checkboxes from the Tug component vocabulary and
-   * wires them to the substrate via `TugCodeViewDelegate`. No
+   * wires them to the substrate via `TugCodeViewHandle`. No
    * codeview-local tokens needed for that chrome; `--tugx-file-*`
    * owns the slots. */
 }

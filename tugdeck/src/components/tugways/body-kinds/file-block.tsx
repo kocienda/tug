@@ -115,7 +115,7 @@ import {
 } from "@/components/tugways/blocks/collapse-context";
 import {
   TugCodeView,
-  type TugCodeViewDelegate,
+  type TugCodeViewHandle,
 } from "@/components/tugways/tug-code-view";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
 import { useOuterScrollport } from "@/components/tugways/internal/outer-scrollport-context";
@@ -529,7 +529,7 @@ export const FileBlock: React.FC<FileBlockProps> = ({
   // Ref to the embedded TugCodeView — used to resolve the live CM6
   // `EditorView` for Cmd/Ctrl-wheel routing and the region-scroll
   // restore loop.
-  const codeViewRef = React.useRef<TugCodeViewDelegate | null>(null);
+  const codeViewRef = React.useRef<TugCodeViewHandle | null>(null);
 
   // Find-target registration ([L03]): transcript Find counts this file's
   // matches from the store text (an `editor` segment keyed by the owning

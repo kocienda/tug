@@ -237,9 +237,11 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Selection mark | `selectedGlyph?: TugSelectedGlyph = "check" \| "radio" \| "checkbox" \| "none"` | `selectionStyle` |
 | Trailing content | `trailing?: React.ReactNode`, the slot at a row's or surface's end | `actions`, `accessory`, `controls`, `trailingContent` |
 | Notice placement | `placement?: TugPlacement`, where a stack of transient notices anchors | `position` |
-| State-preservation key | `componentStatePreservationKey?: string`, the one key a component's saved state is filed under | `persistKey`, `preserveState`, `scrollKey`, `heightLedgerKey` |
+| State-preservation key | `componentStatePreservationKey?: string`, the one key a component's saved state is filed under | `persistKey`, `scrollKey`, `heightLedgerKey` |
 
 `variant` stays where it names a layout — accordion, box, list row, radio group, tooltip — and nowhere else.
+
+**`preserveState` is the one named exception to the state-preservation key.** `TugTextEditor`'s `preserveState?: boolean` (default `true`) is not a key a component's state is filed under: it switches the card-level layer on, mounting the `useCardStatePreservation` registration that saves the editor's document, atoms and selection into `bag.content` ([state-preservation.md](state-preservation.md#card-level--usecardstatepreservation)). A card holds one such payload, so there is nothing to name, and stand-alone mounts and editors nested in another card's chrome pass `false` to keep out of it. `componentStatePreservationKey` is a string naming a leaf's entry in `bag.components`, so the boolean has no winner to take, and the conformance check does not count it as a losing spelling.
 
 **How a winner is chosen.** The spelling most call sites already use wins, unless it is ambiguous; then the unambiguous one wins and the reason is written beside the row. `tooltip` beats `title` both ways: more sites use it, and `title` is the HTML attribute and the heading prop of nine primitives. `placement` beats `position`, which is a CSS property. `emphasis` keeps its most-used meaning, fill style; the label's scale is a **volume** — its own docstring calls it "how loud the label speaks" — and the radio group's tiles are a layout, which is what `variant` names. A `message` is a notice's body, not secondary text, and keeps its name. A component that has not reached its winner is named in `component-conformance-allowlist.json`, and the arc that owns the component clears the entry.
 

@@ -17,8 +17,8 @@
     "tugdeck/src/overlay/overlay-surface-styles.ts": "imports the CSS closure of the placard's surface, which includes internal/ stylesheets, so the overlay's drawn copy is styled; it imports no component"
   },
   "T02": {
-    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "binds text-card-store, editor-settings-store, editor-stats-store and deck-store-registry; separating the editor from its stores is a redesign not yet decided",
-    "tugdeck/src/components/tugways/tug-text-editor.tsx": "binds session-name-store, atom-bytes-store and deck-store-registry for its atoms; separating the editor from its stores is a redesign not yet decided",
+    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "binds text-card-store, editor-settings-store and editor-stats-store, and reaches deck-store-registry to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided",
+    "tugdeck/src/components/tugways/tug-text-editor.tsx": "binds the citation, session and atom-bytes stores its atoms draw from, and reaches deck-store-registry (in tug-text-editor/use-selection-preservation.ts) to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided",
     "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
     "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work"
   },
@@ -34,13 +34,7 @@
     "tugdeck/src/components/tugways/tug-bulletin.tsx": "`position` becomes `placement`, the pane bulletin's spelling, when the bulletin is next reworked"
   },
   "V03": {
-    "tugdeck/src/components/tugways/tug-sheet.tsx": "`persistKey` converts to `componentStatePreservationKey` when the sheet is split (sheet-split)",
-    "tugdeck/src/components/tugways/tug-text-editor.tsx": "`preserveState` converts to `componentStatePreservationKey` when the editor is split (text-editor-split)"
-  },
-  "D01": {
-    "tugdeck/src/components/tugways/tug-text-editor.tsx": "`TugTextEditorDelegate` is the editor's ref handle; renamed `TugTextEditorHandle` when the editors are split (text-editor-split)",
-    "tugdeck/src/components/tugways/tug-code-view.tsx": "`TugCodeViewDelegate` is the view's ref handle; renamed `TugCodeViewHandle` when the editors are split (text-editor-split)",
-    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "`TugTextCardEditorDelegate` is the editor's ref handle; renamed `TugTextCardEditorHandle` when the editors are split (text-editor-split)"
+    "tugdeck/src/components/tugways/tug-sheet.tsx": "`persistKey` converts to `componentStatePreservationKey` when the sheet is split (sheet-split)"
   },
   "D02": {
   },

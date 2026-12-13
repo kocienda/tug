@@ -61,7 +61,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import {
   TugTextEditor,
-  type TugTextEditorDelegate,
+  type TugTextEditorHandle,
 } from "@/components/tugways/tug-text-editor";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
@@ -222,10 +222,10 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
     ref,
   ): React.ReactElement {
     const barResponderId = React.useId();
-    const substrateRef = useRef<TugTextEditorDelegate | null>(null);
+    const substrateRef = useRef<TugTextEditorHandle | null>(null);
     // The replace row's field, so Tab in the query can hand it the caret.
     // Null while the row is not showing, which is what makes Tab a no-op then.
-    const replacementFieldRef = useRef<TugTextEditorDelegate | null>(null);
+    const replacementFieldRef = useRef<TugTextEditorHandle | null>(null);
     const barRootRef = useRef<HTMLDivElement | null>(null);
 
     // The dismiss gesture (Escape, the close button) dispatches `close-find`
@@ -653,9 +653,9 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
 
 interface FindReplaceFieldProps {
   /** Filled with the field's delegate, so the query's Tab can reach it. */
-  fieldRef: React.RefObject<TugTextEditorDelegate | null>;
+  fieldRef: React.RefObject<TugTextEditorHandle | null>;
   /** The query field, which this field's Tab hands the caret back to. */
-  queryRef: React.RefObject<TugTextEditorDelegate | null>;
+  queryRef: React.RefObject<TugTextEditorHandle | null>;
   session: FindSession;
   closeRef: React.RefObject<() => void>;
   testId?: string;

@@ -69,7 +69,7 @@ import React, {
   useState,
 } from "react";
 import { TugTextEditor } from "@/components/tugways/tug-text-editor";
-import type { TugTextEditorDelegate, TugTextEditorFocusStyle } from "@/components/tugways/tug-text-editor";
+import type { TugTextEditorHandle, TugTextEditorFocusStyle } from "@/components/tugways/tug-text-editor";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
@@ -332,7 +332,7 @@ interface GalleryTextEditorProps {
 }
 
 export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
-  const editRef = useRef<TugTextEditorDelegate>(null);
+  const editRef = useRef<TugTextEditorHandle>(null);
 
   // ---- Layout / state props ----
   // Mount-in-saved-state for every persisted prop. The saved value (if

@@ -86,7 +86,7 @@ import { useFileSaveSheets } from "./text-card-save-sheets";
 import type { CompareSheetChoice } from "./text-card-save-sheets";
 import { buildTwoTextDiffPayload } from "@/lib/diff/two-text-diff";
 
-import { TugTextCardEditor, type TugTextCardEditorDelegate } from "../tug-text-card-editor";
+import { TugTextCardEditor, type TugTextCardEditorHandle } from "../tug-text-card-editor";
 import { AssetProjection } from "@/lib/asset-projection";
 import { removeAssetWithUndo } from "../tug-text-card-editor/asset-trash";
 import { AttachmentPreview } from "./attachment-preview";
@@ -306,7 +306,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
   // it is a drafts-directory name nobody typed and nothing outside this card
   // should be shown it.
   const isBoundFile = snapshot.path !== null && snapshot.draftId === null;
-  const editorRef = useRef<TugTextCardEditorDelegate | null>(null);
+  const editorRef = useRef<TugTextCardEditorHandle | null>(null);
   const manager = useResponderChain();
   const cardLifecycle = useCardLifecycle();
   const focusManager = useFocusManager();

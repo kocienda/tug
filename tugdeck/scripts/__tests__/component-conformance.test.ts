@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   checkCallbacks,
+  checkPartsStore,
   checkDelegateMethods,
   checkHandleName,
   checkStateKey,
@@ -17,6 +18,7 @@ import {
   checkRootOrder,
   checkStructure,
   checkTier,
+  checkTree,
   checkVocabulary,
   checkVocabularyWinners,
   delegateNoun,
@@ -25,9 +27,11 @@ import {
   isDomainStore,
   isPrimitive,
   leadingDocblock,
+  ownParts,
   ratchet,
   resolveSpecifier,
   restSpreadTags,
+  withPropsModule,
 } from "../component-conformance";
 
 const TW = "tugdeck/src/components/tugways";
@@ -484,6 +488,49 @@ describe("G01 gallery", () => {
     ];
     expect(checkGallery(files)).toEqual([
       { rule: "G01", path: `${TW}/tug-y.tsx`, detail: "no gallery card imports it" },
+    ]);
+  });
+});
+
+describe("props declared in a re-exported module", () => {
+  const primitive = 'export type { TugXProps } from "./tug-x/types";\nexport const TugX = 1;\n';
+  const types = "export interface TugXProps extends Base {\n  onSelect?: () => void;\n}\n";
+  const sources = new Map([[`${TW}/tug-x/types.ts`, types]]);
+
+  test("the primitive is read with the module its props are re-exported from", () => {
+    expect(withPropsModule(`${TW}/tug-x.tsx`, primitive, sources)).toBe(`${primitive}\n${types}`);
+    expect(withPropsModule(`${TW}/tug-x.tsx`, "export const TugX = 1;\n", sources)).toBe("export const TugX = 1;\n");
+    expect(withPropsModule(`${TW}/cards/x.tsx`, primitive, sources)).toBe(primitive);
+  });
+
+  test("the props rules reach the moved interface and charge the primitive", () => {
+    const rules = checkTree([
+      { path: `${TW}/tug-x.tsx`, source: primitive },
+      { path: `${TW}/tug-x/types.ts`, source: types },
+    ])
+      .filter((v) => v.rule === "C01" || v.rule === "L11")
+      .map((v) => `${v.rule} ${v.path}`);
+    expect(rules).toEqual([`L11 ${TW}/tug-x.tsx`]);
+  });
+});
+
+describe("T02 through a primitive's own parts", () => {
+  const sources = new Map([
+    [`${TW}/tug-x.tsx`, 'import { useA } from "./tug-x/use-a";\nimport { ok } from "@/lib/page-zoom-store";\n'],
+    [`${TW}/tug-x/use-a.ts`, 'import { useB } from "./use-b";\nimport { getCardDeck } from "@/lib/deck-store-registry";\n'],
+    [`${TW}/tug-x/use-b.ts`, 'import { s } from "@/lib/session-name-store";\nimport { y } from "../tug-y";\n'],
+    [`${TW}/tug-y.tsx`, 'import { t } from "@/lib/text-card-store";\n'],
+  ]);
+
+  test("the parts are the modules under the primitive's own directory it reaches", () => {
+    expect(ownParts(`${TW}/tug-x.tsx`, sources)).toEqual([`${TW}/tug-x/use-a.ts`, `${TW}/tug-x/use-b.ts`]);
+    expect(ownParts(`${TW}/cards/x.tsx`, sources)).toEqual([]);
+  });
+
+  test("a store a part imports is charged to the primitive, and a sibling primitive's is not", () => {
+    expect(checkPartsStore(`${TW}/tug-x.tsx`, sources)).toEqual([
+      { rule: "T02", path: `${TW}/tug-x.tsx`, detail: "tugdeck/src/lib/deck-store-registry" },
+      { rule: "T02", path: `${TW}/tug-x.tsx`, detail: "tugdeck/src/lib/session-name-store" },
     ]);
   });
 });

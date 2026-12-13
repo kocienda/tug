@@ -392,11 +392,11 @@ const revealFlashField = StateField.define<DecorationSet>({
 });
 
 // ---------------------------------------------------------------------------
-// Delegate
+// Handle
 // ---------------------------------------------------------------------------
 
 /** Imperative handle exposed via `ref`. */
-export interface TugTextCardEditorDelegate {
+export interface TugTextCardEditorHandle {
   /** The live `EditorView`, or `null` if not mounted. */
   view(): EditorView | null;
   /** Land DOM focus on the editing surface. */
@@ -558,7 +558,7 @@ export interface TugTextCardEditorProps extends Omit<React.ComponentPropsWithout
 // ---------------------------------------------------------------------------
 
 export const TugTextCardEditor = React.forwardRef<
-  TugTextCardEditorDelegate,
+  TugTextCardEditorHandle,
   TugTextCardEditorProps
 >(function TugTextCardEditor(
   {
@@ -1455,7 +1455,7 @@ export const TugTextCardEditor = React.forwardRef<
     };
   }, [languageExt]);
 
-  // ---- Search (host-owned Find UI, delegate-driven) ----
+  // ---- Search (host-owned Find UI, handle-driven) ----
 
   // One engine per editor, made once: the anchor it keeps is captured by the
   // card before its bar mounts, so it cannot live with the bar.
@@ -1545,7 +1545,7 @@ export const TugTextCardEditor = React.forwardRef<
 
   useImperativeHandle(
     ref,
-    (): TugTextCardEditorDelegate => ({
+    (): TugTextCardEditorHandle => ({
       view: () => viewRef.current,
       focus: () => viewRef.current?.focus(),
       responderId: () => responderId,

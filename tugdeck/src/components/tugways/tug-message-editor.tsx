@@ -66,7 +66,7 @@ import type {
 import { captureSubstrate } from "@/components/tugways/tug-text-editor/keymap";
 import {
   TugTextEditor,
-  type TugTextEditorDelegate,
+  type TugTextEditorHandle,
   type TugTextEditorFocusStyle,
 } from "@/components/tugways/tug-text-editor";
 import type { FocusPolicy } from "@/components/tugways/focus-manager";
@@ -251,7 +251,7 @@ export const TugMessageEditor = React.forwardRef<
   },
   ref,
 ) {
-  const substrateRef = useRef<TugTextEditorDelegate | null>(null);
+  const substrateRef = useRef<TugTextEditorHandle | null>(null);
 
   // Callbacks read through refs so the mount-captured extension always sees
   // the latest handler without rebuilding ([L07], the find-bar's technique).

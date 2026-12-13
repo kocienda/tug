@@ -85,7 +85,7 @@ import type { PromptHistoryStore } from "@/lib/prompt-history-store";
 
 import {
   TugTextEditor,
-  type TugTextEditorDelegate,
+  type TugTextEditorHandle,
 } from "@/components/tugways/tug-text-editor";
 import type {
   ArgumentHintRefreshSource,
@@ -1460,7 +1460,7 @@ export const PromptEntry = React.forwardRef<
   useSyncExternalStore(keymapRegistry.subscribe, keymapRegistry.getSnapshot, () => 0);
 
   // Substrate delegate and root.
-  const textEditorRef = useRef<TugTextEditorDelegate | null>(null);
+  const textEditorRef = useRef<TugTextEditorHandle | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   // Deactivation: when a modal inline dialog takes over the keyboard
@@ -1611,7 +1611,7 @@ export const PromptEntry = React.forwardRef<
   // is before any layout effect could fire an event that reads it ([L03]).
   // A thunk rather than the view, because `view()` is `null` between passes.
   const bindTextEditor = useCallback(
-    (delegate: TugTextEditorDelegate | null): void => {
+    (delegate: TugTextEditorHandle | null): void => {
       textEditorRef.current = delegate;
       codeSessionStore.bindEditorView(
         delegate === null ? null : () => delegate.view(),

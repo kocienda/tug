@@ -24,7 +24,7 @@
 
 import * as React from "react";
 
-import type { TugCodeViewDelegate } from "@/components/tugways/tug-code-view";
+import type { TugCodeViewHandle } from "@/components/tugways/tug-code-view";
 
 /** One registered target — what find navigation can do with the block. */
 export interface FindTarget {
@@ -35,7 +35,7 @@ export interface FindTarget {
    * is unmounted (internally folded). Present only for editor-backed
    * bodies (`FileBlock`).
    */
-  codeView?: () => TugCodeViewDelegate | null;
+  codeView?: () => TugCodeViewHandle | null;
 }
 
 export class FindTargetRegistry {

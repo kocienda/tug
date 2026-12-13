@@ -111,7 +111,7 @@ import { AttachmentPreview } from "@/components/tugways/cards/attachment-preview
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import {
   TugTextEditor,
-  type TugTextEditorDelegate,
+  type TugTextEditorHandle,
 } from "@/components/tugways/tug-text-editor";
 import {
   TugTranscriptEntry,
@@ -1929,7 +1929,7 @@ function OverviewComposer({
 }: {
   pending: boolean;
 }): React.ReactElement {
-  const editorRef = useRef<TugTextEditorDelegate | null>(null);
+  const editorRef = useRef<TugTextEditorHandle | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   // Hands the draft to the app-scoped holder on every change (set below,
   // beside the draft's preservation); a ref because the update listener

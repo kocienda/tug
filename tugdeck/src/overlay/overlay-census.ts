@@ -161,7 +161,7 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "A popup button's menu, in the button's page.",
   },
   {
-    module: "components/tugways/tug-text-editor.tsx",
+    module: "components/tugways/tug-text-editor/completion-overlay.tsx",
     page: "card",
     why: "The editor's completion menus, in the editor's page.",
   },

@@ -18,7 +18,7 @@
 import React, { useCallback, useRef, useState } from "react";
 
 import { TugFindBar, useFindBarHost } from "@/components/tugways/tug-find-bar";
-import { TugCodeView, type TugCodeViewDelegate } from "@/components/tugways/tug-code-view";
+import { TugCodeView, type TugCodeViewHandle } from "@/components/tugways/tug-code-view";
 import { createEditorFindEngine } from "@/components/tugways/editor-find-engine";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -35,7 +35,7 @@ const TEXT = [
 /** One host: a code view, its session, and a bar over both that it can close. */
 function FindHost({ replace, label }: { replace: boolean; label: string }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const viewRef = useRef<TugCodeViewDelegate | null>(null);
+  const viewRef = useRef<TugCodeViewHandle | null>(null);
   const sessionRef = useRef<FindSession | null>(null);
   // Whether the bar is mounted: structure, not appearance.
   const [open, setOpen] = useState(true);

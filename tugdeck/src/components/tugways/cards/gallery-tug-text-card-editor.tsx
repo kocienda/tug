@@ -15,7 +15,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 
 import {
   TugTextCardEditor,
-  type TugTextCardEditorDelegate,
+  type TugTextCardEditorHandle,
 } from "@/components/tugways/tug-text-card-editor";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -42,7 +42,7 @@ const PLAIN: TextCardSettings = {
 /** One editor over its own unbound store, seeded once at mount. */
 function SampleEditor({ settings, readOnly }: { settings?: TextCardSettings; readOnly?: boolean }) {
   const [store] = useState(() => new TextCardStore());
-  const editorRef = useRef<TugTextCardEditorDelegate | null>(null);
+  const editorRef = useRef<TugTextCardEditorHandle | null>(null);
   useLayoutEffect(() => {
     const view = editorRef.current?.view();
     if (view && view.state.doc.length === 0) view.dispatch({ changes: { from: 0, insert: SAMPLE } });

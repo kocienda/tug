@@ -607,7 +607,15 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // delete and the re-add are two commits, and the first of them leaves this
     // lint red on an unrecorded subtree. The argument is written here instead,
     // which is what the rule is actually for.
-    "tugdeck/src/components/tugways/tug-text-editor/": 33,
+    //
+    // 44 rather than 33, for the editor's split by concern: `compartments.ts`,
+    // `extensions.ts`, `types.ts`, `completion-overlay.tsx` and the seven
+    // `use-*.ts` hooks the component body became. Nothing joined the editor
+    // that was not already in it; the same code moved verbatim out of
+    // `tug-text-editor.tsx` into this directory, and the tests naming the
+    // subtree drive the whole editor through every one of them. Raised in
+    // place on the same terms as the raise above.
+    "tugdeck/src/components/tugways/tug-text-editor/": 44,
 
     // The annotator. This is the declaration [F06] was written about: a change to one
     // verdict key selected a slash-command test, because every sibling module here is equal

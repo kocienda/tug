@@ -240,7 +240,7 @@ const tugCodeViewTheme: Extension = EditorView.theme({
   // (which CM6's `searchHighlighter` requires to be non-null before
   // painting match decorations — see `@codemirror/search/dist/index.js`
   // `highlight({query, panel})`). The `@codemirror/search` plumbing
-  // and the delegate's search methods stay dormant — no UI drives
+  // and the handle's search methods stay dormant — no UI drives
   // them today; they remain as latent capability for a future Find
   // redesign.
   ".cm-panels": {
@@ -268,7 +268,7 @@ const tugCodeViewTheme: Extension = EditorView.theme({
 // ---------------------------------------------------------------------------
 
 /**
- * Search-query configuration passed to `TugCodeViewDelegate.setSearchQuery`.
+ * Search-query configuration passed to `TugCodeViewHandle.setSearchQuery`.
  *
  * Maps 1-1 to `@codemirror/search`'s `SearchQuery` constructor — kept
  * as a stand-alone interface so consumers don't import CM6 types.
@@ -298,7 +298,7 @@ export interface TugCodeViewSearchQuery {
  * (`<TugInput>`, `<TugIconButton>`, `<TugCheckbox>`) so the Find UI is
  * consistent with the rest of the Tug component vocabulary.
  */
-export interface TugCodeViewDelegate {
+export interface TugCodeViewHandle {
   /** Return the live `EditorView`, or `null` if not mounted. */
   view(): EditorView | null;
   /**
@@ -423,7 +423,7 @@ export interface TugCodeViewProps extends Omit<React.HTMLAttributes<HTMLDivEleme
  * for the lifecycle, API contract, and the responder vocabulary.
  */
 export const TugCodeView = React.forwardRef<
-  TugCodeViewDelegate,
+  TugCodeViewHandle,
   TugCodeViewProps
 >(function TugCodeView(
   {
@@ -480,7 +480,7 @@ export const TugCodeView = React.forwardRef<
     onScrollIntoViewRef.current = onScrollIntoView;
   }, [onScrollIntoView]);
 
-  // ---- Imperative handle (delegate) ----
+  // ---- Imperative handle ----
 
   const setSearchQueryFn = useCallback((spec: TugCodeViewSearchQuery) => {
     const view = viewRef.current;
@@ -588,7 +588,7 @@ export const TugCodeView = React.forwardRef<
 
   useImperativeHandle(
     ref,
-    (): TugCodeViewDelegate => ({
+    (): TugCodeViewHandle => ({
       view: () => viewRef.current,
       setSearchQuery: setSearchQueryFn,
       clearSearch: clearSearchFn,
@@ -700,7 +700,7 @@ export const TugCodeView = React.forwardRef<
         // The search extension is always present so `setSearchQuery`
         // effects work; the bundled panel is NOT used (we don't bind
         // its keymap). The composing component owns the Find UI via
-        // the delegate's `setSearchQuery`/`findNext`/`findPrevious`
+        // the handle's `setSearchQuery`/`findNext`/`findPrevious`
         // methods. The responder chain exposes FIND so Cmd-F surfaces
         // to the host via `onFindRequested`.
         search({ top: true }),

@@ -32,7 +32,7 @@
 
 import { applyAppendInsertion } from "@/components/tugways/cards/prompt-entry";
 import { getFocusManager } from "@/components/tugways/focus-manager";
-import type { TugTextEditorDelegate } from "@/components/tugways/tug-text-editor";
+import type { TugTextEditorHandle } from "@/components/tugways/tug-text-editor";
 import { dictationHandleFor } from "@/components/tugways/tug-text-editor/dictation-span";
 import {
   dropOffsetAtCoords,
@@ -82,8 +82,8 @@ function overviewCardId(): string | null {
 const MAX_PARKED = 16;
 
 class OverviewInsertTarget implements PromptInsertTarget {
-  private delegate: TugTextEditorDelegate | null = null;
-  private parked: Array<(delegate: TugTextEditorDelegate) => void> = [];
+  private delegate: TugTextEditorHandle | null = null;
+  private parked: Array<(delegate: TugTextEditorHandle) => void> = [];
 
   /**
    * The composer's end of a dictation session.
@@ -101,7 +101,7 @@ class OverviewInsertTarget implements PromptInsertTarget {
   );
 
   /** Called by the composer's editor ref callback, with `null` on unmount. */
-  bind(delegate: TugTextEditorDelegate | null): void {
+  bind(delegate: TugTextEditorHandle | null): void {
     this.delegate = delegate;
     if (delegate === null || this.parked.length === 0) return;
     const held = this.parked;
@@ -163,7 +163,7 @@ class OverviewInsertTarget implements PromptInsertTarget {
   }
 
   /** Run against the bound delegate, or park until one binds. */
-  private run(op: (delegate: TugTextEditorDelegate) => void): void {
+  private run(op: (delegate: TugTextEditorHandle) => void): void {
     const delegate = this.delegate;
     if (delegate !== null) {
       op(delegate);
@@ -178,7 +178,7 @@ let _target: OverviewInsertTarget | null = null;
 
 /** The Overview composer's insert target. */
 export function overviewInsertTarget(): PromptInsertTarget & {
-  bind(delegate: TugTextEditorDelegate | null): void;
+  bind(delegate: TugTextEditorHandle | null): void;
 } {
   _target ??= new OverviewInsertTarget();
   return _target;
