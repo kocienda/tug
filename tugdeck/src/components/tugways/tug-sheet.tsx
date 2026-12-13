@@ -50,7 +50,7 @@
  * A sheet opened with `exclusive` (see {@link SheetExclusivity}) is not
  * dismissible from any of the paths above: Escape and Cmd+. report the
  * run's own refusal rather than closing it. The host card's modal hold
- * is NOT taken here — the run takes it, for the run's length ([B01]) —
+ * is NOT taken here — the run takes it, for the run's length —
  * and it is that hold a later `showSheet` on this host finds, and that
  * hold the pane's chrome reads to render its controls disabled. The two
  * doors that still work are the ones that belong to the run: the

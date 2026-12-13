@@ -10,10 +10,10 @@
  * @tug-pairings
  * | Element                        | Surface                                            | Role    | Context                                                                     |
  * |--------------------------------|----------------------------------------------------|---------|-----------------------------------------------------------------------------|
- * | --tugx-list-view-divider-color | --tug7-surface-global-primary-normal-default-rest  | decorative | .tug-list-view[data-row-layout="flush"] .tug-list-view-cell (border-bottom) — a structural divider, no minimum |
+ * | --tugx-list-view-divider-color | --tug7-surface-global-primary-normal-default-rest  | decorative | .tug-list-view[data-row-variant="flush"] .tug-list-view-cell (border-bottom) — a structural divider, no minimum |
  * | --tugx-list-view-cursor-bar-color | --tug7-surface-global-primary-normal-default-rest  | control | .tug-list-view-cell[data-key-cursor]::before (keyboard-cursor edge bar)      |
  *
- * The `rowLayout="flush"` row divider and the keyboard-cursor edge bar
+ * The `rowVariant="flush"` row divider and the keyboard-cursor edge bar
  * are the list view's only self-painted foregrounds. Everything
  * else inside the list belongs to a cell renderer: cell renderers
  * paint their own contrast pairings, and per-instance customization
@@ -123,7 +123,7 @@ body {
      substitution happens at the declaring element). At rest the bar sits on
      the raw edge. */
 
-  /* Row-layout slots — consumed only when `rowLayout` is set. */
+  /* Row-layout slots — consumed only when `rowVariant` is set. */
   --tugx-list-view-pill-row-gap:       var(--tug-space-sm);
   --tugx-list-view-divider-color:      var(--tug7-element-global-border-normal-muted-rest);
   /* Divider thickness — hairline default; `rowSeparator` overwrites it
@@ -257,7 +257,7 @@ body {
    `!important` deliberately overrides that rule's `:has()` suppression, whose
    specificity would otherwise win. Inert while the list is striped, which
    draws no hairlines at all. */
-.tug-list-view[data-presentation="rail"][data-row-layout="flush"]
+.tug-list-view[data-presentation="rail"][data-row-variant="flush"]
   .tug-list-view-cell:not(:last-child) {
   border-bottom-color: var(--tugx-list-view-divider-color) !important;
 }
@@ -436,12 +436,12 @@ body {
   content-visibility: auto;
 }
 
-/* A pane in a settle holds its cells' relevance ([B07]).
+/* A pane in a settle holds its cells' relevance.
 
    `content-visibility: auto` resolves relevance against the viewport, and the
    engine's own note two rules down says the quiet part out loud: content-
    visibility OUTRANKS COMPOSITING. Promoting a pane frame to a standing
-   compositor layer ([B01]) therefore changes which cells the engine considers
+   compositor layer therefore changes which cells the engine considers
    relevant, and it changes it DURING a translate — so cells are styled, laid
    out and painted inside the animation, and the transcript's top drifts
    relative to the frame carrying it.
@@ -455,8 +455,7 @@ body {
    canvas, and repeated runs of `at0566` were red with it in place — so it was
    taken out again and the claim it carried was withdrawn. What stands here is
    the rule on its own terms rather than as a cure: the frame's content is
-   decided before it moves and does not change while it moves, which is the
-   same principle as [B03] applied to layout.
+   decided before it moves and does not change while it moves.
 
    And the honest form of "held" is not "rendered". Turning `auto` into
    `visible` forces every skipped cell to render at the worst possible moment,
@@ -469,8 +468,8 @@ body {
    The set is read from `data-cv-skipped`, which the engine's own
    `contentvisibilityautostatechange` keeps current (see the handler in the
    .tsx pair). No measurement is taken at settle time: asking each cell where
-   it stood would be exactly the per-frame-proportional read [B06] exists to
-   remove.
+   it stood would be exactly the per-frame-proportional read this rule exists
+   to remove.
 
    A cell that is `data-cv-ready` and NOT marked skipped was being rendered
    when the settle armed, so it is pinned `visible` — which is also the arm
@@ -517,8 +516,8 @@ body {
    the neutral mouse-hover wash or the selection fill. `data-key-cursor` is
    projected by the engine onto the cursor row's cell wrapper (appearance-only,
    [L06]/[L22]); the bar paints whenever it is present. The selector is
-   deliberately NOT scoped to a `data-row-layout`, so it covers `flush` AND
-   default layouts alike (the gallery focus demos omit `rowLayout`); a
+   deliberately NOT scoped to a `data-row-variant`, so it covers `flush` AND
+   default layouts alike (the gallery focus demos omit `rowVariant`); a
    `pill`-specific anchor is deferred until a pill cursor-list exists. The global
    `[data-key-cursor]` outline ring stays suppressed for list cells — the bar is
    the row mark; the container keeps the perimeter ring.
@@ -589,18 +588,18 @@ body {
   --tugx-list-row-selected-pressed-bg: transparent;
 }
 
-/* ---- Row layout — opt-in via the `rowLayout` prop ----
+/* ---- Row layout — opt-in via the `rowVariant` prop ----
 
-   `rowLayout` writes `data-row-layout` on the scroll container. When
+   `rowVariant` writes `data-row-variant` on the scroll container. When
    the prop is omitted the attribute is absent and none of these rules
    apply — the list keeps the default `--tug-space-sm` row gap and
-   draws no dividers, exactly as before `rowLayout` existed. Both
+   draws no dividers, exactly as before `rowVariant` existed. Both
    layouts pair with `TugListRow`: `flush` rows are edge-to-edge,
    `pill` rows carry their own border. */
 
 /* `flush` — edge-to-edge iOS-`UITableView.plain` treatment: the
    inter-row gap collapses to zero so cells abut. */
-.tug-list-view[data-row-layout="flush"] {
+.tug-list-view[data-row-variant="flush"] {
   --tugx-list-view-row-gap: 0;
 }
 
@@ -622,7 +621,7 @@ body {
    anywhere. A consumer that explicitly passes `rowSeparator="none"` still gets
    no line either way; that override is handled by the rule below. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-list-view[data-row-layout="flush"]:not([data-row-striping="on"])
+.tug-list-view[data-row-variant="flush"]:not([data-row-striping="on"])
   .tug-list-view-cell:not(:last-child),
 .tug-list-view[data-row-separator="on"]:not([data-row-striping="on"])
   .tug-list-view-cell:not(:last-child) {
@@ -631,7 +630,7 @@ body {
 }
 
 /* `rowSeparator="none"` suppresses the divider, even under
-   `rowLayout="flush"`. Matched specificity (two attribute selectors +
+   `rowVariant="flush"`. Matched specificity (two attribute selectors +
    the cell class + `:not(:last-child)`) and placed after the draw rule
    so it wins source-order over the flush default. */
 .tug-list-view[data-row-separator="none"]
@@ -649,7 +648,7 @@ body {
 /* `pill` — discrete rounded rows: a small inter-row gap separates
    them and no divider is drawn, since each `TugListRow` paints its
    own border. */
-.tug-list-view[data-row-layout="pill"] {
+.tug-list-view[data-row-variant="pill"] {
   --tugx-list-view-row-gap: var(--tugx-list-view-pill-row-gap);
 }
 

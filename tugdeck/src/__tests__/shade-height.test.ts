@@ -1,6 +1,6 @@
 /**
  * Height-fraction persistence for the TugSheet `shade` presentation —
- * the same `persistKey` semantics the retired TugShade carried: reads
+ * the same `shadeHeightKey` semantics the retired TugShade carried: reads
  * clamp and validate, writes land in the tugbank cache optimistically,
  * and shades sharing a key share a height.
  */
@@ -52,7 +52,7 @@ describe("shade height persistence", () => {
     expect(values.get(`${SHADE_HEIGHT_DOMAIN}/session-card`)).toBe(0.42);
     expect(readPersistedShadeFrac("session-card")).toBe(0.42);
 
-    // Shades sharing a persistKey share the height; other keys are distinct.
+    // Shades sharing a shadeHeightKey share the height; other keys are distinct.
     expect(readPersistedShadeFrac("other-key")).toBeNull();
   });
 

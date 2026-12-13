@@ -28,7 +28,6 @@ body {
 
   /* Scrim behind the error detail panel */
   --tugx-banner-scrim-bg:     var(--tug7-surface-overlay-primary-normal-scrim-rest);
-  --tugx-banner-overlay-bg:   var(--tug7-surface-global-primary-normal-overlay-rest);
 }
 
 /* ---- Banner strip — shared by status variant and error variant top strip ---- */

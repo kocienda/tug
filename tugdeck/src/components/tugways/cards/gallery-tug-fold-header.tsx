@@ -3,8 +3,8 @@
  * Gallery.
  *
  * The press that opens and closes a fold, as the app uses it: held by its
- * owner (`expanded` + `onToggle`, as the thinking block and the Changes
- * shade's arc rows hold it), held on the DOM (`defaultExpanded`, as a tool
+ * owner (`open` + `onOpenChange`, as the thinking block and the Changes
+ * shade's arc rows hold it), held on the DOM (`defaultOpen`, as a tool
  * block's disclosure does), the chevron leading, trailing or absent, and
  * disabled. Opening a fold is the view's own state, so the toggle is a
  * callback and not a chain action.
@@ -31,9 +31,9 @@ export function GalleryTugFoldHeader() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Held by its owner</TugLabel>
         <div style={COLUMN}>
           <TugFoldHeader
-            expanded={open}
+            open={open}
             controls="gallery-fold-header-body"
-            onToggle={(next) => setOpen(next)}
+            onOpenChange={(next) => setOpen(next)}
             style={HEADER}
           >
             <TugLabel>Thinking</TugLabel>
@@ -51,7 +51,7 @@ export function GalleryTugFoldHeader() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Held on the DOM — chevron leading, trailing, none</TugLabel>
         <div style={COLUMN}>
-          <TugFoldHeader defaultExpanded style={HEADER}>
+          <TugFoldHeader defaultOpen style={HEADER}>
             <TugLabel>Leading chevron, open</TugLabel>
           </TugFoldHeader>
           <TugFoldHeader chevron="trailing" style={HEADER}>

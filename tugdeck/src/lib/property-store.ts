@@ -80,7 +80,7 @@ export interface PropertyChange {
   source: string;
   /**
    * Optional transaction ID for future live-preview integration.
-   * Provided when the change is part of a MutationTransaction.
+   * Provided when the change is part of a live-preview transaction.
    */
   transactionId?: string;
 }

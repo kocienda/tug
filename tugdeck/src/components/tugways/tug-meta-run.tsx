@@ -45,6 +45,9 @@ import React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** The sizes a meta run is set at — see {@link TugMetaRunProps.size}. */
+export type TugMetaRunSize = "2xs" | "xs" | "inherit";
+
 export interface TugMetaRunProps extends React.ComponentPropsWithoutRef<"span"> {
   /**
    * A fixed list of facts, some of which may be absent. Nulls are dropped and
@@ -86,6 +89,14 @@ export interface TugMetaRunProps extends React.ComponentPropsWithoutRef<"span"> 
    * @default "rule"
    */
   lead?: "rule" | "none";
+  /**
+   * The facts' size. `"2xs"` is the rail scale, which most hosts are;
+   * `"xs"` is for a host reading one step larger; `"inherit"` sets the run
+   * at its host's own size. The bullets and the rule scale with it.
+   * @selector [data-size="xs"] | [data-size="inherit"]
+   * @default "2xs"
+   */
+  size?: TugMetaRunSize;
   /** The run's `data-slot`. Defaults to `"tug-meta-run"`. */
   "data-slot"?: string;
 }
@@ -97,6 +108,7 @@ export const TugMetaRun = React.forwardRef<HTMLSpanElement, TugMetaRunProps>(fun
     separator = "gap",
     fit = "natural",
     lead = "rule",
+    size = "2xs",
     "data-slot": dataSlot = "tug-meta-run",
     className,
     ...rest
@@ -115,6 +127,7 @@ export const TugMetaRun = React.forwardRef<HTMLSpanElement, TugMetaRunProps>(fun
       {...rest}
       data-fit={fit}
       data-lead={lead}
+      data-size={size}
       data-separator={present !== null ? "bullet" : separator}
     >
       {present !== null

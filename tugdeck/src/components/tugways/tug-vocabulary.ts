@@ -119,21 +119,3 @@ export type TugCommit = "live" | "deferred";
  * act after the container commits its own selection (a list's activation).
  */
 export type TugEnterCommit = "commit" | "act";
-
-/**
- * The mark a selected item wears, through `selectedGlyph`. `none` draws no
- * mark and leaves the selection to the row's fill.
- */
-export type TugSelectedGlyph = "check" | "radio" | "checkbox" | "none";
-
-/**
- * Where a stack of transient notices anchors, through `placement`. A
- * component that supports part of it declares an `Extract<>`.
- */
-export type TugPlacement =
-  | "top"
-  | "bottom"
-  | "top-left"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-right";

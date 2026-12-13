@@ -884,7 +884,6 @@ export const FileBlock: React.FC<FileBlockProps> = ({
         chromeActionsTarget={chromeActionsTarget}
         className="tugx-file-header"
         data-slot={DATA_SLOT_HEADER}
-        spacerClassName="tugx-file-header-spacer"
         actionsSlot="file-actions"
         actions={affordances}
         portalActions={null}

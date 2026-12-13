@@ -72,9 +72,6 @@ export function useListViewHandle(inputs: ListViewHandleInputs): ListViewHandleO
     startRangeReveal,
   } = inputs;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the refs arrive as inputs,
-     so the rule cannot see that each is the entry's stable `useRef`; every
-     dependency array below is the entry's, unchanged, and passed there. */
   // Step the scroller one entry up / down — the shared core behind
   // both the PageUp/PageDown key handler below and the imperative
   // `pageByEntry` method on the handle (which lets a consumer drive
@@ -164,6 +161,7 @@ export function useListViewHandle(inputs: ListViewHandleInputs): ListViewHandleO
       };
       return true;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [
       dataSource,
       estimatedHeightForKindOnly,
@@ -312,6 +310,7 @@ export function useListViewHandle(inputs: ListViewHandleInputs): ListViewHandleO
         attachedCursorReleaseRef.current();
       },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [
       advanceRangeReveal,
       armEstimatedJump,
@@ -321,7 +320,6 @@ export function useListViewHandle(inputs: ListViewHandleInputs): ListViewHandleO
       startRangeReveal,
     ],
   );
-  /* eslint-enable react-hooks/exhaustive-deps */
 
   return {
     attachedCursorIndexReadRef,

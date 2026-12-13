@@ -541,7 +541,7 @@ body {
  * writing `data-tug-sheet-presented` when the entrance resolves, whether the
  * entrance finished or was interrupted. A running animation still outranks
  * this rule, so the entrance plays exactly as before; what changes is where
- * the panel lands when the animation cannot. ([B04] of sheet-shade-placement.)
+ * the panel lands when the animation cannot.
  *
  * It sits after the resting states and carries one attribute more than they
  * do, so it wins on both counts.  */

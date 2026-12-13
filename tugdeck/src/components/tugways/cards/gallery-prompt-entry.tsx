@@ -33,7 +33,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
-import { PromptEntry, type PromptEntryDelegate } from "./prompt-entry";
+import { PromptEntry, type PromptEntryHandle } from "./prompt-entry";
 import { TugBox } from "../tug-box";
 import { TugBadge } from "../tug-badge";
 import { useResponderForm } from "../use-responder-form";
@@ -173,7 +173,7 @@ export function GalleryPromptEntry({ cardId }: GalleryPromptEntryProps) {
   // --- Entry handle (declared here so completionProviders' memo can read
   // entryDelegateRef for the position-0 gate). Stable ref identity — the
   // memo below uses [] deps correctly. ---
-  const entryDelegateRef = useRef<PromptEntryDelegate | null>(null);
+  const entryDelegateRef = useRef<PromptEntryHandle | null>(null);
 
   // --- Compose completion providers. ---
   // Stable — provider identities are owned by refs and don't change for

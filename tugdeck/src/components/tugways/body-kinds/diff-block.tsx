@@ -1180,7 +1180,6 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
         className="tugx-diff-header"
         data-slot={DATA_SLOT_HEADER}
         headerRef={headerRef}
-        spacerClassName="tugx-diff-header-spacer"
         actionsSlot="diff-actions"
         actions={affordances}
         portalActions={viewToggle}

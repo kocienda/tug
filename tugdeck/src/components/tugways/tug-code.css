@@ -92,58 +92,18 @@ body {
   --tugx-terminal-bg: var(--tug7-surface-global-primary-normal-sunken-rest);
   --tugx-terminal-fg: var(--tug7-element-global-text-normal-default-rest);
   --tugx-terminal-fg-muted: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-terminal-cursor: var(--tug7-element-global-fill-normal-accent-rest);
-  --tug-terminal-selection-bg: --tug-color(cyan, l: 800, c: 260, a: 300);
-  --tugx-terminal-border: var(--tug7-element-global-divider-normal-default-rest);
-  /* ANSI color palette — palette var() references per Phase 5d5e */
-  --tug-terminal-ansi-black: --tug-color(violet, l: 280, c: 20);
-  --tug-terminal-ansi-red: --tug-color(red, l: 660, c: 440);
-  --tug-terminal-ansi-green: --tug-color(green, l: 820, c: 440);
-  --tug-terminal-ansi-yellow: --tug-color(yellow, l: 900, c: 260);
-  --tug-terminal-ansi-blue: --tug-color(cyan, l: 800, c: 260);
-  --tug-terminal-ansi-magenta: --tug-color(violet, l: 710, c: 300);
-  --tug-terminal-ansi-cyan: --tug-color(cyan, l: 800, c: 260);
-  --tug-terminal-ansi-white: --tug-color(cobalt, l: 930, c: 20);
 
   /* --- Conversation / Chat / Code Block --- */
-  --tugx-chat-transcript-bg: var(--tug7-surface-field-primary-normal-plain-focus);
-  --tugx-chat-message-user-bg: var(--tug7-surface-global-primary-normal-default-rest);
-  --tugx-chat-message-assistant-bg: var(--tug7-surface-global-primary-normal-sunken-rest);
-  --tug-chat-message-system-bg: --tug-color(cyan, l: 800, c: 260, a: 70);
-  --tugx-chat-message-border: var(--tug7-element-global-divider-normal-default-rest);
-  --tugx-chat-composer-bg: var(--tug7-surface-global-primary-normal-default-rest);
-  --tugx-chat-composer-border: var(--tug7-element-global-border-normal-default-rest);
   --tugx-chat-attachment-bg: var(--tug7-surface-global-primary-normal-overlay-rest);
-  --tugx-chat-attachment-border: var(--tug7-element-global-border-normal-default-rest);
   --tugx-chat-attachment-fg: var(--tug7-element-global-text-normal-muted-rest);
   --tugx-codeBlock-bg: var(--tug7-surface-global-primary-normal-control-rest);
-  --tugx-codeBlock-border: var(--tug7-element-global-divider-normal-default-rest);
   --tugx-codeBlock-header-bg: var(--tug7-surface-global-primary-normal-sunken-rest);
   --tugx-codeBlock-header-fg: var(--tug7-element-global-text-normal-subtle-rest);
 
   /* --- Files / Git / Tree --- */
-  --tug-tree-row-bg-hover: --tug-color(white, a: 40);
-  --tugx-tree-row-bg-selected: var(--tug7-surface-control-primary-normal-highlighted-rest);
-  --tug-tree-row-bg-current: --tug-color(cyan, l: 800, c: 260, a: 100);
   --tugx-tree-row-fg: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-tree-chevron: var(--tug7-element-global-border-normal-default-rest);
-  --tugx-file-status-added: var(--tug7-element-tone-fill-normal-success-rest);
-  --tugx-file-status-modified: var(--tug7-element-tone-fill-normal-caution-rest);
-  --tugx-file-status-deleted: var(--tug7-element-tone-fill-normal-danger-rest);
-  --tugx-file-status-renamed: var(--tug7-element-tone-fill-normal-active-rest);
-  --tug-diff-addition-bg: --tug-color(green, l: 820, c: 440, a: 120);
-  --tugx-diff-addition-fg: var(--tug7-element-tone-fill-normal-success-rest);
-  --tug-diff-deletion-bg: --tug-color(red, l: 660, c: 440, a: 120);
-  --tugx-diff-deletion-fg: var(--tug7-element-tone-fill-normal-danger-rest);
 
   /* --- Workflow / Feed Progress --- */
-  --tugx-feed-bg: var(--tug7-surface-field-primary-normal-plain-focus);
-  --tugx-feed-border: var(--tug7-element-global-divider-normal-default-rest);
   --tugx-feed-step-bg: var(--tug7-surface-global-primary-normal-sunken-rest);
   --tugx-feed-step-fg: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-feed-step-active: var(--tug7-element-global-fill-normal-accent-rest);
-  --tugx-feed-step-complete: var(--tug7-element-tone-fill-normal-success-rest);
-  --tugx-feed-step-error: var(--tug7-element-tone-fill-normal-danger-rest);
-  --tugx-feed-stream-cursor: var(--tug7-element-global-fill-normal-accent-rest);
-  --tugx-feed-handoff: var(--tug7-element-tone-fill-normal-active-rest);
 }

@@ -1514,7 +1514,7 @@ export const TUG_ACTIONS = {
  * ---------------------------------------------------------------------------
  *
  * These are used only by gallery cards and tests to demonstrate chain
- * features (mutation-tx previews, chain-action buttons). They are
+ * features (chain-action buttons). They are
  * not intended for production use. Exported as a separate constants
  * object (and derived `GalleryAction` union) so galleries can opt in
  * via the `TugAction<GalleryAction>` generic parameter. Production
@@ -1523,17 +1523,9 @@ export const TUG_ACTIONS = {
  *
  * DEMO_ACTION:      payload — none. Generic "something happened" for
  *                   the chain-actions gallery demonstration.
- * PREVIEW_COLOR:    payload — `{ color: string }` plus phase semantics
- *                   for scrub preview.
- * PREVIEW_HUE:      payload — `{ hue: number }` plus phase semantics.
- * PREVIEW_POSITION: payload — `{ x: number; y: number }` plus phase
- *                   semantics for draggable element preview.
  */
 export const TUG_GALLERY_ACTIONS = {
   DEMO_ACTION:      "demo-action",
-  PREVIEW_COLOR:    "preview-color",
-  PREVIEW_HUE:      "preview-hue",
-  PREVIEW_POSITION: "preview-position",
 } as const;
 
 /* ---------------------------------------------------------------------------
@@ -1559,10 +1551,10 @@ export const TUG_GALLERY_ACTIONS = {
  * ```ts
  * // Production: bare TugAction — GalleryAction names are NOT in the union.
  * const action: TugAction = TUG_ACTIONS.CUT;       // OK
- * const bad: TugAction = TUG_GALLERY_ACTIONS.PREVIEW_COLOR; // compile error
+ * const bad: TugAction = TUG_GALLERY_ACTIONS.DEMO_ACTION; // compile error
  *
  * // Gallery opt-in: pass GalleryAction as the Extra parameter.
- * const demo: TugAction<GalleryAction> = TUG_GALLERY_ACTIONS.PREVIEW_COLOR; // OK
+ * const demo: TugAction<GalleryAction> = TUG_GALLERY_ACTIONS.DEMO_ACTION; // OK
  * ```
  *
  * The chain's dispatch and registration APIs are likewise generic on

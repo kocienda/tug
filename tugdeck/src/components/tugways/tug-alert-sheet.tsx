@@ -379,7 +379,7 @@ export function withdrawOnAbort(signal: AbortSignal | undefined): {
  * `false`.
  *
  * It rests on the host card's modal rest line and settles up onto it like
- * every other modal surface there ([B01], `tuglaws/modal-rest-line.md`) — the
+ * every other modal surface there (`tuglaws/modal-rest-line.md`) — the
  * pane-modal twin of what `TugAlert` does for the app-modal case. A host with
  * no view slot (a text card, an image card) matches nothing and keeps the
  * default top anchor, which is the right answer there.

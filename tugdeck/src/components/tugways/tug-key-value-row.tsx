@@ -13,7 +13,7 @@
  *  - `grid` — the row draws no box of its own: its root is `display: contents`
  *    and its cells fall straight onto the PARENT's grid (a legend's three
  *    tracks, a usage column's leader track). The key is the caller's, unstyled
- *    and without a colon; a middle `detail` cell (a dotted leader, a percent,
+ *    and without a colon; a `middle` cell (a dotted leader, a percent,
  *    or an empty spacer that keeps the columns) and a `trailing` cell are
  *    drawn when their prop is given, and `null` draws an empty one that holds
  *    its track. A caller that wants the row to be its own grid or flex line
@@ -57,13 +57,13 @@ export interface TugKeyValueRowProps
    */
   layout?: TugKeyValueRowLayout;
   /** A middle cell (`grid` only); `null` draws an empty one that holds its track. */
-  detail?: React.ReactNode;
+  middle?: React.ReactNode;
   /** A trailing cell (`grid` only); `null` draws an empty one that holds its track. */
   trailing?: React.ReactNode;
   /** Classes for the key cell. */
   labelClassName?: string;
   /** Classes for the middle cell. */
-  detailClassName?: string;
+  middleClassName?: string;
   /** Classes for the value cell. */
   valueClassName?: string;
   /** Classes for the trailing cell. */
@@ -77,10 +77,10 @@ export const TugKeyValueRow = React.forwardRef<HTMLDivElement, TugKeyValueRowPro
       label,
       children,
       layout = "inline",
-      detail,
+      middle,
       trailing,
       labelClassName,
-      detailClassName,
+      middleClassName,
       valueClassName,
       trailingClassName,
       className,
@@ -121,12 +121,12 @@ export const TugKeyValueRow = React.forwardRef<HTMLDivElement, TugKeyValueRowPro
         {...rest}
       >
         <span className={cn("tug-key-value-row-label", labelClassName)}>{label}</span>
-        {detail !== undefined ? (
+        {middle !== undefined ? (
           <span
-            className={cn("tug-key-value-row-detail", detailClassName)}
-            aria-hidden={detail === null ? true : undefined}
+            className={cn("tug-key-value-row-middle", middleClassName)}
+            aria-hidden={middle === null ? true : undefined}
           >
-            {detail}
+            {middle}
           </span>
         ) : null}
         <span className={cn("tug-key-value-row-value", valueClassName)}>{children}</span>

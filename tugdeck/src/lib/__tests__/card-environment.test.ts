@@ -6,23 +6,18 @@
  * What is held: a card's moments reach its delegate synchronously and only
  * for its own card; going away is delivered once, for a close or a page
  * unload; the delegate is read at the moment, so a swapped delegate is heard
- * without re-subscribing; the active reading follows activation; a fold is
- * passed on only when it changes; the app's eight moments reach theirs; and
- * the page's three visibilities read off the store's snapshot.
+ * without re-subscribing; a fold is passed on only when it changes; and the
+ * app's eight moments reach theirs.
  */
 
 import { describe, expect, test } from "bun:test";
 
 import { AppLifecycle, type TugAppDelegate } from "@/lib/app-lifecycle";
-import { BodyVisibilityStore, type DormantClock } from "@/lib/body-visibility-store";
 import {
-  cardActiveOf,
   observeAppEnvironment,
-  observeCardActive,
   observeCardEnvironment,
   observeCardFold,
   observeTransientDismissal,
-  pageVisibilityOf,
   type DismissalDispatch,
   type PageUnloadSource,
 } from "@/lib/card-environment";
@@ -135,23 +130,6 @@ describe("observeCardEnvironment", () => {
   });
 });
 
-describe("observeCardActive", () => {
-  test("follows the deck's first responder through activation and deactivation", () => {
-    const store = makeStore();
-    const lifecycle = new CardLifecycle(store);
-    let changes = 0;
-    observeCardActive(lifecycle, "a", () => changes++);
-    expect(cardActiveOf(lifecycle, "a")).toBe(false);
-    store.firstResponder = "a";
-    lifecycle.notifyCardDidActivate("a");
-    expect(cardActiveOf(lifecycle, "a")).toBe(true);
-    store.firstResponder = "b";
-    lifecycle.notifyCardDidDeactivate("a");
-    expect(cardActiveOf(lifecycle, "a")).toBe(false);
-    expect(changes).toBe(2);
-  });
-});
-
 describe("observeCardFold", () => {
   test("passes on a fold and an unfold, and nothing else the deck announces", () => {
     const listeners = new Set<() => void>();
@@ -219,29 +197,6 @@ describe("observeAppEnvironment", () => {
       "willBecomeActive",
       "didBecomeActive",
     ]);
-  });
-});
-
-describe("pageVisibilityOf", () => {
-  test("reads shown, hidden and dormant off the body visibility store", () => {
-    let now = 1_000;
-    const timers: Array<() => void> = [];
-    const clock: DormantClock = {
-      now: () => now,
-      setTimeout: (fire) => (timers.push(fire), timers.length),
-      clearTimeout: () => {},
-    };
-    const store = new BodyVisibilityStore(clock, 100);
-    expect(pageVisibilityOf(store.getSnapshot())).toBe("shown");
-    store.apply({ shown: false, since: now });
-    expect(pageVisibilityOf(store.getSnapshot())).toBe("hidden");
-    now += 100;
-    timers[timers.length - 1]?.();
-    expect(pageVisibilityOf(store.getSnapshot())).toBe("dormant");
-    store.apply({ shown: true, since: now });
-    expect(pageVisibilityOf(store.getSnapshot())).toBe("dormant");
-    store.wake();
-    expect(pageVisibilityOf(store.getSnapshot())).toBe("shown");
   });
 });
 

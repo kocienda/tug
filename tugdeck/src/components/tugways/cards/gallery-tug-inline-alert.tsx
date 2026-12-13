@@ -61,7 +61,7 @@ export function GalleryTugInlineAlert() {
             live="alert"
             title="Can't open this file"
             message="The file does not exist."
-            detail="/Users/someone/projects/notes/2026/a-long-directory-name/draft.md"
+            description="/Users/someone/projects/notes/2026/a-long-directory-name/draft.md"
             trailing={<TugPushButton size="sm" emphasis="outlined">Try Again</TugPushButton>}
           />
         </div>

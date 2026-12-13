@@ -469,11 +469,13 @@ function GroupCell({
           a different glyph per menu would be inventing a taxonomy the menu
           bar does not have. */}
       <Menu size={14} aria-hidden="true" />
-      {/* The heading's weight, case, tracking, and color are the container's
-          ([L06]) — the same declarations a Settings legend carries, so the
-          two configurators' sections are set identically. `normal` emphasis
-          inherits all four. */}
-      <TugLabel size="sm">{item.title}</TugLabel>
+      {/* The heading is the library's eyebrow — the weight, case and tracking
+          a Settings legend carries too, so the two configurators' sections
+          are set alike. Its ink is the legend's field label, which the
+          container's stylesheet gives it. */}
+      <TugLabel size="sm" volume="eyebrow" className="settings-keymap-group-title">
+        {item.title}
+      </TugLabel>
     </div>
   );
 }

@@ -115,9 +115,9 @@ body {
   opacity: 0.8;
 }
 
-/* The detail: a path or a raw error under the message — smaller, quieter,
+/* The description: a path or a raw error under the message — smaller, quieter,
    and broken anywhere so a long path wraps inside the alert. */
-.tug-inline-alert-detail {
+.tug-inline-alert-description {
   font-size: var(--tug-font-size-xs, 0.75rem);
   line-height: 1.4;
   margin: var(--tugx-header-desc-gap) 0 0;

@@ -1,7 +1,7 @@
 /**
  * `TugComposerFindBar` — a composer's own find bar, with its replace row.
  *
- * Each composer is its own find surface ([B03]): the Session card's prompt
+ * Each composer is its own find surface: the Session card's prompt
  * entry and the Overview card's composer each mount one of these, docked
  * under the composer's entry shell, beside — never instead of — any find the
  * card already has. The bar is the shared {@link TugFindBar}; this wrapper

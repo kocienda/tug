@@ -33,6 +33,7 @@ import {
   getRegistryHandler,
   getResponderChainManager,
 } from "./action-registry";
+import type { DispatchResult } from "@/components/tugways/responder-chain";
 import { forwardToShell, ownerOf, routeToKeyCard } from "./bus/command-route";
 import { cardContentAction, commandForShell } from "./bus/declarations/verbs";
 import type { PageBus } from "./bus/page-bus";
@@ -85,6 +86,19 @@ export interface DispatchCommandOptions {
    * it, which must not be sent back.
    */
   local?: boolean;
+  /**
+   * The responder a door that knows its own surface dispatches from — a
+   * popup or context menu's owner, which need not hold first responder. A
+   * chain-routed command (`first-responder`, `key-card`) walks from this
+   * responder instead of from the routing's own start, and a miss there is
+   * that surface's answer: it is not forwarded to the shell. `registry`,
+   * `target` and `native` commands ignore it, because their routing names no
+   * walk. Still the funnel: the command is looked up, observed and routed by
+   * its row like any other.
+   */
+  from?: string;
+  /** The `ActionEvent.sender` the chain dispatch carries — the door that sent it. */
+  sender?: unknown;
 }
 
 /**
@@ -135,39 +149,68 @@ function resolveValue(
 }
 
 /**
- * Dispatch a command by id. Returns whether anything handled it.
+ * Dispatch a command by id, running any continuation its handler returns at
+ * once. Returns whether anything handled it.
  *
- * An unknown id warns and returns unhandled — the same posture
- * `dispatchAction` takes for an unregistered wire.
+ * A door that plays its own activation first — a menu's blink — calls
+ * {@link dispatchCommandForContinuation} instead and runs the continuation
+ * when the blink ends.
  */
 export function dispatchCommand(
   id: string,
   payload?: Record<string, unknown>,
   options?: DispatchCommandOptions,
 ): boolean {
+  const result = dispatchCommandForContinuation(id, payload, options);
+  result.continuation?.();
+  return result.handled;
+}
+
+/**
+ * Dispatch a command by id and hand back its handler's continuation
+ * unrun. Returns whether anything handled it.
+ *
+ * An unknown id warns and returns unhandled — the same posture
+ * `dispatchAction` takes for an unregistered wire.
+ */
+export function dispatchCommandForContinuation(
+  id: string,
+  payload?: Record<string, unknown>,
+  options?: DispatchCommandOptions,
+): DispatchResult {
+  const from = options?.from;
   const local = options?.local === true;
+  const NONE: DispatchResult = { handled: false, continuation: undefined };
+  const DONE: DispatchResult = { handled: true, continuation: undefined };
   const entry = COMMANDS_BY_ID.get(id);
   if (entry === undefined) {
     console.warn(`dispatchCommand: unknown command: ${id}`, payload);
     // Observers hear this one too — a typo'd id is exactly the failed
     // dispatch an observer counting failures most wants to see.
     notifyCommandObservers(id, false);
-    return false;
+    return NONE;
   }
-  const unhandled = (): boolean => {
+  const unhandled = (): DispatchResult => {
     if (!local && forwardToShell(entry, payload)) {
       notifyCommandObservers(id, true);
-      return true;
+      return DONE;
     }
     notifyCommandObservers(id, false);
-    return false;
+    return NONE;
   };
 
   // The key card's command, in the shell while that card is a body card: its
-  // body runs it, against the chain and registry that hold the card.
-  if (!local && page.isShell && ownerOf(entry) === "key-card" && routeToKeyCard(entry, payload)) {
+  // body runs it, against the chain and registry that hold the card. A door
+  // that names its own surface keeps the command there.
+  if (
+    !local &&
+    from === undefined &&
+    page.isShell &&
+    ownerOf(entry) === "key-card" &&
+    routeToKeyCard(entry, payload)
+  ) {
     notifyCommandObservers(id, true);
-    return true;
+    return DONE;
   }
 
   if (entry.routing === "registry") {
@@ -178,7 +221,7 @@ export function dispatchCommand(
     }
     handler(registryPayload(entry, payload));
     notifyCommandObservers(id, true);
-    return true;
+    return DONE;
   }
 
   if (entry.routing === "native") {
@@ -187,7 +230,7 @@ export function dispatchCommand(
     // as commands the user cannot find.
     console.warn(`dispatchCommand: ${id} is performed natively and is not JS-routable`);
     notifyCommandObservers(id, false);
-    return false;
+    return NONE;
   }
 
   const manager = getResponderChainManager();
@@ -204,26 +247,40 @@ export function dispatchCommand(
   if (action === null) {
     console.warn(`dispatchCommand: ${id} declares no chain action`);
     notifyCommandObservers(id, false);
-    return false;
+    return NONE;
   }
 
   const event = {
     action,
     value: resolveValue(entry, payload),
+    ...(options?.sender !== undefined ? { sender: options.sender } : {}),
     phase: "discrete",
   } as const;
 
+  // A door that names its surface: the walk starts there, and a miss is that
+  // surface's answer rather than something to hand the shell.
+  if (from !== undefined && (entry.routing === "first-responder" || entry.routing === "key-card")) {
+    if (!manager.hasResponder(from)) {
+      notifyCommandObservers(id, false);
+      return NONE;
+    }
+    const result = manager.sendToTargetForContinuation(from, event);
+    notifyCommandObservers(id, result.handled);
+    return result;
+  }
+
   let handled = false;
+  let continuation: (() => void) | undefined;
   switch (entry.routing) {
     case "first-responder": {
-      // Continuation-aware, and the continuation runs immediately. Handlers
-      // built for the in-app context menu defer their visible side effect
-      // into a returned continuation so it lands after the menu blink; a
+      // Continuation-aware. Handlers built for the in-app context menu defer
+      // their visible side effect into a returned continuation so it lands
+      // after the menu blink; `dispatchCommand` runs it at once, because a
       // native menu round-trip arrives after AppKit already played its own
       // blink, so there is nothing left to defer past.
       const result = manager.sendToFirstResponderForContinuation(event);
-      result.continuation?.();
       handled = result.handled;
+      continuation = result.continuation;
       break;
     }
     case "key-card": {
@@ -232,8 +289,8 @@ export function dispatchCommand(
       // `sendToKeyCard` drops it, which would be a silent no-op for exactly
       // the handlers careful enough to two-phase themselves.
       const result = manager.sendToKeyCardForContinuation(event);
-      result.continuation?.();
       handled = result.handled;
+      continuation = result.continuation;
       break;
     }
     case "target": {
@@ -257,7 +314,7 @@ export function dispatchCommand(
 
   if (!handled) return unhandled();
   notifyCommandObservers(id, true);
-  return true;
+  return { handled: true, continuation };
 }
 
 /**

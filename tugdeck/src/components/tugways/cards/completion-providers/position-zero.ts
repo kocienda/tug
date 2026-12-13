@@ -12,7 +12,7 @@
  */
 
 import type { CompletionProvider } from "@/lib/tug-text-types";
-import type { PromptEntryDelegate } from "@/components/tugways/cards/prompt-entry";
+import type { PromptEntryHandle } from "@/components/tugways/cards/prompt-entry";
 
 /**
  * Wrap a `CompletionProvider` so it only yields results when the
@@ -21,7 +21,7 @@ import type { PromptEntryDelegate } from "@/components/tugways/cards/prompt-entr
  * (`"/"` for slash commands).
  */
 export function wrapPositionZero(
-  entryRef: React.RefObject<PromptEntryDelegate | null>,
+  entryRef: React.RefObject<PromptEntryHandle | null>,
   trigger: string,
   inner: CompletionProvider,
 ): CompletionProvider {

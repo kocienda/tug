@@ -1,6 +1,6 @@
 /**
  * `TugEdgePill` — a notice pinned to an edge of the window: one line, with
- * an optional press that opens what it is about, a trailing action, and a
+ * an optional press that opens what it is about, a trailing button, and a
  * dismiss.
  *
  * The anchor centres the pill on its container's top edge with auto margins
@@ -17,7 +17,7 @@
  *  - `accent` — the filled accent pair, for a notice that is an offer.
  *
  * The presses are library presses (`TugPressable`): the open press holds the
- * glyph and the label, the action is a text press washed in the pill's own
+ * glyph and the label, the button is a text press washed in the pill's own
  * ink, and the dismiss is an `x` inside the pill's fill, so the notice stays
  * one object. Where to portal the pill, and when it shows, is the host's.
  *
@@ -42,7 +42,7 @@ import { TugTooltip } from "./tug-tooltip";
 export type TugEdgePillTone = "neutral" | "success" | "danger" | "accent";
 
 /** A trailing text press, such as Try Now. */
-export interface TugEdgePillAction {
+export interface TugEdgePillButton {
   label: string;
   onPress: () => void;
   "data-testid"?: string;
@@ -57,14 +57,14 @@ export interface TugEdgePillProps
   /** The one line. */
   label: React.ReactNode;
   /** A tooltip over the label, for what the line has no room to say. */
-  detail?: string;
+  tooltip?: string;
   /** When given, the glyph and the label are one press that calls it. */
   onOpen?: () => void;
   /** The open press's accessible name. */
   openLabel?: string;
   openTestId?: string;
   /** A trailing text press. */
-  action?: TugEdgePillAction;
+  button?: TugEdgePillButton;
   /** When given, an `x` at the pill's end calls it. */
   onDismiss?: () => void;
   /** @default "Dismiss" */
@@ -82,11 +82,11 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
       tone = "neutral",
       icon,
       label,
-      detail,
+      tooltip,
       onOpen,
       openLabel,
       openTestId,
-      action,
+      button,
       onDismiss,
       dismissLabel = "Dismiss",
       dismissTestId,
@@ -104,7 +104,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
         </span>
       );
     const text = <span className="tug-edge-pill-label">{label}</span>;
-    const line = detail === undefined ? text : <TugTooltip content={detail}>{text}</TugTooltip>;
+    const line = tooltip === undefined ? text : <TugTooltip content={tooltip}>{text}</TugTooltip>;
     return (
       <div className={cn("tug-edge-pill-anchor", anchorClassName)} data-slot={anchorSlot}>
         <div
@@ -113,7 +113,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
           className={cn("tug-edge-pill", className)}
           {...rest}
           data-tone={tone}
-          data-trailing={action !== undefined || onDismiss !== undefined ? "" : undefined}
+          data-trailing={button !== undefined || onDismiss !== undefined ? "" : undefined}
         >
           {onOpen === undefined ? (
             <>
@@ -131,13 +131,13 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
               {line}
             </TugPressable>
           )}
-          {action === undefined ? null : (
+          {button === undefined ? null : (
             <TugPressable
-              className="tug-edge-pill-action"
-              data-testid={action["data-testid"]}
-              onClick={action.onPress}
+              className="tug-edge-pill-button"
+              data-testid={button["data-testid"]}
+              onClick={button.onPress}
             >
-              {action.label}
+              {button.label}
             </TugPressable>
           )}
           {onDismiss === undefined ? null : (

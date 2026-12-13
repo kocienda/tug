@@ -70,8 +70,6 @@ export interface BodyKindStripProps {
    * label wears only its own class, for a kind whose label is styled apart.
    */
   labelWidth?: string;
-  /** The block's own spacer class, worn beside the shared spacer rule. */
-  spacerClassName: string;
   /** The actions cluster's `data-slot`, standalone and portaled alike. */
   actionsSlot: string;
   /** The standalone cluster's contents; the cluster is omitted when null. */
@@ -93,7 +91,6 @@ export function BodyKindStrip({
   labelClassName,
   labelSlot,
   labelWidth,
-  spacerClassName,
   actionsSlot,
   actions,
   portalActions,
@@ -119,7 +116,7 @@ export function BodyKindStrip({
         </span>
       ) : null}
       {children}
-      <span className={`${spacerClassName} tugx-body-kind-strip-spacer`} />
+      <span className="tugx-body-kind-strip-spacer" />
       {actions !== null ? (
         <BlockActionsCluster data-slot={actionsSlot}>{actions}</BlockActionsCluster>
       ) : null}

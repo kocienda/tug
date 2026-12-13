@@ -18,7 +18,7 @@
 
 /* A refused mic is dimmed with the same opacity a disabled control carries,
    but it keeps its pointer events. `aria-disabled` rather than `disabled` is
-   the whole point ([L31], [P07]): the tooltip still opens and says which
+   the whole point ([L31]): the tooltip still opens and says which
    permission is missing, and a press still retries — the user may have just
    granted it in System Settings, and a mic that had to be reloaded to be tried
    again would send them out of the app to find out. */

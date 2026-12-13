@@ -1630,7 +1630,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
               snapshot.error?.kind ?? "internal",
               snapshot.error?.size,
             )}
-            detail={snapshot.path ?? undefined}
+            description={snapshot.path ?? undefined}
             trailing={
               <TugPushButton
                 onClick={() => {

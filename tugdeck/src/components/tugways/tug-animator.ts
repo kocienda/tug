@@ -665,7 +665,7 @@ const KEYFRAME_META_KEYS: ReadonlySet<string> = new Set([
 /**
  * A property a beat animates knowing it breaks the transform/opacity rule.
  * `clip-path` is the back pane's moving cut, which follows a body the host
- * carries ([B04]): the shell writes it once and the engine interpolates.
+ * carries: the shell writes it once and the engine interpolates.
  */
 export type BeatDeclaredProperty = "height" | "width" | "clip-path";
 

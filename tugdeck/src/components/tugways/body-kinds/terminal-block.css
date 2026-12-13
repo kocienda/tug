@@ -85,7 +85,6 @@ body {
   --tugx-term-truncation-size: var(--tug-font-size-2xs);
 
   /* Focus ring */
-  --tugx-term-focus-ring: var(--tug7-element-global-text-normal-link-rest);
 
   /* Collapsed-preview fade gradient. The mask-image gradient is
    * applied to `.tugx-term-content` when the root carries

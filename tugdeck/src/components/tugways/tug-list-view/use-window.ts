@@ -133,9 +133,6 @@ export function useListViewWindow(inputs: ListViewWindowInputs): ListViewWindowO
     smartScrollRef,
   } = inputs;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the refs arrive as inputs,
-     so the rule cannot see that each is the entry's stable `useRef`; every
-     dependency array below is the entry's, unchanged, and passed there. */
   // Scroll geometry for the window, from what is KEPT rather than the
   // live DOM. A render reads ahead of
   // its own commit's writes, so a live `scrollTop` or `clientHeight`
@@ -291,6 +288,7 @@ export function useListViewWindow(inputs: ListViewWindowInputs): ListViewWindowO
       if (measured !== undefined) return measured;
       return estimatedHeightForKindOnly(index);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [estimatedHeightForKindOnly],
   );
 
@@ -369,6 +367,7 @@ export function useListViewWindow(inputs: ListViewWindowInputs): ListViewWindowO
           ? undefined
           : anchorDepthFromEnd(total, anchorIndex),
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [dataSource, estimatedHeightForKindOnly, leadingOffsetPx]);
 
   // Windowing decision: when the consumer opts into `inline`,
@@ -584,7 +583,6 @@ export function useListViewWindow(inputs: ListViewWindowInputs): ListViewWindowO
   const isMountedIndex = (index: number): boolean =>
     (index >= windowResult.firstIndex && index < windowResult.lastIndex) ||
     (segment !== null && index >= segment.firstIndex && index < segment.lastIndex);
-  /* eslint-enable react-hooks/exhaustive-deps */
 
   return {
     deriveLiveAnchor,

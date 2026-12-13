@@ -6,11 +6,6 @@
  * always have.
  */
 
-/* eslint-disable react-hooks/exhaustive-deps -- every ref this hook is handed is
-   one the component made with `useRef` and never reassigns. The linter cannot
-   see that across the hook boundary; the dependency arrays are the component's
-   own, moved here unchanged. */
-
 import React, {
   useCallback,
 } from "react";
@@ -112,6 +107,7 @@ export function useEditorActions({
       view.focus();
       selectAll(view);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   const handleUndo = useCallback((): ActionHandlerResult => {
@@ -121,6 +117,7 @@ export function useEditorActions({
       view.focus();
       undo(view);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   const handleRedo = useCallback((): ActionHandlerResult => {
@@ -130,6 +127,7 @@ export function useEditorActions({
       view.focus();
       redo(view);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   // Write the current selection to the system clipboard through the
@@ -156,6 +154,7 @@ export function useEditorActions({
       payload.sidecar !== null ? payload.fallback : payload.text,
       payload.sidecar !== null ? JSON.stringify(payload.sidecar) : "",
     );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   // Copy: inside Tug.app, write the whole selection natively (above).
@@ -172,6 +171,7 @@ export function useEditorActions({
       return;
     }
     document.execCommand("copy");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [writeSelectionToNativeClipboard]);
 
   // Cut: write the selection (native bridge, or sync `execCommand`
@@ -197,6 +197,7 @@ export function useEditorActions({
         userEvent: "delete.cut",
       });
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [writeSelectionToNativeClipboard]);
 
   // Delete: remove the selection without touching the clipboard. Same
@@ -220,6 +221,7 @@ export function useEditorActions({
         userEvent: "delete.selection",
       });
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   // Paste: prefer the native bridge (Tug.app WKWebView) — Safari's
@@ -287,6 +289,7 @@ export function useEditorActions({
       };
     }
     document.execCommand("paste");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   // Paste-as-quote / paste-as-plain-text: read the clipboard's plain
@@ -329,6 +332,7 @@ export function useEditorActions({
       }
       return;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
     [],
   );
 
@@ -369,6 +373,7 @@ export function useEditorActions({
         });
       };
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
     [],
   );
 
@@ -414,6 +419,7 @@ export function useEditorActions({
         if (tr !== null) live.dispatch(tr);
       };
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
     [],
   );
 
@@ -445,6 +451,7 @@ export function useEditorActions({
         const live = viewRef.current;
         return live === null ? null : addLineBreaksSpec(state, softWrapBreaks(live));
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
     [editLines],
   );
 
@@ -482,6 +489,7 @@ export function useEditorActions({
     return () => {
       keymapConfigRef.current.onSubmit();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   // ---- Editing motion / deletion ----
@@ -501,6 +509,7 @@ export function useEditorActions({
     if (view === null) return;
     view.focus();
     deleteLineBoundaryBackward(view);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   const handleDeleteWordBackward = useCallback((): ActionHandlerResult => {
@@ -508,6 +517,7 @@ export function useEditorActions({
     if (view === null) return;
     view.focus();
     deleteGroupBackward(view);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   const handleMoveWordForward = useCallback((): ActionHandlerResult => {
@@ -515,6 +525,7 @@ export function useEditorActions({
     if (view === null) return;
     view.focus();
     cursorGroupForward(view);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   const handleMoveWordBackward = useCallback((): ActionHandlerResult => {
@@ -522,6 +533,7 @@ export function useEditorActions({
     if (view === null) return;
     view.focus();
     cursorGroupBackward(view);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   // `responderId` is declared near the top of the component

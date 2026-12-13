@@ -4,11 +4,11 @@
  * carry it.
  *
  * Nothing here is a source of truth. A card's moments come from its
- * {@link CardLifecycle}, the app's from its {@link AppLifecycle}, the page's
- * visibility from `body-visibility-store`, and the card's fold from the deck
- * store. Each function below subscribes to one of those and calls back, so the
- * library's environment hooks (`components/tugways/use-environment.ts`) are a
- * layout effect around a function a unit test can drive with a fake pipe.
+ * {@link CardLifecycle}, the app's from its {@link AppLifecycle}, and the
+ * card's fold from the deck store. Each function below subscribes to one of
+ * those and calls back, so the library's environment hooks
+ * (`components/tugways/use-environment.ts`) are a layout effect around a
+ * function a unit test can drive with a fake pipe.
  *
  * **What a body page receives.** A card's content renders in its own page, and
  * a body's `CardLifecycle` is told only the did-phase: construction, activate,
@@ -32,7 +32,6 @@
  */
 
 import type { AppLifecycle, TugAppDelegate } from "./app-lifecycle";
-import type { BodyVisibilitySnapshot } from "./body-visibility-store";
 import type { CardLifecycle, TugCardDelegate } from "./card-lifecycle";
 
 /** The page's `pagehide`, as much of `window` as the card environment reads. */
@@ -94,24 +93,6 @@ export function observeCardEnvironment(
 /** Whether `cardId` is the card the user is in: the deck's first responder. */
 export function cardActiveOf(lifecycle: CardLifecycle, cardId: string): boolean {
   return lifecycle.getFirstResponderCardId() === cardId;
-}
-
-/**
- * Call `onChange` whenever `cardId` activates or deactivates. Its argument-free
- * shape is a `useSyncExternalStore` subscription's, with
- * {@link cardActiveOf} as the snapshot.
- */
-export function observeCardActive(
-  lifecycle: CardLifecycle,
-  cardId: string,
-  onChange: () => void,
-): () => void {
-  const unsubActivate = lifecycle.observeCardDidActivate(cardId, () => onChange());
-  const unsubDeactivate = lifecycle.observeCardDidDeactivate(cardId, () => onChange());
-  return () => {
-    unsubActivate();
-    unsubDeactivate();
-  };
 }
 
 /** Anything that says when it may have changed. */
@@ -228,18 +209,4 @@ export function observeAppEnvironment(
   return () => {
     for (const unsub of unsubs) unsub();
   };
-}
-
-/**
- * Whether anyone can see the page a component is in: `shown` while the host
- * paints it, `hidden` once the host has hidden it (a parked or folded body),
- * and `dormant` once it has been hidden long enough to stop working, until it
- * has caught up again. The shell page is always `shown`.
- */
-export type TugPageVisibility = "shown" | "hidden" | "dormant";
-
-/** The page's visibility, read off the body visibility store's snapshot. */
-export function pageVisibilityOf(snapshot: BodyVisibilitySnapshot): TugPageVisibility {
-  if (snapshot.dormant) return "dormant";
-  return snapshot.shown ? "shown" : "hidden";
 }

@@ -925,7 +925,6 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
           label={headerLabel}
           labelClassName="tugx-term-header-label"
           labelSlot="terminal-header-label"
-          spacerClassName="tugx-term-header-spacer"
           actionsSlot="terminal-actions"
           actions={affordances}
           portalActions={null}

@@ -17,7 +17,7 @@
  * Tugbank coordinates:
  *  - domain: `dev.tugapp.tugways.pinned-panel` (matches the
  *    `dev.tugapp.tugways.*` family used by `split-pane`).
- *  - key:    a caller-supplied `persistKey` (e.g. `btw:<cardId>` — per-card,
+ *  - key:    a caller-supplied `placardOffsetKey` (e.g. `btw:<cardId>` — per-card,
  *    same scoping convention as `dev.tugapp.dev.diff-view/<cardId>`).
  *  - value:  `{ kind: "f64", value: 0..1 }`.
  *
@@ -57,14 +57,14 @@ function subscribePlacardDomain(onChange: () => void): () => void {
 }
 
 /**
- * Read the saved offset fraction for `persistKey` from the tugbank cache, or
+ * Read the saved offset fraction for `placardOffsetKey` from the tugbank cache, or
  * `null` if none is set / the singleton isn't wired / the stored value isn't a
  * finite number. Synchronous — safe from a `useSyncExternalStore` snapshot.
  */
-function getPlacardOffset(persistKey: string): number | null {
+function getPlacardOffset(placardOffsetKey: string): number | null {
   const client = getTugbankClient();
   if (client === null) return null;
-  const raw = client.getValue(PLACARD_OFFSET_DOMAIN, persistKey);
+  const raw = client.getValue(PLACARD_OFFSET_DOMAIN, placardOffsetKey);
   if (typeof raw === "number" && Number.isFinite(raw)) {
     return clampOffsetFraction(raw);
   }
@@ -73,32 +73,32 @@ function getPlacardOffset(persistKey: string): number | null {
 
 /**
  * `useSyncExternalStore`-based hook returning the persisted horizontal offset
- * fraction for `persistKey`, or `null` when none is set (the placard then falls
+ * fraction for `placardOffsetKey`, or `null` when none is set (the placard then falls
  * back to its default right alignment). Per [L02] this is the only sanctioned
  * path for the tugbank value to enter React.
  */
-export function usePlacardOffset(persistKey: string | undefined): number | null {
+export function usePlacardOffset(placardOffsetKey: string | undefined): number | null {
   const getSnapshot = React.useCallback((): number | null => {
-    if (persistKey === undefined) return null;
-    return getPlacardOffset(persistKey);
-  }, [persistKey]);
+    if (placardOffsetKey === undefined) return null;
+    return getPlacardOffset(placardOffsetKey);
+  }, [placardOffsetKey]);
 
   return useSyncExternalStore(subscribePlacardDomain, getSnapshot);
 }
 
 /**
- * Persist `fraction` (clamped to `0..1`) for `persistKey`. Optimistically
+ * Persist `fraction` (clamped to `0..1`) for `placardOffsetKey`. Optimistically
  * updates the local tugbank cache, then PUTs to the server fire-and-forget
  * (with `keepalive` so a reload right after the drag still lands the value).
  */
-export function writePlacardOffset(persistKey: string, fraction: number): void {
+export function writePlacardOffset(placardOffsetKey: string, fraction: number): void {
   const value = clampOffsetFraction(fraction);
   const client = getTugbankClient();
   if (client !== null) {
-    client.setLocalValue(PLACARD_OFFSET_DOMAIN, persistKey, { kind: "f64", value });
+    client.setLocalValue(PLACARD_OFFSET_DOMAIN, placardOffsetKey, { kind: "f64", value });
   }
 
-  const url = `/api/defaults/${PLACARD_OFFSET_DOMAIN}/${encodeURIComponent(persistKey)}`;
+  const url = `/api/defaults/${PLACARD_OFFSET_DOMAIN}/${encodeURIComponent(placardOffsetKey)}`;
   fetch(url, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -107,7 +107,7 @@ export function writePlacardOffset(persistKey: string, fraction: number): void {
   }).catch((err) => {
     tugDevLogStore.warn(
       "placard",
-      `offset PUT failed for ${persistKey}: ${String(err)}`,
+      `offset PUT failed for ${placardOffsetKey}: ${String(err)}`,
     );
   });
 }

@@ -192,11 +192,6 @@
   font-weight: var(--tug-font-weight-medium);
 }
 
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */
-.usage-sheet-period-meta {
-  --tugx-meta-run-size: var(--tug-font-size-xs);
-}
-
 .usage-sheet-chars {
   display: flex;
   flex-direction: column;

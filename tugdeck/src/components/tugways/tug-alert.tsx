@@ -366,7 +366,7 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
       [handleConfirmAction],
     );
 
-    // ---- The card's modal rest line ([B01]) ----
+    // ---- The card's modal rest line ----
     //
     // An alert is a decision surface in a card like any other, so it rests where
     // that card's sheets rest — on the bottom edge of the view slot, the top of

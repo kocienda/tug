@@ -6,11 +6,6 @@
  * same place, so its hooks run in the order they always have.
  */
 
-/* eslint-disable react-hooks/exhaustive-deps -- every ref this hook is handed is
-   one the component made with `useRef` and never reassigns. The linter cannot
-   see that across the hook boundary; the dependency arrays are the component's
-   own, moved here unchanged. */
-
 import React, {
   useLayoutEffect,
   useRef,
@@ -102,6 +97,7 @@ export function useSelectionPreservation({
       },
     });
     return unregister;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [cardId, suppressCardEngineHooks]);
 
   // Preserve caret / selection across an app deactivate → reactivate
@@ -212,6 +208,7 @@ export function useSelectionPreservation({
       window.removeEventListener("focus", onWindowFocus);
       window.removeEventListener("pointerdown", onPointerDown, true);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
   return { cardIdRef, windowBlurSelectionRef };
 }

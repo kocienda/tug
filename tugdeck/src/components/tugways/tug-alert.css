@@ -212,7 +212,7 @@ body {
  *
  * An alert raised from inside a card rests on that card's modal rest line — the
  * bottom edge of the view slot, the top of Z2 — like every other modal surface
- * on the card ([B01]; the constant is `tug-modal-rest-line.ts`). `bottom` and
+ * on the card (the constant is `tug-modal-rest-line.ts`). `bottom` and
  * `left` are inline px values measured off the line by the effect in
  * `tug-alert.tsx`, so all this rule does is stand the centred geometry down:
  * `top` yields to the measured `bottom`, and the transform keeps the horizontal

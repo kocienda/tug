@@ -1,16 +1,13 @@
 /**
- * use-environment.ts — the library's hooks for hearing the card, the app and
- * the page a component lives in.
+ * use-environment.ts — the library's hooks for hearing the card and the app a
+ * component lives in.
  *
  * One hook per thing a component may need to hear:
  *
- * - {@link useCardActive}: whether its card is the one the user is in.
  * - {@link useCardEnvironment}: its card's moments — activated, deactivated,
  *   moved, resized, going away — as a `TugCardDelegate`.
- * - {@link useCardFolded}: whether its card's pane is folded.
  * - {@link useAppEnvironment}: the app's moments — active or resigned, hidden
  *   or shown — as a `TugAppDelegate`.
- * - {@link usePageVisibility}: whether its page is shown, hidden or dormant.
  * - {@link useTransientDismissal}: the one dismissal contract every transient
  *   surface — popover, menu, tooltip, popup list — closes on.
  *
@@ -27,8 +24,7 @@
  * where `useCardDelegate` and `useAppDelegate` defer to the next task.
  *
  * Outside a card (a gallery, a fixture, the shell's own chrome) the card hooks
- * read as an inactive, open card and deliver nothing; outside a body the page
- * reads as shown.
+ * deliver nothing.
  *
  * Laws: [L02] state enters through `useSyncExternalStore`; [L03] the
  * subscriptions a moment depends on install in `useLayoutEffect`; [L07] the
@@ -39,47 +35,21 @@
  * @module components/tugways/use-environment
  */
 
-import { useCallback, useContext, useLayoutEffect, useRef } from "react";
+import { useContext, useLayoutEffect, useRef } from "react";
 
 import { useAppLifecycle, type TugAppDelegate } from "@/lib/app-lifecycle";
-import { bodyVisibilityStore } from "@/lib/body-visibility-store";
 import {
-  cardActiveOf,
   observeAppEnvironment,
-  observeCardActive,
   observeCardEnvironment,
   observeTransientDismissal,
-  pageVisibilityOf,
-  type TugPageVisibility,
 } from "@/lib/card-environment";
-import { isCardFolded, useIsCardFolded } from "@/lib/card-fold";
+import { isCardFolded } from "@/lib/card-fold";
 import { CardIdContext } from "@/lib/card-id-context";
 import { useCardLifecycle, type TugCardDelegate } from "@/lib/card-lifecycle";
 import { getCardDeck } from "@/lib/deck-store-registry";
-import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import type { ActionEvent } from "./responder-chain";
 import { useResponderChain } from "./responder-chain-provider";
-
-export type { TugPageVisibility } from "@/lib/card-environment";
-
-/** Whether the enclosing card is the deck's first responder. */
-export function useCardActive(): boolean {
-  const lifecycle = useCardLifecycle();
-  const cardId = useContext(CardIdContext);
-  const subscribe = useCallback(
-    (onChange: () => void) =>
-      lifecycle === null || cardId === null
-        ? () => {}
-        : observeCardActive(lifecycle, cardId, onChange),
-    [lifecycle, cardId],
-  );
-  const getSnapshot = useCallback(
-    () => lifecycle !== null && cardId !== null && cardActiveOf(lifecycle, cardId),
-    [lifecycle, cardId],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot);
-}
 
 /**
  * Hear the enclosing card's moments. `cardWillBeginDestruction` arrives once,
@@ -98,11 +68,6 @@ export function useCardEnvironment(delegate: TugCardDelegate): void {
   }, [lifecycle, cardId]);
 }
 
-/** Whether the enclosing card's pane is folded. */
-export function useCardFolded(): boolean {
-  return useIsCardFolded(useContext(CardIdContext));
-}
-
 /** Hear the app's moments: becoming active, resigning, hiding and unhiding. */
 export function useAppEnvironment(delegate: TugAppDelegate): void {
   const lifecycle = useAppLifecycle();
@@ -114,14 +79,6 @@ export function useAppEnvironment(delegate: TugAppDelegate): void {
     if (lifecycle === null) return;
     return observeAppEnvironment(lifecycle, () => delegateRef.current);
   }, [lifecycle]);
-}
-
-const subscribePage = (onChange: () => void): (() => void) => bodyVisibilityStore.subscribe(onChange);
-const pageSnapshot = (): TugPageVisibility => pageVisibilityOf(bodyVisibilityStore.getSnapshot());
-
-/** Whether the page the component is in is shown, hidden or dormant. */
-export function usePageVisibility(): TugPageVisibility {
-  return useSyncExternalStore(subscribePage, pageSnapshot);
 }
 
 /** How a transient surface takes part in {@link useTransientDismissal}. */

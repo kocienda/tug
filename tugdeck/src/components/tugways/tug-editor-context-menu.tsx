@@ -18,9 +18,10 @@
  *
  * - Actions flow through the responder chain [L11] via targeted
  *   dispatch. Each item's `action` is dispatched through
- *   `useControlDispatch().dispatchForContinuation`, which calls
- *   `manager.sendToTarget(parentId, event)` with `parentId` read from
- *   `ResponderParentContext`. The handler runs on the consumer that
+ *   `useMenuItemDispatch`: an action that names a registry command goes
+ *   through the command funnel [L30] walking from `parentId`, read from
+ *   `ResponderParentContext`, and any other action is
+ *   `manager.sendToTarget(parentId, event)`. The handler runs on the consumer that
  *   opened the menu — not on whatever happens to be first responder —
  *   so a menu opened from a non-focused surface (e.g. a transcript
  *   cell while the editor remains first responder) still routes its
@@ -126,7 +127,7 @@ import React, {
 import { createPortal } from "react-dom";
 import { playMenuItemBlink } from "./tug-menu-item-blink";
 import { useTransientDismissal } from "./use-environment";
-import { useControlDispatch } from "./use-control-dispatch";
+import { useMenuItemDispatch } from "./use-menu-item-dispatch";
 import { useFocusTrap } from "./use-focus-trap";
 import { isCancelChordEvent } from "./keymap-registry";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
@@ -366,7 +367,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   // Targeted dispatch to the parent responder — the consumer that
   // wrapped this menu in its `<ResponderScope>`. Mirrors
   // `TugContextMenu`'s use of the same hook for the same reason.
-  const { dispatchForContinuation } = useControlDispatch();
+  const dispatchForContinuation = useMenuItemDispatch();
   const overlayRoot = useCanvasOverlay();
   const menuRef = useRef<HTMLDivElement>(null);
   const setMenuRef = React.useMemo(() => composeRefs<HTMLDivElement>(menuRef, ref), [ref]);
@@ -600,16 +601,16 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   });
 
   // Referent dismissal: close as soon as the thing this menu is about
-  // leaves the visible area of its scroller [B02]. Registered in a layout
+  // leaves the visible area of its scroller. Registered in a layout
   // effect per [L03], on `window` in the capture phase because `scroll`
   // does not bubble — capture is the only way one listener hears every
   // scroller, and the menu does not know which of them moves its
-  // referent. The check is event-driven and one-shot [B04]: two rect
+  // referent. The check is event-driven and one-shot: two rect
   // reads per scroll event, no per-frame loop, and no repositioning —
-  // the menu stays exactly where it opened [B01].
+  // the menu stays exactly where it opened.
   //
-  // A menu with no referent registers nothing, which is the whole of
-  // [B03]: Paste and Select All act on a surface that is still there
+  // A menu with no referent registers nothing: Paste and Select All act on
+  // a surface that is still there
   // after any scroll, so there is nothing for a scroll to strand.
   useLayoutEffect(() => {
     if (!open) return;
@@ -630,7 +631,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
     };
   }, [open, referent, requestClose]);
 
-  // A wheel over the menu itself is inert [B05]. The menu is portaled and
+  // A wheel over the menu itself is inert. The menu is portaled and
   // `position: fixed`, so the scroller the pointer appears to be over is not
   // its DOM ancestor: a wheel over a menu with nothing to scroll reached the
   // document, and a horizontal one reached DeckCanvas's own bubble-phase

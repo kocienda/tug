@@ -61,7 +61,6 @@ body {
   --tugx-search-line-padding-x: var(--tug-space-sm);
   --tugx-search-row-gap:        var(--tugx-filerow-gap);
   --tugx-search-twist-color:    var(--tugx-filerow-meta-color);
-  --tugx-search-file-color:     var(--tugx-filerow-text-color);
   --tugx-search-count-color:    var(--tugx-filerow-meta-color);
   --tugx-search-context-color:  var(--tugx-filerow-meta-color);
 
@@ -141,11 +140,6 @@ body {
    is `.tugx-block-strip` in `styles/tugx-block.css`, which the header wears
    beside its own class. The label (at the width the block passes) and the
    spacer rules are `BodyKindStrip`'s, in `affordances/body-kind-strip.css`. */
-
-/* The counts are a meta run at the strip's own size. */
-.tugx-search-count {
-  --tugx-meta-run-size: 1em;
-}
 
 /* @tug-renders-on: --tugx-block-strip-bg */
 .tugx-search-truncation {

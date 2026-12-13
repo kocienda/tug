@@ -17,7 +17,7 @@
  * **One node across every mode** ([L26]). `data-mode` carries the face and CSS
  * reads it; nothing swaps the element, and a refused mic is `aria-disabled`
  * rather than `disabled` so it still opens its tooltip and still takes a press
- * ([L31], [P07]) — the user may have just granted the permission that was
+ * ([L31]) — the user may have just granted the permission that was
  * missing, and a button that refuses to be tried again sends them to reload the
  * deck.
  *
@@ -27,8 +27,7 @@
  * *out* — this is the Submit button's own arbitration face, and `aria-pressed`
  * is what carries the toggle state once the glyph no longer can.
  *
- * References: [B03], [B04], [B07], [P03], [P07], Table T01, Table T03,
- * [L26], [L31].
+ * References: [L26], [L31].
  *
  * @module components/tugways/tug-dictation-button
  */
@@ -139,7 +138,7 @@ export function TugDictationButton({
 
   return (
     // The chord rides the tooltip the way Submit's does, read off the command
-    // rather than spelled again here ([B01]) — a rebind moves both doors at
+    // rather than spelled again here — a rebind moves both doors at
     // once. A refusal's tooltip carries it too: the chord is still what would
     // press this button.
     <TugTooltip content={label} shortcut={commandShortcut(TUG_ACTIONS.TOGGLE_DICTATION)}>
@@ -164,9 +163,9 @@ export function TugDictationButton({
         focusOrder={focusOrder}
         aria-label={label}
         // `finishing` counts as pressed: the session has not ended, the wave
-        // is still showing, and a press during it is ignored ([B03]).
+        // is still showing, and a press during it is ignored.
         aria-pressed={live || finishing}
-        // Not `disabled`: a refused mic must still be pressable ([L31], [P07]).
+        // Not `disabled`: a refused mic must still be pressable ([L31]).
         refused={refused}
         disabled={disabled}
         // The press is the chord's command, sent to the responder that owns

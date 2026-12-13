@@ -8,9 +8,11 @@
  * ## Items dispatch, or report a private choice
  *
  * An item carrying an `action` is dispatched by the menu itself when it is
- * picked: `{ action, value, sender: senderId, phase: "discrete" }` goes to
- * the parent responder through `useControlDispatch().dispatchForContinuation`,
- * and any continuation it returns runs at once [L11]. An item with no
+ * picked: `{ action, value, sender: senderId, phase: "discrete" }` goes
+ * through `useMenuItemDispatch` — the command funnel from the parent
+ * responder when the action names a registry command [L30], a targeted
+ * dispatch to the parent responder when it is currency [L11] — and any
+ * continuation it returns runs at once. An item with no
  * `action` is a choice private to the view that opened the menu, and is
  * reported by `onSelect(id)` instead. Both run at the same moment of the
  * pick (see `selectAtBlinkStart`), inside the window the blink guard holds,
@@ -99,7 +101,7 @@ import { TugSheetStackingContext } from "@/components/tugways/tug-sheet-stacking
 import { cn } from "@/lib/utils";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import type { TugAction } from "./action-vocabulary";
-import { useControlDispatch } from "./use-control-dispatch";
+import { useMenuItemDispatch } from "./use-menu-item-dispatch";
 import { sequencePopupMenuActivation } from "./internal/tug-popup-menu-activation";
 import { TugTooltip } from "./tug-tooltip";
 
@@ -409,7 +411,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
 
   // Chain dispatch for items that carry an `action` [L11]. Outside a
   // provider the dispatch is a no-op.
-  const { dispatchForContinuation } = useControlDispatch();
+  const dispatchForContinuation = useMenuItemDispatch();
   const fallbackSenderId = useId();
   const effectiveSenderId = senderId ?? fallbackSenderId;
 
@@ -517,9 +519,9 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     ignoreDispatch: () => blinkingRef.current,
   });
 
-  // The pick itself: an item with an `action` is dispatched through the
-  // chain and its continuation run; one without is a private choice
-  // reported by `onSelect`. [P11]
+  // The pick itself: an item with an `action` is dispatched — through the
+  // command funnel when it names a command — and its continuation run; one without is a private choice
+  // reported by `onSelect`.
   function pick(item: TugPopupMenuItem): void {
     if (item.action !== undefined) {
       const { continuation } = dispatchForContinuation({

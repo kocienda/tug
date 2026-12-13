@@ -29,7 +29,7 @@
   cursor: pointer;
 }
 
-/* A folding row's press, stretched over the row. `TugListRow` is the
+/* A folding or opening row's press, stretched over the row. `TugListRow` is the
    positioned box (its own stacking context), so `inset: 0` is the row's
    rectangle and a hover on the press is a hover on the row, which keeps the
    wash. The trailing cluster stands above it, so its own controls keep
@@ -39,7 +39,7 @@
   inset: 0;
 }
 
-.arc-fold-row-folds .arc-fold-trailing {
+.arc-fold-row-pressed .arc-fold-trailing {
   position: relative;
   z-index: 1;
 }
@@ -126,11 +126,6 @@
   font-size: var(--tug-font-size-xs);
   color: var(--tug7-element-global-text-normal-muted-rest);
   white-space: nowrap;
-}
-
-/* A row of several facts is a meta run at the same size. */
-.arc-fold-facts {
-  --tugx-meta-run-size: var(--tug-font-size-xs);
 }
 
 /* A plan nothing has vouched for says so in the caution tone the rest of the

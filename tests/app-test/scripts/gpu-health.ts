@@ -29,6 +29,10 @@
  *     bun gpu-health.ts --since <epoch secs> --stall-dir <dir>
  *     bun gpu-health.ts --no-log --stall-dir <dir>
  *
+ * The window never reaches back past the last boot: a restart is the remedy for a wedge, so a
+ * hang logged before it says nothing about the machine now, and counting it would stop the
+ * first run after the very restart the stop asked for.
+ *
  * `--no-log` reads the instances' readings alone, which costs nothing; the log costs about
  * a second for a run's window and several for ten minutes, so the recipe reads it before
  * the batch and after a file that did not pass, which is how a wedge first shows.
@@ -132,6 +136,39 @@ export function logShowArgs(window: { last: string } | { since: number }): strin
     ];
 }
 
+/** The boot instant in `sysctl -n kern.boottime` output (`{ sec = N, usec = M } …`), or null. */
+export function bootSecs(text: string): number | null {
+    const m = /sec = (\d+)/.exec(text);
+    return m ? Number(m[1]) : null;
+}
+
+/** Seconds in a `log`-style span such as `10m`, `1h` or `30s`, or null. */
+export function spanSecs(span: string): number | null {
+    const m = /^(\d+)([smhd])$/.exec(span.trim());
+    if (!m) return null;
+    return Number(m[1]) * { s: 1, m: 60, h: 3600, d: 86400 }[m[2] as "s" | "m" | "h" | "d"];
+}
+
+/**
+ * The window the log is read over, moved to start at the last boot when it would reach back
+ * past it. An unknown boot or an unreadable span leaves the window as asked.
+ */
+export function clampToBoot(
+    window: { last: string } | { since: number },
+    nowSecs: number,
+    boot: number | null,
+): { last: string } | { since: number } {
+    if (boot === null) return window;
+    let start: number | null;
+    if ("since" in window) {
+        start = window.since;
+    } else {
+        const secs = spanSecs(window.last);
+        start = secs === null ? null : nowSecs - secs;
+    }
+    return start !== null && start < boot ? { since: boot } : window;
+}
+
 /**
  * A `log show` time with its offset spelled out. `log` reads a bare time as the machine's local
  * time, and the process asking may not share it (bun under the harness runs in UTC), so the
@@ -150,7 +187,14 @@ async function main(argv: string[]): Promise<void> {
     const last = argValue(argv, "--last");
     const since = Number(argValue(argv, "--since"));
     const stallDir = argValue(argv, "--stall-dir") ?? "";
-    const window = last ? { last } : Number.isFinite(since) && since > 0 ? { since } : { last: "10m" };
+    const asked = last ? { last } : Number.isFinite(since) && since > 0 ? { since } : { last: "10m" };
+    let boot: number | null = null;
+    try {
+        boot = bootSecs(Bun.spawnSync(["/usr/sbin/sysctl", "-n", "kern.boottime"]).stdout.toString());
+    } catch {
+        // An unknown boot leaves the window as asked.
+    }
+    const window = clampToBoot(asked, Math.floor(Date.now() / 1000), boot);
     let logText = "";
     if (!argv.includes("--no-log")) {
         try {

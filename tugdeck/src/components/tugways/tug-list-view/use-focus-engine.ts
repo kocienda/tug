@@ -133,9 +133,6 @@ export function useListViewFocusEngine(
     smartScrollRef,
   } = inputs;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the refs arrive as inputs,
-     so the rule cannot see that each is the entry's stable `useRef`; every
-     dependency array below is the entry's, unchanged, and passed there. */
   // -----------------------------------------------------------------------
   // Focus engine — the listbox model
   //
@@ -186,10 +183,12 @@ export function useListViewFocusEngine(
   const roleOfRow = React.useCallback(
     (i: number): TugListViewCellRole =>
       dataSourceRef.current.roleForIndex?.(i) ?? DEFAULT_CELL_ROLE,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [],
   );
   const isRowEnabled = React.useCallback(
     (i: number): boolean => dataSourceRef.current.enabledForIndex?.(i) ?? true,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [],
   );
   const isCursorableRow = React.useCallback(
@@ -199,17 +198,20 @@ export function useListViewFocusEngine(
         i >= 0 && i < total && roleOfRow(i) === "cell" && isRowEnabled(i)
       );
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [roleOfRow, isRowEnabled],
   );
   const firstCursorableRow = React.useCallback((): number => {
     const total = dataSourceRef.current.numberOfItems();
     for (let i = 0; i < total; i += 1) if (isCursorableRow(i)) return i;
     return -1;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [isCursorableRow]);
   const lastCursorableRow = React.useCallback((): number => {
     const total = dataSourceRef.current.numberOfItems();
     for (let i = total - 1; i >= 0; i -= 1) if (isCursorableRow(i)) return i;
     return -1;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [isCursorableRow]);
   // Step from `from` toward `dir` to the next cursorable row; clamp (no wrap).
   const stepCursorableRow = React.useCallback(
@@ -222,6 +224,7 @@ export function useListViewFocusEngine(
       }
       return isCursorableRow(from) ? from : -1;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [isCursorableRow],
   );
   // Resolve `target` to the nearest cursorable row, preferring `dir` then the
@@ -236,6 +239,7 @@ export function useListViewFocusEngine(
       if (forward >= 0) return forward;
       return stepCursorableRow(clamped, dir === 1 ? -1 : 1);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [isCursorableRow, stepCursorableRow],
   );
 
@@ -265,6 +269,7 @@ export function useListViewFocusEngine(
     if (id === reportedCursorIdRef.current) return;
     reportedCursorIdRef.current = id;
     onCursorChangeRef.current?.(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, []);
   const projectCursor = React.useCallback((): void => {
     const target = keyboardIsInList(scrollContainerRef.current)
@@ -275,12 +280,14 @@ export function useListViewFocusEngine(
       else el.removeAttribute(KEY_CURSOR_ATTRIBUTE);
     }
     reportCursor(target);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [reportCursor]);
   const clearCursorVisual = React.useCallback((): void => {
     for (const el of cellElementMapRef.current.values()) {
       el.removeAttribute(KEY_CURSOR_ATTRIBUTE);
     }
     reportCursor(-1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [reportCursor]);
 
   // ---- The attached-list cursor ----
@@ -296,6 +303,7 @@ export function useListViewFocusEngine(
       if (i === target) el.setAttribute(ATTACHED_CURSOR_ATTRIBUTE, "");
       else el.removeAttribute(ATTACHED_CURSOR_ATTRIBUTE);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, []);
   const attachedCursorRelease = React.useCallback((): void => {
     if (attachedCursorIndexRef.current === -1) return;
@@ -334,6 +342,7 @@ export function useListViewFocusEngine(
         armedTop: scrollContainerRef.current?.scrollTop ?? estimatedTop,
       };
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [estimatedHeightForKindOnly, leadingOffsetPx, rectSpaceRebasePx],
   );
 
@@ -385,6 +394,7 @@ export function useListViewFocusEngine(
       scrollIndexIntoView(next, "nearest");
       return true;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [
       cursorableNear,
       stepCursorableRow,
@@ -400,6 +410,7 @@ export function useListViewFocusEngine(
     const el = cellElementMapRef.current.get(i);
     const inner = el?.querySelector("[data-tug-focusable]") ?? null;
     return inner?.getAttribute("data-tug-focusable") ?? null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, []);
   // Every engine focusable the row holds, in DOM order — the run the
   // horizontal arrows walk once the key view has descended into the row.
@@ -409,6 +420,7 @@ export function useListViewFocusEngine(
     return Array.from(el.querySelectorAll("[data-tug-focusable]"))
       .map((n) => n.getAttribute("data-tug-focusable"))
       .filter((id): id is string => id !== null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, []);
   const rowScopeId = React.useCallback(
     (i: number): string => `${focusableId}-row-${i}`,
@@ -434,6 +446,7 @@ export function useListViewFocusEngine(
     setSelectedIndex(i);
     delegateRef.current?.listViewDidSelect?.(i);
     scrollIndexIntoView(i, "nearest");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `setSelectedIndex` is a state setter and the refs are the entry's own `useRef`s, passed in; this array is the entry's, unchanged
   }, [isCursorableRow, scrollIndexIntoView]);
 
   /**
@@ -462,6 +475,7 @@ export function useListViewFocusEngine(
       return;
     }
     selectCursorRow();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [isCursorableRow, scrollIndexIntoView, selectCursorRow]);
   // The attached filter ([L07] live ref): the binding is read at keystroke
   // time, so a field mounting after this list (a sheet's lead control, a
@@ -567,6 +581,7 @@ export function useListViewFocusEngine(
     setSelectedIndex(i);
     delegateRef.current?.listViewDidActivate?.(i);
     scrollIndexIntoView(i, "nearest");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `setSelectedIndex` is a state setter and the refs are the entry's own `useRef`s, passed in; this array is the entry's, unchanged
   }, [isCursorableRow, scrollIndexIntoView]);
   /**
    * Descend into row `index` and land on its `ordinal`-th accessory, clamped
@@ -597,6 +612,7 @@ export function useListViewFocusEngine(
         modality: "keyboard",
       });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [manager, rowFocusableIds, rowScopeId],
   );
   const descendCursorRow = React.useCallback((): void => {
@@ -690,6 +706,7 @@ export function useListViewFocusEngine(
       cursorIndexRef.current = -1;
       clearCursorVisual();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [
     manager,
     cursorableNear,
@@ -790,6 +807,7 @@ export function useListViewFocusEngine(
       modality: "keyboard",
     });
     descendRowAt(index, ordinal);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [manager, focusableId, rowFocusableIds, moveCursorTo, descendRowAt]);
 
   React.useLayoutEffect(() => {
@@ -913,6 +931,7 @@ export function useListViewFocusEngine(
         (onKeyViewKeyRef.current?.(e) ?? false) ||
         shadowKeyIntoFilterRef.current(e),
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `multiSelectSetStands` reads only `multiSelectRef`, so its identity does not matter; this array is the entry's, unchanged
     [
       singleSelect,
       selectionRequired,
@@ -1090,6 +1109,7 @@ export function useListViewFocusEngine(
     const unsubscribe = manager.subscribe(onChange);
     onChange();
     return unsubscribe;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [
     manager,
     focusEngineActive,
@@ -1395,7 +1415,6 @@ export function useListViewFocusEngine(
     return true;
   };
   handleListKeyRef.current = handleListKey;
-  /* eslint-enable react-hooks/exhaustive-deps */
 
   return { cardId, focusEngineActiveRef, focusableId, manager, moveCursorTo };
 }

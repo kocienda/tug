@@ -2,7 +2,7 @@
  * gallery-tug-edge-pill.tsx — `TugEdgePill` demo tab for the Component Gallery.
  *
  * Each tone, pinned to the top edge of its own frame: a status with a
- * trailing action, a success, a danger, and an accent offer that opens and
+ * trailing button, a success, a danger, and an accent offer that opens and
  * dismisses.
  *
  * @shows tug-edge-pill
@@ -37,12 +37,12 @@ const noop = () => {};
 export function GalleryTugEdgePill() {
   return (
     <div className="cg-content" data-testid="gallery-tug-edge-pill">
-      <Frame title="Neutral, with an action">
+      <Frame title="Neutral, with a button">
         <TugEdgePill
           icon={<TugProgressIndicator variant="spinner" state="running" tone="caution" size={12} />}
           label="Reconnecting · next try in 4s"
-          detail="Why the line could not say"
-          action={{ label: "Try Now", onPress: noop }}
+          tooltip="Why the line could not say"
+          button={{ label: "Try Now", onPress: noop }}
         />
       </Frame>
       <Frame title="Success">
@@ -53,7 +53,7 @@ export function GalleryTugEdgePill() {
           tone="danger"
           icon={<CircleAlert size={13} />}
           label="The server isn't answering"
-          action={{ label: "Try Now", onPress: noop }}
+          button={{ label: "Try Now", onPress: noop }}
         />
       </Frame>
       <Frame title="Accent, opens and dismisses">

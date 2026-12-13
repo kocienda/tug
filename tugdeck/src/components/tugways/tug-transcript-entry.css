@@ -60,7 +60,6 @@ body {
    * without hardcoding a number that stops tracking the gutter. */
   --tugx-transcript-body-inset:
     calc(var(--tugx-transcript-icon-column-width) + var(--tugx-transcript-icon-column-gap));
-  --tugx-transcript-icon-size:          var(--tug-icon-size-md);
   --tugx-transcript-header-gap:         var(--tug-space-sm);
   /* Gap between the attribution header and the body. Tight by default —
    * a user prompt, a paragraph, a tool block, or thinking sits close

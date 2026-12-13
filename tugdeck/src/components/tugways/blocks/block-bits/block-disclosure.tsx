@@ -79,7 +79,7 @@ export const BlockDisclosure: React.FC<BlockDisclosureProps> = ({
       <TugFoldHeader
         className="tool-block-disclosure-summary"
         data-slot="tool-block-disclosure-summary"
-        defaultExpanded={defaultOpen}
+        defaultOpen={defaultOpen}
         controls={bodyId}
         chevron="leading"
         chevronSize="sm"

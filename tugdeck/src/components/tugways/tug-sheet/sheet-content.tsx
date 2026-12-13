@@ -164,7 +164,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    * (shades sharing a key share a height). Required for
    * `presentation="shade"`; ignored otherwise.
    */
-  componentStatePreservationKey?: string;
+  shadeHeightKey?: string;
   /**
    * Pixel floor for the shade's height — it can never be dragged shorter.
    * Shade presentation only. @default 160
@@ -330,7 +330,7 @@ export function TugSheetContent({
   hideHeader = false,
   hideHeaderRule = false,
   onCommitDisposition = "retain",
-  componentStatePreservationKey,
+  shadeHeightKey,
   shadeMinHeight = 160,
   shadeAutoSize = false,
   shadeGrabber = true,
@@ -1586,8 +1586,8 @@ export function TugSheetContent({
   // straight onto the panel's `--tug-shade-frac` custom property ([L06] —
   // zero re-renders while dragging); release persists.
   const getShadeFracSnapshot = useCallback(
-    () => (componentStatePreservationKey !== undefined ? readPersistedShadeFrac(componentStatePreservationKey) : null),
-    [componentStatePreservationKey],
+    () => (shadeHeightKey !== undefined ? readPersistedShadeFrac(shadeHeightKey) : null),
+    [shadeHeightKey],
   );
   const persistedShadeFrac = useSyncExternalStore(
     subscribeShadeHeightDomain,
@@ -1597,7 +1597,7 @@ export function TugSheetContent({
 
   const handleShadeGrabberPointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0 || componentStatePreservationKey === undefined) return;
+      if (event.button !== 0 || shadeHeightKey === undefined) return;
       const root = sheetContentRef.current;
       // The shade's containing block is its positioned wrapper (the
       // consumer's slot pane) — the box the height fraction resolves
@@ -1619,13 +1619,13 @@ export function TugSheetContent({
         grabber.removeEventListener("pointermove", onMove);
         grabber.removeEventListener("pointerup", onUp);
         grabber.removeEventListener("pointercancel", onUp);
-        writePersistedShadeFrac(componentStatePreservationKey, liveFrac);
+        writePersistedShadeFrac(shadeHeightKey, liveFrac);
       };
       grabber.addEventListener("pointermove", onMove);
       grabber.addEventListener("pointerup", onUp);
       grabber.addEventListener("pointercancel", onUp);
     },
-    [componentStatePreservationKey, shadeFrac],
+    [shadeHeightKey, shadeFrac],
   );
 
   if (!mounted) return null;

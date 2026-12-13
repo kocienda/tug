@@ -5,11 +5,6 @@
  * same place, so its effects run in the order they always have.
  */
 
-/* eslint-disable react-hooks/exhaustive-deps -- every ref this hook is handed is
-   one the component made with `useRef` and never reassigns. The linter cannot
-   see that across the hook boundary; the dependency arrays are the component's
-   own, moved here unchanged. */
-
 import React, {
   useLayoutEffect,
 } from "react";
@@ -77,6 +72,7 @@ export function useCompartmentReconfiguration({
         placeholder !== "" ? cmPlaceholder(placeholder) : [],
       ),
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [placeholder]);
   // `lineWrap` and `lineNumbers` are *structural* prop changes
   // that move the rendered geometry: turning either on or off
@@ -108,6 +104,7 @@ export function useCompartmentReconfiguration({
         typographyRevCompartment.reconfigure(EditorView.theme({})),
       ],
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [lineWrap]);
   useLayoutEffect(() => {
     const view = viewRef.current;
@@ -120,6 +117,7 @@ export function useCompartmentReconfiguration({
         typographyRevCompartment.reconfigure(EditorView.theme({})),
       ],
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [lineNumbersProp]);
   // Active-line gutter highlight is a pure-appearance toggle
   // (CM6 adds / removes the `cm-activeLineGutter` class on the
@@ -134,6 +132,7 @@ export function useCompartmentReconfiguration({
         highlightActiveLineGutterProp ? highlightActiveLineGutter() : [],
       ),
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [highlightActiveLineGutterProp]);
   // Tab policy is not geometry: the indent unit only changes what a Tab
   // press inserts, and `tabSize` re-measures an existing literal tab
@@ -144,6 +143,7 @@ export function useCompartmentReconfiguration({
     view.dispatch({
       effects: tabConfigCompartment.reconfigure(tabConfigFor(softTabs, tabSize)),
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [softTabs, tabSize]);
   useLayoutEffect(() => {
     const view = viewRef.current;
@@ -154,6 +154,7 @@ export function useCompartmentReconfiguration({
         EditorView.editable.of(!disabled),
       ]),
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [disabled]);
 
   // Typography prop changes flow through inline CSS variables on
@@ -223,5 +224,6 @@ export function useCompartmentReconfiguration({
         EditorView.theme({}),
       ),
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [fontFamily, fontSize, lineHeight, letterSpacing]);
 }

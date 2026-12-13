@@ -13,7 +13,7 @@
  * Plus the **demos**, listed under their own "Demos" heading apart from the
  * component pages: the instruments (the theme-accessibility audit, the
  * scale-and-timing bench, the motion bench), the hand-run views of a mechanism
- * nothing else shows (mutation transactions, state preservation), and the
+ * nothing else shows (state preservation), and the
  * feature surfaces app-tests drive (the prompt entry, chart recipes, the JSON
  * tree). A demo stays only while it is the one place its subject is seen by
  * hand; one whose mechanism has tests and real consumers goes.
@@ -51,7 +51,6 @@ import { useResponderForm } from "@/components/tugways/use-responder-form";
 import type { CardState } from "@/layout-tree";
 import { GalleryBadge } from "./gallery-badge";
 import { GalleryPushButton } from "./gallery-push-button";
-import { GalleryMutationTx } from "./gallery-mutation-tx";
 import { GalleryScaleTiming } from "./gallery-scale-timing";
 import { GalleryInput } from "./gallery-input";
 import { GalleryFileChooser } from "./gallery-file-chooser";
@@ -298,16 +297,6 @@ export function registerGalleryCards(): void {
     componentId: "gallery-theme-accessibility",
     contentFactory: (_cardId) => <GalleryThemeAccessibility />,
     defaultMeta: { title: "Theme Accessibility", icon: "Paintbrush", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.demos,
-  });
-
-  registerCard({
-    componentId: "gallery-mutation-tx",
-    contentFactory: (_cardId) => <GalleryMutationTx />,
-    defaultMeta: { title: "Mutation Transactions", icon: "Layers", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
@@ -900,6 +889,3 @@ export function registerGalleryCards(): void {
     });
   }
 }
-
-// Re-export GalleryMutationTx so tests can import it from either location.
-export { GalleryMutationTx };

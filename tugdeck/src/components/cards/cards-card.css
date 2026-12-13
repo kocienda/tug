@@ -317,14 +317,13 @@ body {
 }
 
 /* A group header is a row like any other — it takes the same chrome, the same
-   cursor ring, the same hover. What sets it apart is its voice: upper, tracked
-   out, muted, so it reads as a label over the rows rather than as one of them.
-   Size is the fourth thing that voice is made of, and it is stated separately
-   below, for a reason worth reading. */
+   cursor ring, the same hover. What sets it apart is its voice: the library's
+   eyebrow, `volume="eyebrow"`, so it reads as a label over the rows rather
+   than as one of them. A row title inherits the row's ink, which outranks the
+   volume's, so the header's own ink is stated here. Size is the fourth thing
+   that voice is made of, and it is stated separately below, for a reason
+   worth reading. */
 .cards-header .cards-header-title {
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--tug7-element-global-text-normal-subtle-rest);
 }
 

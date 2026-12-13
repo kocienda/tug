@@ -60,9 +60,11 @@
   gap: 0.5rem;
   padding: 2rem 0.875rem 0.5rem;
   border-top: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  text-transform: uppercase;
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.08em;
+}
+
+/* The legend's ink, over the eyebrow's muted one, on the legend's surface. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.settings-keymap-group .settings-keymap-group-title {
   color: var(--tug7-element-field-text-normal-label-rest);
 }
 

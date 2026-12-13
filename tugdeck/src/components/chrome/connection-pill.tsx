@@ -101,8 +101,8 @@ export function ConnectionPill(): ReactElement | null {
       tone={connectionPillTone(snapshot.phase)}
       icon={<Glyph phase={snapshot.phase} />}
       label={connectionPillSentence(snapshot)}
-      detail={connectionPillDetail(snapshot)}
-      action={
+      tooltip={connectionPillDetail(snapshot)}
+      button={
         offersTry
           ? { label: "Try Now", onPress: retryConnection, "data-testid": "connection-pill-try" }
           : undefined

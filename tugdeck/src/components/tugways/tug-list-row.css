@@ -485,7 +485,7 @@ body {
    Edge-to-edge, transparent rest, no rounding. Text color is
    inherited from the host surface — a `flush` row paints no
    foreground of its own. Row dividers are the enclosing container's
-   responsibility (a `TugListView` with `rowLayout="flush"` draws
+   responsibility (a `TugListView` with `rowVariant="flush"` draws
    them); a `flush` row cannot know whether it is the last row, so it
    paints no divider itself. */
 .tug-list-row[data-variant="flush"] {

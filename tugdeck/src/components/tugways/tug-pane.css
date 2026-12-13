@@ -103,11 +103,11 @@ body {
   --tugx-rail-tint: 0;
 
   /* --- Rail edge feedback ---
-     A rail's deck-facing edge in its four states ([B09]): a faint accent line
+     A rail's deck-facing edge in its four states: a faint accent line
      on hover, the full accent line and an accent border on the whole rail
      while a hand holds it, and caution in place of the accent while the hand
      presses past a limit. The readout pill beside the pointer reads like a
-     tooltip, and takes caution's ink at a limit ([B12]). */
+     tooltip, and takes caution's ink at a limit. */
   --tugx-rail-edge-hover: color-mix(
     in oklch,
     var(--tug7-element-global-border-normal-accent-rest) 55%,
@@ -143,7 +143,6 @@ body {
   /* --- Pane title bar — left icon --- */
   --tugx-pane-title-bar-icon-active: var(--tug7-element-card-icon-normal-title-active);
   --tugx-pane-title-bar-icon-inactive: var(--tug7-element-card-icon-normal-title-inactive);
-  --tugx-pane-title-bar-icon-hover: var(--tug7-element-card-icon-normal-title-hover);
 
   /* --- Pane title bar — control buttons (focused pane) --- */
   --tugx-pane-control-on-fg-rest: var(--tug7-element-card-control-normal-plain-rest);
@@ -186,14 +185,6 @@ body {
 
   /* --- Pane scrim (built-in modal scrim layer inside .tug-pane-chrome) --- */
   --tugx-pane-scrim-bg: var(--tug7-surface-overlay-primary-normal-dim-rest);
-
-  /* --- Pane accessory / findbar (aliases for chrome that uses these surfaces) --- */
-  --tugx-pane-accessory-bg: var(--tug7-surface-global-primary-normal-sunken-rest);
-  --tugx-pane-accessory-border: var(--tug7-element-global-border-normal-default-rest);
-  --tugx-pane-findbar-bg: var(--tug7-surface-field-primary-normal-plain-focus);
-  --tugx-pane-findbar-border: var(--tug7-element-global-border-normal-default-rest);
-  --tugx-pane-findbar-match: var(--tug7-surface-card-primary-normal-findmatch-rest);
-  --tugx-pane-findbar-match-active: var(--tug7-surface-card-primary-normal-findmatch-active);
 }
 
 /* ============================================================================
@@ -325,7 +316,7 @@ body {
    Session pane's chrome is 88 + 36. */
 .tug-pane {
   --tugx-pane-chrome-height: var(--tug-chrome-height);
-  /* Every frame is a compositor layer at rest, permanently ([B01]).
+  /* Every frame is a compositor layer at rest, permanently.
 
      The deck's promise is that activating a card in another slot is a
      translate the compositor performs over layers that ALREADY EXIST. A frame
@@ -352,9 +343,9 @@ body {
   --tugx-pane-chrome-height: var(--tug-masthead-height);
 }
 
-/* The SESSION card's masthead stands one line taller, in every form ([B04]).
+/* The SESSION card's masthead stands one line taller, in every form.
    Its DESCRIPTION run wraps to two lines — during a turn that run is the
-   Observer's post, the longest and slowest thing on the tier ([B01]) — and
+   Observer's post, the longest and slowest thing on the tier — and
    the tier grows by exactly one line, declared, rather than by whatever the
    text happens to ask for.
 
@@ -501,7 +492,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
    marks a boundary", and a carry makes new ones: the place the lifted member
    left is a gap the members beside it now border, and every rail place is
    somewhere the drop could land — which is true of a rail card and of nothing
-   else, so a content drag leaves the rails as they were ([B01], [B03]).
+   else, so a content drag leaves the rails as they were.
    Rather than compute which edge faces the vacancy, the seated members take
    the full rule set for the carry and give it back at the landing, when
    `data-carrying` clears. */
@@ -509,7 +500,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
   border-width: 1px;
 }
 
-/* ---- Rail edge feedback [B09] ----
+/* ---- Rail edge feedback ----
  *
  * The rail's one handle draws a 2px line down its middle — the rail's edge,
  * as the hand meets it. Hover shows it faintly after a beat, so a pointer
@@ -559,7 +550,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
   border-color: var(--tugx-rail-edge-limit);
 }
 
-/* The width readout [B12]: drawn by the overlay page above every card, beside
+/* The width readout: drawn by the overlay page above every card, beside
  * the pointer the rail width draft reports (`overlay-indication.ts`), which
  * places it and removes it; it fades here once `data-leaving` is set, over
  * the duration the overlay states on it as `--tugx-rail-readout-fade` and
@@ -1311,11 +1302,11 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
    **The ring is drawn once and only its opacity moves.** The keyframes used
    to walk `box-shadow` from the accent colour to `transparent` over the
    token's whole length, which is a repaint of a full-pane layer on every one
-   of those frames ([F05]) — and the flash starts when a card is put in front
+   of those frames — and the flash starts when a card is put in front
    of the reader, which is the same instant the deck starts moving. The shadow
    is now a static declaration on the layer and the keyframes carry `opacity`
-   alone, which the compositor runs without repainting anything ([B03],
-   [B05]). `will-change: opacity` rides the flash class rather than standing on
+   alone, which the compositor runs without repainting anything.
+   `will-change: opacity` rides the flash class rather than standing on
    every frame: the ring's own layer is wanted for the length of the run and a
    standing hint on every pane would be one more layer per card at rest, which
    is the population cost `[D1]` is about. The flash starts in the task of the
@@ -2076,7 +2067,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
    `:not([data-focused="true"])`, they came into existence on the outgoing
    pane and out of existence on the incoming one at the instant a settle
    started — a layer created and rasterized inside the first frame of a tween,
-   which is exactly the work that reads as a cut ([F04], [B04]). The existence
+   which is exactly the work that reads as a cut. The existence
    rules below match EVERY frame; the frame the deck is reading simply carries
    them at `opacity: 0`.
 
@@ -2084,7 +2075,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
    `background-color`, and the bullseye depth was a second colour; both are now
    one held colour at two opacity amounts. That is the same pixel — the amounts
    are the two former alphas' ratio — and a compositor property rather than a
-   paint one ([B03]).
+   paint one.
 
    **And they cut.** The value is keyed on `data-focused`, which
    `pane-focus-controller.ts` writes, and it changes with no transition: an
@@ -2145,12 +2136,12 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
    `transform`, no `contain`, no `will-change` — on the grounds that any of
    them would make a receded frame a containing block for its `position:
    fixed` descendants. That prohibition is RETIRED, and the frame now carries
-   a standing `will-change: transform` ([B01], and see the rule at the top of
-   this file).
+   a standing `will-change: transform` (see the rule at the top of this
+   file).
 
    The dependency the prohibition protected is real, and it is answered rather
    than ignored: **every frame is a containing block by design now, and
-   nothing with `position: fixed` lives inside one** ([B02]). Viewport-
+   nothing with `position: fixed` lives inside one**. Viewport-
    positioned surfaces — completion menus, alerts, banners, bulletins, the
    modal input dialog, the key sink — are portaled to the canvas overlay root,
    which is a sibling of the frames rather than a descendant of one, and
@@ -2221,18 +2212,18 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
 
 /*
  * And the frame it belongs to paints above every peer pane while that surface
- * is up ([B03]). `TugSheetContent` writes `data-sheet-open` on this frame for
+ * is up. `TugSheetContent` writes `data-sheet-open` on this frame for
  * as long as its panel is in the DOM and removes it after the exit animation —
  * appearance through a DOM attribute and a stylesheet rule ([F07], [L06]), with
  * the deck's focus-order z-index map neither read nor written.
  *
  * The value is the base token plus the frame's position in the RAISE order,
- * which `pane-raise.ts` publishes as `--tugx-pane-raise-rank` ([B03]). Two
+ * which `pane-raise.ts` publishes as `--tugx-pane-raise-rank`. Two
  * frames can hold an overhanging surface at once — a sheet on one card and a
  * folded card's Z2 placard on another — and on one flat value they tie, leaving
  * paint order to decide. The rank orders only those frames, and the absent
  * property falls back to 0, so one raised frame is the flat value it has always
- * been. The deck's focus-order map is still neither read nor written ([B04]):
+ * been. The deck's focus-order map is still neither read nor written:
  * raise order is a different axis, and releasing the surface puts the frame
  * back on its array-order z.
  *

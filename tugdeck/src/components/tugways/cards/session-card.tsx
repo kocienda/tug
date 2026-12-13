@@ -48,7 +48,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import {
   LANDING_WORDS,
   PromptEntry,
-  type PromptEntryDelegate,
+  type PromptEntryHandle,
 } from "./prompt-entry";
 import { ShadeViewController } from "@/lib/shade-view-controller";
 import { ArcShadeController } from "@/lib/arc-shade-controller";
@@ -669,7 +669,7 @@ export interface SessionCardServices {
    * `entryDelegateRef.current`; the component passes this same ref to
    * `<PromptEntry ref={...}>` and to the atom-regenerate callback.
    */
-  entryDelegateRef: RefObject<PromptEntryDelegate | null>;
+  entryDelegateRef: RefObject<PromptEntryHandle | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -6029,7 +6029,7 @@ export function SessionCardBody({
                       title="History"
                       presentation="shade"
                       shadeAnchor="bottom"
-                      componentStatePreservationKey="session-card"
+                      shadeHeightKey="session-card"
                       shadeAutoSize
                       modalScopeSelector='.session-view-pane[data-view="transcript"]'
                     >
@@ -6057,7 +6057,7 @@ export function SessionCardBody({
                       title="Share Turns"
                       presentation="shade"
                       shadeAnchor="bottom"
-                      componentStatePreservationKey="session-card"
+                      shadeHeightKey="session-card"
                       shadeAutoSize
                       shadeModeless
                     >
@@ -6203,7 +6203,7 @@ export function SessionCardBody({
               <TugSheetContent
                 title="Changes"
                 presentation="shade"
-                componentStatePreservationKey="session-card"
+                shadeHeightKey="session-card"
                 shadeAutoSize
                 shadeAnchor="bottom"
                 shadePassive

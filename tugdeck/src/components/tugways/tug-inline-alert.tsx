@@ -4,7 +4,7 @@
  * TugAlert is app-modal: it portals over a scrim, traps focus, and blocks the
  * app until the user responds. Some surfaces want the same calm, human-centric
  * layout — a leading icon, a bold title, an explanatory message, a quieter
- * detail line, and an optional trailing action row — for a notice that lives
+ * description line, and an optional trailing action row — for a notice that lives
  * *inline* in the normal document flow, alongside other form content, with no
  * overlay and nothing to dismiss. The session picker's "couldn't resume the
  * previous session" banner is the first such case.
@@ -46,7 +46,7 @@ export interface TugInlineAlertProps
    * path a failure is about, the raw error behind a friendly sentence, a
    * hint. It breaks anywhere, so a long path never widens the alert.
    */
-  detail?: React.ReactNode;
+  description?: React.ReactNode;
   /**
    * Leading icon element (`<TriangleAlert />`); the alert sizes it to its
    * slot. Pass `null` to suppress the icon.
@@ -89,7 +89,7 @@ export interface TugInlineAlertProps
  * modal-header layout; the caller supplies action buttons via `trailing`.
  */
 export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertProps>(function TugInlineAlert(
-  { title, message, detail, icon = <TriangleAlert />, tone = "muted", trailing, live = "status", accent = false, className, ...rest },
+  { title, message, description, icon = <TriangleAlert />, tone = "muted", trailing, live = "status", accent = false, className, ...rest },
   ref,
 ) {
   return (
@@ -104,7 +104,7 @@ export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertPro
     >
       <div
         className="tug-inline-alert-body"
-        data-has-message={message || detail ? "true" : undefined}
+        data-has-message={message || description ? "true" : undefined}
       >
         {icon && (
           <div className="tug-inline-alert-icon" aria-hidden="true">
@@ -116,8 +116,8 @@ export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertPro
           {message && (
             <div className="tug-inline-alert-message">{message}</div>
           )}
-          {detail && (
-            <div className="tug-inline-alert-detail">{detail}</div>
+          {description && (
+            <div className="tug-inline-alert-description">{description}</div>
           )}
         </div>
       </div>

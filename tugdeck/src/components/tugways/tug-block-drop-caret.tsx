@@ -1,6 +1,6 @@
 /**
  * tug-block-drop-caret.tsx — the drop-target indicator for a section reorder
- * drag ([P08]).
+ * drag.
  *
  * A thin accent hairline the drag handler positions in the gap at the target
  * index while a reorder drag is live. It is a single persistently-mounted

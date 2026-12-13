@@ -5,11 +5,6 @@
  * so its hooks run in the order they always have.
  */
 
-/* eslint-disable react-hooks/exhaustive-deps -- every ref this hook is handed is
-   one the component made with `useRef` and never reassigns. The linter cannot
-   see that across the hook boundary; the dependency arrays are the component's
-   own, moved here unchanged. */
-
 import React, {
   useCallback,
   useLayoutEffect,
@@ -76,6 +71,7 @@ export function useEditorContextMenu({ hostRef, view, viewRef }: EditorContextMe
   const canCorrectSpelling = useCallback((): boolean => {
     const live = viewRef.current;
     return live !== null && !live.state.readOnly;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, []);
 
   const {
@@ -111,6 +107,7 @@ export function useEditorContextMenu({ hostRef, view, viewRef }: EditorContextMe
     return () => {
       host.removeEventListener("contextmenu", handleContextMenu);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [onContextMenuOpen]);
   return { annotation, contextMenu };
 }

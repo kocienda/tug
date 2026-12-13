@@ -546,7 +546,6 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
         labelClassName="tugx-agent-label"
         labelSlot="agent-transcript-label"
         labelWidth="30%"
-        spacerClassName="tugx-agent-header-spacer"
         actionsSlot={DATA_SLOT_ACTIONS}
         actions={actions}
         portalActions={nestedFoldCue}

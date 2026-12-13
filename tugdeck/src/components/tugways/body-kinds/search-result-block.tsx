@@ -880,13 +880,14 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
         labelClassName="tugx-search-label"
         labelSlot="search-result-label"
         labelWidth="40%"
-        spacerClassName="tugx-search-header-spacer"
         actionsSlot={DATA_SLOT_ACTIONS}
         actions={actions}
         portalActions={null}
       >
         <TugMetaRun
           className="tugx-search-count"
+          // The counts are a meta run at the strip's own size.
+          size="inherit"
           data-slot="search-result-count"
           lead={label !== undefined ? "rule" : "none"}
           parts={[

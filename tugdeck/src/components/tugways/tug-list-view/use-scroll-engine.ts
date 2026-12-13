@@ -141,9 +141,6 @@ export function useListViewScrollEngine(inputs: ListViewScrollEngineInputs): voi
     startRangeRevealRef,
   } = inputs;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the refs arrive as inputs,
-     so the rule cannot see that each is the entry's stable `useRef`; every
-     dependency array below is the entry's, unchanged, and passed there. */
   // Instantiate `SmartScroll` against the scroll container ([D07]).
   // SmartScroll owns every programmatic scroll-position write the
   // list view ever issues, attaches the scroll/pointer/wheel/key
@@ -836,6 +833,7 @@ export function useListViewScrollEngine(inputs: ListViewScrollEngineInputs): voi
     if (revealSeamRef.current?.isHidden !== true) return;
     lastVisibleScrollRef.current = null;
     revealSeamRef.current.forget();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [dataSource]);
 
   // ResizeObserver on the scroll container itself. Without this,
@@ -904,6 +902,7 @@ export function useListViewScrollEngine(inputs: ListViewScrollEngineInputs): voi
     return () => {
       observer.disconnect();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [isScrollBatteryFrozen, scrollTick]);
 
   // Register the out-of-tree probe handle for this scroller, and
@@ -991,6 +990,6 @@ export function useListViewScrollEngine(inputs: ListViewScrollEngineInputs): voi
         listViewProbeRegistry.delete(el);
       }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [scrollTick]);
-  /* eslint-enable react-hooks/exhaustive-deps */
 }

@@ -22,7 +22,7 @@
  *   does. A compaction's cover is one FACE of a run whose other face is the
  *   folded card's Z2 row, so the line it rises from is the line the row it
  *   hands the run to stands on, and the motion reveals the handoff rather than
- *   a transcript ([B06] of the compaction-fold-door brief).
+ *   a transcript.
  *
  *   The **attachment preview** once stood here too, over a width-cap question
  *   about its aspect-locked sizing; it now takes the line like everything else.

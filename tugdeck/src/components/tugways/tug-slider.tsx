@@ -46,8 +46,8 @@
  *
  * It also does not violate [L08]. L08 is explicitly scoped to
  * *mutation transactions* — the "preview → commit" UX pattern where
- * a draft mutation is visualized before being persisted (see
- * `gallery-mutation-tx.tsx`). A volume slider is not a mutation
+ * a draft mutation is visualized before being persisted. A volume
+ * slider is not a mutation
  * transaction: there is no "uncommitted preview" state. Every
  * intermediate value IS a committed value.
  *

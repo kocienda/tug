@@ -3,13 +3,13 @@
  *
  * Wraps Sonner for toast lifecycle management. Fire-and-forget imperative API
  * via the bulletin() function. TugBulletinProvider mounts once in the root tree,
- * wrapping its children and providing context for useTugBulletin().
+ * wrapping its children and drawing the stack beside them.
  * Sonner owns enter/exit animations — CSS handles styling only [L14].
  *
  * **Where the stack is drawn.** Wherever the host makes body views, every
  * card stands over the shell's page, so a bulletin the shell drew there was
  * covered by whatever card stood under it — a sidebar rail most of all,
- * since the stack sits at the top-right corner a right rail fills ([B08]).
+ * since the stack sits at the top-right corner a right rail fills.
  * There the shell installs a relay ({@link setBulletinRelay}) and every
  * deck bulletin is shown in the overlay page above the cards instead
  * (`overlay.bulletin`); the overlay's own provider shows it with
@@ -29,7 +29,7 @@
 
 import "./tug-bulletin.css";
 
-import React, { createContext, useContext } from "react";
+import React from "react";
 import { Toaster, toast } from "sonner";
 
 import { BULLETIN_ICONS } from "./bulletin-icons";
@@ -95,35 +95,26 @@ function mapOptions(options?: BulletinOptions): Record<string, unknown> {
 export interface TugBulletinProviderProps {
   /** Position of the bulletin stack. @default "top-right" */
   position?: "top-right" | "top-left" | "bottom-right" | "bottom-left";
-  /** Child components that need access to useTugBulletin(). */
+  /** The tree the stack is drawn beside. */
   children?: React.ReactNode;
 }
 
 /* ---------------------------------------------------------------------------
- * TugBulletinContext + TugBulletinProvider + useTugBulletin
+ * TugBulletinProvider
  * ---------------------------------------------------------------------------*/
-
-/** Shape of the context value provided by TugBulletinProvider. */
-interface TugBulletinContextValue {
-  bulletin: typeof bulletin;
-}
-
-const TugBulletinContext = createContext<TugBulletinContextValue | null>(null);
 
 /**
  * TugBulletinProvider — mounts once in the root render tree, wrapping children.
  *
- * Wraps Sonner's <Toaster> and provides TugBulletinContext so descendant
- * components can call useTugBulletin() to get the bulletin function.
+ * Wraps Sonner's <Toaster>; anything below it shows a bulletin by calling
+ * the module-level bulletin() function.
  * All visual styling is handled by tug-bulletin.css via the `tug-bulletin`
  * className applied in toastOptions.
  */
 export function TugBulletinProvider({ position = "top-right", children }: TugBulletinProviderProps) {
-  const contextValue = React.useMemo(() => ({ bulletin }), []);
-
   return React.createElement(
-    TugBulletinContext.Provider,
-    { value: contextValue },
+    React.Fragment,
+    null,
     children,
     React.createElement(
       "div",
@@ -206,26 +197,6 @@ export function setBulletinInsets(insets: BulletinInsets): void {
 /** The insets last published, for tests. */
 export function getBulletinInsets(): BulletinInsets {
   return bulletinInsets;
-}
-
-/**
- * useTugBulletin — returns the bulletin function for fire-and-forget notifications.
- *
- * Must be used inside a TugBulletinProvider.
- *
- * @example
- * ```tsx
- * const showBulletin = useTugBulletin();
- * showBulletin("Card saved successfully");
- * showBulletin.success("Export complete", { description: "3 cards exported." });
- * ```
- */
-export function useTugBulletin(): typeof bulletin {
-  const ctx = useContext(TugBulletinContext);
-  if (!ctx) {
-    throw new Error("useTugBulletin must be used within a TugBulletinProvider");
-  }
-  return ctx.bulletin;
 }
 
 /* ---------------------------------------------------------------------------

@@ -40,11 +40,18 @@ body {
   border-inline-start: 1px solid var(--tugx-meta-run-rule);
   font-family: var(--tug-font-family-sans);
   /* The rail scale is the default because most hosts are rails. A host reading
-     at a larger size sets `--tugx-meta-run-size` on its own element so the
-     bullets and the rule scale with the facts they separate; the default lives
-     in the fallback, not on this element, so setting it from outside works. */
-  font-size: var(--tugx-meta-run-size, var(--tug-font-size-2xs));
+     at a larger size passes `size`, so the bullets and the rule scale with the
+     facts they separate. */
+  font-size: var(--tug-font-size-2xs);
   color: var(--tugx-meta-run-text);
+}
+
+.tug-meta-run[data-size="xs"] {
+  font-size: var(--tug-font-size-xs);
+}
+
+.tug-meta-run[data-size="inherit"] {
+  font-size: 1em;
 }
 
 /* A run on a line of its own has no name to divide it from. */

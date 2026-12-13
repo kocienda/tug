@@ -81,11 +81,11 @@ describe("TugEdgePill", () => {
     await unmount();
   });
 
-  test("draws a trailing action press", async () => {
+  test("draws a trailing button press", async () => {
     const { TugEdgePill } = await import("../tug-edge-pill");
     const onPress = mock(() => {});
     const { host, unmount } = await render(
-      <TugEdgePill label="Stuck" tone="danger" action={{ label: "Try Now", onPress, "data-testid": "try" }} />,
+      <TugEdgePill label="Stuck" tone="danger" button={{ label: "Try Now", onPress, "data-testid": "try" }} />,
     );
     const press = host.querySelector('[data-testid="try"]');
     expect(press?.textContent).toBe("Try Now");

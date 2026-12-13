@@ -66,7 +66,7 @@
     "top": "0px",
     "z-index": "1"
   },
-  "[data-testid=\"gallery-json-tree-block\"] > .gallery-json-tree-section:nth-child(1) .tugx-json-header > .tugx-json-header-spacer": {
+  "[data-testid=\"gallery-json-tree-block\"] > .gallery-json-tree-section:nth-child(1) .tugx-json-header > .tugx-body-kind-strip-spacer": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.8 0.01 263.333344)",

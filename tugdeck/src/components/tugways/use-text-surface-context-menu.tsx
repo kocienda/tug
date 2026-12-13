@@ -102,12 +102,13 @@
  *     unmounts based on it. Selection mutations stay in the DOM
  *     via the adapter; we never mirror selection into React state.
  *   - [L07] handlers register via the consumer's `useResponder` and
- *     are reached via the menu's `useControlDispatch` (targeted to
+ *     are reached via the menu's `useMenuItemDispatch` (walking from
  *     `parentId`) inside `TugEditorContextMenu`; this hook never
  *     closes over stale handler closures — it doesn't own handlers.
  *   - [L11] the menu items dispatch typed `TugAction`s to the parent
- *     responder via `useControlDispatch` (`sendToTarget(parentId)`),
- *     the canonical "control dispatches to its parent responder"
+ *     responder via `useMenuItemDispatch` — the command funnel from
+ *     `parentId` for a registry command [L30], `sendToTarget(parentId)`
+ *     otherwise — the canonical "control dispatches to its parent responder"
  *     shape used by every other tugway control. The consumer must
  *     render the returned `menu` inside its own `<ResponderScope>`
  *     so `parentId` resolves to the consumer's responder; the

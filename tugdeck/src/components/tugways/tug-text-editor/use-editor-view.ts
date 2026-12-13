@@ -6,11 +6,6 @@
  * order it always has.
  */
 
-/* eslint-disable react-hooks/exhaustive-deps -- every ref this hook is handed is
-   one the component made with `useRef` and never reassigns. The linter cannot
-   see that across the hook boundary; the dependency arrays are the component's
-   own, moved here unchanged. */
-
 import React, {
   useLayoutEffect,
 } from "react";
@@ -307,6 +302,7 @@ export function useEditorView({
       // so the inactive-selection highlight doesn't linger over
       // DOM nodes that are about to unmount. Mirrors the
       // `tug-prompt-input` cleanup. [L23].
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the card id is read live at teardown, because it is the id this cleanup must clear
       const id = cardIdRef.current;
       if (id !== null) {
         selectionGuard.updateCardDomSelection(id, null);
@@ -320,5 +316,6 @@ export function useEditorView({
       // is torn down via its effect cleanup.
       setView(null);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `setView` is a state setter and the refs are the component's own `useRef`s, passed in; this array is the component's, unchanged
   }, []);
 }

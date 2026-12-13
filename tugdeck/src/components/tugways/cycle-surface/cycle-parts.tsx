@@ -129,7 +129,7 @@ export function CycleVersionRow({
     <div className="tug-cycle-surface-related" data-open={open || undefined}>
       <TugFoldHeader
         className="tug-cycle-surface-related-press"
-        expanded={open}
+        open={open}
         chevron="trailing"
         chevronSize="xs"
         onClick={onToggle}

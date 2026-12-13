@@ -125,9 +125,6 @@ export function useListViewCommitBracket(inputs: ListViewCommitBracketInputs): v
     windowResult,
   } = inputs;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the refs arrive as inputs,
-     so the rule cannot see that each is the entry's stable `useRef`; every
-     dependency array below is the entry's, unchanged, and passed there. */
   // **The commit bracket.** Detects a `scrollTop` the machine cannot
   // account for, attributes it, and records it loudly as a defect.
   // It never counter-writes: the extent floor makes the clamp
@@ -713,6 +710,7 @@ export function useListViewCommitBracket(inputs: ListViewCommitBracketInputs): v
   // cache incrementally per the height index's contract.
   React.useLayoutEffect(() => {
     heightIndexRef.current.prepare(itemCount, estimatedHeightForKindOnly);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [itemCount, estimatedHeightForKindOnly]);
 
   // Detect growth and request a pin. Runs only when the rendered count
@@ -728,6 +726,6 @@ export function useListViewCommitBracket(inputs: ListViewCommitBracketInputs): v
       pinRequestedRef.current = true;
     }
     prevItemCountRef.current = renderedItemCount;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [renderedItemCount]);
-  /* eslint-enable react-hooks/exhaustive-deps */
 }

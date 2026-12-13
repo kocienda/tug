@@ -638,7 +638,6 @@ export const JsonTreeBlock: React.FC<JsonTreeBlockProps> = ({
         labelClassName="tugx-json-label"
         labelSlot="json-label"
         labelWidth="60%"
-        spacerClassName="tugx-json-header-spacer"
         actionsSlot={DATA_SLOT_ACTIONS}
         actions={actions}
         portalActions={treeControls}

@@ -46,8 +46,6 @@ import { cn } from "@/lib/utils";
 import { useTugBoxDisabled } from "./internal/tug-box-context";
 import { useTextInputResponder } from "./use-text-input-responder";
 import { useFocusable } from "./use-focusable";
-import { useControlDispatch } from "./use-control-dispatch";
-import { textEntryEvent } from "./internal/text-entry-dispatch";
 import type { FocusPolicy, KeyViewBehavior } from "./focus-manager";
 
 // ---- Types ----
@@ -142,24 +140,6 @@ export interface TugInputProps
    * filter instead of dismissing the surrounding sheet.
    */
   focusBehavior?: () => KeyViewBehavior | null;
-  /**
-   * Opt into the text-entry contract ([L11]): the `event.sender` of what the
-   * field reports to its parent responder. Absent ⇒ the field dispatches
-   * nothing and reports only through its native handlers. Set, it dispatches
-   * the combo box's three moments, each built by `textEntryEvent`:
-   *
-   *  - `set-value`, phase `change` — on every `input` event, with the value;
-   *  - `set-value`, phase `commit` — on blur, with the value it rests on;
-   *  - on Enter, `submit` (phase `discrete`) **then** `set-value` `commit`,
-   *    with the key consumed.
-   *
-   * The caller's own `onChange`, `onBlur` and `onKeyDown` run first; a caller
-   * that calls `preventDefault()` in `onKeyDown` keeps Enter for itself. Opt
-   * in only when the field's value is a command another door (a menu item, a
-   * chord) could also set; a field whose value is private to its surface
-   * keeps its native handlers and sends no chain traffic.
-   */
-  senderId?: string;
 }
 
 // ---- Shared rendering ----
@@ -216,10 +196,6 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
       focusOrder = 0,
       focusPolicy,
       focusBehavior,
-      senderId,
-      onChange,
-      onBlur,
-      onKeyDown,
       ...rest
     },
     ref,
@@ -275,39 +251,6 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
       [composedRef, focusableRef],
     );
 
-    // The text-entry contract, live only with a `senderId` ([L11]). The
-    // caller's native handler runs first in each; Enter matches the combo
-    // box's closed-list path: `submit`, then `commit`, key consumed.
-    const { dispatch } = useControlDispatch();
-    const handleChange = useCallback(
-      (event: React.ChangeEvent<HTMLInputElement>) => {
-        onChange?.(event);
-        if (senderId !== undefined) {
-          dispatch(textEntryEvent("change", senderId, event.currentTarget.value));
-        }
-      },
-      [onChange, senderId, dispatch],
-    );
-    const handleBlur = useCallback(
-      (event: React.FocusEvent<HTMLInputElement>) => {
-        onBlur?.(event);
-        if (senderId !== undefined) {
-          dispatch(textEntryEvent("commit", senderId, event.currentTarget.value));
-        }
-      },
-      [onBlur, senderId, dispatch],
-    );
-    const handleKeyDown = useCallback(
-      (event: React.KeyboardEvent<HTMLInputElement>) => {
-        onKeyDown?.(event);
-        if (senderId === undefined || event.defaultPrevented || event.key !== "Enter") return;
-        event.preventDefault();
-        dispatch(textEntryEvent("submit", senderId));
-        dispatch(textEntryEvent("commit", senderId, event.currentTarget.value));
-      },
-      [onKeyDown, senderId, dispatch],
-    );
-
     return (
       <>
         <input
@@ -321,9 +264,6 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
           data-borderless={borderless || undefined}
           data-tug-state-key={componentStatePreservationKey}
           aria-invalid={validation === "invalid" ? "true" : undefined}
-          onChange={senderId !== undefined ? handleChange : onChange}
-          onBlur={senderId !== undefined ? handleBlur : onBlur}
-          onKeyDown={senderId !== undefined ? handleKeyDown : onKeyDown}
           onContextMenu={handleContextMenu}
         />
         {contextMenu}

@@ -49,7 +49,7 @@ Same-card re-activation is silent on all four channels — no will/did fires, th
 
 Each card's content runs in its own body page, and the body has a `CardLifecycle` of its own, fed by the host rather than by the shell's `activateCard`. It receives the **did-phase moments only**: `cardDidFinishConstruction` when the body mounts its card (`body/body-main.ts`), and `cardDidActivate`, `cardDidDeactivate`, `cardDidMove` and `cardDidResize` when the host's report of the card changes (`body/body-card-deck.ts`). The will-phase moments, the cross-card interleave above and `cardWillBeginDestruction` are raised in the shell alone, and no frame carries them across. A body observer of a `will*` channel never fires, so code inside a card subscribes to the did-phase; going away inside a body is the page being unloaded, which the library's `useCardEnvironment` delivers as `cardWillBeginDestruction` from `pagehide`.
 
-Components in `components/tugways/` hear their card, the app and their page through the hooks in `use-environment.ts` rather than by subscribing here: `useCardActive`, `useCardEnvironment`, `useCardFolded`, `useAppEnvironment`, `usePageVisibility`, and `useTransientDismissal` for a surface that closes on its card's and the app's moments. They deliver synchronously, not through the drain queue below.
+Components in `components/tugways/` hear their card and the app through the hooks in `use-environment.ts` rather than by subscribing here: `useCardEnvironment`, `useAppEnvironment`, and `useTransientDismissal` for a surface that closes on its card's and the app's moments. They deliver synchronously, not through the drain queue below.
 
 ### Arrival, travel and landing
 

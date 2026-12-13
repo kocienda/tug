@@ -68,13 +68,13 @@ export interface TugTabViewProps extends Omit<React.ComponentPropsWithoutRef<"di
   /** TugTabViewItem children — one per section, in sidebar order. */
   children: React.ReactNode;
 
-  // ---- Focus engine ([P01], [P02]) ----
+  // ---- Focus engine ----
 
   /**
-   * Focus group the sidebar is authored into ([P02]). When set, the list
+   * Focus group the sidebar is authored into. When set, the list
    * registers as a **single item-container stop** in the engine's Tab walk:
    * the container ring lands on the list, the cursor ring on the selected
-   * tab, and arrows move the cursor **and switch the panel live** ([P08]).
+   * tab, and arrows move the cursor **and switch the panel live**.
    * When omitted, the tabs stay plain non-focusable buttons.
    */
   focusGroup?: string;

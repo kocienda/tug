@@ -145,9 +145,6 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
     uncheckedSeedsRef,
   } = inputs;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the refs arrive as inputs,
-     so the rule cannot see that each is the entry's stable `useRef`; every
-     dependency array below is the entry's, unchanged, and passed there. */
   // Mount-tick: after the first commit attaches the scroll-container
   // ref, force a rerender so the window math reads a real
   // `clientHeight`. Without this, `viewportHeight` stays 0 until
@@ -549,6 +546,7 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
     // bounds — re-running the effect on dataSource identity change
     // installs a fresh observer that sees the new bound. This is
     // rare (dataSource is usually stable for a card's lifetime).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [dataSource, releaseSettleIfArmed, syncRowGap, scrollTick, isScrollBatteryFrozen]);
 
   // Offscreen-skip width invalidation: a remembered
@@ -789,6 +787,7 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
       }
       widthSettlePendingRef.current = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [inline, offscreenSkip, evictModeEnabled, syncRowGap, scrollTick]);
 
   // Row-gap watch. The ledger folds the flex row-gap into every entry,
@@ -809,6 +808,6 @@ export function useListViewMeasurement(inputs: ListViewMeasurementInputs): void 
     });
     gapObserver.observe(winEl);
     return () => gapObserver.disconnect();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [syncRowGap, scrollTick]);
-  /* eslint-enable react-hooks/exhaustive-deps */
 }

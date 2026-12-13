@@ -178,20 +178,13 @@ export function SessionChangesArcDocuments({
               "data-slot": "session-arc-document",
               "data-role": row.role,
               ...(caution ? { "data-review": review } : {}),
-              // `ArcFoldRow` is presentational by design and owns no
-              // activation, so the row carries its own — and carries it on the
-              // keyboard too, because a document a reader can only reach with
-              // a mouse is a document the shade made harder to open than the
-              // tree did.
-              role: "button",
-              tabIndex: 0,
-              "aria-label": `Open the ${row.role} ${row.title}`,
-              onClick: () => open(row.path),
-              onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                open(row.path);
-              },
+            }}
+            // The row is the open, on the keyboard too: a document a reader
+            // can only reach with a mouse is a document the shade made
+            // harder to open than the tree did.
+            press={{
+              label: `Open the ${row.role} ${row.title}`,
+              onPress: () => open(row.path),
             }}
             leading={
               <ArcFoldCell>
@@ -225,12 +218,9 @@ export function SessionChangesArcDocuments({
                   role="action"
                   aria-label={`Open the ${row.role} ${row.title} in a card`}
                   icon={<SquareArrowOutUpRight size={12} />}
-                  onClick={(event) => {
-                    // The wrapper opens the same document; letting the click
-                    // reach it would open the card twice.
-                    event?.stopPropagation();
-                    open(row.path);
-                  }}
+                  // A sibling of the row's press, not inside it, so the click
+                  // opens the document once.
+                  onClick={() => open(row.path)}
                 />
               </>
             }

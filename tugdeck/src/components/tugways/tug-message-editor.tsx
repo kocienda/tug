@@ -16,7 +16,7 @@
  *
  * ## The mirror reports the substrate, not a string
  *
- * `onChange` hands out the whole `(text, atoms)` pair ([B04]). A field that
+ * `onChange` hands out the whole `(text, atoms)` pair. A field that
  * mirrored `doc.toString()` alone reported a `U+FFFC` where every chip stood
  * and nothing at all about what it was, so a host could not have held its
  * atoms even if it wanted to — a chip pasted into a Jot, a question answer or
@@ -89,7 +89,8 @@ export interface TugMessageEditorHandle {
   /**
    * Replace the field's document — text AND atoms — without claiming focus or
    * firing `onChange`. Handing back only the text would drop every chip in it
-   * to a bare placeholder, which is exactly the demotion [B04] forbids.
+   * to a bare placeholder, which is exactly the demotion this handle exists to
+   * prevent.
    */
   restoreState(substrate: TugTextSubstrate): void;
   /** Empty the field without firing `onChange`. */
@@ -286,7 +287,7 @@ export const TugMessageEditor = React.forwardRef<
       );
       if (!userEdit) return;
       // The whole substrate, not `doc.toString()`: what the host receives is
-      // what the field holds, chips included ([B04]).
+      // what the field holds, chips included.
       onChangeRef.current?.(captureSubstrate(update.state));
     });
     const host = hostExtensionsRef.current;

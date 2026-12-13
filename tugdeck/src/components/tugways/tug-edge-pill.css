@@ -10,7 +10,7 @@
  * @tug-pairings
  * | Element                                          | Surface                                           | Role          | Context |
  * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | .tug-edge-pill text, action |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | .tug-edge-pill text, button |
  * | --tug7-element-global-border-normal-strong-rest  | --tug7-surface-global-primary-normal-raised-rest  | control       | .tug-edge-pill border |
  * | --tug7-element-global-border-normal-danger-rest  | --tug7-surface-global-primary-normal-raised-rest  | control       | .tug-edge-pill[data-tone="danger"] border |
  * | --tug7-element-global-text-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest  | informational | .tug-edge-pill[data-tone="success"] glyph |
@@ -105,7 +105,7 @@
  * only its box, its wash and its focus ring, drawn from `currentColor` so it
  * holds in every tone and theme. */
 .tug-edge-pill-open,
-.tug-edge-pill-action,
+.tug-edge-pill-button,
 .tug-edge-pill-dismiss {
   display: inline-flex;
   align-items: center;
@@ -120,7 +120,7 @@
   align-self: stretch;
 }
 
-.tug-edge-pill-action {
+.tug-edge-pill-button {
   height: 20px;
   padding-inline: var(--tug-space-xs);
   font-weight: var(--tug-font-weight-semibold);
@@ -134,19 +134,19 @@
   opacity: 0.85;
 }
 
-.tug-edge-pill-action:hover,
+.tug-edge-pill-button:hover,
 .tug-edge-pill-dismiss:hover {
   opacity: 1;
   background-color: color-mix(in srgb, currentColor 20%, transparent);
 }
 
-.tug-edge-pill-action:active,
+.tug-edge-pill-button:active,
 .tug-edge-pill-dismiss:active {
   background-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
 .tug-edge-pill-open:focus-visible,
-.tug-edge-pill-action:focus-visible,
+.tug-edge-pill-button:focus-visible,
 .tug-edge-pill-dismiss:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -2px;

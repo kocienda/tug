@@ -39,7 +39,7 @@ import {
   localCommandCompletionProvider,
   mergeCommandProviders,
 } from "./completion-providers/local-commands";
-import type { PromptEntryDelegate } from "./prompt-entry";
+import type { PromptEntryHandle } from "./prompt-entry";
 import type { SessionCardServices } from "./session-card";
 
 /** The key the `@` mention provider is held under on each services bag. */
@@ -70,7 +70,7 @@ export function useSessionCardServices(cardId: string): SessionCardServices | nu
   // PromptEntry commits, so it cannot be initialized eagerly. Kept
   // here so the `/` position-0 gate (in `completionProviders`) reads
   // the same identity the component passes to `<PromptEntry ref>`.
-  const entryDelegateRef = useRef<PromptEntryDelegate | null>(null);
+  const entryDelegateRef = useRef<PromptEntryHandle | null>(null);
 
   // Completion providers. Null-safe on `services` so this can be
   // memoized unconditionally (rules of hooks); the caller only reads

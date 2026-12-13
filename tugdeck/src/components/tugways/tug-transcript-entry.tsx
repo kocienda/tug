@@ -377,7 +377,7 @@ class PinStackController {
     // relayout can queue further observer notifications within the
     // same delivery pass ("ResizeObserver loop completed with
     // undelivered notifications").
-    // Held by the motion gate ([B05] of set-up-and-go-fixups).
+    // Held by the motion gate.
     this.observer = heldResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
       if (entry === undefined) return;
@@ -592,7 +592,7 @@ function joinPinStack(
  */
 function measurePinLocally(root: HTMLElement, pin: HTMLElement): () => void {
   let rafId = 0;
-  // Held by the motion gate ([B05] of set-up-and-go-fixups).
+  // Held by the motion gate.
   const observer = heldResizeObserver((entries) => {
     const entry = entries[0];
     if (entry === undefined) return;

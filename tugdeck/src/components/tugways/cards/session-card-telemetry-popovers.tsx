@@ -732,8 +732,8 @@ function SessionTimeStrip({
               </>
             }
             labelClassName="session-time-popover-legend-label"
-            detail={formatCompositionPercent(p.pick(c), whole)}
-            detailClassName="session-time-popover-legend-percent"
+            middle={formatCompositionPercent(p.pick(c), whole)}
+            middleClassName="session-time-popover-legend-percent"
             valueClassName="session-time-popover-legend-value"
           >
             {formatTimeAlwaysHours(p.pick(c))}
@@ -744,7 +744,7 @@ function SessionTimeStrip({
           layout="grid"
           label={SESSION_WHOLE_LABEL}
           labelClassName="session-time-popover-legend-label"
-          detail={null}
+          middle={null}
           valueClassName="session-time-popover-legend-value"
         >
           {formatTimeAlwaysHours(whole)}
@@ -761,8 +761,8 @@ function SessionTimeStrip({
             labelClassName="session-time-popover-legend-label"
             // An empty middle cell holds the percent track, so the away
             // time ends on the value column's edge with every other time.
-            detail={null}
-            detailClassName="session-time-popover-legend-percent"
+            middle={null}
+            middleClassName="session-time-popover-legend-percent"
             valueClassName="session-time-popover-legend-value"
           >
             {formatTimeAlwaysHours(c.awayMs)}
@@ -1209,8 +1209,8 @@ function ArcTimeStrip({ reading }: { reading: ArcTimeReading }): React.ReactElem
               </>
             }
             labelClassName="session-time-popover-legend-label"
-            detail={formatCompositionPercent(p.ms, whole)}
-            detailClassName="session-time-popover-legend-percent"
+            middle={formatCompositionPercent(p.ms, whole)}
+            middleClassName="session-time-popover-legend-percent"
             valueClassName="session-time-popover-legend-value"
           >
             {p.projected ? approxTime(p.ms) : formatTimeAlwaysHours(p.ms)}
@@ -1733,8 +1733,8 @@ function ContextBreakdownBody({
               </>
             }
             labelClassName="session-context-popover-legend-label"
-            detail={formatContextPercent(s.value, contextMax)}
-            detailClassName="session-context-popover-legend-percent"
+            middle={formatContextPercent(s.value, contextMax)}
+            middleClassName="session-context-popover-legend-percent"
             valueClassName="session-context-popover-legend-value"
           >
             {formatTokensCaps(s.value)}
@@ -1745,8 +1745,8 @@ function ContextBreakdownBody({
           layout="grid"
           label="used"
           labelClassName="session-context-popover-summary-label"
-          detail={formatContextPercent(totalUsed, contextMax)}
-          detailClassName="session-context-popover-summary-percent"
+          middle={formatContextPercent(totalUsed, contextMax)}
+          middleClassName="session-context-popover-summary-percent"
           valueClassName="session-context-popover-summary-value session-context-popover-summary-value-used"
         >
           {formatTokensCaps(totalUsed)}
@@ -1755,7 +1755,7 @@ function ContextBreakdownBody({
           layout="grid"
           label="max"
           labelClassName="session-context-popover-summary-label"
-          detail={null}
+          middle={null}
           valueClassName="session-context-popover-summary-value"
         >
           {formatTokenCap(contextMax)}

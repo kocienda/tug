@@ -6,26 +6,16 @@
 
 ---
 
-## Scope Boundary (This Pass)
-
-The current theme simplification pass does **not** rewrite every existing component token contract.
-
-- Keep existing component contracts stable unless a component-level change is explicitly required.
-- Do not introduce new ad-hoc theme logic in TSX/JS (no local recipe objects, no derivation helpers, no one-off color math).
-- New theme behavior must come from `--tug-*` tokens and CSS cascade only.
-
----
-
 ## Files
 
-Every component produces exactly two files in `components/tugways/`:
+A component is a `.tsx` file in `components/tugways/`, and beside it the stylesheet for what it draws itself:
 
 ```
 tug-{name}.tsx    — component implementation
-tug-{name}.css    — all styles
+tug-{name}.css    — all styles, when the component draws anything of its own
 ```
 
-One component per file pair. No barrel exports, no index files. The file name is the component name in kebab-case with the `tug-` prefix.
+A component that only composes others and styles nothing of its own (`TugPopupMenu`, `TugContextMenu`, `TugAlertSheet`) has no `.css`. A component too large for one file keeps its parts in a folder of its name (`tug-sheet/`, `tug-list-view/`), and its `tug-{name}.tsx` re-exports what app code needs from them, so that file stays the one path app code imports. There are no index files, and no module re-exports another wholesale except the two infrastructure shims `action-vocabulary.ts` and `modifier-latch.ts`, which forward their `@/lib` module. The file name is the component name in kebab-case with the `tug-` prefix.
 
 A stylesheet shared by several components — typography or surface rules more than one component composes — is not a component's file. It lives in `tugdeck/styles/` as `tugx-{name}.css` (`tugx-md.css` for markdown typography, `tugx-block.css` for block surfaces, `tugx-header.css` for pinned headers) and is imported once by each page entry that needs it.
 
@@ -52,7 +42,7 @@ tugways/
     session-card.tsx     ← feature: binds stores, composes primitives
 ```
 
-`bun run audit:components` enforces the tiers: a primitive that imports a domain store, a non-primitive that imports from `internal/`, a feature that wears the `tug-` prefix, and a primitive no gallery card imports all fail it. An exception is an allowlist entry in `tugdeck/scripts/component-conformance-allowlist.json` that records how many violations of the rule the file holds and why; a file whose count rises fails, a count that falls is lowered in the same change, and the allowlist only shrinks.
+`bun run audit:components` enforces the tiers: a primitive that imports a domain store, a non-primitive that imports from `internal/`, a feature that wears the `tug-` prefix, and a primitive that no gallery page names in an `@shows tug-<name>` line of its leading docblock, or that two pages name, all fail it (G01). An exception is an allowlist entry in `tugdeck/scripts/component-conformance-allowlist.json` that records how many violations of the rule the file holds and why; a file whose count rises fails, a count that falls is lowered in the same change, and the allowlist only shrinks.
 
 **Rules for building blocks:**
 
@@ -213,10 +203,10 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Size | `TugSize = "2xs" \| "xs" \| "sm" \| "md" \| "lg" \| "xl" \| "2xl"`, default `md` | local `Tug<X>Size` literal unions |
 | Density | `TugDensity = "regular" \| "compact"`, default `regular` | `cozy`, `comfortable`, `detailed` |
 | Icon | `icon?: React.ReactNode` | string icon names |
-| Presence | `open` / `onOpenChange` | `visible`, `onVisibleChange` |
+| Presence | `open` / `onOpenChange`, and `defaultOpen` where the component can hold the state itself | `visible`, `onVisibleChange`; `expanded`, `defaultExpanded` and `onToggle` on `TugFoldHeader` |
 | Accessible name | `"aria-label"` | `ariaLabel` as a prop |
-| Secondary text | `description` — the muted line under or after an item's name | `subtitle`; `subject` and `meta` on `TugQuietLine`; `meta` on `TugPopupListItemText`; `hint` on `TugPopupListRow`; `detail` on `TugStepRow`; `qualifier` |
-| Chain dispatch | `action?: TugAction`, `value?: unknown`, `target?: string`, `senderId?: string` | `dispatch: ActionEvent`; `action` as a `ReactNode` (a trailing slot is `trailing`) |
+| Secondary text | `description` — the muted line under or after an item's name | `subtitle`; `subject` and `meta` on `TugQuietLine`; `meta` on `TugPopupListItemText`; `hint` on `TugPopupListRow`; `detail` on `TugInlineAlert`; `qualifier` |
+| Chain dispatch | `action?: TugAction`, `value?: unknown`, `target?: string`, `senderId?: string` | `dispatch: ActionEvent`; `action` as a `ReactNode` (a trailing slot is `trailing`); `action` as a `{label, onPress}` object (that is `button`) |
 | `data-slot` override | `"data-slot"` through `...rest` | `slot`, `dataSlot` props |
 | Banner kind | `kind?: "status" \| "error"` on `TugBanner` / `TugPaneBanner` | `variant` on banners |
 | List sizing | `sizing?: TugSizing = "fill" \| "content"`, default `fill` | `height: auto` overrides on the list root |
@@ -228,16 +218,22 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Badge palette | `tone?: "default" \| "action"` on `TugSlotBadge` | feature overrides of the badge's `--tugx-slot-badge-*` tokens |
 | Button floor | `minWidth?: "action" \| "compact-action"` on the buttons | per-surface `min-width` on a feature's buttons |
 | Fill style | `emphasis` — how a control's body is filled: `TugButtonEmphasis = "filled" \| "outlined" \| "ghost" \| "tinted" \| "primary"`, and `Extract<>`s of it | `emphasis` meaning anything else (the two rows below) |
-| Type volume | `volume?: TugLabelVolume = "whisper" \| "calm" \| "proposal" \| "normal" \| "strong" \| "shout"` on `TugLabel`, default `normal` | `emphasis` on `TugLabel` |
+| Type volume | `volume?: TugLabelVolume = "whisper" \| "calm" \| "proposal" \| "normal" \| "strong" \| "shout" \| "eyebrow"` on `TugLabel`, default `normal`; `eyebrow` is the small letter-spaced heading over a section | `emphasis` on `TugLabel`; an eyebrow restated by hand in a feature's CSS |
 | Group layout | `variant?: "default" \| "tile"` on `TugRadioGroup` | `emphasis="tile"` |
 | Commit timing | `commit?: TugCommit = "live" \| "deferred"`, default `deferred` | — |
 | Enter on the cursor item | `commitOnEnter?: TugEnterCommit = "commit" \| "act"`; absent, Enter bubbles to the scope default | `commitOnEnter` as a boolean |
 | Grid columns | `columns?: number`, how many items the layout puts on a row | `columns="equal" \| "proportional"` (a segment's width is `widths`) |
-| Item tooltip | `tooltip?: React.ReactNode`, `tooltipShortcut?: string`, and `tooltipAction?: string` (the command whose bound chord the tooltip shows, read from the keymap registry) | `title` as a tooltip (`title` is a heading wherever a primitive takes it) |
-| Selection mark | `selectedGlyph?: TugSelectedGlyph = "check" \| "radio" \| "checkbox" \| "none"` | `selectionStyle` |
+| Item tooltip | `tooltip?: React.ReactNode`, `tooltipShortcut?: string`, and `tooltipAction?: string` (the command whose bound chord the tooltip shows, read from the keymap registry) | `title` as a tooltip (`title` is a heading wherever a primitive takes it); `detail` on `TugEdgePill` |
+| Selection mark | `selectedGlyph?: "check" \| "radio" \| "checkbox" \| "none"` | `selectionStyle` |
 | Trailing content | `trailing?: React.ReactNode`, the slot at a row's or surface's end | `actions`, `accessory`, `controls`, `trailingContent` |
-| Notice placement | `placement?: TugPlacement`, where a stack of transient notices anchors | `position` |
+| Notice placement | `placement?`, where a stack of transient notices anchors | `position` |
 | State-preservation key | `componentStatePreservationKey?: string`, the one key a component's saved state is filed under | `persistKey`, `scrollKey`, `heightLedgerKey` |
+| Inline press | `button?: {label, onPress}`, one trailing text press a surface draws itself, as on `TugEdgePill` | `action` as that object |
+| Middle cell | `middle?: React.ReactNode` and `middleClassName` on `TugKeyValueRow`'s `grid` layout: a column of data between the key and the value, not secondary text | `detail`, `detailClassName` |
+| Caption's second line | `subcaption?: React.ReactNode` and `subcaptionId` on `TugSettingsRow`: a second line of the row's name, at the caption's volume; the sentence under the control is the row's `description` | — |
+| Step detail | `detail?: React.ReactNode` and `detailPlacement` on `TugStepRow`: the line under a step's label, a node so a host can paint a figure that changes faster than a render (a download's progress) into a span of its own ([L06]), and placeable at the end of the label's line | — |
+| Imperative handle | `<Name>Handle`, the type a `forwardRef` exposes | `<Name>Delegate` for a handle (a delegate is an object a component calls, never one it exposes) |
+| Tugbank position keys | `shadeHeightKey?: string` on `TugSheetContent` (a shade's height fraction; shades sharing a key share a height) and `placardOffsetKey?: string` on `SessionPlacard` (its dragged offset): each names a key in its own tugbank domain, never a `bag.components` entry | `componentStatePreservationKey` for a tugbank key; `persistKey` |
 
 `variant` stays where it names a layout — accordion, box, list row, radio group, tooltip — and nowhere else.
 
@@ -600,8 +596,8 @@ Controls use `useControlDispatch` — targeted dispatch to the parent responder.
 import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
-export function TugCloseButton({ ariaLabel }: TugCloseButtonProps) {
-  const controlDispatch = useControlDispatch(); // null-safe — no-op outside a provider
+export function CardCloseButton({ ariaLabel }: CardCloseButtonProps) {
+  const { dispatch: controlDispatch } = useControlDispatch(); // null-safe — no-op outside a provider
 
   const handleClick = () => {
     controlDispatch({
@@ -614,7 +610,7 @@ export function TugCloseButton({ ariaLabel }: TugCloseButtonProps) {
 }
 ```
 
-The hook reads the parent responder ID from context and calls `sendToTarget(parentId, event)`. The action goes directly to the parent handler regardless of the first responder. Outside a provider the dispatch is a no-op (returns `false`).
+The hook reads the parent responder ID from context and returns an object of two stable functions: `dispatch`, which calls `sendToTarget(parentId, event)`, and `dispatchForContinuation`, which returns the handler's `DispatchResult` for a control that runs a continuation after its own feedback. The action goes directly to the parent handler regardless of the first responder. Outside a provider the dispatch is a no-op (returns `false`).
 
 **Why targeted dispatch?** Controls have a specific receiver — their parent responder. The nil-targeted `sendToFirstResponder()` walks from the first responder, which may be a sibling or descendant of the parent. Targeted dispatch bypasses the first responder entirely and always reaches the handler. See [responder-chain.md § Dispatching from a control](responder-chain.md#dispatching-from-a-control) for the full rationale.
 
@@ -622,7 +618,7 @@ Rules:
 
 - **Controls never call `manager.sendToFirstResponder()`.** Always use `useControlDispatch()`. The nil-targeted `sendToFirstResponder()` is reserved for keyboard shortcuts and menu items.
 
-- **A command never travels a callback prop; a private press may.** [L11, L30] The full law is the next section. A `TugCloseButton` must NOT expose an `onClose: () => void` prop, because closing a card is a command: a menu item and a chord close it too, and a callback prop would let the consumer bypass the chain and break the shortcut, first-responder semantics, and observer notification. Non-user-interaction callbacks (state mirror callbacks like `onOpenChange` for Radix integration, lifecycle observers) are fine.
+- **A command never travels a callback prop; a private press may.** [L11, L30] The full law is the next section. A `CardCloseButton` must NOT expose an `onClose: () => void` prop, because closing a card is a command: a menu item and a chord close it too, and a callback prop would let the consumer bypass the chain and break the shortcut, first-responder semantics, and observer notification. Non-user-interaction callbacks (state mirror callbacks like `onOpenChange` for Radix integration, lifecycle observers) are fine.
 
 - **Sender id for multi-control forms.** Controls that might coexist with siblings dispatching the same action supply a stable opaque sender id so handlers can tell them apart. Default is `useId()`; expose an optional `senderId?: string` prop so tests can override.
 
@@ -641,7 +637,7 @@ A private press that grows a second door — the user wants a chord for it, or i
 
 ### Text entry: three moments, one builder
 
-A text field that reports through the chain says one of three things, each built by `textEntryEvent` (`components/tugways/internal/text-entry-dispatch.ts`) so no two fields can say them differently: `set-value` at phase `change` as the value moves, `set-value` at phase `commit` when it comes to rest (blur, an accepted item, Enter), and `submit` at phase `discrete` when the user asks to act on it (Enter, sent before its `commit`, with the key consumed). `TugComboBox` always reports this way; `TugValueInput` sends the `commit` alone, because its typed text is not yet a number; `TugInput` reports only when given a `senderId`. The chain law decides whether a field opts in: a field whose value a menu item or a chord could also set is a command and takes a `senderId`, and a field whose value is private to its surface (a rename draft, a dialog's own query, a find field) keeps its native `onChange` and sends no chain traffic. `TugFilterField` reports by its delegate (`filterFieldDidChangeValue`, `filterFieldDidSubmit`), since a filter's text trims a list beside it and is never a command.
+A text field that reports through the chain says one of three things, each built by `textEntryEvent` (`components/tugways/internal/text-entry-dispatch.ts`) so no two fields can say them differently: `set-value` at phase `change` as the value moves, `set-value` at phase `commit` when it comes to rest (blur, an accepted item, Enter), and `submit` at phase `discrete` when the user asks to act on it (Enter, sent before its `commit`, with the key consumed). `TugComboBox` always reports this way; `TugValueInput` sends the `commit` alone, because its typed text is not yet a number. `TugInput` sends no chain traffic and reports through its native `onChange`, `onBlur` and `onKeyDown`: a field whose value is private to its surface (a rename draft, a dialog's own query, a find field) needs nothing more, and a field whose value a menu item or a chord could also set is a command and is a `TugComboBox`. `TugFilterField` reports by its delegate (`filterFieldDidChangeValue`, `filterFieldDidSubmit`), since a filter's text trims a list beside it and is never a command.
 
 ### Handling actions (responders)
 
@@ -762,31 +758,31 @@ When a press that a callback prop carries turns out to be a command — a menu i
 
 **Before** — callback prop (L11 violation):
 ```tsx
-export interface TugCloseButtonProps {
+export interface CardCloseButtonProps {
   onClose: () => void;  // ❌ callback for a user interaction
   ariaLabel: string;
 }
 
-export function TugCloseButton({ onClose, ariaLabel }: TugCloseButtonProps) {
+export function CardCloseButton({ onClose, ariaLabel }: CardCloseButtonProps) {
   return <button onClick={onClose} aria-label={ariaLabel}>×</button>;
 }
 
 // Consumer:
-<TugCloseButton onClose={() => deleteCard(cardId)} ariaLabel="Close" />
+<CardCloseButton onClose={() => deleteCard(cardId)} ariaLabel="Close" />
 ```
 
 **After** — chain dispatch + responder handler:
 ```tsx
 // Control: dispatches through the chain, no callback prop.
-export interface TugCloseButtonProps {
+export interface CardCloseButtonProps {
   ariaLabel: string;  // ← onClose is GONE
 }
 
-export function TugCloseButton({ ariaLabel }: TugCloseButtonProps) {
-  const manager = useResponderChain();
+export function CardCloseButton({ ariaLabel }: CardCloseButtonProps) {
+  const { dispatch } = useControlDispatch();
   return (
     <button
-      onClick={() => manager?.dispatch({ action: TUG_ACTIONS.CLOSE, phase: "discrete" })}
+      onClick={() => dispatch({ action: TUG_ACTIONS.CLOSE, phase: "discrete" })}
       aria-label={ariaLabel}
     >×</button>
   );
@@ -804,7 +800,7 @@ export function TugCard({ cardId }: TugCardProps) {
   return (
     <ResponderScope>
       <div data-slot="tug-card" ref={responderRef as (el: HTMLDivElement | null) => void}>
-        <TugCloseButton ariaLabel="Close card" />  {/* no callback prop */}
+        <CardCloseButton ariaLabel="Close card" />  {/* no callback prop */}
         {/* card content */}
       </div>
     </ResponderScope>
@@ -817,7 +813,7 @@ export function TugCard({ cardId }: TugCardProps) {
 
 Three things change:
 
-1. The button's `onClose` prop is deleted. The button dispatches the action directly.
+1. The button's `onClose` prop is deleted. The button dispatches the action to its parent responder through `useControlDispatch()`.
 2. The state owner (the card) registers a handler for the action. The handler runs the logic that used to be inside the consumer's callback.
 3. The consumer stops passing a callback. It just renders the card; the card owns its close behavior.
 
@@ -1526,7 +1522,6 @@ Before a component is done:
 - [ ] **Transient UIs close through `useTransientDismissal` while open**, naming the dispatches they claim (their own sender, a `blinkingRef` item activation) in `ignoreDispatch`, unless the surface is intentionally modal (alert, sheet) per `internal/floating-surface-notes.ts`.
 - [ ] Handlers read current state through refs, not stale closures [L07]
 - [ ] Keyboard accessible (Tab, Enter/Space, Escape)
-- [ ] **Card, app and page.** Work a component does only while it is seen — a timer, a subscription, a measurement — follows its card, the app and its page through the hooks in `use-environment.ts`: `useCardActive`, `useCardEnvironment`, `useCardFolded`, `useAppEnvironment` and `usePageVisibility` ([lifecycle-delegates.md](lifecycle-delegates.md#what-a-body-page-receives), [L28]), never by a raw window or document listener and never by polling. A raw listener stays only for a fact no hook carries, with the reason at the listener.
 - [ ] **Dismissal.** A transient surface — popover, menu, tooltip, popup list — closes on Escape, on a press outside it, and through `useTransientDismissal` on its card's deactivation, move and fold, the app's resignation, and a chain dispatch it does not own (the line above).
 - [ ] **State preservation.** A component holding state a user would expect to find again — a value, an open section, a scroll position — takes `componentStatePreservationKey` and restores it at render, never after mount ([state-preservation.md](state-preservation.md#restoring-saved-state-at-mount)).
 - [ ] **Zoom.** Geometry measured with `getBoundingClientRect` is in zoomed pixels, because View › Zoom is a transform on the deck root ([D207]); a measurement written back as layout reads layout boxes (`offsetWidth`, `clientHeight`) or divides by the factor from `page-zoom-store`.

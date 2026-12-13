@@ -8,10 +8,10 @@
  * row — its layout, its ink, its hover — is the site's, through its class.
  *
  * Two ways to hold the fold's state:
- *  - **Controlled.** Pass `expanded`; the header writes it, and a press
- *    calls `onToggle` with the state the owner should move to.
- *  - **On the DOM.** Pass `defaultExpanded` instead; a press flips the
- *    header's own `aria-expanded` attribute and calls `onToggle` with the
+ *  - **Controlled.** Pass `open`; the header writes it, and a press
+ *    calls `onOpenChange` with the state the owner should move to.
+ *  - **On the DOM.** Pass `defaultOpen` instead; a press flips the
+ *    header's own `aria-expanded` attribute and calls `onOpenChange` with the
  *    state it now reads, and no React state is involved. This is for a fold
  *    that is the reader's glance rather than the view's state, whose owner
  *    hides its region by CSS off that attribute.
@@ -47,13 +47,13 @@ export type TugFoldHeaderChevron = "leading" | "trailing" | "none";
  */
 export interface TugFoldHeaderProps extends Omit<TugPressableProps, "look" | "onToggle" | "action"> {
   /** The fold's state, when the owner holds it. */
-  expanded?: boolean;
+  open?: boolean;
   /**
    * The fold's first state, when the header holds it on the DOM. Ignored
-   * when `expanded` is given.
+   * when `open` is given.
    * @default false
    */
-  defaultExpanded?: boolean;
+  defaultOpen?: boolean;
   /** The id of the region this header folds, written as `aria-controls`. */
   controls?: string;
   /**
@@ -66,19 +66,19 @@ export interface TugFoldHeaderProps extends Omit<TugPressableProps, "look" | "on
   /** A class for the chevron, for a site that tints or aligns it. */
   chevronClassName?: string;
   /** Called on each press with the state the fold moves to. */
-  onToggle?: (expanded: boolean, event: React.MouseEvent<HTMLButtonElement>) => void;
+  onOpenChange?: (open: boolean, event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
 export const TugFoldHeader = React.forwardRef<HTMLButtonElement, TugFoldHeaderProps>(
   function TugFoldHeader(
     {
-      expanded,
-      defaultExpanded = false,
+      open,
+      defaultOpen = false,
       controls,
       chevron = "leading",
       chevronSize,
       chevronClassName,
-      onToggle,
+      onOpenChange,
       onClick,
       className,
       children,
@@ -86,17 +86,17 @@ export const TugFoldHeader = React.forwardRef<HTMLButtonElement, TugFoldHeaderPr
     },
     ref,
   ) {
-    const controlled = expanded !== undefined;
+    const controlled = open !== undefined;
     const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
       onClick?.(event);
       if (controlled) {
-        onToggle?.(!expanded, event);
+        onOpenChange?.(!open, event);
         return;
       }
       const header = event.currentTarget;
       const next = header.getAttribute("aria-expanded") !== "true";
       header.setAttribute("aria-expanded", next ? "true" : "false");
-      onToggle?.(next, event);
+      onOpenChange?.(next, event);
     };
     const mark =
       chevron === "none" ? null : (
@@ -114,7 +114,7 @@ export const TugFoldHeader = React.forwardRef<HTMLButtonElement, TugFoldHeaderPr
         className={cn("tug-fold-header", className)}
         // In the DOM mode the value written here never changes, so React
         // never rewrites the attribute a press has flipped.
-        aria-expanded={controlled ? expanded : defaultExpanded}
+        aria-expanded={controlled ? open : defaultOpen}
         aria-controls={controls}
         onClick={handleClick}
       >

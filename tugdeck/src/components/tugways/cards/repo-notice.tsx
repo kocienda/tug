@@ -4,7 +4,7 @@
  * (`kind="no-git"`), or this directory is not a repository yet
  * (`kind="non-repo"`). Both are one `TugInlineAlert` with no icon: the title,
  * the detail as its message, the button in its action row, and a failed git
- * init's error as its detail line. It is not a `TugStepRow`: a step row leads
+ * init's error as its description line. It is not a `TugStepRow`: a step row leads
  * with a status dot, and a notice has no status to show. Rendered in both
  * shades so the state reads identically on either route.
  *
@@ -24,7 +24,7 @@
  *   (keyed by `projectDir`): the button sends the CONTROL request; on success
  *   the server recomputes the aggregate and the project self-heals to a clean
  *   repo, dropping this affordance. An in-flight request disables the button;
- *   an error surfaces as the alert's detail line, in the danger tone.
+ *   an error surfaces as the alert's description line, in the danger tone.
  *
  * Laws: [L02] the host-tools state and the git-init verb store enter React
  * through `useSyncExternalStore` (inside their hooks); [L06] no appearance
@@ -147,7 +147,7 @@ function RepoNoticeAlert({
       icon={null}
       title={title}
       message={detail}
-      detail={error ?? undefined}
+      description={error ?? undefined}
       tone={error !== null ? "danger" : "muted"}
       live={error !== null ? "alert" : "status"}
       trailing={action ?? undefined}

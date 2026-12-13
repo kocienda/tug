@@ -17,10 +17,7 @@
  * The bare list and the two transcript lists are elements built in the page
  * with the classes their components write, so the reading is the shipped
  * stylesheets' answer for exactly that markup; the picker readings are the
- * mounted sheet's own. The task list declares the same zero, but no page the
- * harness reaches loads its stylesheet: `TodoListBlock` is mounted by no
- * component, and its stylesheet rides only the overlay's style list. It is not
- * read here.
+ * mounted sheet's own.
  *
  * What would break without it: `inset="none"` zeroing the end padding again,
  * so a keyboard-scrolled last row in the picker, the rewind sheet, the

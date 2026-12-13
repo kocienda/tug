@@ -44,6 +44,7 @@ import "./session-wheel-turn.css";
 
 import React from "react";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
+import { TugLabel } from "@/components/tugways/tug-label";
 
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
@@ -239,7 +240,9 @@ function ActRow({ turn }: { turn: WheelTurn }): React.ReactElement {
   return (
     <>
       <dt className="session-wheel-turn-label session-wheel-turn-verb" {...FINDABLE}>
-        {verb}
+        <TugLabel size="2xs" volume="eyebrow" className="session-wheel-turn-label-text">
+          {verb}
+        </TugLabel>
       </dt>
       <dd className="session-wheel-turn-act" title={turn.command}>
         {/* One inline phrase, so its space is real and Find reads it whole. */}
@@ -278,16 +281,20 @@ function FactRow({ fact, root }: { fact: WheelFact; root: string | null }): Reac
         {cites ? (
           <TugFoldHeader
             className="session-wheel-turn-fold"
-            defaultExpanded
+            defaultOpen
             chevron="trailing"
             chevronSize="2xs"
             chevronClassName="session-wheel-turn-chevron"
-            onToggle={toggleCites}
+            onOpenChange={toggleCites}
           >
-            {fact.label}
+            <TugLabel size="2xs" volume="eyebrow" className="session-wheel-turn-label-text">
+              {fact.label}
+            </TugLabel>
           </TugFoldHeader>
         ) : (
-          fact.label
+          <TugLabel size="2xs" volume="eyebrow" className="session-wheel-turn-label-text">
+            {fact.label}
+          </TugLabel>
         )}
       </dt>
       <dd className="session-wheel-turn-value" data-tone={fact.tone}>

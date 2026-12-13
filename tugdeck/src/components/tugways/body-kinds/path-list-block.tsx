@@ -623,7 +623,6 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
         labelClassName="tugx-paths-label"
         labelSlot="path-list-label"
         labelWidth="40%"
-        spacerClassName="tugx-paths-header-spacer"
         actionsSlot={DATA_SLOT_ACTIONS}
         actions={actions}
         portalActions={sortToggle}

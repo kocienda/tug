@@ -54,26 +54,30 @@
   min-width: 0;
 }
 
-/* A label is a small capital in the subtle tone: read once, then only found.
-   Tabular figures keep "Cites 12" from shifting its chevron. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+/* A label is the library's eyebrow, `TugLabel volume="eyebrow"`, in the
+   subtle tone: read once, then only found. Tabular figures keep "Cites 12"
+   from shifting its chevron. */
 .session-wheel-turn-label {
   font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-subtle-rest);
   user-select: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.session-wheel-turn-label .session-wheel-turn-label-text {
+  color: var(--tug7-element-global-text-normal-subtle-rest);
 }
 
 /* ---- The act ------------------------------------------------------------ */
 
 /* The verb is a label in full ink: it is the one label that says something. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-label.session-wheel-turn-verb {
+.session-wheel-turn-verb .session-wheel-turn-label-text {
   color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.session-wheel-turn-label.session-wheel-turn-verb {
   user-select: text;
 }
 
@@ -214,7 +218,8 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.session-wheel-turn-fold:hover {
+.session-wheel-turn-fold:hover,
+.session-wheel-turn-fold:hover .session-wheel-turn-label-text {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 

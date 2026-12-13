@@ -4,11 +4,6 @@
  * from it in the same place, so its hooks run in the order they always have.
  */
 
-/* eslint-disable react-hooks/exhaustive-deps -- every ref this hook is handed is
-   one the component made with `useRef` and never reassigns. The linter cannot
-   see that across the hook boundary; the dependency arrays are the component's
-   own, moved here unchanged. */
-
 import React, {
   useCallback,
   useImperativeHandle,
@@ -105,6 +100,7 @@ export function useEditorImperativeHandle({
     // pane-level sheet). See `peekDefaultButtonForOrigin` — a pane-wide peek
     // routinely returned a button on a card that was not even on screen.
     return manager.peekDefaultButtonForOrigin(viewRef.current?.dom ?? null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }, [responderChainManager, deferToDefaultButton]);
   // Whether a surface above this editor holds Return. A thunk over
   // the live prop, read at keystroke time through the config ref below, so a
@@ -284,6 +280,7 @@ export function useEditorImperativeHandle({
       }
       paintMirrorAsInactiveImpl(view, publish, state);
     },
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the component's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the component's, unchanged
   }), [responderId, responderChainManager]);
   return { keymapConfigRef };
 }

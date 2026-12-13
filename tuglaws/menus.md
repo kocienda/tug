@@ -307,11 +307,11 @@ A rendered cell copies plain text by default because the text is almost always h
 **The surface says which face it has, in one place.** A rendered cell's responder answers `queryActionState(copy-alternate)` with `COPY_ALTERNATE_MARKDOWN`; every other responder says nothing. `copyAlternateTitle` turns that answer into the label, and both doors call it:
 
 - **The Edit menu item** reads the first responder through the entry's `dynamicTitle`, so the title rides the registry gate like any other. The title is stated on **every** push, never omitted for the default face: the host writes a pushed title onto the item and leaves it there, so a gate that fell silent when focus left a rendered cell would leave the item reading *Copy as Markdown* over an editor.
-- **The context-menu row** is labelled from the surface the menu opened over, not from the chain. A context menu dispatches to its own surface, which need not hold first responder, so the first responder's answer would name the row for a different cell than the one that acts.
+- **The context-menu row** is labelled from the surface the menu opened over, not from the chain. A context menu's item goes through the command funnel like every other door ([L30]), but it walks from its own surface, which need not hold first responder, so the first responder's answer would name the row for a different cell than the one that acts.
 
 The answer is a face, not a mark: the entry's `state` is pinned to `undefined` so a string answer from `queryActionState` never becomes a check mark on the item.
 
-**Both doors of a rendered Copy write the same bytes.** The context menu's Copy arrives as a chain dispatch and native ⌘C arrives as the cell's `copy` event; both take the same plain form, so a selection never yields two clipboards depending on the gesture. The seat's Markdown write goes over the native clipboard bridge inside Tug.app, because Edit ▸ Copy as Markdown arrives as a control frame with no user gesture in the page and the async Clipboard API refuses such a write silently ([L31]).
+**Both doors of a rendered Copy write the same bytes.** The context menu's Copy arrives through the funnel from the cell and native ⌘C arrives as the cell's `copy` event; both take the same plain form, so a selection never yields two clipboards depending on the gesture. The seat's Markdown write goes over the native clipboard bridge inside Tug.app, because Edit ▸ Copy as Markdown arrives as a control frame with no user gesture in the page and the async Clipboard API refuses such a write silently ([L31]).
 
 ### A fallback belongs to the command, never to a door
 
@@ -504,6 +504,10 @@ What a surface *does* supply is `AnnotationMenuFacts` — the live things a payl
 **An item is offered only where it can be performed.** This is [L31] at the menu layer, and it is the reason the facts exist rather than a flag: a session's *Copy as Atom* is written from its identity record, so a surface holding only an id is not offered it. An item that dispatches into silence is worse than an absent one, because the press looked like it worked.
 
 The two reach each other through one typed action. `useAnnotationMenu` samples the press, asks the registry, and hands back both the items and the handlers a consumer folds into its own responder — so the composer, the transcript, the Overview and the shades run one body of code and cannot drift.
+
+### An item dispatches through the funnel, from its own surface
+
+An in-app menu is a door like a chord, a button or a menu-bar item, so it answers to [L30]: an item whose action names a registry command is dispatched by `dispatchCommandForContinuation`, looked up, observed and routed by its row. What a menu adds is where the walk starts. A popup or context menu knows the surface that opened it, its parent responder, and a chain-routed command (`first-responder`, `key-card`) walks from there, so the command acts on the cell under the pointer rather than on whatever holds focus; a miss there is that surface's answer and is not handed to the shell. A `registry` command reaches its handler as from any door. An item whose action is currency rather than a command, such as `set-value`, is the control's report to its owner and dispatches as it always has, targeted at the parent responder ([L11]). So does a command whose routing gives the funnel no walk to start from the menu's surface: a `native` row (Cut, Copy, Paste, Delete), which AppKit performs from the menu bar but which in an in-app menu only the surface's own handler can answer, and a `target` row, which needs a target id the item does not carry. Both shapes come back with the handler's continuation unrun, so the menu plays its blink first. `useMenuItemDispatch` is the one place the fork is written, and `TugPopupMenu`, `TugContextMenu` and `TugEditorContextMenu` all use it.
 
 ### The order is fixed
 

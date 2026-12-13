@@ -15,7 +15,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { ResponderChainManager } from "@/components/tugways/responder-chain";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { COMMANDS_BY_ID } from "@/components/tugways/command-registry";
-import { dispatchCommand, observeCommands, sendToCardContent } from "../command-dispatch";
+import {
+  dispatchCommand,
+  dispatchCommandForContinuation,
+  observeCommands,
+  sendToCardContent,
+} from "../command-dispatch";
 import { _resetPageForTest, installPage } from "../bus/page";
 import { createTestBus, type TestBus } from "../bus/test-bus";
 import { cardContentAction } from "../bus/declarations/verbs";
@@ -103,6 +108,64 @@ describe("first-responder routing", () => {
     const chain = chainWith({ id: "card", parentId: null, actions: {} });
     chain.makeFirstResponder("card");
     expect(dispatchCommand(TUG_ACTIONS.CLOSE)).toBe(false);
+  });
+});
+
+describe("a door that names its surface", () => {
+  test("walks from the named responder, not the first responder, and hands back the continuation", () => {
+    // A context menu acts on the surface it opened over, which need not hold
+    // first responder; the funnel still carries it, from that surface.
+    const order: string[] = [];
+    const chain = chainWith({
+      id: "focused",
+      parentId: null,
+      actions: { [TUG_ACTIONS.CLOSE]: () => { order.push("focused"); } },
+    });
+    chain.register({
+      id: "surface",
+      parentId: null,
+      actions: {
+        [TUG_ACTIONS.CLOSE]: (event) => {
+          order.push(`surface:${String(event.value)}:${String(event.sender)}`);
+          return () => order.push("continuation");
+        },
+      },
+    });
+    chain.makeFirstResponder("focused");
+    const heard: Array<[string, boolean]> = [];
+    const stop = observeCommands((id, handled) => heard.push([id, handled]));
+
+    const result = dispatchCommandForContinuation(
+      TUG_ACTIONS.CLOSE,
+      { value: "v" },
+      { from: "surface", sender: "menu" },
+    );
+    stop();
+
+    expect(result.handled).toBe(true);
+    expect(order).toEqual(["surface:v:menu"]);
+    result.continuation?.();
+    expect(order).toEqual(["surface:v:menu", "continuation"]);
+    expect(heard).toEqual([[TUG_ACTIONS.CLOSE, true]]);
+  });
+
+  test("a miss at the named surface is that surface's answer", () => {
+    const chain = chainWith({
+      id: "focused",
+      parentId: null,
+      actions: { [TUG_ACTIONS.CLOSE]: () => {} },
+    });
+    chain.register({ id: "surface", parentId: null, actions: {} });
+    chain.makeFirstResponder("focused");
+    expect(dispatchCommandForContinuation(TUG_ACTIONS.CLOSE, undefined, { from: "surface" }).handled).toBe(false);
+  });
+
+  test("a registry command reaches its handler whatever surface the door names", () => {
+    chainWith({ id: "surface", parentId: null, actions: {} });
+    const seen: Array<Record<string, unknown>> = [];
+    registerAction("next-theme", (payload) => { seen.push(payload); });
+    expect(dispatchCommandForContinuation("next-theme", undefined, { from: "surface" }).handled).toBe(true);
+    expect(seen).toEqual([{}]);
   });
 });
 

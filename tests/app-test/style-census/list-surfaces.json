@@ -400,7 +400,7 @@
     "grid-template-columns": "none",
     "height": "14.09375px",
     "justify-content": "normal",
-    "letter-spacing": "0.6048px",
+    "letter-spacing": "0.8064px",
     "line-height": "14.112px",
     "margin-bottom": "0px",
     "margin-left": "0px",
@@ -420,7 +420,7 @@
     "position": "static",
     "row-gap": "3.528px",
     "text-transform": "uppercase",
-    "width": "34.40625px"
+    "width": "35.40625px"
   },
   ".jots-list": {
     "align-items": "normal",

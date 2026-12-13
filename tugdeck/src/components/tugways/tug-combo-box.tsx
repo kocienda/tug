@@ -68,7 +68,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
 import { TugInput } from "./tug-input";
-import { textEntryEvent } from "./internal/text-entry-dispatch";
+import { TextEntryRestingValue, textEntryEvent } from "./internal/text-entry-dispatch";
 import { useControlDispatch } from "./use-control-dispatch";
 import { useTransientDismissal } from "./use-environment";
 import { useFocusable, useFocusManager } from "./use-focusable";
@@ -127,8 +127,8 @@ export interface TugComboFieldProps
    *    where a field whose value IS something durable (a setting, a stored
    *    path) writes: typing is an in-flight edit, and the commit is where it
    *    stops being in-flight. A descend does not commit — the user is still
-   *    navigating. It may arrive more than once for the same resting value
-   *    (accept then blur), so handlers must be idempotent.
+   *    navigating. Focus leaving commits only a value the field has not just
+   *    committed, so an accept followed by a blur is one commit.
    *  - `submit` — Enter with the list closed: the consumer's commit.
    *
    * Defaults to a `useId()`-derived id.
@@ -518,10 +518,19 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
 
     // The field has come to rest on `next` — report it in the same shape the
     // close normalizer produces, so a consumer that stores the value stores
-    // what the field will be showing rather than a transient spelling.
+    // what the field will be showing rather than a transient spelling. A rest
+    // caused by focus `leaving` reports only a value the field has not just
+    // reported, so Enter followed by a blur is one commit, not two.
+    const restingRef = useRef<TextEntryRestingValue | null>(null);
+    if (restingRef.current === null) restingRef.current = new TextEntryRestingValue();
     const settle = useCallback(
-      (next: string) => {
-        onSettle(normalizeOnClose !== undefined ? normalizeOnClose(next) : next);
+      (next: string, leaving = false) => {
+        const resting = restingRef.current;
+        if (resting === null) return;
+        const value = normalizeOnClose !== undefined ? normalizeOnClose(next) : next;
+        if (leaving && !resting.leavingCommits(value)) return;
+        resting.committed(value);
+        onSettle(value);
       },
       [onSettle, normalizeOnClose],
     );
@@ -682,7 +691,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
       focusedRef.current = false;
       armedRef.current = false;
       setOpen(false);
-      settle(value);
+      settle(value, true);
     }, [settle, value]);
 
     // User typed — arm so the seed/fetch effects open the list, and switch the

@@ -144,16 +144,6 @@ const DEFAULT_CONTEXT_VALUE: CardComponentStatePreservationContextValue = {
 export const CardComponentStatePreservationContext =
   createContext<CardComponentStatePreservationContextValue>(DEFAULT_CONTEXT_VALUE);
 
-/**
- * Read the currently-accumulated `<ComponentStatePreservationScope>`
- * prefix. Exposed for tests and for composite components that need to
- * know their own scoped namespace; most callers do not need this
- * directly.
- */
-export function useComponentStatePreservationScopePrefix(): string {
-  return useContext(CardComponentStatePreservationContext).prefix;
-}
-
 export interface ComponentStatePreservationScopeProps {
   /**
    * Prefix segment to prepend to every nested

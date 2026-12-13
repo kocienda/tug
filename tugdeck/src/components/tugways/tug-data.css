@@ -1,7 +1,7 @@
 /**
  * TugData — Table, List, Stat, Chart, Gauge component tokens.
  *
- * Token prefix: --tugx-table-*, --tugx-list-*, --tugx-stat-*, --tugx-chart-*, --tugx-gauge-*
+ * Token prefix: --tugx-table-*, --tugx-stat-*, --tugx-chart-*
  * Drops the "base" segment per CSS reorganization.
  * No CSS rules yet — tokens only.
  */
@@ -19,48 +19,11 @@ body {
   /* --- Table / List --- */
   --tugx-table-header-bg: var(--tug7-surface-global-primary-normal-sunken-rest);
   --tugx-table-header-fg: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-table-row-bg: transparent;
-  --tugx-table-row-bg-striped: --tug-color(white, a: 20);
-  --tugx-table-row-bg-hover: --tug-color(white, a: 40);
-  --tugx-table-row-bg-selected: var(--tug7-surface-control-primary-normal-highlighted-rest);
-  --tugx-table-row-border: var(--tug7-element-global-divider-normal-muted-rest);
-  --tugx-table-cell-divider: var(--tug7-element-global-divider-normal-default-rest);
-  --tugx-table-sortIndicator: var(--tug7-element-global-text-normal-subtle-rest);
-  --tugx-list-row-hover: --tug-color(white, a: 40);
-  --tugx-list-row-selected: var(--tug7-surface-control-primary-normal-highlighted-rest);
 
   /* --- Stat / Trend --- */
   --tugx-stat-label: var(--tug7-element-global-text-normal-subtle-rest);
   --tugx-stat-value: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-stat-trend-positive: var(--tug7-element-tone-fill-normal-success-rest);
-  --tugx-stat-trend-negative: var(--tug7-element-tone-fill-normal-danger-rest);
-  --tugx-stat-trend-neutral: var(--tug7-element-global-text-normal-subtle-rest);
 
-  /* --- Chart Series (palette var() references — Phase 5d5e) --- */
-  --tugx-chart-series-warm: --tug-color(orange, l: 780, c: 300);
-  --tugx-chart-series-cool: --tug-color(cyan, l: 800, c: 260);
-  --tugx-chart-series-violet: --tug-color(violet, l: 710, c: 300);
-  --tugx-chart-series-rose: --tug-color(red, l: 660, c: 440);
-  --tugx-chart-series-verdant: --tug-color(green, l: 820, c: 440);
-  --tugx-chart-series-golden: --tug-color(yellow, l: 900, c: 260);
-  --tugx-chart-series-orchid: --tug-color(pink, l: 790, c: 340);
-  --tugx-chart-series-coral: --tug-color(coral, l: 550, c: 440);
-  /* Chart infrastructure tokens */
+  /* --- Chart --- */
   --tugx-chart-grid: var(--tug7-surface-overlay-primary-normal-highlight-rest);
-  --tugx-chart-axis: var(--tug7-element-global-border-normal-default-rest);
-  --tugx-chart-tick: var(--tug7-element-global-border-normal-default-rest);
-  --tugx-chart-threshold-warning: var(--tug7-element-tone-fill-normal-caution-rest);
-  --tugx-chart-threshold-danger: var(--tug7-element-tone-fill-normal-danger-rest);
-
-  /* --- Gauge --- */
-  --tugx-gauge-track: var(--tug7-element-global-divider-normal-separator-rest);
-  --tugx-gauge-fill: var(--tug7-element-global-fill-normal-accent-rest);
-  --tugx-gauge-needle: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-gauge-tick-major: var(--tug7-element-global-text-normal-subtle-rest);
-  --tugx-gauge-tick-minor: var(--tug7-element-global-text-normal-plain-disabled);
-  --tugx-gauge-readout: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-gauge-threshold-warning: var(--tug7-element-tone-fill-normal-caution-rest);
-  --tugx-gauge-threshold-danger: var(--tug7-element-tone-fill-normal-danger-rest);
-  --tugx-gauge-unit: var(--tug7-element-global-text-normal-subtle-rest);
-  --tugx-gauge-annotation: var(--tug7-element-global-text-normal-subtle-rest);
 }

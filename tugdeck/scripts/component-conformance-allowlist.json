@@ -30,7 +30,7 @@
     },
     "tugdeck/src/components/tugways/cards/session-changes/clamp.tsx": {
       "count": 1,
-      "reason": "measures with internal/use-clamp-overflow, shared with internal/use-is-multiline"
+      "reason": "measures with internal/use-clamp-overflow, which no public primitive exposes"
     },
     "tugdeck/src/components/tugways/cards/session-identity.tsx": {
       "count": 1,
@@ -107,8 +107,8 @@
       "reason": "a file atom's hover is the house file tip (cards/entity-tips fileTip), the one entity hover every surface shows; the tip lives with the entity presentation it draws"
     },
     "tugdeck/src/components/tugways/use-environment.ts": {
-      "count": 2,
-      "reason": "the library's hooks for hearing a card and its page read the deck (deck-store-registry) for the card's moments and body-visibility-store for whether its page is shown; the environment is their subject"
+      "count": 1,
+      "reason": "the library's hooks for hearing a card read the deck (deck-store-registry) for the card's moments; the environment is their subject"
     },
     "tugdeck/src/components/tugways/use-annotation-context.ts": {
       "count": 2,

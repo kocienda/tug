@@ -64,7 +64,7 @@ import { cn } from "@/lib/utils";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useOpenMenuClaim } from "@/components/tugways/use-open-menu-claim";
 import type { TugAction } from "@/components/tugways/action-vocabulary";
-import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
+import { useMenuItemDispatch } from "@/components/tugways/use-menu-item-dispatch";
 import { TugMenuItemContent } from "@/components/tugways/tug-popup-menu";
 
 // ---- Types ----
@@ -162,7 +162,7 @@ export interface TugContextMenuProps<V extends TugContextMenuItemPayload = never
  * programmatic close path available.
  */
 function synthesizeEscapeDismiss(): void {
-  // [P03]/[R02] Mark the synthetic Escape so the engine's own listeners
+  // Mark the synthetic Escape so the engine's own listeners
   // early-return on it (no re-arbitration → no loop through `onEscapeDismiss`)
   // while the context menu's `onEscapeKeyDown` suppressor lets it THROUGH to
   // Radix's DismissableLayer, which performs the actual close.
@@ -211,11 +211,11 @@ function TugContextMenuImpl<V extends TugContextMenuItemPayload = never>(
   // so we can gate the observeDispatch effect AND the engine focus trap on it.
   const [open, setOpen] = useState(false);
 
-  // Engine focus trap ([P04]), replacing the old service-popup binding. Keyed off the
+  // Engine focus trap, replacing the old service-popup binding. Keyed off the
   // open mirror: the trap captures the key view + first responder at push and its
   // `onCloseAutoFocus` is the single close-focus DOM writer. Because Radix
   // ContextMenu is uncontrolled, its only programmatic close is a synthesized
-  // Escape — so `onEscapeDismiss` is `synthesizeEscapeDismiss` (marked, [P03]):
+  // Escape — so `onEscapeDismiss` is `synthesizeEscapeDismiss` (marked):
   // the engine's ladder decides WHEN to dismiss, and the marked synthetic Escape
   // is the close MECHANISM that reaches Radix. Menu items register no engine
   // focusables, so Radix's arrow-nav/typeahead fall through untouched.
@@ -236,8 +236,9 @@ function TugContextMenuImpl<V extends TugContextMenuItemPayload = never>(
 
   // Chain manager for observeDispatch subscription. Null outside a provider.
   const manager = useResponderChain();
-  // Targeted dispatch to parent responder.
-  const { dispatchForContinuation } = useControlDispatch();
+  // Dispatch from the parent responder: through the command funnel when the
+  // item names a registry command [L30], targeted when it is currency [L11].
+  const dispatchForContinuation = useMenuItemDispatch();
 
   const fallbackSenderId = useId();
   const effectiveSenderId = senderId ?? fallbackSenderId;
@@ -328,7 +329,7 @@ function TugContextMenuImpl<V extends TugContextMenuItemPayload = never>(
           {...rest}
           className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog", className)}
           onCloseAutoFocus={onCloseAutoFocus}
-          // [P03] Suppress a user-originated Escape (the engine ladder owns it),
+          // Suppress a user-originated Escape (the engine ladder owns it),
           // but let the engine's MARKED synthetic Escape through — it IS the close
           // mechanism for this uncontrolled menu and must reach Radix.
           onEscapeKeyDown={(e) => {

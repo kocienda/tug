@@ -562,8 +562,8 @@ Controls use **targeted dispatch** — the action goes directly to the control's
 import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
-export function TugCloseButton({ ariaLabel }: TugCloseButtonProps) {
-  const controlDispatch = useControlDispatch(); // null-safe — no-op outside a provider
+export function CardCloseButton({ ariaLabel }: CardCloseButtonProps) {
+  const { dispatch: controlDispatch } = useControlDispatch(); // null-safe — no-op outside a provider
 
   const handleClick = () => {
     controlDispatch({
@@ -587,7 +587,7 @@ export function TugCloseButton({ ariaLabel }: TugCloseButtonProps) {
 
 Three conventions enforced across every control:
 
-1. **Callback props for user interactions are prohibited.** [L11] is a one-way door: once a control exists in the chain's vocabulary, it dispatches through the chain instead of calling a callback. `onClick` on the HTML element is fine (that's how the button receives the browser event), but an `onClose` prop at the TugCloseButton level is not — it would let a consumer bypass the chain and route the close through a direct callback, which means the walk never happens and shortcuts, validation, and the logging all break. If a control today exposes an interaction callback prop, it has not finished migrating to L11 and the callback must be removed.
+1. **Callback props for user interactions are prohibited.** [L11] is a one-way door: once a control exists in the chain's vocabulary, it dispatches through the chain instead of calling a callback. `onClick` on the HTML element is fine (that's how the button receives the browser event), but an `onClose` prop at the CardCloseButton level is not — it would let a consumer bypass the chain and route the close through a direct callback, which means the walk never happens and shortcuts, validation, and the logging all break. If a control today exposes an interaction callback prop, it has not finished migrating to L11 and the callback must be removed.
 
 2. **Sender id convention.** Controls that might coexist with siblings in the same form supply a stable opaque sender id so handlers can tell them apart. The default is `useId()`; callers can override via a `senderId` prop for tests that want determinism. See `tug-popup-button.tsx:223-229` for the canonical pattern.
 

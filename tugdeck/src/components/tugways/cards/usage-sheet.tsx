@@ -405,8 +405,8 @@ function UsageStat({ label, value }: { label: string; value: string }): React.Re
       layout="grid"
       label={label}
       labelClassName="usage-sheet-stat-label"
-      detail={null}
-      detailClassName="usage-sheet-leader"
+      middle={null}
+      middleClassName="usage-sheet-leader"
       valueClassName="usage-sheet-num usage-sheet-stat-value"
     >
       {value}
@@ -450,6 +450,7 @@ function UsagePeriodBlock({ period }: { period: UsagePeriod }): React.ReactEleme
         {meta.length > 0 ? (
           <TugMetaRun
             className="usage-sheet-period-meta"
+            size="xs"
             parts={meta.map((part, index) => (
               <span key={index}>{part}</span>
             ))}

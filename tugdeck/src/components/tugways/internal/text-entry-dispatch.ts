@@ -11,8 +11,8 @@
  *   - `submit` — the user asked to act on the field (Enter): `submit` at
  *     phase `discrete`, carrying no value.
  *
- * `TugComboBox`, `TugInput` (with a `senderId`) and `TugValueInput` build
- * every event they dispatch here, so the three surfaces cannot drift.
+ * `TugComboBox` and `TugValueInput` build every event they dispatch here, so
+ * the two surfaces cannot drift.
  */
 
 import { TUG_ACTIONS } from "../action-vocabulary";
@@ -35,4 +35,27 @@ export function textEntryEvent(
     return { action: TUG_ACTIONS.SUBMIT, sender, phase: "discrete" };
   }
   return { action: TUG_ACTIONS.SET_VALUE, value, sender, phase: moment };
+}
+
+/**
+ * The resting value a text field last reported at phase `commit`, so that
+ * leaving the field on that same value does not report it a second time.
+ *
+ * An explicit commit (an accepted item, Enter) always reports. Focus leaving
+ * reports only a value the field has not already reported: Enter followed by
+ * the field losing focus is one commit, not two, while leaving a field whose
+ * value moved since its last commit still reports where it came to rest.
+ */
+export class TextEntryRestingValue {
+  private last: string | null = null;
+
+  /** Whether a commit of `value` caused by focus leaving is news. */
+  leavingCommits(value: string): boolean {
+    return this.last !== value;
+  }
+
+  /** Record that `value` was just reported at phase `commit`. */
+  committed(value: string): void {
+    this.last = value;
+  }
 }

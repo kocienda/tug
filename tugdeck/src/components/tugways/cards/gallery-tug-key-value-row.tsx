@@ -51,9 +51,9 @@ export function GalleryTugKeyValueRow() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Grid — a usage legend</TugLabel>
         <div style={LEGEND}>
-          <TugKeyValueRow layout="grid" label="Cost" detail="62%">$1.24</TugKeyValueRow>
-          <TugKeyValueRow layout="grid" label="Turns" detail={null}>18</TugKeyValueRow>
-          <TugKeyValueRow layout="grid" label="Cache" detail="31%" trailing="hit">4.1k</TugKeyValueRow>
+          <TugKeyValueRow layout="grid" label="Cost" middle="62%">$1.24</TugKeyValueRow>
+          <TugKeyValueRow layout="grid" label="Turns" middle={null}>18</TugKeyValueRow>
+          <TugKeyValueRow layout="grid" label="Cache" middle="31%" trailing="hit">4.1k</TugKeyValueRow>
         </div>
       </div>
     </div>

@@ -51,7 +51,6 @@ import {
 } from "@/lib/layout-imposer";
 import { isSecondaryPress } from "@/lib/whole-entity-press";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
-import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import type { CardMastheadPayload } from "@/lib/card-title-store";
 import { SessionMasthead } from "@/components/tugways/cards/session-masthead";
@@ -1810,15 +1809,15 @@ function CardTitleBarBody({
               folded, the glyph outside the rollup is the door, and a second
               copy of it behind a `⋯` would be one verb in two places. */}
           {cardFold && !folded && (
-            <TugTooltip action={TUG_ACTIONS.TOGGLE_CARD_FOLD} content="Fold">
-              <TugIconButton
-                size="sm"
-                icon={<ChevronsDownUp />}
-                aria-label="Fold"
-                data-testid="tug-pane-title-bar-fold-button"
-                onClick={() => dispatchCommand(TUG_ACTIONS.TOGGLE_CARD_FOLD)}
-              />
-            </TugTooltip>
+            <TugIconButton
+              size="sm"
+              icon={<ChevronsDownUp />}
+              aria-label="Fold"
+              tooltip="Fold"
+              tooltipAction={TUG_ACTIONS.TOGGLE_CARD_FOLD}
+              data-testid="tug-pane-title-bar-fold-button"
+              onClick={() => dispatchCommand(TUG_ACTIONS.TOGGLE_CARD_FOLD)}
+            />
           )}
           {onMoveToSpace !== undefined && (
             // The menu carries the phrase on the span it draws around its
@@ -1921,25 +1920,22 @@ function CardTitleBarBody({
             // behind to go stale. The phrase turns with the posture for the same
             // reason the `aria-label` does — a control that acts one way and
             // reads the other is the resting lie the label already avoids.
-            <TugTooltip
-              action={TUG_ACTIONS.TOGGLE_BULLSEYE}
-              content={
+            <TugIconButton
+              size="sm"
+              icon={<CircleDot />}
+              className="tug-pane-title-bar-bullseye-button"
+              {...(bullseye ? { "data-on": "" } : {})}
+              aria-pressed={bullseye}
+              aria-label={bullseye ? "Leave bullseye" : "Bullseye"}
+              tooltip={
                 bullseye
                   ? "Take this card out of bullseye"
                   : "Center this card in bullseye"
               }
-            >
-              <TugIconButton
-                size="sm"
-                icon={<CircleDot />}
-                className="tug-pane-title-bar-bullseye-button"
-                {...(bullseye ? { "data-on": "" } : {})}
-                aria-pressed={bullseye}
-                aria-label={bullseye ? "Leave bullseye" : "Bullseye"}
-                data-testid="tug-pane-title-bar-bullseye-button"
-                onClick={onToggleBullseye}
-              />
-            </TugTooltip>
+              tooltipAction={TUG_ACTIONS.TOGGLE_BULLSEYE}
+              data-testid="tug-pane-title-bar-bullseye-button"
+              onClick={onToggleBullseye}
+            />
           )}
             </div>
             {/* The rollup's MARK — the row's one visible trace at rest, standing

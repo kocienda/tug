@@ -79,6 +79,7 @@ import {
   type CycleReadSketch,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { CycleWaits } from "@/components/tugways/cycle-surface/cycle-waits";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugPopover, TugPopoverAnchor, TugPopoverContent } from "@/components/tugways/tug-popover";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -117,19 +118,22 @@ export function CycleSketchSeal({
   const dot = cycleSealDot(read, seen, sketch);
   return (
     <TugTooltip content={sketch.want !== "" ? sketch.want : `Sketch ${sketch.letter}`}>
-      <TugPressable
+      {/* The fold header is the press that carries whether what it opens is
+          open; the reading is a dialog, so it draws no chevron. */}
+      <TugFoldHeader
         className="tug-cycle-sketch-seal"
         data-slot="cycle-sketch-seal"
         data-letter={sketch.letter}
         data-reading={reading || undefined}
         aria-label={cycleSealName(sketch)}
         aria-haspopup="dialog"
-        aria-expanded={reading}
-        onClick={(e) => onPress(sketch.letter, e.currentTarget)}
+        open={reading}
+        chevron="none"
+        onOpenChange={(_open, e) => onPress(sketch.letter, e.currentTarget)}
       >
         <TugSeal hue={read.hues.get(sketch.letter)}>{sketch.letter}</TugSeal>
         {dot !== undefined ? <span className="tug-cycle-sketch-dot" data-kind={dot} aria-hidden="true" /> : null}
-      </TugPressable>
+      </TugFoldHeader>
     </TugTooltip>
   );
 }

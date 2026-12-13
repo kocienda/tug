@@ -65,7 +65,7 @@ export type TugSheetPanelElementProps = Omit<
  *                    PLACE (no pane-frame portal) inside a positioned
  *                    wrapper the consumer provides, with a bottom grabber
  *                    that drags the height fraction (persisted via
- *                    tugbank under `componentStatePreservationKey`). Modal scope covers the
+ *                    tugbank under `shadeHeightKey`). Modal scope covers the
  *                    consumer's `modalScopeSelector` element only — the
  *                    deliberate carve-out that keeps the prompt entry
  *                    live beneath the shade's bottom edge. Enters and

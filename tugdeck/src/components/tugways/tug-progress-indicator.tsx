@@ -66,7 +66,7 @@
  * # Painting a fast-moving value instead of passing it
  *
  * A value that moves a hundred times a transfer must not be React state
- * ([L06], [B07]). The `bar` variant has a seam for exactly that: take the
+ * ([L06]). The `bar` variant has a seam for exactly that: take the
  * root element from this component's forwarded ref, and from your own store
  * subscription write
  *

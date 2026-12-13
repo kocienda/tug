@@ -147,7 +147,7 @@ body {
   );
   /* ── The description's TYPE ───────────────────────────────────────────────
      A size and a band, and one pair for every mount: the rendered DOM is
-     identical everywhere ([B01]), and so is the setting it is read in.
+     identical everywhere, and so is the setting it is read in.
 
      The band is the sub-lines' TIGHT one, which is what keeps the title, the
      description and the beat reading as one group. It was a per-mount choice
@@ -437,7 +437,7 @@ body {
   /* And the box is never SHORTER than the band its lines are set in. The
      line clips its own overflow, so a box an engine sized from something
      other than this band cuts whatever stands full height in the line, which
-     is exactly the commit pill ([B06]). One line's band is the floor. */
+     is exactly the commit pill. One line's band is the floor. */
   min-block-size: var(--tugx-session-row-description-line);
 }
 
@@ -449,13 +449,13 @@ body {
 
 /* ── Parsed markdown, flattened onto one line ──────────────────────────────
    The row's two ink lines both carry rendered markdown: the description
-   and the Observer's post through `TugMarkdownBlock` ([B01]), and the
+   and the Observer's post through `TugMarkdownBlock`, and the
    composed entries through `renderBeatLine`. Each line is ONE line — the
    masthead's account run is the one that wraps, and it wraps as flowed text
    rather than as blocks — so the block wrappers the parse produces lose
    their box behavior here rather than in either line's own stylesheet: the
    sentence and the post are the same shape of thing on the same row, and
-   one rule is what keeps them from drifting apart ([B02]).
+   one rule is what keeps them from drifting apart.
 
    `.tug-markdown-block` is the primitive's own container and `.tugx-md-block`
    each parsed block's wrapper; the element list after them is what the
@@ -503,7 +503,7 @@ body {
 
 /* The mono comes from the transcript's own inline-code token and nowhere else
    — a size authored here would be a second number for the same ink, which is
-   what made the masthead's mono read too big beside its sans ([B02]). The
+   what made the masthead's mono read too big beside its sans. The
    description's `<code>` already reads it through `.tugx-md-block code`; the
    beat's raw block HTML has no such ancestor, so it reads it here. */
 :is(.tug-session-row-description, .tug-session-row .tug-activity-line) code {

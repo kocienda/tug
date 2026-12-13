@@ -327,7 +327,7 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
       <div className="session-thinking-block-header">
         <TugFoldHeader
           className="session-thinking-block-toggle"
-          expanded={!collapsed}
+          open={!collapsed}
           controls="session-thinking-block-body"
           // The fold's cue is the shared `TugBlockFoldCue` on the right.
           chevron="none"

@@ -158,7 +158,7 @@ export interface SessionPlacardProps {
    * Tugbank key persisting the horizontal drag position. Only meaningful with
    * `reposition`; omit for an ephemeral position.
    */
-  persistKey?: string;
+  placardOffsetKey?: string;
   /** Accessible label / tooltip for the close button (explicit only). */
   closeLabel?: string;
   /** Accessible label for the placard region. */
@@ -260,7 +260,7 @@ export function SessionPlacard({
   growth = "up",
   boundEl,
   anchorCenter,
-  persistKey,
+  placardOffsetKey,
   closeLabel = "Close",
   "aria-label": ariaLabel,
 }: SessionPlacardProps): React.ReactElement | null {
@@ -270,7 +270,7 @@ export function SessionPlacard({
   const dragStartLeftRef = React.useRef(0);
   const travelRef = React.useRef(0);
 
-  const persistedOffset = usePlacardOffset(reposition ? persistKey : undefined);
+  const persistedOffset = usePlacardOffset(reposition ? placardOffsetKey : undefined);
   const fraction = persistedOffset ?? DEFAULT_FRACTION;
 
   usePlacardAutoDismiss({ open, dismiss, panelRef, onClose });
@@ -347,13 +347,13 @@ export function SessionPlacard({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     if (!panel) return;
     delete panel.dataset.dragging;
-    if (persistKey) {
+    if (placardOffsetKey) {
       const left = Number.parseFloat(panel.style.left);
       const travel = travelRef.current;
       const committed = travel > 0 && Number.isFinite(left)
         ? (left - DRAG_INSET) / travel
         : DEFAULT_FRACTION;
-      writePlacardOffset(persistKey, committed);
+      writePlacardOffset(placardOffsetKey, committed);
     }
   }
 

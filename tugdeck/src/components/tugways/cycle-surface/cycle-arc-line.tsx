@@ -231,7 +231,7 @@ export function CycleArcLine({
         data-slot="cycle-arc-line"
         // A focus stop: a click places the key view here, as it always did.
         stealsFocusOnClick
-        expanded={open}
+        open={open}
         // The line's face is the whole of what it draws; the open reading
         // below it is the fold's sign.
         chevron="none"

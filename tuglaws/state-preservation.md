@@ -398,11 +398,11 @@ The bridge also calls `import.meta.hot.accept(() => import.meta.hot.invalidate()
 
 When React Fast Refresh remounts a content factory whose tree lives inside a CardHost that itself stays mounted, `useCardStatePreservation`'s cleanup-then-mount cycle drives a second `register` call. CardHost's `registerStatePreservationCallbacks` counts real registrations (those carrying `restorePendingRef`) per CardHost instance. The second-or-later real call resets `hasAppliedContentRestoreRef`; the `callbacksVersion` bump re-fires the existing restore effects, replaying `bag.content` and the framework-axis restore (scroll, formControls, regionScroll, domSelection, focus) onto the new tree for non-content cards. `bag.components` doesn't need a re-fire pass — the remounted descendants read their saved values synchronously through `useSavedComponentState` on first render and seed their `useState` initializers with the saved value.
 
-### Substrate-local snapshot — `tugdeck/src/components/tugways/tug-edit.tsx`
+### Substrate-local snapshot — `tugdeck/src/components/tugways/tug-text-editor/use-editor-view.ts`
 
-The framework path covers true content-factory remounts. It does **not** cover Fast Refresh's "soft refresh" pattern: when Vite hot-replaces a module, Fast Refresh re-runs `useLayoutEffect` cleanups + bodies *for hooks defined in that module's source*, while preserving the React component instance and its `useState` / `useRef` values. `useCardStatePreservation` lives in a different source module than `tug-edit.tsx`, so its effect doesn't re-run, no `register` call lands, and the framework's remount detector sees nothing — yet `tug-edit.tsx`'s mount effect *does* re-run, destroying and recreating the CM6 view.
+The framework path covers true content-factory remounts. It does **not** cover Fast Refresh's "soft refresh" pattern: when Vite hot-replaces a module, Fast Refresh re-runs `useLayoutEffect` cleanups + bodies *for hooks defined in that module's source*, while preserving the React component instance and its `useState` / `useRef` values. `useCardStatePreservation` lives in a different source module than `use-editor-view.ts`, so its effect doesn't re-run, no `register` call lands, and the framework's remount detector sees nothing — yet `useEditorView`'s mount effect *does* re-run, destroying and recreating the CM6 view.
 
-`TugEdit` covers this gap with a single `useRef<TugTextEditingState | null>` per instance:
+`TugTextEditor` covers this gap with a single `useRef<TugTextEditingState | null>` per instance, which `useEditorView` reads:
 
 ```ts
 const fastRefreshSnapshotRef = useRef<TugTextEditingState | null>(null);
@@ -442,9 +442,9 @@ Other components with non-React state that can be lost across same-instance effe
 |---|---|---|
 | Framework bag pipeline | `useCardStatePreservation` ↔ CardHost ↔ deck-manager → tugbank | Cold-boot, cross-pane move, `beforeunload`, `saveState` RPC |
 | Framework remount detection | Count-based `register` detector + reset of one-shot guards | True content-factory remount with CardHost staying up |
-| Substrate-local snapshot ref | `fastRefreshSnapshotRef` in `TugEdit` (one-line pattern, adoptable by analogous substrates) | React Fast Refresh same-instance effect re-run |
+| Substrate-local snapshot ref | `fastRefreshSnapshotRef` in `TugTextEditor` (one-line pattern, adoptable by analogous substrates) | React Fast Refresh same-instance effect re-run |
 
-End-to-end manual gating: edit any substrate file in dev, save, watch the editor's typed text + selection survive across Vite's HMR cycle. Automated coverage: `tugdeck/src/__tests__/card-host-hmr-remount.test.tsx` pins the framework remount-detection logic; AT0042 pins the cold-boot end-to-end path; the manual walk on the `tug-edit` gallery card pins the live Fast Refresh round-trip that test infrastructure can't produce faithfully.
+End-to-end manual gating: edit any substrate file in dev, save, watch the editor's typed text + selection survive across Vite's HMR cycle. Automated coverage: `tugdeck/src/__tests__/card-host-hmr-remount.test.tsx` pins the framework remount-detection logic; AT0042 pins the cold-boot end-to-end path; the manual walk on the `tug-text-editor` gallery card pins the live Fast Refresh round-trip that test infrastructure can't produce faithfully.
 
 ---
 
@@ -617,7 +617,7 @@ The EM-flavored halves of several of these (tab switch, cross-pane move, inactiv
 Primary sources — the files that define the protocol's exported identifiers. Look here when you need to see the actual implementation.
 
 - [`tugdeck/src/components/tugways/use-card-state-preservation.tsx`](../tugdeck/src/components/tugways/use-card-state-preservation.tsx) — `useCardStatePreservation` hook; `CardStatePreservationContext`, `CardStatePreservationContextValue`, `CardStatePreservationCallbacks` types; the `onCardActivated` / `onSave` / `onRestore` callback shapes.
-- [`tugdeck/src/components/tugways/use-component-state-preservation.tsx`](../tugdeck/src/components/tugways/use-component-state-preservation.tsx) — `useComponentStatePreservation` hook; `ComponentStatePreservationScope` provider; `useComponentStatePreservationScopePrefix` accessor.
+- [`tugdeck/src/components/tugways/use-component-state-preservation.tsx`](../tugdeck/src/components/tugways/use-component-state-preservation.tsx) — `useComponentStatePreservation` hook; `ComponentStatePreservationScope` provider.
 - [`tugdeck/src/components/tugways/component-state-preservation-registry.ts`](../tugdeck/src/components/tugways/component-state-preservation-registry.ts) — `ComponentStatePreservationRegistry` class; parent-first iteration semantics; per-card lifecycle.
 - [`tugdeck/src/layout-tree.ts`](../tugdeck/src/layout-tree.ts) — `CardStateBag`, `FocusSnapshot`, `FormControlSnapshot`, `RegionScrollSnapshot`, `DomSelectionSnapshot` type definitions.
 
@@ -627,7 +627,7 @@ Secondary sources — where the protocol is wired up in practice.
 - [`tugdeck/src/focus-transfer.ts`](../tugdeck/src/focus-transfer.ts) — the single-channel dispatcher: `resolveBagFocus` (pure) + `applyBagFocus` (impure, with the framework-branch idempotency guard), `transferFocusForActivation` / `transferFocusAfterMove` / `reactivateCurrentFocusDestination` entry points.
 - [`tugdeck/src/deck-manager.ts`](../tugdeck/src/deck-manager.ts) — Per-card `CardStateBag` cache; activation and deactivation callback channels (`registerActivationCallback`, `invokeActivationCallback`, `registerDeactivationCallback`); `saveState` RPC entry point; the public `captureAllForTeardown(reason)` entry point shared by `beforeunload` and the HMR bridge.
 - [`tugdeck/src/hmr-bridge.ts`](../tugdeck/src/hmr-bridge.ts) — Dev-only `installHmrBridge(deck)`; routes Vite's `vite:beforeUpdate` and `vite:beforeFullReload` events into `deck.captureAllForTeardown(reason)`.
-- [`tugdeck/src/components/tugways/tug-edit.tsx`](../tugdeck/src/components/tugways/tug-edit.tsx) — Per-instance `fastRefreshSnapshotRef` mount-effect snapshot/replay, covering Fast Refresh's same-instance effect re-run case the framework signal can't observe.
+- [`tugdeck/src/components/tugways/tug-text-editor/use-editor-view.ts`](../tugdeck/src/components/tugways/tug-text-editor/use-editor-view.ts) — Per-instance `fastRefreshSnapshotRef` mount-effect snapshot/replay, covering Fast Refresh's same-instance effect re-run case the framework signal can't observe.
 - [`tugdeck/src/__tests__/card-host-hmr-remount.test.tsx`](../tugdeck/src/__tests__/card-host-hmr-remount.test.tsx) — CardHost integration test pinning the count-based remount detector (content + components axes round-trip across simulated remount, cold-boot guard preserved, multi-cycle stability).
 
 ---

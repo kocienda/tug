@@ -43,7 +43,6 @@
 /* ---- Component-tier aliases — file-specific only [L17] ---- */
 
 body {
-  --tugx-file-focus-ring: var(--tug7-element-global-text-normal-link-rest);
 
   /* Header — file-specific identity (path + lang badge + counts) */
   --tugx-file-path-color:   var(--tug7-element-global-text-normal-default-rest);

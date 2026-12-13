@@ -81,9 +81,6 @@ export function useListViewRangeReveal(
     startRangeRevealRef,
   } = inputs;
 
-  /* eslint-disable react-hooks/exhaustive-deps -- the refs arrive as inputs,
-     so the rule cannot see that each is the entry's stable `useRef`; every
-     dependency array below is the entry's, unchanged, and passed there. */
   // Rect-space rebase: the constant by which `offsetForIndex +
   // leadingOffsetPx()` falls short of a row's true document offset.
   // Ledger entries are outer cell extents and `leadingOffsetPx()`
@@ -117,6 +114,7 @@ export function useListViewRangeReveal(
       );
     }
     return null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [estimatedHeightForKindOnly, leadingOffsetPx]);
 
   // -----------------------------------------------------------------
@@ -160,6 +158,7 @@ export function useListViewRangeReveal(
       };
       return estimatedTop;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [estimatedHeightForKindOnly, leadingOffsetPx, rectSpaceRebasePx],
   );
 
@@ -176,6 +175,7 @@ export function useListViewRangeReveal(
         writes: live.writes,
       });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [],
   );
 
@@ -222,6 +222,7 @@ export function useListViewRangeReveal(
       return true;
     }
     return false;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [settleRangeReveal]);
 
   /**
@@ -284,6 +285,7 @@ export function useListViewRangeReveal(
       const visible = rect.bottom > portTop && rect.top < portBottom;
       return { rect, bandTop, bandBottom, inBand, edgeVisible: atEdge && visible };
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [],
   );
 
@@ -304,6 +306,7 @@ export function useListViewRangeReveal(
       return;
     }
     settleRangeReveal("failed", live.writes > 0 ? "out-of-band" : "deadline");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [rangeRevealGeometry, settleRangeReveal]);
 
   /**
@@ -385,6 +388,7 @@ export function useListViewRangeReveal(
       live.armedWriteSeq = ss.programmaticWriteSeq;
       placed = true;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
   }, [checkRangeRevealCancel, rangeRevealGeometry, settleRangeReveal]);
 
   /** Step 1: start a reveal, ending any live one `superseded`. */
@@ -438,6 +442,7 @@ export function useListViewRangeReveal(
       live.armedTop = scrollContainerRef.current?.scrollTop ?? estimatedTop;
       live.armedWriteSeq = ss.programmaticWriteSeq;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the refs are the entry's own `useRef`s, passed in, so the rule cannot see they are stable; this array is the entry's, unchanged
     [
       advanceRangeReveal,
       armEstimatedJump,
@@ -471,7 +476,6 @@ export function useListViewRangeReveal(
     },
     [dataSource, settleRangeReveal],
   );
-  /* eslint-enable react-hooks/exhaustive-deps */
 
   return {
     advanceRangeReveal,

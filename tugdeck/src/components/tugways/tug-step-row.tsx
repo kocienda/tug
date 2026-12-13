@@ -12,7 +12,7 @@
  * "working", "failed" and "done" the same way.
  *
  * `edge` is where a progress indicator goes, and the reason it exists is that a
- * signal about work in flight may cost no layout metric ([B01]): the strip is
+ * signal about work in flight may cost no layout metric: the strip is
  * absolutely positioned chrome on the plinth, so a row that gains one is the
  * same height as a row that has not. `body` is the other thing — a stacking
  * slot under the detail line, which ConfigureTug's file-chooser row uses and
@@ -125,7 +125,7 @@ export interface TugStepRowProps extends Omit<React.ComponentPropsWithoutRef<"li
   /**
    * A strip along the bottom of the plinth — a progress bar, typically. It is
    * chrome rather than content: absolutely positioned, out of the content
-   * column, so filling it never changes the row's height ([B01]/[B02]).
+   * column, so filling it never changes the row's height.
    */
   edge?: ReactNode;
   /** `compact` is one line with a smaller dot, for a list of many steps. */

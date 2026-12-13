@@ -19,8 +19,10 @@
  * row draws a `TugFoldHeader` stretched over itself — a real button, the
  * row's first stop in the Tab order, named by `fold.label` — with the
  * trailing cluster's own controls lifted above it so they keep their
- * presses. A row that is some other gesture's target says `hit` to earn the
- * pointer and the hover wash, and carries its gesture on `wrapperProps`.
+ * presses. A row that opens something passes `press`, and draws a
+ * `TugPressable` stretched over itself the same way, named by `press.label`.
+ * A row that is some other gesture's target says `hit` to earn the pointer
+ * and the hover wash, and carries its gesture on `wrapperProps`.
  *
  * Laws: [L02] every value arrives as a prop from the caller's store read, and
  * nothing here subscribes; [L06] tone and hover paint through `data-*` and
@@ -38,6 +40,7 @@ import React from "react";
 
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugListRow } from "@/components/tugways/tug-list-row";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 
 /** The tone arms `ArcFoldCell` paints, matching the fold's two readings. */
 export type ArcFoldCellTone = "muted" | "danger";
@@ -80,6 +83,14 @@ export interface ArcFoldRowFold {
   onToggle: () => void;
 }
 
+/** The press a row is, drawn as the row's own button. */
+export interface ArcFoldRowPress {
+  /** The press's accessible name — what pressing the row does. */
+  label: string;
+  /** What pressing the row does. */
+  onPress: () => void;
+}
+
 export interface ArcFoldRowProps {
   /** The leading cell — an {@link ArcFoldCell}, or nothing. */
   leading?: React.ReactNode;
@@ -104,6 +115,12 @@ export interface ArcFoldRowProps {
    * earns the pointer and the hover wash with it.
    */
   fold?: ArcFoldRowFold | undefined;
+  /**
+   * The press this row is — an open. The row draws a `TugPressable` over
+   * itself, its first stop in the Tab order, and earns the pointer and the
+   * hover wash with it.
+   */
+  press?: ArcFoldRowPress | undefined;
 }
 
 /**
@@ -116,11 +133,13 @@ export function ArcFoldRow({
   hit = false,
   wrapperProps,
   fold,
+  press,
 }: ArcFoldRowProps): React.ReactElement {
   const { className: wrapperClassName, ...rest } = wrapperProps ?? {};
   const classes = ["arc-fold-row"];
-  if (hit || fold !== undefined) classes.push("arc-fold-row-hit");
-  if (fold !== undefined) classes.push("arc-fold-row-folds");
+  const pressed = fold !== undefined || press !== undefined;
+  if (hit || pressed) classes.push("arc-fold-row-hit");
+  if (pressed) classes.push("arc-fold-row-pressed");
   if (wrapperClassName !== undefined) classes.push(wrapperClassName);
   return (
     <div className={classes.join(" ")} {...rest}>
@@ -146,10 +165,18 @@ export function ArcFoldRow({
             <TugFoldHeader
               className="arc-fold-press"
               data-slot="arc-fold-press"
-              expanded={fold.expanded}
+              open={fold.expanded}
               aria-label={fold.label}
               chevron="none"
-              onToggle={fold.onToggle}
+              onOpenChange={fold.onToggle}
+            />
+          ) : null}
+          {press !== undefined ? (
+            <TugPressable
+              className="arc-fold-press"
+              data-slot="arc-fold-press"
+              aria-label={press.label}
+              onClick={press.onPress}
             />
           ) : null}
           {children}

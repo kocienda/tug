@@ -7,7 +7,18 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { GPU_HANG_SIGNATURE, gpuHangLines, judge, logShowArgs, stallReadings, utcStamp, verdictLine } from "./gpu-health";
+import {
+    GPU_HANG_SIGNATURE,
+    bootSecs,
+    clampToBoot,
+    gpuHangLines,
+    judge,
+    logShowArgs,
+    spanSecs,
+    stallReadings,
+    utcStamp,
+    verdictLine,
+} from "./gpu-health";
 
 const HANG = (proc: string, pid: number) =>
     `2026-11-22 06:28:42.101 E  ${proc}[${pid}:1a2b] [com.apple.WebKit:Process] ${GPU_HANG_SIGNATURE}: GPUProcess with PID ${pid + 2} became unresponsive, terminating it`;
@@ -90,5 +101,33 @@ describe("logShowArgs", () => {
         expect(args[1]).toBe("--start");
         expect(args[2]).toBe("2026-10-25 06:10:59+0000");
         expect(utcStamp(new Date(0))).toBe("1970-01-01 00:00:00+0000");
+    });
+});
+
+describe("clampToBoot", () => {
+    const boot = 1_797_171_506;
+
+    test("a hang logged before the restart is outside the window", () => {
+        // Four minutes after boot, a ten-minute window would reach six minutes before it.
+        expect(clampToBoot({ last: "10m" }, boot + 240, boot)).toEqual({ since: boot });
+        expect(clampToBoot({ since: boot - 60 }, boot + 240, boot)).toEqual({ since: boot });
+    });
+
+    test("a window wholly after the boot is left as asked", () => {
+        expect(clampToBoot({ last: "10m" }, boot + 3600, boot)).toEqual({ last: "10m" });
+        expect(clampToBoot({ since: boot + 10 }, boot + 3600, boot)).toEqual({ since: boot + 10 });
+    });
+
+    test("an unknown boot or span changes nothing", () => {
+        expect(clampToBoot({ last: "10m" }, boot + 240, null)).toEqual({ last: "10m" });
+        expect(clampToBoot({ last: "soon" }, boot + 240, boot)).toEqual({ last: "soon" });
+    });
+
+    test("the boot instant and the span are read from their own spellings", () => {
+        expect(bootSecs("{ sec = 1797171506, usec = 844726 } Sun Dec 13 06:18:26 2026")).toBe(boot);
+        expect(bootSecs("")).toBeNull();
+        expect(spanSecs("10m")).toBe(600);
+        expect(spanSecs("1h")).toBe(3600);
+        expect(spanSecs("10 minutes")).toBeNull();
     });
 });

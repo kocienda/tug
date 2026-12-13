@@ -85,7 +85,7 @@ describe.skipIf(!SHOULD_RUN)("at0803 — style census: body-kind strips", () => 
               "border-bottom-color", "color", "font-family", "font-size", "height",
             ],
           },
-          { selector: `${STRIP} > .tugx-json-header-spacer` },
+          { selector: `${STRIP} > .tugx-body-kind-strip-spacer` },
           {
             selector: `${STRIP} > .tugx-json-label`,
             properties: [...CENSUS_DEFAULT_PROPERTIES, "white-space", "text-overflow"],

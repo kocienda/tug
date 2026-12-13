@@ -590,7 +590,7 @@ export interface TugListViewProps<
    * Row presentation for descendant `TugListRow`s. One prop that
    * picks a coherent row treatment and publishes it two ways:
    *
-   *  - **CSS** — writes `data-row-layout` on the scroll container so
+   *  - **CSS** — writes `data-row-variant` on the scroll container so
    *    `tug-list-view.css` can scope the inter-row gap and the
    *    divider. `"flush"` collapses the row gap to zero and draws a
    *    1px hairline below every cell but the last — the edge-to-edge
@@ -602,13 +602,13 @@ export interface TugListViewProps<
    *    cell renderer inherits it without every cell repeating
    *    `variant`.
    *
-   * Omitted ⇒ no `data-row-layout` attribute and no context: the list
+   * Omitted ⇒ no `data-row-variant` attribute and no context: the list
    * keeps its default comfortable row gap with no dividers, and a
    * descendant `TugListRow` falls back to its own `variant` prop.
    * Omitting the prop is therefore byte-identical to the
    * pre-`rowVariant` behavior — every existing consumer is unaffected.
    *
-   * @selector [data-row-layout="flush"] | [data-row-layout="pill"]
+   * @selector [data-row-variant="flush"] | [data-row-variant="pill"]
    */
   rowVariant?: TugListRowVariant;
 
@@ -1281,7 +1281,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     // answered — the size the interior was held at through a still
     // crossing, since the gate holds every delivery for its length. Read
     // against the scroller's size when a crossing closes: a difference is a
-    // shrink whose land is owed here ([B03] of column-pin-at-the-set-up).
+    // shrink whose land is owed here.
     const answeredSizeRef = React.useRef<{ w: number; h: number } | null>(null);
     // One-shot arming flag for the clamp simulation the test surface
     // drives. See the displacement effect.
@@ -1855,7 +1855,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     // the component body and recompute the windowed slice.
     const [, renderTick] = React.useReducer((x: number) => x + 1, 0);
     // While a settle's motion gate is closed the re-window waits for it to
-    // open, coalesced to one ([B05] of set-up-and-go-fixups): the set-up
+    // open, coalesced to one: the set-up
     // windowed the rows for the scrollport the motion lands at, so a tick
     // mid-motion has nothing to draw but a React commit under the beats.
     const tickHeldRef = React.useRef(false);
@@ -2480,7 +2480,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         className={cn("tug-list-view", className)}
         {...rest}
         data-tug-scroll-key={componentStatePreservationKey ?? "tug-list-view"}
-        data-row-layout={rowVariant}
+        data-row-variant={rowVariant}
         data-sizing={sizing === "content" ? "content" : undefined}
         data-presentation={presentation === "rail" ? "rail" : undefined}
         data-frame={frame === undefined || frame === "none" ? undefined : frame}

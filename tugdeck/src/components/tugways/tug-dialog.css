@@ -23,7 +23,6 @@ body {
   /* --- Dialog / Sheet / Toast / Alert --- */
   --tugx-dialog-bg: var(--tug7-surface-global-primary-normal-overlay-rest);
   --tugx-dialog-fg: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-dialog-border: var(--tug7-element-global-border-normal-default-rest);
   --tugx-sheet-bg: var(--tug7-surface-global-primary-normal-overlay-rest);
   --tugx-sheet-fg: var(--tug7-element-global-text-normal-default-rest);
   --tugx-sheet-border: var(--tug7-element-global-border-normal-default-rest);
@@ -35,14 +34,9 @@ body {
   /* --- Status / Badge / Progress / Banner --- */
   --tugx-badge-neutral-bg: var(--tug7-element-global-divider-normal-default-rest);
   --tugx-badge-neutral-fg: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-badge-accent-bg: --tug-color(orange, l: 780, c: 300, a: 200);
-  --tugx-badge-accent-fg: var(--tug7-element-global-fill-normal-accent-rest);
   --tugx-progress-track: var(--tug7-element-global-divider-normal-separator-rest);
   --tugx-progress-fill: var(--tug7-element-global-fill-normal-accent-rest);
   --tugx-spinner: var(--tug7-element-global-fill-normal-accent-rest);
-  --tugx-emptyState-fg: var(--tug7-element-global-text-normal-subtle-rest);
-  --tugx-emptyState-icon: var(--tug7-element-global-border-normal-default-rest);
   --tugx-kbd-bg: var(--tug7-surface-global-primary-normal-default-rest);
   --tugx-kbd-fg: var(--tug7-element-global-text-normal-muted-rest);
-  --tugx-kbd-border: var(--tug7-element-global-border-normal-default-rest);
 }

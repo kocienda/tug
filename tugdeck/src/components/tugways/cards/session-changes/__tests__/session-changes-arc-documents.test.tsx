@@ -74,10 +74,12 @@ describe("SessionChangesArcDocuments in a body", () => {
 
     const row = host.querySelector<HTMLElement>('[data-slot="session-arc-document"]');
     expect(row).not.toBeNull();
+    const press = row!.querySelector<HTMLElement>('[data-slot="arc-fold-press"]');
+    expect(press).not.toBeNull();
     await act(async () => {
-      row!.click();
+      press!.click();
     });
-    const button = row!.querySelector<HTMLElement>("button");
+    const button = row!.querySelector<HTMLElement>(".arc-fold-trailing button");
     expect(button).not.toBeNull();
     await act(async () => {
       button!.click();

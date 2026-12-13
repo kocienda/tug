@@ -1315,7 +1315,7 @@ export interface PromptEntryProps {
  * pass-through semantics honest avoids divergence between the entry's
  * imperative surface and the substrate's actual behavior.
  */
-export interface PromptEntryDelegate {
+export interface PromptEntryHandle {
   /** Move keyboard focus to the underlying editor element. */
   focus(): void;
   /** Remove keyboard focus from the underlying editor element. */
@@ -1389,7 +1389,7 @@ const PROMPT_ENTRY_SESSION_FIELDS = [
 // ---------------------------------------------------------------------------
 
 export const PromptEntry = React.forwardRef<
-  PromptEntryDelegate,
+  PromptEntryHandle,
   PromptEntryProps
 >(function PromptEntry(props, ref) {
   const {

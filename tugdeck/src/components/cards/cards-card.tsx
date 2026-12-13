@@ -596,7 +596,7 @@ const GroupHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
             set of rules that could drift from them. The colon hugs the title
             for the same reason — it is a separator within one phrase. Rendered
             always and hidden by CSS while the group is open ([L06]). */}
-        <TugListRowTitle className="cards-header-title">
+        <TugListRowTitle volume="eyebrow" className="cards-header-title">
           {title}
           <span
             className="cards-header-count"

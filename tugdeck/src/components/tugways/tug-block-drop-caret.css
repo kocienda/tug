@@ -1,5 +1,5 @@
 /*
- * block-drop-caret.css — the section-reorder drop indicator ([P08]).
+ * block-drop-caret.css — the section-reorder drop indicator.
  *
  * A ~2px accent hairline spanning the section column, absolutely positioned
  * within `.cards-sections`. Hidden by default; the drag handler reveals it via
