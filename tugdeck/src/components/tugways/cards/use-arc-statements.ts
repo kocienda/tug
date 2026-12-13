@@ -33,7 +33,13 @@
 import React from "react";
 
 import { arcCitationStore } from "@/lib/arc-citation-store";
-import { arcRowReading, entryForArc, statementRefusal, type ArcRowReading } from "@/lib/arc-statement";
+import {
+  arcRowReading,
+  entryForArc,
+  landedCycles,
+  statementRefusal,
+  type ArcRowReading,
+} from "@/lib/arc-statement";
 import { getChangesetAllStore, whenChangesetAllStoreAttached } from "@/lib/changeset-all-store";
 import type { CycleWire } from "@/lib/changeset-types";
 import { cycleIndex } from "@/lib/cycle-store";
@@ -97,6 +103,21 @@ function projectCycles(root: string): readonly CycleWire[] {
 }
 
 /**
+ * The closed cycles of the project at `root` a row may read its arc from,
+ * from the aggregate as it stands. The join that lands a run's last arc
+ * closes its cycle, which leaves the open list in that same frame, so the
+ * closed list is where that arc's entry reads joined.
+ */
+function projectLandedCycles(root: string): readonly CycleWire[] {
+  const store = getChangesetAllStore();
+  if (store === null) return NO_CYCLES;
+  return store
+    .getSnapshot()
+    .projects.filter((project) => isCycleOfProject(project.project_dir, root))
+    .flatMap((project) => landedCycles(project));
+}
+
+/**
  * `projectDir` is the card's project, the root its annotation context resolves
  * references against; with none, no row can be read and the frames stay as
  * the enhance pass built them.
@@ -125,8 +146,11 @@ export function useArcStatements(
     const frames = arcStatementFrames(el);
     if (frames.length === 0) return;
     const cycles = projectCycles(at);
+    const landed = projectLandedCycles(at);
     const read = (name: string): ArcRowReading => {
       if (entryForArc(name, cycles) !== null) return arcRowReading({ name }, cycles, { status: "pending" });
+      // An arc no open cycle names may be the last of a run that has closed.
+      if (entryForArc(name, landed) !== null) return arcRowReading({ name }, landed, { status: "pending" });
       // An arc no entry names is asked of the arc log. The answer is pending
       // until the store's notification, which syncs the frame again.
       arcCitationStore.request(at, name);

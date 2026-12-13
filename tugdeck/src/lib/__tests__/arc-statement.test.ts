@@ -13,7 +13,9 @@ import {
   arcNameFromBrief,
   arcRowReading,
   briefHolder,
+  entryForArc,
   entryStatedArc,
+  landedCycles,
   parseArcStatement,
   refusalWords,
   statementRefusal,
@@ -21,7 +23,7 @@ import {
   type StatedArc,
 } from "@/lib/arc-statement";
 import type { CitedArcAnswer } from "@/lib/arc-citation-store";
-import type { CycleEntryWire, CycleWire } from "@/lib/changeset-types";
+import type { CycleEntryWire, CycleWire, ProjectChangeset } from "@/lib/changeset-types";
 import { isCycleOfProject } from "@/components/tugways/cards/use-arc-statements";
 
 interface FixtureCase {
@@ -178,6 +180,31 @@ describe("arcRowReading", () => {
 
   test("an entry named for another arc is not read", () => {
     expect(arcRowReading(arc, [cycle([entry(1, "two", "ready")])], MISSING).word).toBe("Not queued");
+  });
+});
+
+describe("landedCycles", () => {
+  const liveArc = (name: string) => ({ kind: "arc", display_name: name }) as ProjectChangeset["changesets"][number];
+
+  test("the last arc of a run is read as landed from the cycle its join closed", () => {
+    const closed = cycle([entry(1, "first", "joined"), entry(2, "last", "joined")]);
+    const landed = landedCycles({ closed_cycles: [closed], changesets: [] });
+    // The open list no longer holds the cycle, so only the closed one names the arc.
+    expect(entryForArc("last", [])).toBeNull();
+    expect(arcRowReading({ name: "last" }, landed, { status: "pending" }).word).toBe("Landed");
+  });
+
+  test("a name a live arc wears again is not read from a closed cycle", () => {
+    const closed = cycle([entry(1, "kept", "joined"), entry(2, "again", "joined")]);
+    const landed = landedCycles({ closed_cycles: [closed], changesets: [liveArc("again")] });
+    expect(entryForArc("again", landed)).toBeNull();
+    expect(entryForArc("kept", landed)?.state).toBe("joined");
+  });
+
+  test("a closed cycle whose every entry is live again is left out, and none is none", () => {
+    const closed = cycle([entry(1, "again", "dropped")]);
+    expect(landedCycles({ closed_cycles: [closed], changesets: [liveArc("again")] })).toEqual([]);
+    expect(landedCycles({ changesets: [] })).toEqual([]);
   });
 });
 

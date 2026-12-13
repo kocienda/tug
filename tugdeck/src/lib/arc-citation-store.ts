@@ -18,6 +18,11 @@
  * 3. **Forget on reconnect.** A wire bounce may have crossed a join or a
  *    discard, and a cached answer outliving the change it missed is the one
  *    wrong answer this store could hold for a long time.
+ * 4. **Forget `live` when a live arc leaves the aggregate.** An arc that was
+ *    live when asked and has since joined or been discarded is that same
+ *    wrong answer with the wire still up. The aggregate lists the live arcs,
+ *    so an arc leaving that list drops every cached `live` answer, and the
+ *    readers the notification wakes ask again.
  *
  * Answers are keyed by project and name, because an arc's name is unique only
  * within its project's log. Subscribers are told the {@link arcVerdictKey}s
@@ -34,6 +39,8 @@
 
 import { getConnection } from "@/lib/connection-singleton";
 import { getConnectionLifecycle } from "@/lib/connection-lifecycle";
+import { getChangesetAllStore, whenChangesetAllStoreAttached } from "@/lib/changeset-all-store";
+import type { WorkspacesChangesetSnapshot } from "@/lib/changeset-types";
 import { arcVerdictKey, type VerdictKey } from "@/lib/annotator/verdict-keys";
 import { encodeResolveArcs, type ResolveArcsOk } from "@/protocol";
 
@@ -67,6 +74,23 @@ const MISSING: CitedArcAnswer = Object.freeze({ status: "missing" });
  */
 const keyFor = (root: string, name: string): string => arcVerdictKey(root, name);
 
+/** Every live arc the aggregate lists, as one key per project and name. */
+export function liveArcKeys(snapshot: Pick<WorkspacesChangesetSnapshot, "projects">): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const project of snapshot.projects) {
+    for (const entry of project.changesets) {
+      if (entry.kind === "arc") keys.add(keyFor(project.project_dir, entry.display_name));
+    }
+  }
+  return keys;
+}
+
+/** Whether a live arc of `before` is no longer in `after`: it joined or was discarded. */
+export function liveArcLeft(before: ReadonlySet<string>, after: ReadonlySet<string>): boolean {
+  for (const key of before) if (!after.has(key)) return true;
+  return false;
+}
+
 /**
  * The store's state machine with no transport attached: the asks it would
  * send, the answers it holds, and the keys each change moved. Exported for
@@ -80,6 +104,7 @@ export class ArcCitationStore {
   private readonly listeners = new Set<(keys: readonly VerdictKey[]) => void>();
   private disposers: (() => void)[] = [];
   private reconnectHooked = false;
+  private liveHooked = false;
 
   /**
    * @param send — how a batch goes out; the default writes a CONTROL frame on
@@ -107,6 +132,33 @@ export class ArcCitationStore {
     );
   }
 
+  /**
+   * Follow the aggregate's live arcs from the first ask on, adopting the
+   * aggregate store when it attaches. Each change compares the live arcs
+   * with the ones before it, and an arc gone drops the `live` answers.
+   */
+  private ensureLiveHook(): void {
+    if (this.liveHooked) return;
+    this.liveHooked = true;
+    let release: (() => void) | null = null;
+    const cancel = whenChangesetAllStoreAttached(() => {
+      const aggregate = getChangesetAllStore();
+      if (aggregate === null) return;
+      let live = liveArcKeys(aggregate.getSnapshot());
+      release = aggregate.subscribe(() => {
+        const next = liveArcKeys(aggregate.getSnapshot());
+        const left = liveArcLeft(live, next);
+        live = next;
+        if (left) this.forgetLive();
+      });
+    });
+    this.disposers.push(() => {
+      cancel();
+      release?.();
+      this.liveHooked = false;
+    });
+  }
+
   subscribe = (
     listener: (keys: readonly VerdictKey[]) => void,
   ): (() => void) => {
@@ -124,6 +176,7 @@ export class ArcCitationStore {
   /** Ask the server about `name` in `root` unless it is asked or answered. */
   request(root: string, name: string): void {
     this.ensureReconnectHook();
+    this.ensureLiveHook();
     if (root === "" || name === "") return;
     const key = keyFor(root, name);
     if (this.answers.has(key)) return;
@@ -189,6 +242,22 @@ export class ArcCitationStore {
     this.answers.clear();
     this.queued.clear();
     this.notify(forgotten);
+  }
+
+  /**
+   * Drop every cached `live` answer, so each is asked again. Called when a
+   * live arc leaves the aggregate; a joined, discarded or missing answer is
+   * a settled fact and is kept.
+   */
+  forgetLive(): void {
+    const forgotten: VerdictKey[] = [];
+    for (const [key, answer] of this.answers) {
+      if (answer.status === "found" && answer.fate === "live") {
+        this.answers.delete(key);
+        forgotten.push(key);
+      }
+    }
+    if (forgotten.length > 0) this.notify(forgotten);
   }
 
   /** Release the lifecycle registration ([L27]). Test/teardown only. */

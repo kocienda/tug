@@ -9,7 +9,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { ArcCitationStore } from "@/lib/arc-citation-store";
+import { ArcCitationStore, liveArcKeys, liveArcLeft } from "@/lib/arc-citation-store";
+import type { WorkspacesChangesetSnapshot } from "@/lib/changeset-types";
 import { arcVerdictKey } from "@/lib/annotator/verdict-keys";
 import { decodeResolveArcsOk } from "@/protocol";
 
@@ -140,6 +141,53 @@ describe("arc citation store", () => {
       fate: "live",
       projectKey: "/Users/k/src/tug",
     });
+  });
+
+  test("forgetting the live answers keeps every settled one and names what moved", async () => {
+    const { store, sent } = storeWithWire();
+    store.applyResolved({
+      projectDir: "/repo",
+      found: [
+        { name: "open", fate: "live" },
+        { name: "landed", fate: "joined", joinSha: "302d43b5d1" },
+      ],
+      missing: ["gone"],
+    });
+    const notified: string[][] = [];
+    store.subscribe((keys) => notified.push([...keys]));
+    store.forgetLive();
+    expect(notified).toEqual([[arcVerdictKey("/repo", "open")]]);
+    expect(store.getAnswer("/repo", "open")).toEqual({ status: "pending" });
+    expect(store.getAnswer("/repo", "landed").status).toBe("found");
+    expect(store.getAnswer("/repo", "gone")).toEqual({ status: "missing" });
+    // The arc that was live is asked again; nothing settled is.
+    store.request("/repo", "open");
+    store.request("/repo", "landed");
+    await flush();
+    expect(sent).toEqual([{ projectDir: "/repo", names: ["open"] }]);
+    // With no live answer left, a second forget tells nobody.
+    store.forgetLive();
+    expect(notified.length).toBe(1);
+  });
+
+  test("an arc leaving the aggregate's live arcs is seen, and one arriving is not", () => {
+    const snapshot = (...names: string[]) =>
+      ({
+        projects: [
+          {
+            project_dir: "/repo",
+            changesets: [
+              ...names.map((name) => ({ kind: "arc", display_name: name })),
+              { kind: "session", display_name: "a-session" },
+            ],
+          },
+        ],
+      }) as unknown as WorkspacesChangesetSnapshot;
+    const two = liveArcKeys(snapshot("a", "b"));
+    expect([...two]).toEqual([arcVerdictKey("/repo", "a"), arcVerdictKey("/repo", "b")]);
+    expect(liveArcLeft(two, liveArcKeys(snapshot("a")))).toBe(true);
+    expect(liveArcLeft(two, liveArcKeys(snapshot("a", "b", "c")))).toBe(false);
+    expect(liveArcLeft(two, two)).toBe(false);
   });
 
   test("a joined row with no sha is dropped by the decoder", () => {

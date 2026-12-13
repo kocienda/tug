@@ -26,7 +26,7 @@
  */
 
 import type { CitedArcAnswer } from "@/lib/arc-citation-store";
-import type { CycleEntryWire, CycleWire } from "@/lib/changeset-types";
+import type { CycleEntryWire, CycleWire, ProjectChangeset } from "@/lib/changeset-types";
 
 /** One arc a statement names. */
 export interface StatedArc {
@@ -380,6 +380,29 @@ export function entryForArc(name: string, cycles: readonly CycleWire[]): CycleEn
     }
   }
   return best;
+}
+
+/**
+ * The closed cycles of `project` a stated arc's row may be read from: each
+ * with only the entries whose arc is not live in the project now. A name is
+ * unique only inside one generation, so an arc opened again under a name a
+ * closed cycle's entry wears is the new arc, and that entry is not its row.
+ * A cycle left with no entry is left out.
+ */
+export function landedCycles(
+  project: Pick<ProjectChangeset, "closed_cycles" | "changesets" | "document_arcs">,
+): readonly CycleWire[] {
+  const closed = project.closed_cycles ?? [];
+  if (closed.length === 0) return closed;
+  const live = new Set<string>();
+  for (const entry of project.changesets) if (entry.kind === "arc") live.add(entry.display_name);
+  for (const entry of project.document_arcs ?? []) live.add(entry.display_name);
+  if (live.size === 0) return closed;
+  return closed.flatMap((cycle) => {
+    const entries = cycle.entries.filter((entry) => entry.name === undefined || !live.has(entry.name));
+    if (entries.length === cycle.entries.length) return [cycle];
+    return entries.length === 0 ? [] : [{ ...cycle, entries }];
+  });
 }
 
 /**
