@@ -47,8 +47,8 @@
   );
 }
 
-/* The title line shares its band with the pane's control cluster, so it alone
-   stops short of it: the cluster and its start margin.
+/* The title line's reserve is the frame's (`masthead-frame.css`): the cluster
+   and its start margin. This is the session tier's own addition to it.
 
    The telemetry widget used to be a third term — a hand-typed 28px box and a
    gap, for a control absolutely positioned beside the cluster. The widget now
@@ -60,52 +60,11 @@
    the inset exists to seat the TAPE under the controls' ink, and the title's
    stop is measured from the cluster it must clear. Left uncompensated the two
    would compound and the name would truncate a whole inset early. */
-.session-masthead-row .tug-session-row-name-line {
+.session-masthead-row.tug-masthead-frame-row .tug-session-row-name-line {
   padding-inline-end: calc(
     var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs) -
       var(--tugx-session-row-trailing-inset)
   );
-}
-
-/* ── Making room for the grab-dot field ────────────────────────────────────
-   The field is drawn in `tug-pane.css`, beside the rail's racing stripes and
-   the utility tier's own copy; what belongs HERE is the one thing it costs
-   this line, because the reserve above is the rule it interacts with.
-
-   The empty run a reader sees between the callsign and the `…` is not a slot.
-   It is slack INSIDE the title's own box: the line is `[glyph][title]` with
-   the title at `flex: 1 1 auto`, and the reserve above is what holds the run
-   open. So putting anything in it means taking the grow away from the title
-   and handing it to the new item — which is what this does, and which is the
-   whole of what it does.
-
-   Scoped to `.session-masthead-row` and never to `.tug-session-row-name-line`
-   at large: that class is `TugSessionRow`'s, and the CARDS RAIL mounts the
-   same component for its session cells. An unscoped grow-removal would retype
-   every row in that rail.
-
-   The consequence is accepted rather than unnoticed: a long callsign now
-   elides against what the field leaves it rather than against the whole line,
-   AT REST as much as on hover, because the field holds its space either way.
-   The handle's `min-inline-size` — `--tugx-pane-dot-min-columns` dots, in
-   `tug-pane.css` — is the floor the title elides against, so the field is
-   always reserved and never squeezed to a sliver that would read as dirt.
-
-   Because the field lives on this line and this line reserves the cluster, it
-   can never run under the controls however wide they measure — and it follows
-   them in and out when a stack badge appears. */
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .session-masthead-row
-  .tug-session-row-name-line
-  .tug-list-row-title {
-  flex: 0 1 auto;
-}
-
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .session-masthead-row
-  .tug-session-row-name-line
-  .tug-pane-grab-handle {
-  margin-inline-start: var(--tug-space-md);
 }
 
 /* The description clears the TAPE and nothing else.
@@ -121,8 +80,10 @@
    with the badge, the telemetry dot, the folder, the info, the width control
    and the close box in the row, a description ended some 375px short of an
    edge it had every right to reach. The title line above shares the band and
-   reserves the cluster for itself; this one does not share it. */
-.session-masthead-row .tug-session-row-description {
+   reserves the cluster for itself; this one does not share it, so it replaces
+   the frame's reserve rather than adding to it. The compound selector is what
+   makes it win, whatever order the two stylesheets are bundled in. */
+.session-masthead-row.tug-masthead-frame-row .tug-session-row-description {
   padding-inline-end: var(--tugx-session-row-spark-reserve, 0px);
 }
 

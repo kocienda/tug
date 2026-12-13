@@ -466,7 +466,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
           Cycle
         </TugLabel>
       }
-      controls={
+      trailing={
         <span className="tug-cycle-rail-head" data-slot="cycle-surface-header" onClick={pressHead}>
           <CycleNameAtom
             className="tug-cycle-rail-name"

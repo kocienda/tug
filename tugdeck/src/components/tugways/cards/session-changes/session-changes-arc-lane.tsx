@@ -514,8 +514,8 @@ function ArcRow({
           stepTitle={entry.step_title ?? null}
           trailing={
             <TugBlockFoldCue
-              collapsed={!expanded}
-              onToggle={(nextCollapsed) => onToggle(!nextCollapsed)}
+              open={expanded}
+              onOpenChange={(open) => onToggle(open)}
               collapsedLabel="Expand arc"
               ariaLabelExpand={`Show details for arc ${entry.display_name}`}
               ariaLabelCollapse={`Hide details for arc ${entry.display_name}`}

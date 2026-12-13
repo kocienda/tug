@@ -504,8 +504,8 @@ export const AgentTranscriptBlock: React.FC<AgentTranscriptBlockProps> = ({
   // (the chrome chevron is the single fold).
   const nestedFoldCue = foldSuppressed ? null : (
     <TugBlockFoldCue
-      collapsed={collapsed}
-      onToggle={setCollapsed}
+      open={!collapsed}
+      onOpenChange={(open) => setCollapsed(!open)}
       collapsedLabel={composeNestedCallsLabel(nestedCallCount)}
       ariaLabelCollapse="Collapse subagent transcript"
       ariaLabelExpand="Expand subagent transcript"

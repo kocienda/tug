@@ -517,9 +517,9 @@ export function SessionChangesView({
         ) : null}
         {combinedKeys.length > 1 ? (
           <TugBlockFoldCue
-            collapsed={!allExpanded}
-            onToggle={(nextCollapsed) =>
-              setExpandedKeys(nextCollapsed ? new Set() : new Set(combinedKeys))
+            open={allExpanded}
+            onOpenChange={(open) =>
+              setExpandedKeys(open ? new Set(combinedKeys) : new Set())
             }
             collapsedLabel="Expand all"
             expandedLabel="Collapse all"

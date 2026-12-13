@@ -274,14 +274,13 @@
   width: 100%;
 }
 
-/* The sheet actions' Cancel: the same minimum width `.tug-sheet-actions`
-   gives it, and none of the row-scale padding trim the arrival's Unfold
-   takes below. */
+/* The sheet actions' Cancel: its minimum width is the button's own
+   `minWidth="action"`, and it takes none of the row-scale padding trim the
+   arrival's Unfold takes below. */
 .session-telemetry-status-occupant[data-occupant="compaction"]
   .session-telemetry-occupant-action.tug-push-button {
   grid-column: 3;
   justify-self: end;
-  min-width: 5rem;
   padding-block: 0;
 }
 

@@ -468,8 +468,8 @@ export const BlockHeader = React.forwardRef<
       {actionsTrailing}
       {collapsible ? (
         <TugBlockFoldCue
-          collapsed={collapsed}
-          onToggle={(next) => disclosure?.onToggle(next)}
+          open={!collapsed}
+          onOpenChange={(open) => disclosure?.onToggle(!open)}
           collapsedLabel="Expand"
           expandedLabel="Collapse"
           ariaLabelExpand={`Expand ${ariaSubject} tool call`}

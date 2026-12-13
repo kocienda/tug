@@ -955,7 +955,7 @@ function OverviewPostRowBody({
             density="compact"
             {...overviewAttribution(post, formats)}
             body={<OverviewPostBody post={post} bodyRef={bodyRef} />}
-            controls={
+            trailing={
               <>
                 {chipRefs.length > 0 ? (
                   // Its OWN row, and ABOVE the Z1B: these atoms are the end of

@@ -1754,8 +1754,8 @@ export function LayoutContent(
             className="layouts-mixer-caption"
           />
           <TugBlockFoldCue
-            collapsed={!mixerOpen}
-            onToggle={toggleMixer}
+            open={mixerOpen}
+            onOpenChange={(open) => toggleMixer(!open)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
             ariaLabelExpand="Show the layout options"

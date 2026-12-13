@@ -1151,8 +1151,8 @@ export const DiffBlock: React.FC<DiffBlockProps> = ({
       <TugBlockFoldCue
         className="tugx-diff-fold-cue"
         data-slot="diff-fold-cue"
-        collapsed={collapsed}
-        onToggle={setCollapsed}
+        open={!collapsed}
+        onOpenChange={(open) => setCollapsed(!open)}
         collapsedLabel={cueLabel}
         ariaLabelCollapse="Collapse diff"
         ariaLabelExpand="Expand diff"

@@ -318,18 +318,18 @@ export interface TugPopupListRowProps {
   label: React.ReactNode;
   /**
    * Optional preview cell (col 2); empty on summary rows. A row with no
-   * preview and no badge is a summary row, and its `hint` is a note that
+   * preview and no badge is a summary row, and its `description` is a note that
    * spans the preview and annotation tracks, right-aligned, so a long note
    * never widens the annotation track the badges sit in.
    */
   preview?: React.ReactNode;
-  /** Right-aligned annotation (col 3): a badge, or a muted hint. */
+  /** Right-aligned annotation (col 3): a badge, or a muted description. */
   badge?: React.ReactNode;
   /**
-   * Muted hint text for col 3 when no `badge` is supplied; on a summary
+   * Muted secondary text for col 3 when no `badge` is supplied; on a summary
    * row (no `preview`, no `badge`) it spans cols 2–3 instead.
    */
-  hint?: React.ReactNode;
+  description?: React.ReactNode;
   /** Right-aligned emphasized value (col 4). */
   value: string;
   /**
@@ -350,18 +350,18 @@ export function TugPopupListRow({
   label,
   preview,
   badge,
-  hint,
+  description,
   value,
   heading = false,
 }: TugPopupListRowProps): React.ReactElement {
   // A summary row's note takes the preview's room as well as the
   // annotation's, so the annotation track is sized by badges alone and
   // the preview track keeps the width a prompt needs.
-  if (!heading && preview === undefined && badge === undefined && hint !== undefined) {
+  if (!heading && preview === undefined && badge === undefined && description !== undefined) {
     return (
       <div className="tug-popup-list-row" data-slot="tug-popup-list-row">
         <span className="tug-popup-list-row-label">{label}</span>
-        <span className="tug-popup-list-row-note">{hint}</span>
+        <span className="tug-popup-list-row-note">{description}</span>
         <span className="tug-popup-list-row-value">{value}</span>
       </div>
     );
@@ -371,7 +371,7 @@ export function TugPopupListRow({
       <div className="tug-popup-list-row" data-slot="tug-popup-list-row" data-heading="true">
         <span className="tug-popup-list-row-heading">{label}</span>
         <span className="tug-popup-list-row-annotation">
-          {badge !== undefined ? badge : hint !== undefined ? hint : null}
+          {badge !== undefined ? badge : description !== undefined ? description : null}
         </span>
         <span className="tug-popup-list-row-value">{value}</span>
       </div>
@@ -382,7 +382,7 @@ export function TugPopupListRow({
       <span className="tug-popup-list-row-label">{label}</span>
       <span className="tug-popup-list-row-preview">{preview ?? null}</span>
       <span className="tug-popup-list-row-annotation">
-        {badge !== undefined ? badge : hint !== undefined ? hint : null}
+        {badge !== undefined ? badge : description !== undefined ? description : null}
       </span>
       <span className="tug-popup-list-row-value">{value}</span>
     </div>
@@ -445,17 +445,17 @@ export const TugPopupListItem = React.forwardRef<
 export interface TugPopupListItemTextProps {
   /** Line 1 — the item's description; ellipsized at the row width. */
   primary: React.ReactNode;
-  /** Line 2 — muted meta line (addresses, kind, elapsed); optional. */
-  meta?: React.ReactNode;
+  /** Line 2 — muted secondary line (addresses, kind, elapsed); optional. */
+  description?: React.ReactNode;
 }
 
 /**
  * Two-line item text block: an ellipsized primary line over an
- * optional muted meta line. Lives in an item row's middle column.
+ * optional muted description line. Lives in an item row's middle column.
  */
 export function TugPopupListItemText({
   primary,
-  meta,
+  description,
 }: TugPopupListItemTextProps): React.ReactElement {
   return (
     <div
@@ -463,8 +463,8 @@ export function TugPopupListItemText({
       data-slot="tug-popup-list-item-text"
     >
       <span className="tug-popup-list-item-primary">{primary}</span>
-      {meta !== undefined ? (
-        <span className="tug-popup-list-item-meta">{meta}</span>
+      {description !== undefined ? (
+        <span className="tug-popup-list-item-meta">{description}</span>
       ) : null}
     </div>
   );

@@ -35,8 +35,8 @@
  *
  * The variable parts the consumer provides are minimal:
  *
- *  - `collapsed` — current state.
- *  - `onToggle(next)` — called with the new collapsed value. The
+ *  - `open` — current state: `true` when the block's body is shown.
+ *  - `onOpenChange(next)` — called with the new open value. The
  *    affordance has already dispatched the disengage event and
  *    routed the call through the position-stable wrapper; the
  *    consumer's callback just owns its own state update +
@@ -51,7 +51,7 @@
  *
  * Laws: [L03] `usePositionStableClick` honors the layout-effect
  *       registration contract internally; [L06] the chevron icon
- *       is a render-time JSX choice driven by the `collapsed` prop
+ *       is a render-time JSX choice driven by the `open` prop
  *       (data, not appearance — the chevron *direction* is
  *       state-derived structure, not a CSS-only visual).
  *
@@ -95,10 +95,10 @@ export interface TugBlockFoldCueProps
     | "focusOrder"
     | "className"
   > {
-  /** Current collapsed state. */
-  collapsed: boolean;
+  /** Whether the block's body is shown; `false` is collapsed. */
+  open: boolean;
   /**
-   * Called with the new collapsed value. The affordance has
+   * Called with the new open value. The affordance has
    * already:
    *  - Released the host scroller's follow-bottom lock via
    *    `useScroller().disengage("block-fold")`.
@@ -109,7 +109,7 @@ export interface TugBlockFoldCueProps
    * mutation (controlled vs uncontrolled), first-responder
    * promotion via the chain manager, host-notification callbacks.
    */
-  onToggle: (next: boolean) => void;
+  onOpenChange: (open: boolean) => void;
   /**
    * Label shown while the block is COLLAPSED — typically a formatted
    * count of what is hidden ("8 hunks", "22 more lines", "3 nested
@@ -195,7 +195,7 @@ export interface TugBlockFoldCueProps
    * wraps the {@link TugPushButton} itself, which does forward its ref.
    *
    * The phrase should say what the press WOULD do, so it changes with
-   * `collapsed` — the caller authors both faces. A `disabled` cue is
+   * `open` — the caller authors both faces. A `disabled` cue is
    * DOM-disabled and takes no pointer events, so it shows no bubble.
    */
   tooltip?: React.ReactNode;
@@ -206,8 +206,8 @@ export interface TugBlockFoldCueProps
 // ---------------------------------------------------------------------------
 
 export function TugBlockFoldCue({
-  collapsed,
-  onToggle,
+  open,
+  onOpenChange,
   collapsedLabel,
   expandedLabel,
   ariaLabelCollapse,
@@ -224,6 +224,7 @@ export function TugBlockFoldCue({
   ...rest
 }: TugBlockFoldCueProps): React.ReactElement {
   const buttonRef = React.useRef<HTMLButtonElement | null>(null);
+  const collapsed = !open;
 
   const scrollport = useOuterScrollport();
   const scrollportRef = React.useRef<HTMLElement | null>(null);
@@ -240,26 +241,26 @@ export function TugBlockFoldCue({
   const scroller = useScroller();
 
   // [L07] — the click handler is `useCallback` over the stable
-  // `scroller` singleton and reads `collapsed` + `onToggle` through
+  // `scroller` singleton and reads `open` + `onOpenChange` through
   // latest-refs mirrored via `useLayoutEffect`. This avoids the
   // deps-array pattern's closure-recreation churn AND matches the
   // literal wording of L07 ("Every action handler must access current
   // state through refs or stable singletons, never stale
-  // closures"). The consumer's `onToggle` may itself be deps-based
+  // closures"). The consumer's `onOpenChange` may itself be deps-based
   // (e.g., FileBlock's `handleFoldToggle` recreates when
   // `chainManager` changes); the mirror picks up the latest
   // reference at every commit.
-  const collapsedRef = React.useRef(collapsed);
+  const openRef = React.useRef(open);
   React.useLayoutEffect(() => {
-    collapsedRef.current = collapsed;
-  }, [collapsed]);
-  const onToggleRef = React.useRef(onToggle);
+    openRef.current = open;
+  }, [open]);
+  const onOpenChangeRef = React.useRef(onOpenChange);
   React.useLayoutEffect(() => {
-    onToggleRef.current = onToggle;
-  }, [onToggle]);
+    onOpenChangeRef.current = onOpenChange;
+  }, [onOpenChange]);
 
   const handleClick = React.useCallback(() => {
-    // Release follow-bottom BEFORE calling onToggle so the host
+    // Release follow-bottom BEFORE calling onOpenChange so the host
     // stops pinning before React commits the new cell height; the
     // subsequent ResizeObserver flush then finds `shouldAutoPin`
     // false and bails out of `pinToBottom`. `useScroller()` resolves
@@ -270,7 +271,7 @@ export function TugBlockFoldCue({
     // Skipped only when `stabilizeScroll` is off (a host-less gallery
     // composition), where the disengage would be a no-op anyway.
     if (stabilizeScroll) scroller.disengage("block-fold");
-    onToggleRef.current(!collapsedRef.current);
+    onOpenChangeRef.current(!openRef.current);
   }, [scroller, stabilizeScroll]);
 
   // Resolve the visible label and, when the two fold states read

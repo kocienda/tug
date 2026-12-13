@@ -777,7 +777,7 @@ const UserMessageCell = React.memo(function UserMessageCell({
               />
             </>
           }
-          controls={
+          trailing={
             (() => {
               // Z1B — always-mounted status / end-state row. The
               // user half shows its end-state immediately: a static
@@ -896,7 +896,7 @@ const GhostRowCell = React.memo(function GhostRowCell({
             />
           </>
         }
-        controls={
+        trailing={
           // `TugIconButton` is focus-refusing — un-sending a queued
           // message must not steal focus from an editor the user may
           // be composing in. `cancelQueuedSend` removes this one entry
@@ -1233,7 +1233,7 @@ const ShellTurnCell = React.memo(function ShellTurnCell({
         // beneath the block, exactly where a Claude turn shows its OK/Error
         // badge + timing. A git row shows none: `exit 0 · 0ms` says nothing
         // about a commit that the receipt above doesn't already say.
-        controls={isReceiptRow ? undefined : <SessionZ1B participant="shell" turn={turn} />}
+        trailing={isReceiptRow ? undefined : <SessionZ1B participant="shell" turn={turn} />}
       />
     </div>
     {menu}
@@ -1365,7 +1365,7 @@ const RefsTurnCell = React.memo(function RefsTurnCell({
         }
         // Z1B end-state row ([D111]) — the run's badge + duration, beneath the
         // block, exactly where a shell exchange shows its exit badge.
-        controls={<SessionZ1B participant="refs" turn={turn} />}
+        trailing={<SessionZ1B participant="refs" turn={turn} />}
       />
     </div>
     {menu}
@@ -2348,7 +2348,7 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
                 <SessionZ1C codeSessionStore={codeSessionStore} />
               ) : null
             }
-            controls={
+            trailing={
               (() => {
                 // Z1B — committed-end-state aggregate per [D19].
                 // Rendered only when the turn has committed; the

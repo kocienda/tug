@@ -7,57 +7,15 @@
  * mount the same row. Neither is restated here — a mount site that re-types a
  * component's type has already drifted, whatever numbers it writes.
  *
- * What is left is the two things a commit's tier genuinely owns: the ink the
- * borrowed `CommitMetaCell` paints in, and the reserve the pane's control
- * cluster needs back.
+ * What is left is the one thing a commit's tier genuinely owns: the ink the
+ * borrowed `CommitMetaCell` paints in. The reserve the pane's control cluster
+ * needs back, and the grab-dot field, are the frame's.
  *
  * @tug-pairings
  * | Element                     | Surface                          | Role          | Context                        |
  * |-----------------------------|----------------------------------|---------------|--------------------------------|
  * | --tugx-pane-title-fg-active | --tugx-pane-title-bar-bg-active  | informational | the subject and metadata lines |
  */
-
-/* ── Reserving the control cluster ─────────────────────────────────────────
-   `masthead-frame.css` pulls the whole frame out from under the pane's
-   controls with a negative trailing margin, because the cluster occupies only
-   the FIRST chrome band and the lines below it should have the full run. Its
-   comment ends "each line above reserves the cluster back for itself" — these
-   are that reserve, the same two lines the document tier reserves: the name
-   and the description. The third runs the full width. */
-.commit-masthead-row .tug-session-row-name-line,
-.commit-masthead-row .tug-session-row-description {
-  padding-inline-end: calc(
-    var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs)
-  );
-}
-
-/* ── Making room for the grab-dot field ────────────────────────────────────
-   The field itself is drawn in `tug-pane.css`; what belongs here is what it
-   costs this line, beside the reserve it interacts with — the counterpart of
-   the rules the session and document tiers write for theirs.
-
-   A commit card is CONTENT, so it gets the mark: the exclusion is a rail's,
-   and a rail is not dragged by its bar while a commit card is. The subject
-   line's slack lives inside the title's own box, so the grow moves to the
-   field. Scoped to `.commit-masthead-row` and never to
-   `.tug-session-row-name-line` at large: that class is `TugSessionRow`'s and
-   the Cards rail mounts the same component for its session cells.
-
-   The metadata line below keeps its own run untouched — `CommitMetaCell` pins
-   to this tier's trailing edge and the field never reaches it. */
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .commit-masthead-row
-  .tug-session-row-name-line
-  .tug-list-row-title {
-  flex: 0 1 auto;
-}
-
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .commit-masthead-row
-  .tug-session-row-name-line
-  .tug-pane-grab-handle {
-  margin-inline-start: var(--tug-space-md);
-}
 
 /* ── The metadata line ─────────────────────────────────────────────────────
    `CommitMetaCell` is authored for a LIST ROW's trailing edge, where the

@@ -358,8 +358,8 @@ export const SessionThinkingBlock: React.FC<SessionThinkingBlockProps> = ({
             data-slot="session-thinking-block-copy"
           />
           <TugBlockFoldCue
-            collapsed={collapsed}
-            onToggle={handleFold}
+            open={!collapsed}
+            onOpenChange={(open) => handleFold(!open)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
             ariaLabelExpand="Expand thinking"

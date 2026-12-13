@@ -57,7 +57,7 @@ export function GalleryTugEditorContextMenu() {
         <div style={targetStyle} onContextMenu={onContextMenu}>
           <TugLabel size="2xs" volume="calm">Right-click here</TugLabel>
         </div>
-        <TugEditorContextMenu open={at !== null} x={at?.x ?? 0} y={at?.y ?? 0} items={ITEMS} onClose={onClose} />
+        <TugEditorContextMenu open={at !== null} x={at?.x ?? 0} y={at?.y ?? 0} items={ITEMS} onOpenChange={onClose} />
       </div>
     </div>
   );

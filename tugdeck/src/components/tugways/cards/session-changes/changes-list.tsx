@@ -964,8 +964,8 @@ export function ChangesFileRow({
                 />
               ) : null}
               <TugBlockFoldCue
-                collapsed={!expanded}
-                onToggle={(nextCollapsed) => onToggle(!nextCollapsed)}
+                open={expanded}
+                onOpenChange={(open) => onToggle(open)}
                 collapsedLabel="Expand diff"
                 ariaLabelExpand={`Show diff for ${file.path}`}
                 ariaLabelCollapse={`Hide diff for ${file.path}`}

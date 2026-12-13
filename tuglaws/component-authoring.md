@@ -203,7 +203,7 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Size | `TugSize = "2xs" \| "xs" \| "sm" \| "md" \| "lg" \| "xl" \| "2xl"`, default `md` | local `Tug<X>Size` literal unions |
 | Density | `TugDensity = "regular" \| "compact"`, default `regular` | `cozy`, `comfortable`, `detailed` |
 | Icon | `icon?: React.ReactNode` | string icon names |
-| Presence | `open` / `onOpenChange`, and `defaultOpen` where the component can hold the state itself | `visible`, `onVisibleChange`; `expanded`, `defaultExpanded` and `onToggle` on `TugFoldHeader` |
+| Presence | `open` / `onOpenChange`, and `defaultOpen` where the component can hold the state itself | `visible`, `onVisibleChange`; `expanded`, `defaultExpanded` and `onToggle` on `TugFoldHeader`; `collapsed` and `onToggle` on `TugBlockFoldCue`; `onClose` on `TugEditorContextMenu` |
 | Accessible name | `"aria-label"` | `ariaLabel` as a prop |
 | Secondary text | `description` — the muted line under or after an item's name | `subtitle`; `subject` and `meta` on `TugQuietLine`; `meta` on `TugPopupListItemText`; `hint` on `TugPopupListRow`; `detail` on `TugInlineAlert`; `qualifier` |
 | Chain dispatch | `action?: TugAction`, `value?: unknown`, `target?: string`, `senderId?: string` | `dispatch: ActionEvent`; `action` as a `ReactNode` (a trailing slot is `trailing`); `action` as a `{label, onPress}` object (that is `button`) |

@@ -194,7 +194,7 @@ export function GalleryAccordion() {
                 key={section}
                 value={section}
                 trigger={section}
-                controls={<HeaderCountControl testId={`accordion-outline-control-${section}`} />}
+                trailing={<HeaderCountControl testId={`accordion-outline-control-${section}`} />}
               >
                 {section === "archive" ? (
                   <TugAccordion type="multiple" chevron="leading" density="compact" variant="plain" contentInset="none">
@@ -209,7 +209,7 @@ export function GalleryAccordion() {
                       trigger="Older"
                       fill="controls"
                       empty
-                      controls={<HeaderCountControl testId="accordion-outline-control-older" />}
+                      trailing={<HeaderCountControl testId="accordion-outline-control-older" />}
                     >
                       {null}
                     </TugAccordionItem>

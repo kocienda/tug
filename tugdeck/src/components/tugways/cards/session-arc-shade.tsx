@@ -585,6 +585,7 @@ export function SessionArcShade({
           <footer className="session-arc-shade-foot" data-slot="session-arc-shade-foot">
             <TugPushButton
               size="sm"
+              minWidth="action"
               emphasis="primary"
               role="action"
               focusGroup={focusGroup}

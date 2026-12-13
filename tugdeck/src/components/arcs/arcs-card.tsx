@@ -292,7 +292,7 @@ function ArcRowItem({ itemId, row, open }: { itemId: string; row: ArcRow; open: 
           {open ? `Hide steps for arc ${entry.display_name}` : `Show steps for arc ${entry.display_name}`}
         </span>
       }
-      controls={
+      trailing={
         <span
           className="arcs-block"
           data-slot="arcs-row"
@@ -381,7 +381,7 @@ function PlanRowItem({ itemId, row }: { itemId: string; row: DocumentArcRow }): 
       fill="controls"
       empty
       trigger={<span className="arcs-sr">{`Plan ${entry.display_name}`}</span>}
-      controls={
+      trailing={
         <span
           className="arcs-block"
           data-slot="arc-document-row"
@@ -996,7 +996,7 @@ function ArcsClosedItem({
       data-open={setOf(port.open, closedSet(slot)).includes(cycle.id) || undefined}
       fill="controls"
       trigger={<span className="arcs-sr">{`Cycle ${cycle.name}`}</span>}
-      controls={
+      trailing={
         <span className="arcs-closed-row" data-slot="arcs-closed-row">
           <span className="arcs-shelved-line">
             <CycleNameAtom

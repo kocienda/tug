@@ -35,7 +35,7 @@ const LOG = Array.from({ length: 14 }, (_, i) => `12:0${i % 10} step ${i + 1} re
 
 const GRID_ROWS = [
   <TugPopupListRow key="model" label="Model" value="opus" />,
-  <TugPopupListRow key="effort" label="Effort" value="high" hint="set by the arc" />,
+  <TugPopupListRow key="effort" label="Effort" value="high" description="set by the arc" />,
   <TugPopupListRow key="tokens" label="Tokens" value="32.5k" />,
 ];
 const GRID_SUMMARY = [<TugPopupListRow key="total" label="Window" value="200k" />];
@@ -56,7 +56,7 @@ export function GalleryTugPopupList() {
                   indicator={item.done ? <CircleCheck size={12} /> : <Circle size={12} />}
                   trailing={<TugLabel size="2xs" volume="calm">open</TugLabel>}
                 >
-                  <TugPopupListItemText primary={item.name} meta={item.meta} />
+                  <TugPopupListItemText primary={item.name} description={item.meta} />
                 </TugPopupListItem>
               ))}
             </TugPopupListScroller>

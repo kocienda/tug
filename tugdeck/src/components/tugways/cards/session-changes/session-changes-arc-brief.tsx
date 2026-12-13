@@ -184,8 +184,8 @@ function ClusterRow({
               label={`Open the ${dir} diff in a card`}
             />
             <TugBlockFoldCue
-              collapsed={!expanded}
-              onToggle={onToggle}
+              open={expanded}
+              onOpenChange={onToggle}
               collapsedLabel="Expand"
               ariaLabelExpand={`Show the files under ${dir}`}
               ariaLabelCollapse={`Hide the files under ${dir}`}
@@ -345,8 +345,8 @@ export function SessionChangesArcBrief({
                       label={`Open the ${entry.display_name} arc diff in a card`}
                     />
                     <TugBlockFoldCue
-                      collapsed={!filesOpen}
-                      onToggle={(nextCollapsed) => setFilesOpen(!nextCollapsed)}
+                      open={filesOpen}
+                      onOpenChange={setFilesOpen}
                       collapsedLabel="Expand"
                       ariaLabelExpand="Show the changed files"
                       ariaLabelCollapse="Hide the changed files"
@@ -408,8 +408,8 @@ export function SessionChangesArcBrief({
               trailing={
                 <span className="arc-fold-trailing" onClick={(event) => event.stopPropagation()}>
                   <TugBlockFoldCue
-                    collapsed={!roundsOpen}
-                    onToggle={(nextCollapsed) => setRoundsOpen(!nextCollapsed)}
+                    open={roundsOpen}
+                    onOpenChange={setRoundsOpen}
                     collapsedLabel="Expand"
                     ariaLabelExpand="Show the rounds"
                     ariaLabelCollapse="Hide the rounds"
@@ -468,8 +468,8 @@ export function SessionChangesArcBrief({
                 trailing={
                   <span className="arc-fold-trailing" onClick={(event) => event.stopPropagation()}>
                     <TugBlockFoldCue
-                      collapsed={!bodyOpen}
-                      onToggle={(nextCollapsed) => setBodyOpen(!nextCollapsed)}
+                      open={bodyOpen}
+                      onOpenChange={setBodyOpen}
                       collapsedLabel="Expand"
                       ariaLabelExpand="Show the full message"
                       ariaLabelCollapse="Hide the full message"

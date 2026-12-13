@@ -473,6 +473,11 @@ describe("V02 vocabulary winners", () => {
       "a props interface declares `emphasis` where the vocabulary says `volume`",
     ]);
     expect(checkVocabularyWinners(`${TW}/tug-badge.tsx`, source)).toEqual([]);
+    const detail = "export interface TugXProps {\n  detail?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-inline-alert.tsx`, detail).map((v) => v.detail)).toEqual([
+      "a props interface declares `detail` where the vocabulary says `description`",
+    ]);
+    expect(checkVocabularyWinners(`${TW}/tug-step-row.tsx`, detail)).toEqual([]);
   });
 
   test("a non-primitive and a JSDoc line pass", () => {

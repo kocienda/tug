@@ -805,6 +805,7 @@ function CompactionOccupant({
           emphasis="primary"
           role="action"
           size="sm"
+          minWidth="action"
           focusGroup={COMPACTION_CANCEL_FOCUS_GROUP}
           focusOrder={0}
           persistentDefaultRing

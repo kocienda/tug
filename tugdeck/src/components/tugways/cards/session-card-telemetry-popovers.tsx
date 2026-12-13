@@ -1013,7 +1013,7 @@ function SessionTimeBody({
     <TugPopupListRow
       key="turns"
       label="turns"
-      hint={
+      description={
         reading.medianTurnMs !== null
           ? `median ${formatTimeAlwaysHours(reading.medianTurnMs)}${reading.slowestRow !== null ? ` · slowest ${sessionRowAddress(reading.slowestRow, transcript, turnNumberBase).split("/")[0]}` : ""}`
           : undefined
@@ -1023,7 +1023,7 @@ function SessionTimeBody({
     <TugPopupListRow
       key="session"
       label="session"
-      hint={[
+      description={[
         live ? "working so far, incl. current" : "working so far",
         // A partial load is labelled, not completed.
         ...(reading.sinceTurn !== null ? [`since turn ${reading.sinceTurn}`] : []),
@@ -1037,7 +1037,7 @@ function SessionTimeBody({
       <TugPopupListRow
         key="longest"
         label="longest call"
-        hint={
+        description={
           // The command clips; the turn address after it stays whole.
           <span className="session-time-call-note">
             <span className="session-time-call-note-command">{sessionCallText(c)}</span>
@@ -1371,7 +1371,7 @@ function ArcTimeBody({
           }
           preview={<RequestPreview turn={transcript[t.index]} />}
           badge={<TurnEndStateBadge turn={transcript[t.index]} />}
-          hint={t.wholeMs !== null ? `of ${formatTimeAlwaysHours(t.wholeMs)}` : undefined}
+          description={t.wholeMs !== null ? `of ${formatTimeAlwaysHours(t.wholeMs)}` : undefined}
           value={turnHasTiming(transcript[t.index]) ? formatTimeAlwaysHours(t.activeMs) : "—"}
         />
       ),
@@ -1402,7 +1402,7 @@ function ArcTimeBody({
           </span>
         }
         preview={<span className="session-time-arc-meta">{meta}</span>}
-        hint={hint}
+        description={hint}
         value={value}
       />,
     );
@@ -1510,7 +1510,7 @@ function ArcTimeBody({
             </span>
           }
           preview={<span className="session-time-arc-mark">between steps</span>}
-          hint={plural(item.turns.length, "turn")}
+          description={plural(item.turns.length, "turn")}
           value={formatTimeAlwaysHours(item.activeMs)}
         />,
       );
@@ -1535,7 +1535,7 @@ function ArcTimeBody({
                 {p.projectedMs !== null ? <ArcStepBar ms={p.projectedMs} scaleMs={scaleMs} tone="projected" /> : null}
               </span>
             }
-            hint={p.projectedMs !== null ? "projected" : undefined}
+            description={p.projectedMs !== null ? "projected" : undefined}
             value={p.projectedMs !== null ? approxTime(p.projectedMs) : "—"}
           />,
         );
@@ -1549,7 +1549,7 @@ function ArcTimeBody({
       <TugPopupListRow
         key="steps"
         label="steps"
-        hint={
+        description={
           reading.medianStepMs !== null
             ? `median ${formatTimeAlwaysHours(reading.medianStepMs)}${reading.slowestStep !== null ? ` · slowest #${reading.slowestStep}` : ""}`
             : undefined
@@ -1562,7 +1562,7 @@ function ArcTimeBody({
     <TugPopupListRow
       key="arc"
       label="arc"
-      hint={[
+      description={[
         inflight !== null ? "so far, incl. current" : "so far",
         ...(turnNumberBase > 0 ? ["loaded turns only"] : []),
       ].join(" · ")}
@@ -1571,7 +1571,7 @@ function ArcTimeBody({
     <TugPopupListRow
       key="projected"
       label="projected"
-      hint={arcProjectionHint(reading)}
+      description={arcProjectionHint(reading)}
       value={reading.projectedTotalMs !== null ? approxTime(reading.projectedTotalMs) : "—"}
     />,
   );
@@ -2225,7 +2225,7 @@ function DarkCallRows({
         >
           <TugPopupListItemText
             primary={gap.head}
-            meta={`${formatDurationMs(gap.wallMs)} · no report`}
+            description={`${formatDurationMs(gap.wallMs)} · no report`}
           />
         </TugPopupListItem>
       ))}
@@ -2339,7 +2339,7 @@ function JobRow({
     </>
   );
   const textBlock = (
-    <TugPopupListItemText primary={<TugInlineMarkdown text={description} />} meta={meta} />
+    <TugPopupListItemText primary={<TugInlineMarkdown text={description} />} description={meta} />
   );
   const action =
     job.status === "running" && onStopJob !== undefined ? (
@@ -2557,7 +2557,7 @@ export function JobsPopoverContent({
       >
         <TugPopupListItemText
           primary={<TugInlineMarkdown text={goal.condition} />}
-          meta={
+          description={
             goal.latestReason !== null ? (
               <span className="session-work-popover-goal-reason">
                 {`${goal.turnsEvaluated} evaluated · ${goal.latestReason}`}

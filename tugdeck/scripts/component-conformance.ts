@@ -557,7 +557,9 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   { name: "meta", winner: "description" },
   { name: "hint", winner: "description" },
   { name: "qualifier", winner: "description" },
-  { name: "detail", winner: "description", file: `${TUGWAYS}/tug-step-row.tsx` },
+  // The table removes `detail` on `TugInlineAlert` alone: `TugStepRow` keeps it
+  // ("Step detail"), a node a host paints a fast-changing figure into.
+  { name: "detail", winner: "description", file: `${TUGWAYS}/tug-inline-alert.tsx` },
   { name: "accessory", winner: "trailing" },
   { name: "controls", winner: "trailing", type: /ReactNode/ },
   { name: "trailingContent", winner: "trailing" },
@@ -567,6 +569,8 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   { name: "emphasis", winner: "volume", file: `${TUGWAYS}/tug-label.tsx` },
   { name: "emphasis", winner: "variant", file: `${TUGWAYS}/tug-radio-group.tsx` },
   { name: "title", winner: "tooltip", file: `${TUGWAYS}/tug-icon-button.tsx` },
+  { name: "collapsed", winner: "open", file: `${TUGWAYS}/tug-block-fold-cue.tsx` },
+  { name: "onToggle", winner: "onOpenChange", file: `${TUGWAYS}/tug-block-fold-cue.tsx` },
 ];
 
 /** Every spelling of a saved-state key but the winner. */

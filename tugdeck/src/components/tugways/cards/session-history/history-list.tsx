@@ -342,8 +342,8 @@ export function HistoryCommitRow({
                 subject={commit.subject}
               />
               <TugBlockFoldCue
-                collapsed={!expanded}
-                onToggle={(nextCollapsed) => setExpanded(!nextCollapsed)}
+                open={expanded}
+                onOpenChange={setExpanded}
                 collapsedLabel="Expand commit"
                 ariaLabelExpand={`Show detail for ${commit.subject}`}
                 ariaLabelCollapse={`Hide detail for ${commit.subject}`}

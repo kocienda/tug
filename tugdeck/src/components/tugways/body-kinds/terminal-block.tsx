@@ -879,8 +879,8 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
         <TugBlockFoldCue
           className="tugx-term-fold-cue"
           data-slot="terminal-fold-cue"
-          collapsed={collapsed}
-          onToggle={handleFoldToggle}
+          open={!collapsed}
+          onOpenChange={(open) => handleFoldToggle(!open)}
           collapsedLabel={cueCollapsedLabel}
           expandedLabel="Collapse"
           ariaLabelCollapse="Collapse terminal output"

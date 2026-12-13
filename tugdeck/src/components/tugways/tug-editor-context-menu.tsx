@@ -324,8 +324,11 @@ export interface TugEditorContextMenuProps
    * `<TugEditorContextMenu />`.
    */
   items: TugEditorContextMenuEntry[];
-  /** Called when the menu should close (Escape, outside click, or after a selection). */
-  onClose: () => void;
+  /**
+   * Called with `false` when the menu should close (Escape, outside click, or
+   * after a selection); the host owns `open`.
+   */
+  onOpenChange: (open: boolean) => void;
   /**
    * What this menu is about, when it is about something the user can see:
    * the element a whole-entity press settled on, or the range a selection
@@ -361,7 +364,7 @@ function isActionable(entry: TugEditorContextMenuEntry): entry is TugEditorConte
 }
 
 export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorContextMenuProps>(function TugEditorContextMenu(
-  { open, x, y, items, onClose, referent = null, className, ...rest },
+  { open, x, y, items, onOpenChange, referent = null, className, ...rest },
   ref,
 ) {
   // Targeted dispatch to the parent responder — the consumer that
@@ -384,7 +387,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   // All transient UI state lives in refs with direct DOM mutation [L06].
   // The only React state is `open` (mount/unmount lifecycle) via the prop.
   const itemsRef = useRef(items);
-  const onCloseRef = useRef(onClose);
+  const onOpenChangeRef = useRef(onOpenChange);
   // Keyboard-selected item's index in `items` (the item painted via
   // data-highlighted). An index rather than an action name, because a menu
   // may offer one action several times over, each row carrying its own
@@ -399,14 +402,14 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
   const blinkingRef = useRef(false);
 
   useLayoutEffect(() => { itemsRef.current = items; }, [items]);
-  useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useLayoutEffect(() => { onOpenChangeRef.current = onOpenChange; }, [onOpenChange]);
 
-  // Stable close request: imperatively hide the menu then fire `onClose`. Used by
+  // Stable close request: imperatively hide the menu then fire `onOpenChange(false)`. Used by
   // the engine's Escape ladder (the trap's `onEscapeDismiss`) and the Escape keydown.
   const requestClose = useCallback(() => {
     const menu = menuRef.current;
     if (menu) menu.style.display = "none";
-    onCloseRef.current();
+    onOpenChangeRef.current(false);
   }, []);
 
   // Engine focus trap ([Q02]): the hand-rolled editor context menu joins
@@ -555,7 +558,7 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
       try {
         continuation?.();
       } finally {
-        onCloseRef.current();
+        onOpenChangeRef.current(false);
       }
     });
   }, [dispatchForContinuation]);
@@ -698,13 +701,13 @@ export const TugEditorContextMenu = React.forwardRef<HTMLDivElement, TugEditorCo
       // React 19 concurrent batching.
       const menu = menuRef.current;
       if (menu) menu.style.display = "none";
-      onCloseRef.current();
+      onOpenChangeRef.current(false);
     };
 
     const dismiss = () => {
       const menu = menuRef.current;
       if (menu) menu.style.display = "none";
-      onCloseRef.current();
+      onOpenChangeRef.current(false);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {

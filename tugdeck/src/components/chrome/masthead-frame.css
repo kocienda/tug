@@ -211,4 +211,55 @@
   );
 }
 
+/* ── Reserving the control cluster ─────────────────────────────────────────
+   The frame above pulls itself out from under the pane's controls with a
+   negative trailing margin, because the cluster occupies only the FIRST chrome
+   band and the lines below it should have the full run. These are the lines
+   that reserve the cluster back: the name and the description, which share
+   its band. The third runs the full width, which is the whole point of the
+   pull.
+
+   The reserve is the cluster the pane measures plus one gap of air. Stated
+   once for every masthead; the session tier adds its two terms in
+   `session-masthead.css` — the name line gives back the trailing inset that
+   seats its tape, and the description clears the tape rather than the
+   cluster. */
+.tug-masthead-frame-row .tug-session-row-name-line,
+.tug-masthead-frame-row .tug-session-row-description {
+  padding-inline-end: calc(
+    var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs)
+  );
+}
+
+/* ── Making room for the grab-dot field ────────────────────────────────────
+   The field itself is drawn in `tug-pane.css`; what belongs here is what it
+   costs the name line, beside the reserve it interacts with.
+
+   The run between the name and the `…` is slack INSIDE the title's own box,
+   held open by a `flex: 1 1 auto` title, so putting the field in it means
+   handing the grow from the title to the field. Scoped to the masthead's row
+   and never to `.tug-session-row-name-line` at large: that class is
+   `TugSessionRow`'s, and the Cards rail mounts the same component for its
+   session cells. A rail is not dragged by its bar, so a sidebar title bar is
+   left out.
+
+   Only the NAME line. The description shares the reserve but not the mark —
+   the field is a drag affordance for the bar, and the bar's lead line is where
+   a reader looks for the card's own furniture. A long name elides against what
+   the field leaves it, at rest as much as on hover; the handle's
+   `min-inline-size` in `tug-pane.css` is the floor it elides against. */
+.tug-pane-title-bar:not([data-role="sidebar"])
+  .tug-masthead-frame-row
+  .tug-session-row-name-line
+  .tug-list-row-title {
+  flex: 0 1 auto;
+}
+
+.tug-pane-title-bar:not([data-role="sidebar"])
+  .tug-masthead-frame-row
+  .tug-session-row-name-line
+  .tug-pane-grab-handle {
+  margin-inline-start: var(--tug-space-md);
+}
+
 

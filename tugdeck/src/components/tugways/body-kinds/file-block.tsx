@@ -855,8 +855,8 @@ export const FileBlock: React.FC<FileBlockProps> = ({
         <TugBlockFoldCue
           className="tugx-file-fold-cue"
           data-slot="file-fold-cue"
-          collapsed={collapsed}
-          onToggle={setCollapsed}
+          open={!collapsed}
+          onOpenChange={(open) => setCollapsed(!open)}
           collapsedLabel={cueLabel}
           ariaLabelCollapse="Collapse file"
           ariaLabelExpand="Expand file"

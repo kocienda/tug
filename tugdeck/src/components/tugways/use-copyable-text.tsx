@@ -225,7 +225,7 @@ export function useCopyableText({
         x={menuState?.x ?? 0}
         y={menuState?.y ?? 0}
         items={menuItems}
-        onClose={closeMenu}
+        onOpenChange={closeMenu}
       />
     </ResponderScope>
   ) : null;

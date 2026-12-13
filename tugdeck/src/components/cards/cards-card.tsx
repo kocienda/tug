@@ -572,8 +572,8 @@ const GroupHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
         <span className="cards-header-fold-scope" data-activate="">
           <TugBlockFoldCue
             className="cards-header-fold"
-            collapsed={row.collapsed}
-            onToggle={() => ctx.onToggleGroup(row.spaceId, row.group)}
+            open={!row.collapsed}
+            onOpenChange={() => ctx.onToggleGroup(row.spaceId, row.group)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
             ariaLabelExpand={`Expand ${title}`}

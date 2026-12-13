@@ -211,8 +211,8 @@ function PathRow({
           <span className="tugx-chart-report-fact">{counted(record.commits, "commit")}</span>
         ) : null}
         <TugBlockFoldCue
-          collapsed={nested === null}
-          onToggle={onToggle}
+          open={nested !== null}
+          onOpenChange={(open) => onToggle(!open)}
           collapsedLabel="Show commits"
           ariaLabelExpand={`Show the commits touching ${record.path}`}
           ariaLabelCollapse={`Hide the commits touching ${record.path}`}

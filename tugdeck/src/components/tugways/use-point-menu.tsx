@@ -5,7 +5,7 @@
  * Six menus — the commit, file and session identity menus, and the space, jot
  * and arc row menus — each held the same skeleton: a `{ x, y } | null` in
  * state, a close that cleared it, an open that stood down when there was no
- * responder chain, and a `TugEditorContextMenu` fed `open`/`x`/`y`/`onClose`
+ * responder chain, and a `TugEditorContextMenu` fed `open`/`x`/`y`/`onOpenChange`
  * from those. This is that skeleton once. What each menu says — its items,
  * its responder, the scope and host it renders inside — stays with the menu,
  * because those are what make it the menu it is.
@@ -106,7 +106,7 @@ export function usePointMenu<T = null>(
       x={anchor?.x ?? 0}
       y={anchor?.y ?? 0}
       items={items}
-      onClose={close}
+      onOpenChange={close}
     />
   );
 

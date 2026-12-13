@@ -3,7 +3,7 @@
  *
  * Renders one participant's contribution to a transcript: a left-aligned
  * icon column, then a body column with bold identifier + optional small
- * timestamp, the body slot, and an optional controls slot beneath. Slack-
+ * timestamp, the body slot, and an optional trailing slot beneath. Slack-
  * style — no per-row container, no chat bubbles, no left-vs-right
  * alignment by speaker.
  *
@@ -12,7 +12,7 @@
  * cascade onto `--tugx-transcript-*` tokens — adding a participant is a
  * token + a registry entry, never a primitive edit.
  *
- * `body` and `controls` are `React.ReactNode` slots; the primitive imposes
+ * `body` and `trailing` are `React.ReactNode` slots; the primitive imposes
  * no opinion on text rendering. Consumers pass markdown views, atom-flavored
  * text, or structured renderers as the situation calls for.
  *
@@ -189,12 +189,12 @@ export interface TugTranscriptEntryProps
   body: React.ReactNode;
   /**
    * Optional in-flight indicator slot, sandwiched between the body and
-   * the `controls` slot. Used by transcript hosts to mount per-row
+   * the `trailing` slot. Used by transcript hosts to mount per-row
    * in-flight chrome (e.g. the Session card's `SessionZ1C` indicator) on the
    * row that is currently the in-flight tip; every other row passes
    * `undefined` / `null` and the slot consumes no vertical space.
    *
-   * Two slots — `inflightFooter` and `controls` — instead of a single
+   * Two slots — `inflightFooter` and `trailing` — instead of a single
    * multiplexed footer because the two carry disjoint chromes with
    * independent lifecycles: in-flight indicator vs. committed
    * end-state. Keeping them separate means neither has to know about
@@ -202,7 +202,7 @@ export interface TugTranscriptEntryProps
    */
   inflightFooter?: React.ReactNode;
   /** Optional trailing affordance row beneath the body (badges, copy button, etc.). */
-  controls?: React.ReactNode;
+  trailing?: React.ReactNode;
   /** Forwarded class name for consumer overrides. */
   className?: string;
   /**
@@ -730,7 +730,7 @@ export const TugTranscriptEntry = React.forwardRef<HTMLDivElement, TugTranscript
     mark,
     body,
     inflightFooter,
-    controls,
+    trailing,
     className,
     density = "regular",
     ...rest
@@ -801,8 +801,8 @@ export const TugTranscriptEntry = React.forwardRef<HTMLDivElement, TugTranscript
               {inflightFooter}
             </div>
           )}
-          {controls !== undefined && (
-            <div className="tug-transcript-entry__controls">{controls}</div>
+          {trailing !== undefined && (
+            <div className="tug-transcript-entry__controls">{trailing}</div>
           )}
         </div>
       </div>

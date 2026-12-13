@@ -53,60 +53,6 @@
   color: var(--tugx-pane-title-bar-icon-active);
 }
 
-/* ── Reserving the control cluster ─────────────────────────────────────────
-   `masthead-frame.css` pulls the whole frame out from under the pane's controls
-   with a negative trailing margin, because the cluster occupies only the FIRST
-   chrome band and the lines below it should have the full run. Its comment ends
-   "each line above reserves the cluster back for itself" — these are that
-   reserve for the document tier, the counterpart of the two rules
-   `session-masthead.css` writes for the session tier.
-
-   Two lines share the cluster's band, so two lines stop short of it: the name
-   and the description. The third runs the full width, which is the whole point
-   of the frame's pull.
-
-   The session's one extra term does not carry over: there is no trailing-inset
-   compensation, a document masthead setting no trailing inset, having no tape
-   to seat under the controls' ink. What is left — the cluster the pane
-   measures, plus one gap of air — is exactly what the session tier reserves
-   too, now that its telemetry widget stands inside the measured cluster
-   instead of beside it. */
-.card-masthead-row .tug-session-row-name-line,
-.card-masthead-row .tug-session-row-description {
-  padding-inline-end: calc(
-    var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs)
-  );
-}
-
-/* ── Making room for the grab-dot field ────────────────────────────────────
-   The field itself is drawn in `tug-pane.css`; what belongs here is what it
-   costs this line, because the reserve above is the rule it interacts with —
-   the counterpart of the rules `session-masthead.css` and
-   `commit-masthead.css` write for their tiers.
-
-   The run between the name and the `…` is slack inside the TITLE's box, held
-   by a `flex: 1 1 auto` title, so filling it means handing the grow to the
-   field. Scoped to `.card-masthead-row` and never to
-   `.tug-session-row-name-line` at large: that class is `TugSessionRow`'s and
-   the Cards rail mounts the same component for its session cells.
-
-   Only the NAME line. The description shares the reserve above but not the
-   mark — the field is a drag affordance for the bar, and the bar's lead line
-   is where a reader looks for the card's own furniture. */
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .card-masthead-row
-  .tug-session-row-name-line
-  .tug-list-row-title {
-  flex: 0 1 auto;
-}
-
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .card-masthead-row
-  .tug-session-row-name-line
-  .tug-pane-grab-handle {
-  margin-inline-start: var(--tug-space-md);
-}
-
 /* ── A stand-in for the place ───────────────────────────────────────────────
    The second line answers WHERE the document lives, and a card that cannot
    answer it publishes a stand-in rather than nothing ([D132]) — the tier is a

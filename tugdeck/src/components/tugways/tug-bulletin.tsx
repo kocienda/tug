@@ -56,8 +56,8 @@ type SonnerPosition =
   | "top-center"
   | "bottom-center";
 
-function mapPosition(position: TugBulletinProviderProps["position"]): SonnerPosition {
-  switch (position) {
+function mapPosition(placement: TugBulletinProviderProps["placement"]): SonnerPosition {
+  switch (placement) {
     case "top-left":     return "top-left";
     case "bottom-right": return "bottom-right";
     case "bottom-left":  return "bottom-left";
@@ -93,8 +93,8 @@ function mapOptions(options?: BulletinOptions): Record<string, unknown> {
  * ---------------------------------------------------------------------------*/
 
 export interface TugBulletinProviderProps {
-  /** Position of the bulletin stack. @default "top-right" */
-  position?: "top-right" | "top-left" | "bottom-right" | "bottom-left";
+  /** Where the bulletin stack anchors. @default "top-right" */
+  placement?: "top-right" | "top-left" | "bottom-right" | "bottom-left";
   /** The tree the stack is drawn beside. */
   children?: React.ReactNode;
 }
@@ -111,7 +111,7 @@ export interface TugBulletinProviderProps {
  * All visual styling is handled by tug-bulletin.css via the `tug-bulletin`
  * className applied in toastOptions.
  */
-export function TugBulletinProvider({ position = "top-right", children }: TugBulletinProviderProps) {
+export function TugBulletinProvider({ placement = "top-right", children }: TugBulletinProviderProps) {
   return React.createElement(
     React.Fragment,
     null,
@@ -120,7 +120,7 @@ export function TugBulletinProvider({ position = "top-right", children }: TugBul
       "div",
       { className: "tug-bulletin-host", ref: registerBulletinHost },
       React.createElement(Toaster, {
-        position: mapPosition(position),
+        position: mapPosition(placement),
         toastOptions: {
           className: "tug-bulletin",
           unstyled: true,

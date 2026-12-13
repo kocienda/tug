@@ -585,7 +585,7 @@ export function useTextSurfaceContextMenu(
         x={menuState.x}
         y={menuState.y}
         items={items}
-        onClose={closeMenu}
+        onOpenChange={closeMenu}
         referent={menuState.referent}
       />
     ) : null;

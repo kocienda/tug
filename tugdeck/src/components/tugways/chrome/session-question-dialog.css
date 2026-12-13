@@ -160,10 +160,6 @@ body {
   margin-inline-end: var(--tugx-qrow-pad-inline);
 }
 
-.session-question-dialog-actionbar-buttons .tug-button {
-  min-width: var(--tugx-idialog-action-w, 5rem);
-}
-
 /* ---- Wizard rail ----
  *
  * The rail IS the shared `QuestionSummaryList` (its rows + box model live in

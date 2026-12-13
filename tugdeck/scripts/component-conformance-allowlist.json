@@ -246,39 +246,15 @@
     }
   },
   "V02": {
-    "tugdeck/src/components/tugways/tug-step-row.tsx": {
-      "count": 1,
-      "reason": "`detail` is the row's secondary line; renamed to `description` when the row is next reworked"
-    },
     "tugdeck/src/components/tugways/tug-quiet-line.tsx": {
       "count": 2,
-      "reason": "`subject` and `meta` are the line's secondary text; renamed to `description` when the line is next reworked"
-    },
-    "tugdeck/src/components/tugways/tug-popup-list.tsx": {
-      "count": 2,
-      "reason": "`hint` and `meta` are the rows' secondary text; renamed to `description` when the popup list is next reworked"
-    },
-    "tugdeck/src/components/tugways/tug-accordion.tsx": {
-      "count": 1,
-      "reason": "`controls` is the trigger's trailing slot; renamed to `trailing` when the accordion is next reworked"
-    },
-    "tugdeck/src/components/tugways/tug-transcript-entry.tsx": {
-      "count": 1,
-      "reason": "`controls` is the entry's trailing slot; renamed to `trailing` when the entry is next reworked"
-    },
-    "tugdeck/src/components/tugways/tug-bulletin.tsx": {
-      "count": 1,
-      "reason": "`position` becomes `placement`, the pane bulletin's spelling, when the bulletin is next reworked"
+      "reason": "`subject` and `meta` are two slots, the muted text after the label and a second line, and the table removes both in favour of one `description`; which takes it and what the other is called waits on a ruling"
     }
   },
   "L11": {
     "tugdeck/src/components/tugways/tug-popup-menu.tsx": {
       "count": 1,
       "reason": "a private choice reports by `onSelect` under the amended chain law; an item carrying an `action` dispatches through the chain"
-    },
-    "tugdeck/src/components/tugways/tug-editor-context-menu.tsx": {
-      "count": 1,
-      "reason": "the editor's own context menu closes back into the editor by callback; it converts with the editors"
     },
     "tugdeck/src/components/tugways/tug-message-editor.tsx": {
       "count": 2,
@@ -335,8 +311,8 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/chrome/card-masthead.css": {
-      "count": 5,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
+      "count": 1,
+      "reason": "the document tier's italic stand-in on the description line; its shared reserve and grab-dot rules are masthead-frame.css's"
     },
     "tugdeck/src/components/chrome/card-slot-badge.css": {
       "count": 1,
@@ -351,8 +327,8 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/chrome/masthead-frame.css": {
-      "count": 5,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
+      "count": 9,
+      "reason": "the masthead reach every tier shares, gathered here from the card, commit and session stylesheets: the ink ladder, the control-cluster reserve and the grab-dot field; paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/chrome/modal-input-dialog.css": {
       "count": 1,
@@ -422,10 +398,6 @@
       "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
-    "tugdeck/src/components/tugways/cards/commit-masthead.css": {
-      "count": 4,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
     "tugdeck/src/components/tugways/cards/compaction-progress-sheet.css": {
       "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
@@ -444,10 +416,6 @@
     },
     "tugdeck/src/components/tugways/cards/prompt-entry.css": {
       "count": 10,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
-    "tugdeck/src/components/tugways/cards/session-arc-shade.css": {
-      "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-boundary.css": {
@@ -487,7 +455,7 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-masthead.css": {
-      "count": 9,
+      "count": 7,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-name-editor.css": {
@@ -531,7 +499,7 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/chrome/session-question-dialog.css": {
-      "count": 5,
+      "count": 4,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/chrome/session-thinking-block.css": {

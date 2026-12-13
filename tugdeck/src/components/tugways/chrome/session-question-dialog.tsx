@@ -2115,6 +2115,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
       side="bottom"
     >
       <TugPushButton
+        minWidth="action"
         emphasis="outlined"
         role="danger"
         size="xs"
@@ -2135,6 +2136,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     // deliberate step back first.
     <>
       <TugPushButton
+        minWidth="action"
         emphasis="outlined"
         role="action"
         size="xs"
@@ -2145,6 +2147,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         <ArrowLeft size={14} aria-hidden="true" /> Back
       </TugPushButton>
       <TugPushButton
+        minWidth="action"
         emphasis="primary"
         role="action"
         size="xs"
@@ -2166,6 +2169,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
       {single === null ? (
         <>
           <TugPushButton
+            minWidth="action"
             emphasis="outlined"
             role="action"
             size="xs"
@@ -2177,6 +2181,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
             <ArrowLeft size={14} aria-hidden="true" /> Back
           </TugPushButton>
           <TugPushButton
+            minWidth="action"
             emphasis="outlined"
             role="action"
             size="xs"
@@ -2197,6 +2202,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
           step; there the commit lands the key view ON Submit, whose focus
           ring carries the same message. */}
       <TugPushButton
+        minWidth="action"
         emphasis="primary"
         role="action"
         size="xs"
@@ -2211,6 +2217,7 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     </>
   ) : (
     <TugPushButton
+      minWidth="action"
       emphasis="primary"
       role="action"
       size="xs"

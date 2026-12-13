@@ -111,7 +111,7 @@ export function GalleryTranscriptEntry(): React.ReactElement {
         identifier={MOCK_MODEL_NAME}
         timestamp="2:14 PM"
         body={<CodeBody />}
-        controls={
+        trailing={
           <>
             <TugBadge size="sm" emphasis="tinted" role="agent">
               {MOCK_MODEL_NAME}
@@ -132,7 +132,7 @@ export function GalleryTranscriptEntry(): React.ReactElement {
         identifier="$ git"
         timestamp="2:13 PM"
         body={<pre style={PRE_STYLE}>{MOCK_GIT_STATUS}</pre>}
-        controls={
+        trailing={
           <TugBadge size="sm" emphasis="tinted" role="success">
             exit 0
           </TugBadge>

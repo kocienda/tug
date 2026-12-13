@@ -470,8 +470,8 @@ export const SpaceHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
               workspace ([B02]). */}
           <TugBlockFoldCue
             className="cards-header-fold"
-            collapsed={!row.expanded}
-            onToggle={() => ctx.onToggleSpace(row.spaceId)}
+            open={row.expanded}
+            onOpenChange={() => ctx.onToggleSpace(row.spaceId)}
             collapsedLabel="Expand"
             expandedLabel="Collapse"
             ariaLabelExpand={`Expand ${row.name}`}

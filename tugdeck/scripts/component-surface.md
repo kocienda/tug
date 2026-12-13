@@ -230,7 +230,7 @@ children: React.ReactNode
 disabled?: boolean
 className?: string
 "data-slot"?: string
-controls?: React.ReactNode
+trailing?: React.ReactNode
 fill?: "trigger" | "controls"
 empty?: boolean
 onPointerDown?: React.PointerEventHandler<HTMLDivElement>
@@ -479,8 +479,8 @@ message: string
 ### TugBlockFoldCueProps extends `Omit<TugPushButtonProps, | "size" | "subtype" | "children" | "icon" | "emphasis" | "onClick" | "onToggle" | "widthStabilize" | "disabled" | "focusGroup" | "focusOrder" | "className">`
 
 ```ts
-collapsed: boolean
-onToggle: (next: boolean) => void
+open: boolean
+onOpenChange: (open: boolean) => void
 collapsedLabel: string
 expandedLabel?: string
 ariaLabelCollapse: string
@@ -527,7 +527,7 @@ children?: React.ReactNode
 ### TugBulletinProviderProps
 
 ```ts
-position?: "top-right" | "top-left" | "bottom-right" | "bottom-left"
+placement?: "top-right" | "top-left" | "bottom-right" | "bottom-left"
 children?: React.ReactNode
 ```
 
@@ -846,7 +846,7 @@ open: boolean
 x: number
 y: number
 items: TugEditorContextMenuEntry[]
-onClose: () => void
+onOpenChange: (open: boolean) => void
 referent?: TugEditorContextMenuReferent | null
 ```
 
@@ -1671,7 +1671,7 @@ children: React.ReactNode
 
 ```ts
 primary: React.ReactNode
-meta?: React.ReactNode
+description?: React.ReactNode
 ```
 
 ### TugPopupListRowProps
@@ -1680,7 +1680,7 @@ meta?: React.ReactNode
 label: React.ReactNode
 preview?: React.ReactNode
 badge?: React.ReactNode
-hint?: React.ReactNode
+description?: React.ReactNode
 value: string
 heading?: boolean
 ```
@@ -2697,7 +2697,7 @@ headerTrailing?: React.ReactNode
 mark?: React.ReactNode
 body: React.ReactNode
 inflightFooter?: React.ReactNode
-controls?: React.ReactNode
+trailing?: React.ReactNode
 className?: string
 density?: TugTranscriptEntryDensity
 ```

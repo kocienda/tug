@@ -29,8 +29,8 @@ export function GalleryTugBlockFoldCue() {
           <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{size}</TugLabel>
           <div style={ROW}>
             <TugBlockFoldCue
-              collapsed={textCollapsed}
-              onToggle={setTextCollapsed}
+              open={!textCollapsed}
+              onOpenChange={(open) => setTextCollapsed(!open)}
               collapsedLabel="Show output"
               expandedLabel="Hide output"
               ariaLabelExpand="Show the output"
@@ -40,8 +40,8 @@ export function GalleryTugBlockFoldCue() {
               stabilizeScroll={false}
             />
             <TugBlockFoldCue
-              collapsed={iconCollapsed}
-              onToggle={setIconCollapsed}
+              open={!iconCollapsed}
+              onOpenChange={(open) => setIconCollapsed(!open)}
               collapsedLabel="Expand"
               expandedLabel="Collapse"
               ariaLabelExpand="Expand steps"
@@ -59,8 +59,8 @@ export function GalleryTugBlockFoldCue() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <TugBlockFoldCue
-          collapsed
-          onToggle={() => {}}
+          open={false}
+          onOpenChange={() => {}}
           collapsedLabel="Show output"
           ariaLabelExpand="Show the output"
           ariaLabelCollapse="Hide the output"

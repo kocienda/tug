@@ -10,7 +10,7 @@
  * ## Headers
  *
  * A header is the trigger (a Radix `<button>`) and, beside it, an optional
- * `controls` cell for live controls — a menu, a verb row, an atom — which are
+ * `trailing` cell for live controls — a menu, a verb row, an atom — which are
  * never nested inside the button. A press anywhere on the header that is not on
  * one of those controls toggles the section, so the whole row is the target.
  * The chevron leads or trails (`chevron`); headers may stick to the top of the
@@ -732,7 +732,7 @@ export interface TugAccordionItemProps {
    * section.
    * @selector [data-has-controls] on the header
    */
-  controls?: React.ReactNode;
+  trailing?: React.ReactNode;
   /**
    * Which part of the header takes the row. `trigger` (default) gives the
    * trigger the width and the controls their own size at the trailing edge;
@@ -761,7 +761,7 @@ export interface TugAccordionItemProps {
 
 export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionItemProps>(
   function TugAccordionItem(
-    { value, trigger, children, disabled, className, controls, fill = "trigger", empty = false, ...rest },
+    { value, trigger, children, disabled, className, trailing, fill = "trigger", empty = false, ...rest },
     ref,
   ) {
     // Engine wiring, when the parent accordion is engine-driven. The trigger
@@ -833,7 +833,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
       >
         <Accordion.Header
           className="tug-accordion-header"
-          data-has-controls={controls !== undefined ? "" : undefined}
+          data-has-controls={trailing !== undefined ? "" : undefined}
           data-fill={fill === "controls" ? "controls" : undefined}
           data-empty={empty ? "" : undefined}
           onClick={onHeaderClick}
@@ -848,12 +848,12 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
             <span className="tug-accordion-trigger-content">{trigger}</span>
             {chevron === "leading" ? null : chevronMark}
           </Accordion.Trigger>
-          {controls !== undefined ? (
+          {trailing !== undefined ? (
             <div
               className="tug-accordion-header-controls"
               data-slot="tug-accordion-header-controls"
             >
-              {controls}
+              {trailing}
             </div>
           ) : null}
         </Accordion.Header>

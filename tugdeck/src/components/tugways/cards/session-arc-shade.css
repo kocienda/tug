@@ -246,10 +246,6 @@ body {
   padding: 0.75rem 1.5rem 1.5rem;
 }
 
-.session-arc-shade-foot .tug-button {
-  min-width: 5rem;
-}
-
 /* The body gives way before the header does. What it holds is a flex item
    that may shrink, so content that can share out a short height (the panels'
    grid) does so, and anything else scrolls in the body. */
