@@ -508,7 +508,7 @@ The two reach each other through one typed action. `useAnnotationMenu` samples t
 ### The order is fixed
 
 ```
-[ Go to it ]        Open in Editor · Open Diff · Open Image · Show / Resume Session · Show in Finder
+[ Go to it ]        Open in Editor · Open Diff · Open Image · Open in External Browser · Show / Resume Session · Show in Finder
 ────
 [ Act on it ]       Show / Hide Detail · Bind · Unbind · Discard · Replay
 ────

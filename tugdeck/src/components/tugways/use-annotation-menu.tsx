@@ -70,7 +70,7 @@ import { clipboardOriginFor } from "@/lib/clipboard-origin";
 import { escapeHtml, writeCopyClipboard } from "@/lib/copy-clipboard";
 import { newSessionModelOf } from "@/lib/new-session-models";
 import { openAttachmentPreview } from "@/lib/attachment-preview-open";
-import { revealDirectoryInFinder, revealPathInFinder } from "@/lib/os-open";
+import { openUrlInOS, revealDirectoryInFinder, revealPathInFinder } from "@/lib/os-open";
 import { dispatchCommand } from "@/command-dispatch";
 import { atomPlainTextFor, atomSegmentFor } from "@/lib/annotator/atom-segment";
 import { TUG_ATOM_CHAR } from "@/lib/tug-atom-img";
@@ -407,6 +407,14 @@ export function useAnnotationMenu({
     openAttachmentPreview(payload.atomId);
   }, []);
 
+  // Open in External Browser: the right-clicked url, handed to the system's
+  // default browser — the same route a link chip's click takes.
+  const handleOpenUrlExternally = useCallback((): ActionHandlerResult => {
+    const payload = contextAnnotationRef.current;
+    if (payload === null || payload.kind !== "url") return;
+    openUrlInOS(payload.url);
+  }, []);
+
   const actions = useMemo(
     () => ({
       [TUG_ACTIONS.COPY_COMMAND]: handleCopyCommand,
@@ -424,6 +432,7 @@ export function useAnnotationMenu({
       [TUG_ACTIONS.COPY_ANNOTATION_ATOM]: handleCopyAnnotationAtom,
       [TUG_ACTIONS.REVEAL_IN_FINDER]: handleRevealAnnotatedFile,
       [TUG_ACTIONS.OPEN_IMAGE_PREVIEW]: handleOpenImagePreview,
+      [TUG_ACTIONS.OPEN_URL_EXTERNALLY]: handleOpenUrlExternally,
       [TUG_ACTIONS.OPEN_DIFF]: handleOpenAnnotatedDiff,
       [TUG_ACTIONS.OPEN_COMMIT]: handleOpenAnnotatedCommit,
       [TUG_ACTIONS.OPEN_HELP]: handleOpenAnnotatedHelp,
@@ -440,6 +449,7 @@ export function useAnnotationMenu({
       handleCopyAnnotationAtom,
       handleRevealAnnotatedFile,
       handleOpenImagePreview,
+      handleOpenUrlExternally,
       handleOpenAnnotatedDiff,
       handleOpenAnnotatedCommit,
       handleOpenAnnotatedHelp,

@@ -1097,6 +1097,11 @@ export const TUG_ACTIONS = {
   //                         needs to know what kind it is. Dispatched by
   //                         the pane's title bar; handled by the card's
   //                         first responder.
+  // OPEN_URL_EXTERNALLY:    payload — none. Open the url the right-click
+  //                         sampled in the user's default browser, through
+  //                         `openUrlInOS`. Dispatched by a url's context
+  //                         menu (Open in External Browser); handled by the
+  //                         annotation menu, which holds the sampled url.
   // OPEN_IMAGE_PREVIEW:     payload — `value: string` (an atom id). Open
   //                         the full-resolution lightbox for an image
   //                         carried as bytes rather than as a file, at
@@ -1397,6 +1402,7 @@ export const TUG_ACTIONS = {
   REVEAL_CARD_FILE:       "reveal-card-file",
   SHOW_CARD_SETTINGS:     "show-card-settings",
   OPEN_IMAGE_PREVIEW:     "open-image-preview",
+  OPEN_URL_EXTERNALLY:    "open-url-externally",
 
   // ---- Dev session management ----
   //

@@ -367,7 +367,12 @@ describe("link kinds leave the standard menu block alone", () => {
       annotationEntryFor("url")
         ?.menuEntries({ kind: "url", url: "https://x.y" }, { kind: "none" })
         .map((e) => e.label),
-    ).toEqual(["Copy as Atom", "Copy Link", "Insert Atom into Prompt"]);
+    ).toEqual([
+      "Open in External Browser",
+      "Copy as Atom",
+      "Copy Link",
+      "Insert Atom into Prompt",
+    ]);
     expect(
       annotationEntryFor("email")
         ?.menuEntries({ kind: "email", address: "a@b.com" }, { kind: "none" })

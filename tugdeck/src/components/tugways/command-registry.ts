@@ -3950,6 +3950,8 @@ export const ACTIONS_OUTSIDE_THE_TABLE: ReadonlySet<string> = new Set<string>([
   TUG_ACTIONS.RUN_COMMAND_HERE,
   TUG_ACTIONS.REVEAL_IN_FINDER,
   TUG_ACTIONS.OPEN_IMAGE_PREVIEW,
+  // The url the right-click landed on, opened in the default browser.
+  TUG_ACTIONS.OPEN_URL_EXTERNALLY,
   // The selection the right-click landed on, handed to the system
   // dictionary. It carries the sampled text AND the point its panel
   // anchors to, neither of which a chord or a menu-bar item could supply.

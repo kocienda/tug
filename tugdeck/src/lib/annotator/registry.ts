@@ -506,6 +506,12 @@ registerAnnotationKind("shell-command", {
 
 const urlMenuEntries = (payload: AnnotationPayload): AnnotationMenuEntry[] =>
   buildEntityMenu(payload, {
+    goTo: [
+      {
+        action: TUG_ACTIONS.OPEN_URL_EXTERNALLY,
+        label: "Open in External Browser",
+      },
+    ],
     copy: [{ action: TUG_ACTIONS.COPY_ANNOTATION_VALUE, label: "Copy Link" }],
     send: [insertEntry(payload)],
   });
