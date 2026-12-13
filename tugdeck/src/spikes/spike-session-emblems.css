@@ -10,7 +10,6 @@
  * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-emblem-callsign (color)               |
  * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | content       | .sp-emblem[data-ground="raised"] (color)  |
  * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-lockup, .sp-lockup-atom, .sp-lockup-masthead-title, .sp-lockup-prose (color) |
- * | --tug7-element-tone-border-normal-data-rest (element-tone-border-normal-data-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | decorative    | .sp-lockup (border-color) |
  */
 
 /* ---- The emblem in its ring --------------------------------------------- */
@@ -23,9 +22,9 @@
   --tugx-seal-font-size: 13px;
 }
 
-.tug-seal.sp-emblem[data-size="16"] {
-  --tugx-seal-size: 16px;
-  --tugx-seal-font-size: 10px;
+.tug-seal.sp-emblem[data-size="14"] {
+  --tugx-seal-size: 14px;
+  --tugx-seal-font-size: 9px;
 }
 
 .tug-seal.sp-emblem[data-size="18"] {
@@ -33,19 +32,9 @@
   --tugx-seal-font-size: 11px;
 }
 
-.tug-seal.sp-emblem[data-size="24"] {
-  --tugx-seal-size: 24px;
-  --tugx-seal-font-size: 15px;
-}
-
 .tug-seal.sp-emblem[data-size="26"] {
   --tugx-seal-size: 26px;
   --tugx-seal-font-size: 16px;
-}
-
-.tug-seal.sp-emblem[data-size="28"] {
-  --tugx-seal-size: 28px;
-  --tugx-seal-font-size: 17px;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
@@ -137,22 +126,24 @@
 
 /* ---- The lockup --------------------------------------------------------- */
 
-/* The capsule: one stadium outline in the seal's own edge. The dot's box and
-   the glyph are each centred on their end's semicircle. */
+/* The capsule: one stadium outline in the session atom's own edge, so the
+   capsule and the atom read as one family. The dot's box and the glyph are
+   each centred on their end's semicircle, with 3px between the dot's box
+   and the glyph. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .sp-lockup {
-  --sp-lockup-h: 24px;
-  --sp-lockup-glyph: 15px;
-  --sp-lockup-edge: 1.5px;
+  --sp-lockup-h: 22px;
+  --sp-lockup-glyph: 14px;
+  --sp-lockup-edge: 1px;
   display: inline-flex;
   align-items: center;
   flex: none;
   box-sizing: border-box;
   block-size: var(--sp-lockup-h);
-  gap: 2px;
+  gap: 3px;
   padding-inline-start: calc((var(--sp-lockup-h) - 16px) / 2 - var(--sp-lockup-edge));
   padding-inline-end: calc((var(--sp-lockup-h) - var(--sp-lockup-glyph)) / 2 - var(--sp-lockup-edge));
-  border: var(--sp-lockup-edge) solid var(--tug7-element-tone-border-normal-data-rest);
+  border: var(--sp-lockup-edge) solid color-mix(in oklab, currentcolor 30%, transparent);
   border-radius: 999px;
   color: var(--tug7-element-global-text-normal-default-rest);
 }

@@ -1,13 +1,13 @@
 /**
- * spike-session-emblems.tsx — which fifty marks can tell every session on the
- * deck apart when each is drawn in a seal's ring?
+ * spike-session-emblems.tsx — which hundred marks can tell every session on
+ * the deck apart when each is drawn in a seal's ring?
  *
  * A session card is to wear an **emblem**: a small picture in the same ring an
  * arc's lane number wears (`TugSeal`, as `ArcLaneSeal` sizes it), given out
  * when the card is made, so a session can be picked out across every workspace
  * by its mark alone. This spike proposes the set and puts it under the
  * conditions that decide whether it works: the ring's real sizes, a crowd of
- * all fifty at once, the mark beside a lane number, and the pairs most likely
+ * all hundred at once, the mark beside a lane number, and the pairs most likely
  * to be mistaken for each other.
  *
  * How the set was chosen. About three hundred lucide icons were drawn at 11px
@@ -23,9 +23,22 @@
  * 4. **It is not a circle.** A round mark inside a round ring reads as a
  *    second ring, so compass, target, globe and the faces are out.
  *
- * The fifty stand in ten families of five. The families are there for the
- * reader's memory and for giving emblems out: taking each new session's emblem
- * from the family least used on the deck keeps neighbours unlike each other.
+ * Growing the set to a hundred relaxed two of those tests: the floor is 18px,
+ * and the capsule and the atom draw the emblem bare, so a round mark no longer
+ * reads as a second ring (Globe is the one round mark in the set). Then every
+ * mark was drawn in the capsule beside every other, and one of each pair a
+ * reader could mistake was replaced: Axe for Hammer, Feather for Leaf,
+ * Lollipop for Shell, Kayak for Scissors, Turtle for Car, Drop for Flame,
+ * Flower for Atom, Balloon for Bulb, Martini for Cone, Banana for Moon,
+ * Carrot for Rocket, Helm for Snow, and others. A fifth test came out of it:
+ *
+ * 5. **It has no twin in the set.** Two marks that share a silhouette at
+ *    14px are one mark, however different they are at 48px.
+ *
+ * The hundred stand in twenty families of five. The families are there for
+ * the reader's memory and for giving emblems out: taking each new session's
+ * emblem from the family least used on the deck keeps neighbours unlike each
+ * other.
  *
  * @module spikes/spike-session-emblems
  */
@@ -35,67 +48,85 @@ import "./spike-session-emblems.css";
 
 import React from "react";
 import {
+  Amphora,
   Anchor,
-  Anvil,
   Apple,
   Atom,
-  Banana,
+  Bath,
   Bike,
   Bird,
   Bone,
   Bug,
+  Bus,
+  Camera,
+  CandyCane,
   Car,
-  Carrot,
   Castle,
   Cat,
   Cherry,
   ChessKnight,
-  ChessRook,
+  Clapperboard,
   Cloud,
   Coffee,
   Crown,
   Dice5,
-  Droplet,
-  Egg,
-  Feather,
+  Dna,
+  Drum,
+  Factory,
   Fish,
+  Flag,
   Flame,
-  Flower,
   Footprints,
   Gem,
   Ghost,
   Gift,
   Glasses,
+  Globe,
+  GraduationCap,
   Hammer,
+  Hand,
+  HardHat,
   Headphones,
   Heart,
+  Helicopter,
+  Hexagon,
   Hourglass,
   House,
   IceCreamCone,
   Joystick,
-  Kayak,
   Key,
-  Lamp,
+  Landmark,
   Leaf,
   Lightbulb,
+  Luggage,
   Magnet,
-  Martini,
+  Map as MapIcon,
+  Milk,
   Moon,
   Mountain,
   Music,
+  Origami,
+  Palette,
+  PartyPopper,
   PawPrint,
-  Pickaxe,
+  PiggyBank,
+  Pizza,
   Plane,
   Puzzle,
-  Pyramid,
+  Rabbit,
   Rainbow,
+  Ribbon,
   Rocket,
+  Rose,
   Sailboat,
+  Scale,
   Scissors,
+  Scroll,
   Shell,
   Shield,
-  ShipWheel,
   Shirt,
+  Shrimp,
+  Signpost,
   Skull,
   Snowflake,
   Spade,
@@ -105,12 +136,18 @@ import {
   Sword,
   Telescope,
   Tent,
+  Ticket,
+  Tornado,
+  Tractor,
   TreePalm,
   TreePine,
   Trophy,
   Umbrella,
+  Utensils,
+  VenetianMask,
+  Wheat,
+  Worm,
   Zap,
-  Balloon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -142,7 +179,7 @@ interface EmblemFamily {
 
 const e = (id: string, name: string, icon: LucideIcon): Emblem => ({ id, name, icon });
 
-/** The proposed fifty: ten families of five. */
+/** The proposed hundred: twenty families of five, the first fifty first. */
 const FAMILIES: readonly EmblemFamily[] = [
   {
     name: "Sea",
@@ -151,7 +188,7 @@ const FAMILIES: readonly EmblemFamily[] = [
       e("boat", "Boat", Sailboat),
       e("fish", "Fish", Fish),
       e("shell", "Shell", Shell),
-      e("helm", "Helm", ShipWheel),
+      e("shrimp", "Shrimp", Shrimp),
     ],
   },
   {
@@ -170,8 +207,8 @@ const FAMILIES: readonly EmblemFamily[] = [
       e("snow", "Snow", Snowflake),
       e("rainbow", "Rainbow", Rainbow),
       e("umbrella", "Umbrella", Umbrella),
+      e("tornado", "Tornado", Tornado),
       e("rocket", "Rocket", Rocket),
-      e("plane", "Plane", Plane),
     ],
   },
   {
@@ -181,7 +218,7 @@ const FAMILIES: readonly EmblemFamily[] = [
       e("pine", "Pine", TreePine),
       e("palm", "Palm", TreePalm),
       e("sprout", "Sprout", Sprout),
-      e("flower", "Flower", Flower),
+      e("rose", "Rose", Rose),
     ],
   },
   {
@@ -189,9 +226,9 @@ const FAMILIES: readonly EmblemFamily[] = [
     emblems: [
       e("mountain", "Mountain", Mountain),
       e("flame", "Flame", Flame),
-      e("drop", "Drop", Droplet),
       e("tent", "Tent", Tent),
       e("castle", "Castle", Castle),
+      e("temple", "Temple", Landmark),
     ],
   },
   {
@@ -199,9 +236,9 @@ const FAMILIES: readonly EmblemFamily[] = [
     emblems: [
       e("apple", "Apple", Apple),
       e("cherry", "Cherry", Cherry),
-      e("carrot", "Carrot", Carrot),
-      e("banana", "Banana", Banana),
       e("cone", "Cone", IceCreamCone),
+      e("pizza", "Pizza", Pizza),
+      e("wheat", "Wheat", Wheat),
     ],
   },
   {
@@ -231,7 +268,7 @@ const FAMILIES: readonly EmblemFamily[] = [
       e("scissors", "Scissors", Scissors),
       e("sword", "Sword", Sword),
       e("shield", "Shield", Shield),
-      e("magnet", "Magnet", Magnet),
+      e("hex", "Hex", Hexagon),
     ],
   },
   {
@@ -244,64 +281,131 @@ const FAMILIES: readonly EmblemFamily[] = [
       e("bike", "Bike", Bike),
     ],
   },
+  {
+    name: "Games",
+    emblems: [
+      e("dice", "Dice", Dice5),
+      e("puzzle", "Puzzle", Puzzle),
+      e("spade", "Spade", Spade),
+      e("knight", "Knight", ChessKnight),
+      e("joystick", "Joystick", Joystick),
+    ],
+  },
+  {
+    name: "Party",
+    emblems: [
+      e("gift", "Gift", Gift),
+      e("popper", "Popper", PartyPopper),
+      e("mask", "Mask", VenetianMask),
+      e("ribbon", "Ribbon", Ribbon),
+      e("cane", "Cane", CandyCane),
+    ],
+  },
+  {
+    name: "Study",
+    emblems: [
+      e("atom", "Atom", Atom),
+      e("telescope", "Telescope", Telescope),
+      e("globe", "Globe", Globe),
+      e("cap", "Cap", GraduationCap),
+      e("dna", "DNA", Dna),
+    ],
+  },
+  {
+    name: "Show",
+    emblems: [
+      e("drum", "Drum", Drum),
+      e("headphones", "Headphones", Headphones),
+      e("camera", "Camera", Camera),
+      e("clapper", "Clapper", Clapperboard),
+      e("ticket", "Ticket", Ticket),
+    ],
+  },
+  {
+    name: "Travel",
+    emblems: [
+      e("plane", "Plane", Plane),
+      e("car", "Car", Car),
+      e("bus", "Bus", Bus),
+      e("tractor", "Tractor", Tractor),
+      e("helicopter", "Helicopter", Helicopter),
+    ],
+  },
+  {
+    name: "Craft",
+    emblems: [
+      e("palette", "Palette", Palette),
+      e("scale", "Scale", Scale),
+      e("helmet", "Helmet", HardHat),
+      e("hand", "Hand", Hand),
+      e("factory", "Factory", Factory),
+    ],
+  },
+  {
+    name: "Home",
+    emblems: [
+      e("house", "House", House),
+      e("shirt", "Shirt", Shirt),
+      e("piggy", "Piggy", PiggyBank),
+      e("bath", "Bath", Bath),
+      e("luggage", "Luggage", Luggage),
+    ],
+  },
+  {
+    name: "Kitchen",
+    emblems: [
+      e("cup", "Cup", Coffee),
+      e("utensils", "Utensils", Utensils),
+      e("milk", "Milk", Milk),
+      e("amphora", "Amphora", Amphora),
+      e("magnet", "Magnet", Magnet),
+    ],
+  },
+  {
+    name: "Critters",
+    emblems: [
+      e("rabbit", "Rabbit", Rabbit),
+      e("worm", "Worm", Worm),
+      e("crane", "Crane", Origami),
+      e("bone", "Bone", Bone),
+      e("footprints", "Footprints", Footprints),
+    ],
+  },
+  {
+    name: "Quest",
+    emblems: [
+      e("map", "Map", MapIcon),
+      e("scroll", "Scroll", Scroll),
+      e("flag", "Flag", Flag),
+      e("signpost", "Signpost", Signpost),
+      e("skull", "Skull", Skull),
+    ],
+  },
 ];
 
 const EMBLEMS: readonly Emblem[] = FAMILIES.flatMap((family) => family.emblems);
 
-/**
- * Alternates that passed the same four tests. Each was left out of the
- * fifty for a neighbour it resembles (Spade beside Pine, Feather beside Leaf,
- * Martini beside Trophy) or for want of a family, not for reading badly.
- */
-const BENCH: readonly Emblem[] = [
-  e("dice", "Dice", Dice5),
-  e("puzzle", "Puzzle", Puzzle),
-  e("spade", "Spade", Spade),
-  e("knight", "Knight", ChessKnight),
-  e("rook", "Rook", ChessRook),
-  e("balloon", "Balloon", Balloon),
-  e("gift", "Gift", Gift),
-  e("skull", "Skull", Skull),
-  e("bone", "Bone", Bone),
-  e("egg", "Egg", Egg),
-  e("feather", "Feather", Feather),
-  e("lamp", "Lamp", Lamp),
-  e("anvil", "Anvil", Anvil),
-  e("car", "Car", Car),
-  e("cup", "Cup", Coffee),
-  e("martini", "Martini", Martini),
-  e("footprints", "Footprints", Footprints),
-  e("shirt", "Shirt", Shirt),
-  e("joystick", "Joystick", Joystick),
-  e("headphones", "Headphones", Headphones),
-  e("house", "House", House),
-  e("telescope", "Telescope", Telescope),
-  e("pickaxe", "Pickaxe", Pickaxe),
-  e("kayak", "Kayak", Kayak),
-  e("atom", "Atom", Atom),
-  e("pyramid", "Pyramid", Pyramid),
-];
-
 const byId = (id: string): Emblem => {
-  const found = [...EMBLEMS, ...BENCH].find((emblem) => emblem.id === id);
+  const found = EMBLEMS.find((emblem) => emblem.id === id);
   if (found === undefined) throw new Error(`no emblem "${id}"`);
   return found;
 };
 
 /**
- * The groups inside the fifty a reader is most likely to mix up, each with
+ * The groups inside the hundred a reader is most likely to mix up, each with
  * what the members share. These are the ones to look at before agreeing to
  * the set.
  */
 const NEAR_GROUPS: readonly { shared: string; ids: readonly string[] }[] = [
-  { shared: "Spokes from a centre", ids: ["sun", "helm", "snow", "flower"] },
-  { shared: "A crescent", ids: ["moon", "banana"] },
-  { shared: "A teardrop", ids: ["flame", "drop"] },
-  { shared: "A peak", ids: ["mountain", "tent", "pine", "crown"] },
-  { shared: "A leaning stroke", ids: ["sword", "carrot", "rocket", "key"] },
+  { shared: "Spokes from a centre", ids: ["sun", "snow", "atom"] },
+  { shared: "A peak", ids: ["mountain", "tent", "pine", "crown", "temple"] },
+  { shared: "A leaning stroke", ids: ["sword", "rocket", "key", "cane", "dna", "plane"] },
   { shared: "A bowl on a stem", ids: ["trophy", "cone", "umbrella", "palm"] },
-  { shared: "Two rounds", ids: ["cherry", "glasses", "bike", "scissors"] },
-  { shared: "A rounded body", ids: ["apple", "heart", "shield", "ghost", "bulb"] },
+  { shared: "Ears and a tail", ids: ["cat", "rabbit", "paw"] },
+  { shared: "On wheels", ids: ["bike", "car", "bus", "tractor"] },
+  { shared: "Two rounds", ids: ["cherry", "glasses", "bike", "scissors", "footprints"] },
+  { shared: "A rounded body", ids: ["apple", "heart", "shield", "ghost", "bulb", "hex"] },
+  { shared: "A box", ids: ["gift", "dice", "castle", "factory", "luggage", "clapper"] },
 ];
 
 /** A deck's worth of sessions, for the identity-line section. */
@@ -317,7 +421,7 @@ const MOCK_SESSIONS: readonly { emblem: string; callsign: string; arc?: string; 
 // Drawing
 // ---------------------------------------------------------------------------
 
-type EmblemSize = 16 | 18 | 22 | 24 | 26 | 28;
+type EmblemSize = 14 | 18 | 22 | 26;
 
 interface EmblemSealProps {
   emblem: Emblem;
@@ -360,12 +464,10 @@ function NamedEmblem({ emblem }: { emblem: Emblem }): React.ReactElement {
 }
 
 const SIZES: readonly { size: EmblemSize; note: string }[] = [
-  { size: 16, note: "16px: the smallest a title bar glyph gets" },
-  { size: 18, note: "18px: the lane seal's size, in a line of text" },
-  { size: 22, note: "22px: the seal's own size" },
-  { size: 24, note: "24px" },
-  { size: 26, note: "26px" },
-  { size: 28, note: "28px: a card's masthead" },
+  { size: 14, note: "14px: below the floor, for reference" },
+  { size: 18, note: "18px: the smallest an emblem goes" },
+  { size: 22, note: "22px: the sweet spot" },
+  { size: 26, note: "26px: large, for a dialog or an alert" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -390,7 +492,7 @@ const LOCKUP_PHASES: readonly { key: string; label: string; emblem: string }[] =
   { key: "errored", label: "Errored", emblem: "cherry" },
 ];
 
-type LockupHeight = 24 | 26;
+type LockupHeight = 22 | 26;
 
 /** The session's pulsing dot, in the box the identity line gives it. */
 function PhaseDot({ phase, size }: { phase: string; size: number }): React.ReactElement {
@@ -412,7 +514,7 @@ interface LockupProps {
 }
 
 /** The dot and the emblem as one mark: the capsule. */
-function Lockup({ emblem, phase, height = 24 }: LockupProps): React.ReactElement {
+function Lockup({ emblem, phase, height = 22 }: LockupProps): React.ReactElement {
   const Icon = emblem.icon;
   return (
     <span
@@ -460,13 +562,13 @@ function LockupSections(): React.ReactElement {
       <section className="sp-section">
         <h2 className="sp-section-title">The capsule: phase dot and emblem as one mark</h2>
         <div className="sp-emblem-block">
-          {([24, 26] as const).map((height) => (
+          {([22, 26] as const).map((height) => (
             <div key={height} className="sp-lockup-grid">
               <span className="sp-emblem-label sp-lockup-grid-height">{height}px</span>
               {LOCKUP_PHASES.map((phase) => (
                 <span key={phase.key} className="sp-lockup-cell">
                   <Lockup emblem={byId(phase.emblem)} phase={phase.key} height={height} />
-                  {height === 24 ? <span className="sp-emblem-name">{phase.label}</span> : null}
+                  {height === 22 ? <span className="sp-emblem-name">{phase.label}</span> : null}
                 </span>
               ))}
             </div>
@@ -522,7 +624,7 @@ function SpikeSessionEmblems(): React.ReactElement {
       <LockupSections />
 
       <section className="sp-section">
-        <h2 className="sp-section-title">The set: fifty emblems, ten families of five</h2>
+        <h2 className="sp-section-title">The set: a hundred emblems, twenty families of five</h2>
         <div className="sp-emblem-families">
           {FAMILIES.map((family) => (
             <div key={family.name} className="sp-emblem-family">
@@ -538,7 +640,7 @@ function SpikeSessionEmblems(): React.ReactElement {
       </section>
 
       <section className="sp-section">
-        <h2 className="sp-section-title">All fifty at once, at each working size</h2>
+        <h2 className="sp-section-title">All hundred at once, at each working size</h2>
         {SIZES.map(({ size, note }) => (
           <div key={size} className="sp-emblem-block">
             <span className="sp-emblem-label">{note}</span>
@@ -625,19 +727,10 @@ function SpikeSessionEmblems(): React.ReactElement {
               </div>
               <div className="sp-emblem-crowd">
                 {group.ids.map((id) => (
-                  <EmblemSeal key={id} emblem={byId(id)} size={28} />
+                  <EmblemSeal key={id} emblem={byId(id)} size={26} />
                 ))}
               </div>
             </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="sp-section">
-        <h2 className="sp-section-title">The bench: alternates that passed the same tests</h2>
-        <div className="sp-emblem-row" data-wrap="true">
-          {BENCH.map((emblem) => (
-            <NamedEmblem key={emblem.id} emblem={emblem} />
           ))}
         </div>
       </section>
@@ -648,7 +741,7 @@ function SpikeSessionEmblems(): React.ReactElement {
 export const spike: SpikeDef = {
   name: "session-emblems",
   title: "Session Emblems",
-  blurb: "Which fifty marks can tell every session on the deck apart, each drawn in a seal's ring?",
+  blurb: "Which hundred marks can tell every session on the deck apart, each drawn in a seal's ring?",
   icon: "Anchor",
   size: {
     min: { width: 420, height: 350 },
