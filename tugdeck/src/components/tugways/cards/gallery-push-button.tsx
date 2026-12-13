@@ -1,17 +1,25 @@
 /**
- * GalleryPushButton -- TugButton interactive preview + full matrix.
+ * GalleryPushButton -- TugPushButton as the app uses it.
  *
- * Extracted from `gallery-card.tsx` for use as a standalone gallery card tab.
- * Contains the preview controls (variant, size, disabled, loading) and renders
- * both the interactive preview row and the full subtype × variant × size matrix.
+ * The emphases, roles, sizes and subtypes here are the ones the app's call
+ * sites pass: outlined, primary, ghost, filled and tinted; the action,
+ * danger, accent and option roles; 2xs through md, with lg for icon buttons.
+ * Every press on the page reports through the responder chain — the buttons
+ * carry `action=` and the page's own responder reads them into the "last
+ * press" line — except the width-stabilized view toggle, whose press is
+ * private to the page and takes `onClick` (tuglaws/component-authoring.md,
+ * "commands travel the chain, private presses need not").
  *
- * **Authoritative reference:** [D01] gallery-buttons componentId.
+ * `rounded="full"` is shown on the jump-to-bottom button's page, which is
+ * the one call site that passes it.
+ *
+ * @shows tug-push-button
  *
  * @module components/tugways/cards/gallery-push-button
  */
 
 import React, { useId, useState } from "react";
-import { Star, ArrowRight, Check, Copy, Columns2, Gauge, Bot, GitBranch, ShieldCheck } from "lucide-react";
+import { Star, ChevronDown, Check, Copy, Columns2, Gauge, TriangleAlert } from "lucide-react";
 import type { TugButtonEmphasis, TugButtonRole, TugButtonSize, TugButtonSubtype } from "@/components/tugways/internal/tug-button";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";
@@ -26,91 +34,56 @@ import { TugBox } from "@/components/tugways/tug-box";
 // Constants
 // ---------------------------------------------------------------------------
 
-/** All emphasis x role combinations for the full matrix [D02, ] */
-export const ALL_COMBOS: Array<{ emphasis: TugButtonEmphasis; role: TugButtonRole }> = [
-  // filled × all roles
-  { emphasis: "filled",   role: "accent"  },
-  { emphasis: "filled",   role: "action"  },
-  { emphasis: "filled",   role: "agent"   },
-  { emphasis: "filled",   role: "danger"  },
-  { emphasis: "filled",   role: "data"    },
-  { emphasis: "filled",   role: "option"  },
-  // outlined × representative roles
-  { emphasis: "outlined", role: "accent"  },
-  { emphasis: "outlined", role: "action"  },
-  { emphasis: "outlined", role: "agent"   },
-  { emphasis: "outlined", role: "danger"  },
-  // ghost × representative roles
-  { emphasis: "ghost",    role: "accent"  },
-  { emphasis: "ghost",    role: "action"  },
-  { emphasis: "ghost",    role: "agent"   },
-  { emphasis: "ghost",    role: "danger"  },
-  // tinted × the five semantic roles shared with TugBadge (no `option` — see tug-button.css)
-  { emphasis: "tinted",   role: "accent"  },
-  { emphasis: "tinted",   role: "action"  },
-  { emphasis: "tinted",   role: "agent"   },
-  { emphasis: "tinted",   role: "data"    },
-  { emphasis: "tinted",   role: "danger"  },
+/** The emphasis × role pairs the app's call sites pass. */
+const APP_COMBOS: Array<{ emphasis: TugButtonEmphasis; role: TugButtonRole }> = [
+  { emphasis: "outlined", role: "action" },
+  { emphasis: "outlined", role: "danger" },
+  { emphasis: "outlined", role: "accent" },
+  { emphasis: "outlined", role: "option" },
+  { emphasis: "primary",  role: "action" },
+  { emphasis: "ghost",    role: "action" },
+  { emphasis: "ghost",    role: "danger" },
+  { emphasis: "filled",   role: "action" },
+  { emphasis: "filled",   role: "accent" },
+  { emphasis: "filled",   role: "danger" },
 ];
-export const ALL_SIZES: TugButtonSize[] = ["2xs", "xs", "sm", "md", "lg"];
-export const ALL_SUBTYPES: TugButtonSubtype[] = ["text", "icon", "icon-text"];
-export const ALL_ROLES: TugButtonRole[] = ["accent", "action", "agent", "data", "danger", "option"];
-export const ALL_ROUNDED = ["none", "sm", "md", "lg", "full"] as const;
-
-/**
- * Realistic session-card chrome faces for the two-line layout demos — the
- * permission-mode / model / branch / status indicators that read as tall,
- * deliberate chips. Each pairs a letter-spaced caption with the value the
- * button shows, mirroring TugBadge's two-line idiom so the two component
- * families read with one visual vocabulary. The two-line leading icon is sized
- * em-relative in CSS, so the nodes here pass no explicit size.
- */
-const TWO_LINE_CHIPS: { label: string; content: string; role: TugButtonRole; icon: React.ReactNode }[] = [
-  { label: "MODE",   content: "accept",   role: "action", icon: <ShieldCheck /> },
-  { label: "MODEL",  content: "Opus 4.8", role: "agent",  icon: <Bot /> },
-  { label: "BRANCH", content: "main",     role: "data",   icon: <GitBranch /> },
-  { label: "STATUS", content: "ready",    role: "accent", icon: <Gauge /> },
-];
+const APP_EMPHASES: TugButtonEmphasis[] = ["outlined", "primary", "ghost", "filled", "tinted"];
+const APP_ROLES: TugButtonRole[] = ["action", "danger", "accent", "option"];
+const TEXT_SIZES: TugButtonSize[] = ["2xs", "xs", "sm", "md"];
+const ICON_SIZES: TugButtonSize[] = ["2xs", "xs", "sm", "md", "lg"];
+const SUBTYPES: TugButtonSubtype[] = ["text", "icon", "icon-text"];
 
 /** The two view-toggle faces the width-stabilized button cycles between. */
 const VIEW_PRIMARY = "Inline";
 const VIEW_ALTERNATE = "Side by side";
 
-/** Roles the `tinted` emphasis supports — the five semantic colour roles it
- * shares with TugBadge. The control-only `option` role has no tinted analog
- * (see the tinted section in tug-button.css). */
-const TINTED_ROLES: TugButtonRole[] = ["accent", "action", "agent", "data", "danger"];
-
 // ---------------------------------------------------------------------------
 // SubtypeButton helper
 // ---------------------------------------------------------------------------
 
-/**
- * Renders the appropriate TugPushButton for a given subtype/variant/size combination
- * in the full matrix display.
- */
+/** One button of the emphasis × role matrix, reporting its press through the chain. */
 function SubtypeButton({
   subtype,
   emphasis,
   role,
   size,
+  senderId,
 }: {
   subtype: TugButtonSubtype;
   emphasis: TugButtonEmphasis;
   role: TugButtonRole;
   size: TugButtonSize;
+  senderId: string;
 }) {
-  const sizeLabel = size;
-  const comboLabel = `${emphasis}-${role}`;
-
+  const name = `${emphasis} ${role} ${subtype} ${size}`;
+  const press = { action: TUG_ACTIONS.SELECT_VALUE, senderId, value: name } as const;
   switch (subtype) {
     case "text":
       return (
-        <TugPushButton emphasis={emphasis} role={role} size={size}>
-          {sizeLabel}
+        <TugPushButton emphasis={emphasis} role={role} size={size} {...press}>
+          {size}
         </TugPushButton>
       );
-
     case "icon":
       return (
         <TugPushButton
@@ -118,24 +91,17 @@ function SubtypeButton({
           emphasis={emphasis}
           role={role}
           size={size}
-          icon={<Star size={12} />}
-          aria-label={`Icon ${comboLabel} ${size}`}
+          icon={<Star />}
+          aria-label={name}
+          {...press}
         />
       );
-
     case "icon-text":
       return (
-        <TugPushButton
-          subtype="icon-text"
-          emphasis={emphasis}
-          role={role}
-          size={size}
-          icon={<Star size={12} />}
-        >
-          {sizeLabel}
+        <TugPushButton subtype="icon-text" emphasis={emphasis} role={role} size={size} icon={<Star />} {...press}>
+          {size}
         </TugPushButton>
       );
-
     default:
       return null;
   }
@@ -145,68 +111,46 @@ function SubtypeButton({
 // GalleryPushButton
 // ---------------------------------------------------------------------------
 
-/**
- * GalleryPushButton -- TugButton interactive preview + full matrix.
- *
- * Extracted from `ComponentGallery` for use as a standalone gallery card tab.
- * Contains the preview controls (variant, size, disabled, loading) and renders
- * both the interactive preview row and the full subtype × variant × size matrix.
- *
- * **Authoritative reference:** [D01] gallery-buttons componentId.
- */
 export function GalleryPushButton() {
   const [previewEmphasis, setPreviewEmphasis] = useState<TugButtonEmphasis>("outlined");
-  // undefined means "accent (default)" — no role prop passed to the button
+  // undefined means the default role, action — no role prop passed.
   const [previewRole, setPreviewRole] = useState<TugButtonRole | undefined>(undefined);
-  const [previewSize, setPreviewSize] = useState<TugButtonSize>("md");
+  const [previewSize, setPreviewSize] = useState<TugButtonSize>("sm");
   const [previewDisabled, setPreviewDisabled] = useState(false);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  // The width-stabilized view-toggle button cycles its label between the two
-  // faces below. Cycling the *label* is data, not appearance — the reserved
-  // width is owned entirely by CSS ([L06], [R01]); this state only chooses
-  // which face the button currently shows.
+  const [previewActivity, setPreviewActivity] = useState(false);
+  const [lastPress, setLastPress] = useState<string>("none yet");
+  // The width-stabilized view-toggle cycles its label between two faces.
+  // Cycling the *label* is data, not appearance — the reserved width is
+  // owned by CSS ([L06], [R01]).
   const [viewToggle, setViewToggle] = useState(false);
   const viewLabel = viewToggle ? VIEW_ALTERNATE : VIEW_PRIMARY;
   const viewAlternate = viewToggle ? VIEW_PRIMARY : VIEW_ALTERNATE;
 
-  // L11 migration pattern via useResponderForm — see gallery-checkbox.tsx
-  // for the annotated reference. Checkbox toggles bind to the toggle slot;
-  // the three popup-button pickers dispatch setValue with a string payload
-  // (emphasis / role / size are all string enums) and bind to the
-  // setValueString slot via gensym'd sender ids.
+  const pressId = useId();
   const previewDisabledId = useId();
-  const previewLoadingId = useId();
+  const previewActivityId = useId();
   const emphasisPopupId = useId();
   const rolePopupId = useId();
   const sizePopupId = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     toggle: {
       [previewDisabledId]: setPreviewDisabled,
-      [previewLoadingId]: setPreviewLoading,
+      [previewActivityId]: setPreviewActivity,
+    },
+    selectValue: {
+      [pressId]: setLastPress,
     },
     setValueString: {
       [emphasisPopupId]: (v) => setPreviewEmphasis(v as TugButtonEmphasis),
-      [rolePopupId]: (v) => {
-        if (v === "__default__") setPreviewRole(undefined);
-        else setPreviewRole(v as TugButtonRole);
-      },
+      [rolePopupId]: (v) => setPreviewRole(v === "__default__" ? undefined : (v as TugButtonRole)),
       [sizePopupId]: (v) => setPreviewSize(v as TugButtonSize),
     },
   });
 
-  // Label for the role dropdown: undefined → "accent (default)"
-  const roleDropdownLabel = previewRole === undefined ? "accent (default)" : previewRole;
-
-  // Role dropdown items: first item is "accent (default)" which maps to undefined.
-  // Each item carries `action: TUG_ACTIONS.SET_VALUE` with `value` = the role string;
-  // the role popup's binding above branches on "__default__".
+  const press = (value: string) => ({ action: TUG_ACTIONS.SELECT_VALUE, senderId: pressId, value }) as const;
   const roleItems = [
-    { action: TUG_ACTIONS.SET_VALUE, value: "__default__", label: "accent (default)" },
-    ...ALL_ROLES.filter((r) => r !== "accent").map((r) => ({
-      action: TUG_ACTIONS.SET_VALUE,
-      value: r,
-      label: r,
-    })),
+    { action: TUG_ACTIONS.SET_VALUE, value: "__default__", label: "action (default)" },
+    ...APP_ROLES.filter((r) => r !== "action").map((r) => ({ action: TUG_ACTIONS.SET_VALUE, value: r, label: r })),
   ];
 
   return (
@@ -216,39 +160,36 @@ export function GalleryPushButton() {
       data-testid="gallery-buttons"
       ref={responderRef as (el: HTMLDivElement | null) => void}
     >
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="calm" data-testid="button-last-press">{`Last press: ${lastPress}`}</TugLabel>
+      </div>
+
       {/* ---- Focus Language ---- */}
-      {/* Buttons authored into one focus group so the engine drives Tab in this
-          card. Each OUTLINED button promotes to its filled role style + a
-          role-resolved ring on keyboard focus (action→blue, danger→red, …);
-          a FILLED button keeps its fill and gains the role ring. Clicking a
-          button never moves the key view. This is the by-eye vetting surface
-          for the keyboard-promoted state. */}
+      {/* One focus group, so the engine drives Tab in this card. An outlined
+          button promotes to its filled role style and a role ring on keyboard
+          focus; a filled button keeps its fill and gains the ring. */}
       <div className="cg-section" data-testid="button-focus-demo">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Focus Language</TugLabel>
         <TugLabel size="2xs" volume="calm">
           Tab to walk these. Each outlined button promotes to its filled role
-          style + role ring on keyboard focus; the filled buttons keep their fill
-          and gain the role ring. Both themes.
+          style and role ring on keyboard focus; the filled button keeps its fill
+          and gains the ring.
         </TugLabel>
         <div className="cg-variant-row">
-          <TugPushButton emphasis="outlined" role="action" focusGroup="gallery-button-focus" focusOrder={0} onClick={() => {}}>Action</TugPushButton>
-          <TugPushButton emphasis="outlined" role="danger" focusGroup="gallery-button-focus" focusOrder={1} onClick={() => {}}>Danger</TugPushButton>
-          <TugPushButton emphasis="outlined" role="accent" focusGroup="gallery-button-focus" focusOrder={2} onClick={() => {}}>Accent</TugPushButton>
-          <TugPushButton emphasis="outlined" role="data" focusGroup="gallery-button-focus" focusOrder={3} onClick={() => {}}>Data</TugPushButton>
-          <TugPushButton emphasis="outlined" role="agent" focusGroup="gallery-button-focus" focusOrder={4} onClick={() => {}}>Agent</TugPushButton>
-          <TugPushButton emphasis="filled" role="action" focusGroup="gallery-button-focus" focusOrder={5} onClick={() => {}}>Filled action</TugPushButton>
-          <TugPushButton emphasis="filled" role="danger" focusGroup="gallery-button-focus" focusOrder={6} onClick={() => {}}>Filled danger</TugPushButton>
+          <TugPushButton emphasis="outlined" role="action" size="sm" focusGroup="gallery-button-focus" focusOrder={0} {...press("outlined action")}>Action</TugPushButton>
+          <TugPushButton emphasis="outlined" role="danger" size="sm" focusGroup="gallery-button-focus" focusOrder={1} {...press("outlined danger")}>Danger</TugPushButton>
+          <TugPushButton emphasis="outlined" role="accent" size="sm" focusGroup="gallery-button-focus" focusOrder={2} {...press("outlined accent")}>Accent</TugPushButton>
+          <TugPushButton emphasis="ghost" role="action" size="sm" focusGroup="gallery-button-focus" focusOrder={3} {...press("ghost action")}>Ghost</TugPushButton>
+          <TugPushButton emphasis="filled" role="action" size="sm" focusGroup="gallery-button-focus" focusOrder={4} {...press("filled action")}>Filled</TugPushButton>
         </div>
         <TugLabel size="2xs" volume="calm">
-          A PRIMARY button (the recommended default of a sheet / dialog) rests at
+          A PRIMARY button (the recommended default of a sheet or dialog) rests at
           a quiet tint and promotes to the solid role fill only when engaged —
-          hovered, or holding the keyboard key view. Tab onto it to watch the
-          tint fill in; Tab away and it returns to the tint (solid fill stays
-          reserved for selection and the live control).
+          hovered, or holding the keyboard key view.
         </TugLabel>
         <div className="cg-variant-row">
-          <TugPushButton emphasis="primary" role="action" focusGroup="gallery-button-focus" focusOrder={7} onClick={() => {}}>Primary action</TugPushButton>
-          <TugPushButton emphasis="primary" role="danger" focusGroup="gallery-button-focus" focusOrder={8} onClick={() => {}}>Primary danger</TugPushButton>
+          <TugPushButton emphasis="outlined" role="action" size="sm" focusGroup="gallery-button-focus" focusOrder={5} {...press("cancel")}>Cancel</TugPushButton>
+          <TugPushButton emphasis="primary" role="action" size="sm" focusGroup="gallery-button-focus" focusOrder={6} {...press("primary action")}>Continue</TugPushButton>
         </div>
       </div>
 
@@ -264,305 +205,54 @@ export function GalleryPushButton() {
               label={previewEmphasis}
               size="sm"
               senderId={emphasisPopupId}
-              items={(["filled", "outlined", "ghost", "tinted", "primary"] as TugButtonEmphasis[]).map((v) => ({
-                action: TUG_ACTIONS.SET_VALUE,
-                value: v,
-                label: v,
-              }))}
+              items={APP_EMPHASES.map((v) => ({ action: TUG_ACTIONS.SET_VALUE, value: v, label: v }))}
             />
           </div>
           <div className="cg-control-group">
             <TugLabel size="2xs" volume="calm">Role</TugLabel>
             <TugPopupButton
-              label={roleDropdownLabel}
+              label={previewRole ?? "action (default)"}
               size="sm"
               senderId={rolePopupId}
               items={roleItems}
             />
           </div>
-
           <div className="cg-control-group">
             <TugLabel size="2xs" volume="calm">Size</TugLabel>
             <TugPopupButton
               label={previewSize}
               size="sm"
               senderId={sizePopupId}
-              items={ALL_SIZES.map((s) => ({
-                action: TUG_ACTIONS.SET_VALUE,
-                value: s,
-                label: s,
-              }))}
+              items={TEXT_SIZES.map((s) => ({ action: TUG_ACTIONS.SET_VALUE, value: s, label: s }))}
             />
           </div>
-
           <div className="cg-control-group">
-            <TugCheckbox
-              checked={previewDisabled}
-              senderId={previewDisabledId}
-              label="Disabled"
-              size="sm"
-            />
+            <TugCheckbox checked={previewDisabled} senderId={previewDisabledId} label="Disabled" size="sm" />
           </div>
-
           <div className="cg-control-group">
-            <TugCheckbox
-              checked={previewLoading}
-              senderId={previewLoadingId}
-              label="Loading"
-              size="sm"
-            />
+            <TugCheckbox checked={previewActivity} senderId={previewActivityId} label="Loading" size="sm" />
           </div>
         </TugBox>
       </div>
 
-      <TugSeparator />
-
       {/* ---- Interactive Preview ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Interactive Preview</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Interactive Preview</TugLabel>
         <div className="cg-variant-row">
-          <TugPushButton
-            emphasis={previewEmphasis}
-            role={previewRole}
-            size={previewSize}
-            disabled={previewDisabled}
-            activity={previewLoading ? "loading" : undefined}
-          >
-            Push
-          </TugPushButton>
-          <TugPushButton
-            subtype="icon"
-            emphasis={previewEmphasis}
-            role={previewRole}
-            size={previewSize}
-            disabled={previewDisabled}
-            activity={previewLoading ? "loading" : undefined}
-            icon={<Star size={14} />}
-            aria-label="Icon button"
-          />
-          <TugPushButton
-            subtype="icon-text"
-            emphasis={previewEmphasis}
-            role={previewRole}
-            size={previewSize}
-            disabled={previewDisabled}
-            activity={previewLoading ? "loading" : undefined}
-            icon={<Star size={14} />}
-          >
-            Icon + Text
-          </TugPushButton>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- Trailing Icon ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Trailing Icon</TugLabel>
-        <div className="cg-variant-row">
-          <TugPushButton
-            emphasis="outlined"
-            role="action"
-            size="md"
-            trailingIcon={<ArrowRight size={14} />}
-          >
-            Options
-          </TugPushButton>
-          <TugPushButton
-            emphasis="filled"
-            role="accent"
-            size="md"
-            trailingIcon={<ArrowRight size={14} />}
-          >
-            Select
-          </TugPushButton>
-          <TugPushButton
-            subtype="icon-text"
-            emphasis="outlined"
-            role="action"
-            size="md"
-            icon={<Star size={14} />}
-            trailingIcon={<ArrowRight size={14} />}
-          >
-            More
-          </TugPushButton>
-          <TugPushButton
-            emphasis="ghost"
-            role="action"
-            size="sm"
-            trailingIcon={<ArrowRight size={12} />}
-          >
-            Dropdown
-          </TugPushButton>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- Tinted emphasis ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Tinted emphasis (badge-parity chip style)</TugLabel>
-        <TugLabel size="2xs" volume="calm">
-          A faint role-tinted wash behind role-colored text — the same look TugBadge uses. Reads as a quiet chip; supports the five semantic roles it shares with TugBadge (no `option`).
-        </TugLabel>
-        <div className="cg-matrix">
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">text — all roles</TugLabel>
-            <div className="cg-variant-row" data-testid="button-tinted-row">
-              {TINTED_ROLES.map((role) => (
-                <TugPushButton key={role} emphasis="tinted" role={role} size="md">
-                  {role}
-                </TugPushButton>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">icon + text — all roles</TugLabel>
-            <div className="cg-variant-row">
-              {TINTED_ROLES.map((role) => (
-                <TugPushButton
-                  key={role}
-                  subtype="icon-text"
-                  emphasis="tinted"
-                  role={role}
-                  size="md"
-                  icon={<Star size={14} />}
-                >
-                  {role}
-                </TugPushButton>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">tinted vs filled — same role, side by side</TugLabel>
-            <div className="cg-variant-row">
-              {(["accent", "action", "agent"] as TugButtonRole[]).map((role) => (
-                <React.Fragment key={role}>
-                  <TugPushButton emphasis="filled" role={role} size="md">{role}</TugPushButton>
-                  <TugPushButton emphasis="tinted" role={role} size="md">{role}</TugPushButton>
-                  <span style={{ width: "12px" }} />
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">two-line status chips — tinted label-top (session-card parity)</TugLabel>
-            <div className="cg-variant-row">
-              {TWO_LINE_CHIPS.map((chip) => (
-                <TugPushButton
-                  key={chip.label}
-                  layout="label-top"
-                  label={chip.label}
-                  icon={chip.icon}
-                  emphasis="tinted"
-                  role={chip.role}
-                  size="lg"
-                >
-                  {chip.content}
-                </TugPushButton>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- Two-line layouts ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Two-line layouts (label-top / content-top)</TugLabel>
-        <div className="cg-matrix">
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">label-top — caption above value, with leading icon</TugLabel>
-            <div className="cg-variant-row" data-testid="button-label-top-row">
-              {TWO_LINE_CHIPS.map((chip) => (
-                <TugPushButton
-                  key={chip.label}
-                  layout="label-top"
-                  label={chip.label}
-                  icon={chip.icon}
-                  emphasis="outlined"
-                  role={chip.role}
-                  size="lg"
-                >
-                  {chip.content}
-                </TugPushButton>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">content-top — value above caption</TugLabel>
-            <div className="cg-variant-row" data-testid="button-content-top-row">
-              {TWO_LINE_CHIPS.map((chip) => (
-                <TugPushButton
-                  key={chip.label}
-                  layout="content-top"
-                  label={chip.label}
-                  icon={chip.icon}
-                  emphasis="outlined"
-                  role={chip.role}
-                  size="lg"
-                >
-                  {chip.content}
-                </TugPushButton>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">label-top — no icon, across emphases</TugLabel>
-            <div className="cg-variant-row">
-              {(["filled", "outlined", "ghost", "tinted"] as TugButtonEmphasis[]).map((emphasis) => (
-                <TugPushButton
-                  key={emphasis}
-                  layout="label-top"
-                  label="MODE"
-                  emphasis={emphasis}
-                  role="action"
-                  size="lg"
-                >
-                  accept
-                </TugPushButton>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">label-top — size ramp (two-line height scale)</TugLabel>
-            <div className="cg-variant-row">
-              <div className="cg-size-group">
-                {ALL_SIZES.map((size) => (
-                  <TugPushButton
-                    key={size}
-                    layout="label-top"
-                    label="LIMIT"
-                    icon={<Gauge />}
-                    emphasis="filled"
-                    role="agent"
-                    size={size}
-                  >
-                    5h 23m
-                  </TugPushButton>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- Rounded ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Border Radius (rounded prop)</TugLabel>
-        <div className="cg-variant-row">
-          {ALL_ROUNDED.map((r) => (
+          {SUBTYPES.map((subtype) => (
             <TugPushButton
-              key={r}
-              emphasis="filled"
-              role="action"
-              size="md"
-              rounded={r}
+              key={subtype}
+              subtype={subtype}
+              emphasis={previewEmphasis}
+              role={previewRole}
+              size={previewSize}
+              disabled={previewDisabled}
+              activity={previewActivity ? "loading" : undefined}
+              icon={subtype === "text" ? undefined : <Star />}
+              aria-label={subtype === "icon" ? "Preview icon button" : undefined}
+              {...press(`preview ${subtype}`)}
             >
-              {r}
+              {subtype === "icon" ? undefined : "Push"}
             </TugPushButton>
           ))}
         </div>
@@ -570,81 +260,95 @@ export function GalleryPushButton() {
 
       <TugSeparator />
 
-      {/* ---- Disabled (static) ---- */}
+      {/* ---- Emphasis × role ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Disabled States</TugLabel>
-        <div className="cg-variant-row">
-          <TugPushButton emphasis="filled" role="action" size="md" disabled>
-            Filled
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Emphasis × Role × Size</TugLabel>
+        <div className="cg-matrix">
+          {SUBTYPES.map((subtype) => (
+            <div key={subtype} className="cg-subtype-block">
+              <TugLabel size="2xs" volume="calm">{`subtype: ${subtype}`}</TugLabel>
+              {APP_COMBOS.map(({ emphasis, role }) => (
+                <div key={`${emphasis}-${role}`} className="cg-variant-row">
+                  <TugLabel size="2xs" volume="calm">{`${emphasis} ${role}`}</TugLabel>
+                  <div className="cg-size-group">
+                    {(subtype === "icon" ? ICON_SIZES : TEXT_SIZES).map((size) => (
+                      <SubtypeButton key={size} subtype={subtype} emphasis={emphasis} role={role} size={size} senderId={pressId} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Status chips ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Status Chips (tinted, label-top)</TugLabel>
+        <TugLabel size="2xs" volume="calm">
+          The session card's chips: a letter-spaced caption over the value, on
+          the faint role wash TugBadge uses.
+        </TugLabel>
+        <div className="cg-variant-row" data-testid="button-label-top-row">
+          <TugPushButton layout="label-top" label="Project" emphasis="tinted" role="action" size="sm" {...press("project chip")}>
+            tug
           </TugPushButton>
-          <TugPushButton emphasis="outlined" role="action" size="md" disabled>
-            Outlined
+          <TugPushButton layout="label-top" label="AI Model Settings" emphasis="tinted" role="action" size="sm" {...press("ai chip")}>
+            Opus · high
           </TugPushButton>
-          <TugPushButton emphasis="ghost" role="action" size="md" disabled>
-            Ghost
+          <TugPushButton layout="label-top" label="Claude Code" emphasis="tinted" role="action" size="sm" icon={<TriangleAlert aria-hidden="true" />} {...press("route chip")}>
+            2.1.400
           </TugPushButton>
-          <TugPushButton
-            subtype="icon"
-            emphasis="filled"
-            role="action"
-            size="md"
-            icon={<Star size={14} />}
-            aria-label="Disabled icon"
-            disabled
-          />
-          <TugPushButton
-            subtype="icon-text"
-            emphasis="outlined"
-            role="action"
-            size="md"
-            icon={<Star size={14} />}
-            disabled
-          >
-            Icon+Text
-          </TugPushButton>
-          <TugPushButton emphasis="filled" role="danger" size="md" disabled>
-            Danger
+          <TugPushButton layout="label-top" label="Limit" emphasis="tinted" role="action" size="sm" icon={<Gauge aria-hidden="true" />} disabled>
+            5h 23m
           </TugPushButton>
         </div>
       </div>
 
       <TugSeparator />
 
-      {/* ---- Loading (static) ---- */}
+      {/* ---- Trailing icon ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Loading States</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Trailing Icon</TugLabel>
+        <TugLabel size="2xs" volume="calm">A menu trigger: an option-role button with a chevron after its label.</TugLabel>
         <div className="cg-variant-row">
-          <TugPushButton emphasis="filled" role="action" size="md" activity="loading">
-            Filled
+          <TugPushButton emphasis="outlined" role="option" size="xs" trailingIcon={<ChevronDown size={10} />} {...press("source filter")}>
+            All sources
           </TugPushButton>
-          <TugPushButton emphasis="outlined" role="action" size="md" activity="loading">
-            Outlined
-          </TugPushButton>
-          <TugPushButton emphasis="ghost" role="action" size="md" activity="loading">
-            Ghost
-          </TugPushButton>
-          <TugPushButton
-            subtype="icon"
-            emphasis="filled"
-            role="action"
-            size="md"
-            icon={<Star size={14} />}
-            aria-label="Loading icon"
-            activity="loading"
-          />
-          <TugPushButton
-            subtype="icon-text"
-            emphasis="outlined"
-            role="action"
-            size="md"
-            icon={<Star size={14} />}
-            activity="loading"
-          >
-            Icon+Text
-          </TugPushButton>
-          <TugPushButton emphasis="filled" role="accent" size="md" activity="loading">
-            Accent
-          </TugPushButton>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Disabled ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
+        <div className="cg-variant-row">
+          <TugPushButton emphasis="outlined" role="action" size="sm" disabled>Outlined</TugPushButton>
+          <TugPushButton emphasis="primary" role="action" size="sm" disabled>Primary</TugPushButton>
+          <TugPushButton emphasis="ghost" role="action" size="sm" disabled>Ghost</TugPushButton>
+          <TugPushButton emphasis="filled" role="action" size="sm" disabled>Filled</TugPushButton>
+          <TugPushButton subtype="icon" emphasis="ghost" role="action" size="xs" icon={<Star />} aria-label="Disabled icon" disabled />
+          <TugPushButton emphasis="outlined" role="danger" size="sm" disabled>Danger</TugPushButton>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Activity ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Activity</TugLabel>
+        <TugLabel size="2xs" volume="calm">
+          `loading` while the action a press fired is resolving; `busy` while a
+          long-running piece of work the button started is under way.
+        </TugLabel>
+        <div className="cg-variant-row">
+          <TugPushButton emphasis="primary" role="action" size="sm" activity="loading">Join</TugPushButton>
+          <TugPushButton emphasis="outlined" role="action" size="sm" activity="loading">Resolve</TugPushButton>
+          <TugPushButton emphasis="outlined" role="action" size="sm" activity="busy">Drafting</TugPushButton>
+          <TugPushButton subtype="icon" emphasis="ghost" role="action" size="sm" icon={<Star />} aria-label="Busy icon" activity="busy" />
         </div>
       </div>
 
@@ -652,37 +356,33 @@ export function GalleryPushButton() {
 
       {/* ---- Confirmation feedback ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Confirmation feedback</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Confirmation Feedback</TugLabel>
         <TugLabel size="2xs" volume="calm">
-          Click to enter the confirmed state — the icon/label swap for ~1.5s, then restore to rest. Appearance-zone state, driven by CSS, never React state ([L06]).
+          Press to enter the confirmed state — the icon and label swap for about
+          1.5 s, then restore. Driven by CSS, never React state ([L06]).
         </TugLabel>
         <div className="cg-variant-row">
           <TugPushButton
             subtype="icon-text"
-            emphasis="outlined"
+            emphasis="ghost"
             role="action"
-            size="md"
-            icon={<Copy size={14} />}
-            confirmation={{ icon: <Check size={14} />, label: "Copied" }}
+            size="xs"
+            icon={<Copy />}
+            confirmation={{ icon: <Check size={12} />, label: "Copied" }}
+            widthStabilize={{ alternateLabel: "Copied" }}
+            {...press("copy")}
           >
             Copy
-          </TugPushButton>
-          <TugPushButton
-            emphasis="filled"
-            role="accent"
-            size="md"
-            confirmation={{ label: "Saved" }}
-          >
-            Save
           </TugPushButton>
           <TugPushButton
             subtype="icon"
             emphasis="ghost"
             role="action"
-            size="md"
-            icon={<Copy size={14} />}
+            size="xs"
+            icon={<Copy />}
             aria-label="Copy"
-            confirmation={{ icon: <Check size={14} />, ariaLabel: "Copied" }}
+            confirmation={{ icon: <Check size={12} />, ariaLabel: "Copied" }}
+            {...press("copy icon")}
           />
         </div>
       </div>
@@ -691,55 +391,27 @@ export function GalleryPushButton() {
 
       {/* ---- Width-stabilized label ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Width-stabilized label</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Width-Stabilized Label</TugLabel>
         <TugLabel size="2xs" volume="calm">
-          A view-toggle reserves the wider of its two labels, so clicking to flip the value never reflows its neighbour ([R01]).
+          A view toggle reserves the wider of its two labels, so flipping it never
+          reflows its neighbour ([R01]). Its press is private to the view, so it
+          takes `onClick`.
         </TugLabel>
         <div className="cg-variant-row">
           <TugPushButton
             subtype="icon-text"
             emphasis="outlined"
             role="action"
-            size="md"
-            icon={<Columns2 size={14} />}
+            size="xs"
+            icon={<Columns2 />}
             widthStabilize={{ alternateLabel: viewAlternate }}
             onClick={() => setViewToggle((v) => !v)}
           >
             {viewLabel}
           </TugPushButton>
-          <TugPushButton emphasis="ghost" role="data" size="md">
+          <TugPushButton emphasis="ghost" role="action" size="xs" {...press("neighbour")}>
             neighbour stays put
           </TugPushButton>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- Full Matrix ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugPushButton — Full Matrix (all subtypes × emphasis x role × sizes)</TugLabel>
-        <div className="cg-matrix">
-          {ALL_SUBTYPES.map((subtype) => (
-            <div key={subtype} className="cg-subtype-block">
-              <TugLabel size="2xs" volume="calm">{`subtype: ${subtype}`}</TugLabel>
-              {ALL_COMBOS.map(({ emphasis, role }) => (
-                <div key={`${emphasis}-${role}`} className="cg-variant-row">
-                  <TugLabel size="2xs" volume="calm">{`${emphasis}-${role}`}</TugLabel>
-                  <div className="cg-size-group">
-                    {ALL_SIZES.map((size) => (
-                      <SubtypeButton
-                        key={size}
-                        subtype={subtype}
-                        emphasis={emphasis}
-                        role={role}
-                        size={size}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
         </div>
       </div>
     </div>

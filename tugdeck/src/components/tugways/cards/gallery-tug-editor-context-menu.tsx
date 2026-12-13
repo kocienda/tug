@@ -7,6 +7,8 @@
  * separators and section labels. Items dispatch to the parent responder;
  * this card handles none, so a choice only closes the menu.
  *
+ * @shows tug-editor-context-menu
+ *
  * @module components/tugways/cards/gallery-tug-editor-context-menu
  */
 

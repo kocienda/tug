@@ -5,6 +5,8 @@
  * step waiting on its call to action, and a step still pending. Escape, ⌘. or
  * Done closes it.
  *
+ * @shows tug-wizard
+ *
  * @module components/tugways/cards/gallery-tug-wizard
  */
 

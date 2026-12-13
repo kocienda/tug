@@ -7,37 +7,11 @@
  * @tug-pairings
  * | Element                                          | Surface                                          | Role         | Context                              |
  * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tug7-element-global-text-normal-subtle-rest    | --tug7-surface-global-primary-normal-default-rest | informational | .gpb-demo-label (color)             |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .gpb-status (color)                 |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content      | .gpb-status code (color)            |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-sunken-rest  | informational | .gpb-context-bar (border)            |
  * | --tug7-element-global-text-normal-subtle-rest    | --tug7-surface-global-primary-normal-sunken-rest  | informational | .gpb-context-label (color)           |
  */
-
-/* ============================================================================
-   Demo layout
-   ========================================================================= */
-
-.gpb-demo-row {
-  display: flex;
-  gap: 1.5rem;
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-
-.gpb-demo-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  align-items: flex-start;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.gpb-demo-label {
-  font-size: 0.625rem;
-  color: var(--tug7-element-global-text-normal-subtle-rest);
-  text-transform: lowercase;
-}
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .gpb-status {

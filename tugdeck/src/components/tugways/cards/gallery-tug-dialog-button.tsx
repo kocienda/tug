@@ -3,7 +3,7 @@
  * Component Gallery.
  *
  * Seven sections, each demonstrating one knob of the primitive's
- * surface — see [#step-18-6](arc/session-assistant-rendering.md#step-18-6):
+ * surface:
  *
  *   1. Bare label — single button, label-only, action mode.
  *   2. Label + description — same as 1, plus a multi-line description.
@@ -22,8 +22,13 @@
  *      rendering is unchanged in this step).
  *
  * Each section reports the user's last click via a result indicator,
- * mirroring the `gallery-tug-inline-dialog.tsx` pattern.
+ * so the page shows what each press reported.
  *
+ * The inline dialog and the dialog buttons it lays out are one family; this
+ * is the page of both.
+ *
+ * @shows tug-dialog-button
+ * @shows tug-inline-dialog
  * @module components/tugways/cards/gallery-tug-dialog-button
  */
 

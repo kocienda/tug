@@ -22,11 +22,9 @@
  *  - `TugBanner` is an app-modal status/error strip with a scrim. Wrong
  *    layer.
  *
- * The Phase 1 design gallery
- * (`tugdeck/src/components/tugways/cards/gallery-tug-cue.tsx`) explored
- * seven candidate shapes; the user picked variant G — *roman text · leading
- * `ChevronsUpDown` icon · subtle accent bg · hairline borders top/bottom*.
- * That is now the OOTB shape of `<Cue>`.
+ * Of the seven candidate shapes once explored for it, the one kept is *roman
+ * text · leading `ChevronsUpDown` icon · subtle accent bg · hairline borders
+ * top/bottom*, the OOTB shape of `<Cue>`.
  *
  * ## Two dispatch modes
  *

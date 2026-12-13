@@ -9,8 +9,6 @@
  * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
  * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .cg-section-title (color)            |
  * | --tug7-element-global-fill-normal-accent-rest (element-global-fill-normal-accent-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content      | .cg-cascade-source (color)           |
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .cg-demo-button (color)              |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content      | .cg-demo-button:hover (color)        |
  */
 
 
@@ -81,16 +79,6 @@
   gap: 6px;
 }
 
-
-/* ============================================================================
-   PaneTabBar Demo
-   ========================================================================= */
-
-.cg-tab-bar-demo {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
 /* ============================================================================
    TugPopupButton Demo
@@ -315,139 +303,4 @@
 @keyframes tug-pole-scroll {
   from { transform: translateX(0); }
   to   { transform: translateX(var(--tug-pole-stripe, 28.28px)); }
-}
-
-/* ============================================================================
-   TugAnimator Demo (Phase 7a)
-   ========================================================================= */
-
-/* --- Animation stage container --- */
-
-.cg-anim-stages {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* Animated dot — blue circle, absolute-positioned inside track div.
-   Default top: 4px centers vertically in a 24px track. */
-.cg-anim-dot {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background-color: var(--tug7-element-global-fill-normal-accentCool-rest);
-}
-
-/* --- Duration Tokens --- */
-
-.cg-anim-token-box {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background-color: var(--tug7-element-global-fill-normal-accentCool-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.cg-anim-token-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  font-size: 10px;
-  font-family: var(--tug-font-family-mono);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.cg-anim-token-entry {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.cg-anim-token-entry code {
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.cg-anim-token-entry span {
-  color: var(--tug7-element-global-fill-normal-accentCool-rest);
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-/* --- Cancellation Modes --- */
-
-.cg-anim-cancel-box {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background-color: var(--tug7-element-global-fill-normal-accentCool-rest);
-}
-
-/* --- Named Slots --- */
-
-.cg-anim-slot-box {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background-color: var(--tug7-element-global-fill-normal-accentCool-rest);
-}
-
-/* ============================================================================
-   TugBadge two-line demos (width-stabilized slot + toggle)
-   ========================================================================= */
-
-/*
- * .cg-badge-stable-slot — inline grid that stacks the active chip and a
- * hidden alternate in a single cell, so the slot reserves the wider of the
- * two content faces. Cycling the value swaps which face is visible; the
- * reserved width never moves. Mirrors the TugButton widthStabilize technique
- * at the demo level and proves the [R01] reserved-slot pattern with no fixed
- * pixel width.
- */
-.cg-badge-stable-slot {
-  display: inline-grid;
-}
-
-.cg-badge-stable-slot > * {
-  grid-area: 1 / 1;
-}
-
-/* The alternate face holds its width but never paints. */
-.cg-badge-stable-ghost {
-  visibility: hidden;
-}
-
-/*
- * .cg-demo-button — minimal inline toggle for gallery demos. Draws its
- * outline in currentColor (no new colour pairing) and uses the muted text
- * token for its label.
- */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.cg-demo-button {
-  font: inherit;
-  font-size: var(--tug-font-size-2xs);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  background: transparent;
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: var(--tug-radius-xs);
-  padding: 2px 8px;
-  cursor: pointer;
-  user-select: none;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.cg-demo-button:hover {
-  color: var(--tug7-element-global-text-normal-default-rest);
 }

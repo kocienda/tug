@@ -4,6 +4,8 @@
  * Shows every status, both densities, both detail placements and the
  * optional body slot.
  *
+ * @shows tug-step-row
+ *
  * @module components/tugways/cards/gallery-tug-step-row
  */
 

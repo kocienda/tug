@@ -1,25 +1,15 @@
 /**
- * gallery-tug-linear-gauge.tsx — `TugLinearGauge` demo tab for the
- * Component Gallery.
+ * gallery-tug-linear-gauge.tsx — `TugLinearGauge` as the app uses it.
  *
- * Three sections — see [#step-20-1](arc/session-assistant-rendering.md#step-20-1):
+ * The app draws the linear gauge in two faces. The `bar` face is the usage
+ * sheet's window and character meters: a percentage, a readout written by
+ * `formatValue`, and caution and danger thresholds. The `rail` face is the
+ * session time popover's step bar: no readout, the `info` fill tone for the
+ * step in flight, and a zero caution threshold for a slow step. The page
+ * has a sandbox over the bar face's props, the scale × threshold matrix,
+ * and both faces as the app composes them.
  *
- *   1. Interactive sandbox — slider for `value`, numeric inputs for
- *      `min` / `max`, toggle for `density`, toggle for `fillTone`,
- *      configurable `caution` / `danger` thresholds. Re-renders the
- *      gauge live so design review can sweep through the domain and
- *      confirm color transitions at the thresholds.
- *   2. Three-scale × three-threshold matrix — nine cells laid out 3×3.
- *      Rows are scales (strip ~24 px → readable ~60 px → showcase
- *      ~140 px); columns are threshold configurations (no thresholds
- *      → value below caution → value above danger). Pins that the
- *      compact density reads at chrome scale AND scales up cleanly
- *      to the detailed face.
- *   3. Use-case preview — a dev-meter-style strip rendering the
- *      example fraction from the Step 20.3 layout sketch
- *      (`32.5k / 200k WINDOW`). Acts as the contract example for the
- *      eventual chrome consumer in [#step-20-3].
- *
+ * @shows tug-linear-gauge
  * @module components/tugways/cards/gallery-tug-linear-gauge
  */
 
@@ -34,7 +24,7 @@ import { TugSeparator } from "@/components/tugways/tug-separator";
 
 // ---------------------------------------------------------------------------
 // Inline styles — kept module-local to mirror sibling gallery cards
-// (gallery-tug-inline-dialog.tsx, gallery-tug-dialog-button.tsx). The
+// (gallery-tug-dialog-button.tsx). The
 // gallery cards intentionally do not own component-tier CSS files;
 // they style themselves with one-off inline rules so the demo's
 // scaffolding never accidentally becomes a published surface.
@@ -97,17 +87,6 @@ const matrixHeaderStyle: React.CSSProperties = {
   textTransform: "uppercase",
   letterSpacing: "0.04em",
 };
-
-// ---------------------------------------------------------------------------
-// Formatter for the strip-scale / use-case preview
-// ---------------------------------------------------------------------------
-
-/** Format a token count as `Nk` / `N.Nk` for the dev-meter-style preview. */
-function formatTokens(value: number): string {
-  if (value === 0) return "0";
-  if (value < 1000) return String(Math.round(value));
-  return `${(value / 1000).toFixed(1)}k`;
-}
 
 // ---------------------------------------------------------------------------
 // GalleryTugLinearGauge
@@ -409,30 +388,40 @@ export function GalleryTugLinearGauge(): React.ReactElement {
       <TugSeparator />
 
       {/* ============================================================
-          3. Use-case preview — dev-meter strip
+          3. As the app draws it
           ============================================================ */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
-          Use-case preview — dev-meter strip
+          Usage meters — the bar face
+        </TugLabel>
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "28rem" }}>
+          {[38, 81, 96].map((percent) => (
+            <TugLinearGauge
+              key={percent}
+              min={0}
+              max={100}
+              value={percent}
+              thresholds={{ caution: 0.75, danger: 0.9 }}
+              formatValue={(v) => `${Math.round(v)}%`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+          Step rails — the rail face
         </TugLabel>
         <div style={labelStyle}>
-          Renders the <code>32.5k / 200k TOKENS</code> example value
-          from the <a href="#step-20-3">[#step-20-3]</a> layout sketch
-          using <code>density="compact"</code>,{" "}
-          <code>formatValue</code> + <code>label</code>, and{" "}
-          <code>thresholds={"{ caution: 0.75, danger: 0.9 }"}</code>.
-          Acts as the contract example for the eventual chrome consumer.
+          A finished step, the step in flight (<code>fillTone="info"</code>), and a
+          slow step, which reads caution from its first millisecond.
         </div>
-        <div style={{ maxWidth: "28rem" }}>
-          <TugLinearGauge
-            value={32_500}
-            min={0}
-            max={200_000}
-            thresholds={{ caution: 0.75, danger: 0.9 }}
-            label="TOKENS"
-            formatValue={(v) => `${formatTokens(v)} / ${formatTokens(200_000)}`}
-            density="compact"
-          />
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "28rem" }}>
+          <TugLinearGauge face="rail" min={0} max={1000} value={420} aria-hidden />
+          <TugLinearGauge face="rail" min={0} max={1000} value={610} fillTone="info" aria-hidden />
+          <TugLinearGauge face="rail" min={0} max={1000} value={880} thresholds={{ caution: 0 }} aria-hidden />
         </div>
       </div>
     </div>

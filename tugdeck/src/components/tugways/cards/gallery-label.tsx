@@ -3,6 +3,8 @@
  *
  * Shows TugLabel in all sizes, ellipsis modes, with icons, and paired
  * with TugInput.
+ *
+ * @shows tug-label
  */
 
 import React from "react";
@@ -11,12 +13,6 @@ import { TugLabel } from "@/components/tugways/tug-label";
 import type { TugLabelSize, TugLabelVolume } from "@/components/tugways/tug-label";
 import { TugInput } from "@/components/tugways/tug-input";
 import { TugSeparator } from "@/components/tugways/tug-separator";
-import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
-import { TugNamedIcon } from "@/components/tugways/tug-named-icon";
-import { TugStateLine } from "@/components/tugways/tug-state-line";
-import { TugChip } from "@/components/tugways/tug-chip";
-import { TugDisclosure } from "@/components/tugways/tug-disclosure";
-import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -220,65 +216,6 @@ export function GalleryLabel() {
           </div>
         </div>
       </div>
-
-      {/* ---- Small display primitives ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugKeyValueRow</TugLabel>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "max-content 1fr max-content",
-            columnGap: "8px",
-            maxWidth: "260px",
-          }}
-        >
-          <TugKeyValueRow layout="grid" label="Cost" detail="62%">$1.24</TugKeyValueRow>
-          <TugKeyValueRow layout="grid" label="Turns" detail={null}>18</TugKeyValueRow>
-        </div>
-      </div>
-
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugNamedIcon</TugLabel>
-        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-          <TugNamedIcon name="FileText" size={16} aria-hidden="true" />
-          <TugNamedIcon name="GitBranch" size={16} aria-hidden="true" />
-          <TugNamedIcon name="NotAnIcon" size={16} aria-hidden="true" />
-        </div>
-      </div>
-
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugStateLine</TugLabel>
-        <div style={{ maxWidth: "260px" }}>
-          <TugStateLine>None</TugStateLine>
-          <TugStateLine>No matches</TugStateLine>
-          <TugStateLine kind="busy">Loading…</TugStateLine>
-          <TugStateLine kind="error">Couldn&rsquo;t read the list.</TugStateLine>
-          <TugStateLine layout="fill" kind="busy">Reading the commit…</TugStateLine>
-        </div>
-      </div>
-
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugChip</TugLabel>
-        <div style={{ display: "flex", gap: "6px" }}>
-          <TugChip>notes.md</TugChip>
-          <TugChip
-            removeAction={TUG_ACTIONS.UNSTAGE_CONTEXT}
-            value="demo"
-            removeLabel="Remove the demo chip"
-          >
-            staged shell output
-          </TugChip>
-        </div>
-      </div>
-
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugDisclosure</TugLabel>
-        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-          <TugDisclosure open={false} size="xs" />
-          <TugDisclosure open size="xs" />
-        </div>
-      </div>
-
     </div>
   );
 }

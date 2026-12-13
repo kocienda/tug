@@ -4,6 +4,8 @@
  * Shows TugPopover in all modes: basic, positioning (4 sides), with arrow,
  * form content, close button, and controlled open state.
  *
+ * @shows tug-popover
+ *
  * @module components/tugways/cards/gallery-popover
  */
 

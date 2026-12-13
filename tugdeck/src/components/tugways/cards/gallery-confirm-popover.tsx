@@ -7,6 +7,8 @@
  * list's rows, asked through `useTugConfirm`. Every demo asks through
  * `confirm()` and awaits the answer to update a persistent result indicator.
  *
+ * @shows tug-confirm-popover
+ *
  * @module components/tugways/cards/gallery-confirm-popover
  */
 

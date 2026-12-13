@@ -5,6 +5,8 @@
  * Shows each entity kind — a file (bare, at a line, over a range), an arc
  * and a help topic — plus a custom label.
  *
+ * @shows tug-atom-ref
+ *
  * @module components/tugways/cards/gallery-tug-atom-ref
  */
 

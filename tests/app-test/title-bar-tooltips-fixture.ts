@@ -58,7 +58,7 @@ export const FIXTURE_CONTENT = "fixture line 1\nfixture line 2\n";
 export function deckShape() {
   return {
     cards: [
-      { id: "Z", componentId: "gallery-animator", title: "Card Z", closable: true },
+      { id: "Z", componentId: "gallery-slider", title: "Card Z", closable: true },
       { id: "A", componentId: "text", title: "File", closable: true },
     ],
     panes: [

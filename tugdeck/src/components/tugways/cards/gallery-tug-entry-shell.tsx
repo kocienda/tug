@@ -6,6 +6,8 @@
  * rows, and the toolbar's leading, centre and trailing regions — all filled,
  * and the input alone.
  *
+ * @shows tug-entry-shell
+ *
  * @module components/tugways/cards/gallery-tug-entry-shell
  */
 

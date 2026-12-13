@@ -4,6 +4,8 @@
  *
  * Shows the label with a name alone and with a qualifier.
  *
+ * @shows tug-section-label
+ *
  * @module components/tugways/cards/gallery-tug-section-label
  */
 

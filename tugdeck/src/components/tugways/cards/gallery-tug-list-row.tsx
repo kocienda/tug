@@ -19,6 +19,8 @@
  *   7. Children escape hatch — `children` overrides `title` /
  *      `subtitle` for non-standard content.
  *
+ * @shows tug-list-row
+ *
  * @module components/tugways/cards/gallery-tug-list-row
  */
 

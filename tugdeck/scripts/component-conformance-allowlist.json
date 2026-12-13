@@ -42,13 +42,6 @@
     "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
   },
   "G01": {
-    "tugdeck/src/components/tugways/tug-rail-card-shell.tsx": "promoted from cards/rail-card-shell.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-drop-caret.tsx": "promoted from block-drop-caret.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
   },
   "C02": {
     "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",

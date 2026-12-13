@@ -1,5 +1,5 @@
 /**
- * GalleryListViewFocus — focus-engine proof for `TugListView` (the listbox model).
+ * GalleryListViewFocus — the Focus view of `TugListView`'s page (`gallery-tug-list-view.tsx`): the listbox model.
  *
  * `TugListView` is one **item-container** stop ([P01]/[P03]): a surface authors
  * it into a `focusGroup` and the list owns the rest — Tab lands the ring on the
@@ -23,7 +23,7 @@
  * Laws:
  *  - [L02] data source enters React via `useSyncExternalStore` (TugListView's
  *    contract; this source is a trivial constant store).
- *  - [L19] gallery-card authoring; registered in `gallery-registrations.tsx`.
+ *  - [L19] gallery-card authoring; mounted by `gallery-tug-list-view.tsx`.
  */
 
 import "./gallery.css";

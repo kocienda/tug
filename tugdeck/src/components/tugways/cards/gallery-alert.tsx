@@ -5,6 +5,8 @@
  * OK-only (no cancel), and the ref-based imperative API.
  * All demos show a persistent result indicator.
  *
+ * @shows tug-alert
+ *
  * @module components/tugways/cards/gallery-alert
  */
 

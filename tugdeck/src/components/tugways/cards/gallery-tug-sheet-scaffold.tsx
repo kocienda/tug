@@ -7,6 +7,8 @@
  * a leading control and the scrollbar lane; the header and footer gaps; and
  * the body alone.
  *
+ * @shows tug-sheet-scaffold
+ *
  * @module components/tugways/cards/gallery-tug-sheet-scaffold
  */
 

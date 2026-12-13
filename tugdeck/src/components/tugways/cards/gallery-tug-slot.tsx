@@ -3,6 +3,8 @@
  *
  * Shows the exemplar form in each state and size, and the disabled look.
  *
+ * @shows tug-slot
+ *
  * @module components/tugways/cards/gallery-tug-slot
  */
 

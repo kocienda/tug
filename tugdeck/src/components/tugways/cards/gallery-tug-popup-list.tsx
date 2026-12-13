@@ -6,6 +6,8 @@
  * item list with indicators and trailing slots, a log that sticks to the
  * bottom, and a key/value grid with a summary.
  *
+ * @shows tug-popup-list
+ *
  * @module components/tugways/cards/gallery-tug-popup-list
  */
 

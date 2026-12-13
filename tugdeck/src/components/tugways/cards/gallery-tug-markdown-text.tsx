@@ -5,6 +5,8 @@
  * Shows markdown styled verbatim — syntax kept, runs styled — and the same
  * text with a filter query marked inside it.
  *
+ * @shows tug-markdown-text
+ *
  * @module components/tugways/cards/gallery-tug-markdown-text
  */
 

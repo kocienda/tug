@@ -4,6 +4,8 @@
  *
  * Shows the fraction from not started through finished.
  *
+ * @shows tug-step-fraction
+ *
  * @module components/tugways/cards/gallery-tug-step-fraction
  */
 

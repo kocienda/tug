@@ -4,6 +4,8 @@
  * Shows the middle ellipsis at several widths, and a pinned tail length in
  * place of the filename.
  *
+ * @shows tug-path
+ *
  * @module components/tugways/cards/gallery-tug-path
  */
 

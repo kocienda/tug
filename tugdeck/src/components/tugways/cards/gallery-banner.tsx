@@ -8,6 +8,8 @@
  * or setting `inert` on the real deck canvas. Each demo renders inside a
  * mini-viewport wrapper div.
  *
+ * @shows tug-banner
+ *
  * @module components/tugways/cards/gallery-banner
  */
 

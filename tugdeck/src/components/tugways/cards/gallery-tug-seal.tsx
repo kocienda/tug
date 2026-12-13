@@ -3,6 +3,8 @@
  *
  * Shows both shapes across the eight hues, and the unhued edge.
  *
+ * @shows tug-seal
+ *
  * @module components/tugways/cards/gallery-tug-seal
  */
 

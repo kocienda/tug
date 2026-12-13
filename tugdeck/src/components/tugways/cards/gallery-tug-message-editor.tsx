@@ -6,6 +6,8 @@
  * `maxRows`, with the markdown text styling, borderless, and disabled. Each
  * is live: type into it.
  *
+ * @shows tug-message-editor
+ *
  * @module components/tugways/cards/gallery-tug-message-editor
  */
 

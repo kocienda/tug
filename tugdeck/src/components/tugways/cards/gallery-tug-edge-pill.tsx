@@ -5,6 +5,8 @@
  * trailing action, a success, a danger, and an accent offer that opens and
  * dismisses.
  *
+ * @shows tug-edge-pill
+ *
  * @module components/tugways/cards/gallery-tug-edge-pill
  */
 

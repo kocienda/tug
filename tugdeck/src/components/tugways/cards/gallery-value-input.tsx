@@ -1,67 +1,43 @@
 /**
- * GalleryValueInput — TugValueInput demos for the Component Gallery.
+ * GalleryValueInput — TugValueInput as the app uses it.
+ *
+ * The app's value fields are `sm` integer steppers in a control row (a tab
+ * width, a page gap) and, inside the slider, the field beside the track
+ * written by a formatter. Each is controlled and binds through
+ * `useResponderForm`'s `setValueNumber` slot: the field sends `set-value`
+ * at phase `commit` when its typed text comes to rest, because until then
+ * the text is not yet a number [L11].
+ *
+ * @shows tug-value-input
+ *
+ * @module components/tugways/cards/gallery-value-input
  */
 
 import React, { useId, useState } from "react";
 import { TugValueInput } from "@/components/tugways/tug-value-input";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import { useSavedComponentState } from "@/components/tugways/use-component-state-preservation";
 import { createNumberFormatter } from "@/lib/tug-format";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
-// ---- Formatters (module scope to avoid recreation on each render) ----
+const decimalFormatter = createNumberFormatter({ decimals: 2 });
 
-const percentFormatter = createNumberFormatter({ style: "percent" });
-const decimalFormatter = createNumberFormatter({ style: "decimal", decimals: 1 });
-
-// ---- GalleryValueInput ----
+const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", gap: "0.75rem" };
 
 export function GalleryValueInput() {
-  // The `md` instance opts into [A9] state preservation under key
-  // `value-input-md`; its parent React state must also seed from the
-  // saved value at mount, otherwise the controlled `value={mdValue}`
-  // prop would overwrite the saved value on captureState. See AT0030
-  // fixture contract.
-  const savedValueInputMd = useSavedComponentState<{ value?: number }>(
-    "value-input-md",
-  );
+  const [tabWidth, setTabWidth] = useState(4);
+  const [pageGap, setPageGap] = useState(16);
+  const [scale, setScale] = useState(1);
 
-  // Section 1: Sizes
-  const [smValue, setSmValue] = useState(25);
-  const [mdValue, setMdValue] = useState<number>(
-    () =>
-      typeof savedValueInputMd?.value === "number"
-        ? savedValueInputMd.value
-        : 50,
-  );
-  const [lgValue, setLgValue] = useState(75);
-
-  // Section 2: Formatters
-  const [percentValue, setPercentValue] = useState(0.75);
-  const [decimalValue, setDecimalValue] = useState(5.0);
-  const [integerValue, setIntegerValue] = useState(42);
-
-  // Section 3: Disabled (unchanged but present for visual completeness).
-  const [disabledValue] = useState(30);
-
-  // Gensym'd sender ids — each control gets a unique, stable id so
-  // parent handler bindings can disambiguate without string literals.
-  const smId = useId();
-  const mdId = useId();
-  const lgId = useId();
-  const percentId = useId();
-  const decimalId = useId();
-  const integerId = useId();
+  const tabWidthId = useId();
+  const pageGapId = useId();
+  const scaleId = useId();
 
   const { ResponderScope, responderRef } = useResponderForm({
     setValueNumber: {
-      [smId]: setSmValue,
-      [mdId]: setMdValue,
-      [lgId]: setLgValue,
-      [percentId]: setPercentValue,
-      [decimalId]: setDecimalValue,
-      [integerId]: setIntegerValue,
+      [tabWidthId]: setTabWidth,
+      [pageGapId]: setPageGap,
+      [scaleId]: setScale,
     },
   });
 
@@ -72,89 +48,49 @@ export function GalleryValueInput() {
       data-testid="gallery-value-input"
       ref={responderRef as (el: HTMLDivElement | null) => void}
     >
-
-      {/* ---- Section 1: Sizes ---- */}
+      {/* ---- Integer steppers ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugValueInput — Sizes</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Integer Steppers</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <span style={{ width: "3rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>sm</span>
-            <TugValueInput size="sm" value={smValue} senderId={smId} min={0} max={100} />
-            <TugLabel size="2xs" volume="calm">{`Value: ${smValue}`}</TugLabel>
+          <div style={rowStyle}>
+            <TugValueInput size="sm" value={tabWidth} senderId={tabWidthId} min={1} max={16} step={1} aria-label="Tab width" />
+            <TugLabel size="2xs" volume="calm">{`Tab width: ${tabWidth}`}</TugLabel>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <span style={{ width: "3rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>md</span>
-            <TugValueInput
-              size="md"
-              value={mdValue}
-              senderId={mdId}
-              min={0}
-              max={100}
-              componentStatePreservationKey="value-input-md"
-              data-testid="gallery-value-input-persistent"
-            />
-            <TugLabel size="2xs" volume="calm">{`Value: ${mdValue}`}</TugLabel>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <span style={{ width: "3rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>lg</span>
-            <TugValueInput size="lg" value={lgValue} senderId={lgId} min={0} max={100} />
-            <TugLabel size="2xs" volume="calm">{`Value: ${lgValue}`}</TugLabel>
+          <div style={rowStyle}>
+            <TugValueInput size="sm" value={pageGap} senderId={pageGapId} min={0} max={64} step={2} aria-label="Page gap" />
+            <TugLabel size="2xs" volume="calm">{`Page gap: ${pageGap}`}</TugLabel>
           </div>
         </div>
       </div>
 
       <TugSeparator />
 
-      {/* ---- Section 2: Formatters ---- */}
+      {/* ---- Formatted ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugValueInput — Formatters</TugLabel>
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <span style={{ width: "5rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>percent</span>
-            <TugValueInput
-              value={percentValue}
-              senderId={percentId}
-              formatter={percentFormatter}
-              min={0}
-              max={1}
-              step={0.01}
-            />
-            <TugLabel size="2xs" volume="calm">{`Value: ${percentValue}`}</TugLabel>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <span style={{ width: "5rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>decimal</span>
-            <TugValueInput
-              value={decimalValue}
-              senderId={decimalId}
-              formatter={decimalFormatter}
-              min={0}
-              max={10}
-              step={0.1}
-            />
-            <TugLabel size="2xs" volume="calm">{`Value: ${decimalValue}`}</TugLabel>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <span style={{ width: "5rem", fontSize: "0.625rem", color: "var(--tug7-element-global-text-normal-subtle-rest)" }}>integer</span>
-            <TugValueInput
-              value={integerValue}
-              senderId={integerId}
-              min={0}
-              max={100}
-              step={1}
-            />
-            <TugLabel size="2xs" volume="calm">{`Value: ${integerValue}`}</TugLabel>
-          </div>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Formatted</TugLabel>
+        <TugLabel size="2xs" volume="calm">A formatter writes the value; typed text is parsed back on commit.</TugLabel>
+        <div style={rowStyle}>
+          <TugValueInput
+            size="sm"
+            value={scale}
+            senderId={scaleId}
+            formatter={decimalFormatter}
+            min={0.5}
+            max={1.5}
+            step={0.05}
+            aria-label="Scale"
+          />
+          <TugLabel size="2xs" volume="calm">{`Scale: ${scale}`}</TugLabel>
         </div>
       </div>
 
       <TugSeparator />
 
-      {/* ---- Section 3: Disabled ---- */}
+      {/* ---- Disabled ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugValueInput — Disabled</TugLabel>
-        <TugValueInput value={disabledValue} disabled />
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
+        <TugValueInput size="sm" value={30} disabled aria-label="Disabled value" />
       </div>
-
     </div>
     </ResponderScope>
   );

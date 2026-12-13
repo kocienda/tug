@@ -5,6 +5,8 @@
  * Shows the mark for each vocabulary it accepts: status words, porcelain
  * codes and bare letters.
  *
+ * @shows tug-status-mark
+ *
  * @module components/tugways/cards/gallery-tug-status-mark
  */
 

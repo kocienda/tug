@@ -18,6 +18,8 @@
  * Laws: [L06] appearance via CSS / inline styles, [L19] gallery-card
  *       authoring (module docstring, exported component, registered).
  *
+ * @shows tug-transcript-entry
+ *
  * @module components/tugways/cards/gallery-transcript-entry
  */
 

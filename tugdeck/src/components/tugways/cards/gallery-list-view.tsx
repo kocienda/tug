@@ -1,5 +1,5 @@
 /**
- * GalleryListView — visual showcase + smoke test for `TugListView`.
+ * GalleryListView — the Rows view of `TugListView`'s page (`gallery-tug-list-view.tsx`).
  *
  * Mounts a single `TugListView` against a synthetic data source that
  * mixes five cell kinds across ~50 items so every shape the primitive
@@ -34,7 +34,7 @@
  * model can be observed visually during scroll and click.
  *
  * The data is mock; live transcript wiring is the consumer's concern
- * (Phase B, Steps 9–11). This card validates the primitive against
+ * (the session transcript). This card validates the primitive against
  * synthetic content end-to-end, in tugdeck's normal card-host
  * lifecycle, before any `CodeSession`-driven code touches it.
  *
@@ -45,7 +45,7 @@
  *  - [L06] no React state for cell content of streaming kinds —
  *    `TugMarkdownBlock` writes the DOM imperatively.
  *  - [L19] gallery-card authoring (module docstring, exported
- *    component, registered in `gallery-registrations.tsx`).
+ *    component, mounted by `gallery-tug-list-view.tsx` and the app-test fixtures).
  *  - [L22] streaming cells observe the shared store directly
  *    (markdown-streaming via `TugMarkdownBlock`'s internal observer;
  *    streaming-text via `useSyncExternalStore`).

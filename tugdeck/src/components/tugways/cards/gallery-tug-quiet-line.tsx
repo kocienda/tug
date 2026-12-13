@@ -5,6 +5,8 @@
  * Shows the three tones, and the label / subject / meta slots alone and
  * together.
  *
+ * @shows tug-quiet-line
+ *
  * @module components/tugways/cards/gallery-tug-quiet-line
  */
 

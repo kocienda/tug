@@ -10,10 +10,13 @@
  * that shows proper usage and the range of the component's API, and is meant to
  * be browsed as documentation. That is the whole membership test.
  *
- * Plus four **instruments** — the theme editor, the theme-accessibility audit,
- * the scale-and-timing bench, and the motion bench. They are not component
- * demos, but they are permanent dev tools rather than exploratory work, and
- * they live here by decision.
+ * Plus the **demos**, listed under their own "Demos" heading apart from the
+ * component pages: the instruments (the theme-accessibility audit, the
+ * scale-and-timing bench, the motion bench), the hand-run views of a mechanism
+ * nothing else shows (mutation transactions, state preservation), and the
+ * feature surfaces app-tests drive (the prompt entry, chart recipes, the JSON
+ * tree). A demo stays only while it is the one place its subject is seen by
+ * hand; one whose mechanism has tests and real consumers goes.
  *
  * ## What does not
  *
@@ -40,23 +43,16 @@
  */
 
 import React, { useId, useState } from "react";
-import { Star, ShieldCheck, Bot, Gauge, Hash } from "lucide-react";
+import { Star } from "lucide-react";
 import { registerCard, type CardSizePolicy } from "@/card-registry";
-import { TugBadge } from "@/components/tugways/tug-badge";
-import type { TugBadgeEmphasis, TugBadgeRole, TugBadgeSize } from "@/components/tugways/tug-badge";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";
 import type { TugPopupButtonItem } from "@/components/tugways/tug-popup-button";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import type { CardState } from "@/layout-tree";
+import { GalleryBadge } from "./gallery-badge";
 import { GalleryPushButton } from "./gallery-push-button";
-import { GalleryChainActions } from "./gallery-chain-actions";
-import { GalleryTabBar } from "./gallery-tab-bar";
-import { GalleryDefaultButton } from "./gallery-default-button";
-import { GalleryTitleBar } from "./gallery-title-bar";
 import { GalleryMutationTx } from "./gallery-mutation-tx";
-import { GalleryObservableProps } from "./gallery-observable-props";
 import { GalleryScaleTiming } from "./gallery-scale-timing";
-import { GalleryAnimator } from "./gallery-animator";
 import { GalleryInput } from "./gallery-input";
 import { GalleryFileChooser } from "./gallery-file-chooser";
 import { GalleryLabel } from "./gallery-label";
@@ -68,52 +64,53 @@ import { GalleryIconButton } from "./gallery-icon-button";
 import { GallerySlider } from "./gallery-slider";
 import { GalleryValueInput } from "./gallery-value-input";
 import { GalleryRadioGroup } from "./gallery-radio-group";
-import { GalleryChoiceGroup } from "./gallery-choice-group";
 import { GalleryConfirmPopover } from "./gallery-confirm-popover";
 import { GalleryContextMenu } from "./gallery-context-menu";
-import { GalleryOptionGroup } from "./gallery-option-group";
 import { GalleryPopover } from "./gallery-popover";
 import { GalleryBox } from "./gallery-box";
 import { GallerySeparator } from "./gallery-separator";
-import { GalleryTugClamp } from "./gallery-tug-clamp";
 import { GalleryAccordion } from "./gallery-accordion";
 import { GalleryTooltip } from "./gallery-tooltip";
 import { GalleryBanner } from "./gallery-banner";
 import { GalleryCardBanner } from "./gallery-card-banner";
 import { GalleryAlert } from "./gallery-alert";
-import { GalleryModalInputDialog } from "./gallery-modal-input-dialog";
-import { GalleryTugInlineDialog } from "./gallery-tug-inline-dialog";
 import { GalleryTugDialogButton } from "./gallery-tug-dialog-button";
 import { GallerySheet } from "./gallery-sheet";
 import { GalleryBulletin } from "./gallery-bulletin";
 import { GalleryPaneBulletin } from "./gallery-pane-bulletin";
-import { GalleryListView } from "./gallery-list-view";
+import { GalleryTugListView } from "./gallery-tug-list-view";
 import { GalleryListViewFilter } from "./gallery-list-view-filter";
-import { GalleryListViewFocus } from "./gallery-list-view-focus";
-import { GalleryListViewHeaders } from "./gallery-list-view-headers";
 import { GalleryTugListRow } from "./gallery-tug-list-row";
 import { GalleryTranscriptEntry } from "./gallery-transcript-entry";
 import { GalleryAtom } from "./gallery-atom";
-import { GalleryAttachmentStrip } from "./gallery-attachment-strip";
 import { GalleryPromptEntry } from "./gallery-prompt-entry";
 import { GalleryTextEditor } from "./gallery-text-editor";
 import { GalleryStatePreservation } from "./gallery-state-preservation";
-import { GalleryTugCue } from "./gallery-tug-cue";
-import { GalleryBashToolBlock } from "./gallery-bash-tool-block";
-import { GallerySessionThinking } from "./gallery-session-thinking";
 import { GalleryJsonTreeBlock } from "./gallery-json-tree-block";
-import { GalleryToolBlockFile } from "./gallery-tool-block-file";
-import { GalleryToolBlockDefault } from "./gallery-tool-block-default";
-import { GalleryImageBlock } from "./gallery-image-block";
-import { GalleryChartBlock } from "./gallery-chart-block";
 import { GalleryChartRecipes } from "./gallery-chart-recipes";
-import { GalleryDevChrome } from "./gallery-dev-chrome";
 import { GalleryTugLinearGauge } from "./gallery-tug-linear-gauge";
 import { GalleryTugArcGauge } from "./gallery-tug-arc-gauge";
 import { GalleryTugProgressIndicator } from "./gallery-tug-progress-indicator";
-import { GalleryArcLifecycle } from "./gallery-arc-lifecycle";
+import { GalleryTugStateLine } from "./gallery-tug-state-line";
+import { GalleryTugChip } from "./gallery-tug-chip";
+import { GalleryTugKeyValueRow } from "./gallery-tug-key-value-row";
+import { GalleryTugNamedIcon } from "./gallery-tug-named-icon";
+import { GalleryTugDisclosure } from "./gallery-tug-disclosure";
+import { GalleryTugTabs } from "./gallery-tug-tabs";
+import { GalleryTugPressable } from "./gallery-tug-pressable";
+import { GalleryTugFoldHeader } from "./gallery-tug-fold-header";
+import { GalleryTugSettingsGroup } from "./gallery-tug-settings-group";
+import { GalleryTugPopupMenu } from "./gallery-tug-popup-menu";
+import { GalleryTugSegmentedControl } from "./gallery-tug-segmented-control";
+import { GalleryTugArcTrack } from "./gallery-tug-arc-track";
+import { GalleryTugBlockFoldCue } from "./gallery-tug-block-fold-cue";
+import { GalleryTugSessionRow } from "./gallery-tug-session-row";
+import { GalleryTugComposerAccessories } from "./gallery-tug-composer-accessories";
+import { GalleryTugRailCardShell } from "./gallery-tug-rail-card-shell";
+import { GalleryTugCommitShaText } from "./gallery-tug-commit-sha-text";
+import { GalleryTugComboBox } from "./gallery-tug-combo-box";
+import { GalleryTugMarkdownBlock } from "./gallery-tug-markdown-block";
 import { GalleryMotionBench } from "./gallery-motion-bench";
-import { GalleryBlockHeader } from "./gallery-tool-call-header";
 import { GalleryTugAlertSheet } from "./gallery-tug-alert-sheet";
 import { GalleryTugAtomRef } from "./gallery-tug-atom-ref";
 import { GalleryTugCodeView } from "./gallery-tug-code-view";
@@ -151,7 +148,6 @@ import { GalleryTugTextCardEditor } from "./gallery-tug-text-card-editor";
 import "./gallery.css";
 import { TUG_ACTIONS } from "../action-vocabulary";
 import { TugLabel } from "@/components/tugways/tug-label";
-import { TugSeparator } from "@/components/tugways/tug-separator";
 
 // ---------------------------------------------------------------------------
 // GALLERY_DEFAULT_CARDS
@@ -220,306 +216,6 @@ export function TugPopupButtonDemo() {
 }
 
 // ---------------------------------------------------------------------------
-// GalleryBadge
-// ---------------------------------------------------------------------------
-
-/**
- * All role combinations for the TugBadge showcase matrix. Includes
- * the `inherit` role — paints text / icon / border in
- * `currentColor` so the badge blends into the surrounding text
- * rather than reading as a separate colour signal. See the
- * `TugBadgeRole` docstring in `tug-badge.tsx` for the full
- * contract.
- */
-const ALL_BADGE_ROLES: TugBadgeRole[] = ["accent", "action", "agent", "data", "danger", "success", "caution", "inherit"];
-const ALL_BADGE_SIZES: TugBadgeSize[] = ["2xs", "xs", "sm", "md", "lg", "xl", "2xl"];
-const ALL_BADGE_EMPHASES: TugBadgeEmphasis[] = ["filled", "outlined", "tinted", "ghost"];
-
-/**
- * Per-emphasis role list. All four emphases carry the seven semantic
- * roles; only the `inherit` role differs — `filled-inherit` is
- * intentionally not provided (its `currentColor` background would equal
- * the surrounding text colour, collapsing its own contrast — see the
- * inherit-role docstring in `tug-badge.tsx`), so it is skipped under the
- * `filled` emphasis and shown under the other three.
- */
-function badgeRolesFor(emphasis: TugBadgeEmphasis): TugBadgeRole[] {
-  return emphasis === "filled"
-    ? ALL_BADGE_ROLES.filter((role) => role !== "inherit")
-    : ALL_BADGE_ROLES;
-}
-
-/**
- * Realistic session-card Z4B chrome faces for the two-line layout demos —
- * the permission-mode / model / rate-limit / session indicators that
- * later steps mount into the prompt-entry band. Each pairs a
- * letter-spaced caption with the value the chip displays, plus the
- * leading icon the icon variants show.
- */
-const TWO_LINE_BADGE_CHIPS: { label: string; content: string; role: TugBadgeRole; icon: React.ReactNode }[] = [
-  { label: "MODE", content: "accept", role: "action", icon: <ShieldCheck /> },
-  { label: "MODEL", content: "Opus 4.8 · 1M", role: "agent", icon: <Bot /> },
-  { label: "LIMIT", content: "5h 23m", role: "data", icon: <Gauge /> },
-  { label: "SESSION", content: "6d77f06e", role: "accent", icon: <Hash /> },
-];
-
-/** The two rate-limit faces the width-stabilized slot cycles between. */
-const RATE_LIMIT_NARROW = "5h 23m";
-const RATE_LIMIT_WIDE = "rate-limited";
-
-/**
- * GalleryBadge -- TugBadge showcase gallery tab.
- *
- * A leading Sizes section ramps the full size scale at a single
- * role; the matrices below show every emphasis (filled / outlined /
- * tinted / ghost) across all 8 roles at all sizes, in both text-only
- * and icon + text form. Two-line layouts (`label-top` / `content-top`)
- * follow, ramped across the size scale and shown across all four
- * emphases, capped by a width-stabilized slot.
- *
- * The eighth role (`inherit`) paints text / icon / border in
- * `currentColor` so the badge blends into the surrounding text —
- * primary callsite is the Z1B end-state "OK" tone in the transcript.
- * It is shown under outlined / tinted / ghost; `filled-inherit` is
- * intentionally not provided — its bg would equal the surrounding
- * text colour, collapsing its own contrast — so the filled matrix
- * skips it (see `badgeRolesFor` and the inherit-role docstring in
- * `tug-badge.tsx`).
- */
-export function GalleryBadge() {
-  // The width-stabilized slot cycles the rate-limit value between a
-  // narrow and a wide face. Cycling the *content* is data, not
-  // appearance — the chip's painted geometry is owned entirely by CSS
-  // ([L06]); this state only chooses which string the chip renders.
-  const [rateLimit, setRateLimit] = useState<string>(RATE_LIMIT_NARROW);
-  const rateLimitAlternate =
-    rateLimit === RATE_LIMIT_NARROW ? RATE_LIMIT_WIDE : RATE_LIMIT_NARROW;
-
-  return (
-    <div className="cg-content" data-testid="gallery-badge">
-
-      {/* ---- Sizes ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBadge — Sizes</TugLabel>
-        <div className="cg-matrix">
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">text only</TugLabel>
-            <div className="cg-variant-row">
-              <div className="cg-size-group">
-                {ALL_BADGE_SIZES.map((size) => (
-                  <TugBadge key={size} emphasis="tinted" role="action" size={size}>
-                    {size}
-                  </TugBadge>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">icon + text</TugLabel>
-            <div className="cg-variant-row">
-              <div className="cg-size-group">
-                {ALL_BADGE_SIZES.map((size) => (
-                  <TugBadge key={size} emphasis="tinted" role="action" size={size} icon={<Star />}>
-                    {size}
-                  </TugBadge>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {ALL_BADGE_EMPHASES.map((emphasis) => (
-        <React.Fragment key={emphasis}>
-          <div className="cg-section">
-            <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">{`TugBadge — ${emphasis}`}</TugLabel>
-            <div className="cg-matrix">
-              <div className="cg-subtype-block">
-                <TugLabel size="2xs" volume="calm">text only</TugLabel>
-                {badgeRolesFor(emphasis).map((role) => (
-                  <div key={role} className="cg-variant-row">
-                    <TugLabel size="2xs" volume="calm">{role}</TugLabel>
-                    <div className="cg-size-group">
-                      {ALL_BADGE_SIZES.map((size) => (
-                        <TugBadge key={size} emphasis={emphasis} role={role} size={size}>
-                          {role}
-                        </TugBadge>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="cg-subtype-block">
-                <TugLabel size="2xs" volume="calm">icon + text</TugLabel>
-                {badgeRolesFor(emphasis).map((role) => (
-                  <div key={role} className="cg-variant-row">
-                    <TugLabel size="2xs" volume="calm">{role}</TugLabel>
-                    <div className="cg-size-group">
-                      {ALL_BADGE_SIZES.map((size) => (
-                        <TugBadge key={size} emphasis={emphasis} role={role} size={size} icon={<Star />}>
-                          {role}
-                        </TugBadge>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          {emphasis !== ALL_BADGE_EMPHASES[ALL_BADGE_EMPHASES.length - 1] && <TugSeparator />}
-        </React.Fragment>
-      ))}
-
-      <TugSeparator />
-
-      {/* ---- Two-line layouts ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBadge — Two-line layouts</TugLabel>
-        <div className="cg-matrix">
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">label-top — caption above value, with leading icon (status-bar parity)</TugLabel>
-            <div className="cg-variant-row" data-testid="badge-label-top-row">
-              {TWO_LINE_BADGE_CHIPS.map((chip) => (
-                <TugBadge
-                  key={chip.label}
-                  layout="label-top"
-                  label={chip.label}
-                  icon={chip.icon}
-                  emphasis="tinted"
-                  role={chip.role}
-                  size="lg"
-                >
-                  {chip.content}
-                </TugBadge>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">content-top — value above caption</TugLabel>
-            <div className="cg-variant-row" data-testid="badge-content-top-row">
-              {TWO_LINE_BADGE_CHIPS.map((chip) => (
-                <TugBadge
-                  key={chip.label}
-                  layout="content-top"
-                  label={chip.label}
-                  icon={chip.icon}
-                  emphasis="tinted"
-                  role={chip.role}
-                  size="lg"
-                >
-                  {chip.content}
-                </TugBadge>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">label-top — size ramp (two-line height scale, 2xs → 2xl)</TugLabel>
-            <div className="cg-variant-row" data-testid="badge-two-line-size-ramp">
-              <div className="cg-size-group">
-                {ALL_BADGE_SIZES.map((size) => (
-                  <TugBadge
-                    key={size}
-                    layout="label-top"
-                    label="MODEL"
-                    icon={<Bot />}
-                    emphasis="tinted"
-                    role="agent"
-                    size={size}
-                  >
-                    {size}
-                  </TugBadge>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">label-top — across emphases</TugLabel>
-            <div className="cg-variant-row" data-testid="badge-two-line-emphases">
-              {ALL_BADGE_EMPHASES.map((emphasis) => (
-                <TugBadge
-                  key={emphasis}
-                  layout="label-top"
-                  label="MODE"
-                  icon={<ShieldCheck />}
-                  emphasis={emphasis}
-                  role="action"
-                  size="lg"
-                >
-                  accept
-                </TugBadge>
-              ))}
-            </div>
-          </div>
-          <div className="cg-subtype-block">
-            <TugLabel size="2xs" volume="calm">single — the one-row pill, unchanged</TugLabel>
-            <div className="cg-variant-row" data-testid="badge-single-row">
-              {TWO_LINE_BADGE_CHIPS.map((chip) => (
-                <TugBadge key={chip.label} emphasis="tinted" role={chip.role} size="md" icon={chip.icon}>
-                  {`${chip.label} ${chip.content}`}
-                </TugBadge>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- Width-stabilized slot ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugBadge — Width-stabilized slot</TugLabel>
-        <TugLabel size="2xs" volume="calm">
-          A rate-limit chip reserves the wider of its two faces so cycling the value never shifts Z4B layout ([R01]).
-        </TugLabel>
-        <div className="cg-variant-row">
-          {/* The active chip and a hidden alternate stack in one grid cell, so
-              the slot is always as wide as the wider face. Toggling the value
-              swaps which face is visible; the reserved width never moves. */}
-          <span className="cg-badge-stable-slot" data-testid="badge-stable-slot">
-            <TugBadge
-              layout="label-top"
-              label="LIMIT"
-              emphasis="tinted"
-              role="data"
-              size="lg"
-              data-testid="badge-stable-active"
-            >
-              {rateLimit}
-            </TugBadge>
-            <TugBadge
-              layout="label-top"
-              label="LIMIT"
-              emphasis="tinted"
-              role="data"
-              size="lg"
-              className="cg-badge-stable-ghost"
-              aria-hidden
-            >
-              {rateLimitAlternate}
-            </TugBadge>
-          </span>
-          <button
-            type="button"
-            className="cg-demo-button"
-            data-testid="badge-stable-toggle"
-            onClick={() =>
-              setRateLimit((value) =>
-                value === RATE_LIMIT_NARROW ? RATE_LIMIT_WIDE : RATE_LIMIT_NARROW,
-              )
-            }
-          >
-            toggle value
-          </button>
-        </div>
-      </div>
-
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // registerGalleryCards
 // ---------------------------------------------------------------------------
 
@@ -571,11 +267,9 @@ const GALLERY_COMPLEX_SIZE: CardSizePolicy = {
  * declaration order here has no effect on menu placement.
  */
 const CATEGORIES = {
-  animation: { label: "Animation & Theming", icon: "Play" },
-  architecture: { label: "Framework & Patterns", icon: "GitBranch" },
-  blockRenderers: { label: "Transcript Blocks", icon: "Blocks" },
   buttons: { label: "Buttons", icon: "MousePointerClick" },
   dataViews: { label: "Data Views", icon: "List" },
+  demos: { label: "Demos", icon: "FlaskConical" },
   feedback: { label: "Feedback & Status", icon: "Activity" },
   layout: { label: "Layout & Structure", icon: "Box" },
   overlays: { label: "Overlays", icon: "MessageSquareMore" },
@@ -586,7 +280,8 @@ const CATEGORIES = {
 export function registerGalleryCards(): void {
 
   // ===========================================================================
-  // Animation & Theming
+  // Demos — instruments, hand-run views of a mechanism, and the feature
+  // surfaces app-tests drive. Not component pages.
   // ===========================================================================
 
   registerCard({
@@ -596,7 +291,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.animation,
+    category: CATEGORIES.demos,
   });
 
   registerCard({
@@ -606,31 +301,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.animation,
-  });
-
-  registerCard({
-    componentId: "gallery-animator",
-    contentFactory: (_cardId) => <GalleryAnimator />,
-    defaultMeta: { title: "TugAnimator", icon: "Play", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.animation,
-  });
-
-  // ===========================================================================
-  // Architecture
-  // ===========================================================================
-
-  registerCard({
-    componentId: "gallery-chain-actions",
-    contentFactory: (_cardId) => <GalleryChainActions />,
-    defaultMeta: { title: "Chain Actions", icon: "Zap", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.architecture,
+    category: CATEGORIES.demos,
   });
 
   registerCard({
@@ -640,20 +311,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.architecture,
-  });
-
-  // The cardId is passed through to GalleryObservableProps so inspector
-  // controls can direct setProperty actions to the correct TugPane responder
-  // node via sendToTarget. [D04] (#s07-gallery-demo)
-  registerCard({
-    componentId: "gallery-observable-props",
-    contentFactory: (cardId) => <GalleryObservableProps cardId={cardId} />,
-    defaultMeta: { title: "Observable Props", icon: "SlidersHorizontal", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.architecture,
+    category: CATEGORIES.demos,
   });
 
   // Canonical manual-verification card for the Component State
@@ -667,100 +325,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.architecture,
-  });
-
-  // ===========================================================================
-  // Block Renderers
-  //
-  // Dev assistant-rendering surfaces: the body kinds, tool blocks,
-  // and chrome that render a transcript's tool calls and reasoning.
-  // ===========================================================================
-
-  // Visual fixture for the smart-pick routing inside BashToolBlock:
-  // echo (TerminalBlock) vs git show / git diff (DiffBlock) vs git status
-  // (TerminalBlock again, must not false-positive).
-  registerCard({
-    componentId: "gallery-bash-tool-block",
-    contentFactory: (_cardId) => <GalleryBashToolBlock />,
-    defaultMeta: { title: "BashToolBlock", icon: "Terminal", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
-  });
-
-  // History-collapsed tool blocks — replayed history mounts
-  // header-only; the body materializes on expand. Collapsed +
-  // expanded readings across representative tool families.
-
-  // DefaultToolBlock — the [D11] fallback for tool calls with no
-  // bespoke wrapper: unknown tools (with a caution badge) and
-  // policy default-intent tools awaiting their bespoke wrapper.
-  registerCard({
-    componentId: "gallery-tool-block-default",
-    contentFactory: (_cardId) => <GalleryToolBlockDefault />,
-    defaultMeta: { title: "DefaultToolBlock", icon: "Wrench", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
-  });
-
-  // Operational trio ([#step-24-3-2]) — bespoke wrappers for low-volume
-  // user-meaningful tools that were previously default-routed.
-  // TaskMgmtToolBlock ([#step-24-3-3]) — single wrapper covering the
-  // background-task family (TaskList / TaskGet / TaskOutput / TaskStop).
-  // Management trio ([#step-24-3-4]) — CronToolBlock (3 aliases) +
-  // ShareOnboardingGuideToolBlock + RemoteTriggerToolBlock.
-  // TaskInlineToolBlock ([#step-24-3-5]) — the [D100] inline marker,
-  // the task list's surface in the transcript.
-
-  // File tool blocks — Read + Edit + Write + NotebookEdit side by
-  // side. Extended in [#step-29-5] with Write + NotebookEdit
-  // (from [#step-26]).
-  registerCard({
-    componentId: "gallery-tool-block-file",
-    contentFactory: (_cardId) => <GalleryToolBlockFile />,
-    defaultMeta: { title: "File Tool Blocks", icon: "Files", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
-  });
-
-  // Network tool block — WebFetch (cache hit / miss / streaming /
-  // error). Shipped in [#step-25].
-
-  // Search tool block — WebSearch (parsed / fallback / domain-filtered
-  // / empty). Shipped in [#step-25].
-
-  // Collapsed tool-block header design spike — candidate collapsed-header
-  // layouts (Quiet Line / Category Tile / Status Rail) across the full
-  // supported tool range, for vetting [P09]/[#step-10].
-
-  // ImageBlock body kind — lazy-load placeholder, EXIF orientation,
-  // click-to-fullscreen. Shipped in [#step-27].
-  registerCard({
-    componentId: "gallery-image-block",
-    contentFactory: (_cardId) => <GalleryImageBlock />,
-    defaultMeta: { title: "ImageBlock", icon: "Image", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
-  });
-
-  // ChartBlock body kind — the instrument door's exemplar: three static
-  // specs through the one chart renderer the fence enhancer also calls.
-  registerCard({
-    componentId: "gallery-chart-block",
-    contentFactory: (_cardId) => <GalleryChartBlock />,
-    defaultMeta: { title: "ChartBlock", icon: "ChartColumn", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
+    category: CATEGORIES.demos,
   });
 
   // Chart Recipes — one live example per recipe, over the frontmost project.
@@ -771,20 +336,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
-  });
-
-  // Dev chrome — SessionInitBanner ([#step-29]) + ErrorBlock
-  // ([#step-29]) + CautionBadge (pre-existing). One card hosts all
-  // three so the per-card chrome surfaces co-locate visually.
-  registerCard({
-    componentId: "gallery-dev-chrome",
-    contentFactory: (_cardId) => <GalleryDevChrome />,
-    defaultMeta: { title: "Session Chrome (banner / error / caution)", icon: "Layers", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
+    category: CATEGORIES.demos,
   });
 
   // JsonTreeBlock — the collapsible JSON body kind, standalone.
@@ -795,46 +347,11 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
+    category: CATEGORIES.demos,
   });
-
-  // SessionThinkingBlock — the inline collapsible reasoning chrome.
-  registerCard({
-    componentId: "gallery-session-thinking",
-    contentFactory: (_cardId) => <GallerySessionThinking />,
-    defaultMeta: { title: "SessionThinkingBlock", icon: "Brain", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
-  });
-
   // ===========================================================================
   // Buttons
   // ===========================================================================
-
-  // Design exploration for `Cue` — the upcoming public component for
-  // "soft inline banner that's also a click target." Six prototype
-  // variants; user vets before the production component ships.
-  registerCard({
-    componentId: "gallery-tug-cue",
-    contentFactory: (_cardId) => <GalleryTugCue />,
-    defaultMeta: { title: "Cue", icon: "Lightbulb", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.buttons,
-  });
-
-  registerCard({
-    componentId: "gallery-default-button",
-    contentFactory: (_cardId) => <GalleryDefaultButton />,
-    defaultMeta: { title: "TugDefaultButton", icon: "CornerDownLeft", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.buttons,
-  });
 
   registerCard({
     componentId: "gallery-icon-button",
@@ -877,7 +394,7 @@ export function registerGalleryCards(): void {
 
   registerCard({
     componentId: "gallery-list-view",
-    contentFactory: (_cardId) => <GalleryListView />,
+    contentFactory: (_cardId) => <GalleryTugListView />,
     defaultMeta: { title: "TugListView", icon: "List", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
@@ -885,51 +402,14 @@ export function registerGalleryCards(): void {
     category: CATEGORIES.dataViews,
   });
 
-  // Visual smoke for `useFilteredDataSource` — the Phase 1
+  // `TugFilterField` over a list, through `useFilteredDataSource` — the
   // UISearchController-style decorator hook. A `TugInput` above the
   // list view drives a substring predicate; the host owns the input
   // and the primitive consumes the derived data source.
   registerCard({
     componentId: "gallery-list-view-filter",
     contentFactory: (_cardId) => <GalleryListViewFilter />,
-    defaultMeta: { title: "TugListView (filter)", icon: "Search", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.dataViews,
-  });
-
-  // Focus-engine proof for `TugListView` — the container-stop (`focusGroup`,
-  // ring on the list) and input-subordinate (`keyboardSubordinate`, list adds
-  // no Tab stop) shapes of the "ring on the component, selection on the row"
-  // model.
-  registerCard({
-    componentId: "gallery-list-view-focus",
-    contentFactory: (_cardId) => <GalleryListViewFocus />,
-    defaultMeta: { title: "TugListView (focus)", icon: "List", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.dataViews,
-  });
-
-
-  // The `Focus Wash` and `Selection Wash` spike cards stood here. Both landed:
-  // the container wash is a theme-authored step in `focus-ring.css` + the theme
-  // files, the committed selection is an opaque ground plus a wash in
-  // `tug-list-row.css`. A spike card is scaffolding for a decision, and the
-  // decisions are made — the shipped surfaces are where these are judged now.
-
-  // Visual smoke for `TugListView`'s row-role feature
-  // (`roleForIndex` → `data-list-cell-role` + `tabIndex={-1}` +
-  // `listViewDidSelect` gating). Companion to `gallery-list-view` above:
-  // that card exercises mutation, streaming, and windowing; this
-  // one scopes to the role contract introduced by Phase 0 of
-  // `tugplan-session-picker-redesign`.
-  registerCard({
-    componentId: "gallery-list-view-headers",
-    contentFactory: (_cardId) => <GalleryListViewHeaders />,
-    defaultMeta: { title: "TugListView (headers)", icon: "List", closable: true },
+    defaultMeta: { title: "TugFilterField", icon: "Search", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -965,18 +445,6 @@ export function registerGalleryCards(): void {
     category: CATEGORIES.feedback,
   });
 
-  // The arc lifecycle grammar, whole: six components over one wire entry per
-  // moment, and the real SessionIdentityRow reading a handed-in binding.
-  registerCard({
-    componentId: "gallery-arc-lifecycle",
-    contentFactory: (_cardId) => <GalleryArcLifecycle />,
-    defaultMeta: { title: "Arc Lifecycle", icon: "Route", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.feedback,
-  });
-
   registerCard({
     componentId: "gallery-tug-progress-indicator",
     contentFactory: (_cardId) => <GalleryTugProgressIndicator />,
@@ -996,7 +464,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.feedback,
+    category: CATEGORIES.demos,
   });
 
   // The same instrument populated with the pulsing dot — the glyph whose
@@ -1010,7 +478,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.feedback,
+    category: CATEGORIES.demos,
   });
 
   // The same population one glyph to a row inside a `TugListView` scroller,
@@ -1031,7 +499,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.feedback,
+    category: CATEGORIES.demos,
   });
   registerCard({
     componentId: "gallery-motion-bench-dot-list-skip",
@@ -1046,17 +514,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.feedback,
-  });
-
-  registerCard({
-    componentId: "gallery-tool-call-header",
-    contentFactory: (_cardId) => <GalleryBlockHeader />,
-    defaultMeta: { title: "BlockHeader", icon: "Wrench", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.blockRenderers,
+    category: CATEGORIES.demos,
   });
 
   registerCard({
@@ -1144,16 +602,6 @@ export function registerGalleryCards(): void {
   });
 
   registerCard({
-    componentId: "gallery-attachment-strip",
-    contentFactory: (_cardId) => <GalleryAttachmentStrip />,
-    defaultMeta: { title: "AttachmentPreview", icon: "Image", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.layout,
-  });
-
-  registerCard({
     componentId: "gallery-box",
     contentFactory: (_cardId) => <GalleryBox />,
     defaultMeta: { title: "TugBox", icon: "Box", closable: true },
@@ -1173,36 +621,6 @@ export function registerGalleryCards(): void {
     category: CATEGORIES.layout,
   });
 
-  registerCard({
-    componentId: "gallery-tug-clamp",
-    contentFactory: (_cardId) => <GalleryTugClamp />,
-    defaultMeta: { title: "Clamp", icon: "ChevronsDownUp", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.layout,
-  });
-
-  registerCard({
-    componentId: "gallery-tabbar",
-    contentFactory: (_cardId) => <GalleryTabBar />,
-    defaultMeta: { title: "Tab strips", icon: "PanelTop", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.layout,
-  });
-
-  registerCard({
-    componentId: "gallery-title-bar",
-    contentFactory: (_cardId) => <GalleryTitleBar />,
-    defaultMeta: { title: "TugTitleBar", icon: "PanelTop", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.layout,
-  });
-
 
   // ===========================================================================
   // Overlays
@@ -1212,20 +630,6 @@ export function registerGalleryCards(): void {
     componentId: "gallery-alert",
     contentFactory: (_cardId) => <GalleryAlert />,
     defaultMeta: { title: "TugAlert", icon: "CircleAlert", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.overlays,
-  });
-
-  registerCard({
-    componentId: "gallery-modal-input-dialog",
-    contentFactory: (_cardId) => <GalleryModalInputDialog />,
-    defaultMeta: {
-      title: "ModalInputDialog",
-      icon: "SearchCode",
-      closable: true,
-    },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -1258,20 +662,6 @@ export function registerGalleryCards(): void {
     defaultMeta: {
       title: "TugDialogButton",
       icon: "MousePointerClick",
-      closable: true,
-    },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.overlays,
-  });
-
-  registerCard({
-    componentId: "gallery-tug-inline-dialog",
-    contentFactory: (_cardId) => <GalleryTugInlineDialog />,
-    defaultMeta: {
-      title: "TugInlineDialog",
-      icon: "ShieldAlert",
       closable: true,
     },
     family: "maker",
@@ -1319,26 +709,6 @@ export function registerGalleryCards(): void {
     componentId: "gallery-checkbox",
     contentFactory: (_cardId) => <GalleryCheckbox />,
     defaultMeta: { title: "TugCheckbox", icon: "SquareCheck", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.selection,
-  });
-
-  registerCard({
-    componentId: "gallery-choice-group",
-    contentFactory: (_cardId) => <GalleryChoiceGroup />,
-    defaultMeta: { title: "TugSegmentedControl (single)", icon: "ToggleLeft", closable: true },
-    family: "maker",
-    acceptsFamilies: ["maker"],
-    sizePolicy: GALLERY_COMPONENT_SIZE,
-    category: CATEGORIES.selection,
-  });
-
-  registerCard({
-    componentId: "gallery-option-group",
-    contentFactory: (_cardId) => <GalleryOptionGroup />,
-    defaultMeta: { title: "TugSegmentedControl (multiple)", icon: "ToggleLeft", closable: true },
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPONENT_SIZE,
@@ -1416,7 +786,7 @@ export function registerGalleryCards(): void {
     family: "maker",
     acceptsFamilies: ["maker"],
     sizePolicy: GALLERY_COMPLEX_SIZE,
-    category: CATEGORIES.textInput,
+    category: CATEGORIES.demos,
     engineKind: "em",
   });
 
@@ -1464,6 +834,25 @@ export function registerGalleryCards(): void {
     render: () => React.ReactNode;
   }[] = [
     { componentId: "gallery-tug-alert-sheet", title: "TugAlertSheet", icon: "TriangleAlert", category: CATEGORIES.overlays, render: () => <GalleryTugAlertSheet /> },
+    { componentId: "gallery-tug-state-line", title: "TugStateLine", icon: "Info", category: CATEGORIES.feedback, render: () => <GalleryTugStateLine /> },
+    { componentId: "gallery-tug-chip", title: "TugChip", icon: "Tag", category: CATEGORIES.dataViews, render: () => <GalleryTugChip /> },
+    { componentId: "gallery-tug-key-value-row", title: "TugKeyValueRow", icon: "Rows3", category: CATEGORIES.dataViews, render: () => <GalleryTugKeyValueRow /> },
+    { componentId: "gallery-tug-named-icon", title: "TugNamedIcon", icon: "Shapes", category: CATEGORIES.layout, render: () => <GalleryTugNamedIcon /> },
+    { componentId: "gallery-tug-disclosure", title: "TugDisclosure", icon: "ChevronRight", category: CATEGORIES.layout, render: () => <GalleryTugDisclosure /> },
+    { componentId: "gallery-tug-tabs", title: "TugTabs & TugTabView", icon: "PanelTop", category: CATEGORIES.layout, render: () => <GalleryTugTabs /> },
+    { componentId: "gallery-tug-pressable", title: "TugPressable", icon: "Pointer", category: CATEGORIES.buttons, render: () => <GalleryTugPressable /> },
+    { componentId: "gallery-tug-fold-header", title: "TugFoldHeader", icon: "ChevronsDownUp", category: CATEGORIES.buttons, render: () => <GalleryTugFoldHeader /> },
+    { componentId: "gallery-tug-block-fold-cue", title: "TugBlockFoldCue", icon: "ChevronsUpDown", category: CATEGORIES.buttons, render: () => <GalleryTugBlockFoldCue /> },
+    { componentId: "gallery-tug-settings-group", title: "TugSettingsGroup", icon: "Settings", category: CATEGORIES.layout, complex: true, render: () => <GalleryTugSettingsGroup /> },
+    { componentId: "gallery-tug-popup-menu", title: "TugPopupMenu", icon: "Menu", category: CATEGORIES.overlays, render: () => <GalleryTugPopupMenu /> },
+    { componentId: "gallery-tug-segmented-control", title: "TugSegmentedControl", icon: "ToggleLeft", category: CATEGORIES.selection, render: () => <GalleryTugSegmentedControl /> },
+    { componentId: "gallery-tug-arc-track", title: "Arc marks", icon: "Route", category: CATEGORIES.feedback, render: () => <GalleryTugArcTrack /> },
+    { componentId: "gallery-tug-session-row", title: "TugSessionRow", icon: "Users", category: CATEGORIES.dataViews, render: () => <GalleryTugSessionRow /> },
+    { componentId: "gallery-tug-composer-accessories", title: "Composer find & dictation", icon: "Mic", category: CATEGORIES.textInput, complex: true, render: () => <GalleryTugComposerAccessories /> },
+    { componentId: "gallery-tug-rail-card-shell", title: "TugRailCard", icon: "PanelLeft", category: CATEGORIES.layout, render: () => <GalleryTugRailCardShell /> },
+    { componentId: "gallery-tug-commit-sha-text", title: "TugCommitShaText", icon: "GitCommitHorizontal", category: CATEGORIES.dataViews, render: () => <GalleryTugCommitShaText /> },
+    { componentId: "gallery-tug-combo-box", title: "TugComboBox", icon: "SearchCode", category: CATEGORIES.textInput, render: () => <GalleryTugComboBox /> },
+    { componentId: "gallery-tug-markdown-block", title: "TugMarkdownBlock", icon: "FileText", category: CATEGORIES.textInput, render: () => <GalleryTugMarkdownBlock /> },
     { componentId: "gallery-tug-atom-ref", title: "TugAtomRef", icon: "AtSign", category: CATEGORIES.dataViews, render: () => <GalleryTugAtomRef /> },
     { componentId: "gallery-tug-code-view", title: "TugCodeView", icon: "Code", category: CATEGORIES.textInput, complex: true, render: () => <GalleryTugCodeView /> },
     { componentId: "gallery-tug-slot-badge", title: "TugSlotBadge", icon: "Columns2", category: CATEGORIES.layout, render: () => <GalleryTugSlotBadge /> },

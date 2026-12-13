@@ -91,8 +91,11 @@
  *    `{...rest}` in the same tag: a handler written there is silently replaced
  *    by a caller's handler of the same name. The control destructures the
  *    name and writes the composed handler after the spread.
- *  - **G01 gallery.** Some `cards/gallery-*.tsx` imports every top-level
- *    primitive. It reads the whole tree, so it is {@link checkTree}'s, not
+ *  - **G01 gallery.** Every top-level primitive has exactly one gallery page:
+ *    one `cards/gallery-*.tsx` whose header docblock declares it with an
+ *    `@shows tug-<name>` line ({@link showsOf}). A primitive no page shows,
+ *    one two pages show, and an `@shows` naming no top-level primitive fail.
+ *    It reads the whole tree, so it is {@link checkTree}'s, not
  *    {@link checkFile}'s.
  *
  * A primitive split into parts may declare its `Tug<Name>Props` in a module
@@ -919,15 +922,49 @@ export function isGalleryCard(file: string): boolean {
   );
 }
 
-/** G01: a top-level primitive no gallery card imports. */
+/**
+ * The primitives a gallery page declares it is the page of: the names on its
+ * `@shows tug-<name>` lines, read from the page's leading docblock alone, so
+ * a sample string or a later comment that happens to hold the words is not a
+ * declaration.
+ */
+export function showsOf(source: string): string[] {
+  return [...leadingDocblock(source).matchAll(/^\s*\*?\s*@shows\s+(tug-[a-z0-9-]+)\s*$/gm)].map((m) => m[1]);
+}
+
+/**
+ * G01: every top-level primitive has exactly one gallery page. A page is
+ * "of" a primitive when its header docblock carries `@shows tug-<name>` for
+ * it; importing a primitive is not showing it. A primitive no page declares,
+ * one two pages declare, and a page declaring a name that is no top-level
+ * primitive each fail.
+ */
 export function checkGallery(files: { path: string; source: string }[]): Violation[] {
-  const shown = new Set<string>();
+  const primitives = new Set(files.filter((f) => isTopLevelPrimitive(f.path)).map((f) => f.path));
+  const pagesOf = new Map<string, string[]>();
+  const out: Violation[] = [];
   for (const f of files) {
-    if (isGalleryCard(f.path)) for (const target of resolvedImports(f.path, f.source)) shown.add(target);
+    if (!isGalleryCard(f.path)) continue;
+    for (const name of showsOf(f.source)) {
+      const target = `${TUGWAYS}/${name}.tsx`;
+      if (!primitives.has(target)) {
+        out.push({ rule: "G01", path: f.path, detail: `shows ${name}, which is no top-level primitive` });
+        continue;
+      }
+      const pages = pagesOf.get(target) ?? [];
+      if (!pages.includes(f.path)) pages.push(f.path);
+      pagesOf.set(target, pages);
+    }
   }
-  return files
-    .filter((f) => isTopLevelPrimitive(f.path) && !shown.has(f.path.replace(/\.tsx$/, "")))
-    .map((f) => ({ rule: "G01", path: f.path, detail: "no gallery card imports it" }));
+  for (const p of [...primitives].sort()) {
+    const pages = pagesOf.get(p) ?? [];
+    if (pages.length === 0) out.push({ rule: "G01", path: p, detail: "no gallery page shows it" });
+    else if (pages.length > 1) {
+      const names = pages.map((page) => path.posix.basename(page)).sort().join(", ");
+      out.push({ rule: "G01", path: p, detail: `shown by ${pages.length} gallery pages: ${names}` });
+    }
+  }
+  return out;
 }
 
 // `export { … } from "x"` and `export type { … } from "x"`, with the names in

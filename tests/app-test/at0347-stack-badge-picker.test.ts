@@ -100,7 +100,8 @@ const wait = (ms: number): Promise<void> =>
 
 /**
  * The two stacked cards are deliberately of DIFFERENT kinds — `gallery-
- * chain-actions` registers a `Zap` icon and `gallery-animator` a `Play` one —
+ * checkbox` registers a `SquareCheck` icon and `gallery-slider` a
+ * `SlidersHorizontal` one —
  * so the picker's icon assertion can discriminate. Seeded from one kind, every
  * row would carry the same glyph and "each row shows its own pane's icon"
  * would be indistinguishable from "every row shows the same icon".
@@ -164,8 +165,8 @@ function railPane() {
 function deckShape() {
   return {
     cards: [
-      card("Z", "Card Z", "gallery-animator"),
-      card("A", "Card A", "gallery-chain-actions"),
+      card("Z", "Card Z", "gallery-slider"),
+      card("A", "Card A", "gallery-checkbox"),
       card("B", "Card B"),
       card("F", "Card F"),
       { id: "L", componentId: "layout", title: "Layout", closable: true },
@@ -360,14 +361,14 @@ describe.skipIf(!SHOULD_RUN)(
           // named a bound Session card `Untitled` while its title bar read
           // `test-repo/petit-thaw`. The seeded cards carry a `CardState.title`
           // ("Card A") that differs from what their title bars render
-          // ("Chain Actions"), so this comparison catches exactly that drift.
+          // ("TugCheckbox"), so this comparison catches exactly that drift.
           expect(await rowLabels(menuPage), "each row reads as its pane's title bar does").toEqual([
             await titleBarText(app, "p1"),
             await titleBarText(app, "p0"),
           ]);
           expect(await rowLabels(menuPage), "topmost first, and named from the registry not the card record").toEqual([
-            "Chain Actions",
-            "TugAnimator",
+            "TugCheckbox",
+            "TugSlider",
           ]);
           expect(await checkedRowPaneId(menuPage), "the front pane's row is the checked one").toBe("p1");
 
@@ -502,7 +503,7 @@ describe.skipIf(!SHOULD_RUN)(
             state: {
               cards: [
                 { id: "Z", componentId: "about", title: "Card Z", closable: true },
-                card("A", "Card A", "gallery-chain-actions"),
+                card("A", "Card A", "gallery-checkbox"),
                 { id: "L", componentId: "layout", title: "Layout", closable: true },
               ],
               panes: [

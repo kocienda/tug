@@ -8,7 +8,7 @@
  * from whatever host it landed in. One session atom stood 18px tall in the
  * composer, 20px in the transcript, 21px in an Overview post and 25px in the
  * Changes shade, and it stayed invisible because this card showed the bakes and
- * `gallery-arc-lifecycle` showed the pills and nothing showed them together.
+ * another page showed the pills and nothing showed them together.
  * Now they read from one table (`lib/atom-register.ts`) and this row is where a
  * reader can see that they do.
  *
@@ -17,6 +17,8 @@
  *
  * Atoms are rendered via createAtomImgElement from tug-atom-img.ts —
  * the same path used by TugTextEngine inside contentEditable.
+ *
+ * @shows tug-commit-atom
  */
 
 import React, { useId, useRef, useLayoutEffect, useState } from "react";

@@ -10,6 +10,8 @@
  * publishes nothing — so there is no command whose binding could be read.
  * Real surfaces render every chord from the keymap ([P11]).
  *
+ * @shows tug-tooltip
+ *
  * @module components/tugways/cards/gallery-tooltip
  */
 

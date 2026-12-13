@@ -4,6 +4,8 @@
  * Shows every glyph in `TUG_ICON_NODES` at several sizes, and the drop-in
  * glyph components called like a lucide icon.
  *
+ * @shows tug-icons
+ *
  * @module components/tugways/cards/gallery-tug-icons
  */
 

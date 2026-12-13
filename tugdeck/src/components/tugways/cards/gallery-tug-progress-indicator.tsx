@@ -1,12 +1,12 @@
 /**
- * gallery-tug-progress-indicator.tsx — TugProgressIndicator showcase.
+ * gallery-tug-progress-indicator.tsx — TugProgressIndicator as the app uses it.
  *
- * Replaces three earlier galleries (gallery-progress, gallery-tug-
- * state-indicator, gallery-tug-thinking-indicator) — the unified
- * indicator subsumes all three predecessors.
+ * The variants are the five the app draws (ring, bar, spinner, pulsing-dot,
+ * wave) and the tones the three it passes (inherit, action, caution); no
+ * call site draws a pie or passes any other tone.
  *
  * Layout:
- *  - Variants  — seven glyphs in a wrapping card grid
+ *  - Variants  — the five glyphs in a wrapping card grid
  *  - pulsing-dot — the whole bench for the breathing dot in one section: the
  *                size ladder under a live state picker, the rail-row
  *                destination, and the two knobs still worth benching.
@@ -15,13 +15,15 @@
  *                to whatever state you name. A still frame cannot show a
  *                crossing, and a size ladder frozen in `running` cannot show
  *                the settled poses most of these sizes spend their life in.
- *  - Roles     — eight role tones in a wrapping card grid (ring variant)
+ *  - Tones     — the three tones in a wrapping card grid (ring variant)
  *  - States    — a 4 × 5 matrix (variant rows × state columns)
- *  - Determinate — a 3 × 5 matrix (variant rows × value columns)
- *  - Value readout — showValue percentage on bar / ring / pie + labeled bar
+ *  - Determinate — a 2 × 5 matrix (variant rows × value columns)
+ *  - Value readout — showValue percentage on bar / ring + labeled bar
  *  - Phase     — phase picker + live indicator using phaseLabels/phaseVisual
  *  - Layout    — glyphPosition picker + labelAlign="center" demo with
  *                width-stabilize so phase changes don't shift layout
+ *
+ * @shows tug-progress-indicator
  *
  * @module components/tugways/cards/gallery-tug-progress-indicator
  */
@@ -56,18 +58,12 @@ const VARIANTS: ReadonlyArray<TugProgressIndicatorVariant> = [
   "spinner",
   "pulsing-dot",
   "wave",
-  "pie",
 ];
 
 const ROLES: ReadonlyArray<TugProgressIndicatorTone> = [
   "inherit",
   "action",
-  "agent",
-  "data",
-  "option",
-  "success",
   "caution",
-  "danger",
 ];
 
 const STATE_DEMO_VARIANTS: ReadonlyArray<TugProgressIndicatorVariant> = [
@@ -87,7 +83,6 @@ const STATES: ReadonlyArray<TugProgressIndicatorState> = [
 const DETERMINATE_VARIANTS: ReadonlyArray<TugProgressIndicatorVariant> = [
   "ring",
   "bar",
-  "pie",
 ];
 
 const DETERMINATE_VALUES = [0, 0.25, 0.5, 0.75, 1] as const;
@@ -525,7 +520,7 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
         {/* Roles ------------------------------------------------------- */}
         <section className="cg-section">
           <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
-            Roles — eight role tones (ring variant)
+            Tones — the three the app passes (ring variant)
           </TugLabel>
           <div className="gpi-grid">
             {ROLES.map((r) => (
@@ -654,13 +649,6 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
                 size={22}
                 tone="action"
                 value={0.42}
-                showValue
-              />
-              <TugProgressIndicator
-                variant="pie"
-                size={22}
-                tone="action"
-                value={0.75}
                 showValue
               />
             </div>

@@ -1,52 +1,34 @@
 /**
- * gallery-icon-button.tsx — TugIconButton demo tab for the Component Gallery.
+ * gallery-icon-button.tsx — TugIconButton as the app uses it.
  *
- * Demonstrates the four invariants the primitive carries:
+ * The app's icon buttons are `2xs`, `xs` and `sm` glyphs in rows and
+ * headers, the default role or `danger`. Three things are shown:
  *
- *  1. Focus refusal: clicking the icon does NOT promote the chain or move
- *     browser focus off whichever editor / responder owned focus before
- *     the click. The card can mount a "focus probe" (a TugInput) that
- *     keeps showing its caret across icon clicks to make the invariant
- *     visible.
- *  2. Chain-action mode: the demo shows a row of trash icons that each
- *     dispatch a `trash-mock-row` action with a `{rowId}` payload. A
- *     tiny in-card responder logs the most recent dispatch.
- *  3. Direct-action mode: a parallel row of icons calls a local
- *     `useState` setter via `onClick` for non-chain side effects.
- *  4. Tone variants: side-by-side default and danger swatches across
- *     `sm` and `md` sizes for visual reference.
+ *  1. Focus refusal: pressing one does not move browser focus off the field
+ *     or responder that held it, so a caret survives the press.
+ *  2. A command: a row's remove button dispatches through the chain with the
+ *     row's id as its `value`, and the page's responder hears it [L11].
+ *  3. A private press: a row's star moves only this page's state, so it
+ *     takes `onClick` (tuglaws/component-authoring.md, "commands travel the
+ *     chain, private presses need not").
+ *
+ * @shows tug-icon-button
  *
  * @module components/tugways/cards/gallery-icon-button
  */
 
-import React from "react";
-import { Trash2, Edit, Info, Star, X } from "lucide-react";
+import React, { useId, useState } from "react";
+import { Trash2, Pencil, Info, Star, X, Plus } from "lucide-react";
 
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugInput } from "@/components/tugways/tug-input";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
-import { useResponder } from "@/components/tugways/use-responder";
-import type { ActionEvent } from "@/components/tugways/responder-chain";
-import type { TugAction } from "@/components/tugways/action-vocabulary";
+import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
-// Synthetic action for the chain-mode demo. Cast keeps the gallery card
-// independent of the production action-vocabulary table; this name only
-// exists inside this card and inside the in-card responder below.
-const TRASH_MOCK_ROW = "trash-mock-row" as unknown as TugAction;
-
-const sectionStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "8px",
-};
-
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "12px",
-};
-
+const sectionStyle: React.CSSProperties = { display: "flex", flexDirection: "column", gap: "8px" };
+const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", gap: "12px" };
 const swatchRowStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -56,65 +38,26 @@ const swatchRowStyle: React.CSSProperties = {
   background: "var(--tug7-surface-global-primary-normal-sunken-rest)",
 };
 
-const labelStyle: React.CSSProperties = {
-  fontSize: "0.75rem",
-  color: "var(--tug7-element-field-text-normal-label-rest)",
-};
-
-const echoStyle: React.CSSProperties = {
-  fontSize: "0.875rem",
-  color: "var(--tug7-element-field-text-normal-label-rest)",
-  fontFamily: "var(--tug-font-family-mono)",
-  padding: "4px 0",
-};
-
-// ---------------------------------------------------------------------------
-// Mock rows for the chain-action demo
-// ---------------------------------------------------------------------------
-
-interface MockRow {
+interface Row {
   readonly id: string;
   readonly title: string;
 }
 
-const MOCK_ROWS: ReadonlyArray<MockRow> = [
+const ROWS: ReadonlyArray<Row> = [
   { id: "row-1", title: "Project alpha" },
   { id: "row-2", title: "Project beta" },
   { id: "row-3", title: "Project gamma" },
 ];
 
-// ---------------------------------------------------------------------------
-// GalleryIconButton
-// ---------------------------------------------------------------------------
+const SIZES = ["2xs", "xs", "sm"] as const;
 
 export function GalleryIconButton() {
-  // Echoes the most recent chain dispatch so the demo shows the action
-  // arrived at the responder.
-  const [chainEcho, setChainEcho] = React.useState<string>("(none yet)");
+  const [lastRemoved, setLastRemoved] = useState<string>("none yet");
+  const [starredId, setStarredId] = useState<string | null>(null);
 
-  // Direct-action mode demo: per-row "starred" toggle so onClick has a
-  // visible local effect.
-  const [starredId, setStarredId] = React.useState<string | null>(null);
-
-  // Register an in-card responder that handles trash-mock-row. The
-  // responder's id is local to this card; nothing outside the gallery
-  // routes to it.
-  const responderId = React.useId();
-  const { ResponderScope, responderRef } = useResponder({
-    id: responderId,
-    actions: {
-      [TRASH_MOCK_ROW]: (event: ActionEvent) => {
-        const value = event.value;
-        if (
-          value !== null &&
-          typeof value === "object" &&
-          "rowId" in value &&
-          typeof (value as { rowId: unknown }).rowId === "string"
-        ) {
-          setChainEcho(`trash-mock-row → ${(value as { rowId: string }).rowId}`);
-        }
-      },
-    },
+  const removeId = useId();
+  const { ResponderScope, responderRef } = useResponderForm({
+    selectValue: { [removeId]: setLastRemoved },
   });
 
   return (
@@ -124,112 +67,87 @@ export function GalleryIconButton() {
         className="cg-content"
         data-testid="gallery-icon-button"
       >
-
-        {/* ---- 1. Focus probe ---- */}
+        {/* ---- Focus refusal ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Focus refusal</TugLabel>
-          <div style={labelStyle}>
-            Type into the input below, then click any icon button on this page.
-            The caret stays in the input — focus does not jump to the button
-            because <code>data-tug-focus="refuse"</code> is set on every
-            TugIconButton.
-          </div>
-          <TugInput placeholder="Type something then click an icon →" />
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Focus Refusal</TugLabel>
+          <TugLabel size="2xs" volume="calm">
+            Type into the field, then press any icon button on this page: the
+            caret stays in the field, because every TugIconButton refuses focus.
+          </TugLabel>
+          <TugInput size="sm" placeholder="Type something, then press an icon" />
         </div>
 
         <TugSeparator />
 
-        {/* ---- 2. Chain-action mode ---- */}
+        {/* ---- A command ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Chain-action mode</TugLabel>
-          <div style={labelStyle}>
-            Each trash icon dispatches <code>trash-mock-row</code> with a
-            <code>{"{rowId}"}</code> payload via <code>useControlDispatch()</code>.
-            The card's responder logs the most recent dispatch below.
-          </div>
-          <div style={sectionStyle}>
-            {MOCK_ROWS.map((row) => (
-              <div key={row.id} style={rowStyle}>
-                <span style={{ flex: 1 }}>{row.title}</span>
-                <TugIconButton size="sm"
-                  icon={<Trash2 size={14} aria-hidden="true" />}
-                  aria-label={`Trash ${row.title}`}
-                  tooltip={`Trash ${row.title}`}
-                  role="danger"
-                  action={TRASH_MOCK_ROW}
-                  value={{ rowId: row.id }}
-                />
-              </div>
-            ))}
-          </div>
-          <div style={echoStyle} aria-live="polite">
-            Last dispatch: {chainEcho}
-          </div>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">A Command</TugLabel>
+          <TugLabel size="2xs" volume="calm">
+            Each remove button dispatches through the chain with its row's id as
+            the value; the page's responder reads it.
+          </TugLabel>
+          {ROWS.map((row) => (
+            <div key={row.id} style={rowStyle}>
+              <span style={{ flex: 1 }}>{row.title}</span>
+              <TugIconButton
+                size="xs"
+                icon={<Trash2 aria-hidden="true" />}
+                aria-label={`Remove ${row.title}`}
+                tooltip={`Remove ${row.title}`}
+                role="danger"
+                action={TUG_ACTIONS.SELECT_VALUE}
+                senderId={removeId}
+                value={row.id}
+              />
+            </div>
+          ))}
+          <TugLabel size="2xs" volume="calm" data-testid="icon-button-last-removed">{`Last removed: ${lastRemoved}`}</TugLabel>
         </div>
 
         <TugSeparator />
 
-        {/* ---- 3. Direct-action mode ---- */}
+        {/* ---- A private press ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Direct-action mode</TugLabel>
-          <div style={labelStyle}>
-            For one-off side effects that don't fit the chain vocabulary, the
-            <code> onClick </code> prop fires directly. Click a star to mark
-            a row.
-          </div>
-          <div style={sectionStyle}>
-            {MOCK_ROWS.map((row) => (
-              <div key={row.id} style={rowStyle}>
-                <span style={{ flex: 1 }}>
-                  {row.title}{" "}
-                  {starredId === row.id ? <em>★ starred</em> : null}
-                </span>
-                <TugIconButton size="sm"
-                  icon={<Star size={14} aria-hidden="true" />}
-                  aria-label={`Star ${row.title}`}
-                  tooltip={`Star ${row.title}`}
-                  onClick={() => setStarredId(row.id)}
-                />
-              </div>
-            ))}
-          </div>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">A Private Press</TugLabel>
+          <TugLabel size="2xs" volume="calm">
+            A star moves only this page's state, and no menu or chord reaches
+            it, so it takes `onClick`.
+          </TugLabel>
+          {ROWS.map((row) => (
+            <div key={row.id} style={rowStyle}>
+              <span style={{ flex: 1 }}>
+                {row.title} {starredId === row.id ? <em>★ starred</em> : null}
+              </span>
+              <TugIconButton
+                size="xs"
+                icon={<Star aria-hidden="true" />}
+                aria-label={`Star ${row.title}`}
+                tooltip={`Star ${row.title}`}
+                onClick={() => setStarredId(row.id)}
+              />
+            </div>
+          ))}
         </div>
 
         <TugSeparator />
 
-        {/* ---- 4. Tone + size matrix ---- */}
+        {/* ---- Sizes and roles ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tone × size matrix</TugLabel>
-          <div style={labelStyle}>
-            Visual reference. <code>role="action"</code> uses the
-            ghost-action token family; <code>role="danger"</code> uses
-            ghost-danger.
-          </div>
-
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sizes and Roles</TugLabel>
+          {SIZES.map((size) => (
+            <div key={size} style={swatchRowStyle}>
+              <TugLabel size="2xs" volume="calm">{size}</TugLabel>
+              <TugIconButton size={size} icon={<Plus />} aria-label="Add" />
+              <TugIconButton size={size} icon={<Pencil />} aria-label="Edit" />
+              <TugIconButton size={size} icon={<Info />} aria-label="Info" />
+              <TugIconButton size={size} icon={<X />} aria-label="Dismiss" />
+              <TugIconButton size={size} icon={<Trash2 />} aria-label="Remove" role="danger" />
+            </div>
+          ))}
           <div style={swatchRowStyle}>
-            <span style={labelStyle}>sm / default</span>
-            <TugIconButton size="sm" icon={<Edit size={14} />} aria-label="Edit" />
-            <TugIconButton size="sm" icon={<Info size={14} />} aria-label="Info" />
-            <TugIconButton size="sm" icon={<X size={14} />} aria-label="Dismiss" />
-            <span style={labelStyle}>sm / danger</span>
-            <TugIconButton size="sm" icon={<Trash2 size={14} />} aria-label="Trash" role="danger" />
-            <TugIconButton size="sm" icon={<X size={14} />} aria-label="Remove" role="danger" />
-          </div>
-
-          <div style={swatchRowStyle}>
-            <span style={labelStyle}>md / default</span>
-            <TugIconButton icon={<Edit size={16} />} aria-label="Edit" size="md" />
-            <TugIconButton icon={<Info size={16} />} aria-label="Info" size="md" />
-            <TugIconButton icon={<X size={16} />} aria-label="Dismiss" size="md" />
-            <span style={labelStyle}>md / danger</span>
-            <TugIconButton icon={<Trash2 size={16} />} aria-label="Trash" role="danger" size="md" />
-            <TugIconButton icon={<X size={16} />} aria-label="Remove" role="danger" size="md" />
-          </div>
-
-          <div style={swatchRowStyle}>
-            <span style={labelStyle}>disabled</span>
-            <TugIconButton size="sm" icon={<Edit size={14} />} aria-label="Edit" disabled />
-            <TugIconButton size="sm" icon={<Trash2 size={14} />} aria-label="Trash" role="danger" disabled />
+            <TugLabel size="2xs" volume="calm">disabled</TugLabel>
+            <TugIconButton size="sm" icon={<Pencil />} aria-label="Edit" disabled />
+            <TugIconButton size="sm" icon={<Trash2 />} aria-label="Remove" role="danger" disabled />
           </div>
         </div>
       </div>

@@ -11,6 +11,8 @@
  * the mini-viewport instead of portaling into the gallery card's body and
  * applying `inert`. See tug-pane-banner.tsx — contained mode skips both.
  *
+ * @shows tug-pane-banner
+ *
  * @module components/tugways/cards/gallery-card-banner
  */
 

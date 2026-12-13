@@ -7,6 +7,8 @@
  * fires bulletins into it — exercising stacking, hover-persist (the auto-dismiss
  * pauses while the pointer is over a bulletin), tone accents, and dismissal.
  *
+ * @shows tug-pane-bulletin
+ *
  * @module components/tugways/cards/gallery-pane-bulletin
  */
 

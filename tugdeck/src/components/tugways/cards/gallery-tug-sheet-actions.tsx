@@ -5,6 +5,8 @@
  * Shows the footer row with trailing buttons only (the default last), with a
  * leading control, and with a leading control and a status line.
  *
+ * @shows tug-sheet-actions
+ *
  * @module components/tugways/cards/gallery-tug-sheet-actions
  */
 

@@ -6,7 +6,10 @@
  * shows the native "Browse…" picker button; in a plain browser it's hidden.
  *
  * Rules of Tugways compliance: the chooser is controlled, so `value` is data
- * state (a `useState`) — not appearance state [L06].
+ * state (a `useState`) — not appearance state [L06]. The chooser reports by
+ * its host's `onChange`, as the app's project and file pickers do.
+ *
+ * @shows tug-file-chooser
  *
  * @module components/tugways/cards/gallery-file-chooser
  */

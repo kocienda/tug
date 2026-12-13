@@ -5,6 +5,8 @@
  * Shows sprite-backed lucide glyphs at several sizes, and many instances of
  * one glyph sharing a single `<symbol>`.
  *
+ * @shows tug-sprite-icon
+ *
  * @module components/tugways/cards/gallery-tug-sprite-icon
  */
 

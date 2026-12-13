@@ -5,6 +5,8 @@
  * Shows both kinds at each member position, both tones, and the glyph with
  * and without its level mark.
  *
+ * @shows tug-slot-badge
+ *
  * @module components/tugways/cards/gallery-tug-slot-badge
  */
 

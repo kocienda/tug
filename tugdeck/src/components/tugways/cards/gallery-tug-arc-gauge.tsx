@@ -1,26 +1,14 @@
 /**
- * gallery-tug-arc-gauge.tsx — `TugArcGauge` demo tab for the
- * Component Gallery.
+ * gallery-tug-arc-gauge.tsx — `TugArcGauge` as the app uses it.
  *
- * Four sections — see [#step-20-2](arc/session-assistant-rendering.md#step-20-2):
+ * The app's arc gauges are the usage sheet's hero dial (`regular`, a label,
+ * thresholds), the context popover's categorical breakdown (`segments`), and
+ * the session strip's window meter (`compact`, thresholds). So the page has a
+ * sandbox over those props, the scale × threshold matrix at the strip,
+ * readable and showcase sizes, and the segmented breakdown. No call site
+ * passes a custom `geometry` or a `fillTone`, so neither is shown.
  *
- *   1. Interactive sandbox — slider for `value`, numeric inputs for
- *      `min` / `max`, toggles for `density`, `fillTone`, label,
- *      caution / danger thresholds, AND start / sweep angles for the
- *      custom geometry. The gauge re-renders live; sweep the slider
- *      to confirm color transitions match expectation and that the
- *      arc redraws smoothly across the 180° boundary where the SVG
- *      `large-arc-flag` flips from 0 to 1.
- *   2. Scale × threshold matrix — three scales (chrome strip ~32 px
- *      diameter → readable ~80 px → showcase ~180 px) across three
- *      threshold configs (no thresholds → below caution → above
- *      danger). Mirrors the linear gauge's matrix structure so the
- *      two primitives can be visually compared at matching scales.
- *   3. Geometry variants — five different arc shapes at the readable
- *      scale: default "C" sweep, full circle, top half-circle,
- *      top-right quarter-arc, top-left quarter-arc. Gates that the
- *      `geometry` prop produces sensible output at non-default
- *      angles.
+ * @shows tug-arc-gauge
  *
  * @module components/tugways/cards/gallery-tug-arc-gauge
  */
@@ -30,7 +18,6 @@ import React from "react";
 import { TugArcGauge } from "@/components/tugways/tug-arc-gauge";
 import type {
   TugArcGaugeDensity,
-  TugArcGaugeGeometry,
   TugArcGaugeSegment,
 } from "@/components/tugways/tug-arc-gauge";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -94,21 +81,14 @@ const matrixHeaderStyle: React.CSSProperties = {
   letterSpacing: "0.04em",
 };
 
-const geometryRowStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(5, 1fr)",
-  gap: "1rem",
-  alignItems: "end",
-};
-
-const geometryCellStyle: React.CSSProperties = {
+const cellStyle: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
   gap: "0.5rem",
 };
 
-const geometryCellLabelStyle: React.CSSProperties = {
+const cellLabelStyle: React.CSSProperties = {
   fontFamily: "var(--tug-font-family-mono)",
   fontSize: "0.6875rem",
   color: "var(--tug7-element-global-text-normal-muted-rest)",
@@ -124,28 +104,11 @@ const READABLE_SIZE: React.CSSProperties = { width: "80px" };
 const SHOWCASE_SIZE: React.CSSProperties = { width: "180px" };
 
 // ---------------------------------------------------------------------------
-// Predefined geometry variants for the third section.
-// ---------------------------------------------------------------------------
-
-interface GeometryVariant {
-  label: string;
-  geometry: TugArcGaugeGeometry;
-}
-
-const GEOMETRY_VARIANTS: ReadonlyArray<GeometryVariant> = [
-  { label: "default C-sweep", geometry: { startAngleDeg: 135, sweepAngleDeg: 270 } },
-  { label: "full circle", geometry: { startAngleDeg: 0, sweepAngleDeg: 360 } },
-  { label: "top half-circle", geometry: { startAngleDeg: 180, sweepAngleDeg: 180 } },
-  { label: "top-left quarter", geometry: { startAngleDeg: 180, sweepAngleDeg: 90 } },
-  { label: "top-right quarter", geometry: { startAngleDeg: 270, sweepAngleDeg: 90 } },
-];
-
-// ---------------------------------------------------------------------------
 // Segmented-mode demo scenarios — categorical breakdowns of context-window
 // utilization across representative session shapes. Each segment's `value`
 // is in the same domain as the gauge's `max` (`100` here — percent of
 // context capacity); the gauge auto-synthesizes a "remainder" slice when
-// the segments sum below `max`. See [#step-20-4-7-b].
+// the segments sum below `max`.
 // ---------------------------------------------------------------------------
 
 interface SegmentScenario {
@@ -199,7 +162,7 @@ const SEGMENT_SCENARIOS: ReadonlyArray<SegmentScenario> = [
 ];
 
 // Per-category breakdown scenarios — the rich Context popover's
-// shape (`#step-20-4-7-d`). Two scenarios sit side-by-side so the
+// shape. Two scenarios sit side-by-side so the
 // gallery shows the autocompact-on vs autocompact-off conditional
 // at a glance: identical static categories, identical messages,
 // only the reserved-buffer slice toggles. Values are scaled to a
@@ -231,13 +194,13 @@ const CONTEXT_BREAKDOWN_SCENARIOS: ReadonlyArray<SegmentScenario> = [
 ];
 
 const SEGMENT_TONE_LABELS: Record<TugArcGaugeSegment["tone"], string> = {
-  // Wire-level cost vocabulary (`#step-20-4-7-c`).
+  // Wire-level cost vocabulary.
   input: "Input",
   "cache-read": "Cache (read)",
   "cache-creation": "Cache (creation)",
   output: "Output",
   remainder: "Unused",
-  // `/context`-style category vocabulary (`#step-20-4-7-d`).
+  // `/context`-style category vocabulary.
   system_prompt: "System prompt",
   system_tools: "System tools",
   custom_agents: "Custom agents",
@@ -294,22 +257,13 @@ export function GalleryTugArcGauge(): React.ReactElement {
   const [max, setMax] = React.useState<number>(100);
   const [density, setDensity] =
     React.useState<TugArcGaugeDensity>("regular");
-  const [fillTone, setFillTone] =
-    React.useState<"default" | "info" | "success">("default");
   const [labelText, setLabelText] = React.useState<string>("LOAD");
   const [cautionPct, setCautionPct] = React.useState<number>(75);
   const [dangerPct, setDangerPct] = React.useState<number>(90);
-  const [startAngle, setStartAngle] = React.useState<number>(135);
-  const [sweepAngle, setSweepAngle] = React.useState<number>(270);
 
   const thresholds = React.useMemo(
     () => ({ caution: cautionPct / 100, danger: dangerPct / 100 }),
     [cautionPct, dangerPct],
-  );
-
-  const geometry = React.useMemo(
-    () => ({ startAngleDeg: startAngle, sweepAngleDeg: sweepAngle }),
-    [startAngle, sweepAngle],
   );
 
   return (
@@ -320,10 +274,9 @@ export function GalleryTugArcGauge(): React.ReactElement {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Interactive sandbox</TugLabel>
         <div style={labelStyle}>
-          Tune <code>value</code>, density, <code>fillTone</code>, the
-          caution / danger thresholds, AND the arc's{" "}
-          <code>startAngleDeg</code> / <code>sweepAngleDeg</code>.
-          Sweep the value slider to verify the arc redraws smoothly
+          Tune <code>value</code>, density, the label and the
+          caution / danger thresholds. Sweep the value slider to
+          verify the arc redraws smoothly
           across the 180° boundary where the SVG{" "}
           <code>large-arc-flag</code> flips.
         </div>
@@ -380,25 +333,6 @@ export function GalleryTugArcGauge(): React.ReactElement {
             </select>
           </div>
           <div style={controlGroupStyle}>
-            <label style={fieldLabelStyle} htmlFor="cg-arcgauge-fillrole">
-              fillTone
-            </label>
-            <select
-              id="cg-arcgauge-fillrole"
-              style={inputStyle}
-              value={fillTone}
-              onChange={(e) =>
-                setFillTone(
-                  e.currentTarget.value as "default" | "info" | "success",
-                )
-              }
-            >
-              <option value="default">default</option>
-              <option value="info">info</option>
-              <option value="success">success</option>
-            </select>
-          </div>
-          <div style={controlGroupStyle}>
             <label style={fieldLabelStyle} htmlFor="cg-arcgauge-label">label</label>
             <input
               id="cg-arcgauge-label"
@@ -436,34 +370,6 @@ export function GalleryTugArcGauge(): React.ReactElement {
               onChange={(e) => setDangerPct(Number(e.currentTarget.value))}
             />
           </div>
-          <div style={controlGroupStyle}>
-            <label style={fieldLabelStyle} htmlFor="cg-arcgauge-start">
-              start °
-            </label>
-            <input
-              id="cg-arcgauge-start"
-              type="number"
-              min={0}
-              max={359}
-              style={inputStyle}
-              value={startAngle}
-              onChange={(e) => setStartAngle(Number(e.currentTarget.value))}
-            />
-          </div>
-          <div style={controlGroupStyle}>
-            <label style={fieldLabelStyle} htmlFor="cg-arcgauge-sweep">
-              sweep °
-            </label>
-            <input
-              id="cg-arcgauge-sweep"
-              type="number"
-              min={0}
-              max={360}
-              style={inputStyle}
-              value={sweepAngle}
-              onChange={(e) => setSweepAngle(Number(e.currentTarget.value))}
-            />
-          </div>
         </div>
 
         <div style={{ width: "200px" }}>
@@ -474,8 +380,6 @@ export function GalleryTugArcGauge(): React.ReactElement {
             thresholds={thresholds}
             label={labelText !== "" ? labelText : undefined}
             density={density}
-            fillTone={fillTone}
-            geometry={geometry}
             formatValue={(v) => v.toFixed(1)}
           />
         </div>
@@ -608,47 +512,6 @@ export function GalleryTugArcGauge(): React.ReactElement {
 
       <TugSeparator />
 
-      {/* ============================================================
-          3. Geometry variants
-          ============================================================ */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
-          Geometry variants
-        </TugLabel>
-        <div style={labelStyle}>
-          Five different arc shapes at the readable (compact) scale.
-          Same <code>value=60</code>; only <code>geometry</code>{" "}
-          differs. Gates that the prop produces sensible output at
-          non-default angles and that the full-circle branch (two
-          semicircle arcs) renders without seams.
-        </div>
-
-        <div style={geometryRowStyle}>
-          {GEOMETRY_VARIANTS.map((variant) => (
-            <div key={variant.label} style={geometryCellStyle}>
-              <div style={READABLE_SIZE}>
-                <TugArcGauge
-                  value={60}
-                  min={0}
-                  max={100}
-                  density="compact"
-                  geometry={variant.geometry}
-                />
-              </div>
-              <span style={geometryCellLabelStyle}>
-                {variant.label}
-                <br />
-                <code>
-                  {variant.geometry.startAngleDeg}° /{" "}
-                  {variant.geometry.sweepAngleDeg}°
-                </code>
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <TugSeparator />
 
       {/* ============================================================
           4. Segmented mode — categorical breakdown
@@ -671,7 +534,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
 
         <div style={segmentScenariosRowStyle}>
           {SEGMENT_SCENARIOS.map((scenario) => (
-            <div key={scenario.label} style={geometryCellStyle}>
+            <div key={scenario.label} style={cellStyle}>
               <div style={READABLE_SIZE}>
                 <TugArcGauge
                   min={0}
@@ -681,7 +544,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
                   segments={scenario.segments}
                 />
               </div>
-              <span style={geometryCellLabelStyle}>{scenario.label}</span>
+              <span style={cellLabelStyle}>{scenario.label}</span>
               <div style={legendStyle}>
                 {scenario.segments.map((s) => (
                   <span key={s.id}>
@@ -710,8 +573,8 @@ export function GalleryTugArcGauge(): React.ReactElement {
           /context breakdown (autocompact-on / off)
         </TugLabel>
         <div style={labelStyle}>
-          Seven category tones surface the rich Context popover shape
-          (#step-20-4-7-d): system_prompt, system_tools, custom_agents,
+          Seven category tones surface the rich Context popover shape:
+          system_prompt, system_tools, custom_agents,
           memory_files, skills, messages, and the conditional
           autocompact_buffer. The two cards below carry identical
           static categories and the same messages count — only the
@@ -723,7 +586,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
 
         <div style={segmentScenariosRowStyle}>
           {CONTEXT_BREAKDOWN_SCENARIOS.map((scenario) => (
-            <div key={scenario.label} style={geometryCellStyle}>
+            <div key={scenario.label} style={cellStyle}>
               <div style={READABLE_SIZE}>
                 <TugArcGauge
                   min={0}
@@ -733,7 +596,7 @@ export function GalleryTugArcGauge(): React.ReactElement {
                   segments={scenario.segments}
                 />
               </div>
-              <span style={geometryCellLabelStyle}>{scenario.label}</span>
+              <span style={cellLabelStyle}>{scenario.label}</span>
               <div style={legendStyle}>
                 {scenario.segments.map((s) => (
                   <span key={s.id}>

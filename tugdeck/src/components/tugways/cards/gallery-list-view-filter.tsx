@@ -6,7 +6,7 @@
  * Mounts a `TugFilterField` above a `TugListView`; the field's delegate
  * writes the host's `query` state, which drives a predicate the list view
  * consumes via `useFilteredDataSource`. The card demonstrates the
- * UISearchController-style split landed in Phase 1 [D01]: the host
+ * UISearchController-style split: the host
  * owns the search field; the primitive consumes a derived data
  * source. The `TugFilterField` is OUTSIDE the list view's DOM tree.
  *
@@ -30,7 +30,7 @@
  * owners, roots, and project names so filtering produces
  * visually distinct narrowings — typing `tugtool` collapses to a
  * handful of matches; typing `/Users/Alex/` collapses to ten. Path-
- * shaped data also previews the eventual picker UX (Phase 2): the
+ * shaped data also matches the session picker: the
  * picker's `path-recent` rows match this rough shape.
  *
  * Manual smoke (this card's reason for existing):
@@ -58,7 +58,7 @@
  *    cell renderer; no reach into `--tugx-list-view-*`.
  *
  * Decisions:
- *  - tugplan-session-picker-redesign [D01] uitableview-search-split —
+ *  - The UITableView-style search split —
  *    the host owns the input.
  *  - [Spec S06] — `useFilteredDataSource(base, predicate, filterToken)`
  *    contract; `query` (a useState string) drives both the predicate
@@ -73,6 +73,10 @@
  *    `baseIndexFor` to translate the wrapper index, then read the
  *    typed extension on the captured base. That's what this card
  *    does — see the `useMemo` block below.
+ *
+ * It is the filter field's page: the list view it drives has a page of its own.
+ *
+ * @shows tug-filter-field
  */
 
 import { Subscribable } from "@/lib/subscribable";

@@ -58,6 +58,8 @@
  *        [L22] the file-completion provider's async refresh path
  *        is a direct store-observation channel — no React
  *        round-trip, [L25] deck → pane → card hierarchy preserved.
+ *
+ * @shows tug-text-editor
  */
 
 import "./gallery-text-editor.css";

@@ -4,6 +4,8 @@
  * Shows the bulletin() fire-and-forget API in all modes: default, with
  * description, tone variants, action button, and custom duration.
  *
+ * @shows tug-bulletin
+ *
  * @module components/tugways/cards/gallery-bulletin
  */
 

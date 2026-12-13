@@ -5,6 +5,8 @@
  * Shows a highlighted snippet, the gutter offset by `startLine`, no gutter
  * with no wrap, and the markdown text styling.
  *
+ * @shows tug-code-view
+ *
  * @module components/tugways/cards/gallery-tug-code-view
  */
 

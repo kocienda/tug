@@ -5,6 +5,8 @@
  * Shows every tone, the accent bar, a title-only alert, and an alert with
  * actions.
  *
+ * @shows tug-inline-alert
+ *
  * @module components/tugways/cards/gallery-tug-inline-alert
  */
 

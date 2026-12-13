@@ -6,6 +6,8 @@
  * series and the activity source are static: a live sparkline reads its
  * series from a feed and wakes on its activity.
  *
+ * @shows tug-sparkline
+ *
  * @module components/tugways/cards/gallery-tug-sparkline
  */
 

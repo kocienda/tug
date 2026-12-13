@@ -12,6 +12,7 @@ import {
   checkFile,
   checkGuide,
   checkGallery,
+  showsOf,
   checkInternalImport,
   checkPrefixPlacement,
   checkPrimitiveStore,
@@ -498,16 +499,55 @@ describe("R01/R02 root order", () => {
 });
 
 describe("G01 gallery", () => {
-  test("a top-level primitive no gallery card imports fails; an imported one passes", () => {
+  const page = (shows: string[], body = "") =>
+    `/**\n * A gallery page.\n *\n${shows.map((s) => ` * @shows ${s}\n`).join("")} */\n${body}`;
+
+  test("a primitive one page shows passes; importing it is not showing it", () => {
     const files = [
       { path: `${TW}/tug-x.tsx`, source: CONFORMING },
       { path: `${TW}/tug-y.tsx`, source: CONFORMING },
       { path: `${TW}/internal/tug-z.tsx`, source: CONFORMING },
-      { path: `${TW}/cards/gallery-x.tsx`, source: 'import { TugX } from "../tug-x";' },
-      { path: `${TW}/cards/session-card.tsx`, source: 'import { TugY } from "../tug-y";' },
+      { path: `${TW}/cards/gallery-x.tsx`, source: page(["tug-x"], 'import { TugY } from "../tug-y";') },
+      { path: `${TW}/cards/session-card.tsx`, source: page(["tug-y"]) },
     ];
     expect(checkGallery(files)).toEqual([
-      { rule: "G01", path: `${TW}/tug-y.tsx`, detail: "no gallery card imports it" },
+      { rule: "G01", path: `${TW}/tug-y.tsx`, detail: "no gallery page shows it" },
+    ]);
+  });
+
+  test("a family page shows each member it declares", () => {
+    const files = [
+      { path: `${TW}/tug-x.tsx`, source: CONFORMING },
+      { path: `${TW}/tug-y.tsx`, source: CONFORMING },
+      { path: `${TW}/cards/gallery-family.tsx`, source: page(["tug-x", "tug-y"]) },
+    ];
+    expect(checkGallery(files)).toEqual([]);
+  });
+
+  test("a primitive two pages show fails, naming both", () => {
+    const files = [
+      { path: `${TW}/tug-x.tsx`, source: CONFORMING },
+      { path: `${TW}/cards/gallery-x.tsx`, source: page(["tug-x"]) },
+      { path: `${TW}/cards/gallery-x-focus.tsx`, source: page(["tug-x"]) },
+    ];
+    expect(checkGallery(files)).toEqual([
+      { rule: "G01", path: `${TW}/tug-x.tsx`, detail: "shown by 2 gallery pages: gallery-x-focus.tsx, gallery-x.tsx" },
+    ]);
+  });
+
+  test("only the header docblock declares: a later comment or a string does not", () => {
+    const body = '/**\n * @shows tug-y\n */\nconst SAMPLE = "\\n * @shows tug-y\\n";';
+    expect(showsOf(page(["tug-x"], body))).toEqual(["tug-x"]);
+    expect(showsOf('import x from "y";\n/**\n * @shows tug-x\n */')).toEqual([]);
+  });
+
+  test("a page declaring a name that is no top-level primitive fails", () => {
+    const files = [
+      { path: `${TW}/tug-x.tsx`, source: CONFORMING },
+      { path: `${TW}/cards/gallery-x.tsx`, source: page(["tug-x", "tug-gone"]) },
+    ];
+    expect(checkGallery(files)).toEqual([
+      { rule: "G01", path: `${TW}/cards/gallery-x.tsx`, detail: "shows tug-gone, which is no top-level primitive" },
     ]);
   });
 });

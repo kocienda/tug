@@ -7,6 +7,8 @@
  * and a custom icon. In the app the face is presented with
  * `presentAlertSheet`, which drives the sheet and resolves the buttons.
  *
+ * @shows tug-alert-sheet
+ *
  * @module components/tugways/cards/gallery-tug-alert-sheet
  */
 

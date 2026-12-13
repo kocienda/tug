@@ -8,6 +8,8 @@
  * default settings, with the gutters and wrap off and invisibles on, and
  * read-only.
  *
+ * @shows tug-text-card-editor
+ *
  * @module components/tugways/cards/gallery-tug-text-card-editor
  */
 

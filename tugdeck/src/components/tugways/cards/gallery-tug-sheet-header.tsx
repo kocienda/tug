@@ -5,6 +5,8 @@
  * Shows the header as a sheet draws it: a title alone, with an icon and a
  * description, with a trailing node in the title row, and without its rule.
  *
+ * @shows tug-sheet-header
+ *
  * @module components/tugways/cards/gallery-tug-sheet-header
  */
 

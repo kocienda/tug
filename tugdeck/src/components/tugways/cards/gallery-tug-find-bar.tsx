@@ -12,6 +12,8 @@
  * Escape in the field and the close button both close the bar. A `Show Find
  * Bar` button brings it back.
  *
+ * @shows tug-find-bar
+ *
  * @module components/tugways/cards/gallery-tug-find-bar
  */
 

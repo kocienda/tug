@@ -4,6 +4,8 @@
  *
  * Shows both separators and both fits.
  *
+ * @shows tug-meta-run
+ *
  * @module components/tugways/cards/gallery-tug-meta-run
  */
 

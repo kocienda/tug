@@ -1,5 +1,5 @@
 /**
- * GalleryListViewHeaders — visual showcase + smoke test for
+ * GalleryListViewHeaders — the Sections view of `TugListView`'s page (`gallery-tug-list-view.tsx`):
  * `TugListView`'s row-role feature.
  *
  * Mounts a `TugListView` whose data source emits three kinds across
@@ -38,14 +38,14 @@
  *  - [L02] data source enters React via `useSyncExternalStore`
  *    (`TugListView`'s contract).
  *  - [L19] gallery-card authoring (module docstring, exported
- *    component, registered in `gallery-registrations.tsx`).
+ *    component, mounted by `gallery-tug-list-view.tsx`).
  *  - [L20] visual treatment uses inline styles scoped to this card's
  *    cell renderers; no reach into `--tugx-list-view-*` from here.
  *
  * Decisions:
- *  - tugplan-session-picker-redesign [D02] role-flat-list — Phase 0
- *    Step 1 landed `roleForIndex` on `TugListViewDataSource`; this
- *    card is the visual smoke for that primitive change.
+ *  - Row roles on a flat list —
+ *    `roleForIndex` on `TugListViewDataSource`; this
+ *    view shows that contract.
  *  - The `kind` and `role` axes are intentionally distinct: kinds
  *    drive `cellRenderers` dispatch (`section-label` /
  *    `list-item` / `section-action`); roles drive primitive
@@ -157,7 +157,7 @@ const SECTION_LABEL_STYLE: React.CSSProperties = {
   fontSize: "var(--tug-font-size-xs)",
   fontWeight: 600,
   color: "var(--tug7-element-global-text-normal-muted-rest)",
-  // No `text-transform: uppercase` — Phase 0 [D02] keeps user-facing
+  // No `text-transform: uppercase` — the picker keeps user-facing
   // section headers in sentence case for parity with content rendered
   // through the picker (and case-sensitive content in general).
   borderBottom:
@@ -303,7 +303,7 @@ export function GalleryListViewHeaders(): React.ReactElement {
           // `inline` — the demo content is small and bounded; rendering
           // every cell up front keeps the role-attribute / focus
           // behavior visible in DevTools without windowing math
-          // hiding any rows behind a spacer. The picker (Phase 2) also
+          // hiding any rows behind a spacer. The session picker also
           // uses `inline` for the same reason.
           inline
           componentStatePreservationKey="gallery-list-view-headers"

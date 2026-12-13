@@ -6,6 +6,8 @@
  * with per-slot states, both sizes, a map drawn to scale with `spans`, and
  * a slice drawn through `window`.
  *
+ * @shows tug-slot-layout
+ *
  * @module components/tugways/cards/gallery-tug-slot-layout
  */
 

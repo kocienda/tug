@@ -27,15 +27,7 @@ import { registerGalleryCards } from "../gallery-registrations";
 
 /** Each card and the title its registration must carry. */
 const BLOCK_RENDERER_CARDS: ReadonlyArray<{ componentId: string; title: string }> = [
-  { componentId: "gallery-session-thinking", title: "SessionThinkingBlock" },
   { componentId: "gallery-json-tree-block", title: "JsonTreeBlock" },
-  { componentId: "gallery-tool-block-file", title: "File Tool Blocks" },
-  { componentId: "gallery-tool-block-default", title: "DefaultToolBlock" },
-];
-
-/** Neighbouring cards that must stay registered alongside them. */
-const EXTENDED_CARDS: ReadonlyArray<string> = [
-  "gallery-bash-tool-block",
 ];
 
 // ---------------------------------------------------------------------------
@@ -62,15 +54,6 @@ describe("gallery block-renderer cards — registry wiring", () => {
       expect(registration?.defaultMeta.closable).toBe(true);
     });
   }
-
-  test("the verified/extended cards remain registered", () => {
-    for (const componentId of EXTENDED_CARDS) {
-      expect(
-        getRegistration(componentId),
-        `${componentId} must still be registered`,
-      ).toBeDefined();
-    }
-  });
 
   test("each contentFactory is a distinct registration", () => {
     const factories = BLOCK_RENDERER_CARDS.map(

@@ -1,54 +1,49 @@
 /**
- * gallery-switch.tsx -- TugSwitch demo tab for the Component Gallery.
+ * gallery-switch.tsx -- TugSwitch as the app uses it.
  *
- * Shows TugSwitch in all sizes, states, with labels, and disabled.
+ * Every switch here is controlled and reports through the chain, as every
+ * app call site does: a `senderId`, a `toggle` dispatch, and the page's
+ * responder setting the state `checked` reads back [L11]. The sizes are
+ * the two the app passes, `md` (the settings rows) and `sm`; no call site
+ * passes a role. Switches in a settings list are shown on the settings
+ * group's page, which is where the app composes them.
  *
- * Rules of Tugways compliance:
- *   - No root.render() after initial mount [D40, D42]
+ * @shows tug-switch
  *
  * @module components/tugways/cards/gallery-switch
  */
 
 import React, { useId, useState } from "react";
 import { TugSwitch } from "@/components/tugways/tug-switch";
-import type { TugSwitchRole, TugSwitchSize } from "@/components/tugways/tug-switch";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-const ALL_SIZES: TugSwitchSize[] = ["xs", "sm", "md", "lg"];
-
-const ALL_ROLES: TugSwitchRole[] = [
-  "option",
-  "action",
-  "agent",
-  "data",
-  "success",
-  "caution",
-  "danger",
-];
-
-// ---------------------------------------------------------------------------
-// GallerySwitch
-// ---------------------------------------------------------------------------
+/** A switch's state and its chain binding, keyed by a gensym'd sender id. */
+function useBoundSwitch(initial: boolean): [string, boolean, (v: boolean) => void] {
+  const id = useId();
+  const [checked, setChecked] = useState(initial);
+  return [id, checked, setChecked];
+}
 
 export function GallerySwitch() {
-  // Controlled state for the interactive demo.
-  const [enabled1, setEnabled1] = useState(false);
-  const [enabled2, setEnabled2] = useState(true);
+  const [focusAId, focusA, setFocusA] = useBoundSwitch(false);
+  const [focusBId, focusB, setFocusB] = useBoundSwitch(true);
+  const [mdId, md, setMd] = useBoundSwitch(true);
+  const [smId, sm, setSm] = useBoundSwitch(true);
+  const [offId, off, setOff] = useBoundSwitch(false);
+  const [onId, on, setOn] = useBoundSwitch(true);
+  const [bareId, bare, setBare] = useBoundSwitch(true);
 
-  // L11 migration pattern via useResponderForm — see gallery-checkbox.tsx
-  // for the annotated reference. Gensym'd sender ids, declarative bindings.
-  const sw1Id = useId();
-  const sw2Id = useId();
   const { ResponderScope, responderRef } = useResponderForm({
     toggle: {
-      [sw1Id]: setEnabled1,
-      [sw2Id]: setEnabled2,
+      [focusAId]: setFocusA,
+      [focusBId]: setFocusB,
+      [mdId]: setMd,
+      [smId]: setSm,
+      [offId]: setOff,
+      [onId]: setOn,
+      [bareId]: setBare,
     },
   });
 
@@ -59,23 +54,26 @@ export function GallerySwitch() {
       data-testid="gallery-switch"
       ref={responderRef as (el: HTMLDivElement | null) => void}
     >
-
       {/* ---- Focus Language ---- */}
-      {/* First section so the focusables sit above the fold for native clicks.
-          Two switches authored into one focus group drive the engine Tab walk
-          in this card. The app-test Tabs to reach them (ring on keyboard focus),
-          presses Space to toggle (data-state flips), and confirms a mouse click
-          leaves no ring. */}
+      {/* First, so the focusables sit above the fold for native clicks. One
+          focus group drives the engine Tab walk in this card: the ring shows
+          on keyboard focus, Space toggles, and a mouse click leaves no ring. */}
       <div className="cg-section" data-testid="switch-focus-demo">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title" data-testid="switch-focus-title">Focus Language</TugLabel>
         <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
           <TugSwitch
+            checked={focusA}
+            senderId={focusAId}
+            size="md"
             label="Focus A"
             focusGroup="gallery-switch-focus"
             focusOrder={0}
             data-testid="switch-focus-a"
           />
           <TugSwitch
+            checked={focusB}
+            senderId={focusBId}
+            size="md"
             label="Focus B"
             focusGroup="gallery-switch-focus"
             focusOrder={1}
@@ -86,50 +84,33 @@ export function GallerySwitch() {
 
       <TugSeparator />
 
-      {/* ---- Size Variants ---- */}
+      {/* ---- Sizes ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Size Variants</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Sizes</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {ALL_SIZES.map((size) => (
-            <TugSwitch
-              key={size}
-              size={size}
-              label={`Size: ${size}`}
-              defaultChecked
-              componentStatePreservationKey={size === "md" ? "switch-md" : undefined}
-              data-testid={size === "md" ? "gallery-switch-persistent" : undefined}
-            />
-          ))}
+          <TugSwitch size="md" checked={md} senderId={mdId} label="md — a settings row" />
+          <TugSwitch size="sm" checked={sm} senderId={smId} label="sm" />
         </div>
       </div>
 
       <TugSeparator />
 
-      {/* ---- States (Controlled) ---- */}
+      {/* ---- States ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">States (Controlled)</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">States</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <TugSwitch
-            checked={enabled1}
-            senderId={sw1Id}
-            label={`Off → ${String(enabled1)}`}
-          />
-          <TugSwitch
-            checked={enabled2}
-            senderId={sw2Id}
-            label={`On → ${String(enabled2)}`}
-          />
+          <TugSwitch size="md" checked={off} senderId={offId} label={`Off → ${String(off)}`} />
+          <TugSwitch size="md" checked={on} senderId={onId} label={`On → ${String(on)}`} />
         </div>
       </div>
 
       <TugSeparator />
 
-      {/* ---- Without Labels ---- */}
+      {/* ---- Without a label ---- */}
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Without Labels</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Without a Label</TugLabel>
         <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
-          <TugSwitch aria-label="Feature A" />
-          <TugSwitch aria-label="Feature B" defaultChecked />
+          <TugSwitch size="md" checked={bare} senderId={bareId} aria-label="Enable the feature" />
         </div>
       </div>
 
@@ -139,42 +120,10 @@ export function GallerySwitch() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <TugSwitch disabled label="Disabled off" />
-          <TugSwitch disabled defaultChecked label="Disabled on" />
+          <TugSwitch size="md" disabled checked={false} label="Disabled off" />
+          <TugSwitch size="md" disabled checked label="Disabled on" />
         </div>
       </div>
-
-      <TugSeparator />
-
-      {/* ---- Settings Example ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Settings Example</TugLabel>
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <TugSwitch label="Dark mode" defaultChecked />
-          <TugSwitch label="Auto-save" defaultChecked />
-          <TugSwitch label="Sound effects" />
-          <TugSwitch label="Notifications" defaultChecked />
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- Role Variants ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Role Variants</TugLabel>
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <TugSwitch defaultChecked label="accent (default)" />
-          {ALL_ROLES.map((role) => (
-            <TugSwitch
-              key={role}
-              role={role}
-              defaultChecked
-              label={role}
-            />
-          ))}
-        </div>
-      </div>
-
     </div>
     </ResponderScope>
   );

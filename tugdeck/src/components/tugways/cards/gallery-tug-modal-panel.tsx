@@ -6,6 +6,8 @@
  * Cancel / OK footer, dismissed through the focus trap (Escape, ⌘.) or either
  * button.
  *
+ * @shows tug-modal-panel
+ *
  * @module components/tugways/cards/gallery-tug-modal-panel
  */
 

@@ -5,6 +5,8 @@
  * Shows each inline run the component renders — code, strong, emphasis and
  * their nesting — inside a line of text.
  *
+ * @shows tug-inline-markdown
+ *
  * @module components/tugways/cards/gallery-tug-inline-markdown
  */
 

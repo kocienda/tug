@@ -7,6 +7,8 @@
  * TugPanePortalContext — the sheet animates in over the card exactly as it
  * does in production.
  *
+ * @shows tug-sheet
+ *
  * @module components/tugways/cards/gallery-sheet
  */
 
