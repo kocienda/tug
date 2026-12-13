@@ -89,6 +89,7 @@ describe("T01 internal-import", () => {
     expect(checkInternalImport(`${TW}/tug-icon-button.tsx`, reach)).toEqual([]);
     expect(checkInternalImport(`${TW}/internal/list-view-window.ts`, reach)).toEqual([]);
     expect(checkInternalImport(`${TW}/cards/gallery-buttons.tsx`, 'import "../internal/tug-button";')).toEqual([]);
+    expect(checkInternalImport("tugdeck/src/spikes/spike-x.tsx", 'import "@/components/tugways/internal/tug-button";')).toEqual([]);
     expect(checkInternalImport(`${TW}/__tests__/x.test.tsx`, 'import "../internal/tug-button";')).toEqual([]);
   });
 

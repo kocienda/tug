@@ -365,7 +365,7 @@ Recorded so a reader takes them as debt rather than as precedent.
 | `find-replace-next` | **⌥⌘G** | R1's ⌥ variant of ⌘G Find Next: the same step through the matches, replacing the one it leaves. |
 | `find-replace-all` | **⌥⇧⌘G** | ⌥⌘G widened to every match — ⇧ in its "widen" reading, not its "reverse" one, which ⇧⌘G Find Previous already holds on the plain tier. |
 
-**The debug gallery gave ⌥⌘G up.** Maker ▸ New Component Gallery Card held it as a construction-time key equivalent in debug builds only, outside the registry, which is why the free-seat survey missed it. A debug-only creator yields to a find command every user has, and it now has no key equivalent.
+**The debug gallery gave ⌥⌘G up.** Maker ▸ New Component Gallery Card held it as a construction-time key equivalent in debug builds only, outside the registry, which is why the free-seat survey missed it. A debug-only creator yields to a find command every user has, and it now has no key equivalent, as New Spikes Card has none.
 
 **Nothing below the menu takes them.** CodeMirror's `searchKeymap` puts go-to-line on `Mod-Alt-g`, but no Tug editor installs `searchKeymap` — only the `search()` state extension — so both chords reach the chain from inside an editor.
 

@@ -1523,7 +1523,7 @@ Before a component is done:
 - [ ] `bun run audit:components` passes
 - [ ] The component has a gallery card that imports it, and it renders correctly there across themes
 
-A **gallery** card is an exemplary demo of an established `Tug*` component: proper usage, the range of the API, meant to be browsed as documentation. That is the only thing the gallery holds. Exploratory work — trying a layout, comparing two treatments, designing a surface that is not yet a component — is not a gallery card either; the design spikes that once held it were retired on 2026-12-12, and the shipped surface is the record. A card whose only consumer is the app-test harness is a **fixture**, and belongs in `tugdeck/src/fixtures/`. Registering either in the wrong place fails `card-taxonomy.test.ts`.
+A **gallery** card is an exemplary demo of an established `Tug*` component: proper usage, the range of the API, meant to be browsed as documentation. That is the only thing the gallery holds. Exploratory work — trying a layout, comparing two treatments, designing a surface that is not yet a component — is a **spike**, and belongs in `tugdeck/src/spikes/` (see its README, or run `/spike-card`). A spike that has answered its question is graduated or deleted; the mechanism stays. A card whose only consumer is the app-test harness is a **fixture**, and belongs in `tugdeck/src/fixtures/`. Registering any of the three in the wrong place fails `card-taxonomy.test.ts`.
 
 ---
 

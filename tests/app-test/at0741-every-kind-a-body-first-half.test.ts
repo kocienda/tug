@@ -6,6 +6,7 @@
  * @covers tugdeck/src/card-kinds.ts
  * @covers tugdeck/src/lib/body-handoff.ts
  * @covers tugdeck/src/components/tugways/cards/gallery-registrations.tsx
+ * @covers tugdeck/src/spikes/spike-registry.tsx
  * @covers tugdeck/src/fixtures/fixture-registrations.tsx
  */
 

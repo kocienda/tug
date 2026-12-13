@@ -1,7 +1,7 @@
 /**
  * What the release chunk carries.
  *
- * Gallery cards, fixture cards and the `window.__tug` test surface
+ * Spikes, gallery cards, fixture cards and the `window.__tug` test surface
  * are maker tooling: `main.tsx` loads them through dynamic imports behind
  * `loadMakerTooling`, so a release deck never fetches them. That holds only
  * while no shipped module imports one of them statically — one such import
@@ -29,6 +29,7 @@ const DECK_ROOT = path.resolve(import.meta.dir, "..");
 // The project's own modules only: `node_modules` carries icons named
 // `gallery-*` that the shipped deck draws.
 const MAKER_TOOLING = [
+  /^src\/spikes\//,
   /^src\/.*\/gallery-[^/]*$/,
   /^src\/fixtures\//,
   /^src\/test-surface\.ts$/,
@@ -93,12 +94,13 @@ describe("release chunk contents", () => {
       expect(shippedModules).toContain("styles/tugx-md.css");
 
       // Not vacuous: the tooling is still built, and the deck still reaches
-      // each of the three roots through a dynamic import.
+      // each of the four roots through a dynamic import.
       const lazy = chunks
         .filter((c) => !reachable.has(c.fileName))
         .flatMap((c) => c.modules);
       for (const root of [
         "src/components/tugways/cards/gallery-registrations.tsx",
+        "src/spikes/spike-registry.tsx",
         "src/fixtures/fixture-registrations.tsx",
         "src/test-surface.ts",
       ]) {

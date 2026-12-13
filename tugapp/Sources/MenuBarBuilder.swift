@@ -29,6 +29,7 @@ import AppKit
     func newHelloWorldCard(_ sender: Any)
     func newJot(_ sender: Any)
     func newSessionCard(_ sender: Any)
+    func newSpikesCard(_ sender: Any)
     func newTextCard(_ sender: Any)
     func newWorkspaceFromMenu(_ sender: Any?)
     func nextCard(_ sender: Any?)
@@ -825,6 +826,9 @@ struct MenuBarBuilder {
             // of Find Next, and a debug-only creator yields it.
             mMenu.addItem(NSMenuItem(title: "New Component Gallery Card", action: #selector(MenuBarActions.newComponentGalleryCard(_:)), keyEquivalent: "").identified("maker.galleryCard"))
             mMenu.addItem(NSMenuItem(title: "New Hello World Card", action: #selector(MenuBarActions.newHelloWorldCard(_:)), keyEquivalent: "n", modifierMask: [.command, .option, .shift]).identified("maker.helloCard"))
+            // The Spikes index. No key equivalent: ⌥⌘G and ⌥⌘⇧N are taken,
+            // and a chord for the design sandbox is not worth a tier.
+            mMenu.addItem(NSMenuItem(title: "New Spikes Card", action: #selector(MenuBarActions.newSpikesCard(_:)), keyEquivalent: "").identified("maker.spikesCard"))
             // New Card in Active Pane (⌘T): the tab-creation chord.
             // Validated against deck state (needs a pane to add to).
             mMenu.addItem(NSMenuItem(title: "New Card in Active Pane", action: #selector(MenuBarActions.addCardToActivePane(_:)), keyEquivalent: "t").identified("maker.newCardInPane"))

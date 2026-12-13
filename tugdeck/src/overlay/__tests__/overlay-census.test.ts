@@ -27,7 +27,7 @@ const SRC = join(import.meta.dir, "..", "..");
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === "__tests__" ? [] : sources(path);
+    if (statSync(path).isDirectory()) return name === "__tests__" || name === "spikes" ? [] : sources(path);
     return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
   });
 }

@@ -378,7 +378,7 @@ check = []
 
 [[tugtool.arc.surface]]
 name  = "project"
-# `.claude/` is where this project's own skills would live, which are Tug's
+# `.claude/` is this project's own skills — `/spike-card` — which are Tug's
 # alone and never plugin material. Nothing builds them.
 # `tests/` is every scratch test directory beside the app-tests — shell
 # scripts and rehearsal tools nothing builds. The longer `tests/app-test/`

@@ -26,6 +26,7 @@ tugdeck/src/components/tugways/__tests__/focus-route.test.ts arc/keyboard-as-eng
 tugdeck/src/components/tugways/__tests__/kbf-derivation.test.ts arc/kbf-mode.md
 tugdeck/src/components/tugways/cards/__tests__/session-tool-visibility-policy.test.ts arc/session-assistant-rendering.md
 tugdeck/src/components/tugways/cards/gallery-attachment-strip.tsx arc/dev-atoms.md
+tugdeck/src/components/tugways/cards/gallery-registrations.tsx spikes/README.md
 tugdeck/src/components/tugways/cards/gallery-tug-arc-gauge.tsx arc/session-assistant-rendering.md
 tugdeck/src/components/tugways/cards/gallery-tug-dialog-button.tsx arc/session-assistant-rendering.md
 tugdeck/src/components/tugways/cards/gallery-tug-linear-gauge.tsx arc/session-assistant-rendering.md

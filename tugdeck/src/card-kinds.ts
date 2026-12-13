@@ -34,11 +34,12 @@ import { registerHelpCard } from "./components/tugways/cards/help-card";
 /** The maker kinds' registrations, loaded only where maker tooling is. */
 export interface MakerTooling {
   registerGalleryCards: () => void;
+  registerSpikeCards: () => void;
   registerFixtureCards: () => void;
 }
 
 /**
- * Whether this page carries maker tooling: the gallery and fixture
+ * Whether this page carries maker tooling: the gallery, spike and fixture
  * cards.
  *
  * Three answers say yes. A Vite dev build; the app-test harness, which runs
@@ -63,18 +64,20 @@ export async function isMakerTooling(
  * chunks carry none of their ~40k lines. A boot awaits the result before
  * anything reads the registry: the deck's loader drops a pane whose only
  * card is unregistered at load, so a registration that resolved later would
- * lose every restored gallery or fixture pane.
+ * lose every restored gallery or spike pane.
  */
 export async function loadMakerTooling(
   hostSettings: Promise<HostSettings | null>,
 ): Promise<MakerTooling | null> {
   if (!(await isMakerTooling(hostSettings))) return null;
-  const [gallery, fixtures] = await Promise.all([
+  const [gallery, spikes, fixtures] = await Promise.all([
     import("./components/tugways/cards/gallery-registrations"),
+    import("./spikes/spike-registry"),
     import("./fixtures/fixture-registrations"),
   ]);
   return {
     registerGalleryCards: gallery.registerGalleryCards,
+    registerSpikeCards: spikes.registerSpikeCards,
     registerFixtureCards: fixtures.registerFixtureCards,
   };
 }
@@ -105,5 +108,6 @@ export function registerCardKinds(options: { maker: MakerTooling | null }): void
   registerCommitCard();
   registerHelpCard();
   options.maker?.registerGalleryCards();
+  options.maker?.registerSpikeCards();
   options.maker?.registerFixtureCards();
 }

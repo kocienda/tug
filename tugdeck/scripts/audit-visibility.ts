@@ -45,7 +45,7 @@ const SCAN_ROOT = path.join(TUGDECK, "src/components");
 // Scope
 // ---------------------------------------------------------------------------
 
-/** Every .ts/.tsx under src/components/, less tests and galleries. */
+/** Every .ts/.tsx under src/components/, less tests, spikes and galleries. */
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -57,7 +57,7 @@ function sourceFiles(dir: string): string[] {
     }
     if (!/\.tsx?$/.test(entry.name)) continue;
     if (/\.test\./.test(entry.name)) continue;
-    if (entry.name.startsWith("gallery-")) continue;
+    if (/^(spike|gallery)-/.test(entry.name)) continue;
     out.push(full);
   }
   return out;
