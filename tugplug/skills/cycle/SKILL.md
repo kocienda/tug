@@ -90,6 +90,8 @@ Then do what its sections say, for the list the user agreed to:
 - **Land it** gives the one commit, carrying every brief written and nothing else.
 - **Hand off** gives the ending: each brief and the entry it became, then one `tugarcs` fence listing every arc in the list's order, checked with `tugtool cycle statement -` before it is written.
 
+**Work the direction brief promises and the list does not write now is recorded, not dropped.** When the agreed list leaves pieces of a roadmap for later, the brief skill's *Work a brief promises and does not write now* is the rule, and it holds here in full: record each piece with `tugtool brief promise`, with its group where the direction brief groups them; end the hand-off by listing the unbriefed entries by group, saying where their order is open, and printing `/brief <cycle>/<n>`, the command that takes one up; and never present the cycle's count without them.
+
 **Give every arc in the fence an `after` that is its row's Waits on**, by arc name, and `[]` for a row that waits on nothing. An arc with no `after` waits on the arc listed before it, so leaving one out would add a wait the list does not show: two rows that both wait only on row 1 would run one after the other instead of side by side.
 
 Write what the list says and nothing more. A row the user did not agree to is not written, and a wait the list does not show is not recorded. If, while writing, the conversation turns out not to hold a decision a brief needs, write the brief with what it does hold and say in the hand-off which brief is thin and why; do not stop to ask.

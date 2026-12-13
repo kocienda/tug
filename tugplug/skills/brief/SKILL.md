@@ -1,7 +1,7 @@
 ---
 name: brief
-description: Write the conversation's settled findings and decisions as a brief — the document that says what was found and what was decided before an implementable one exists. Triggered by "write a brief", "brief this", "make a brief of this". Sharpens nothing and opens nothing.
-argument-hint: "[path]"
+description: Write the conversation's settled findings and decisions as a brief — the document that says what was found and what was decided before an implementable one exists. Triggered by "write a brief", "brief this", "make a brief of this", or `/brief <cycle>/<n>` to take up an unbriefed entry. Sharpens only when taking up an entry, and opens nothing.
+argument-hint: "[path | <cycle>/<n>]"
 allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
 disallowed-tools: Task, Edit
 ---
@@ -10,7 +10,7 @@ disallowed-tools: Task, Edit
 
 A **brief** is the first document of a piece of work: a formal statement of what was found and what was decided, written *before* an implementable document exists. It carries findings and decisions and no execution steps — the test of a brief is whether somebody could plan from it, not whether somebody could build from it.
 
-This skill does **one** thing: it writes the conversation you are already in as a brief, against the skeleton beside it, to one path, and ends. The sharpening — the back and forth that settled what the work is — already happened in this conversation, and it is not this skill's to do again. What is yours is the writing down.
+This skill does **one** thing: it writes the conversation you are already in as a brief, against the skeleton beside it, to one path, and ends. The sharpening — the back and forth that settled what the work is — already happened in this conversation, and it is not this skill's to do again. What is yours is the writing down. The one exception is an invocation that names an unbriefed entry by its address, where the conversation that settles the work has not happened yet: [Taking up an unbriefed entry](#taking-up-an-unbriefed-entry) is the only mode in which this skill sharpens.
 
 **Read the skeleton before writing.** It is `${CLAUDE_PLUGIN_ROOT}/skills/brief/brief-skeleton.md`, read with `Read`. It is the format contract, it says which sections may be omitted when they have nothing to say, and it is deliberately unlinted — nothing will catch a brief that ignores it, which is exactly why it gets read rather than remembered.
 
@@ -36,7 +36,7 @@ Three addresses, in order. Take the first that applies.
 
 ## What it does not do
 
-No sharpening of its own. No plan, no task list, no arc, no worktree, and no file beside the brief: the sketch and the cycle it writes live in the app's own store, outside the project. No second dialog, and no question about the format, the filename, or whether to go ahead. A brief is a document, and writing one is not a decision that needs confirming — and neither is landing it, which is why the commit below asks nothing either.
+No sharpening of its own, save in the address mode below. No plan, no task list, no arc, no worktree, and no file beside the brief: the sketch and the cycle it writes live in the app's own store, outside the project. No second dialog, and no question about the format, the filename, or whether to go ahead. A brief is a document, and writing one is not a decision that needs confirming — and neither is landing it, which is why the commit below asks nothing either.
 
 `tugtool plan lint` exits 2 on a brief — "not a plan document" — and that is correct rather than a failure: a brief is detected as a non-plan by having no execution-steps section.
 
@@ -50,6 +50,18 @@ No sharpening of its own. No plan, no task list, no arc, no worktree, and no fil
 Give a piece `--wait <n>` only for an order the conversation states, with `n` the entry the earlier piece became, read from its `data.placed.n`. Record the pieces in the order they are meant to run, so each wait names an entry already on record.
 
 Every brief written is committed, in one commit carrying the briefs and nothing else ([Land it](#land-it)), and the hand-off names them all and ends with one checked `tugarcs` fence in place of the single `/arc` line ([Hand off](#hand-off)).
+
+### Work a brief promises and does not write now
+
+A direction brief often promises more work than this conversation writes briefs for: a roadmap whose later stages are named and not yet settled. **Record each such piece as an unbriefed entry**, so the promise is on a record rather than only in the brief's prose, where nothing would ever find it:
+
+```bash
+tugtool brief promise <direction brief> "<piece, in a few words>" … [--group "<group>"] --json
+```
+
+Name each piece as its own argument, in the brief's words. Give `--group` the label the brief itself sorts the pieces under, a stage or a part of a roadmap, and record each group with its own call; give no group where the brief gives none. Never read a brief's roadmap to guess its pieces or its groups: record only what the brief names. An unbriefed entry holds its cycle open, never reads ready, and is counted beside the cycle's scoped work rather than in it.
+
+**The hand-off of a brief that promised work lists it.** After the briefs written now, list the unbriefed entries by group, each by its number on the cycle and its words; say where the brief leaves their order open, since nothing records an order it did not state; and print the command that takes one up, `/brief <cycle>/<n>`, as inline code on its own line. **Never present a cycle's count without them**: `3/3 landed` with fourteen entries unbriefed reads as finished work, so say `3/3 landed, 14 to brief`, as `tugtool cycle show` heads it.
 
 ## Put it on a cycle
 
@@ -117,6 +129,20 @@ The verb refuses a proposal it cannot take, and refuses the whole call with it: 
 **A later sketch never renames a cycle**: a name that moves while the cycle is on screen stops being the thing the user recognises. A cycle is renamed only by hand, when the user asks, with the name the user gave — `tugtool cycle rename <cycle> --name "<name>"` — and never on this skill's own judgment.
 
 **Cycle writes are bookkeeping, and they never stop the work.** If `tugtool sketch record` or `tugtool brief record` refuses, say so in one sentence with its output and carry on: the brief is still committed and handed off. A brief without its cycle line can be put right by hand; a skill that stopped on one would lose the document the user asked for.
+
+## Taking up an unbriefed entry
+
+`/brief <cycle>/<n>` names an unbriefed entry by its cycle's id and its number, the address `brief record --wait` reads. It is the one mode in which this skill sharpens, because the conversation the brief needs has not happened yet, and it takes **two turns** with one stop between them.
+
+**The first turn writes nothing.** Read the entry with `tugtool cycle show <cycle>`; when it is not unbriefed, say in one sentence what state it is in and stop, writing nothing. Otherwise read the brief that promised it, named on the entry's line. Then say what that brief already settles for this piece, in its findings and decisions, and what it leaves open, as the questions this piece's brief has to answer; and end the turn. The conversation that follows is the sharpening, and it is the user's to lead.
+
+**The second turn writes the brief, on the user's go.** Write it by this skill's ordinary rules, against the skeleton, with its Exit naming its one arc, and record it with the entry it fills:
+
+```bash
+tugtool brief record <path> --entry <n> --cycle <cycle> --from-brief <promising brief> --name "<name by the rule>" --json
+```
+
+The entry takes the brief and becomes an ordinary one, its promise text becoming its label, and the sketch the promising brief came from follows by the writer's own rule, so record no sketch of your own for it. Then land it and hand off exactly as below, ending on the `/arc` line. The verb refuses an entry that is not unbriefed, and nothing else is to be done about that refusal than to say so.
 
 ## Land it
 

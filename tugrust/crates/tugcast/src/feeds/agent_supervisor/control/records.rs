@@ -427,7 +427,9 @@ pub(super) fn resolve_sketches_body(
 /// cycle the feed's cap left out, or one of another project, still answers;
 /// when two hold it, the asking project's copy answers, else the first. Each
 /// found cycle is read against its own checkout's arc log, so its landed count
-/// and its state are the ones every surface shows.
+/// and its state are the ones every surface shows. `entries` is the scoped
+/// work, and the unbriefed entries are counted beside it, as `cycle show`
+/// heads them.
 pub(super) fn resolve_cycles_body(
     paths: &Paths,
     project_dir: &str,
@@ -464,7 +466,8 @@ pub(super) fn resolve_cycles_body(
             "name": view.name,
             "project_dir": view.project_dir,
             "landed": view.landed,
-            "entries": view.entries.len(),
+            "entries": view.entries.len() - view.unbriefed,
+            "unbriefed": view.unbriefed,
             "state": state,
         }));
     }
@@ -991,6 +994,7 @@ mod tests {
                 "project_dir": s.project(),
                 "landed": 0,
                 "entries": 0,
+                "unbriefed": 0,
                 "state": "open",
             }]),
             "{body}"

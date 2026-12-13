@@ -24,7 +24,7 @@ So: **the model never authors a plan on its own**, and never enters Plan mode. T
 
 ## Work records
 
-Five kinds of work are kept as records in the app's own store, outside the project: a **sketch**, a **brief**, a **queued arc** (an entry on a cycle that names the arc to run on a brief before it opens, and the one arc that brief will carry), an **arc**, and a **cycle**, the run of related work that holds the others. Every record has a fixed id that never changes: a brief keeps its id when its file is renamed, and a sketch keeps its id across every version.
+Five kinds of work are kept as records in the app's own store, outside the project: a **sketch**, a **brief**, a **queued arc** (an entry on a cycle that names the arc to run on a brief before it opens, and the one arc that brief will carry), an **arc**, and a **cycle**, the run of related work that holds the others. Every record has a fixed id that never changes: a brief keeps its id when its file is renamed, and a sketch keeps its id across every version. An entry on a cycle with no brief yet is **unbriefed**: a state of an entry, not a sixth kind, named in the row below.
 
 Each kind is read and written by `tugtool`, with the same four verbs where a kind has them: `record`, `show`, `find` and `list`. `tugtool <noun> --help` gives the flags.
 
@@ -32,11 +32,14 @@ Each kind is read and written by `tugtool`, with the same four verbs where a kin
 |---|---|---|
 | sketch | `sketch record` | `sketch show`, `sketch find`, `sketch list` |
 | brief | `brief record` | `brief show`, `brief find`, `brief list` |
+| unbriefed entry | `brief promise`, grouped by `cycle group`; filled by `brief record --entry` | `cycle show`, `work open` |
 | queued arc | `cycle queue`, or stated in a `tugarcs` fence | `cycle show`, `cycle find --arc` |
 | arc | `arc run`, placed on its cycle by `cycle place` | `arc show`, `arc list` |
 | cycle | started by the verbs above when no cycle holds the work; `cycle keep` asks the keeper to look at it again; `cycle drop <id> --all` drops what has not started, which closes it; `cycle shelve` sets it aside whole and `cycle unshelve` brings it back | `cycle show`, `cycle find`, `cycle list` |
 
 **A skill states its intent with one verb.** To put work on a cycle, run the one verb that says what you mean (`brief record` for a brief just written, `cycle place` for an arc just opened, `cycle queue` for an arc stated before it opens) and read what it did from its answer. Never chain cycle writes on a reading of a verb's JSON: the verb decides which cycle and which entry, and a second write to adjust its choice is the guess it exists to remove.
+
+**An unbriefed entry is work promised and not yet briefed.** When a brief promises work it does not write now, such as the later stages of a roadmap, each piece is recorded with `tugtool brief promise <brief> "<piece>" … [--group "<group>"]`, so the promise lives on a record rather than only in the brief's prose. Its state is `unbriefed`: it holds its cycle open, never reads ready, and is counted beside the cycle's scoped work rather than in it, so `cycle show` heads a cycle `3/3 landed, 14 to brief`. Never present a cycle's count without the unbriefed beside it. `/brief <cycle>/<n>` is the door that takes one up: it reads what the promising brief settles, the conversation that follows sharpens the rest, and the brief written records with `brief record <path> --entry <n>`, which fills the entry.
 
 **A brief's first line is its id line**, `<!-- tug-brief: <id> -->`, written by `brief record`. It renders as nothing and is how the brief is found after a rename. Leave it in place, and keep it when you edit or copy the brief.
 
@@ -48,10 +51,12 @@ Each kind is read and written by `tugtool`, with the same four verbs where a kin
 
 ### What remains
 
-When the user asks what work is still open, what is left, or what has not been finished, run `tugtool work open` and answer from what it prints. It reads every record that holds open work, in the order the waits give, each item with what it waits on: entries on open cycles, owed pieces a brief promised and no brief carries yet, open briefs no entry holds, brief files no record holds, running arcs no entry carries, open spikes, and last the entries of shelved cycles, marked. `--json` carries the same.
+When the user asks what work is still open, what is left, or what has not been finished, run `tugtool work open` and answer from what it prints. It reads every record that holds open work, in the order the waits give, each item with what it waits on: entries on open cycles, unbriefed entries, each with the command that briefs it, open briefs no entry holds, brief files no record holds, running arcs no entry carries, open spikes, and last the entries of shelved cycles, marked. `--json` carries the same.
 
-**Each record proves what it holds and no more.** A closed cycle proves that every entry on it landed or was dropped. It does not prove that a brief's Exit was delivered: a brief that promised several pieces holds its cycle open only for the pieces recorded as owed (`tugtool brief owe`), so a piece nobody recorded is invisible to every record. Read an entry's note beside its state, because a gate it waits on may be written only there; `work open` shows each note as one of the entry's waits.
+**Each record proves what it holds and no more.** A closed cycle proves that every entry on it landed or was dropped. It does not prove that a brief's Exit was delivered: a brief that promised several pieces holds its cycle open only for the pieces recorded as unbriefed entries (`tugtool brief promise`), so a piece nobody recorded is invisible to every record. Read an entry's note beside its state, because a gate it waits on may be written only there; `work open` shows each note as one of the entry's waits.
 
 **The doubts under the list are part of the answer.** `work open` ends with what it could not settle: a note naming a brief or an entry its waits do not carry, a brief whose Exit kind is unknown or disagrees with its entry, a brief recorded twice, and spike entries nothing checked because the project declares no spike reader. Carry each into the answer; never drop them to make the list look finished.
+
+**A join that leaves only unbriefed work is said in the next answer.** When an arc lands and its cycle has nothing ready and entries still unbriefed, say so in the answer after the landing, naming how many are left, and print the command that takes one up, `/brief <cycle>/<n>`, for the first of them. A cycle that reads `3/3 landed` is not finished while work is promised on it.
 
 **An answer says what it did not check.** A session that read only part of this, such as cycle state alone, says so in the answer, in a sentence, and never presents a partial reading as the whole. A confident list with gaps costs the user a hunt for each straggler; one sentence naming what was not read costs them nothing.

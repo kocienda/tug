@@ -410,7 +410,7 @@ fn act(
                     name: name.as_deref(),
                     waits: Vec::new(),
                     note: None,
-                    owed: None,
+                    entry: None,
                     by: &by,
                 },
             )

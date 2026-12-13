@@ -127,6 +127,15 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
         ),
         CycleCommands::Shelve { id } => ("cycle shelve", run_shelve(&paths, &id, true, json)),
         CycleCommands::Unshelve { id } => ("cycle unshelve", run_shelve(&paths, &id, false, json)),
+        CycleCommands::Group {
+            id,
+            entries,
+            label,
+            clear: _,
+        } => (
+            "cycle group",
+            run_group(&paths, &id, &entries, label.as_deref(), json),
+        ),
         CycleCommands::List { all } => ("cycle list", run_list(&paths, all, json)),
         CycleCommands::Show { id } => return run_show(&paths, &id, json),
         CycleCommands::Check { repair } => return run_check(&paths, repair, json),
@@ -741,6 +750,48 @@ fn run_shelve(paths: &Paths, id: &str, shelve: bool, json: bool) -> Result<(), A
 }
 
 #[derive(Serialize)]
+struct GroupPayload {
+    id: String,
+    group: Option<String>,
+    changed: Vec<u32>,
+}
+
+/// `cycle group`: set or clear the group of entries, and print each entry
+/// whose group changed.
+fn run_group(
+    paths: &Paths,
+    id: &str,
+    entries: &[u32],
+    label: Option<&str>,
+    json: bool,
+) -> Result<(), AppError> {
+    let repo = repo()?;
+    let changed = cycle::set_group(paths, &repo, id, entries, label)?;
+    let group = label.map(|g| g.trim().to_string());
+    if json {
+        print_ok(
+            "cycle group",
+            GroupPayload {
+                id: id.to_string(),
+                group,
+                changed,
+            },
+        );
+        return Ok(());
+    }
+    if changed.is_empty() {
+        println!("{id}  no group changed");
+    }
+    for n in changed {
+        match &group {
+            Some(g) => println!("{n}  group {g}"),
+            None => println!("{n}  group cleared"),
+        }
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
 struct StatementPayload {
     arcs: Vec<StatedArc>,
     warnings: Vec<String>,
@@ -834,6 +885,8 @@ struct ListRow {
     updated: String,
     landed: usize,
     total: usize,
+    /// How many entries are unbriefed, counted beside `total`.
+    unbriefed: usize,
     closed: bool,
     /// When the cycle was shelved, while it is.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -848,7 +901,8 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
         .map(|record| {
             let view = cycle::view_cycle(paths, record);
             ListRow {
-                total: view.entries.len(),
+                total: view.entries.len() - view.unbriefed,
+                unbriefed: view.unbriefed,
                 landed: view.landed,
                 closed: view.closed,
                 shelved: view.shelved,
@@ -871,8 +925,12 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
             ""
         };
         println!(
-            "{}  {}/{}  {}{closed}{shelved}",
-            row.id, row.landed, row.total, row.name
+            "{}  {}/{}{}  {}{closed}{shelved}",
+            row.id,
+            row.landed,
+            row.total,
+            to_brief(row.unbriefed),
+            row.name
         );
     }
     Ok(())
@@ -995,19 +1053,32 @@ fn state_word(state: EntryState) -> &'static str {
         EntryState::Joined => "joined",
         EntryState::Running => "running",
         EntryState::Dropped => "dropped",
+        EntryState::Unbriefed => "unbriefed",
         EntryState::Waiting => "waiting",
         EntryState::Ready => "ready",
     }
 }
 
+/// `, <n> to brief` when entries are unbriefed, and nothing otherwise.
+fn to_brief(unbriefed: usize) -> String {
+    match unbriefed {
+        0 => String::new(),
+        n => format!(", {n} to brief"),
+    }
+}
+
 /// The plain-text form of `cycle show`.
+///
+/// The head counts scoped work, `landed/total`, and the unbriefed entries
+/// beside it rather than in it.
 fn render(view: &CycleView) -> String {
     let mut out = format!(
-        "{}  {}  {}/{} landed{}{}\n",
+        "{}  {}  {}/{} landed{}{}{}\n",
         view.id,
         view.name,
         view.landed,
-        view.entries.len(),
+        view.entries.len() - view.unbriefed,
+        to_brief(view.unbriefed),
         if view.closed { "  closed" } else { "" },
         if view.shelved.is_some() {
             "  shelved"
@@ -1027,15 +1098,13 @@ fn render(view: &CycleView) -> String {
         ));
     }
     for e in &view.entries {
-        // An owed entry has no brief: it names the brief that promised it.
-        let (state, brief) = match (&e.entry.owed, e.state) {
-            (Some(o), EntryState::Waiting) => ("owed", format!("owed by {}: {}", o.brief, o.piece)),
-            (Some(o), _) => (
-                state_word(e.state),
-                format!("owed by {}: {}", o.brief, o.piece),
-            ),
-            (None, _) => (state_word(e.state), e.entry.brief.clone()),
+        // An unbriefed entry has no brief: it names the brief that promised
+        // it, and what was promised.
+        let brief = match &e.entry.promise {
+            Some(p) => format!("promised by {}: {}", p.brief, p.text),
+            None => e.entry.brief.clone(),
         };
+        let state = state_word(e.state);
         // A spike entry reads its spike's own word, and names the spike.
         let state = match &e.spike {
             Some(s) if e.state != EntryState::Dropped => s.state.as_str(),
@@ -1050,6 +1119,9 @@ fn render(view: &CycleView) -> String {
         }
         if let Some(arc) = &e.entry.arc {
             line.push_str(&format!("  arc {}", arc.name));
+        }
+        if let Some(group) = &e.entry.group {
+            line.push_str(&format!("  group {group}"));
         }
         let waits = wait_words(&e.entry);
         if !waits.is_empty() {

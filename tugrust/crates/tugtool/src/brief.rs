@@ -61,7 +61,7 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
             wait,
             note,
             propose,
-            owed,
+            entry,
         } => {
             let req = RecordRequest {
                 path: &path,
@@ -72,17 +72,25 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
                 waits: wait,
                 note: note.as_deref(),
                 propose: propose.as_deref(),
-                owed,
+                entry,
             };
             ("brief record", run_record(&paths, req, json))
         }
-        BriefCommands::Owe {
+        BriefCommands::Promise {
             brief,
             pieces,
             cycle,
+            group,
         } => (
-            "brief owe",
-            run_owe(&paths, &brief, &pieces, cycle.as_deref(), json),
+            "brief promise",
+            run_promise(
+                &paths,
+                &brief,
+                &pieces,
+                cycle.as_deref(),
+                group.as_deref(),
+                json,
+            ),
         ),
         BriefCommands::Show { brief } => ("brief show", run_show(&paths, &brief, json)),
         BriefCommands::Find {
@@ -135,7 +143,7 @@ struct RecordRequest<'a> {
     waits: Vec<String>,
     note: Option<&'a str>,
     propose: Option<&'a str>,
-    owed: Option<u32>,
+    entry: Option<u32>,
 }
 
 /// The `--json` payload of `brief record`.
@@ -158,7 +166,7 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
     let placed = if req.sketches.is_empty()
         && from_brief.is_none()
         && req.propose.is_none()
-        && req.owed.is_none()
+        && req.entry.is_none()
     {
         None
     } else {
@@ -174,7 +182,7 @@ fn run_record(paths: &Paths, req: RecordRequest, json: bool) -> Result<(), AppEr
                 name: req.name,
                 waits,
                 note: req.note,
-                owed: req.owed,
+                entry: req.entry,
                 by: &by,
             },
         )?)
@@ -322,13 +330,14 @@ fn standing_text(standing: Standing) -> String {
     }
 }
 
-/// Record the pieces a brief promised as owed entries on its cycle, and say
-/// where each one is.
-fn run_owe(
+/// Record the work a brief promised as unbriefed entries on its cycle, and
+/// say where each one is.
+fn run_promise(
     paths: &Paths,
     brief: &str,
     pieces: &[String],
     cycle: Option<&str>,
+    group: Option<&str>,
     json: bool,
 ) -> Result<(), AppError> {
     let repo = repo()?;
@@ -337,16 +346,16 @@ fn run_owe(
     } else {
         crate::cycle::brief_path(&repo, brief)
     };
-    let placed = cycle::owe(paths, &repo, &brief, pieces, cycle)?;
+    let placed = cycle::promise(paths, &repo, &brief, pieces, cycle, group)?;
     if json {
-        print_ok("brief owe", &placed);
+        print_ok("brief promise", &placed);
         return Ok(());
     }
     for (p, piece) in placed.iter().zip(pieces) {
         let n = p.n.unwrap_or_default();
         let how = match p.outcome {
-            cycle::Outcome::Already => "already owed",
-            _ => "owed",
+            cycle::Outcome::Already => "already unbriefed",
+            _ => "unbriefed",
         };
         println!("{}  entry {n}  {how}: {}", p.cycle, piece.trim());
     }

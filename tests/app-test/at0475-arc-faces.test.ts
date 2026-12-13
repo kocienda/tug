@@ -233,15 +233,16 @@ describe.skipIf(!SHOULD_RUN)("AT0475: the arc's faces", () => {
         // carried the git stage once, which read as a gerund spelling of the
         // very phase on the lifecycle line; the stage reaches the eye at the
         // Changes lane's join register instead, where a decision turns on it.
-        // What it does carry is the arc's verb row: the transport first —
-        // `Resume`, since this arc is stopped — and the navigation after it,
-        // then the housekeeping verbs. The transport stands on every surface
-        // that shows an arc, and this footer is one of them.
-        expect(
-          await app.body("A").evalJS<string[]>(
-            `Array.from(document.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb"]')).slice(0, 2).map((b) => (b.textContent ?? "").trim())`,
-          ),
-        ).toEqual(["Resume", "Changes"]);
+        // What it does carry is the arc's verb row: the navigation and the
+        // housekeeping verbs, then the transport holding the trailing edge —
+        // `Resume`, since this arc is stopped. The transport stands on every
+        // surface that shows an arc, and this footer is one of them.
+        const footVerbs = await app.body("A").evalJS<string[]>(
+          `Array.from(document.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb"]')).map((b) => (b.textContent ?? "").trim())`,
+        );
+        note("at0475 foot verbs", footVerbs.join(", "));
+        expect(footVerbs[0]).toBe("Changes");
+        expect(footVerbs.at(-1)).toBe("Resume");
 
         // The stop says where it got to, which is what a resume needs and what
         // a cleared field would have thrown away. The cell's sentence carries

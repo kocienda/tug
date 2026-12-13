@@ -26,7 +26,8 @@
  *     names, then any an entry names that the record lacks.
  *   - **The headline.** An entry's own name is the label a person gave it,
  *     and its title is its brief's title, else its brief's file name. Neither
- *     is ever the arc's name.
+ *     is ever the arc's name. An unbriefed entry has no brief, so its title
+ *     is the text of the promise it carries.
  *   - **Lineage and the keeper.** Filled only from what the wire carries. A
  *     field the wire lacks is absent from the read, never invented. A keeper
  *     act or a correction is held on the row its subject names; one whose
@@ -235,8 +236,13 @@ export interface CycleRead {
   project?: string;
   /** How many entries have joined. */
   landed: number;
-  /** How many entries there are. A dropped entry is one of them and never landed. */
+  /**
+   * How many entries there are, unbriefed ones left out: the scoped work. A
+   * dropped entry is one of them and never landed.
+   */
   total: number;
+  /** How many entries are unbriefed, counted beside `total`. */
+  unbriefed: number;
   /** "2 of 5 landed". */
   landedText: string;
   /** Every entry is settled: joined or dropped. */
@@ -335,8 +341,12 @@ export function cycleWhenText(iso: string): string {
   return at.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** An entry's brief's title, else its brief's file name. Never its arc's name. */
+/**
+ * An entry's brief's title, else its brief's file name; an unbriefed entry's
+ * promised work, since it has no brief. Never its arc's name.
+ */
 function titleOf(entry: CycleEntryWire): string {
+  if (entry.promise !== undefined) return entry.promise.text;
   if (entry.brief_title !== undefined && entry.brief_title !== "") return entry.brief_title;
   const cut = entry.brief.lastIndexOf("/");
   return cut === -1 ? entry.brief : entry.brief.slice(cut + 1);
@@ -363,6 +373,7 @@ function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWai
     case "ready":
       return entry.note ?? "Ready to start";
     case "waiting":
+    case "unbriefed":
       return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Waiting");
   }
 }
@@ -465,7 +476,7 @@ function readSketch(
  * the deck. A row offers Drop by it, and Drop All names what it would drop by
  * it, so neither offers what the writer refuses.
  *
- * An entry may be dropped while it is ready or waiting. One that is running
+ * An entry may be dropped while it is ready, waiting or unbriefed. One that is running
  * is carried by an open arc, which is discarded instead; one that has joined
  * has landed; one already dropped, by hand or by its arc's discard, is
  * settled. A sketch may be dropped while no entry names it and it has not
@@ -474,7 +485,7 @@ function readSketch(
 export function cycleMayDrop(
   item: Pick<CycleReadEntry, "n" | "state"> | Pick<CycleReadSketch, "letter" | "entries" | "dropped">,
 ): boolean {
-  if ("n" in item) return item.state === "ready" || item.state === "waiting";
+  if ("n" in item) return item.state === "ready" || item.state === "waiting" || item.state === "unbriefed";
   return item.dropped !== true && item.entries.length === 0;
 }
 
@@ -681,7 +692,8 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
 
   const sources = entries.map((e) => ({ n: e.n, waits: e.waits, from: e.from }));
   const landed = joined.size;
-  const total = entries.length;
+  const unbriefed = entries.filter((e) => e.state === "unbriefed").length;
+  const total = entries.length - unbriefed;
   const ready = entries.filter((e) => e.state === "ready");
   const elsewhere: { id: string; tag: string | null }[] = [];
   for (const e of entries) {
@@ -696,6 +708,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
     ...(ctx.project !== undefined && ctx.project !== "" ? { project: ctx.project } : {}),
     landed,
     total,
+    unbriefed,
     landedText: cycleLandedText(landed, total),
     atRest: total > 0 && entries.every((e) => e.state === "joined" || e.state === "dropped"),
     entries,
@@ -704,7 +717,8 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       n: e.n,
       waits: e.waits,
       from: e.from,
-      state: e.state,
+      // An unbriefed entry is drawn as waiting: it waits on its brief.
+      state: e.state === "unbriefed" ? "waiting" : e.state,
       ...(e.where === "elsewhere" ? { elsewhere: true } : {}),
       ...(e.track !== null ? { track: e.track } : {}),
       label: `${calledOf(e)} · ${e.sentence}`,

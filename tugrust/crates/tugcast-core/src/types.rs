@@ -1401,9 +1401,14 @@ pub struct CycleWire {
     /// entry nobody listed does not count toward.
     #[serde(default)]
     pub run_landed: u32,
-    /// How many listed entries there are that were not dropped.
+    /// How many listed entries there are that were neither dropped nor
+    /// unbriefed: the scoped work, which a promise nobody has briefed does
+    /// not count toward.
     #[serde(default)]
     pub run_total: u32,
+    /// How many entries are unbriefed, counted beside the scoped work.
+    #[serde(default)]
+    pub unbriefed: u32,
     /// When the cycle was shelved, while it is. A shelved cycle is open and
     /// is carried so a surface can list it apart; no tray draws it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1580,11 +1585,19 @@ pub struct CycleEntryWire {
     /// Free text, for a gate that is not an entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// What a brief promised for this entry, while no brief is written for
+    /// it; present exactly on an unbriefed entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promise: Option<CyclePromiseWire>,
+    /// The group a person gave the entry, a short label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     pub added: String,
-    /// `joined` | `running` | `dropped` | `ready` | `waiting`, derived from
-    /// the arc log in the same pass that composes the arc rows beside it.
-    /// `dropped` is an entry whose arc was discarded or that was given up
-    /// by hand.
+    /// `joined` | `running` | `dropped` | `unbriefed` | `ready` | `waiting`,
+    /// derived from the arc log in the same pass that composes the arc rows
+    /// beside it. `dropped` is an entry whose arc was discarded or that was
+    /// given up by hand; `unbriefed` is an entry a brief promised and no
+    /// brief has been written for.
     pub state: String,
     /// Every stage rotation of the linked arc's current generation, oldest
     /// first: the history of the sessions that worked the entry.
@@ -1614,6 +1627,23 @@ pub struct CycleEntryWire {
 /// An entry written before the mark existed was planned work.
 fn listed_by_default() -> bool {
     true
+}
+
+/// The promise an unbriefed entry carries: what the work is, and the brief
+/// that promised it, read on the server because the deck has no filesystem.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CyclePromiseWire {
+    /// The promised work, in the promising brief's words.
+    pub text: String,
+    /// The promising brief's path, relative to the project.
+    pub brief: String,
+    /// The promising brief's absolute path, present only when the file is
+    /// on disk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_path: Option<String>,
+    /// The promising brief's first heading, read beside `brief_path`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief_title: Option<String>,
 }
 
 /// Who stated a queued arc: a session and, when known, its turn. The session

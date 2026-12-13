@@ -2300,8 +2300,9 @@ fn cycle_wire(
     use tugarc_core::keeper::ActSubject;
     use tugcast_core::types::{
         CycleActWire, CycleArcWire, CycleConfirmationWire, CycleCorrectionWire, CycleEntryWire,
-        CycleEvidenceWire, CycleProposalWire, CycleSketchVersionWire, CycleSketchWire,
-        CycleSourceWire, CycleStageWire, CycleStaleWire, CycleStatedByWire, CycleSubjectWire,
+        CycleEvidenceWire, CyclePromiseWire, CycleProposalWire, CycleSketchVersionWire,
+        CycleSketchWire, CycleSourceWire, CycleStageWire, CycleStaleWire, CycleStatedByWire,
+        CycleSubjectWire,
     };
     let subject_wire = |subject: ActSubject| match subject {
         ActSubject::Sketch { letter } => CycleSubjectWire::Sketch { letter },
@@ -2340,6 +2341,26 @@ fn cycle_wire(
             } else {
                 (None, None)
             };
+            // The promising brief is read the same way, so the deck can name
+            // and open it.
+            let promise = entry.entry.promise.map(|p| {
+                let brief = brief_of(paths, &view.project_dir, &p.brief_id).unwrap_or(p.brief);
+                let file = project.join(&brief);
+                let (brief_path, brief_title) = if file.is_file() {
+                    let title = std::fs::read_to_string(&file)
+                        .ok()
+                        .and_then(|text| tugarc_core::ops::first_heading(&text));
+                    (Some(file.to_string_lossy().into_owned()), title)
+                } else {
+                    (None, None)
+                };
+                CyclePromiseWire {
+                    text: p.text,
+                    brief,
+                    brief_path,
+                    brief_title,
+                }
+            });
             CycleEntryWire {
                 n: entry.entry.n,
                 brief,
@@ -2360,6 +2381,8 @@ fn cycle_wire(
                 waits: entry.entry.waits,
                 from: entry.entry.from,
                 note: entry.entry.note,
+                promise,
+                group: entry.entry.group,
                 added: entry.entry.added,
                 state: entry.state.as_str().to_owned(),
                 stages: entry
@@ -2502,6 +2525,7 @@ fn cycle_wire(
         landed: view.landed as u32,
         run_landed: view.run_landed as u32,
         run_total: view.run_total as u32,
+        unbriefed: view.unbriefed as u32,
         acts,
         stale,
         corrections,
@@ -6168,6 +6192,64 @@ Some context.
         assert_eq!((stated.session.as_str(), stated.turn), ("sess-q", Some(3)));
         assert!(entry.listed);
         assert_eq!((cycle.run_landed, cycle.run_total), (1, 5));
+    }
+
+    /// An unbriefed entry travels with its state, its group and its promise,
+    /// whose promising brief is read on the server for its path and title;
+    /// it is counted beside the run rather than in it.
+    #[test]
+    fn an_unbriefed_entry_composes_its_promise_and_is_counted_beside_the_run() {
+        use tugarc_core::work_log::{By, Privacy};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        let id = scratch_cycle(&paths, &root);
+        let by = By {
+            session: Some("sess-q".into()),
+            turn: None,
+            privacy: Privacy::Public,
+            segments: Vec::new(),
+        };
+        tugarc_core::brief::record(&paths, &root, "briefs/a.md", &[], &by).unwrap();
+        let none = HashMap::new();
+        let before = cycle_entries_in(&paths, &root, &none, &none)[0].run_total;
+        tugarc_core::cycle::promise(
+            &paths,
+            &root,
+            "briefs/a.md",
+            &["the motion pass".to_owned()],
+            Some(&id),
+            Some("later stages"),
+        )
+        .unwrap();
+
+        let cycles = cycle_entries_in(&paths, &root, &none, &none);
+        let cycle = &cycles[0];
+        let entry = cycle
+            .entries
+            .iter()
+            .find(|e| e.state == "unbriefed")
+            .expect("the unbriefed entry");
+        assert_eq!(entry.group.as_deref(), Some("later stages"));
+        let promise = entry.promise.as_ref().expect("its promise");
+        assert_eq!(promise.text, "the motion pass");
+        assert_eq!(promise.brief, "briefs/a.md");
+        assert_eq!(promise.brief_title.as_deref(), Some("The first brief"));
+        let path = root.join("briefs/a.md");
+        assert_eq!(
+            promise.brief_path.as_deref(),
+            Some(path.to_string_lossy().as_ref())
+        );
+        assert!(entry.brief_path.is_none() && entry.name.is_none());
+        assert_eq!((cycle.run_total, cycle.unbriefed), (before, 1));
+        // Every other entry carries neither.
+        assert!(
+            cycle
+                .entries
+                .iter()
+                .filter(|e| e.state != "unbriefed")
+                .all(|e| e.promise.is_none() && e.group.is_none())
+        );
     }
 
     /// Closed cycles travel apart from the open ones: newest closed first,

@@ -68,7 +68,11 @@ export function cycleArcsInHand(
   } else if (runs.length > 0) {
     return running === "every" ? runs : [runs[0]!];
   }
-  const next = read.next ?? read.entries.find((e) => e.state === "waiting") ?? null;
+  const next =
+    read.next ??
+    read.entries.find((e) => e.state === "waiting") ??
+    read.entries.find((e) => e.state === "unbriefed") ??
+    null;
   return next !== null ? [next] : [];
 }
 
@@ -117,7 +121,8 @@ export type CycleLineMark =
 
 /** The mark an entry's line ends in. */
 export function cycleLineMark(entry: Pick<CycleReadEntry, "state" | "track" | "openWaits">): CycleLineMark {
-  if (entry.state === "waiting") {
+  // An unbriefed entry is drawn as waiting: it waits on its brief.
+  if (entry.state === "waiting" || entry.state === "unbriefed") {
     if (entry.openWaits.length === 0) return { kind: "words", text: "Waiting" };
     const runs = cycleWaitsRuns(entry.openWaits.map((n) => ({ n })));
     return { kind: "words", text: `after ${runs.map(cycleWaitsRunText).join(", ")}` };
@@ -418,6 +423,7 @@ export function cycleArcStandsWords(
     case "ready":
       return "Ready to start: everything it waits on has landed.";
     case "waiting":
+    case "unbriefed":
       return entry.openWaits.length > 0 ? `Waits on ${entry.openWaits.join(", ")}.` : "Waiting.";
     case "dropped":
       return "Dropped. Starting its brief again brings it back.";

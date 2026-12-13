@@ -295,13 +295,13 @@ impl SpikeReader {
         self.briefs.values()
     }
 
-    /// The spike entries of `record`: every entry no arc carries, not owed,
-    /// whose brief is a spike's.
+    /// The spike entries of `record`: every entry no arc carries and that
+    /// is not unbriefed, whose brief is a spike's.
     pub fn entries(&self, record: &CycleRecord) -> SpikeEntries {
         record
             .entries
             .iter()
-            .filter(|e| e.arc.is_none() && e.owed.is_none())
+            .filter(|e| e.arc.is_none() && e.promise.is_none())
             .filter_map(|e| {
                 let brief = self.briefs.get(&e.brief_id)?;
                 Some((e.n, reading(brief, self.spikes.as_deref())))

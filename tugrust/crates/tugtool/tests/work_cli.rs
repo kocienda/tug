@@ -157,7 +157,7 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
     s.ok(&["cycle", "add-entry", &run, "--brief", &probe, "--from", "A"]);
     s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
     s.ok(&["cycle", "attach", &run, "1", "alpha"]);
-    s.ok(&["brief", "owe", &alpha, "the export"]);
+    s.ok(&["brief", "promise", &alpha, "the export"]);
 
     // A recorded brief no entry holds, and an arc no entry carries.
     let gamma_id = s.ok(&["brief", "record", &gamma]);
@@ -210,7 +210,7 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
             row("entry", &alpha, "running"),
             row("entry", &beta, "waiting"),
             row("entry", &probe, "waiting"),
-            row("owed", "the export", "waiting"),
+            row("unbriefed", "the export", "unbriefed"),
             row("brief", &gamma, "open"),
             row("unrecorded", "briefs/loose.md", "unrecorded"),
             row("arc", "solo", "running"),
@@ -231,6 +231,13 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
     assert_eq!(
         items[2]["blocked_on"],
         serde_json::json!(["waits on its spike, which nothing checked"])
+    );
+    assert_eq!(
+        items[3]["blocked_on"],
+        serde_json::json!([
+            format!("promised by {alpha}: no brief is written for it yet"),
+            format!("brief it: /brief {run}/4"),
+        ])
     );
     assert_eq!(items[7]["shelved"], true);
     assert_eq!(items[7]["cycle"], later.as_str());
@@ -269,6 +276,14 @@ fn work_open_lists_every_open_item_in_wait_order_with_its_blockers_and_doubts() 
         "{text}"
     );
     assert!(text.contains("unrecorded  briefs/loose.md"), "{text}");
+    assert!(
+        text.contains(&format!("{run}/4  unbriefed   the export\n")),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("brief it: /brief {run}/4\n")),
+        "{text}"
+    );
     assert!(
         text.contains(&format!(
             "- {run}/2's note names briefs/gamma.md, which its waits do not carry: `tugtool cycle wait {run} 2 briefs/gamma.md` makes it one"

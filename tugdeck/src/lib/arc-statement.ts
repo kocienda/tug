@@ -331,6 +331,8 @@ const ENTRY_READINGS: Readonly<Record<CycleEntryWire["state"], ArcRowReading>> =
   running: { state: "running", word: "Running", command: false },
   joined: { state: "joined", word: "Landed", command: false },
   dropped: { state: "dropped", word: "Dropped", command: false },
+  // Drawn as waiting, with no command: no brief is written for it to open.
+  unbriefed: { state: "waiting", word: "Waiting", command: false },
 };
 
 const NOT_QUEUED: ArcRowReading = { state: "none", word: "Not queued", command: true };

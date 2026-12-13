@@ -220,7 +220,7 @@ pub struct ExitReading {
     pub kind: ExitKind,
     /// Whether the opening phrase promises more than one piece: several
     /// arcs, or a spike and then arcs. One brief carries one arc, so such a
-    /// brief's other pieces are owed.
+    /// brief's other pieces are promised, each an unbriefed entry.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub several: bool,
     /// The opening phrase it was read from, as written; empty with no Exit.
@@ -852,7 +852,8 @@ pub struct Standing {
 /// its checkout. A settlement is the user's word and wins. Without one, a
 /// brief some cycle entry holds reads done when at least one entry holding
 /// it joined, every entry holding it is settled, and no piece it promised is
-/// still owed ([`crate::cycle::owe`]), so a brief being run again is open until the new run lands; any other brief reads open.
+/// still unbriefed ([`crate::cycle::promise`]), so a brief being run again
+/// is open until the new run lands; any other brief reads open.
 ///
 /// `cycles` are the checkout's cycles, each beside its entries' states as
 /// [`crate::cycle::entry_states_with`] reads them, spikes included, so a
@@ -878,8 +879,8 @@ pub fn standing(
     {
         let (c, states) = c;
         for (e, &(_, state)) in c.entries.iter().zip(states) {
-            // A piece it promised that no brief carries yet is still owed.
-            if e.dropped.is_none() && e.owed.as_ref().is_some_and(|o| o.brief_id == record.id) {
+            // Work it promised that no brief carries yet is still unbriefed.
+            if e.dropped.is_none() && e.promise.as_ref().is_some_and(|p| p.brief_id == record.id) {
                 unsettled = true;
             }
             if e.brief_id != record.id {

@@ -90,6 +90,8 @@ export function projectCycles(project: ProjectChangeset): readonly CycleWire[] {
     let touched = false;
     const entries = cycle.entries.map((entry) => {
       if (entry.owner_id !== undefined || entry.name === undefined) return entry;
+      // An unbriefed entry has no brief and no name, so no arc can carry it
+      // until a brief fills it; only ready and waiting work is matched.
       if (entry.state !== "ready" && entry.state !== "waiting") return entry;
       const owner = free.get(entry.name);
       if (owner === undefined || owner === null) return entry;

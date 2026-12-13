@@ -733,7 +733,7 @@ pub enum SketchCommands {
 pub enum WorkCommands {
     /// Every open item of this checkout, in the order the waits give, each
     /// with what it is blocked on: entries on open cycles (a shelved cycle's
-    /// marked, and last), owed entries, open briefs no entry holds,
+    /// marked, and last), unbriefed entries, open briefs no entry holds,
     /// unrecorded briefs, running arcs and open spikes; and under the list,
     /// what the reading doubts. Read-only.
     Open,
@@ -1018,6 +1018,27 @@ pub enum CycleCommands {
     Unshelve {
         /// The cycle's id.
         id: String,
+    },
+    /// Set a group on entries of a cycle, or clear it: a short label that
+    /// sorts entries among their neighbours, such as the stage of a roadmap
+    /// each belongs to.
+    ///
+    /// Prints each entry whose group changed. Refused for an entry the
+    /// cycle does not have, and for a group that is empty, runs over a line,
+    /// or is longer than 48 characters. Nothing reads an entry to guess its
+    /// group.
+    Group {
+        /// The cycle's id.
+        id: String,
+        /// The entries, by number.
+        #[arg(required = true)]
+        entries: Vec<u32>,
+        /// The group to set.
+        #[arg(long, required_unless_present = "clear", conflicts_with = "clear")]
+        label: Option<String>,
+        /// Clear the entries' group instead.
+        #[arg(long)]
+        clear: bool,
     },
     /// List this checkout's open cycles that are not shelved, the most
     /// recently changed first, each with how many of its entries have
@@ -1451,12 +1472,12 @@ pub enum BriefCommands {
         /// for a cycle's first sketch and for a sketch already proposed.
         #[arg(long, value_name = "REASON")]
         propose: Option<String>,
-        /// The owed entry, by number, whose piece this brief is written
-        /// for: the entry takes the brief and becomes an ordinary one. Name
-        /// the cycle with `--cycle`, or the brief that promised the piece
-        /// with `--from-brief`.
+        /// The unbriefed entry, by number, this brief is written for: the
+        /// entry takes the brief and becomes an ordinary one. Name the cycle
+        /// with `--cycle`, or the brief that promised the work with
+        /// `--from-brief`.
         #[arg(long, value_name = "N")]
-        owed: Option<u32>,
+        entry: Option<u32>,
     },
     /// Print a brief's record — its path, title, the sketches it came from,
     /// and every commit that changed it — and where it sits on cycles.
@@ -1493,23 +1514,28 @@ pub enum BriefCommands {
         #[arg(long)]
         unrecorded: bool,
     },
-    /// Record pieces a brief promised and no brief of their own carries yet,
-    /// each as an owed entry on the brief's cycle.
+    /// Record work a brief promised and no brief of its own carries yet,
+    /// each piece as an unbriefed entry on the brief's cycle.
     ///
-    /// An owed entry has no brief: it holds its cycle open and never reads
-    /// ready, and `brief record <path> --owed <n>` fills it when a brief is
-    /// written for the piece. Drop one with `cycle drop`. A piece already
-    /// owed is that entry again. Nothing reads the brief to guess its
-    /// pieces: name each one.
-    Owe {
-        /// The brief that promised the pieces: its id or its path.
+    /// An unbriefed entry has no brief: it holds its cycle open, never reads
+    /// ready, and is counted beside the cycle's scoped work rather than in
+    /// it. `/brief <cycle>/<n>` takes one up, and `brief record <path>
+    /// --entry <n>` fills it when its brief is written. Drop one with `cycle
+    /// drop`. Work already promised is that entry again. Nothing reads the
+    /// brief to guess what it promised, or how to group it: name each piece.
+    Promise {
+        /// The brief that promised the work: its id or its path.
         brief: String,
-        /// Each piece, in a few words, as separate arguments.
+        /// Each piece of work, in a few words, as separate arguments.
         #[arg(required = true)]
         pieces: Vec<String>,
         /// The cycle's id, when more than one holds the brief.
         #[arg(long)]
         cycle: Option<String>,
+        /// A short label grouping these entries, such as the stage of a
+        /// roadmap they belong to: one line, at most 48 characters.
+        #[arg(long)]
+        group: Option<String>,
     },
     /// Say what became of a brief: open, done, wontfix, or replaced by an
     /// arc or another brief.

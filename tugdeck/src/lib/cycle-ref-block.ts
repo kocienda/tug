@@ -6,12 +6,15 @@
  * the machine, but the store that holds it lives in one checkout's state
  * directory, and an id says nothing a reader can take in, so the block says
  * the cycle's name, which checkout owns it, how much of it has landed, whether
- * it is open, closed or shelved, and whether it can be read from here.
+ * it is open, closed or shelved, and whether it can be read from here. How
+ * much has landed counts the scoped work; the entries a brief promised and
+ * nobody has briefed are counted beside it, as `cycle show` heads them.
  *
  * ```text
  * <!-- tug:cycle-refs -->
  * Cycle references in this message (read one with the command shown; do not guess at what a reference means):
  * - @cycle:3f9a1c2e — name "Finished work", project /Users/k/src/tug, 2 of 3 landed, closed, verdict: here — read: tugtool cycle show 3f9a1c2e
+ * - @cycle:bbf92d4d — name "Library", project /Users/k/src/tug, 3 of 3 landed, 14 to brief, open, verdict: here — read: tugtool cycle show bbf92d4d
  * - @cycle:00ff00ff — verdict: absent — this cycle is not on this machine
  * - @cycle:12ab34cd — name "Search", verdict: unverified — check: tugtool cycle show 12ab34cd
  * ```
@@ -48,8 +51,10 @@ export interface CycleRefEntry {
   projectDir?: string;
   /** How many of its entries have joined. */
   landed?: number;
-  /** How many entries it has. */
+  /** How many entries it has, unbriefed ones left out. */
   entries?: number;
+  /** How many entries are unbriefed, said beside the landed count. */
+  unbriefed?: number;
   state?: CycleRefStateWord;
 }
 
@@ -88,6 +93,9 @@ function refLine(entry: CycleRefEntry): string {
   if (entry.landed !== undefined && entry.entries !== undefined) {
     facts.push(`${entry.landed} of ${entry.entries} landed`);
   }
+  if (entry.unbriefed !== undefined && entry.unbriefed > 0) {
+    facts.push(`${entry.unbriefed} to brief`);
+  }
   if (entry.state !== undefined) facts.push(entry.state);
   facts.push(`verdict: ${entry.verdict}`);
   return `${head} — ${facts.join(", ")} — read: ${read}`;
@@ -111,7 +119,7 @@ export function buildCycleRefBlock(
  * directory stops at the first tail the line can carry.
  */
 const REF_LINE_RE =
-  /^- @cycle:(\S+) — (?:name ("(?:[^"\\]|\\.)*"), )?(?:project (.+?)(?:, \d+ of \d+ landed)?(?:, (?:open|closed|shelved))?, )?verdict: (here|elsewhere|absent|unverified)\b/;
+  /^- @cycle:(\S+) — (?:name ("(?:[^"\\]|\\.)*"), )?(?:project (.+?)(?:, \d+ of \d+ landed)?(?:, \d+ to brief)?(?:, (?:open|closed|shelved))?, )?verdict: (here|elsewhere|absent|unverified)\b/;
 
 /**
  * Parse the identities out of a block. Line-based and forgiving: a line this

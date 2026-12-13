@@ -347,6 +347,7 @@ function cycleAtomVerdict(
   projectDir?: string;
   landed?: number;
   entries?: number;
+  unbriefed?: number;
   state?: CycleRefStateWord;
 } {
   const answer = cycleCitationStore.getAnswer(atom.value);
@@ -361,6 +362,7 @@ function cycleAtomVerdict(
     projectDir: answer.projectDir,
     landed: answer.landed,
     entries: answer.entries,
+    unbriefed: answer.unbriefed,
     state: answer.state,
   };
 }

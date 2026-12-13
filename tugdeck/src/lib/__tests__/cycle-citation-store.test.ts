@@ -52,6 +52,7 @@ describe("cycle citation store", () => {
           project_dir: "/elsewhere",
           landed: 1,
           entries: 2,
+          unbriefed: 3,
           state: "closed",
         },
         // A row with no state it can read back is dropped by the decoder.
@@ -66,6 +67,7 @@ describe("cycle citation store", () => {
       projectDir: "/elsewhere",
       landed: 1,
       entries: 2,
+      unbriefed: 3,
       state: "closed",
     });
     expect(store.getAnswer("7a1b2c3e")).toEqual({ status: "pending" });

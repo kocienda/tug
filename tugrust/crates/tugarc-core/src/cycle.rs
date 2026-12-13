@@ -107,11 +107,18 @@ pub struct CycleEntry {
     /// the run its arc landed in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adopted_from: Option<String>,
-    /// The piece a brief promised and no brief of its own carries yet. An
-    /// owed entry has no brief: it holds its cycle open, never reads ready,
-    /// and becomes an ordinary entry when a brief is recorded for the piece.
+    /// The work a brief promised and no brief of its own carries yet. An
+    /// entry holding a promise is unbriefed: it has no brief, holds its cycle
+    /// open, never reads ready, and becomes an ordinary entry when a brief is
+    /// recorded for it. A record written under the earlier name `owed` is
+    /// read as this field and written back under its own.
+    #[serde(default, alias = "owed", skip_serializing_if = "Option::is_none")]
+    pub promise: Option<Promise>,
+    /// A short label that sorts the entry among its neighbours, such as the
+    /// stage of a roadmap it belongs to. Stored because nobody can derive it;
+    /// bounded by [`group_label`]. A filled entry keeps it as history.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owed: Option<Owed>,
+    pub group: Option<String>,
     /// Records outside this cycle the entry waits on, beside its numbered
     /// waits: a brief, another cycle's entry, or a sketch
     /// ([`crate::waits::Wait`]), each met when that record's work has landed.
@@ -122,16 +129,18 @@ pub struct CycleEntry {
     pub extra: Extra,
 }
 
-/// What an owed entry is owed for: the brief that promised it, and the
-/// piece in a few words.
+/// What an unbriefed entry holds in place of a brief: the brief that
+/// promised it, and the work in a few words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Owed {
+pub struct Promise {
     /// The promising brief's path: a display cache, as an entry's is.
     pub brief: String,
     /// The promising brief's record id.
     pub brief_id: String,
-    /// The piece, as the user or a session stated it.
-    pub piece: String,
+    /// The work, as the user or a session stated it. Read from `piece` in a
+    /// record written before the field had this name.
+    #[serde(alias = "piece")]
+    pub text: String,
 }
 
 /// Every entry written before the mark existed was planned work.
@@ -157,7 +166,8 @@ impl Default for CycleEntry {
             dropped: None,
             listed_as: None,
             adopted_from: None,
-            owed: None,
+            promise: None,
+            group: None,
             waits_on: Vec::new(),
             extra: Extra::new(),
         }
@@ -723,7 +733,8 @@ pub(crate) fn add_entry_held(
         dropped: None,
         listed_as: None,
         adopted_from: None,
-        owed: None,
+        promise: None,
+        group: None,
         waits_on: Vec::new(),
     });
     if let Some(at) = wait_loop(&entries) {
@@ -1582,9 +1593,9 @@ pub struct PlaceBrief<'a> {
     pub name: Option<&'a str>,
     pub waits: Vec<u32>,
     pub note: Option<&'a str>,
-    /// The owed entry, by number, whose piece this brief is written for: the
-    /// entry takes the brief and becomes an ordinary one ([`owe`]).
-    pub owed: Option<u32>,
+    /// The unbriefed entry, by number, this brief is written for: the entry
+    /// takes the brief and becomes an ordinary one ([`promise`]).
+    pub entry: Option<u32>,
     pub by: &'a By,
 }
 
@@ -1922,7 +1933,7 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
         }
     }
 
-    if let Some(n) = req.owed {
+    if let Some(n) = req.entry {
         let waits = match req.waits.is_empty() {
             true => None,
             false => Some(checked_waits(&record, n, req.waits.clone())?),
@@ -1932,25 +1943,25 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
                 "cycle {cycle_id} has no entry {n}"
             )));
         };
-        let Some(owed) = e
-            .owed
+        let Some(promise) = e
+            .promise
             .clone()
             .filter(|_| e.dropped.is_none() && e.arc.is_none())
         else {
             return Err(ArcError::Refused(format!(
-                "entry {n} of cycle {cycle_id} is owed no brief"
+                "entry {n} of cycle {cycle_id} is not unbriefed"
             )));
         };
-        if owed.brief_id == brief.id {
+        if promise.brief_id == brief.id {
             return Err(ArcError::Refused(format!(
-                "brief {} promised entry {n}; the piece is a brief of its own",
+                "brief {} promised entry {n}; the entry's brief is a brief of its own",
                 brief.path
             )));
         }
         e.brief = brief.path.clone();
         e.brief_id = brief.id.clone();
-        e.label = e.label.take().or(Some(owed.piece));
-        e.owed = None;
+        e.label = e.label.take().or(Some(promise.text));
+        e.promise = None;
         // A sketch this placement named comes into the entry, or it would
         // stay pending and hold the cycle open with nothing to come from it.
         if let Some(letter) = &letter {
@@ -2054,30 +2065,58 @@ pub fn place_brief(paths: &Paths, repo: &Path, req: PlaceBrief) -> Result<Placed
     Ok(placed(&record, Some(n), outcome))
 }
 
-/// Record the pieces brief `brief` (a path or a record id) promised and no
-/// brief of their own carries yet, each as an owed entry on the cycle that
-/// holds the brief: `cycle` when given, else the most recently changed one
-/// with an entry or a sketch holding it.
+/// The longest group label the writer takes, in characters.
+pub const GROUP_MAX_CHARS: usize = 48;
+
+/// `group` as the writer stores it: trimmed, one line, and at most
+/// [`GROUP_MAX_CHARS`] characters. Refused when empty or longer, or when it
+/// runs over a line.
+pub fn group_label(group: &str) -> Result<String, ArcError> {
+    let group = group.trim();
+    if group.is_empty() {
+        return Err(ArcError::Refused(
+            "a group is a short label: name it in a few words".into(),
+        ));
+    }
+    if group.contains(['\n', '\r']) {
+        return Err(ArcError::Refused("a group is one line".into()));
+    }
+    if group.chars().count() > GROUP_MAX_CHARS {
+        return Err(ArcError::Refused(format!(
+            "a group is at most {GROUP_MAX_CHARS} characters: {group}"
+        )));
+    }
+    Ok(group.to_string())
+}
+
+/// Record the work brief `brief` (a path or a record id) promised and no
+/// brief of its own carries yet, each as an unbriefed entry on the cycle
+/// that holds the brief: `cycle` when given, else the most recently changed
+/// one with an entry or a sketch holding it. `group`, when given, is set on
+/// every entry the call names ([`group_label`]).
 ///
-/// An owed entry comes from the letters the brief came from, has no brief,
-/// waits on nothing, and is listed work. A piece already owed by the brief
-/// on the cycle, and not dropped, is that entry again, so saying it twice
-/// writes nothing. Refused for an empty piece, a brief with no record, and a
-/// brief no cycle holds. Nothing reads a brief's Exit to guess its pieces:
-/// this is the user's or a session's statement.
-pub fn owe(
+/// An unbriefed entry comes from the letters the brief came from, has no
+/// brief, waits on nothing, and is listed work. Work the brief already
+/// promised on the cycle, and not dropped, is that entry again, so saying it
+/// twice writes nothing beyond a group it did not have. Refused for empty
+/// text, a brief with no record, and a brief no cycle holds. Nothing reads a
+/// brief's Exit to guess what it promised, or how to group it: this is the
+/// user's or a session's statement.
+pub fn promise(
     paths: &Paths,
     repo: &Path,
     brief: &str,
-    pieces: &[String],
+    texts: &[String],
     cycle: Option<&str>,
+    group: Option<&str>,
 ) -> Result<Vec<Placed>, ArcError> {
-    let pieces: Vec<String> = pieces.iter().map(|p| p.trim().to_string()).collect();
-    if pieces.is_empty() || pieces.iter().any(String::is_empty) {
+    let texts: Vec<String> = texts.iter().map(|p| p.trim().to_string()).collect();
+    if texts.is_empty() || texts.iter().any(String::is_empty) {
         return Err(ArcError::Refused(
-            "name each piece the brief owes, in a few words".into(),
+            "name each piece of work the brief promises, in a few words".into(),
         ));
     }
+    let group = group.map(group_label).transpose()?;
     let record = if valid_id(brief) {
         crate::brief::find_brief(paths, brief)
             .into_iter()
@@ -2111,7 +2150,7 @@ pub fn owe(
             .map(|r| r.id)
             .ok_or_else(|| {
                 ArcError::Refused(format!(
-                    "brief {} is on no cycle: record it on its cycle before owing its pieces",
+                    "brief {} is on no cycle: record it on its cycle before recording what it promises",
                     record.path
                 ))
             })?,
@@ -2121,21 +2160,26 @@ pub fn owe(
     let from = letters_of(&cycle, &record.id);
     if from.is_empty() {
         return Err(ArcError::Refused(format!(
-            "brief {} has no sketch on cycle {cycle_id} for its pieces to come from",
+            "brief {} has no sketch on cycle {cycle_id} for its promised work to come from",
             record.path
         )));
     }
-    let mut placed_pieces = Vec::new();
+    let mut placed_entries = Vec::new();
     let mut changed = false;
-    for piece in pieces {
-        let already = cycle.entries.iter().find(|e| {
+    for text in texts {
+        let already = cycle.entries.iter_mut().find(|e| {
             e.dropped.is_none()
-                && e.owed
+                && e.promise
                     .as_ref()
-                    .is_some_and(|o| o.brief_id == record.id && o.piece == piece)
+                    .is_some_and(|p| p.brief_id == record.id && p.text == text)
         });
         if let Some(e) = already {
-            placed_pieces.push(placed(&cycle, Some(e.n), Outcome::Already));
+            let n = e.n;
+            if group.is_some() && e.group != group {
+                e.group = group.clone();
+                changed = true;
+            }
+            placed_entries.push(placed(&cycle, Some(n), Outcome::Already));
             continue;
         }
         let n = next_number(&cycle);
@@ -2143,23 +2187,63 @@ pub fn owe(
             n,
             from: from.clone(),
             added: now_iso8601(),
-            owed: Some(Owed {
+            promise: Some(Promise {
                 brief: record.path.clone(),
                 brief_id: record.id.clone(),
-                piece,
+                text,
             }),
+            group: group.clone(),
             ..CycleEntry::default()
         });
         cycle.next_n = n + 1;
         undrop_sketches(&mut cycle, n);
         cycle.shelved = None;
         changed = true;
-        placed_pieces.push(placed(&cycle, Some(n), Outcome::Added));
+        placed_entries.push(placed(&cycle, Some(n), Outcome::Added));
     }
     if changed {
         save(&mut cycle)?;
     }
-    Ok(placed_pieces)
+    Ok(placed_entries)
+}
+
+/// Set `group` on entries `entries` of cycle `cycle`, or clear it when
+/// `group` is `None`, and return the numbers whose group changed. Any entry
+/// may carry a group, whatever its state. Refused when no entry is named,
+/// when the cycle has no entry of a number named, and for a group
+/// [`group_label`] refuses. Writes nothing when nothing changes.
+pub fn set_group(
+    paths: &Paths,
+    repo: &Path,
+    cycle: &str,
+    entries: &[u32],
+    group: Option<&str>,
+) -> Result<Vec<u32>, ArcError> {
+    if entries.is_empty() {
+        return Err(ArcError::Refused(
+            "name the entries to group, by number".into(),
+        ));
+    }
+    let group = group.map(group_label).transpose()?;
+    let cycle_id = load(paths, repo, cycle)?.id;
+    let _held = hold_cycle(paths, repo, &cycle_id)?;
+    let mut record = load(paths, repo, &cycle_id)?;
+    if let Some(n) = entries.iter().find(|n| record.entry(**n).is_none()) {
+        return Err(ArcError::Refused(format!(
+            "cycle {cycle_id} has no entry {n}"
+        )));
+    }
+    let mut moved = Vec::new();
+    for e in record.entries.iter_mut() {
+        if entries.contains(&e.n) && e.group != group {
+            e.group = group.clone();
+            moved.push(e.n);
+        }
+    }
+    if !moved.is_empty() {
+        save(&mut record)?;
+    }
+    Ok(moved)
 }
 
 /// The work-log line for a proposal a placement wrote, once the record that
@@ -2800,13 +2884,13 @@ pub struct ChainBreak {
 /// The links `record` breaks by itself: an entry with no brief, an entry
 /// that names no sketch, an entry whose brief has no record, a letter that
 /// names no sketch on the cycle, and a sketch after the first that follows
-/// nothing and was never confirmed as a want of its own. An owed entry has
-/// no brief by design and is not a break.
+/// nothing and was never confirmed as a want of its own. An unbriefed entry
+/// has no brief by design and is not a break.
 pub fn chain_breaks(record: &CycleRecord) -> Vec<String> {
     let mut problems = Vec::new();
     for e in &record.entries {
-        // An owed piece has no brief yet, by design.
-        if e.owed.is_none() {
+        // An unbriefed entry has no brief yet, by design.
+        if e.promise.is_none() {
             if e.brief.trim().is_empty() {
                 problems.push(format!("entry {} has no brief", e.n));
             } else if e.brief_id.is_empty() {
@@ -3013,9 +3097,13 @@ pub enum EntryState {
     /// The linked arc's generation was discarded, or the entry was dropped
     /// by hand and no arc carries it.
     Dropped,
-    /// None of those, and some wait is not joined.
+    /// None of those, and the entry holds a promise in place of a brief: work
+    /// a brief promised that no brief of its own carries yet. Never ready and
+    /// never settled; any waits it names apply once it has a brief.
+    Unbriefed,
+    /// None of those, the entry has a brief, and some wait is not met.
     Waiting,
-    /// None of those, and every wait is joined.
+    /// None of those, the entry has a brief, and every wait is met.
     Ready,
 }
 
@@ -3026,6 +3114,7 @@ impl EntryState {
             EntryState::Joined => "joined",
             EntryState::Running => "running",
             EntryState::Dropped => "dropped",
+            EntryState::Unbriefed => "unbriefed",
             EntryState::Waiting => "waiting",
             EntryState::Ready => "ready",
         }
@@ -3156,10 +3245,10 @@ fn link_ending<'a>(log_text: &'a str, link: &CycleArc) -> (LinkStatus, Option<&'
 /// joined is joined, one whose arc is open is running, one whose arc was
 /// discarded or that was dropped by hand is dropped, and any other is
 /// waiting while some entry it waits on is not joined and ready once all
-/// are. A dropped entry satisfies no wait. An owed entry is waiting until a
-/// brief is recorded for its piece, so it never reads ready. It reads nothing
-/// outside the cycle, so an entry waiting on a record reads waiting:
-/// [`entry_states_with`] reads those.
+/// are. A dropped entry satisfies no wait. An entry holding a promise is
+/// unbriefed until a brief is recorded for it, so it never reads ready. It
+/// reads nothing outside the cycle, so an entry waiting on a record reads
+/// waiting: [`entry_states_with`] reads those.
 pub fn entry_states(log_text: &str, record: &CycleRecord) -> Vec<(u32, EntryState)> {
     entry_states_with(log_text, record, &Outside::default())
 }
@@ -3219,8 +3308,8 @@ pub fn entry_states_with(
                     Some(SpikeState::Dropped) => EntryState::Dropped,
                     _ => EntryState::Waiting,
                 },
-                // An owed entry waits on its own brief, which is not written.
-                LinkStatus::NotStarted if e.owed.is_some() => EntryState::Waiting,
+                // An unbriefed entry has no brief to run, whatever it waits on.
+                LinkStatus::NotStarted if e.promise.is_some() => EntryState::Unbriefed,
                 LinkStatus::NotStarted
                     if e.waits.iter().all(|w| joined.contains(w))
                         && e.waits_on.iter().all(|w| outside.met.contains(w)) =>
@@ -3248,9 +3337,9 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
 
 /// Whether a cycle whose entries read `states` is closed: it has at least
 /// one entry, every entry is settled ([`EntryState::is_settled`]), and no
-/// sketch is pending ([`pending_sketches`]). An owed entry is never settled
-/// until it is dropped or its arc lands, so it holds the cycle open as a
-/// pending sketch does.
+/// sketch is pending ([`pending_sketches`]). An unbriefed entry is never
+/// settled until it is dropped or its arc lands, so it holds the cycle open
+/// as a pending sketch does.
 ///
 /// Derived on every read, beside [`entry_states`], and never stored, so a
 /// cycle cannot disagree with its arcs: adding an entry, relinking a dropped
@@ -3332,8 +3421,12 @@ pub struct CycleView {
     /// How many listed entries have joined: the run's progress, which an
     /// entry nobody listed does not count toward.
     pub run_landed: usize,
-    /// How many listed entries there are that were not dropped.
+    /// How many listed entries there are that were not dropped and are not
+    /// unbriefed: the scoped work the run is measured against.
     pub run_total: usize,
+    /// How many entries are unbriefed: work promised and not yet scoped,
+    /// counted beside the run rather than in it.
+    pub unbriefed: usize,
     /// Whether the cycle's work is finished ([`cycle_closed`]).
     pub closed: bool,
     /// When the cycle closed, while it is ([`cycle_closed_at`]).
@@ -3427,7 +3520,13 @@ pub fn view_cycle_with(log: &str, record: &CycleRecord, outside: &Outside) -> Cy
             .count(),
         run_total: entries
             .iter()
-            .filter(|e| e.entry.listed && e.state != EntryState::Dropped)
+            .filter(|e| {
+                e.entry.listed && !matches!(e.state, EntryState::Dropped | EntryState::Unbriefed)
+            })
+            .count(),
+        unbriefed: entries
+            .iter()
+            .filter(|e| e.state == EntryState::Unbriefed)
             .count(),
         closed,
         closed_at,
@@ -4055,7 +4154,7 @@ mod tests {
                     name: None,
                     waits: Vec::new(),
                     note: None,
-                    owed: None,
+                    entry: None,
                     by: &by,
                 },
             )
@@ -4523,7 +4622,7 @@ mod tests {
                     name,
                     waits: Vec::new(),
                     note: None,
-                    owed: None,
+                    entry: None,
                     by: &by,
                 },
             )
@@ -6210,7 +6309,7 @@ mod tests {
     }
 
     #[test]
-    fn an_owed_piece_holds_its_cycle_open_until_a_brief_fills_it_or_it_drops() {
+    fn an_unbriefed_entry_holds_its_cycle_open_until_a_brief_fills_it_or_it_drops() {
         use crate::brief::{Outcome as Settled, standings};
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Frames");
@@ -6239,21 +6338,21 @@ mod tests {
         assert_eq!(read().3, Settled::Done);
 
         let pieces = vec!["piece five".to_string(), " piece six ".to_string()];
-        let placed = owe(&paths, &repo, "briefs/frames.md", &pieces, None).unwrap();
+        let placed = promise(&paths, &repo, "briefs/frames.md", &pieces, None, None).unwrap();
         let ns: Vec<_> = placed.iter().map(|p| (p.n, p.outcome)).collect();
         assert_eq!(ns, [(Some(2), Outcome::Added), (Some(3), Outcome::Added)]);
         let (record, states, closed, standing) = read();
-        let owed = record.entry(3).unwrap().owed.clone().unwrap();
-        assert_eq!(owed.piece, "piece six");
-        assert_eq!(owed.brief_id, promising.id);
+        let promised = record.entry(3).unwrap().promise.clone().unwrap();
+        assert_eq!(promised.text, "piece six");
+        assert_eq!(promised.brief_id, promising.id);
         assert!(
             record.entry(3).unwrap().brief.is_empty(),
             "no brief of its own"
         );
         assert_eq!(record.entry(3).unwrap().from, ["A"]);
-        assert_eq!(states[1].1, EntryState::Waiting, "owed is never ready");
-        assert!(!closed, "an owed piece holds the cycle open");
-        assert_eq!(standing, Settled::Open, "the brief owes a piece");
+        assert_eq!(states[1].1, EntryState::Unbriefed, "never ready");
+        assert!(!closed, "an unbriefed entry holds the cycle open");
+        assert_eq!(standing, Settled::Open, "the brief promised work");
         assert!(
             chain_breaks(&record).is_empty(),
             "{:?}",
@@ -6261,11 +6360,11 @@ mod tests {
         );
 
         // Said again, the piece is the same entry.
-        let again = owe(&paths, &repo, &promising.id, &pieces[..1], None).unwrap();
+        let again = promise(&paths, &repo, &promising.id, &pieces[..1], None, None).unwrap();
         assert_eq!((again[0].n, again[0].outcome), (Some(2), Outcome::Already));
         assert_eq!(load(&paths, &repo, &id).unwrap().entries.len(), 3);
-        assert!(owe(&paths, &repo, "briefs/frames.md", &[" ".into()], None).is_err());
-        assert!(owe(&paths, &repo, "briefs/nowhere.md", &pieces, None).is_err());
+        assert!(promise(&paths, &repo, "briefs/frames.md", &[" ".into()], None, None).is_err());
+        assert!(promise(&paths, &repo, "briefs/nowhere.md", &pieces, None, None).is_err());
 
         // A brief written for piece five fills its entry.
         fs::create_dir_all(repo.join("briefs")).unwrap();
@@ -6284,7 +6383,7 @@ mod tests {
                     name: None,
                     waits: Vec::new(),
                     note: None,
-                    owed: Some(n),
+                    entry: Some(n),
                     by: &by,
                 },
             )
@@ -6293,12 +6392,12 @@ mod tests {
         assert_eq!((filled.n, filled.outcome), (Some(2), Outcome::Filled));
         assert!(
             fill("briefs/five.md", 1).is_err(),
-            "entry 1 is owed nothing"
+            "entry 1 is not unbriefed"
         );
         let (record, states, closed, _) = read();
         let five = record.entry(2).unwrap();
         assert_eq!(five.brief, "briefs/five.md");
-        assert!(five.owed.is_none());
+        assert!(five.promise.is_none());
         assert_eq!(five.label.as_deref(), Some("piece five"));
         assert_eq!(states[1].1, EntryState::Ready, "an ordinary entry now");
         assert!(!closed);
@@ -6308,20 +6407,21 @@ mod tests {
         drop_item(&paths, &repo, &id, "3").unwrap();
         drop_item(&paths, &repo, &id, "2").unwrap();
         let (_, _, closed, standing) = read();
-        assert!(closed, "nothing owed and nothing pending");
+        assert!(closed, "nothing unbriefed and nothing pending");
         assert_eq!(standing, Settled::Done);
     }
 
     #[test]
-    fn a_brief_filling_an_owed_piece_brings_the_sketch_it_names_into_the_entry() {
+    fn a_brief_filling_an_unbriefed_entry_brings_the_sketch_it_names_into_the_entry() {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "Frames");
         add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
-        owe(
+        promise(
             &paths,
             &repo,
             "briefs/frames.md",
             &["piece five".into()],
+            None,
             None,
         )
         .unwrap();
@@ -6341,7 +6441,7 @@ mod tests {
                 name: None,
                 waits: Vec::new(),
                 note: None,
-                owed: Some(2),
+                entry: Some(2),
                 by: &by,
             },
         )
@@ -6360,6 +6460,181 @@ mod tests {
             pending_sketches(&record).is_empty(),
             "the sketch came into the entry, so nothing is left pending"
         );
+    }
+
+    #[test]
+    fn a_record_written_with_owed_is_read_as_a_promise_and_written_back_under_its_own_name() {
+        let old = r#"{"n": 4, "brief": "", "added": "2026-12-01T00:00:00Z",
+            "from": ["A"],
+            "owed": {"brief": "briefs/road.md", "brief_id": "0123abcd", "piece": "rename stage one"}}"#;
+        let e: CycleEntry = serde_json::from_str(old).unwrap();
+        let p = e.promise.clone().unwrap();
+        assert_eq!(
+            (p.brief.as_str(), p.brief_id.as_str(), p.text.as_str()),
+            ("briefs/road.md", "0123abcd", "rename stage one")
+        );
+        assert!(e.extra.is_empty(), "nothing is kept aside: {:?}", e.extra);
+        let written = serde_json::to_value(&e).unwrap();
+        assert_eq!(written["promise"]["text"], "rename stage one");
+        assert!(written.get("owed").is_none());
+        assert!(written["promise"].get("piece").is_none());
+        assert!(written.get("group").is_none(), "no group, none written");
+    }
+
+    #[test]
+    fn an_unbriefed_entry_with_waits_reads_unbriefed_and_is_counted_beside_the_run() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Road");
+        add_entry(&paths, &repo, &id, entry("briefs/road.md", &[])).unwrap();
+        add_entry(&paths, &repo, &id, entry("briefs/two.md", &[])).unwrap();
+        promise(
+            &paths,
+            &repo,
+            "briefs/road.md",
+            &["stage three".into(), "stage four".into()],
+            None,
+            Some("  rename stages "),
+        )
+        .unwrap();
+        // An unbriefed entry that names a wait is still unbriefed.
+        {
+            let _held = hold_cycle(&paths, &repo, &id).unwrap();
+            let mut record = load(&paths, &repo, &id).unwrap();
+            record.entries.iter_mut().find(|e| e.n == 3).unwrap().waits = vec![1];
+            save(&mut record).unwrap();
+        }
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T02:00:00Z  aa  302d43b5d1  joined",
+        );
+
+        let record = load(&paths, &repo, &id).unwrap();
+        assert_eq!(
+            record.entry(3).unwrap().group.as_deref(),
+            Some("rename stages")
+        );
+        let view = view_cycle_in(&arc_log_text(&paths, &repo), &record);
+        let states: Vec<_> = view.entries.iter().map(|e| e.state).collect();
+        assert_eq!(
+            states,
+            [
+                EntryState::Joined,
+                EntryState::Ready,
+                EntryState::Unbriefed,
+                EntryState::Unbriefed
+            ]
+        );
+        assert_eq!(EntryState::Unbriefed.as_str(), "unbriefed");
+        assert!(!EntryState::Unbriefed.is_settled());
+        assert_eq!(
+            (view.landed, view.run_landed, view.run_total, view.unbriefed),
+            (1, 1, 2, 2),
+            "scoped work is two entries, with two more to brief"
+        );
+        assert!(
+            !view.closed,
+            "an unbriefed entry still holds the cycle open"
+        );
+    }
+
+    #[test]
+    fn a_group_is_set_and_cleared_by_the_writer_within_its_bound() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Road");
+        add_entry(&paths, &repo, &id, entry("briefs/road.md", &[])).unwrap();
+        promise(
+            &paths,
+            &repo,
+            "briefs/road.md",
+            &["one".into(), "two".into()],
+            None,
+            None,
+        )
+        .unwrap();
+        let group = |n: u32| {
+            load(&paths, &repo, &id)
+                .unwrap()
+                .entry(n)
+                .unwrap()
+                .group
+                .clone()
+        };
+        assert_eq!(group(2), None);
+
+        let moved = set_group(&paths, &repo, &id, &[2, 3], Some("CSS stages")).unwrap();
+        assert_eq!(moved, [2, 3]);
+        assert_eq!(group(3).as_deref(), Some("CSS stages"));
+        // Saying it again changes nothing.
+        assert!(
+            set_group(&paths, &repo, &id, &[2, 3], Some("CSS stages"))
+                .unwrap()
+                .is_empty()
+        );
+        // A filled or ordinary entry may carry one too.
+        assert_eq!(
+            set_group(&paths, &repo, &id, &[1], Some("lead")).unwrap(),
+            [1]
+        );
+
+        // Restating the promise with a group sets it on the entry it names.
+        let again = promise(
+            &paths,
+            &repo,
+            "briefs/road.md",
+            &["one".into()],
+            None,
+            Some("floor stages"),
+        )
+        .unwrap();
+        assert_eq!((again[0].n, again[0].outcome), (Some(2), Outcome::Already));
+        assert_eq!(group(2).as_deref(), Some("floor stages"));
+
+        // Refusals: an empty group, one too long, one over two lines, no
+        // entry named, an entry the cycle does not have.
+        for bad in ["  ", &"x".repeat(GROUP_MAX_CHARS + 1), "a\nb"] {
+            assert!(
+                set_group(&paths, &repo, &id, &[2], Some(bad)).is_err(),
+                "{bad:?}"
+            );
+            assert!(
+                promise(
+                    &paths,
+                    &repo,
+                    "briefs/road.md",
+                    &["three".into()],
+                    None,
+                    Some(bad)
+                )
+                .is_err(),
+                "{bad:?}"
+            );
+        }
+        assert!(set_group(&paths, &repo, &id, &[], Some("ok")).is_err());
+        assert!(set_group(&paths, &repo, &id, &[2, 9], Some("ok")).is_err());
+        assert_eq!(
+            group(2).as_deref(),
+            Some("floor stages"),
+            "a refusal writes nothing"
+        );
+        assert_eq!(
+            load(&paths, &repo, &id).unwrap().entries.len(),
+            3,
+            "nothing added"
+        );
+
+        // Cleared.
+        assert_eq!(
+            set_group(&paths, &repo, &id, &[2, 3], None).unwrap(),
+            [2, 3]
+        );
+        assert_eq!(group(2), None);
     }
 
     #[test]
@@ -7018,7 +7293,7 @@ mod tests {
             name: None,
             waits: Vec::new(),
             note: None,
-            owed: None,
+            entry: None,
             by: &by,
         };
         let first = place_brief(&paths, &repo, req.clone()).unwrap();
@@ -7061,7 +7336,7 @@ mod tests {
             name: None,
             waits: Vec::new(),
             note: None,
-            owed: None,
+            entry: None,
             by: &by,
         };
         let first = place_brief(&paths, &repo, req.clone()).unwrap();
@@ -7125,7 +7400,7 @@ mod tests {
                 name: Some("Nowhere"),
                 waits: Vec::new(),
                 note: None,
-                owed: None,
+                entry: None,
                 by: &by,
             },
         );
@@ -7296,7 +7571,7 @@ mod tests {
                 name: Some("Next"),
                 waits: vec![1],
                 note: None,
-                owed: None,
+                entry: None,
                 by: &by,
             },
         );

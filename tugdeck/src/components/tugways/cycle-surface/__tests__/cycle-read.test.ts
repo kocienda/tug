@@ -132,7 +132,7 @@ describe("here and elsewhere", () => {
   });
 
   test("only an entry that has not started may be dropped", () => {
-    const states = ["joined", "running", "dropped", "ready", "waiting"] as const;
+    const states = ["joined", "running", "dropped", "ready", "waiting", "unbriefed"] as const;
     const small = cycle(states.map((state, i) => entry(i + 1, state, state === "waiting" ? { waits: [2] } : {})));
     const may = readCycle(small, away()).entries.map((e) => [e.state, cycleMayDrop(e)]);
     expect(may).toEqual([
@@ -141,6 +141,7 @@ describe("here and elsewhere", () => {
       ["dropped", false],
       ["ready", true],
       ["waiting", true],
+      ["unbriefed", true],
     ]);
   });
 
@@ -353,6 +354,24 @@ describe("entries and tiles", () => {
     ]);
     const titled = goldenWith((e) => (e.n === 3 ? { ...e, brief_title: "Harden the arc" } : e));
     expect(readCycle(titled, ctx()).entries[2]!.title).toBe("Harden the arc");
+  });
+
+  test("an unbriefed entry is titled by its promise, drawn as waiting, and counted beside the scoped work", () => {
+    const promise = { text: "the motion pass", brief: "briefs/direction.md", brief_title: "Direction" };
+    const small = cycle([
+      entry(1, "joined"),
+      entry(2, "unbriefed", { brief: "", promise, waits: [1] }),
+      entry(3, "unbriefed", { brief: "", promise: { ...promise, text: "the CSS pass" }, group: "CSS" }),
+    ]);
+    const read = readCycle(small, away());
+    expect([read.landed, read.total, read.unbriefed, read.landedText]).toEqual([1, 1, 2, "1 of 1 landed"]);
+    expect(read.entries.map((e) => [e.title, e.sentence])).toEqual([
+      ["1.md", "Joined"],
+      ["the motion pass", "Waiting"],
+      ["the CSS pass", "Waiting"],
+    ]);
+    expect(read.tiles.map((t) => t.state)).toEqual(["joined", "waiting", "waiting"]);
+    expect(read.atRest).toBe(false);
   });
 
   test("each tile names its entry, then says where it stands", () => {

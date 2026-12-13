@@ -3,9 +3,9 @@
 //!
 //! The items are:
 //!
-//! - every unsettled entry of an open cycle, an owed one included, in wait
-//!   order; a shelved cycle's entries are marked and come after everything
-//!   else;
+//! - every unsettled entry of an open cycle, an unbriefed one included, in
+//!   wait order; a shelved cycle's entries are marked and come after
+//!   everything else;
 //! - every recorded brief whose outcome is open that no entry holds;
 //! - every brief file in the briefs directory that no record holds;
 //! - every arc whose generation is open in the arc log that no entry carries;
@@ -34,8 +34,9 @@ use crate::waits::{OutsideReader, Wait, WaitName};
 pub enum ItemKind {
     /// An entry of a cycle, holding a brief.
     Entry,
-    /// An entry of a cycle owed a brief for a piece another brief promised.
-    Owed,
+    /// An entry of a cycle with no brief yet, holding work another brief
+    /// promised.
+    Unbriefed,
     /// A recorded brief whose outcome is open, that no entry holds.
     Brief,
     /// A brief file no record holds.
@@ -50,7 +51,7 @@ impl ItemKind {
     pub fn as_str(self) -> &'static str {
         match self {
             ItemKind::Entry => "entry",
-            ItemKind::Owed => "owed",
+            ItemKind::Unbriefed => "unbriefed",
             ItemKind::Brief => "brief",
             ItemKind::Unrecorded => "unrecorded",
             ItemKind::Arc => "arc",
@@ -63,7 +64,7 @@ impl ItemKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OpenItem {
     pub kind: ItemKind,
-    /// What it is, in a few words: a brief's path, an owed piece, an arc's
+    /// What it is, in a few words: a brief's path, promised work, an arc's
     /// name or a spike's directory.
     pub what: String,
     /// How far it has got: an entry's state, or `open`, `unrecorded` or
@@ -76,8 +77,8 @@ pub struct OpenItem {
     pub cycle_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub n: Option<u32>,
-    /// The brief record it is, or holds; for an owed entry, the brief that
-    /// promised the piece.
+    /// The brief record it is, or holds; for an unbriefed entry, the brief
+    /// that promised it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief_id: Option<String>,
     /// The arc carrying it, or queued for it.
@@ -188,11 +189,13 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
                 item.blocked_on
                     .push(format!("waits on {}, not landed", wait_words(paths, w)));
             }
-            if let Some(o) = &e.owed {
+            if let Some(p) = &e.promise {
                 item.blocked_on.push(format!(
-                    "owed by {}: no brief is written for it yet",
-                    o.brief
+                    "promised by {}: no brief is written for it yet",
+                    p.brief
                 ));
+                item.blocked_on
+                    .push(format!("brief it: /brief {}/{}", record.id, e.n));
             }
             if let Some(r) = reading {
                 let at = r
@@ -224,7 +227,10 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
                 item.blocked_on.push(format!("note: {note}"));
                 note_doubts(paths, repo, record, e, note, &item.label(), &mut doubts);
             }
-            if let Some(b) = by_id.get(e.brief_id.as_str()).filter(|_| e.owed.is_none()) {
+            if let Some(b) = by_id
+                .get(e.brief_id.as_str())
+                .filter(|_| e.promise.is_none())
+            {
                 exit_doubt(repo, b, Some((&item.label(), e)), &mut doubts);
             }
             if record.shelved.is_some() {
@@ -319,16 +325,16 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
 }
 
 fn entry_item(record: &CycleRecord, e: &CycleEntry, state: EntryState) -> OpenItem {
-    let (kind, what) = match &e.owed {
-        Some(o) => (ItemKind::Owed, o.piece.clone()),
+    let (kind, what) = match &e.promise {
+        Some(p) => (ItemKind::Unbriefed, p.text.clone()),
         None => (ItemKind::Entry, e.brief.clone()),
     };
     let mut item = OpenItem::new(kind, what, state.as_str());
     item.cycle = Some(record.id.clone());
     item.cycle_name = Some(record.name.clone());
     item.n = Some(e.n);
-    item.brief_id = match &e.owed {
-        Some(o) => Some(o.brief_id.clone()),
+    item.brief_id = match &e.promise {
+        Some(p) => Some(p.brief_id.clone()),
         None => Some(e.brief_id.clone()).filter(|id| !id.is_empty()),
     };
     item.arc = e

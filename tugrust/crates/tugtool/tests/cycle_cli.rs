@@ -1333,7 +1333,7 @@ fn keep_asks_for_an_open_cycle_and_refuses_a_closed_or_unknown_one() {
 }
 
 #[test]
-fn a_brief_owes_its_unbuilt_pieces_and_a_brief_for_one_fills_it() {
+fn a_brief_promises_unbriefed_entries_and_a_brief_for_one_fills_it() {
     let s = Scratch::new();
     let promising = write_brief(&s, "frames");
     let id = s.ok(&["cycle", "create", "--name", "Frames"]);
@@ -1354,30 +1354,85 @@ fn a_brief_owes_its_unbuilt_pieces_and_a_brief_for_one_fills_it() {
     s.write_log("2026-11-01T01:00:00.000Z  frames  302d43b5d1  joined");
     assert_eq!(s.json(&["cycle", "show", &id])["closed"], true);
 
-    let owed = s.ok(&["brief", "owe", &promising, "the motion pass", "the export"]);
+    let promised = s.ok(&[
+        "brief",
+        "promise",
+        &promising,
+        "the motion pass",
+        "the export",
+        "--group",
+        "later stages",
+    ]);
     assert_eq!(
-        owed,
-        format!("{id}  entry 2  owed: the motion pass\n{id}  entry 3  owed: the export")
+        promised,
+        format!("{id}  entry 2  unbriefed: the motion pass\n{id}  entry 3  unbriefed: the export")
     );
-    let again = s.ok(&["brief", "owe", &promising, "the export"]);
-    assert_eq!(again, format!("{id}  entry 3  already owed: the export"));
+    let again = s.ok(&["brief", "promise", &promising, "the export"]);
+    assert_eq!(
+        again,
+        format!("{id}  entry 3  already unbriefed: the export")
+    );
 
     let shown = s.json(&["cycle", "show", &id]);
-    assert_eq!(shown["closed"], false, "owed pieces hold the cycle open");
-    assert_eq!(shown["entries"][1]["state"], "waiting");
-    assert_eq!(shown["entries"][1]["owed"]["piece"], "the motion pass");
-    assert_eq!(shown["entries"][1]["owed"]["brief"], promising.as_str());
+    assert_eq!(
+        shown["closed"], false,
+        "unbriefed entries hold the cycle open"
+    );
+    assert_eq!(shown["entries"][1]["state"], "unbriefed");
+    assert_eq!(shown["entries"][1]["promise"]["text"], "the motion pass");
+    assert_eq!(shown["entries"][1]["promise"]["brief"], promising.as_str());
+    assert_eq!(
+        (shown["run_total"].as_u64(), shown["unbriefed"].as_u64()),
+        (Some(1), Some(2))
+    );
     let text = s.ok(&["cycle", "show", &id]);
     assert!(
+        text.starts_with(&format!("{id}  Frames  1/1 landed, 2 to brief\n")),
+        "{text}"
+    );
+    assert!(
         text.contains(&format!(
-            "2  owed     owed by {promising}: the motion pass  from A"
+            "2  unbriefed  promised by {promising}: the motion pass  group later stages  from A"
         )),
         "{text}"
+    );
+    assert!(
+        s.ok(&["cycle", "list"])
+            .contains(&format!("{id}  1/1, 2 to brief  Frames")),
+        "the list counts scoped work, with the unbriefed beside it"
     );
     let check = s.out(&["cycle", "check"]);
     assert!(
         check.status.success(),
-        "an owed entry breaks no chain: {check:?}"
+        "an unbriefed entry breaks no chain: {check:?}"
+    );
+
+    // A group is set and cleared on entries already on record.
+    assert_eq!(
+        s.ok(&["cycle", "group", &id, "3", "--label", "export"]),
+        "3  group export"
+    );
+    assert_eq!(
+        s.ok(&["cycle", "group", &id, "3", "--label", "export"]),
+        format!("{id}  no group changed")
+    );
+    assert_eq!(
+        s.ok(&["cycle", "group", &id, "3", "--clear"]),
+        "3  group cleared"
+    );
+    assert!(
+        !s.out(&["cycle", "group", &id, "9", "--label", "x"])
+            .status
+            .success()
+    );
+    assert!(
+        !s.out(&["cycle", "group", &id, "3", "--label", "  "])
+            .status
+            .success()
+    );
+    assert!(
+        !s.out(&["cycle", "group", &id, "3"]).status.success(),
+        "a label or --clear"
     );
 
     let motion = write_brief(&s, "motion");
@@ -1387,7 +1442,7 @@ fn a_brief_owes_its_unbuilt_pieces_and_a_brief_for_one_fills_it() {
         &motion,
         "--from-brief",
         &promising,
-        "--owed",
+        "--entry",
         "2",
     ]);
     assert_eq!(filled["placed"]["n"], 2);
@@ -1395,11 +1450,18 @@ fn a_brief_owes_its_unbuilt_pieces_and_a_brief_for_one_fills_it() {
     let shown = s.json(&["cycle", "show", &id]);
     assert_eq!(shown["entries"][1]["brief"], motion.as_str());
     assert_eq!(shown["entries"][1]["state"], "ready");
-    assert!(shown["entries"][1].get("owed").is_none());
+    assert!(shown["entries"][1].get("promise").is_none());
 
     assert_eq!(s.ok(&["cycle", "drop", &id, "3"]), "3  dropped");
     assert_eq!(s.ok(&["cycle", "drop", &id, "2"]), "2  dropped");
     assert_eq!(s.json(&["cycle", "show", &id])["closed"], true);
-    let refused = s.out(&["brief", "owe", "briefs/none.md", "x"]);
+    let refused = s.out(&["brief", "promise", "briefs/none.md", "x"]);
     assert!(!refused.status.success(), "{refused:?}");
+    // The retired spellings are gone, not aliased.
+    assert!(!s.out(&["brief", "owe", &promising, "x"]).status.success());
+    assert!(
+        !s.out(&["brief", "record", &motion, "--owed", "2"])
+            .status
+            .success()
+    );
 }
