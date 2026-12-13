@@ -114,7 +114,7 @@ export function presentCardSettingsSheet(
   const { title, Body } = KINDS[kind];
   return showSheet({
     title,
-    displayWidth: "md",
+    size: "md",
     presentation: "rise",
     bottomAnchorSelector: MODAL_REST_LINE,
     content: (close) => (

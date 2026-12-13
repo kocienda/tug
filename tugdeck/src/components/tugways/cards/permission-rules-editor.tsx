@@ -818,7 +818,7 @@ export function usePermissionRulesSheet({
     void showSheet({
       title: "Permissions",
       icon: <ShieldCheck />,
-      displayWidth: "lg",
+      size: "lg",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (

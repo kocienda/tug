@@ -192,7 +192,7 @@
 /* ---- Editor options sheet ---- */
 
 /* The body inside the sheet. No width of its own — the sheet's
- * `displayWidth` sizes the panel, and a second width here would fight it.
+ * `size` sizes the panel, and a second width here would fight it.
  * No title either: the sheet's header names the surface, which is a job the
  * old anchored popover had to do for itself. */
 .text-card-options {

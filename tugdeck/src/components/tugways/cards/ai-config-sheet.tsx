@@ -246,7 +246,7 @@ export function useAiConfigSheet({
         // Accordion rows that pair a model name with its scope note and
         // controls — a single column, and a narrow one: nothing inside asks for
         // more than the decision width.
-        displayWidth: "sm",
+        size: "sm",
         onCommitDisposition: commitDisposition,
         presentation: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,

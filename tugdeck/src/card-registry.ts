@@ -25,7 +25,7 @@ import type React from "react";
 import type { FeedIdValue } from "./protocol";
 import type { CardState } from "./layout-tree";
 import type { FeedStoreFilter } from "./lib/feed-store";
-import type { TugSheetDisplayWidth } from "./components/tugways/tug-sheet";
+import type { TugSheetSize } from "./components/tugways/tug-sheet";
 import type { ArrivalQuiet } from "./lib/arrival-reveal";
 
 /**
@@ -660,14 +660,14 @@ export function getFoldedSizePolicy(componentId: string): CardSizePolicy {
  * card measures while it arrives ([B01]) and the box the user then sees are
  * one tree. Every field here is a fact about the BOX rather than about the
  * sheet's behaviour: the title and the icon are in because the header is
- * part of the height, and `displayWidth` is in because the panel's width
+ * part of the height, and `size` is in because the panel's width
  * tier decides where its text wraps.
  */
 export interface OpeningForm {
   /** The panel, ready to render. Handlers are inert; height must not depend on them. */
   panel: React.ReactNode;
-  /** The `data-display-width` tier the live sheet will use. */
-  displayWidth: TugSheetDisplayWidth;
+  /** The `data-size` tier the live sheet will use. */
+  size: TugSheetSize;
   /** The sheet's title — the header is part of the box that is measured. */
   title: string;
   /** The sheet's optional icon element, for the same reason. */

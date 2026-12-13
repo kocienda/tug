@@ -83,7 +83,7 @@ export function useAgentsSheet({
     void showSheet({
       title: "Agents",
       icon: <Bot />,
-      displayWidth: "lg",
+      size: "lg",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (

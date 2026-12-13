@@ -56,7 +56,8 @@
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/lib/card-modal-hold-store.ts
- * @covers tugdeck/src/components/tugways/tug-sheet.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-presenter.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
  * @covers tugdeck/src/components/tugways/cards/compaction-progress-sheet.tsx
  * @covers tugdeck/src/components/tugways/cards/session-compaction-run.tsx
  * @covers tugdeck/src/components/chrome/tug-pane.tsx

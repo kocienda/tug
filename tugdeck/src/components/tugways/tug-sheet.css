@@ -39,7 +39,7 @@ body {
      card narrower than ~343px (the About card is 320). */
   --tugx-sheet-gutter: 7%;
   /* The one width cap, written once and used by the default width and every
-     `data-display-width` tier. Substituted as a token stream, so the `100%`
+     `data-size` tier. Substituted as a token stream, so the `100%`
      resolves against the clip at each point of use. */
   --tugx-sheet-max-width: calc(
     100% - 2 * max(var(--tugx-sheet-space-b), var(--tugx-sheet-gutter))
@@ -182,7 +182,7 @@ body {
   /* Positioning — centered, dropped A below clip top (title bar bottom edge) */
   position: relative;
   margin: var(--tugx-sheet-space-a) auto 0;
-  /* Mirrors the `sm` tier below, which is the default `data-display-width`
+  /* Mirrors the `sm` tier below, which is the default `data-size`
      TugSheetContent always writes; this is the no-attribute fallback. */
   width: 510px;
   max-width: var(--tugx-sheet-max-width);
@@ -248,7 +248,7 @@ body {
     var(--tugx-sheet-shadow);
 }
 
-/* ---- Display width ([data-display-width]) ----
+/* ---- Display width ([data-size]) ----
  *
  * A fixed `sm`/`md`/`lg`/`xl` scale (mirroring TugPushButton / TugBadge).
  * `sm` (510) is the decision width — confirmations and short forms — and is
@@ -264,19 +264,19 @@ body {
  * pressing against the card's edges on a pane narrower than the chosen width.
  * The guard is proportional, so a clamped sheet still reads as nested.
  * `margin: … auto` (above) keeps it centered. [L06] */
-.tug-sheet-content[data-display-width="sm"] {
+.tug-sheet-content[data-size="sm"] {
   width: 510px;
   max-width: var(--tugx-sheet-max-width);
 }
-.tug-sheet-content[data-display-width="md"] {
+.tug-sheet-content[data-size="md"] {
   width: 580px;
   max-width: var(--tugx-sheet-max-width);
 }
-.tug-sheet-content[data-display-width="lg"] {
+.tug-sheet-content[data-size="lg"] {
   width: 680px;
   max-width: var(--tugx-sheet-max-width);
 }
-.tug-sheet-content[data-display-width="xl"] {
+.tug-sheet-content[data-size="xl"] {
   width: 1040px;
   max-width: var(--tugx-sheet-max-width);
 }
@@ -287,7 +287,7 @@ body {
  * geometry written to inline width/height, [L06]). The content becomes a flex
  * column that clips (`overflow: hidden`) so it never scrolls as a whole — the
  * inner body is the only scroll region, keeping a sticky footer (e.g. Done)
- * pinned as the sheet shrinks. The chosen `data-display-width` supplies the
+ * pinned as the sheet shrinks. The chosen `data-size` supplies the
  * starting width; `max-width`/`max-height` (above + the clip) cap the upper
  * bound; the JS handlers clamp the lower bound. */
 .tug-sheet-content[data-resizable="true"]:not([data-aspect-lock="true"]) {

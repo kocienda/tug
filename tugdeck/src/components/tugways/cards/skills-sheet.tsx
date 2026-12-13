@@ -92,7 +92,7 @@ export function useSkillsSheet({
     void showSheet({
       title: "Skills",
       icon: <Wrench />,
-      displayWidth: "lg",
+      size: "lg",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (

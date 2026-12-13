@@ -14,6 +14,12 @@
  *
  *  - A **primitive** is `components/tugways/tug-*.tsx` (a top-level
  *    primitive) or `components/tugways/internal/tug-*.tsx`.
+ *  - A **primitive module** is a `.ts`/`.tsx` file directly inside
+ *    `components/tugways/tug-<name>/`, the directory a primitive too large
+ *    for one file is split into. It is the primitive's own code, so the
+ *    rules that read what a primitive imports and declares (T01, V01, V02,
+ *    V03, L11, D01, R01, R02) read it as they read the entry; the
+ *    structure rules (C01–C09), G01 and T02 read the entry alone.
  *  - An import specifier is **resolved** before any rule reads it: a relative
  *    specifier against the importing file, `@/` against `tugdeck/src`. A
  *    package specifier resolves to nothing and no rule reads it.
@@ -150,6 +156,23 @@ export function isPrimitive(file: string): boolean {
   );
 }
 
+/** A primitive module: a `.ts`/`.tsx` directly inside `components/tugways/tug-<name>/`. */
+export function isPrimitiveModule(file: string): boolean {
+  const dir = path.posix.dirname(file);
+  const base = path.posix.basename(file);
+  return (
+    path.posix.dirname(dir) === TUGWAYS &&
+    path.posix.basename(dir).startsWith("tug-") &&
+    /\.tsx?$/.test(base) &&
+    !/\.test\.tsx?$/.test(base)
+  );
+}
+
+/** Whether the import and declaration rules read a file as a primitive's own code. */
+function readsAsPrimitive(file: string): boolean {
+  return isPrimitive(file) || isPrimitiveModule(file);
+}
+
 function isTugTsx(file: string): boolean {
   const base = path.posix.basename(file);
   return base.startsWith("tug-") && base.endsWith(".tsx") && !base.endsWith(".test.tsx");
@@ -210,7 +233,7 @@ function resolvedImports(file: string, source: string): string[] {
 /** T01: a non-primitive outside the exempt set reaches into `internal/`. */
 export function checkInternalImport(file: string, source: string): Violation[] {
   if (!file.startsWith(`${SRC}/`) || !/\.tsx?$/.test(file)) return [];
-  if (isPrimitive(file) || isT01Exempt(file)) return [];
+  if (readsAsPrimitive(file) || isT01Exempt(file)) return [];
   return resolvedImports(file, source)
     .filter((target) => target.startsWith(`${INTERNAL}/`))
     .map((target) => ({ rule: "T01", path: file, detail: target }));
@@ -415,7 +438,7 @@ function propsInterfaceBodies(source: string, exportedOnly = false): string[] {
 
 /** V01: a primitive redeclares the shared vocabulary or a removed spelling. */
 export function checkVocabulary(file: string, source: string): Violation[] {
-  if (!isPrimitive(file)) return [];
+  if (!readsAsPrimitive(file)) return [];
   const found: string[] = [];
   for (const m of source.matchAll(/\btype\s+(\w*(Size|Density))\s*=([^;]*);/g)) {
     const members = literalMembers(m[3]);
@@ -482,7 +505,7 @@ function propsDeclarations(source: string): { name: string; type: string }[] {
 
 /** V02: a primitive declares a spelling a vocabulary winner replaced. */
 export function checkVocabularyWinners(file: string, source: string): Violation[] {
-  if (!isPrimitive(file)) return [];
+  if (!readsAsPrimitive(file)) return [];
   const found = new Set<string>();
   for (const decl of propsDeclarations(source)) {
     for (const w of VOCABULARY_WINNERS) {
@@ -497,7 +520,7 @@ export function checkVocabularyWinners(file: string, source: string): Violation[
 
 /** V03: a primitive names its saved-state key another way. */
 export function checkStateKey(file: string, source: string): Violation[] {
-  if (!isPrimitive(file)) return [];
+  if (!readsAsPrimitive(file)) return [];
   const found = new Set<string>();
   for (const decl of propsDeclarations(source)) {
     if (STATE_KEY_SPELLINGS.includes(decl.name)) {
@@ -514,7 +537,7 @@ function forwardRefTypes(source: string): string[] {
 
 /** D01: a primitive's `forwardRef` exposes a type named `…Delegate`. */
 export function checkHandleName(file: string, source: string): Violation[] {
-  if (!isPrimitive(file)) return [];
+  if (!readsAsPrimitive(file)) return [];
   return [...new Set(forwardRefTypes(source))]
     .filter((t) => t.endsWith("Delegate"))
     .map((t) => ({
@@ -702,7 +725,7 @@ export const ACTION_CALLBACKS = [
 
 /** L11: an exported props interface of a primitive declares a command callback. */
 export function checkCallbacks(file: string, source: string): Violation[] {
-  if (!isPrimitive(file)) return [];
+  if (!readsAsPrimitive(file)) return [];
   const found = new Set<string>();
   for (const body of propsInterfaceBodies(source, true)) {
     for (const name of ACTION_CALLBACKS) {
@@ -856,7 +879,7 @@ export function restSpreadTags(source: string): RestSpreadTag[] {
  * `data-slot` before the spread, and no handler before it.
  */
 export function checkRootOrder(file: string, source: string): Violation[] {
-  if (!isPrimitive(file)) return [];
+  if (!readsAsPrimitive(file)) return [];
   const out: Violation[] = [];
   for (const tag of restSpreadTags(source)) {
     if (/(^|\s)data-slot\s*=/.test(tag.after)) {
@@ -922,16 +945,28 @@ const NAMED_REEXPORT_RE = /^[ \t]*export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']
  * tree does not hold, is returned unchanged.
  */
 export function withPropsModule(file: string, source: string, sources: Map<string, string>): string {
-  if (!isPrimitive(file)) return source;
+  const module = propsModuleOf(file, source, sources);
+  return module === null ? source : `${source}\n${sources.get(module)}`;
+}
+
+/**
+ * The path of the module a primitive re-exports its `Tug<Name>Props` from,
+ * when the tree holds it; null for any other file, or a primitive that
+ * declares its props itself. {@link withPropsModule} appends that module to
+ * the primitive's source.
+ */
+export function propsModuleOf(file: string, source: string, sources: Map<string, string>): string | null {
+  if (!isPrimitive(file)) return null;
   const name = `${componentName(file)}Props`;
   for (const m of source.matchAll(NAMED_REEXPORT_RE)) {
     if (!new RegExp(`\\b${name}\\b`).test(m[1])) continue;
     const resolved = resolveSpecifier(file, m[2]);
     if (resolved === null) continue;
-    const module = sources.get(`${resolved}.ts`) ?? sources.get(`${resolved}.tsx`);
-    if (module !== undefined) return `${source}\n${module}`;
+    for (const candidate of [`${resolved}.ts`, `${resolved}.tsx`]) {
+      if (sources.has(candidate)) return candidate;
+    }
   }
-  return source;
+  return null;
 }
 
 /**
@@ -976,11 +1011,22 @@ export function checkPartsStore(file: string, sources: Map<string, string>): Vio
   return [...found].map((target) => ({ rule: "T02", path: file, detail: target }));
 }
 
+/** The rules that read a primitive's props, which {@link withPropsModule} keeps in reach. */
+const PROPS_RULES = new Set<RuleId>(["C01", "C02", "V01", "V02", "V03", "L11"]);
+
 /** Every rule over the whole tree: the per-file rules and G01. */
 export function checkTree(files: { path: string; source: string }[]): Violation[] {
   const sources = new Map(files.map((f) => [f.path, f.source]));
+  // A props module is read into its primitive, which carries its props-rule
+  // violations; a primitive module ({@link isPrimitiveModule}) is also read on
+  // its own, and must not be charged a second time for the same props.
+  const charged = new Set(
+    files.map((f) => propsModuleOf(f.path, f.source, sources)).filter((m): m is string => m !== null),
+  );
   return [
-    ...files.flatMap((f) => checkFile(f.path, withPropsModule(f.path, f.source, sources))),
+    ...files
+      .flatMap((f) => checkFile(f.path, withPropsModule(f.path, f.source, sources)))
+      .filter((v) => !(charged.has(v.path) && PROPS_RULES.has(v.rule))),
     ...files.flatMap((f) => checkPartsStore(f.path, sources)),
     ...checkGallery(files),
   ];

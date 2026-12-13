@@ -79,7 +79,7 @@ export function useMemorySheet({
     void showSheet({
       title: "Memory",
       icon: <Brain />,
-      displayWidth: "md",
+      size: "md",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (

@@ -26,6 +26,7 @@ import {
   importSpecifiers,
   isDomainStore,
   isPrimitive,
+  isPrimitiveModule,
   leadingDocblock,
   ownParts,
   ratchet,
@@ -89,6 +90,18 @@ describe("T01 internal-import", () => {
     expect(checkInternalImport(`${TW}/internal/list-view-window.ts`, reach)).toEqual([]);
     expect(checkInternalImport(`${TW}/cards/gallery-buttons.tsx`, 'import "../internal/tug-button";')).toEqual([]);
     expect(checkInternalImport(`${TW}/__tests__/x.test.tsx`, 'import "../internal/tug-button";')).toEqual([]);
+  });
+
+  test("a primitive's own module reads as the primitive; a feature directory does not", () => {
+    const up = 'import { suppressButtonFocusShift } from "../internal/safari-focus-shift";';
+    expect(isPrimitiveModule(`${TW}/tug-sheet/sheet-content.tsx`)).toBe(true);
+    expect(isPrimitiveModule(`${TW}/tug-sheet/sheet-motion.ts`)).toBe(true);
+    expect(isPrimitiveModule(`${TW}/tug-sheet/sheet-motion.test.ts`)).toBe(false);
+    expect(isPrimitiveModule(`${TW}/tug-sheet/__tests__/x.ts`)).toBe(false);
+    expect(isPrimitiveModule(`${TW}/cycle-surface/cycle-map.tsx`)).toBe(false);
+    expect(isPrimitiveModule(`${TW}/tug-sheet.tsx`)).toBe(false);
+    expect(checkInternalImport(`${TW}/tug-sheet/sheet-content.tsx`, up)).toEqual([]);
+    expect(checkInternalImport(`${TW}/cycle-surface/cycle-map.tsx`, up)).toHaveLength(1);
   });
 });
 
@@ -346,6 +359,12 @@ describe("V03 state-preservation key", () => {
     ]);
     const won = "export interface TugXProps {\n  componentStatePreservationKey?: string;\n}";
     expect(checkStateKey(`${TW}/tug-x.tsx`, won)).toEqual([]);
+  });
+
+  test("a props interface moved into a primitive's module is still read", () => {
+    const source = "export interface TugXContentProps {\n  persistKey?: string;\n}";
+    expect(checkStateKey(`${TW}/tug-x/x-content.tsx`, source)).toHaveLength(1);
+    expect(checkStructure(`${TW}/tug-x/x-content.tsx`, source)).toEqual([]);
   });
 });
 

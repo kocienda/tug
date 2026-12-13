@@ -67,7 +67,7 @@ Each is a decision with a reason, recorded so it does not have to be re-argued. 
 
 ## Resizing a bottom-anchored panel
 
-A resizable sheet renders the handle set its anchor calls for, chosen in `tug-sheet.tsx`: south and the bottom corners when top-anchored, north and the top corners when bottom-anchored. In each case those are the edges that actually move, and dragging the edge a panel does *not* move from is what makes a resize feel like it is growing away from the cursor.
+A resizable sheet renders the handle set its anchor calls for, chosen in `tug-sheet/sheet-content.tsx`: south and the bottom corners when top-anchored, north and the top corners when bottom-anchored. In each case those are the edges that actually move, and dragging the edge a panel does *not* move from is what makes a resize feel like it is growing away from the cursor.
 
 The drag math is a mirror and nothing more — `height = startH - dy` against the top-anchored `startH + dy` — because the bottom-anchored clip already bottom-aligns the panel (`justify-content: flex-end`), so a taller panel extends toward the masthead on its own. Nothing is repositioned.
 
@@ -77,6 +77,6 @@ One coupling is easy to miss and is why this section exists. The canvas-clamp ef
 
 `ModalInputDialog` (Open Quickly) is canvas-level rather than card-level. `TugPaneBanner` pins under the title bar deliberately — it is a persistent error strip, not a presentation. Popovers, confirm popovers, context menus and popup lists are trigger-anchored and already flip by available space. The top-right transient-notice host is a corner toast lane, and it carries nothing a presented shade's gestures produce: such a refusal belongs to a gesture with a grain and speaks on it, in the shade's own band, which `at0628` pins. What the lane does still carry is what no shade gesture produced — transient interruptions, attachment errors, the privacy refusal, and arc transport and bind refusals, each of them pressed somewhere the scrim never covers. None of these has a card's grain to obey.
 
-## A note on the shared shade `persistKey`
+## A note on the shared shade `componentStatePreservationKey`
 
-History and Changes share `persistKey="session-card"`, and therefore share one persisted height fraction. Both are `shadeAutoSize`, which ignores the fraction and renders no grabber, so the sharing is inert — nothing writes it and nothing reads it for height. It is worth knowing rather than fixing: the key is a *shared height memory* by design, and two surfaces that now rest on different lines should not keep sharing one if either ever drops `shadeAutoSize`.
+History and Changes share `componentStatePreservationKey="session-card"`, and therefore share one persisted height fraction. Both are `shadeAutoSize`, which ignores the fraction and renders no grabber, so the sharing is inert — nothing writes it and nothing reads it for height. It is worth knowing rather than fixing: the key is a *shared height memory* by design, and two surfaces that now rest on different lines should not keep sharing one if either ever drops `shadeAutoSize`.

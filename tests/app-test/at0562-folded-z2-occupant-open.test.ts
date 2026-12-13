@@ -9,7 +9,7 @@
  * @covers tugdeck/src/components/tugways/cards/session-compaction-run.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.css
- * @covers tugdeck/src/components/tugways/tug-sheet.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-presenter.tsx
  * @covers tugdeck/src/lib/compaction-progress-store.ts
  * @covers tugdeck/src/lib/card-fold.ts
  * @covers tugdeck/src/lib/card-modal-hold-store.ts

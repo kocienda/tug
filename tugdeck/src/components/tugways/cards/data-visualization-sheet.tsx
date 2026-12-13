@@ -95,7 +95,7 @@ export function useDataVisualizationSheet({
     void showSheet({
       title: "Visualize Data",
       icon: <ChartColumn />,
-      displayWidth: "xl",
+      size: "xl",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (

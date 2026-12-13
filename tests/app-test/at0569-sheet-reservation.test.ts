@@ -110,7 +110,8 @@
  *
  * @covers tugdeck/src/deck-store-selectors.ts
  * @covers tugdeck/src/lib/layout-imposer.ts
- * @covers tugdeck/src/components/tugways/tug-sheet.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-panel.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
  * @covers tugdeck/src/lib/sheet-reservation.ts
  * @covers tugdeck/src/lib/opening-bid.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-registration.tsx

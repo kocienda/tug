@@ -24,7 +24,7 @@
  *
  * @covers tugdeck/src/lib/use-canvas-overlay.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
- * @covers tugdeck/src/components/tugways/tug-sheet.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
  */
 
 import { describe, expect, test } from "bun:test";

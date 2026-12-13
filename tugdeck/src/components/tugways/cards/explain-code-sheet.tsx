@@ -108,7 +108,7 @@ export function useExplainCodeSheet({
     void showSheet({
       title: "Explain Code",
       icon: <Shapes />,
-      displayWidth: "xl",
+      size: "xl",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => <ExplainCodeSheetBody onClose={close} registerClose={closeRef} />,

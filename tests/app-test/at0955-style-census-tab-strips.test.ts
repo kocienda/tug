@@ -32,7 +32,7 @@
 import { afterAll, beforeAll, describe, test } from "bun:test";
 
 import { launchTugApp, note, type BodyApp } from "./_harness";
-import { kindBody, waitForBodyReady } from "./_harness/card-reach";
+import { kindBody, waitForBodyPainted, waitForBodyReady } from "./_harness/card-reach";
 import { censusRead, expectCensus, type CensusEntry, type CensusReading } from "./_harness/style-census";
 import { mkTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
 import {
@@ -84,11 +84,19 @@ const PANE_BAR = '[data-testid="tug-tab-bar"]';
 
 /**
  * Read a strip at rest: no transition or animation still running inside it,
- * so a colour is its resting value and never one caught mid-change.
+ * so a colour is its resting value and never one caught mid-change, and its
+ * box the same on two polls running. The Settings card's list is a column
+ * the tab view stretches down the card, and in a batch a read taken as the
+ * card arrived caught it one row tall, so a strip inside a tab view also
+ * waits until it fills most of the view.
  */
 async function readAtRest(page: BodyApp, root: string, entries: CensusEntry[]): Promise<CensusReading> {
   await page.waitForCondition<boolean>(
-    `(function(){var el=document.querySelector(${JSON.stringify(root)});return el!==null && el.getAnimations({subtree:true}).length===0;})()`,
+    `(function(){var el=document.querySelector(${JSON.stringify(root)});if(el===null)return false;` +
+      `if(el.getAnimations({subtree:true}).length!==0)return false;` +
+      `var tv=el.closest(".tug-tab-view");if(tv!==null&&el.getBoundingClientRect().height<tv.getBoundingClientRect().height/2)return false;` +
+      `var r=el.getBoundingClientRect();var box=[r.left,r.top,r.width,r.height].join(",");` +
+      `var key="__at0955Rest:"+${JSON.stringify(root)};var same=window[key]===box;window[key]=box;return same;})()`,
     { timeoutMs: 4_000 },
   );
   note(
@@ -186,6 +194,10 @@ describe.skipIf(!SHOULD_RUN)("at0955 — style census: tab strips", () => {
         );
         const settings = kindBody(app, "settings");
         await settings.waitForCondition<boolean>(exists(`${SETTINGS_LIST} ${ACTIVE}`), { timeoutMs: 10_000 });
+        // A ready body may not yet be placed: until the host gives it its
+        // frame the list lays out in a viewport one row tall, which is what a
+        // read taken in a batch caught.
+        await waitForBodyPainted(app, "settings");
         // The card settles as the key card with its list the key view; a sheet
         // closing in the session card can hold the focus a moment longer, so
         // read once the Settings card has it.

@@ -152,7 +152,7 @@ export function useRewindSheet({
       description:
         "Place the line. Messages above it are kept — the last one is where " +
         "you return to. Messages below it are discarded.",
-      displayWidth: "lg",
+      size: "lg",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (

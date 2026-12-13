@@ -11,7 +11,7 @@
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/components/tugways/cards/text-card-save-sheets.tsx
- * @covers tugdeck/src/components/tugways/tug-sheet.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
  * @covers tugdeck/src/components/tugways/keymap-registry.ts
  * @family at0212-text-card-manual-save
  */

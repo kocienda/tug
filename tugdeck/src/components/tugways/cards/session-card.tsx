@@ -1269,7 +1269,7 @@ function SessionProjectPicker({ cardId }: SessionProjectPickerProps) {
       // list of sessions is not one row of Z2, and the guard above means this
       // call never reaches the host while the card is folded anyway.
       foldPresentation: "defer",
-      displayWidth: openingForm.displayWidth,
+      size: openingForm.size,
       bodyScroll: openingForm.bodyScroll,
       // The picker has no entrance and no exit of its own ([P07]). It is the
       // card — an unbound Session card is its picker and nothing else — so the
@@ -6026,7 +6026,7 @@ export function SessionCardBody({
                       title="History"
                       presentation="shade"
                       shadeAnchor="bottom"
-                      persistKey="session-card"
+                      componentStatePreservationKey="session-card"
                       shadeAutoSize
                       modalScopeSelector='.session-view-pane[data-view="transcript"]'
                     >
@@ -6054,7 +6054,7 @@ export function SessionCardBody({
                       title="Share Turns"
                       presentation="shade"
                       shadeAnchor="bottom"
-                      persistKey="session-card"
+                      componentStatePreservationKey="session-card"
                       shadeAutoSize
                       shadeModeless
                     >
@@ -6200,7 +6200,7 @@ export function SessionCardBody({
               <TugSheetContent
                 title="Changes"
                 presentation="shade"
-                persistKey="session-card"
+                componentStatePreservationKey="session-card"
                 shadeAutoSize
                 shadeAnchor="bottom"
                 shadePassive

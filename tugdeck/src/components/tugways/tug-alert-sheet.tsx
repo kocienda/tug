@@ -85,10 +85,10 @@ export interface AlertSheetChoiceOptions {
   slot?: string;
   /**
    * How the sheet is shown. Replaces the default whole when given.
-   * @default { displayWidth: "sm", presentation: "rise", bottomAnchorSelector: MODAL_REST_LINE }
+   * @default { size: "sm", presentation: "rise", bottomAnchorSelector: MODAL_REST_LINE }
    * (what `presentAlertSheet` passes)
    */
-  sheet?: Pick<ShowSheetOptions, "displayWidth" | "presentation" | "bottomAnchorSelector">;
+  sheet?: Pick<ShowSheetOptions, "size" | "presentation" | "bottomAnchorSelector">;
 }
 
 type TugAlertSheetConfirmProps = Omit<AlertSheetOptions, "signal"> & {
@@ -383,7 +383,7 @@ export function presentAlertSheet(
     .settle(
       showSheet({
         title: shown.title,
-        displayWidth: "sm",
+        size: "sm",
         hideHeader: true,
         presentation: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,
@@ -419,7 +419,7 @@ export function presentAlertSheetWithCheckbox(
     .settle(
       showSheet({
         title: shown.title,
-        displayWidth: "md",
+        size: "md",
         hideHeader: true,
         presentation: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,
@@ -446,7 +446,7 @@ export function presentAlertSheetWithCheckbox(
  *
  * Shown as {@link presentAlertSheet} is unless `options.sheet` is given,
  * which replaces the placement whole: a host that wants the default top
- * anchor passes `{ displayWidth }` and nothing else.
+ * anchor passes `{ size }` and nothing else.
  */
 export function presentAlertSheetChoice(
   showSheet: (options: ShowSheetOptions) => Promise<string | undefined>,
@@ -454,7 +454,7 @@ export function presentAlertSheetChoice(
 ): Promise<string | null> {
   const { sheet, ...view } = options;
   const placement = sheet ?? {
-    displayWidth: "sm",
+    size: "sm",
     presentation: "rise",
     bottomAnchorSelector: MODAL_REST_LINE,
   };

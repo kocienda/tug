@@ -17,7 +17,7 @@
  * on) bounds the panel height; the scaffold turns that bound into "body
  * scrolls, header + footer pinned." No per-sheet layout CSS, no `height: 100%`.
  *
- * Pair with `displayWidth` (`xl` for a document column) and, if desired,
+ * Pair with `size` (`xl` for a document column) and, if desired,
  * `resizable` on the `showSheet` call — all orthogonal `TugSheet` capabilities.
  *
  * A sheet whose footer is a Done button passes `done` instead of a footer: the

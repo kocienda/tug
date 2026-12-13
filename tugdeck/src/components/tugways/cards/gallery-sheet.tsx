@@ -20,7 +20,7 @@ import {
   useTugSheetClose,
 } from "@/components/tugways/tug-sheet";
 import type {
-  TugSheetDisplayWidth,
+  TugSheetSize,
   TugSheetHandle,
 } from "@/components/tugways/tug-sheet";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -328,10 +328,10 @@ function CardSettingsSheetBody() {
  */
 /**
  * The width ladder, in order, with what each tier is for. Driven from a list so
- * the demo cannot fall out of step with `TugSheetDisplayWidth`.
+ * the demo cannot fall out of step with `TugSheetSize`.
  */
 const SHEET_DISPLAY_WIDTHS: ReadonlyArray<{
-  tier: TugSheetDisplayWidth;
+  tier: TugSheetSize;
   note: string;
 }> = [
   {
@@ -752,7 +752,7 @@ export function GallerySheet() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Display Widths</TugLabel>
         <div style={labelStyle}>
-          Four tiers via the <code>displayWidth</code> prop. <code>sm</code> is the
+          Four tiers via the <code>size</code> prop. <code>sm</code> is the
           decision width; the other three are pegged to the content-width presets a
           card can wear — <code>md</code> (580) fits a slim card, <code>lg</code>{" "}
           (680) a comfy one, <code>xl</code> (1040) a wide one. Every tier keeps a
@@ -771,7 +771,7 @@ export function GallerySheet() {
                 void showSheet({
                   title: `Display width — ${tier}`,
                   icon: <MoveHorizontal />,
-                  displayWidth: tier,
+                  size: tier,
                   content: (close) => (
                     <ButtonsSheetBody
                       close={close}

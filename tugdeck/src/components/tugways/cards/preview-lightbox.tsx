@@ -211,10 +211,10 @@ export type PreviewLightboxDensity = "comfortable" | "compact";
  */
 const SHEET_GEOMETRY: Record<
   PreviewLightboxDensity,
-  { displayWidth: "sm" | "xl"; maxHostFraction: number }
+  { size: "sm" | "xl"; maxHostFraction: number }
 > = {
-  comfortable: { displayWidth: "xl", maxHostFraction: 0.9 },
-  compact: { displayWidth: "sm", maxHostFraction: 0.84 },
+  comfortable: { size: "xl", maxHostFraction: 0.9 },
+  compact: { size: "sm", maxHostFraction: 0.84 },
 };
 
 /**
@@ -285,7 +285,7 @@ export function usePreviewLightbox(): {
         // host with no view slot matches nothing and keeps the top anchor.
         presentation: "scale-fade",
         bottomAnchorSelector: MODAL_REST_LINE,
-        displayWidth: SHEET_GEOMETRY[density].displayWidth,
+        size: SHEET_GEOMETRY[density].size,
         resizable: true,
         aspectLockContent: true,
         maxHostFraction: SHEET_GEOMETRY[density].maxHostFraction,

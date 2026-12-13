@@ -50,7 +50,7 @@
  *
  * @covers tugdeck/src/components/tugways/cards/session-card.tsx
  * @covers tugdeck/src/components/tugways/cards/session-share-view.tsx
- * @covers tugdeck/src/components/tugways/tug-sheet.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
  * @covers tugdeck/src/components/tugways/cards/share-turn-mark.tsx
  * @covers tugdeck/src/lib/share-turns-store.ts
  * @covers tugdeck/src/lib/share-actions.ts

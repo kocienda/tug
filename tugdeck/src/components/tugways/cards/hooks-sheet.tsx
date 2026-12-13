@@ -83,7 +83,7 @@ export function useHooksSheet({
     void showSheet({
       title: "Hooks",
       icon: <Webhook />,
-      displayWidth: "lg",
+      size: "lg",
       presentation: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (

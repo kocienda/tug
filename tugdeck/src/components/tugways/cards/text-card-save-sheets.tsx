@@ -97,7 +97,7 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
           { label: "Cancel", id: "cancel", placement: "leading" },
           { label: "Save", id: "save", isDefault: true },
         ],
-        sheet: { displayWidth: "sm" },
+        sheet: { size: "sm" },
       }).then((result) => (result as CloseSheetChoice | null) ?? "cancel"),
     [showSheet],
   );
@@ -128,7 +128,7 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
         ],
         // Five buttons in one row — neither `sm`'s nor `md`'s content box
         // holds them since Diff… joined the row.
-        sheet: { displayWidth: "lg" },
+        sheet: { size: "lg" },
       }).then((result) => (result as ConflictSheetChoice | null) ?? "cancel");
     },
     [showSheet],
@@ -149,7 +149,7 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
           { label: "Save", id: "save", isDefault: true },
         ],
         // Four buttons, same as the conflict sheet — the same width holds them.
-        sheet: { displayWidth: "md" },
+        sheet: { size: "md" },
       }).then((result) => (result as MissingSheetChoice | null) ?? "cancel"),
     [showSheet],
   );
@@ -201,7 +201,7 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
         title: `Changes to “${fileName}”`,
         // The widest tier: a side-by-side diff in a narrower box wraps every
         // line, which is the one thing this sheet exists not to do.
-        displayWidth: "xl",
+        size: "xl",
         hideHeader: true,
         content: (close) => (
           <div className="text-card-compare-sheet" data-slot="text-card-compare-sheet">

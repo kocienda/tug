@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-sm);
-  /* Fill the host sheet (opened `displayWidth="md"`). */
+  /* Fill the host sheet (opened `size="md"`). */
   width: 100%;
 }
 

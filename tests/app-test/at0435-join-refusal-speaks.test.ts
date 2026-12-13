@@ -29,7 +29,7 @@
  * @covers tugdeck/src/lib/landing-mode.ts
  * @covers tugdeck/src/lib/landing-notice.ts
  * @covers tugdeck/src/components/tugways/cards/session-changes/session-changes-notice.tsx
- * @covers tugdeck/src/components/tugways/tug-sheet.tsx
+ * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.css
  */
